@@ -39,6 +39,11 @@ type TailBudget struct {
 	TailTokens int
 }
 
+// tailWindowDivisor makes the kept tail at most a quarter of the model's
+// window (or of the ceiling when the window is unknown), so a few long Turns
+// cannot fill the room a compaction frees.
+const tailWindowDivisor = 4
+
 // Cut implements Cutter.
 func (t TailBudget) Cut(stretch []gotato.Message, info CutInfo) int {
 	if t.KeepMessages > 0 {
@@ -50,7 +55,7 @@ func (t TailBudget) Cut(stretch []gotato.Message, info CutInfo) int {
 		base = info.CeilingTokens
 	}
 	if base > 0 {
-		budget = min(budget, base/4)
+		budget = min(budget, base/tailWindowDivisor)
 	}
 	return turnCut(stretch, withinBudget(stretch, budget, runStart(stretch, info.CurrentRun)))
 }

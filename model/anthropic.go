@@ -259,7 +259,7 @@ func anthropicReasoningBlock(signature []byte) (anthropicBlock, error) {
 // cache up to the Round before it, and a request in a tool loop up to its own
 // Round's start.
 func withRoundBreakpoint(breakpoints []gotato.CacheBreakpoint, messages []gotato.Message) []gotato.CacheBreakpoint {
-	if len(messages) < 2 {
+	if len(messages) <= 1 {
 		return breakpoints
 	}
 	start := roundStart(messages[:len(messages)-1])

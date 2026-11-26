@@ -6,6 +6,10 @@ import "time"
 // window, for a reply and a Recap.
 const defaultReserveTokens = 16000
 
+// reserveWindowDivisor makes the room kept for a reply and a Recap a tenth of
+// the window, when that is more than defaultReserveTokens.
+const reserveWindowDivisor = 10
+
 // defaultCeiling is the ceiling a model's window gives: the window less the
 // larger of a tenth of it and defaultReserveTokens, 180K for a 200K window. It
 // is 0, no ceiling, when the window is unknown or too small to leave any.
@@ -13,7 +17,7 @@ func defaultCeiling(window int) int {
 	if window <= 0 {
 		return 0
 	}
-	return max(window-max(window/10, defaultReserveTokens), 0)
+	return max(window-max(window/reserveWindowDivisor, defaultReserveTokens), 0)
 }
 
 // CompactPolicy keeps the numbers a compaction works to: when it is due and
@@ -106,10 +110,14 @@ func (p CompactPolicy) location() *time.Location {
 // Segments pass it, the oldest are merged (a merge).
 func segmentsBudget(ceiling int) int {
 	if ceiling > 0 {
-		return max(ceiling/2, 1)
+		return max(ceiling/segmentsCeilingDivisor, 1)
 	}
 	return defaultSegmentsBudgetTokens
 }
+
+// segmentsCeilingDivisor makes the Segments' budget half of the ceiling in
+// force, so the rest of the ceiling is left for the tail and the Turn at hand.
+const segmentsCeilingDivisor = 2
 
 // defaultSegmentsBudgetTokens is the Segments' budget with no ceiling: the most
 // the Segments together may hold, in estimated tokens (bytes ÷ 4), when the

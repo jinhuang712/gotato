@@ -12,6 +12,9 @@ import (
 // default is one.
 const cacheKeyFieldNone = "none"
 
+// emptyJSONObject is the shortest body withCacheKeyField can extend.
+const emptyJSONObject = "{}"
+
 // checkCacheKeyField refuses a cache key field that equals a field the
 // request already sends: it would silently replace it. The fields of the
 // encoder's own struct are read from its json tags, so a field added to the
@@ -46,7 +49,7 @@ func withCacheKeyField(body []byte, field, key string) ([]byte, error) {
 		return body, nil
 	}
 	// [IMPORTANT] the field is appended before the closing brace, so a body that is not an object would come out as corrupt JSON.
-	if len(body) < 2 || body[0] != '{' || body[len(body)-1] != '}' {
+	if len(body) < len(emptyJSONObject) || body[0] != '{' || body[len(body)-1] != '}' {
 		return nil, errors.New("model: the encoded request is not a JSON object")
 	}
 	name, err := json.Marshal(field)
@@ -57,9 +60,9 @@ func withCacheKeyField(body []byte, field, key string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]byte, 0, len(body)+len(name)+len(value)+2)
+	out := make([]byte, 0, len(body)+len(name)+len(value)+len(",:")) // the comma and the colon; the body keeps its own closing brace
 	out = append(out, body[:len(body)-1]...)
-	if len(body) > 2 {
+	if len(body) > len(emptyJSONObject) {
 		out = append(out, ',')
 	}
 	out = append(out, name...)
