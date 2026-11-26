@@ -29,14 +29,6 @@
 - next: build a live form of the long session, and a task with a pause, in `internal/reftasks`, so `gotato-workload -live` can play them.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
 
-### [P2][ISSUE] The doc of `model.Retry` says `MaxWait` caps every wait, and the wait after a transport error has no cap
-
-- description: `Retry.MaxWait` is documented as the cap on the waits, but after a transport error (no response) the wait is the backoff alone and is not capped (`model/http.go`). specs/model.md states what the code does.
-- created: 2026-11-03
-- status: open
-- found: comparing specs/model.md with the code on 2026-11-03.
-- next: cap that wait by `MaxWait` as the doc says, with a test, or change the doc.
-
 ### [P2][TASK] CI should run `scripts/check.sh` for each module
 
 - description: `.github/workflows/ci.yml` spells out gofmt, vet and test for each module, and `scripts/check.sh` does the same, so the checks have two definitions that can drift.

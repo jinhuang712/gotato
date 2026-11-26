@@ -105,7 +105,7 @@ Retry says how often, and the Classifier says what a failure means. Both are bel
 
 ## Retries live in three places
 
-Each layer repairs the failure it can see, and no layer repairs another's. The bridge's two layers act within its `Retry`: `Max` repeats after the first attempt, a first wait of `Backoff` that grows with the attempt and carries up to 25% of jitter, and `MaxWait` as the cap on a provider's `Retry-After` and on every wait after a response. The wait after a transport error is the backoff alone, with no cap. `DefaultRetry` is 2, 200 milliseconds and 60 seconds; `model.WithRetry(model.Retry{...})` sets another, and `Retry{}` turns retries off. Whether a failure is worth repeating is the Classifier's answer, not the Retry's.
+Each layer repairs the failure it can see, and no layer repairs another's. The bridge's two layers act within its `Retry`: `Max` repeats after the first attempt, a first wait of `Backoff` that grows with the attempt and carries up to 25% of jitter, and `MaxWait` as the cap on every wait, a provider's `Retry-After` and the wait after a transport error included. `DefaultRetry` is 2, 200 milliseconds and 60 seconds; `model.WithRetry(model.Retry{...})` sets another, and `Retry{}` turns retries off. Whether a failure is worth repeating is the Classifier's answer, not the Retry's.
 
 ```text
  layer              sees                          does
