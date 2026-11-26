@@ -11,7 +11,7 @@ import (
 // (ModelEventKindReasoningDone), so a following Reasoning delta starts a new
 // block. Other Parts are kept as is.
 func coalesceDeltas(parts []ContentPart) []ContentPart {
-	if len(parts) < 2 {
+	if len(parts) <= 1 {
 		return parts
 	}
 	c := deltaCoalescer{out: make([]ContentPart, 0, len(parts)), open: -1}

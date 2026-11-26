@@ -66,8 +66,7 @@ func (a *Session) openStream(ctx context.Context, request ModelRequest) (stream 
 // closeStream closes a stream, and ignores its error and its panic.
 // [LIVENESS] a Close that panics must not end the Run that already has its reply.
 func closeStream(stream ModelStream) {
-	defer func() { _ = recover() }()
-	_ = stream.Close()
+	_ = callHost("Model", stream.Close)
 }
 
 // receive calls ModelStream.Recv; a panic in it is an error.

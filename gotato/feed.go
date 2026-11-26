@@ -205,8 +205,9 @@ func (f *Feed) publishLabeled(event Event, label string) {
 }
 
 // retain keeps a stored Event for catch-up when the Feed has no source. The
-// caller holds the lock. A Feed without a source is a Session's own, whose one
-// sender publishes in the order of the numbers, so the ring stays in order.
+// caller holds the lock. A Feed without a source is a Session's own, and its
+// one sender publishes each stored Event once, in the order of the numbers, so
+// the ring holds each in order and once.
 func (f *Feed) retain(event Event) {
 	if f.source != nil {
 		return

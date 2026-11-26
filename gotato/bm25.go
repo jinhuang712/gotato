@@ -18,6 +18,9 @@ const (
 	bm25K1       = 1.2
 	bm25B        = 0.75
 	bm25IDWeight = 3
+	// bm25Smoothing is the 0.5 of the Robertson-Sparck Jones weight, which keeps
+	// the IDF of a term that every document holds from reaching zero.
+	bm25Smoothing = 0.5
 )
 
 func (bm25Searcher) Search(_ context.Context, query string, tools []ToolSpec) ([]string, error) {
@@ -78,7 +81,7 @@ func bm25AddTerm(term string, docs []bm25Document, average float64, scores []flo
 	if containing == 0 {
 		return
 	}
-	idf := math.Log(1 + (n-containing+0.5)/(containing+0.5))
+	idf := math.Log(1 + (n-containing+bm25Smoothing)/(containing+bm25Smoothing))
 	for i, doc := range docs {
 		tf := doc.counts[term]
 		if tf == 0 {

@@ -56,7 +56,7 @@ func withHeader(event Event, edit func(*Header)) Event {
 	}
 	copied := reflect.New(value.Type()).Elem()
 	copied.Set(value)
-	header := field.Interface().(Header)
+	header := event.Head()
 	edit(&header)
 	copied.FieldByName("Header").Set(reflect.ValueOf(header))
 	return copied.Interface().(Event)
