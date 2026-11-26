@@ -51,9 +51,12 @@ type parsed struct {
 	include []string
 	header  http.Header
 	raw     map[string]any
-	// request is the typed body, for the wire's own validation.
-	request any
-	body    []byte
+	// anthropic, chat and responses hold the typed body, for the wire's own
+	// validation: the one of the wire that parsed it is set.
+	anthropic *anthropicRequest
+	chat      *chatRequest
+	responses *responsesRequest
+	body      []byte
 }
 
 type toolDef struct {

@@ -76,7 +76,7 @@ func (c chatWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *apiErr
 	if len(req.Messages) == 0 {
 		return nil, openAIErr(http.StatusBadRequest, "Invalid 'messages': empty array. Expected an array with minimum length 1, but got an empty array instead.", "messages", "empty_array")
 	}
-	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: max(req.MaxTokens, req.MaxCompletionTokens), header: h, raw: raw, request: &req, body: body}
+	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: max(req.MaxTokens, req.MaxCompletionTokens), header: h, raw: raw, chat: &req, body: body}
 	for _, t := range req.Tools {
 		if t.Type == "function" {
 			p.tools = append(p.tools, toolDef{name: t.Function.Name, schema: t.Function.Parameters})
@@ -149,7 +149,7 @@ func firstKey(m map[string]bool) string {
 // validateReasoning refuses a tool loop whose assistant message calls a tool
 // and leaves out the reasoning_content it came with.
 func (c chatWire) validateReasoning(p *parsed) *apiError {
-	req := p.request.(*chatRequest)
+	req := p.chat
 	lastUser := -1
 	for i, m := range req.Messages {
 		if m.Role == "user" && !isRuntimeText(chatContentText(m.Content)) {
@@ -166,7 +166,7 @@ func (c chatWire) validateReasoning(p *parsed) *apiError {
 }
 
 func (chatWire) stream(s *sseWriter, p *parsed, pl *plan, _ *quirks) {
-	req := p.request.(*chatRequest)
+	req := p.chat
 	c := &chatStream{s: s, p: p, pl: pl}
 	c.chunk(map[string]any{"role": "assistant", "content": ""}, nil)
 	for _, r := range chunks(pl.reasoning, reasoningChunkBytes) {

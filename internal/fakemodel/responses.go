@@ -55,7 +55,7 @@ func (r responsesWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	}
 	var raw map[string]any
 	_ = json.Unmarshal(body, &raw)
-	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: req.MaxOutputTokens, store: req.Store, include: req.Include, header: h, raw: raw, request: &req, body: body}
+	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: req.MaxOutputTokens, store: req.Store, include: req.Include, header: h, raw: raw, responses: &req, body: body}
 	p.loaded = map[string]bool{}
 	deferredTools, e := readResponsesTools(p, &req)
 	if e != nil {
@@ -247,7 +247,7 @@ func encrypted(id string) string {
 // reasoning item is followed by the output it came with, and its encrypted
 // content is as it was received.
 func (r responsesWire) validateReasoning(p *parsed) *apiError {
-	items := p.request.(*responsesRequest).items
+	items := p.responses.items
 	seen := map[string]bool{}
 	for i, it := range items {
 		kind, _ := it["type"].(string)

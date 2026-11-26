@@ -366,21 +366,17 @@ func expandEnvMappingValues(node *yaml.Node) {
 // Unlike os.ExpandEnv it does not expand a bare $NAME or a lone $, so a literal
 // $ in an API key or header value survives.
 func expandBraceEnv(value string) string {
-	if !strings.Contains(value, "${") {
-		return value
-	}
 	var b strings.Builder
 	b.Grow(len(value))
-	for i := 0; i < len(value); {
-		if value[i] == '$' && i+1 < len(value) && value[i+1] == '{' {
-			if end := strings.IndexByte(value[i+2:], '}'); end >= 0 {
-				b.WriteString(os.Getenv(value[i+2 : i+2+end]))
-				i += 2 + end + 1
-				continue
-			}
+	for {
+		before, rest, found := strings.Cut(value, "${")
+		name, after, closed := strings.Cut(rest, "}")
+		if !found || !closed {
+			b.WriteString(value)
+			return b.String()
 		}
-		b.WriteByte(value[i])
-		i++
+		b.WriteString(before)
+		b.WriteString(os.Getenv(name))
+		value = after
 	}
-	return b.String()
 }

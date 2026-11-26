@@ -44,7 +44,7 @@ func (a anthropicWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *a
 	if e := a.checkRequest(&req, h); e != nil {
 		return nil, e
 	}
-	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: *req.MaxTokens, header: h, raw: raw, request: &req, body: body}
+	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: *req.MaxTokens, header: h, raw: raw, anthropic: &req, body: body}
 	p.loaded = map[string]bool{}
 	deferredTools, e := a.readTools(p, req.Tools)
 	if e != nil {
@@ -380,7 +380,7 @@ func anthropicSignature(prefix, thinking string) string {
 // message that calls a tool starts with a thinking block, the block is as it
 // was received, and it was written under the same prefix.
 func (a anthropicWire) validateReasoning(p *parsed) *apiError {
-	req := p.request.(*anthropicRequest)
+	req := p.anthropic
 	last := req.lastAssistant()
 	if last < 0 {
 		return nil
