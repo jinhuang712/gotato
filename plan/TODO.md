@@ -11,15 +11,6 @@
 - next: repeat the alternation on a quiet machine, and if the gap holds, profile `history_100` and `history_1000` and find what the layers added.
 - blocks: [CP4.2: The scripted benchmarks](ROADMAP.md#cp42-the-scripted-benchmarks), [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn), [B9: CPU per Turn, at 10, 100 and 1,000 messages](GOALS.md#b9-cpu-per-turn-at-10-100-and-1000-messages)
 
-### [P2][TASK] Script the resident memory of the reference service
-
-- description: [B8: Memory per task](GOALS.md#b8-memory-per-task) cites the resident memory of `bench/refservice`, but no script or benchmark measures it; `footprint.sh` and `BenchmarkStartup` are the only ones. The two values on record, 12 and 16 MB on 2026-10-16 and 12.1 and 19.7 MB on 2026-11-03, were taken by hand with `ps`, the second after 200 health checks and 200 `POST /v1/sessions`, so they may not be the same procedure.
-- created: 2026-11-03
-- status: open
-- found: running every scripted check of GOALS on 2026-11-03.
-- next: add the procedure to `bench/refservice` beside `footprint.sh`, print one JSON object, and name it in its README and in [B8: Memory per task](GOALS.md#b8-memory-per-task).
-- blocks: [CP4.2: The scripted benchmarks](ROADMAP.md#cp42-the-scripted-benchmarks), [B8: Memory per task](GOALS.md#b8-memory-per-task)
-
 ### [P2][TASK] Play the live goals that no driver plays yet
 
 - description: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-)'s cost per Turn, [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)'s time and cost, and [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-) are not measured, because their method is not built. `long_session` runs on a scripted fake model, so a live run cannot play it, and no task pauses past a provider's cache retention. The numbers of [B1: Cache hit rate](GOALS.md#b1-cache-hit-rate-) to [B4: Error rate, split by cause](GOALS.md#b4-error-rate-split-by-cause) are from 2026-10-16 and the live run needs a model endpoint and its price.

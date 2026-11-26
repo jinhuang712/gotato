@@ -158,7 +158,7 @@ Run again on 2026-11-03, after the last decision landed: the suites of all six m
 
 **Status:** 🟨
 
-Run on 2026-11-03 on a machine with other work running. They are run again on a quiet machine, with 0.2.0 built beside the current code, because time per Turn looks 10 to 35% above 0.2.0 ([TODO.md](TODO.md)). The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) has no script yet.
+Run on 2026-11-03 on a machine with other work running. They are run again on a quiet machine, with 0.2.0 built beside the current code, because time per Turn looks 10 to 35% above 0.2.0 ([TODO.md](TODO.md)). The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) is measured by `bench/refservice/memory.sh` since 2026-11-27.
 
 **Exit criteria:**
 

@@ -51,7 +51,7 @@ Goals
 │   ├── ✅ B5: Gotato's time per Turn — 0.15 ms for a lookup
 │   ├── ✅ B6: Time added before the first token — 0.1 to 0.5 ms
 │   ├── ✅ B7: Cold-load time — 1.6 ms at 1,000 messages
-│   ├── ✅ B8: Memory per task — 12 MB resident when idle
+│   ├── ✅ B8: Memory per task — 13.5 MB resident when idle
 │   ├── ✅ B9: CPU per Turn at 10, 100 and 1,000 messages — 0.13, 0.46 and 3.4 ms
 │   ├── ✅ B10: Startup time — 30 ms
 │   ├── ✅ B11: Concurrent Runs per instance — between 4 and 8
@@ -350,7 +350,7 @@ Heap per live Session, and the resident memory of the reference service.
 
 **Want:** [A small footprint](../PROPOSAL.md#it-fits-into-your-service), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
 
-**Problem set:** `BenchmarkSessionFootprint` (100 Sessions, idle and after 25 tool calls with 100 KB of history each), `BenchmarkWarmSessionFootprint` (100 warm Sessions of about 200-byte Messages) and the reference service's resident memory. A coding-agent session starts at 1 GiB ([Hosting the Agent SDK](https://code.claude.com/docs/en/agent-sdk/hosting)).
+**Problem set:** `BenchmarkSessionFootprint` (100 Sessions, idle and after 25 tool calls with 100 KB of history each), `BenchmarkWarmSessionFootprint` (100 warm Sessions of about 200-byte Messages) and the reference service's resident memory, idle and after 200 health checks and 200 new Sessions, which `bench/refservice/memory.sh` measures. A coding-agent session starts at 1 GiB ([Hosting the Agent SDK](https://code.claude.com/docs/en/agent-sdk/hosting)).
 
 **Formula:**
 
@@ -359,7 +359,7 @@ heap per Session   = (heap with N Sessions − heap with none) / N        bytes
 resident memory    = the `ps` RSS of the stripped binary                KB
 ```
 
-**Last score:** on 2026-11-03, heap per live Session 4 to 9 KB idle and 253 to 264 KB after 25 tool calls (190 to 210 KB on 2026-10-16). A warm Session holds its Record and Writer between Runs: 8 to 15 KB with 10 Messages, 49 to 73 KB with 100 and 575 to 586 KB with 1,000, about 570 bytes a Message, nearly three times the Message's own size. The reference service holds 12.1 MB resident when idle and 19.7 MB after 200 health checks and 200 new Sessions (12 MB and 16 MB on 2026-10-16); that run was made by hand, since no script plays it ([TODO.md](TODO.md)).
+**Last score:** on 2026-11-03, heap per live Session 4 to 9 KB idle and 253 to 264 KB after 25 tool calls (190 to 210 KB on 2026-10-16). A warm Session holds its Record and Writer between Runs: 8 to 15 KB with 10 Messages, 49 to 73 KB with 100 and 575 to 586 KB with 1,000, about 570 bytes a Message, nearly three times the Message's own size. The reference service holds 13.5 MB resident when idle and 20.7 to 21.4 MB after 200 health checks and 200 new Sessions, by `memory.sh` on 2026-11-27 (12.1 and 19.7 MB on 2026-11-03, and 12 and 16 MB on 2026-10-16, both taken by hand with `ps`, so not quite the same procedure).
 
 #### B9: CPU per Turn, at 10, 100 and 1,000 messages
 
