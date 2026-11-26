@@ -258,7 +258,7 @@ func mergeRecapAsk(request MergeRequest) string {
 	if loc == nil {
 		loc = time.UTC
 	}
-	label := rangeLabel(request.Numbers())
+	label := rangeLabel(request.numbers())
 	var b strings.Builder
 	fmt.Fprintf(&b, `%[3]s the recaps below. They close the oldest stretch of the
 conversation, segments %[1]s, and your recap takes their place. The user's
@@ -496,6 +496,6 @@ type MergeRequest struct {
 	Location *time.Location
 }
 
-// Numbers returns the numbers of the Segments the merge stands for, oldest
+// numbers returns the numbers of the Segments the merge stands for, oldest
 // first, which read_segment reads once it is merged.
-func (r MergeRequest) Numbers() []int { return numbersOf(r.Segments) }
+func (r MergeRequest) numbers() []int { return numbersOf(r.Segments) }

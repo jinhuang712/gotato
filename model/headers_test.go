@@ -69,7 +69,7 @@ func TestRequestHeadersFromContext(t *testing.T) {
 		t.Fatalf("default user agent = %q", got)
 	}
 	var unset context.Context
-	if RequestHeaders(context.Background()) != nil || RequestHeaders(unset) != nil {
+	if requestHeaders(context.Background()) != nil || requestHeaders(unset) != nil {
 		t.Fatal("empty contexts carry no headers")
 	}
 }

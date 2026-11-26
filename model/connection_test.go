@@ -235,11 +235,11 @@ func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *test
 	}
 }
 
-// RequestHeaders returns a copy: a caller's write does not reach the context.
+// requestHeaders returns a copy: a caller's write does not reach the context.
 func TestRequestHeadersReturnsACopy(t *testing.T) {
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"x-session": "a"})
-	RequestHeaders(ctx)["x-session"] = "mutated"
-	if got := RequestHeaders(ctx)["x-session"]; got != "a" {
+	requestHeaders(ctx)["x-session"] = "mutated"
+	if got := requestHeaders(ctx)["x-session"]; got != "a" {
 		t.Fatalf("a caller's write reached the context: x-session = %q", got)
 	}
 }

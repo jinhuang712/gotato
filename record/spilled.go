@@ -113,12 +113,12 @@ func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled gotato.S
 	return body, false, nil
 }
 
-// FindSpilled finds the spilled result of a Tool call that a Segment of the
+// findSpilled finds the spilled result of a Tool call that a Segment of the
 // Record closed over: in the Record's own log first, then in the log of each
 // source Session of its Segments, newest Segment first, within the Entries the
 // Segment covers (a fork inherits Segments whose Entries are its parent's). The
 // result names that Session in SessionID, so SpilledBody reads it there.
-func (s *Record) FindSpilled(ctx context.Context, log EntryLog, call gotato.ToolCallID) (spilled gotato.SpilledResult, ok bool, err error) {
+func (s *Record) findSpilled(ctx context.Context, log EntryLog, call gotato.ToolCallID) (spilled gotato.SpilledResult, ok bool, err error) {
 	spilled, ok, err = findSpilled(ctx, log, s.ID(), call, 0)
 	if err != nil || ok {
 		return spilled, ok, err

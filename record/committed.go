@@ -14,7 +14,7 @@ type EntryLog interface {
 	Log(ctx context.Context, id string, after uint64, limit int) ([]Entry, error)
 }
 
-// CommittedMessages reads back the Messages that Entries from to to (both
+// committedMessages reads back the Messages that Entries from to to (both
 // included) of Record id committed, in order, as they were: this is how a
 // Segment's originals are read once the Context holds only its rendering. A
 // Message the log holds twice is returned once.
@@ -23,7 +23,7 @@ type EntryLog interface {
 // Segment did not record where its Messages are), the Record is gone, or the
 // Entries at the start of the range were removed, which a team does when it
 // prunes the log before a Checkpoint. What was left is still returned.
-func CommittedMessages(ctx context.Context, log EntryLog, id string, from, to uint64) (messages []gotato.Message, complete bool, err error) {
+func committedMessages(ctx context.Context, log EntryLog, id string, from, to uint64) (messages []gotato.Message, complete bool, err error) {
 	if from == 0 || to < from {
 		return nil, false, nil
 	}

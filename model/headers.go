@@ -36,7 +36,7 @@ func WithRequestHeaders(ctx context.Context, headers map[string]string) context.
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	merged := maps.Clone(RequestHeaders(ctx))
+	merged := maps.Clone(requestHeaders(ctx))
 	if merged == nil {
 		merged = make(map[string]string, len(headers))
 	}
@@ -44,9 +44,9 @@ func WithRequestHeaders(ctx context.Context, headers map[string]string) context.
 	return context.WithValue(ctx, requestHeadersKey{}, merged)
 }
 
-// RequestHeaders returns a copy of the per-request headers attached to ctx, or
+// requestHeaders returns a copy of the per-request headers attached to ctx, or
 // nil. Writing to it changes nothing in ctx.
-func RequestHeaders(ctx context.Context) map[string]string {
+func requestHeaders(ctx context.Context) map[string]string {
 	if ctx == nil {
 		return nil
 	}

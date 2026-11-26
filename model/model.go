@@ -193,7 +193,7 @@ func (c *Client) Stream(ctx context.Context, request gotato.ModelRequest) (gotat
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := checkHeaders(RequestHeaders(ctx)); err != nil {
+	if err := checkHeaders(requestHeaders(ctx)); err != nil {
 		// Sending it again cannot help, so it is not a transport failure.
 		return nil, &Error{Message: "a request header is not valid: " + err.Error()}
 	}
@@ -231,7 +231,7 @@ func (c *Client) baseHeader(ctx context.Context, cacheKey string) http.Header {
 	for name, value := range c.conn.Headers {
 		header.Set(name, value)
 	}
-	for name, value := range RequestHeaders(ctx) {
+	for name, value := range requestHeaders(ctx) {
 		header.Set(name, value)
 	}
 	if c.conn.CacheKeyHeader != "" && cacheKey != "" {

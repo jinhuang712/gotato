@@ -91,7 +91,7 @@ func (o recordOriginals) result(ctx context.Context, call gotato.ToolCallID) (go
 		// The Context no longer holds the Message of a call that a Segment
 		// closed over; its Entry is still in the log.
 		var err error
-		spilled, found, err = o.rec.FindSpilled(ctx, o.log, call)
+		spilled, found, err = o.rec.findSpilled(ctx, o.log, call)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return gotato.Message{}, err
 		}
@@ -119,7 +119,7 @@ func (o recordOriginals) result(ctx context.Context, call gotato.ToolCallID) (go
 
 // find looks for the latest Message that match accepts: in the Context, which
 // holds the tail, and then in the Entries of each Segment
-// (record.CommittedMessages), newest first. A Message that is in none of
+// (committedMessages), newest first. A Message that is in none of
 // them is ErrRemoved when some of those Entries are gone or were not recorded,
 // so it may have been in them, and ErrNoOriginal otherwise.
 func (o recordOriginals) find(ctx context.Context, match func(gotato.Message) bool) (gotato.Message, error) {
@@ -167,7 +167,7 @@ func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages
 	if err != nil || !same {
 		return nil, false, same, err
 	}
-	messages, complete, err = CommittedMessages(ctx, o.log, id, at.source.FromNumber, at.source.ToNumber)
+	messages, complete, err = committedMessages(ctx, o.log, id, at.source.FromNumber, at.source.ToNumber)
 	return messages, complete, true, err
 }
 
