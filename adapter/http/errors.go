@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
@@ -157,10 +158,20 @@ func writeFailure(w http.ResponseWriter, err error) {
 			w.Header().Set(WriterHeader, writer)
 		}
 		if ms, convErr := strconv.ParseInt(runtimeErr.Details["retry_after_ms"], 10, 64); convErr == nil {
-			w.Header().Set("Retry-After", strconv.FormatInt((ms+999)/1000, 10))
+			w.Header().Set("Retry-After", strconv.FormatInt(wholeSeconds(time.Duration(ms)*time.Millisecond), 10))
 		}
 	}
 	writeJSON(w, StatusFor(err), failureOf(err))
+}
+
+// wholeSeconds is d in seconds, rounded up, so that Retry-After, which counts whole
+// seconds, never says earlier than the Session frees.
+func wholeSeconds(d time.Duration) int64 {
+	seconds := int64(d / time.Second)
+	if d%time.Second > 0 {
+		seconds++
+	}
+	return seconds
 }
 
 // writeError answers with a plain message and the status the caller chose.
