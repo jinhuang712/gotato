@@ -15,7 +15,7 @@ Roadmap
     ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-03
     ├── 🟨 CP4.2: The scripted benchmarks — measured again on a quiet machine
     ├── ⬜ CP4.3: The live run — measures what only a real model can
-    ├── ⬜ CP4.4: Breaking changes are written down — checked against 0.2.0
+    ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
     └── ⬜ CP4.5: The version is cut
 ```
 
@@ -193,9 +193,9 @@ The last live results are older than the layers of CP3, and three measures have 
 
 ### CP4.4: Breaking changes are written down
 
-**Status:** ⬜
+**Status:** ✅ 2026-11-27
 
-Each break under Unreleased has its before-and-after entry, `apidiff` is run on the shipped packages against `v0.2.0`, and the HTTP contract version is settled ([TODO.md](TODO.md)).
+Each break under Unreleased has its before-and-after entry, the shipped packages, the HTTP routes and bodies and the Event kinds were compared with `v0.2.0`, and the HTTP contract version is `"2"`.
 
 **Exit criteria:**
 

@@ -37,7 +37,7 @@ Goals
 │   ├── ✅ O8: No failures caused by Gotato — 0 Runs and 0 tool calls
 │   ├── ✅ O9: Context fidelity — inspection shows the request a Turn sends
 │   ├── ✅ O10: Effect cap holds — no tool above the cap reaches the model
-│   └── ⬜ O11: Breaking changes are written down — each has a before and after entry
+│   └── ✅ O11: Breaking changes are written down — each has a before and after entry
 ├── Measures
 │   ├── ⬜ M1: Context size and cost per Turn by the Session's age ⭐ — size measured, cost not
 │   ├── ⬜ M2: The first request after an idle return ⭐ — not measured
@@ -166,7 +166,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** at each release, 100% of the breaking changes since the first release have a before-and-after entry in CHANGELOG.md, and each one that touches HTTP raises the contract version. The review runs `apidiff` on the shipped packages against the previous tag, and compares the HTTP routes and bodies, the Event kinds and fields, and the stored shapes.
 
-**Status:** ⬜ Not checked since 0.2.0, the first release, which had no earlier form to break. The check is due at 0.3.0: the Unreleased entries carry before-and-after notes, and `apidiff` has not been run. The HTTP contract version is still `"1"` while Unreleased changes the answer of `GET /v1/sessions` ([TODO.md](TODO.md)).
+**Status:** ✅ Checked on 2026-11-27 for 0.3.0. Every exported name of the shipped packages of 0.2.0 (1,564 names), every HTTP route and body and every Event kind and field was compared with the code: `apidiff` for the packages that kept their path, and by name and shape for those that were renamed or split. Each break has an entry under Unreleased, two of them after this review (the fields the create and fork answers dropped, and one more removed name), and the HTTP contract version is `"2"`.
 
 ### Measures
 
