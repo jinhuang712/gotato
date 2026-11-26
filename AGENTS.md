@@ -39,7 +39,7 @@ The module root holds the documents and the module files, and no Go code. The tr
 | `gotato/`, `ref/`, `record/`, `store/`, `profile/`, `host/` | The layers of the runtime, from the core down to the host (see *Hard architectural rules*) |
 | `store/storetest/` | The Store contract suite |
 | `model/`, `testkit/` | The bridge to a model over HTTP, and the fakes for tests |
-| `internal/` | Shared packages (`text`, `hostlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight` and `gatewayconf`) |
+| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight` and `gatewayconf`) |
 | `adapter/http/`, `adapter/mcp/` | Adapters, each a Go module of its own |
 | `examples/larkbot/` | An application, a Go module of its own |
 | `bench/refservice/` | The reference service that GOALS measures, a Go module of its own |
@@ -94,7 +94,7 @@ There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd
 - **Keep `profile` between `host` and `store`.** It holds the AgentProfiles and TaskSpecs a host registers, and imports no `host`.
 - **Keep `model`, `testkit` and the adapters beside the layers.** They import down, and no layer imports them.
 - **Keep the layering test passing.** `gotato/layering_test.go` enforces all of this and holds the allowed imports.
-- **`internal/` holds two kinds of package.** The shared ones (`internal/text`, `internal/hostlink`) import the standard library only, and any shipped package may import them. Our test tools (`internal/reftasks`, `internal/workload`, `internal/fakemodel` and `internal/cmd/...`) are imported by no shipped package.
+- **`internal/` holds two kinds of package.** The shared ones (`internal/text`, `internal/hostlink`, `internal/recordlink`) import the standard library only, and any shipped package may import them. Our test tools (`internal/reftasks`, `internal/workload`, `internal/fakemodel` and `internal/cmd/...`) are imported by no shipped package.
 - **Prefer the standard library.** Add a dependency only after checking that the standard library or a smaller solution falls short. The root module depends only on `gopkg.in/yaml.v3`, which `internal/cmd/gatewayconf` (the test tools' gateway file) uses and no shipped package imports.
 
 ## Keeping it small
@@ -132,7 +132,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 | Every exported name has a doc comment that starts with its name, which the linter checks | `// RunStarted is published when a Run starts.` |
 | A field that holds a count names its unit: `Tokens`, `Messages` or `Bytes` | `TailTokens`, `KeepMessages`, `TokensBefore` |
 | The reason an Event happened is a `…Why` type and the JSON field `why`; the reason a thing stopped or was asked for is a `…Reason` | `ClaimWhy`, `CompactionWhy`; `StopReason`, `CompactReason` |
-| `With…` is an Option, or a function that returns a modified copy of its value, as the standard library's `Request.WithContext` does | `WithModel`; `Event.WithNumber` |
+| `With…` is an Option, or a function that returns a modified copy of its value, as the standard library's `Request.WithContext` does | `WithModel`; `ModelRecap.WithAgentModel` |
 | A name read with its package says what it is; a bare noun that does not (`Block`) takes the noun it belongs to | `gotato.ContextBlock` |
 
 ## Development workflow

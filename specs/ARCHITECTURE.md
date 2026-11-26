@@ -169,6 +169,6 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 
 ## Outside the library
 
-- `internal/text/` and `internal/hostlink/` are shared packages that the shipped packages may import.
+- `internal/text/`, `internal/hostlink/` and `internal/recordlink/` are shared packages that the shipped packages may import.
 - `examples/larkbot/` is a chat bot on several instances, a module of its own that nothing imports.
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.

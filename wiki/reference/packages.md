@@ -23,7 +23,7 @@ github.com/jinhuang712/gotato
 ├── model/             the bridge to a model over HTTP
 ├── host/              hosting many Sessions on many instances: the Runner
 ├── testkit/           fakes for tests
-├── internal/          text, hostlink: shared by the packages above (standard library only);
+├── internal/          text, hostlink, recordlink: shared by the packages above (standard library only);
 │                      the rest are our own test tools, the test CLI (internal/cmd/gotato) among them,
 │                      which no shipped package imports
 ├── adapter/http/      a module of its own: an HTTP API over host
@@ -90,13 +90,13 @@ An arrow reads "imports". Some imports skip a layer, and the table lists all of 
 |---|---|
 | `ref` | none (the standard library) |
 | `gotato` | `ref` (and the standard library, and the shared `internal/text` and `internal/hostlink`) |
-| `record` | `gotato`, `ref` |
-| `store` | `gotato`, `record` |
+| `record` | `gotato`, `ref` (and the shared `internal/text`, `internal/hostlink` and `internal/recordlink`) |
+| `store` | `gotato`, `record` (and the shared `internal/text`, `internal/hostlink` and `internal/recordlink`) |
 | `model` | `gotato` (and the shared `internal/text`) |
-| `testkit` | `gotato`, `record` |
+| `testkit` | `gotato`, `record` (and the shared `internal/text` and `internal/hostlink`) |
 | `store/storetest` | `gotato`, `record`, `store` |
 | `profile` | `gotato`, `record`, `store` |
-| `host` | `gotato`, `record`, `store`, `profile` |
+| `host` | `gotato`, `record`, `store`, `profile` (and the shared `internal/hostlink`) |
 | `adapter/http` | `gotato`, `record`, `store`, `host` |
 | `adapter/mcp` | `gotato` |
 

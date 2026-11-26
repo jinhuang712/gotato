@@ -44,6 +44,23 @@
 - found: splitting the wiki into pages on 2026-11-03.
 - next: write a script in `scripts/` that extracts the blocks of each page, compiles them against the root module, and lists the pages whose blocks are not run; then name the test or mark the block.
 
+### [P3][DISCUSSION] Exported names a user sees that may go after 0.3.0
+
+- description: before 0.3.0 the names only another layer calls went behind internal links and the names nothing called went (decision 057). These are visible to a user, so removing one changes what a user's code does and needs its own decision:
+  - The 38 `MarshalJSON` methods of the core's Event types repeat `gotato.MarshalEvent`, which writes the kind of any Event. Without them `json.Marshal(event)` loses `kind`, and `record.Document` would need its own encoding.
+  - profile's typed errors `UnknownNameError` and `WidenError`, their methods and the `Kind…` constants (11 names) beside the sentinels `ErrUnknownName` and `ErrWidens`; they carry the name and the kind a caller may want.
+  - profile's stored-document types (`AgentProfileDoc`, `TaskSpecDoc`, `CompactDoc`, `ToolSetRef`) appear in no exported signature, and `TaskSpec.Narrow`, `TaskSpec.Apply`, `Catalog.Model`, `Catalog.Tool`, `Catalog.ToolSet` and `ToolSetMode.Valid` are called only inside `profile`.
+  - storetest's `CheckRecords`, `CheckLister` and `CheckLiveness` are the `Run…` suites without `testing.T`.
+  - adapter/mcp's `WithClientInfo` and `WithoutNotifications` are settings with no stated reason, each set by one test.
+  - record's `Cutter`, `Picker` and `Trigger` have one implementation each, while the Compactor's doc promises that a user can replace a part.
+  - `ContextTransformer` and `MessageConverter` shape the model's view beside `ContextBuilder`, with no implementation outside the core's tests.
+  - The store's options for hosts (`WithGuard`, `WithHolderCheck`, `WithWaited`, `Writer.SetPublisher`, `Writer.Resume`, `WriteTimeout`) are used only by `host`; they stay exported for a team that writes its own host, which is not a use anyone has asked for yet.
+- created: 2026-11-27
+- status: open
+- found: the review of the exported names before 0.3.0, with the questions of *Keeping it small* in AGENTS.md.
+- next: decide each with the questions of *Keeping it small*; a removal is a break with its CHANGELOG entry.
+- related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns)
+
 ### [P3][IDEA] Operators see little of an instance
 
 - description: Instance Events are readable only from Go, there is no hook for metrics, and `/readyz` reports four fields.
