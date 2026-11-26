@@ -308,6 +308,11 @@ func logFields(l string) map[string]string {
 	return kv
 }
 
+// livePodFields is the fields kubectl prints for a pod that is not being
+// deleted: its name and its Ready status, the empty deletion timestamp
+// between them dropped by strings.Fields.
+const livePodFields = 2
+
 // pods lists the bot pods that exist now (name -> ready).
 func (e *env) pods(ctx context.Context) (map[string]bool, error) {
 	out, err := e.kubectl(ctx, "get", "pods", "-l", "app=larkbot", "-o",
@@ -321,7 +326,7 @@ func (e *env) pods(ctx context.Context) (map[string]bool, error) {
 		if len(f) == 0 {
 			continue
 		}
-		m[f[0]] = f[len(f)-1] == "True" && len(f) == 2
+		m[f[0]] = f[len(f)-1] == "True" && len(f) == livePodFields
 	}
 	return m, nil
 }

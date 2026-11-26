@@ -100,11 +100,12 @@ func tagOf(text string) (string, bool) {
 
 // phaseOf is the phase of a tag such as T[s7-A-03-a]: the part after the scenario name.
 func phaseOf(tag string) string {
-	parts := strings.Split(strings.TrimSuffix(strings.TrimPrefix(tag, "T["), "]"), "-")
-	if len(parts) < 2 {
+	_, rest, ok := strings.Cut(strings.TrimSuffix(strings.TrimPrefix(tag, "T["), "]"), "-")
+	if !ok {
 		return "?"
 	}
-	return parts[1]
+	phase, _, _ := strings.Cut(rest, "-")
+	return phase
 }
 
 // tally adds the counts of one Transcript to the per-phase totals.
