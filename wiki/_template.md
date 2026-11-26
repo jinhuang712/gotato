@@ -12,7 +12,7 @@ By the end of this page you have <one result, in the reader's words>. You need <
 // code that a test runs
 ```
 
-This example is run as a test: `TestName` in `package/file_test.go`. <Or: This example has not been run.>
+This example is run as a test: `TestName` in `package/file_test.go`. <Or, once in the opening paragraph: Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.>
 
 ## <The next step>
 

@@ -96,6 +96,6 @@ Look a thing up.
 - **One page, one thing.** A tutorial teaches, a how-to finishes one task, a reference is looked up. Why it works this way is not here: the specs explain the mechanism, [PHILOSOPHY](../PHILOSOPHY.md) the reasons.
 - **The wiki holds no fact that another document owns.** What a feature does is in [FEATURES](../FEATURES.md), the defaults of the host are in the [RUNBOOK](../RUNBOOK.md), how a part works is in its spec. A page points to them.
 - **Every page** opens with a breadcrumb and "By the end of this page…", states what it needs, and ends with a See also.
-- **Every block of code** is run by a test the page names, or the page says it has not been run.
+- **Every block of Go code** compiles, which `scripts/check.sh` checks, and is run by a test the page names, or the page says that no test runs it.
 - **A page changes in the same change as the behavior it describes,** like the other documents.
 - **A new page** starts from [the template](_template.md) and is added to this page.

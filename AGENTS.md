@@ -39,7 +39,7 @@ The module root holds the documents and the module files, and no Go code. The tr
 | `gotato/`, `ref/`, `record/`, `store/`, `profile/`, `host/` | The layers of the runtime, from the core down to the host (see *Hard architectural rules*) |
 | `store/storetest/` | The Store contract suite |
 | `model/`, `testkit/` | The bridge to a model over HTTP, and the fakes for tests |
-| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight` and `gatewayconf`) |
+| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, `wikicode` and `gatewayconf`) |
 | `adapter/http/`, `adapter/mcp/` | Adapters, each a Go module of its own |
 | `examples/larkbot/` | An application, a Go module of its own |
 | `bench/refservice/` | The reference service that GOALS measures, a Go module of its own |
@@ -139,7 +139,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 
 1. **Inspect before editing.** Read the package, its tests and the `FEATURES.md` row you are about to change.
 2. **Run the focused tests first,** such as `go test ./record/... ./store/...`.
-3. **Run the full checks with `scripts/check.sh`.** It runs gofmt on the tracked `.go` files outside `notes/`, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapter/http`, to check only those; the root is `.`.
+3. **Run the full checks with `scripts/check.sh`.** It runs gofmt on the tracked `.go` files outside `notes/`, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, compiles the Go code of the wiki with the root module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapter/http`, to check only those; the root is `.`.
 4. **Choose the modules by what you touched.**
 
    | You touched | Run |
@@ -220,7 +220,7 @@ When writing or rewriting a project document:
 - **Put the answer first.** Open a long document so a reader sees the whole of it at a glance, with a TL;DR outline or the few points the document is built around, and then write freely. [FEATURES.md](FEATURES.md) opens with its Summary tree of every group and feature, and each new feature takes the next number in its group.
 - **Explain in a short paragraph,** written as one block. Put separate points in a list, one sentence to a bullet, and never stack sentences line by line.
 - **Use tables and diagrams** where they read better than prose, and introduce each with a sentence that says what it shows.
-- **Hold no code chunk.** A command longer than two lines belongs in a script in `scripts/`, and the document names the script. A formula, a tree or a short command is fine. The wiki is the one exception: its pages hold the code a reader copies, and each block is run by a test the page names, or the page says it has not been run.
+- **Hold no code chunk.** A command longer than two lines belongs in a script in `scripts/`, and the document names the script. A formula, a tree or a short command is fine. The wiki is the one exception: its pages hold the code a reader copies, and each block of Go code compiles, which `scripts/check.sh` checks, and is run by a test the page names, or the page says that no test runs it.
 - **Write an ID with its name,** such as "T4: A short skill". Make every reference to a document, a goal, a feature or a guideline a Markdown link wherever the table in *Where a document may link* allows it.
 - **List the items instead of giving a range,** and prefer a number to an adjective, with its source or left open.
 - **Write dates as `YYYY-MM-DD`.** Keep status marks out of headings, so the links to them stay stable.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Go modules of the repository the way CI does: gofmt, go build,
-# go vet, go test -race and golangci-lint.
+# go vet, go test -race and golangci-lint, and with the root module the Go
+# code of the wiki (internal/cmd/wikicode).
 #
 # Usage: scripts/check.sh [module-path ...]
 #   With no argument it checks every module; with paths (for example
@@ -80,7 +81,8 @@ lint() {
     skip "$1" "not installed"
     return
   fi
-  if out=$(golangci-lint run ./... 2>&1); then
+  # Each checkout lints with a cache of its own, so two may lint at once.
+  if out=$(golangci-lint run --allow-parallel-runners ./... 2>&1); then
     echo "ok    $1 golangci-lint"
   elif grep -q 'used to build golangci-lint is lower than the targeted Go version' <<<"$out"; then
     skip "$1" "built with an older Go than the module targets"
@@ -100,6 +102,9 @@ for m in "${modules[@]}"; do
   step "$m go vet" go vet ./...
   step "$m go test -race" go test -race ./...
   lint "$m"
+  if [ "$m" = . ]; then
+    step ". wiki code" go run ./internal/cmd/wikicode
+  fi
   popd >/dev/null
 done
 

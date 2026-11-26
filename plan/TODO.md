@@ -11,14 +11,6 @@
 - next: build a live form of the long session, and a task with a pause, in `internal/reftasks`, so `gotato-workload -live` can play them.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
 
-### [P2][TASK] Check the Go code of the wiki
-
-- description: the wiki holds 67 blocks of Go code. A few pages say which test runs them, such as `Example` in `gotato/example_test.go`, and the rest are not known to compile. The wiki's own rule says a block is run by a test the page names, or the page says it has not been run.
-- created: 2026-11-03
-- status: open
-- found: splitting the wiki into pages on 2026-11-03.
-- next: write a script in `scripts/` that extracts the blocks of each page, compiles them against the root module, and lists the pages whose blocks are not run; then name the test or mark the block.
-
 ### [P3][DISCUSSION] Exported names a user sees that may go after 0.3.0
 
 - description: before 0.3.0 the names only another layer calls went behind internal links and the names nothing called went (decision 057). These are visible to a user, so removing one changes what a user's code does and needs its own decision:
