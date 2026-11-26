@@ -484,6 +484,11 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 	if entries, err := runner.Tools(context.Background(), "twice", ""); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
 		t.Fatalf("Runner.Tools = %+v, %v, want invalid_argument", entries, err)
 	}
+	// The error names the Agent and the Tool ID, not the Tool.
+	_, err := runner.Tools(context.Background(), "twice", "")
+	if want := "host: Agent twice has two Tools with ID lookup"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("Runner.Tools err = %v, want it to contain %q", err, want)
+	}
 }
 
 // An unknown tool is refused before the Session is claimed: the Record is not written.

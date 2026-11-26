@@ -176,15 +176,15 @@ func agentToolEntries(ctx context.Context, spec profile.AgentProfile, filter *se
 		return nil, err
 	}
 	for _, tool := range offered {
-		spec, err := specOf(tool)
+		toolSpec, err := specOf(tool)
 		if err != nil {
 			return nil, err
 		}
 		// [CONTRACT] the listing refuses the surface a Session refuses: a Tool ID two parts of the Agent supply.
-		if slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == spec.ID }) {
-			return nil, gotato.ErrorOf(gotato.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+spec.ID)
+		if slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == toolSpec.ID }) {
+			return nil, gotato.ErrorOf(gotato.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+toolSpec.ID)
 		}
-		entries = append(entries, ToolEntry{Spec: spec, Active: filter.active(spec.ID)})
+		entries = append(entries, ToolEntry{Spec: toolSpec, Active: filter.active(toolSpec.ID)})
 	}
 	return entries, nil
 }
