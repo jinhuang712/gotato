@@ -14,6 +14,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -24,7 +25,7 @@ func anyAddress(string) bool { return true }
 
 func newServer(t *testing.T) (*httptest.Server, *host.Runner) {
 	t.Helper()
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{
 		{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"},
@@ -120,7 +121,7 @@ func newAdvertisedInstance(t *testing.T, st store.Store, name string, model gota
 func (in *instance) start(t *testing.T, cfg host.Config, model gotato.Model, options []httpapi.Option) *instance {
 	t.Helper()
 	cfg.Heartbeat = host.Heartbeat{TTL: 5 * time.Second, Wait: 3 * time.Second}
-	runner, err := host.New(withAgents(cfg, []profile.AgentProfile{{Name: "echo", Model: model}}...))
+	runner, err := host.New(workload.WithAgents(cfg, []profile.AgentProfile{{Name: "echo", Model: model}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,16 +187,3 @@ func running(t *testing.T, in *instance, g *gate) (string, func() host.RunRespon
 }
 
 func newGate() *gate { return &gate{started: make(chan struct{}, 4), release: make(chan struct{})} }
-
-// withAgents registers agents as the Config's AgentProfiles, the first the
-// default.
-func withAgents(cfg host.Config, agents ...profile.AgentProfile) host.Config {
-	registry := profile.NewRegistry(nil)
-	for _, agent := range agents {
-		if err := registry.RegisterAgentProfileInline(agent); err != nil {
-			panic(err)
-		}
-	}
-	cfg.Profiles, cfg.DefaultAgent = registry, agents[0].Name
-	return cfg
-}

@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -25,7 +26,7 @@ import (
 // removes the dead instance's row, so no short TTL is needed to wait it out.
 func memberRunner(t *testing.T, st store.Store, task reftasks.Task, instance string) *host.Runner {
 	t.Helper()
-	runner, err := host.New(withAgents(host.Config{Store: st, Instance: instance, Heartbeat: host.Heartbeat{TTL: 5 * time.Second, Wait: 2 * time.Second}}, []profile.AgentProfile{{
+	runner, err := host.New(workload.WithAgents(host.Config{Store: st, Instance: instance, Heartbeat: host.Heartbeat{TTL: 5 * time.Second, Wait: 2 * time.Second}}, []profile.AgentProfile{{
 		Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits,
 	}}...))
 	if err != nil {

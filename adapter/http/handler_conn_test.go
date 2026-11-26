@@ -21,6 +21,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -48,7 +49,7 @@ func (hangingStream) Close() error { return nil }
 // A client that disconnects mid-stream still gets its Run settled and saved
 // (GOALS.md O7).
 func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,11 +127,11 @@ func (m gatedModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
 func TestBusyOnAnotherInstanceAnswers409WithRetryAfter(t *testing.T) {
 	store := memStore()
 	held := gatedModel{gate: make(chan struct{}), started: make(chan struct{})}
-	holder, err := host.New(withAgents(host.Config{Store: store, Instance: "instance-a"}, []profile.AgentProfile{{Name: "slow", Model: held}}...))
+	holder, err := host.New(workload.WithAgents(host.Config{Store: store, Instance: "instance-a"}, []profile.AgentProfile{{Name: "slow", Model: held}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := host.New(withAgents(host.Config{Store: store, Instance: "instance-b", Heartbeat: host.Heartbeat{Wait: 100 * time.Millisecond}}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
+	other, err := host.New(workload.WithAgents(host.Config{Store: store, Instance: "instance-b", Heartbeat: host.Heartbeat{Wait: 100 * time.Millisecond}}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +271,7 @@ func bulkRunSession(t *testing.T, calls int) (*host.Runner, record.Info) {
 	for i := range uses {
 		uses[i] = gotato.ToolCall{ID: gotato.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
 	}
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{{
 		Name:  "bulk",
@@ -345,7 +346,7 @@ func TestStreamingRoutesAnswerCapacityBeforeTheStream(t *testing.T) {
 	gate := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	model.Block = gate
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 
 		Admitter: host.Limits{MaxActiveRuns: 1},
@@ -472,7 +473,7 @@ func TestDrainEndsStreamsInOrder(t *testing.T) {
 	t.Cleanup(openGate)
 	hanging := startedModel{started: make(chan struct{}, 4)}
 	store := memStore()
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: store,
 	}, []profile.AgentProfile{{Name: "gated", Model: gated}, {Name: "hanging", Model: hanging}}...))
 	if err != nil {
@@ -679,7 +680,7 @@ func fullServer(t *testing.T) (*httptest.Server, *host.Runner, func()) {
 	gate := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	model.Block = gate
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 
 		Bounds: host.Bounds{MaxActiveSessions: 1},

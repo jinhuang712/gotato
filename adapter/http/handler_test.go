@@ -20,6 +20,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -30,7 +31,7 @@ func TestReadyzReportsDraining(t *testing.T) {
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{{Name: "slow", Model: model}}...))
 	if err != nil {
@@ -287,7 +288,7 @@ func TestHealthAndAgents(t *testing.T) {
 }
 
 func TestAgentsReportMaxEffect(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{
 		{Name: "open", Model: testkit.EchoModel{}},
@@ -359,7 +360,7 @@ func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, 
 }
 
 func TestInternalErrorsDoNotLeakStoreDetails(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: asStore(&failingSaveStore{parts: partsOf(memStore()), failFinal: true}),
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
@@ -396,7 +397,7 @@ func (overflowErr) Error() string         { return "prompt is too long" }
 func (overflowErr) ContextOverflow() bool { return true }
 
 func TestContextOverflowRunReportsItsCodeAndMapsTo422(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{{Name: "big", Model: overflowingModel{}}}...))
 	if err != nil {
@@ -486,7 +487,7 @@ func TestForwardDoesNotFollowARedirectOutOfTheAllowList(t *testing.T) {
 
 func forwardRunner(t *testing.T, st store.Store, agent profile.AgentProfile, mutate func(*host.Config)) *host.Runner {
 	t.Helper()
-	cfg := withAgents(host.Config{Store: st, Heartbeat: host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}}, []profile.AgentProfile{agent}...)
+	cfg := workload.WithAgents(host.Config{Store: st, Heartbeat: host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}}, []profile.AgentProfile{agent}...)
 	mutate(&cfg)
 	r, err := host.New(cfg)
 	if err != nil {
@@ -549,7 +550,7 @@ func (panickingStopper) Stop(context.Context, gotato.TurnSnapshot) (gotato.StopD
 
 // What an Extension panicked with does not reach the client of a Run.
 func TestExtensionPanicTextDoesNotReachTheClient(t *testing.T) {
-	r, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, Extensions: []any{panickingStopper{}}}}...))
+	r, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, Extensions: []any{panickingStopper{}}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +572,7 @@ func TestExtensionPanicTextDoesNotReachTheClient(t *testing.T) {
 // A JSON body is one value: data after it is refused, and the request does not
 // run. A chunked body, which has no length to check first, is bound the same.
 func TestABodyWithTrailingDataIsRefused(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -612,7 +613,7 @@ func TestABodyWithTrailingDataIsRefused(t *testing.T) {
 // "keep_messages" the latest Run's Turns stay.
 func TestCompactTakesMinTokensAndKeepsTheLatestRun(t *testing.T) {
 	ctx := context.Background()
-	runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +655,7 @@ func TestCompactTakesMinTokensAndKeepsTheLatestRun(t *testing.T) {
 // The compact route says when it merged the oldest Segments.
 func TestCompactAnswersWithTheMergeOfTheOldestSegments(t *testing.T) {
 	ctx := context.Background()
-	runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{
+	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{
 		Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Compact: record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1}},
 	}}...))
 	if err != nil {
@@ -746,7 +747,7 @@ type onlyRecords struct{ store.Records }
 // A store that does not list leaves Sessions not_supported, which is a 400.
 func TestListSessionsNeedsAStoreThatLists(t *testing.T) {
 	m := store.NewMemoryStore()
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: store.Store{Records: onlyRecords{m}, Liveness: m},
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {

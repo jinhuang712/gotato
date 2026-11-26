@@ -18,6 +18,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -115,7 +116,7 @@ func (c callerClient) do(t *testing.T, method, path string, body any) (int, []by
 func TestRequestContextReachesTheStoreAndARefusalAnswers404(t *testing.T) {
 	store := &ownerStore{parts: partsOf(memStore())}
 	newServer := func() (*httptest.Server, *host.Runner) {
-		runner, err := host.New(withAgents(host.Config{
+		runner, err := host.New(workload.WithAgents(host.Config{
 			Store: asStore(store),
 		}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
 		if err != nil {
@@ -196,7 +197,7 @@ func TestARefusalAlsoGuardsALiveRun(t *testing.T) {
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: asStore(store),
 	}, []profile.AgentProfile{{Name: "slow", Model: model}}...))
 	if err != nil {
@@ -267,7 +268,7 @@ func (s *beatOutage) Beat(ctx context.Context, row store.InstanceRow, ttl time.D
 // /readyz answers 503 until it can.
 func TestReadyzReportsALapsedRow(t *testing.T) {
 	store := &beatOutage{parts: partsOf(memStore())}
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store:     asStore(store),
 		Heartbeat: host.Heartbeat{TTL: 300 * time.Millisecond},
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
@@ -363,7 +364,7 @@ func TestWithMaxBodyRaisesAndLowersTheCap(t *testing.T) {
 		{"raised", httpapi.WithMaxBody(4 << 20), big, http.StatusCreated},
 		{"lowered", httpapi.WithMaxBody(10), small, http.StatusRequestEntityTooLarge},
 	} {
-		runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+		runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -390,7 +391,7 @@ func TestRunBodyAgentRepairsASessionWhoseAgentIsGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := host.New(withAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: "else", Model: testkit.EchoModel{}}}...))
+	other, err := host.New(workload.WithAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: "else", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

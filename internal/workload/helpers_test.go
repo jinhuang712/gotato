@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -31,7 +32,7 @@ func memStore() store.Store {
 // removes the dead instance's row, so no short TTL is needed to wait it out.
 func taskRunner(t *testing.T, st store.Store, task reftasks.Task, instance string) *host.Runner {
 	t.Helper()
-	runner, err := host.New(withAgents(host.Config{Store: st, Instance: instance, Heartbeat: host.Heartbeat{TTL: 5 * time.Second, Wait: 2 * time.Second}}, []profile.AgentProfile{{
+	runner, err := host.New(workload.WithAgents(host.Config{Store: st, Instance: instance, Heartbeat: host.Heartbeat{TTL: 5 * time.Second, Wait: 2 * time.Second}}, []profile.AgentProfile{{
 		Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits,
 	}}...))
 	if err != nil {
@@ -158,17 +159,4 @@ func plantRecord(t *testing.T, st store.Store, agent, cacheKey string, messages 
 		t.Fatal(err)
 	}
 	return rec.ID()
-}
-
-// withAgents registers agents as the Config's AgentProfiles, the first the
-// default.
-func withAgents(cfg host.Config, agents ...profile.AgentProfile) host.Config {
-	registry := profile.NewRegistry(nil)
-	for _, agent := range agents {
-		if err := registry.RegisterAgentProfileInline(agent); err != nil {
-			panic(err)
-		}
-	}
-	cfg.Profiles, cfg.DefaultAgent = registry, agents[0].Name
-	return cfg
 }

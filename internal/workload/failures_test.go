@@ -78,7 +78,7 @@ func TestRunFailureAttribution(t *testing.T) {
 func TestContextCheckReportsAMismatch(t *testing.T) {
 	task := reftasks.LookupTask()
 	store := memoryStore()
-	runner, err := host.New(withAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: task.Name, Model: task.Model, Tools: task.Tools}}...))
+	runner, err := host.New(WithAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: task.Name, Model: task.Model, Tools: task.Tools}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

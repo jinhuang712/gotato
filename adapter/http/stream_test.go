@@ -8,6 +8,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -76,7 +77,7 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A deploy that dropped the Agent: a second Instance that lacks it.
-		other, err := host.New(withAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: "else", Model: testkit.NewFakeModel(testkit.Text("x"))}}...))
+		other, err := host.New(workload.WithAgents(host.Config{Store: store}, []profile.AgentProfile{{Name: "else", Model: testkit.NewFakeModel(testkit.Text("x"))}}...))
 		if err != nil {
 			t.Fatal(err)
 		}

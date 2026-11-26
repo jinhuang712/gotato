@@ -141,7 +141,7 @@ func newRecapRunner(cfg RecapCheckConfig, check reftasks.RecapCheck, model gotat
 	// conversation's prefix from the cache; only the tools' results differ.
 	questions := conversation
 	questions.Name, questions.Tools, questions.Compact = check.Name+"-questions", switchedOff, record.Compactor{}
-	runner, err := host.New(withAgents(host.Config{Store: st}, []profile.AgentProfile{conversation, questions}...))
+	runner, err := host.New(WithAgents(host.Config{Store: st}, []profile.AgentProfile{conversation, questions}...))
 	return runner, questions.Name, err
 }
 

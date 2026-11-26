@@ -22,6 +22,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -374,7 +375,7 @@ func TestDrainEndsASessionStreamWithAReconnectFrame(t *testing.T) {
 
 // An idle stream sends a comment now and then, so a proxy keeps it open.
 func TestSessionStreamSendsKeepaliveComments(t *testing.T) {
-	runner, err := host.New(withAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +506,7 @@ func playTask(t *testing.T, server *httptest.Server, runner *host.Runner, task r
 
 func taskRunner(t *testing.T, task reftasks.Task) (*httptest.Server, *host.Runner) {
 	t.Helper()
-	runner, err := host.New(withAgents(host.Config{
+	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{{
 		Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits,
@@ -651,7 +652,7 @@ func (s *timeoutLogStore) Log(ctx context.Context, id string, after uint64, limi
 // A Store error that wraps DeadlineExceeded is a failure, not the keep-alive timer.
 func TestSessionStreamReportsAStoreTimeoutAsAnError(t *testing.T) {
 	store := &timeoutLogStore{parts: partsOf(memStore())}
-	runner, err := host.New(withAgents(host.Config{Store: asStore(store), StreamPoll: 5 * time.Millisecond}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: asStore(store), StreamPoll: 5 * time.Millisecond}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

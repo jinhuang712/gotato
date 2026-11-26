@@ -18,6 +18,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/model"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -62,7 +63,7 @@ func longRunner(t *testing.T, st store.Store, task reftasks.Task, model gotato.M
 	if task.Recap {
 		agent.Compact.Recap = record.ModelRecap{}
 	}
-	runner, err := host.New(withAgents(host.Config{Store: st, Instance: instance}, []profile.AgentProfile{agent}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: st, Instance: instance}, []profile.AgentProfile{agent}...))
 	if err != nil {
 		t.Fatal(err)
 	}

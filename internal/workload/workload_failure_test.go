@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -204,7 +205,7 @@ func newRig(t *testing.T) (*rig, *flakyStore) {
 	mem := store.NewMemoryStore()
 	st := &flakyStore{Records: mem, Liveness: mem}
 	r := &rig{t: t, store: st}
-	runner, err := host.New(withAgents(host.Config{Store: st.store()}, []profile.AgentProfile{{
+	runner, err := host.New(workload.WithAgents(host.Config{Store: st.store()}, []profile.AgentProfile{{
 		Name: "probe", Model: rigModel{r}, Tools: []gotato.Tool{rigTool{r}},
 	}}...))
 	if err != nil {

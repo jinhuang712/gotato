@@ -117,14 +117,14 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 	if task.Recap {
 		spec.Compact.Recap = record.ModelRecap{}
 	}
-	runner, err := host.New(withAgents(host.Config{Store: cfg.Store}, []profile.AgentProfile{spec}...))
+	runner, err := host.New(WithAgents(host.Config{Store: cfg.Store}, []profile.AgentProfile{spec}...))
 	if err != nil {
 		return TaskReport{}, err
 	}
 	// The inspector rebuilds each Turn's Transcript in a store of its own and
 	// inspects it with the same Spec.
 	inspectStore := memoryStore()
-	inspector, err := host.New(withAgents(host.Config{Store: inspectStore}, []profile.AgentProfile{spec}...))
+	inspector, err := host.New(WithAgents(host.Config{Store: inspectStore}, []profile.AgentProfile{spec}...))
 	if err != nil {
 		return TaskReport{}, err
 	}
@@ -430,9 +430,9 @@ func memoryStore() store.Store {
 	return store.Store{Records: m, Liveness: m}
 }
 
-// withAgents registers agents as the Config's AgentProfiles, the first the
+// WithAgents registers agents as the Config's AgentProfiles, the first the
 // default.
-func withAgents(cfg host.Config, agents ...profile.AgentProfile) host.Config {
+func WithAgents(cfg host.Config, agents ...profile.AgentProfile) host.Config {
 	registry := profile.NewRegistry(nil)
 	for _, agent := range agents {
 		if err := registry.RegisterAgentProfileInline(agent); err != nil {
