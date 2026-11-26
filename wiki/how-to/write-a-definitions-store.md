@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Write a definitions store
 
-By the end of this page your service keeps its AgentProfile and TaskSpec definitions in its own database. You need [Write a store adapter](write-a-store-adapter.md) and [Register Agents and jobs](register-agents-and-jobs.md).
+By the end of this page your service keeps its AgentProfile and TaskSpec definitions in its own database. You need [Write a store adapter](write-a-store-adapter.md) and [Register Agents and jobs](register-agents-and-jobs.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Implement `store.Definitions`
 

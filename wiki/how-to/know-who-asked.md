@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Know who asked
 
-By the end of this page a tool or an extension knows which caller started the Run. You need [Run Sessions on many pods](run-sessions-on-many-pods.md).
+By the end of this page a tool or an extension knows which caller started the Run. You need [Run Sessions on many pods](run-sessions-on-many-pods.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Put the asker in the ctx
 

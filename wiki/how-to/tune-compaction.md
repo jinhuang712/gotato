@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Tune compaction
 
-By the end of this page you have changed when a Session compacts, where the kept tail starts, how a Segment reads, or who writes the Recap, and left the rest as it was.
+By the end of this page you have changed when a Session compacts, where the kept tail starts, how a Segment reads, or who writes the Recap, and left the rest as it was. Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Have the model write the Recap
 

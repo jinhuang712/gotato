@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Limit Runs per tenant
 
-By the end of this page your service decides whether a Run may start, for example with a limit for each tenant. You need [Run Sessions on many pods](run-sessions-on-many-pods.md).
+By the end of this page your service decides whether a Run may start, for example with a limit for each tenant. You need [Run Sessions on many pods](run-sessions-on-many-pods.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Decide whether a Run may start
 

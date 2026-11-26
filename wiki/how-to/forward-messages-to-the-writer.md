@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Forward messages to the writer
 
-By the end of this page a message that reaches the wrong Instance is answered with the Writer's address, or forwarded to it. You need [HTTP in five minutes](../tutorials/http-in-five-minutes.md).
+By the end of this page a message that reaches the wrong Instance is answered with the Writer's address, or forwarded to it. You need [HTTP in five minutes](../tutorials/http-in-five-minutes.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Name the writer, or forward to it
 

@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Test a store on a real database
 
-By the end of this page the suite runs against the database you ship on, in CI. A mock passes for the wrong reasons. These sections are illustrations that were not compiled or run here, except where they say otherwise. You need [Prove a store adapter](prove-a-store-adapter.md).
+By the end of this page the suite runs against the database you ship on, in CI. A mock passes for the wrong reasons. Its Go code compiles, which `scripts/check.sh` checks, and no test runs it; nothing on this page was run against a database in this repository. You need [Prove a store adapter](prove-a-store-adapter.md).
 
 ## Run the suite in CI
 

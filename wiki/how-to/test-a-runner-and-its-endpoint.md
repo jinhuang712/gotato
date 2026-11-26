@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Test a Runner and its endpoint
 
-By the end of this page you can test a Runner, and its HTTP handler behind `httptest`, with no provider. You need [Test with fakes](test-with-fakes.md) and [Run Sessions on many pods](run-sessions-on-many-pods.md).
+By the end of this page you can test a Runner, and its HTTP handler behind `httptest`, with no provider. You need [Test with fakes](test-with-fakes.md) and [Run Sessions on many pods](run-sessions-on-many-pods.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Test the Runner, in process and over HTTP
 

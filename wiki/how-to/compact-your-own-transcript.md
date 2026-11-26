@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Compact your own Transcript
 
-By the end of this page a Transcript that is not a `record.Record` can be compacted, and says what else it can do. You need [Tune compaction](tune-compaction.md).
+By the end of this page a Transcript that is not a `record.Record` can be compacted, and says what else it can do. You need [Tune compaction](tune-compaction.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Implement a SegmentStore
 

@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Add checks and stops to the Loop
 
-By the end of this page you have refused a tool call, changed its result, or ended a Run after a number of Turns, with an Extension. You need the [first page](../tutorials/getting-started.md).
+By the end of this page you have refused a tool call, changed its result, or ended a Run after a number of Turns, with an Extension. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Add behavior at the six stages
 

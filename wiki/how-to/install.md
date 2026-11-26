@@ -15,10 +15,7 @@ go get github.com/jinhuang712/gotato@v0.2.0
 Import the core under the name `gotato`, which is the name of its package:
 
 ```go
-import (
-    "github.com/jinhuang712/gotato/gotato"
-    "github.com/jinhuang712/gotato/store"
-)
+import "github.com/jinhuang712/gotato/gotato"
 ```
 
 Do not use `@main` in a service: it moves each time you run it. From 0.2.0 on, a break has an entry in [CHANGELOG.md](../../CHANGELOG.md), with the before and after; read it when you move to a new version.
@@ -52,4 +49,4 @@ ctx := context.Background()
 s, err := gotato.NewSession(ctx, gotato.WithModel(myModel))
 ```
 
-If this builds, you are ready for [Getting started](../tutorials/getting-started.md).
+If this builds, you are ready for [Getting started](../tutorials/getting-started.md). The Go code of this page compiles, which `scripts/check.sh` checks, and no test runs it.

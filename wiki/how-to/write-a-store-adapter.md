@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Write a store adapter
 
-By the end of this page you have a `store.Store` of your own, written against the contract. You need [Run Sessions on many pods](run-sessions-on-many-pods.md) and a database in mind. The adapter below keeps its rows in a map shaped like two SQL tables, so each line says which statement it stands for; its snippets were compiled and the suite was run against it.
+By the end of this page you have a `store.Store` of your own, written against the contract. You need [Run Sessions on many pods](run-sessions-on-many-pods.md) and a database in mind. The adapter below keeps its rows in a map shaped like two SQL tables, so each line says which statement it stands for. Its Go code compiles, which `scripts/check.sh` checks, and the suite was run against it once by hand; no test runs it.
 
 ## The contract
 

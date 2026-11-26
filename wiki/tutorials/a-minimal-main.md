@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [Tutorials](../README.md#tutorials) › A minimal main
 
-By the end of this page you have a complete `main.go` that serves an agent over HTTP and stops without losing a Run when it gets SIGTERM, as a rolling deploy sends it. You need [HTTP in five minutes](http-in-five-minutes.md) first, and `adapter/http` in your `go.mod` (`go get github.com/jinhuang712/gotato/adapter/http`, a module of its own; see [Install](../how-to/install.md)).
+By the end of this page you have a complete `main.go` that serves an agent over HTTP and stops without losing a Run when it gets SIGTERM, as a rolling deploy sends it. You need [HTTP in five minutes](http-in-five-minutes.md) first, and `adapter/http` in your `go.mod` (`go get github.com/jinhuang712/gotato/adapter/http`, a module of its own; see [Install](../how-to/install.md)). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 - [The program](#the-program)
 - [The shutdown order](#the-shutdown-order)
@@ -11,7 +11,7 @@ By the end of this page you have a complete `main.go` that serves an agent over 
 
 ## The program
 
-The program builds a Store, a Runner and a server, waits for a signal, and then stops in three steps. It was built and run as written.
+The program builds a Store, a Runner and a server, waits for a signal, and then stops in three steps. It was built and run by hand as written.
 
 ```go
 package main

@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Write a tool
 
-By the end of this page you have given an agent a tool of your own, as a function or as a type that holds state, with an Effect the Session can cap. You need the [first page](../tutorials/getting-started.md). Every snippet here was compiled and run as a test against the root module.
+By the end of this page you have given an agent a tool of your own, as a function or as a type that holds state, with an Effect the Session can cap. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Turn a function into a tool
 

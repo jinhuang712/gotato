@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Change what the model sees
 
-By the end of this page you have chosen what the model reads on each Turn: your own builder, a transformer, a block of the system prompt, or a rewrite before the call. You need the [first page](../tutorials/getting-started.md).
+By the end of this page you have chosen what the model reads on each Turn: your own builder, a transformer, a block of the system prompt, or a rewrite before the call. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Choose what the model sees
 

@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Group tools and supply them per Turn
 
-By the end of this page your Agent gets tools as a named group, tools that depend on who is asking, and a search of your own. You need [Write a tool](write-a-tool.md).
+By the end of this page your Agent gets tools as a named group, tools that depend on who is asking, and a search of your own. You need [Write a tool](write-a-tool.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Group tools into a ToolSet
 

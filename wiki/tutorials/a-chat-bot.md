@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [Tutorials](../README.md#tutorials) › Example: a chat bot on several pods
 
-By the end of this page you have run the chat bot in [`examples/larkbot`](../../examples/larkbot/README.md) on your machine, with two instances, a fake chat platform and no secrets, and you know where to look for each Gotato behavior it uses. You need Go and the root module checked out (see [Install](../how-to/install.md)). The cluster step also needs Docker, `kind` and `kubectl`.
+By the end of this page you have run the chat bot in [`examples/larkbot`](../../examples/larkbot/README.md) on your machine, with two instances, a fake chat platform and no secrets, and you know where to look for each Gotato behavior it uses. You need Go and the root module checked out (see [Install](../how-to/install.md)). The cluster step also needs Docker, `kind` and `kubectl`. Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## What the bot shows
 

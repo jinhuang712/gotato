@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Read back from your own store
 
-By the end of this page the model reads spilled results and old Segments from your store, at the page size you choose. You need [Tune compaction](tune-compaction.md).
+By the end of this page the model reads spilled results and old Segments from your store, at the page size you choose. You need [Tune compaction](tune-compaction.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Read originals from your own store
 

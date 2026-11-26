@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Serve over HTTP
 
-By the end of this page your service serves its Runner over HTTP. You need [Run Sessions on many pods](run-sessions-on-many-pods.md) and [Install](install.md).
+By the end of this page your service serves its Runner over HTTP. You need [Run Sessions on many pods](run-sessions-on-many-pods.md) and [Install](install.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Mount the handler
 

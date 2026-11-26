@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Register Agents and jobs
 
-By the end of this page your service registers the Agents it runs and the jobs that run again, in code or from your own database. You need [Run Sessions on many pods](run-sessions-on-many-pods.md).
+By the end of this page your service registers the Agents it runs and the jobs that run again, in code or from your own database. You need [Run Sessions on many pods](run-sessions-on-many-pods.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Another instruction is another Agent
 

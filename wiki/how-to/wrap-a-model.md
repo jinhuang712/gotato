@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Wrap a model
 
-By the end of this page you have wrapped a Model to log, count or rewrite a call, and made its failures say what to do. You need the [first page](../tutorials/getting-started.md).
+By the end of this page you have wrapped a Model to log, count or rewrite a call, and made its failures say what to do. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## What a Model is
 

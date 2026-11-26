@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Customize the model bridge
 
-By the end of this page you have changed one layer of the model bridge: the wire API, the connection, the retry or what an error means. You need the [first page](../tutorials/getting-started.md).
+By the end of this page you have changed one layer of the model bridge: the wire API, the connection, the retry or what an error means. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 ## Speak a wire API Gotato does not ship
 

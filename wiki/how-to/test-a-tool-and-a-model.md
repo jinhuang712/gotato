@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Test a tool and a model
 
-By the end of this page you have tested your Tool, your ToolSet and your Model wrapper against a real Session, with the model played by `testkit`. You need [Write a tool](write-a-tool.md), [Group tools into a ToolSet](group-and-supply-tools.md) and [Wrap a model](wrap-a-model.md).
+By the end of this page you have tested your Tool, your ToolSet and your Model wrapper against a real Session, with the model played by `testkit`. You need [Write a tool](write-a-tool.md), [Group tools into a ToolSet](group-and-supply-tools.md) and [Wrap a model](wrap-a-model.md). Its Go code compiles, which `scripts/check.sh` checks, except what it takes from your package `kit`, and no test runs it.
 
 Test a Tool or a Model against a real Session, with the model played by `testkit`. Nothing here needs a network or a key. [Test with fakes](test-with-fakes.md) has the whole set of fakes and when to pick each.
 

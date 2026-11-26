@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Run Sessions on many pods
 
-By the end of this page your service runs agent conversations that survive a restart and can be continued by any pod. You need the [first page](../tutorials/getting-started.md), and a place to keep Sessions: a directory (`store.NewFileStore`), or your own `store.Records` and `store.Liveness`, which a `store.Store` holds side by side.
+By the end of this page your service runs agent conversations that survive a restart and can be continued by any pod. You need the [first page](../tutorials/getting-started.md), and a place to keep Sessions: a directory (`store.NewFileStore`), or your own `store.Records` and `store.Liveness`, which a `store.Store` holds side by side. Its Go code compiles, which `scripts/check.sh` checks, and no test runs it unless a block says so.
 
 ## The Runner
 

@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Prove a store adapter
 
-By the end of this page your adapter passes the conformance suite: `storetest.RunRecords`, `RunLiveness` and, if you list, `RunLister`. You need [Write a store adapter](write-a-store-adapter.md).
+By the end of this page your adapter passes the conformance suite: `storetest.RunRecords`, `RunLiveness` and, if you list, `RunLister`. You need [Write a store adapter](write-a-store-adapter.md). Its Go code imports your package `mystore`, so `scripts/check.sh` cannot compile it, and no test runs it.
 
 ## Run the suite
 

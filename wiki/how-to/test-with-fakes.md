@@ -2,7 +2,7 @@
 
 > [Wiki](../README.md) › [How-to](../README.md#how-to) › Test with fakes
 
-By the end of this page you can test an agent, its tools and its HTTP endpoint with no provider and no credential, and every run gives the same result. The fakes live in the `testkit` package, which is part of the root module. You need the [first page](../tutorials/getting-started.md).
+By the end of this page you can test an agent, its tools and its HTTP endpoint with no provider and no credential, and every run gives the same result. The fakes live in the `testkit` package, which is part of the root module. You need the [first page](../tutorials/getting-started.md). Its Go code compiles, which `scripts/check.sh` checks, and no test runs it.
 
 - [Which fake do I use?](#which-fake-do-i-use)
 - [A model that calls a tool, then answers](#a-model-that-calls-a-tool-then-answers)
@@ -42,21 +42,14 @@ Each snippet below is a test function. They share one `_test.go` file, with thes
 ```go
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/gotato"
-	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
 ```
