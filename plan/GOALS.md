@@ -18,7 +18,7 @@ Every number is measured on this repository's own workloads.
 
 - A benchmark is tracked against the previous release, and its 0.2.0 value is the reference.
 - Every number about a Run can also be computed from Events and `Usage` alone ([DESIGNS.md → 9](../DESIGNS.md#9-a-session-can-be-stopped-and-seen)), so a team gets the same numbers from its own telemetry.
-- All numbers come from an Apple M3 with 8 cores and Go 1.27.2; those dated 2026-11-03 were taken while other work ran on it (load average about 5), so their times are noisy.
+- The numbers dated 2026-11-27 come from an Apple M5 Pro with 18 cores and Go 1.27.1, while other work ran on it (load average 4 to 10), so their times are noisy; allocation counts do not depend on it. The earlier numbers come from an Apple M3 with 8 cores and Go 1.27.2, those of 2026-11-03 also on a busy machine (load average about 5).
 - The numbers dated 2026-10-16 and 2026-10-17 come from the live run, which played every task five times (`support_case` ten) against `gpt-6.1-sol`, with the model bridge sending each Session's cache key.
 - The live run's cost uses the list price of $2 input, $10 output and $0.10 cached input per million tokens.
 
@@ -48,17 +48,17 @@ Goals
 │   ├── ✅ B2: Token cost per task — $0.0008 to $0.030 a play
 │   ├── ✅ B3: Tool-call success rate, split by cause — 80 of 85
 │   ├── ✅ B4: Error rate, split by cause — 0 of 85 Runs
-│   ├── ✅ B5: Gotato's time per Turn — 0.15 ms for a lookup
-│   ├── ✅ B6: Time added before the first token — 0.1 to 0.5 ms
-│   ├── ✅ B7: Cold-load time — 1.6 ms at 1,000 messages
+│   ├── ✅ B5: Gotato's time per Turn — 0.091 ms for a lookup
+│   ├── ✅ B6: Time added before the first token — 0.07 to 0.34 ms up to 100 messages
+│   ├── ✅ B7: Cold-load time — 0.67 ms at 1,000 messages
 │   ├── ✅ B8: Memory per task — 13.5 MB resident when idle
-│   ├── ✅ B9: CPU per Turn at 10, 100 and 1,000 messages — 0.13, 0.46 and 3.4 ms
-│   ├── ✅ B10: Startup time — 30 ms
-│   ├── ✅ B11: Concurrent Runs per instance — between 4 and 8
+│   ├── ✅ B9: CPU per Turn at 10, 100 and 1,000 messages — 0.084, 0.25 and 1.77 ms
+│   ├── ✅ B10: Startup time — 10 to 13 ms
+│   ├── ✅ B11: Concurrent Runs per instance — between 2 and 4
 │   ├── ⬜ B12: The Recap keeps the facts ⭐ — not measured
 │   └── ✅ B13: What a user learns — 1,028 exported names against 880 in 0.2.0
 ├── Comparisons
-│   └── ✅ C1: Footprint — 9.0 MB against 14.8 MB
+│   └── ✅ C1: Footprint — 9.1 MB against 14.8 MB
 └── Constraints
     ├── ✅ R1: Each package imports only the layers below it
     └── ✅ R2: A Session runs in a small main with no server or database
@@ -76,7 +76,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** each reference task is played with the instance dying after its n-th write, for every n (`TestCrashAtEveryWriteRebuildsTheLastStep`). In 100% of crash points the Session another instance loads equals the Session at its last written step, every tool call is answered, the Context rebuilt from it has the prefix hash of a clean play, and the next Run completes. Each write adds at most one stored Message to the one before.
 
-**Status:** ✅ 2026-11-03. 244 of 244 crash points over the eight tasks.
+**Status:** ✅ 2026-11-27. 244 of 244 crash points over the eight tasks.
 
 #### O2: The same Record gives the same request ⭐
 
@@ -84,7 +84,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** each reference task is played as several Runs on one Session, moving between instances and reloads (`TestSameRecordSameRequest`). For every request the model got, the Record as it stood at that Turn is copied to a new Session and the request is built again on instance a, on instance b and on a new Runner of instance a. The JSON of the whole `ModelRequest` (instruction, Messages, tools, options, cache breakpoints and cache key) is the same in 100% of Turns. The check is on the `ModelRequest`, not on a provider's wire bytes. It also runs on `tool_search`, with a compaction that unloads a tool and a Run that loads it again, and on `long_session` with and without the model's Recap.
 
-**Status:** ✅ 2026-11-03. 77 of 77 Turns over the eight tasks, each built identically by the three views. The loaded tools at the end of the 7 Runs of `tool_search` are 1, 3, 4, 5, 5, 6 and 6, and the check holds across them.
+**Status:** ✅ 2026-11-27. 77 of 77 Turns over the eight tasks, each built identically by the three views. The loaded tools at the end of the 7 Runs of `tool_search` are 1, 3, 4, 5, 5, 6 and 6, and the check holds across them.
 
 #### O3: No unplanned change to the prefix ⭐
 
@@ -102,7 +102,7 @@ After a crash, another instance rebuilds what the dead one had written.
 - `long_session` as 30 Runs is compared across compactions and merges.
   - It runs on the `ModelRequest` and on the encoded bodies of the three wire APIs.
 
-**Status:** ✅ 2026-11-03. 69 of 69 request pairs in each of the two plays over the eight tasks, with no exception; 19 of them are in `tool_search`, and 5 of those cross a load. `long_session` holds in 299 request pairs, of which 104 to 119 cross a compaction and 5 or 6 a merge, with and without the model's Recap. The fake model accepted every request. Not covered: reasoning together with a compaction in the middle of a Run, and a real provider, since the fake plays the documented formats.
+**Status:** ✅ 2026-11-27. 69 of 69 request pairs in each of the two plays over the eight tasks, with no exception; 19 of them are in `tool_search`, and 5 of those cross a load. A shorter `long_session` holds in 199 request pairs, of which 66 to 71 cross a compaction and 2 or 3 a merge, on the Session's requests and on the wire, with and without the model's Recap. The fake model accepted every request. Not covered: reasoning together with a compaction in the middle of a Run, and a real provider, since the fake plays the documented formats.
 
 #### O4: A long Session stays within its window ⭐
 
@@ -110,7 +110,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** `long_session` plays 2,000 Turns on one Session, each with a 20 KB Tool Result, against a fake model with a 128K-token window, and sends 0 requests over the window and fails 0 Runs for its size. The Runner's ceiling is 112K tokens. The driver counts each request by the estimate the model reports (bytes of the instruction, Messages and tools divided by 4) and refuses one over the window as a provider would. The estimate counts a Tool Result twice, so it overstates a Context full of results. The check can fail: a Tool Result larger than the window leaves every later request over it, and the report says so. Under the race detector CI plays 300 Turns, since 2,000 take over a minute.
 
-**Status:** ✅ 2026-11-03. 2,000 Turns and 2,000 requests, 0 over the window (the largest 112,007 tokens), 0 failed Runs, 272 compactions and 1 merge, in 6.0 s. With the model's Recap on (`long_session_recap`) it passes too: 0 over the window, 279 compactions and 2 merges, and the largest request, which is a Recap's, 122,618 tokens.
+**Status:** ✅ 2026-11-27. 2,000 Turns and 2,000 requests, 0 over the window (the largest 112,007 tokens), 0 failed Runs, 272 compactions and 1 merge, in 4.6 s. With the model's Recap on (`long_session_recap`) it passes too: 0 over the window, 279 compactions and 2 merges, and the largest request, which is a Recap's, 122,618 tokens.
 
 #### O5: A failure leaves the Session usable ⭐
 
@@ -118,7 +118,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** each fault is injected through a Runner into a Run of a Session that already holds a finished Run (`TestFailureLeavesTheSessionUsable`). After it, every step committed before it is still in the Record, the failed Run's status and cause are right, and the next Run succeeds with the history a load from the store gives, in 100% of fault points. The faults are a provider error (a refused call and a stream cut mid-reply, each on the first call and after a tool step), a Tool that panics, a Tool that hangs (ended by the Run's deadline and by an abort), a store write that fails once, a subscriber that stops reading, and a stream sink that stops reading. An instance that dies is [O1: Session reconstructable](#o1-session-reconstructable-) and a client that disconnects is [O7: No silent stream cutoffs](#o7-no-silent-stream-cutoffs). A failed write settles the Run as failed or returns the store error, and is never reported as a success.
 
-**Status:** ✅ 2026-11-03. Every fault passes. Not covered: the faults are not injected over the reference tasks.
+**Status:** ✅ 2026-11-27. Every fault passes. Not covered: the faults are not injected over the reference tasks.
 
 #### O6: One owner across instances
 
@@ -126,7 +126,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** three instances over one memory store, and over one file store, take concurrent prompts and messages (Steers, FollowUps and Interrupts that arrive mid-Run) sent to random instances, with one instance killed partway (`TestManyInstancesOneWriter` and `TestManyInstancesOneWriterWithMessages` in `host`). Every message lands in exactly one Turn: 0 lost, duplicated or reordered, and 0 model calls by an instance that does not hold the Session. A Run refused with 409 writes nothing, and a message sent to a non-writer is refused `not_writer` with the writer's address.
 
-**Status:** ✅ 2026-11-03.
+**Status:** ✅ 2026-11-27.
 
 #### O7: No silent stream cutoffs
 
@@ -134,7 +134,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** over HTTP, 100% of streams end with a final event, 100% of replies cut by the output limit say so, and a client that disconnects mid-stream still gets its Run settled as canceled and saved with its prompt (`adapter/http/handler_conn_test.go`, and `TestStreamDisconnectSettlesAndSavesTheRun` in `internal/workload`).
 
-**Status:** ✅ 2026-11-03.
+**Status:** ✅ 2026-11-27.
 
 #### O8: No failures caused by Gotato
 
@@ -142,7 +142,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** the reference workload and the live run attribute every failure to its cause: the model, the provider after retries, a tool, the store, a limit, an extension, an abort or Gotato. 0 Runs fail because of Gotato or the store, 0 tool calls fail because of Gotato, and every failed tool call returns its reason to the model. `gotato-workload` exits 3 when this fails.
 
-**Status:** ✅ 2026-11-03 on the reference workload: 0 of the failures in 30 plays of the eight tasks are Gotato's or the store's. The live run, 2026-10-16: 0 in 85 Runs and 85 tool calls.
+**Status:** ✅ 2026-11-27 on the reference workload: 0 of the failures in 30 plays of the eight tasks are Gotato's or the store's. The live run, 2026-10-16: 0 in 85 Runs and 85 tool calls.
 
 #### O9: Context fidelity
 
@@ -150,7 +150,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** the reference workload compares an inspection of each Turn's Transcript with that Turn's `context_built` Event. In 100% of Turns the Context that inspection shows has the prefix hash of the request the Turn sent. `gotato-workload` exits 3 when this fails.
 
-**Status:** ✅ 2026-11-03. 0 mismatches in 1,500 Turns (30 plays of the eight tasks).
+**Status:** ✅ 2026-11-27. 0 mismatches in 1,500 Turns (30 plays of the eight tasks).
 
 #### O10: Effect cap holds
 
@@ -158,7 +158,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Acceptance:** Agents with every cap are given tools of every Effect, and the model is made to call each one by name (`TestEffectCapHidesToolsAboveIt`). 0 tools above an Agent's Effect cap reach the model, and 0 calls to them run.
 
-**Status:** ✅ 2026-11-03.
+**Status:** ✅ 2026-11-27.
 
 #### O11: Breaking changes are written down
 
@@ -185,7 +185,7 @@ size(n) = the model's estimate of the request at Turn n        tokens, fake mode
 cost(n) = the request's price at Turn n, from its Usage         US dollars, live run
 ```
 
-**Last value:** size on 2026-11-03: 374 tokens at Turn 1, 93,951 at Turn 10, 55,748 at Turn 100, 47,391 at Turn 1,000 and 72,597 at Turn 2,000. With the model's Recap on: 374, 93,951, 56,418, 67,684 and 74,477. The compactions keep it under the 112K ceiling and none grows with the age. Turn 10 is high because the first Run has read its Tool Results and nothing is compacted yet. The cost is not measured.
+**Last value:** size on 2026-11-27, the same as on 2026-11-03: 374 tokens at Turn 1, 93,951 at Turn 10, 55,748 at Turn 100, 47,391 at Turn 1,000 and 72,597 at Turn 2,000. With the model's Recap on: 374, 93,951, 56,418, 67,684 and 74,477. The compactions keep it under the 112K ceiling and none grows with the age. Turn 10 is high because the first Run has read its Tool Results and nothing is compacted yet. The cost is not measured.
 
 #### M2: The first request after an idle return ⭐
 
@@ -219,7 +219,7 @@ read per call   = Recap input tokens / Recap calls               tokens
 taken out       = tokens removed from the Context / compactions  tokens
 ```
 
-**Last value:** tokens on 2026-11-03, from the fake model's report: 279 Recap calls over 2,000 Turns, 277 for a Segment and 2 for a merge. A call reads 116,416 tokens on average (32.5M in all), which a provider reads from its cache, and writes 44 (12,276 in all). Each of the 277 compactions takes 70,874 tokens out of the Context on average (19.6M in all), so a later request is that much smaller until the Context grows back. The time and the cost are not measured.
+**Last value:** tokens on 2026-11-27, the same as on 2026-11-03, from the fake model's report: 279 Recap calls over 2,000 Turns, 277 for a Segment and 2 for a merge. A call reads 116,416 tokens on average (32.5M in all), which a provider reads from its cache, and writes 44 (12,276 in all). Each of the 277 compactions takes 70,874 tokens out of the Context on average (19.6M in all), so a later request is that much smaller until the Context grows back. The time and the cost are not measured.
 
 #### M4: Time to a first agent
 
@@ -312,7 +312,7 @@ B5 = (Run time − model time − tool time − load time) / Turns        ms per
 share = B5 / the model's time per Turn                               live run
 ```
 
-**Last score:** on 2026-11-03, with a memory store, which stands for a fast database, 0.15 ms per Turn for `lookup`. A file store syncs each write twice: 8 writes make a `lookup` Run, and a play took 102 ms to save them, about 13 ms a write. On 2026-10-17 the live run measured 0.25 to 0.7 ms per Turn (3.7 ms with 1,000 messages) against 2 to 6 s of the model's own time, under 0.1%.
+**Last score:** on 2026-11-27, with a memory store, which stands for a fast database, 0.091 ms per Turn for `lookup`, the median of three runs of 30 plays, against 0.079 ms for 0.2.0 built and run beside it; the other tasks are 0.90 to 1.08 times 0.2.0, and the history tasks follow in [B9](#b9-cpu-per-turn-at-10-100-and-1000-messages). On 2026-11-03 a file store synced each write twice: 8 writes make a `lookup` Run, and a play took 102 ms to save them, about 13 ms a write. On 2026-10-17 the live run measured 0.25 to 0.7 ms per Turn (3.7 ms with 1,000 messages) against 2 to 6 s of the model's own time, under 0.1%.
 
 #### B6: Time added before the first token
 
@@ -326,7 +326,7 @@ share = B5 / the model's time per Turn                               live run
 B6 = time from a Run's start to its first model request       ms per Run (`before_request_per_run_ms`)
 ```
 
-**Last score:** on 2026-11-03, with a memory store, 0.09 to 0.24 ms for the small tasks, 0.51 ms with 100 messages and 4.7 ms with 1,000; with a file store, 16 to 22 ms, from the two writes that come first, the prompt and the model call. The live run, 2026-10-17: 1.8 to 4.4 s for the model's first text token, and 10.7 s in `support_case`, whose answer comes after its reasoning.
+**Last score:** on 2026-11-27, with a memory store, 0.073 to 0.18 ms for the small tasks, 0.34 ms with 100 messages and 2.6 ms with 1,000, against 0.077 to 0.21, 0.36 and 2.5 ms for 0.2.0 run beside it; with a file store, 16 to 21 ms, from the two writes that come first, the prompt and the model call. The live run, 2026-10-17: 1.8 to 4.4 s for the model's first text token, and 10.7 s in `support_case`, whose answer comes after its reasoning.
 
 #### B7: Cold-load time
 
@@ -342,7 +342,7 @@ Loading a Session from the store before its Run, against the model's own time.
 B7 = store load time / Runs        ms per Run
 ```
 
-**Last score:** on 2026-11-03, from a file store: 0.66 ms with 10 messages, 0.59 with 100 and 1.6 with 1,000, under 0.1% of the model's 2 to 6 s per Turn in the live run of 2026-10-17. On 2026-10-25 the same loads were 0.18, 0.25 and 0.82 ms. With a warm Session, a Run on a copy whose head is unchanged loads nothing: the 10-Run `conversation`, played 20 times on a file store, loads 0.062 ms per Run (0.031 on 2026-10-25).
+**Last score:** on 2026-11-27, from a file store: 0.22 ms with 10 messages, 0.37 with 100 and 0.67 with 1,000, under 0.1% of the model's 2 to 6 s per Turn in the live run of 2026-10-17. On 2026-11-03 the same loads were 0.66, 0.59 and 1.6 ms, and on 2026-10-25 0.18, 0.25 and 0.82 ms. With a warm Session, a Run on a copy whose head is unchanged loads nothing: the 10-Run `conversation`, played 20 times on a file store, loads 0.023 ms per Run (0.062 on 2026-11-03, 0.031 on 2026-10-25).
 
 #### B8: Memory per task
 
@@ -359,7 +359,7 @@ heap per Session   = (heap with N Sessions − heap with none) / N        bytes
 resident memory    = the `ps` RSS of the stripped binary                KB
 ```
 
-**Last score:** on 2026-11-03, heap per live Session 4 to 9 KB idle and 253 to 264 KB after 25 tool calls (190 to 210 KB on 2026-10-16). A warm Session holds its Record and Writer between Runs: 8 to 15 KB with 10 Messages, 49 to 73 KB with 100 and 575 to 586 KB with 1,000, about 570 bytes a Message, nearly three times the Message's own size. The reference service holds 13.5 MB resident when idle and 20.7 to 21.4 MB after 200 health checks and 200 new Sessions, by `memory.sh` on 2026-11-27 (12.1 and 19.7 MB on 2026-11-03, and 12 and 16 MB on 2026-10-16, both taken by hand with `ps`, so not quite the same procedure).
+**Last score:** on 2026-11-27, heap per live Session 3.9 KB idle and 252 KB after 25 tool calls (4 to 9 KB and 253 to 264 KB on 2026-11-03, 190 to 210 KB on 2026-10-16). A warm Session holds its Record and Writer between Runs: 7 KB with 10 Messages, 43 KB with 100 and 551 KB with 1,000, about 550 bytes a Message, nearly three times the Message's own size (8 to 15, 49 to 73 and 575 to 586 KB on 2026-11-03). The reference service holds 13.5 MB resident when idle and 20.7 to 21.4 MB after 200 health checks and 200 new Sessions, by `memory.sh` on 2026-11-27 (12.1 and 19.7 MB on 2026-11-03, and 12 and 16 MB on 2026-10-16, both taken by hand with `ps`, so not quite the same procedure).
 
 #### B9: CPU per Turn, at 10, 100 and 1,000 messages
 
@@ -373,7 +373,7 @@ resident memory    = the `ps` RSS of the stripped binary                KB
 B9 = (Run time − model time − tool time − load time) / Turns        ms per Turn
 ```
 
-**Last score:** on 2026-11-03, 0.13, 0.46 and 3.4 ms. Against 0.2.0 built and run alternately on the same busy machine, three times each, the current code is about 10 to 35% slower: 0.12 to 0.13, 0.40 to 0.46 and 2.9 to 3.0 ms, against 0.10, 0.31 to 0.39 and 2.2 to 2.7 ms ([TODO.md](TODO.md)). On 2026-10-17 it was 0.045, 0.15 and 1.1 ms.
+**Last score:** on 2026-11-27, 0.084, 0.25 and 1.77 ms, the median of three runs of 30 plays, against 0.081, 0.27 and 1.80 ms for 0.2.0 built and run alternately beside it. `BenchmarkReferenceTasks` agrees: 1.14, 1.08 and 1.02 times 0.2.0 by the fastest of nine samples, with allocations 1.01 to 1.05 times. Two passes over the whole history that the layers of CP3 had added to every Turn were removed the same day; before that the current code was 1.2 to 1.4 times 0.2.0, and allocated 1.46 times at 100 messages and 1.67 times at 1,000. What is left is a fixed cost of about 0.01 ms a Turn on the smallest tasks ([TODO.md](TODO.md)). On 2026-10-17 it was 0.045, 0.15 and 1.1 ms.
 
 #### B10: Startup time
 
@@ -389,7 +389,7 @@ From process start to ready to serve.
 B10 = the time from process start to the first 200 from /healthz, averaged over 20 starts      ms
 ```
 
-**Last score:** 30 ms on 2026-11-03, 25 ms on 2026-10-16.
+**Last score:** 10 to 13 ms on 2026-11-27, 30 ms on 2026-11-03, 25 ms on 2026-10-16.
 
 #### B11: Concurrent Runs per instance before Gotato's time per Turn doubles
 
@@ -403,7 +403,7 @@ B10 = the time from process start to the first 200 from /healthz, averaged over 
 B11 = the largest N where Gotato's time per Turn at N plays at once ≤ 2 × its time at 1 play        concurrent Runs
 ```
 
-**Last score:** between 4 and 8 on 2026-11-03: the time per Turn rose 1.5 to 2.0× at 4, 2.7 to 3.0× at 8 and 5.3 to 5.9× at 16, in two runs. On 2026-10-16 it rose 1.6× at 4 and 3× at 8. A fake model never waits, so this is the CPU-bound floor; a real model's wait leaves the CPU free for more Runs.
+**Last score:** between 2 and 4 on 2026-11-27, on 18 cores and before the two passes over the history were removed: the time per Turn rose 1.0 to 1.4× at 2, 1.4 to 2.7× at 4, 2.4 to 6.0× at 8 and 4.8 to 10.9× at 16, in two runs; `support_case` held to 4 and `lookup` passed 2× at 4. Between 4 and 8 on 2026-11-03 on 8 cores: 1.5 to 2.0× at 4, 2.7 to 3.0× at 8 and 5.3 to 5.9× at 16. On 2026-10-16 it rose 1.6× at 4 and 3× at 8. A fake model never waits, so this is the CPU-bound floor; a real model's wait leaves the CPU free for more Runs.
 
 #### B12: The Recap keeps the facts ⭐
 
@@ -463,11 +463,11 @@ C1 = Gotato's value / ADK's value, for modules linked, packages outside the stan
                                    Gotato        Google ADK for Go
 modules in the build graph         3 (4 listed)  128
 non-standard-library packages      15            370
-binary, stripped                   9.0 MB        14.8 MB
+binary, stripped                   9.1 MB        14.8 MB
 minimum Go version                 1.24          1.26.6
 ```
 
-On 2026-11-03, Gotato 3 modules linked (the service, Gotato and its HTTP adapter; `go list -m all` also lists `yaml.v3`, which the binary does not link), 15 packages and 9.0 MB (9,030,338 bytes), with Go 1.27.2 on darwin/arm64 (Apple M3). ADK for Go 128 modules, 370 packages and 14.8 MB, on 2026-10-15 on the same machine. So 0.02 of the modules, 0.04 of the packages and 0.61 of the size. The binary was 10.6 MB before a fix of 2026-11-03 that stopped the linker keeping every exported method.
+On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter; `go list -m all` also lists `yaml.v3`, which the binary does not link) and 9.1 MB (9,079,762 bytes), with Go 1.27.1 on darwin/arm64 (Apple M5 Pro); 15 packages on 2026-11-03, with 9.0 MB (9,030,338 bytes) and Go 1.27.2 on an Apple M3. ADK for Go 128 modules, 370 packages and 14.8 MB, on 2026-10-15 on the same machine. So 0.02 of the modules, 0.04 of the packages and 0.61 of the size. The binary was 10.6 MB before a fix of 2026-11-03 that stopped the linker keeping every exported method.
 
 ### Constraints
 
@@ -479,7 +479,7 @@ On 2026-11-03, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **How:** `TestLayering` in `gotato/layering_test.go`, which fails on an edge the table does not list and on an entry no code uses.
 
-**Status:** ✅ 2026-11-03.
+**Status:** ✅ 2026-11-27.
 
 #### R2: A Session runs in a small main with no server or database
 
@@ -489,4 +489,4 @@ On 2026-11-03, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **How:** the examples in `gotato/example_test.go`, which run with `testkit.EchoModel` and a fake model endpoint.
 
-**Status:** ✅ 2026-11-03.
+**Status:** ✅ 2026-11-27.
