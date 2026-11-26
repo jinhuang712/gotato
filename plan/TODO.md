@@ -45,17 +45,9 @@
 - found: rewriting RUNBOOK.md on 2026-11-03.
 - related: [F10.4: Watch an instance](../FEATURES.md#f104-watch-an-instance)
 
-### [P3][IDEA] A warm Session holds about 570 bytes a Message
+### [P3][IDEA] A warm Session holds about 550 bytes a Message
 
-- description: a warm Session holds 8 to 15 KB with 10 Messages, 49 to 73 KB with 100 and 575 to 586 KB with 1,000, nearly three times the Messages' own size. What the Record keeps beyond the Messages is the first place to look if this needs to come down.
+- description: a warm Session holds 7 KB with 10 Messages, 43 KB with 100 and 551 KB with 1,000 (2026-11-27), nearly three times the Messages' own size. What the Record keeps beyond the Messages is the first place to look if this needs to come down.
 - created: 2026-11-03
 - status: open
 - related: [B8: Memory per task](GOALS.md#b8-memory-per-task)
-
-### [P3][TASK] About fifteen settings in FEATURES give no reason
-
-- description: the numbers have no reason beside them: 8 waiting Steers, 4 Follow ups, 20K tokens of idle compaction, a kept tail of 20K tokens or a quarter of the window, 10,000 warm Sessions, 30 minutes before the time-away notice, 5 s of waiting for a release, 10 s for a dead instance's row, a page of 100 Sessions, a 15 s SSE comment, a 10 s MCP connect and a 2K-token cut. The guide says a setting needs a reason. The same defaults are also written in RUNBOOK.md, in specs/session.md, specs/compaction.md and specs/host.md, and in GLOSSARY.md, so a change of one number has to be made in up to four docs.
-- created: 2026-11-03
-- status: open
-- found: reading [FEATURES.md](../FEATURES.md) against its guide on 2026-11-03.
-- next: find each reason in the specs and decisions, and add it in one clause, or write down that there is none. RUNBOOK.md already holds the defaults of the host's settings, so FEATURES could say "a bound the host sets" and leave the number to RUNBOOK.md, which solves the missing reason and the second copy of the number together.

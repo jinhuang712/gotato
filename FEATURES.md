@@ -2,7 +2,7 @@
 
 What Gotato does today, and what it will and won't do, told from the side of the developer who embeds it in a Go service: what they do, what happens, and what they see when it fails. How a part works inside is in [specs/](specs/ARCHITECTURE.md), and why it is built that way is in [plan/decisions/](plan/decisions/README.md).
 
-Status marks: ✅ built · 🚧 built, with the gap named beside it · ⬜ planned. A ✅ says the feature is built, not that it has been proved in real use.
+Status marks: ✅ built · 🚧 built, with the gap named beside it · ⬜ planned. A ✅ says the feature is built, not that it has been proved in real use. A default with no reason beside it is a judgment, not a measured value; RUNBOOK.md lists the defaults of the host.
 
 ## Summary
 
@@ -789,7 +789,7 @@ The Recap ends a Segment: what happened, the key facts, the decisions, what is s
 
 **Status:** ✅
 
-The latest Run's Turns stay as they were after the Segments, up to 20K tokens and at most a quarter of the window. The cut falls on a Turn boundary, so a tool call keeps its result, and the tail always holds at least the latest Turn. When the provider takes back only the current Round's reasoning, the kept tail loses its reasoning.
+The latest Run's Turns stay as they were after the Segments, up to 20K tokens and at most a quarter of the window, so a compaction always frees room. The cut falls on a Turn boundary, so a tool call keeps its result, and the tail always holds at least the latest Turn. When the provider takes back only the current Round's reasoning, the kept tail loses its reasoning.
 
 ### F5.2: Merge Segments
 
@@ -895,7 +895,7 @@ When the provider refuses a request as too long before any output, the Session c
 
 **Status:** ✅
 
-A warm Session idle until five minutes before its prompt cache or its warm time would end is compacted, when at least 20K tokens came since the last Checkpoint. It runs outside any Run, and a message that arrives cancels it. It is on by default and can be turned off.
+A warm Session idle until five minutes before its prompt cache or its warm time would end is compacted, when at least 20K tokens came since the last Checkpoint; below that we consider the model call to cost more than it saves. It runs outside any Run, and a message that arrives cancels it. It is on by default and can be turned off.
 
 #### F5.5.4: Past the Segment budget
 
@@ -1502,7 +1502,7 @@ The instance counts the Sessions it holds in memory, warm ones included. Past th
 - A spike of new users fills an instance, and idle conversations leave memory first.
 
 - A refusal answers `overloaded` (HTTP 503), marked not run, before anything is loaded.
-- Up to 10,000 warm Sessions are kept by default.
+- Up to 10,000 warm Sessions are kept by default: at 100 Messages each they hold about 430 MB, which GOALS.md keeps as measured.
 
 ### F9.8: Admission
 
