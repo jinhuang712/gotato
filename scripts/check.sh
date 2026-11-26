@@ -9,7 +9,8 @@
 # It runs every step of every chosen module, prints one line per step, and
 # exits 1 if any step failed. golangci-lint is skipped, with a note, when it
 # is not installed or when it was built with an older Go than the module
-# targets; any other lint failure fails the run.
+# targets; any other lint failure fails the run. Under CI (CI=true, as GitHub
+# Actions sets it) a skipped lint fails the run too.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -62,17 +63,27 @@ gofmt_clean() {
   fi
 }
 
+# skip NAME WHY: note a skipped lint; under CI it fails the run.
+skip() {
+  if [ "${CI:-}" = true ]; then
+    echo "FAIL  $1 golangci-lint: $2"
+    failed=1
+  else
+    echo "skip  $1 golangci-lint: $2"
+  fi
+}
+
 # lint NAME: golangci-lint, skipped when missing or too old for the module.
 lint() {
   local out
   if ! command -v golangci-lint >/dev/null 2>&1; then
-    echo "skip  $1 golangci-lint: not installed"
+    skip "$1" "not installed"
     return
   fi
   if out=$(golangci-lint run ./... 2>&1); then
     echo "ok    $1 golangci-lint"
   elif grep -q 'used to build golangci-lint is lower than the targeted Go version' <<<"$out"; then
-    echo "skip  $1 golangci-lint: built with an older Go than the module targets"
+    skip "$1" "built with an older Go than the module targets"
   else
     echo "FAIL  $1 golangci-lint"
     sed 's/^/      /' <<<"$out"

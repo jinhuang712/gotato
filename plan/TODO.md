@@ -11,13 +11,6 @@
 - next: build a live form of the long session, and a task with a pause, in `internal/reftasks`, so `gotato-workload -live` can play them.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
 
-### [P2][TASK] CI should run `scripts/check.sh` for each module
-
-- description: `.github/workflows/ci.yml` spells out gofmt, vet and test for each module, and `scripts/check.sh` does the same, so the checks have two definitions that can drift.
-- created: 2026-11-03
-- status: open
-- next: make each CI job call `scripts/check.sh <module>`.
-
 ### [P2][TASK] Check the Go code of the wiki
 
 - description: the wiki holds 67 blocks of Go code. A few pages say which test runs them, such as `Example` in `gotato/example_test.go`, and the rest are not known to compile. The wiki's own rule says a block is run by a test the page names, or the page says it has not been run.

@@ -151,7 +151,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | The example, or a type it uses (`host.Runner`, `profile.AgentProfile`, `ToolSet`) | `examples/larkbot` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
 
-   The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets (today `examples/larkbot`). CI runs it there.
+   The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets (today `examples/larkbot`). CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.
 6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel`) for deterministic tests. Never make a unit test depend on a network provider or a credential.
 7. **Use CLI integration tests** (`internal/cmd/gotato/cli_test.go`) as one way to test runtime behavior end to end, and assert on JSON, not on prose.
