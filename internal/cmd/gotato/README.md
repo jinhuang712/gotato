@@ -2,13 +2,7 @@
 
 `gotato` is a small command-line tool for the maintainers of this repository. It drives a `host.Runner` in-process, the same object `gotato serve` exposes over HTTP, so it exercises the real behavior of the packages by hand and in tests. It is not shipped and has no contract: its commands, flags, JSON fields and exit codes change freely. It carries no runtime logic of its own; a behavior it needs lives in a package first.
 
-It is a Go module of its own (it runs `serve`, which needs `adapter/http`), with a `replace` to the root module and to `adapter/http`. Build and run it from its directory, `internal/cmd/gotato`:
-
-```bash
-cd internal/cmd/gotato
-go run . doctor --json
-go build -o "$(mktemp -d)/gotato" .     # or build it outside the tree
-```
+It is a Go module of its own (it runs `serve`, which needs `adapter/http`), with a `replace` to the root module and to `adapter/http`. Build and run it from its directory, `internal/cmd/gotato`: `go run . doctor --json` runs it, and `go build -o "$(mktemp -d)/gotato" .` builds it outside the tree.
 
 ## Conventions
 
@@ -45,10 +39,4 @@ Run `gotato <command> --help` for the flags.
 
 ## A smoke run
 
-```bash
-id=$(gotato session create --json | jq -r .id)
-gotato run --session "$id" --model demo --json "use-tool" | jq .status
-gotato context inspect "$id" --json | jq '{approx_tokens, prefix_hash}'
-gotato context compact "$id" --keep-messages 2 --json | jq .messages_after
-gotato events --session "$id" | jq -r .kind | sort | uniq -c
-```
+`scripts/cli-scenario.sh`, run from the repository root, builds the tool into `bin/`, creates a Session, runs `use-tool` with the demo model, reads the Events, and inspects and compacts the Context. Every step must exit 0, and every JSON step must print valid JSON; it needs `jq`.

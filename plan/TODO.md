@@ -45,13 +45,6 @@
 - found: rewriting RUNBOOK.md on 2026-11-03.
 - related: [F10.4: Watch an instance](../FEATURES.md#f104-watch-an-instance)
 
-### [P3][TASK] Two READMEs hold command blocks longer than two lines
-
-- description: `bench/refservice/README.md` and `internal/cmd/gotato/README.md` hold multi-line commands, which the doc rules put in a script the doc names.
-- created: 2026-11-03
-- status: open
-- next: move each block to a script beside the README and name it there.
-
 ### [P3][IDEA] A warm Session holds about 570 bytes a Message
 
 - description: a warm Session holds 8 to 15 KB with 10 Messages, 49 to 73 KB with 100 and 575 to 586 KB with 1,000, nearly three times the Messages' own size. What the Record keeps beyond the Messages is the first place to look if this needs to come down.
