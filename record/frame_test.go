@@ -744,3 +744,24 @@ func (w wrapper) WithAgentModel(model gotato.Model) record.RecapWriter {
 	return wrapper{inner: w.inner.WithAgentModel(model).(record.ModelRecap)}
 }
 func (w wrapper) Validate() error { return w.inner.Validate() }
+
+// A Trigger of the user's is told the size of the Context with no ceiling,
+// the same size it is told with one.
+func TestACustomTriggerIsToldTheSizeWithNoCeiling(t *testing.T) {
+	rec := conversation(t)
+	told := func(policy record.CompactPolicy) record.TurnState {
+		var seen record.TurnState
+		auto := record.AutoCompact(rec, record.Compactor{CompactPolicy: policy, Trigger: triggerFunc(func(state record.TurnState) (gotato.CompactionWhy, bool) {
+			seen = state
+			return "", false
+		})})
+		if _, err := auto.PrepareTurn(context.Background(), gotato.PendingTurn{RunID: "r1", Turn: 2}); err != nil {
+			t.Fatal(err)
+		}
+		return seen
+	}
+	none, ceiling := told(record.CompactPolicy{}), told(record.CompactPolicy{CeilingTokens: 1 << 30})
+	if none.CeilingTokens != 0 || none.Tokens <= 0 || none.Tokens != ceiling.Tokens {
+		t.Fatalf("with no ceiling the Trigger saw %+v; with one %+v", none, ceiling)
+	}
+}

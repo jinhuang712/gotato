@@ -91,8 +91,12 @@ func (a *AutoCompactor) turnState(pending gotato.PendingTurn, ceiling, overhead 
 	segments := a.store.Segments()
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
-		Tokens:        a.size(slices.Concat(flatten(segments), a.store.Tail()), overhead),
 		CeilingTokens: ceiling, BudgetTokens: a.compactor.effectiveBudget(),
+	}
+	// The default Trigger reads Tokens only against a ceiling, so with none
+	// the Context is not sized; any other Trigger may read it.
+	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); ceiling > 0 || !ceilingOnly {
+		state.Tokens = a.size(slices.Concat(flatten(segments), a.store.Tail()), overhead)
 	}
 	if pending.Turn == 1 {
 		// Sized as a merge sizes them, one Segment at a time.
