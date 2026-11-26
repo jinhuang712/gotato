@@ -11,15 +11,6 @@
 - next: repeat the alternation on a quiet machine, and if the gap holds, profile `history_100` and `history_1000` and find what the layers added.
 - blocks: [CP4.2: The scripted benchmarks](ROADMAP.md#cp42-the-scripted-benchmarks), [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn), [B9: CPU per Turn, at 10, 100 and 1,000 messages](GOALS.md#b9-cpu-per-turn-at-10-100-and-1000-messages)
 
-### [P2][DISCUSSION] Should the HTTP contract HALT a release?
-
-- description: `adapter/http` is optional and a Go module of its own, and its wire contract carries a version, `httpapi.ContractVersion`, which `GET /healthz` reports. It is still `"1"`, the value of 0.2.0, while Unreleased changes the answer of `GET /v1/sessions` from an array to `{"sessions": […], "next": "…"}`, with listing columns only and no `record_epoch`, so a client written for 0.2.0 breaks. [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down) says each break that touches HTTP raises the version, and the adapter is tagged with the root, so today a missed bump HALTs the release. A service that does not mount the adapter never sees the version. The open question is whether a break of an optional adapter should HALT the release of the core, or only the adapter's own tag.
-- created: 2026-11-03
-- status: open
-- found: reading the CHANGELOG entry of the list change against `adapter/http/handler.go` while checking [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down).
-- next: decide. Either way the version should become `"2"`, since the contract did change: change the constant, its test, the example in `wiki/tutorials/http-in-five-minutes.md` and the break's CHANGELOG entry in one commit. If the answer is that it does not HALT the core, reword [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down) and guideline 12, and tag the adapter apart from the root.
-- blocks: [CP4.4: Breaking changes are written down](ROADMAP.md#cp44-breaking-changes-are-written-down)
-
 ### [P2][TASK] Script the resident memory of the reference service
 
 - description: [B8: Memory per task](GOALS.md#b8-memory-per-task) cites the resident memory of `bench/refservice`, but no script or benchmark measures it; `footprint.sh` and `BenchmarkStartup` are the only ones. The two values on record, 12 and 16 MB on 2026-10-16 and 12.1 and 19.7 MB on 2026-11-03, were taken by hand with `ps`, the second after 200 health checks and 200 `POST /v1/sessions`, so they may not be the same procedure.

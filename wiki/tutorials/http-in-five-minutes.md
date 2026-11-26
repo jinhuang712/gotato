@@ -150,7 +150,7 @@ Two probes, for your orchestrator.
 
 ```bash
 curl -s localhost:8080/healthz
-# {"contract":"1","ok":true}
+# {"contract":"2","ok":true}
 curl -s -w ' %{http_code}\n' localhost:8080/readyz
 # {"active_runs":0,"active_sessions":0,"ok":true} 200
 ```

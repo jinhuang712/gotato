@@ -108,7 +108,7 @@ import (
 
 // ContractVersion is the HTTP contract version. Field names and status codes
 // documented here are stable within a version.
-const ContractVersion = "1"
+const ContractVersion = "2"
 
 // Handler serves the API.
 type Handler struct {
