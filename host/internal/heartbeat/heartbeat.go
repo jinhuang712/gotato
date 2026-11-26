@@ -16,10 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/record"
-
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host/internal/clock"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -131,9 +130,9 @@ func (r *Row) Name() string {
 // whole generated name when there is no label.
 func (r *Row) newName() string {
 	if r.cfg.Label == "" {
-		return record.NewID()
+		return text.NewID()
 	}
-	return r.cfg.Label + "-" + record.NewID()[:8]
+	return r.cfg.Label + "-" + text.NewID()[:8]
 }
 
 // stale reports whether the last renewal is older than the TTL less a margin.

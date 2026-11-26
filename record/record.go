@@ -1,8 +1,6 @@
 package record
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"maps"
 	"slices"
 	"strings"
@@ -10,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/internal/text"
 )
 
 // replyPart is the text and reasoning a streaming reply produced, collected
@@ -127,7 +126,7 @@ func New(options ...Option) *Record {
 		}
 	}
 	if s.id == "" {
-		s.id = NewID()
+		s.id = text.NewID()
 	}
 	if s.metadata == nil {
 		s.metadata = map[string]string{}
@@ -136,15 +135,6 @@ func New(options ...Option) *Record {
 	s.createdAt = s.now().UTC()
 	s.updatedAt = s.createdAt
 	return s
-}
-
-// NewID returns a random, restart-safe identifier.
-func NewID() string {
-	var buf [16]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		panic("record: crypto/rand failed: " + err.Error())
-	}
-	return hex.EncodeToString(buf[:])
 }
 
 // ID returns the Session identity.

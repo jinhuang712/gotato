@@ -33,8 +33,8 @@ const modulePath = "github.com/jinhuang712/gotato"
 var allowedImports = map[string][]string{
 	"gotato":          {"internal/hostlink", "internal/text", "ref"},
 	"record":          {"gotato", "internal/text", "ref"},
-	"store":           {"gotato", "record"},
-	"model":           {"gotato", "internal/text"}, // text.Cut: an error body is cut on a rune boundary
+	"store":           {"gotato", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"model":           {"gotato", "internal/text"},           // text.Cut: an error body is cut on a rune boundary
 	"ref":             {},
 	"testkit":         {"gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"store/storetest": {"gotato", "record", "store"},
@@ -46,7 +46,7 @@ var allowedImports = map[string][]string{
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"host/internal/clock":     {},
-	"host/internal/heartbeat": {"gotato", "record", "host/internal/clock", "store"},
+	"host/internal/heartbeat": {"gotato", "host/internal/clock", "internal/text", "store"},
 	"host/internal/runs":      {"host/internal/warm"},
 	"host/internal/warm":      {"host/internal/clock"},
 	"adapter/http":            {"gotato", "host", "record", "store"},

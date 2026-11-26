@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/record"
 )
 
@@ -332,7 +333,7 @@ func (f *FileStore) Delete(ctx context.Context, id string) error {
 	found := false
 	var removeErr, syncErr error
 	dir := f.recordDir(id)
-	tomb := filepath.Join(f.dir, ".deleted-"+nameOf(id)+"-"+record.NewID()[:8])
+	tomb := filepath.Join(f.dir, ".deleted-"+nameOf(id)+"-"+text.NewID()[:8])
 	if err := os.Rename(dir, tomb); err == nil {
 		found = true
 		// The rename keeps the Record's old modification time; a sweep by
