@@ -24,7 +24,7 @@ func (f *fixture) contextOf(calls *int) func(context.Context) (gotato.ModelReque
 		if calls != nil {
 			*calls++
 		}
-		report, err := record.InspectSession(ctx, nil, f.rec, "be brief", recapTools)
+		report, err := record.Inspect(ctx, nil, gotato.ContextSnapshot{SystemInstructions: "be brief", Messages: f.rec.Messages()}, recapTools)
 		if err != nil {
 			return gotato.ModelRequest{}, err
 		}

@@ -80,7 +80,7 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	}
 }
 
-// The life part wakes WaitForIdle at every change of status, with no lock.
+// The life part wakes who waits at every change of status, with no lock.
 func TestLifeSetStatusWakesWhoWaits(t *testing.T) {
 	var l sessionLife
 	l.init()

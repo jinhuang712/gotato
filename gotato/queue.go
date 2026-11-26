@@ -215,10 +215,6 @@ func queuedNotice(message Message, number uint64) Queued {
 	return Queued{Message: message, Source: MessageSourceNotice, number: number}
 }
 
-// Number is the notice_queued Event of a queued notice, 0 for any other
-// message.
-func (q Queued) Number() uint64 { return q.number }
-
 // takeQueued removes and returns the messages that wait in the Steer and
 // FollowUp queues, in the order they were accepted. It is for a host that set
 // withQueueHandoff, between Runs: it takes them without a drop Event, and the

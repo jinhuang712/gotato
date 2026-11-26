@@ -1,6 +1,7 @@
 package record
 
 import (
+	"context"
 	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -33,6 +34,12 @@ func (s *Record) CloseWithoutCheckpoint(segment gotato.Segment) (gotato.Segment,
 // CheckpointSegments is Record.checkpointSegments.
 func (s *Record) CheckpointSegments(why gotato.CompactionWhy, numbers []int, tail []gotato.Message, compaction *gotato.Compaction) error {
 	return s.checkpointSegments(why, numbers, tail, compaction)
+}
+
+// FindSpilled finds the spilled result of a Tool call in the log of Record id
+// alone, the latest one of that call ID.
+func FindSpilled(ctx context.Context, log EntryLog, id string, call gotato.ToolCallID) (gotato.SpilledResult, bool, error) {
+	return findSpilled(ctx, log, id, call, 0)
 }
 
 // StartLog turns r's log on, as storing r does.

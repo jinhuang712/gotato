@@ -238,7 +238,6 @@ const (
 	StopReasonEndTurn   StopReason = "end_turn"
 	StopReasonToolCalls StopReason = "tool_calls"
 	StopReasonMaxTokens StopReason = "max_tokens"
-	StopReasonCanceled  StopReason = "canceled"
 	StopReasonError     StopReason = "error"
 	// StopReasonCutOff marks a reply whose stream broke before the Model finished:
 	// the Message keeps the text received so far. It stays in the Transcript

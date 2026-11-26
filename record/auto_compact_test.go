@@ -206,17 +206,17 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 }
 
 // Without a Run in flight the Record is below the ceiling by its size, and
-// Pending says so by the same count the Loop uses.
+// PendingFor says so by the same count the Loop uses.
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
 	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
-	if l.auto.Pending() {
+	if l.auto.PendingFor(gotato.ModelRequest{}) {
 		t.Fatal("a short Session is pending")
 	}
 	big := answering("long")
 	big[len(big)-1].Usage = gotato.Usage{InputTokens: 9000, OutputTokens: 1000}
 	l.must(testkit.NewFakeModel(big), "again")
-	if !l.auto.Pending() {
+	if !l.auto.PendingFor(gotato.ModelRequest{}) {
 		t.Fatal("a Session whose last call reported 10000 tokens is not pending")
 	}
 }

@@ -113,14 +113,6 @@ func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled gotato.S
 	return body, false, nil
 }
 
-// FindSpilled finds the spilled result of a Tool call in the log of Record id,
-// for a call whose Message the Context no longer holds because a Segment
-// closed over it. ok is false when the Record has none. A model may use the same
-// call ID in two Turns; the result is then the latest one, as in SpilledResults.
-func FindSpilled(ctx context.Context, log EntryLog, id string, call gotato.ToolCallID) (spilled gotato.SpilledResult, ok bool, err error) {
-	return findSpilled(ctx, log, id, call, 0)
-}
-
 // FindSpilled finds the spilled result of a Tool call that a Segment of the
 // Record closed over: in the Record's own log first, then in the log of each
 // source Session of its Segments, newest Segment first, within the Entries the

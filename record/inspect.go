@@ -15,7 +15,7 @@ import (
 // Turns run, so it includes the ContextTransformer and MessageConverter
 // Extensions, the visible Tools and the model options; host.Runner.Inspect,
 // the CLI and the HTTP endpoints return that kind. A Report from
-// Inspect or InspectSession runs the ContextBuilder alone.
+// Inspect runs the ContextBuilder alone.
 //
 // CompactCeilingTokens is always present: 0 means the ceiling trigger is off
 // (no window and no CeilingTokens), so the Session compacts only after a
@@ -100,16 +100,4 @@ func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato
 		Request:        request,
 		PrefixHash:     prefix,
 	}), nil
-}
-
-// InspectSession is Inspect over a Session's committed history; the report
-// also carries the Session's compaction records.
-func InspectSession(ctx context.Context, builder gotato.ContextBuilder, s *Record, systemInstructions string, tools []gotato.ToolSpec) (Report, error) {
-	report, err := Inspect(ctx, builder, gotato.ContextSnapshot{SystemInstructions: systemInstructions, Messages: s.Messages()}, tools)
-	if err != nil {
-		return Report{}, err
-	}
-	report.SessionID = s.ID()
-	report.Compactions = s.Compactions()
-	return report, nil
 }

@@ -79,32 +79,6 @@ func (a *Session) Close(ctx context.Context) error {
 	}
 }
 
-// WaitForIdle blocks until the Session is idle. It returns ctx.Err() if ctx
-// ends first, and an error when the Session is closing or closed.
-func (a *Session) WaitForIdle(ctx context.Context) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	for {
-		// Capture the change signal before reading the Status, so a status
-		// transition that lands in between closes the captured channel and
-		// wakes this loop instead of being missed.
-		changed := a.life.changeSignal()
-		switch a.Status() {
-		case SessionStatusIdle:
-			return nil
-		case SessionStatusCreated, SessionStatusBusy:
-			select {
-			case <-changed:
-			case <-ctx.Done():
-				return ctx.Err()
-			}
-		default:
-			return a.admissionError("WaitForIdle")
-		}
-	}
-}
-
 // loop is the Session goroutine: it takes one command at a time, and runs it
 // to its end, until Close.
 func (a *Session) loop() {
@@ -204,7 +178,7 @@ type sessionLife struct {
 	commands  chan sessionCommand
 	admission chan struct{}
 	// status is the encoded SessionStatus; changed is the channel closed, and
-	// replaced, at every change of it, for WaitForIdle.
+	// replaced, at every change of it, for a goroutine that waits for one.
 	status  atomic.Uint32
 	changed atomic.Pointer[chan struct{}]
 	// closeRequested says Close was called; closeSignal is closed by the first.
@@ -231,7 +205,7 @@ func (l *sessionLife) init() {
 // changeSignal returns the channel the next change of status closes.
 func (l *sessionLife) changeSignal() <-chan struct{} { return *l.changed.Load() }
 
-// setStatus stores a status and wakes the goroutines waiting in WaitForIdle.
+// setStatus stores a status and wakes the goroutines waiting for a change.
 func (l *sessionLife) setStatus(status SessionStatus) {
 	l.status.Store(encodeSessionStatus(status))
 	next := make(chan struct{})

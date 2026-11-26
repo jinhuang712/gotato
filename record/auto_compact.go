@@ -248,15 +248,10 @@ func refusalLimit(refusal error) int {
 // Last returns the most recent automatic compaction and how many happened.
 func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 
-// Pending reports whether the next Run compacts the Session before it sends
+// PendingFor reports whether the next Run compacts the Session before it sends
 // its first request, because the Session's size is past the ceiling. It counts
-// the Messages alone; PendingFor counts the request as the Loop does.
-func (a *AutoCompactor) Pending() bool {
-	return a.PendingFor(gotato.ModelRequest{})
-}
-
-// PendingFor is Pending for the request the next model call would send, whose
-// instruction and tools count toward the size as they do before a model call.
+// request, the one the next model call would send, whose instruction and tools
+// count toward the size as they do before a model call.
 // It asks the Trigger as a Turn after the first would, so a merge of Segments
 // past their budget is not pending.
 func (a *AutoCompactor) PendingFor(request gotato.ModelRequest) bool {

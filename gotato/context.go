@@ -2,7 +2,6 @@ package gotato
 
 import (
 	"context"
-	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -85,33 +84,6 @@ type ModelContext struct {
 	// inspected. Builders set at least "strategy", "source_messages",
 	// "selected_messages", and "dropped_messages".
 	Metadata map[string]string `json:"metadata,omitempty"`
-}
-
-// Clone returns a deep copy.
-func (c ModelContext) Clone() ModelContext {
-	out := c
-	out.Messages = cloneMessages(c.Messages)
-	out.System = cloneBlocks(c.System)
-	if c.Metadata != nil {
-		out.Metadata = make(map[string]string, len(c.Metadata))
-		maps.Copy(out.Metadata, c.Metadata)
-	}
-	return out
-}
-
-func cloneBlocks(blocks []ContextBlock) []ContextBlock {
-	if blocks == nil {
-		return nil
-	}
-	out := make([]ContextBlock, len(blocks))
-	for i, block := range blocks {
-		out[i] = block
-		if block.Attrs != nil {
-			out[i].Attrs = make(map[string]string, len(block.Attrs))
-			maps.Copy(out[i].Attrs, block.Attrs)
-		}
-	}
-	return out
 }
 
 // renderSystem returns the system prompt: the instructions followed by the
