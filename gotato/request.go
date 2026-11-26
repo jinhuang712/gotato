@@ -1,6 +1,7 @@
 package gotato
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -237,21 +238,33 @@ func (e ContextEstimate) Total() int {
 // built, sorted by what they are. A Message is sized as the model receives it
 // (see ForModel).
 func EstimateContext(built ModelContext, request ModelRequest) ContextEstimate {
+	return estimateContext(built, ForModel(built.Messages), request)
+}
+
+// estimateContext is EstimateContext with sent, the Messages of built as
+// ForModel reduces them: one for each Message of built that is not cut off, in
+// the same order.
+func estimateContext(built ModelContext, sent []Message, request ModelRequest) ContextEstimate {
 	tools, _ := json.Marshal(request.Tools)
 	est := ContextEstimate{
 		System:   estimatedTokens(len(request.SystemInstructions)),
 		ToolDefs: estimatedTokens(len(tools)),
 	}
 	// The array's two brackets count with the history; each Message counts
-	// its own comma.
+	// its own comma, which the newline Encode ends it with stands for.
 	segments, history, results := 0, jsonBracketsBytes, 0
-	for _, message := range built.Messages {
-		sent := ForModel([]Message{message})
-		if len(sent) == 0 {
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	next := 0
+	for i := range built.Messages {
+		message := &built.Messages[i]
+		if message.StopReason == StopReasonCutOff {
 			continue
 		}
-		encoded, _ := json.Marshal(sent[0])
-		size := len(encoded) + 1
+		encoded.Reset()
+		_ = encoder.Encode(&sent[next])
+		next++
+		size := encoded.Len()
 		switch {
 		case message.ToolResult != nil:
 			results += size
@@ -275,7 +288,7 @@ func estimatedTokens(n int) int {
 
 // isSegmentMessage reports whether a Message renders a Segment: it holds a
 // Part of the segment, recap or tool_calls tag.
-func isSegmentMessage(message Message) bool {
+func isSegmentMessage(message *Message) bool {
 	for _, part := range message.Parts {
 		switch part.Metadata[MetaTag] {
 		case TagSegment, TagRecap, TagToolCalls:
@@ -325,7 +338,9 @@ func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 		SystemBytes:      len(b.request.SystemInstructions),
 		Tools:            len(b.request.Tools),
 	}
-	estimate := EstimateContext(b.built, b.request)
+	// The request's Messages are the built ones as ForModel reduces them
+	// (AssembleRequest), so they are sized as they are.
+	estimate := estimateContext(b.built, b.request.Messages, b.request)
 	contextBuilt.EstimateSystemTokens = estimate.System
 	contextBuilt.EstimateToolDefsTokens = estimate.ToolDefs
 	contextBuilt.EstimateSegmentsTokens = estimate.Segments
