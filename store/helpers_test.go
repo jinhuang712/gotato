@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -104,11 +105,14 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.at += d
 }
 
+// fromLoaded rebuilds a Record from one load of it, as a store's Writer does.
+var fromLoaded = recordlink.FromLoaded.(func(record.Loaded) (*record.Record, error))
+
 // heldOf rebuilds a Loaded Record from its facts and reports whether its
 // writer holds it: busy, or with a Run in flight.
 func heldOf(t *testing.T, loaded record.Loaded) bool {
 	t.Helper()
-	rec, err := record.FromLoaded(loaded)
+	rec, err := fromLoaded(loaded)
 	if err != nil {
 		t.Fatal(err)
 	}

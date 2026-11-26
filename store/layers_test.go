@@ -44,6 +44,7 @@ var fileLayer = map[string]int{
 	"memory.go":             layerStores,
 	"store_check.go":        layerStores,
 	// the Writer
+	"recordlink.go":    layerWriter,
 	"writer.go":        layerWriter,
 	"writer_append.go": layerWriter,
 }

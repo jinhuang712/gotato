@@ -21,10 +21,11 @@ const modulePath = "github.com/jinhuang712/gotato"
 // TestLayering, and so does an entry no code uses any more; so a change of
 // the graph is a change of this table, made on purpose and seen in review.
 //
-// internal/text and internal/hostlink are the shared packages of internal/
-// (standard library only): the first is text helpers, the second the calls the
-// core hands the host that runs its Sessions and the layers that store their
-// Events (decision 048). The rest of
+// internal/text, internal/hostlink and internal/recordlink are the shared
+// packages of internal/ (standard library only): the first is text helpers, the
+// second the calls the core hands the host that runs its Sessions and the
+// layers that store their Events (decision 048), the third the calls a Record
+// hands the writer that stores it. The rest of
 // internal/ is our test tools, which no shipped package may import, and so
 // never appear here.
 //
@@ -33,9 +34,9 @@ const modulePath = "github.com/jinhuang712/gotato"
 // and nothing else, and adapter/http the layers up to host.
 var allowedImports = map[string][]string{
 	"gotato":          {"internal/hostlink", "internal/text", "ref"},
-	"record":          {"gotato", "internal/hostlink", "internal/text", "ref"},
-	"store":           {"gotato", "internal/hostlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"model":           {"gotato", "internal/text"},                                // text.Cut: an error body is cut on a rune boundary
+	"record":          {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
+	"store":           {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"model":           {"gotato", "internal/text"},                                                       // text.Cut: an error body is cut on a rune boundary
 	"ref":             {},
 	"testkit":         {"gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"store/storetest": {"gotato", "record", "store"},
@@ -137,7 +138,7 @@ func TestLayering(t *testing.T) {
 	}
 
 	// A shared package of internal/ imports the standard library only.
-	for _, shared := range []string{"text", "hostlink"} {
+	for _, shared := range []string{"text", "hostlink", "recordlink"} {
 		for _, path := range importsOf(t, filepath.Join(root, "internal", shared)) {
 			if strings.Contains(path, ".") {
 				t.Errorf("internal/%s imports %q; it may import only the standard library", shared, path)

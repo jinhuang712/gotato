@@ -136,12 +136,12 @@ func CreateWriter(ctx context.Context, store Records, r *record.Record, instance
 	if r.Head() > 0 {
 		return nil, gotato.ErrorOf(gotato.CodeInvalidState, "store: the Record is stored already")
 	}
-	r.StartWriting(instance)
+	startWriting(r, instance)
 	if config.idle {
 		// WithIdle: nothing runs against the Record, so its release is queued with its first Claim.
-		r.Release()
+		release(r)
 	}
-	entries, events, header, err := r.TakePending()
+	entries, events, header, err := takePending(r)
 	if err != nil {
 		return nil, storeFailure(err)
 	}
@@ -157,7 +157,7 @@ func CreateWriter(ctx context.Context, store Records, r *record.Record, instance
 	if err != nil {
 		return nil, classifyStore(err, false)
 	}
-	r.Stored(entries[len(entries)-1].Seq)
+	stored(r, entries[len(entries)-1].Seq)
 	w.send(events)
 	return w, nil
 }
@@ -179,11 +179,11 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 	if err != nil {
 		return nil, classifyStore(err, true)
 	}
-	r, err := record.FromLoaded(loaded)
+	r, err := fromLoaded(loaded)
 	if err != nil {
 		return nil, err
 	}
-	holder, busy, running := r.Attach(instance)
+	holder, busy, running := attach(r, instance)
 	if holder.Instance != instance && config.holder != nil {
 		if err := config.holder(ctx, holder, busy); err != nil {
 			return nil, err
@@ -196,7 +196,7 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 	case busy:
 		why = gotato.ClaimWhyWriterGone
 	}
-	r.TakeOver(instance, why, running)
+	takeOver(r, instance, why, running)
 	w := &Writer{store: store, rec: r, guard: config.guard, publish: config.publish}
 	w.stats.Load = loadTime
 	if err := w.Flush(ctx); err != nil {
@@ -217,7 +217,7 @@ func (w *Writer) Resume(ctx context.Context) error {
 	if err := w.Failed(); err != nil {
 		return err
 	}
-	w.rec.Reclaim()
+	reclaim(w.rec)
 	return w.Flush(ctx)
 }
 
@@ -244,7 +244,7 @@ func Open(ctx context.Context, store Records, id string) (*record.Record, error)
 	if err != nil {
 		return nil, err
 	}
-	return record.FromLoaded(loaded)
+	return fromLoaded(loaded)
 }
 
 // View loads a Record from its whole log, for reading only: its facts, every
@@ -254,7 +254,7 @@ func View(ctx context.Context, store Records, id string) (*record.Record, error)
 	if err != nil {
 		return nil, err
 	}
-	return record.View(entries)
+	return viewRecord(entries)
 }
 
 // SetPublisher sets the publisher, once the host knows where the Session's
@@ -370,7 +370,7 @@ func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
 	if w.failed != nil {
 		return nil, w.failed
 	}
-	entries, events, header, err := w.rec.TakePending()
+	entries, events, header, err := takePending(w.rec)
 	if err != nil {
 		w.failed = storeFailure(err)
 		return nil, w.failed
@@ -388,7 +388,7 @@ func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
 		w.failed = err
 		return nil, err
 	}
-	w.rec.Stored(entries[len(entries)-1].Seq)
+	stored(w.rec, entries[len(entries)-1].Seq)
 	if w.publish != nil {
 		for _, event := range events {
 			w.publish(withoutBody(event))
@@ -401,7 +401,7 @@ func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
 // Session is no longer busy: another Instance may then claim it without
 // waiting.
 func (w *Writer) Release(ctx context.Context) error {
-	w.rec.Release()
+	release(w.rec)
 	return w.Flush(ctx)
 }
 

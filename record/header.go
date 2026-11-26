@@ -34,7 +34,7 @@ type Header struct {
 }
 
 // Loaded is what a store returns from one read of a Record (Records.Load), and
-// what FromLoaded rebuilds the Record from: the facts, the segment_closed
+// what fromLoaded rebuilds the Record from: the facts, the segment_closed
 // Entries before them, the position of the last Entry, and the Header of the
 // last write.
 type Loaded struct {

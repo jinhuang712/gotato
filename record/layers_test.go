@@ -44,6 +44,7 @@ var fileLayer = map[string]int{
 	"record.go":      layerRecord,
 	"record_info.go": layerRecord,
 	"record_log.go":  layerRecord,
+	"recordlink.go":  layerRecord,
 	"run.go":         layerRecord,
 	"segments.go":    layerRecord,
 	"spilled.go":     layerRecord,

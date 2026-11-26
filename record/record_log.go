@@ -49,11 +49,11 @@ func (s *Record) startLog() {
 	}
 }
 
-// TakePending returns the Entries of the pending Events, numbered from
+// takePending returns the Entries of the pending Events, numbered from
 // head+1, the Events themselves, and the Header the store keeps once they are
-// written, and clears them. The Record's head moves only when Stored confirms
+// written, and clears them. The Record's head moves only when stored confirms
 // the write.
-func (s *Record) TakePending() ([]Entry, []gotato.Event, Header, error) {
+func (s *Record) takePending() ([]Entry, []gotato.Event, Header, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.pending) == 0 {
@@ -75,8 +75,8 @@ func (s *Record) TakePending() ([]Entry, []gotato.Event, Header, error) {
 	return entries, events, Header{Epoch: s.epoch, Info: s.infoLocked()}, nil
 }
 
-// Stored records that the store now holds every Entry up to seq.
-func (s *Record) Stored(seq uint64) {
+// stored records that the store now holds every Entry up to seq.
+func (s *Record) stored(seq uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.head = max(s.head, seq)

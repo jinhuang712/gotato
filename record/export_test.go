@@ -47,12 +47,12 @@ func StartLog(r *Record) { r.startLog() }
 
 // TakePending returns r's pending Entries and marks them stored.
 func TakePending(r *Record) []Entry {
-	entries, _, _, err := r.TakePending()
+	entries, _, _, err := r.takePending()
 	if err != nil {
 		panic(err)
 	}
 	if len(entries) > 0 {
-		r.Stored(entries[len(entries)-1].Seq)
+		r.stored(entries[len(entries)-1].Seq)
 	}
 	return entries
 }

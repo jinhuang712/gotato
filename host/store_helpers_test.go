@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/store"
@@ -61,10 +62,13 @@ func listAll(ctx context.Context, st store.Store) ([]record.Info, error) {
 	}
 }
 
+// fromLoaded rebuilds a Record from one load of it, as a store's Writer does.
+var fromLoaded = recordlink.FromLoaded.(func(record.Loaded) (*record.Record, error))
+
 // heldOf rebuilds a Loaded Record from its facts and reports whether its
 // writer holds it: busy, or with a Run in flight.
 func heldOf(loaded record.Loaded) bool {
-	rec, err := record.FromLoaded(loaded)
+	rec, err := fromLoaded(loaded)
 	if err != nil {
 		panic(err)
 	}

@@ -80,7 +80,7 @@ type Record struct {
 	notices []gotato.PendingNotice
 	// queued are the user messages queued (message_queued) and neither
 	// committed nor dropped in the facts read since the last Checkpoint, for
-	// the Writer that takes the Record over to drop (TakeOver).
+	// the Writer that takes the Record over to drop (takeOver).
 	queued []gotato.MessageQueued
 	// lastRunEnd is when the last Run that ended did; a Checkpoint keeps it,
 	// so a Record loaded from it knows it too.
