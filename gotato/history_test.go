@@ -80,36 +80,6 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	}
 }
 
-// The life part wakes who waits at every change of status, with no lock.
-func TestLifeSetStatusWakesWhoWaits(t *testing.T) {
-	var l sessionLife
-	l.init()
-	changed := l.changeSignal()
-	select {
-	case <-changed:
-		t.Fatal("the signal was closed before any change")
-	default:
-	}
-	l.setStatus(SessionStatusBusy)
-	select {
-	case <-changed:
-	case <-time.After(time.Second):
-		t.Fatal("a change of status did not close the signal captured before it")
-	}
-	if decodeSessionStatus(l.status.Load()) != SessionStatusBusy {
-		t.Fatal("the status was not stored")
-	}
-	next := l.changeSignal()
-	if next == changed {
-		t.Fatal("the signal was not replaced")
-	}
-	select {
-	case <-next:
-		t.Fatal("the new signal is already closed")
-	default:
-	}
-}
-
 func TestRunPartCountsAbortWritesToTheirEnd(t *testing.T) {
 	var r sessionRun
 	r.aborts.Add(1)

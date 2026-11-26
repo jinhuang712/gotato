@@ -177,10 +177,8 @@ func (a *Session) dropLeftoverControl() {
 type sessionLife struct {
 	commands  chan sessionCommand
 	admission chan struct{}
-	// status is the encoded SessionStatus; changed is the channel closed, and
-	// replaced, at every change of it, for a goroutine that waits for one.
-	status  atomic.Uint32
-	changed atomic.Pointer[chan struct{}]
+	// status is the encoded SessionStatus.
+	status atomic.Uint32
 	// closeRequested says Close was called; closeSignal is closed by the first.
 	closeRequested atomic.Bool
 	closeSignal    chan struct{}
@@ -198,18 +196,11 @@ func (l *sessionLife) init() {
 	l.closeSignal = make(chan struct{})
 	l.ready = make(chan struct{})
 	l.done = make(chan struct{})
-	changed := make(chan struct{})
-	l.changed.Store(&changed)
 }
 
-// changeSignal returns the channel the next change of status closes.
-func (l *sessionLife) changeSignal() <-chan struct{} { return *l.changed.Load() }
-
-// setStatus stores a status and wakes the goroutines waiting for a change.
+// setStatus stores a status.
 func (l *sessionLife) setStatus(status SessionStatus) {
 	l.status.Store(encodeSessionStatus(status))
-	next := make(chan struct{})
-	close(*l.changed.Swap(&next))
 }
 
 // The numbers a SessionStatus is stored as, atomically.
