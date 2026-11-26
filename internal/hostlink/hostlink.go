@@ -4,10 +4,12 @@
 //
 // A Runner builds a Session from a Record, gives it the Feed of the Record,
 // follows the messages a Run left queued with the next Run, and publishes its
-// own Events: calls that only a host needs, and that a library user could call
-// by mistake if they were methods of the core. Each is a function value the
-// core sets in its init, in the way grpc-go's internal package does. A package
-// that uses one (host, testkit) asserts its type once, when it is loaded, so
+// own Events; a Record and its writer number and store the Events of a
+// Session: calls that only a host and the layers below it need, and that a
+// library user could call by mistake if they were methods of the core. Each is
+// a function value the core sets in its init, in the way grpc-go's internal
+// package does. A package that uses one (host, testkit, record, store) asserts
+// its type once, when it is loaded, so
 // a drift between the two fails the first program that imports both instead of
 // a call in the middle of a Run:
 //
@@ -74,4 +76,32 @@ var (
 	// PublishLabeled is func(*gotato.Feed, gotato.Event, string): Publish with
 	// the label a subscriber's filter sees.
 	PublishLabeled any
+
+	// QueueNotice is func(context.Context, *gotato.Session, gotato.Message)
+	// (uint64, error): it queues a notice Message of any source and kind, as
+	// Session.Notice does, for the host that speaks for Gotato (time_away).
+	QueueNotice any
+	// SubscribeVerify is func(func(context.Context) error)
+	// gotato.SubscribeOption: a Session's stream runs the check after every
+	// read from the source that returned Events, and ends with its error.
+	SubscribeVerify any
+	// SubscribeLabelFilter is func(func(gotato.Event, string) bool)
+	// gotato.SubscribeOption: it keeps only the Events for which keep returns
+	// true, given the label of the Feed the Event was mirrored from.
+	SubscribeLabelFilter any
+)
+
+// The calls of the core that record and store make, as the Record and its
+// writer number, name and store Events. Each is nil until the core is loaded,
+// and set by its init.
+var (
+	// WithNumber is func(gotato.Event, uint64) gotato.Event: a copy of the
+	// Event whose Number is the given one.
+	WithNumber any
+	// WithSession is func(gotato.Event, gotato.SessionID) gotato.Event: a copy
+	// of the Event whose SessionID is the given one, when it has none.
+	WithSession any
+	// WithoutBody is func(gotato.Event) gotato.Event: the Event as subscribers
+	// and the retained window see it, a ToolResultSpilled without its Body.
+	WithoutBody any
 )

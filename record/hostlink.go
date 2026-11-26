@@ -1,0 +1,17 @@
+package record
+
+import (
+	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/internal/hostlink"
+)
+
+// The calls the core keeps for the layers that number and store its Events
+// (decision 048). The core hands them over through internal/hostlink as untyped
+// values; their types are asserted here, once, when the package is loaded, so a
+// drift between the core and the Record fails the first program that imports
+// both and not a write in the middle of a Run.
+var (
+	withNumber  = hostlink.WithNumber.(func(gotato.Event, uint64) gotato.Event)
+	withSession = hostlink.WithSession.(func(gotato.Event, gotato.SessionID) gotato.Event)
+	withoutBody = hostlink.WithoutBody.(func(gotato.Event) gotato.Event)
+)

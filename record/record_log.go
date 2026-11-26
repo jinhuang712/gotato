@@ -185,7 +185,7 @@ func (s *Record) apply(entry Entry) error {
 	if _, unknown := event.(gotato.UnknownEvent); unknown {
 		return gotato.ErrorOf(gotato.CodeNotSupported, fmt.Sprintf("record: entry %d has unknown kind %q", entry.Seq, entry.Kind))
 	}
-	event = gotato.WithNumber(event, entry.Seq)
+	event = withNumber(event, entry.Seq)
 	if !s.foldCheckpoint(event) && !s.foldMessage(event) && !s.foldRun(event) {
 		s.foldSession(event)
 	}
@@ -195,7 +195,7 @@ func (s *Record) apply(entry Entry) error {
 	}
 	s.indexMessage(event, at)
 	if s.retainRead {
-		s.retain(gotato.WithoutBody(event))
+		s.retain(withoutBody(event))
 	}
 	return nil
 }

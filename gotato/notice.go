@@ -66,13 +66,13 @@ func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error)
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)
 	}
-	return a.QueueNotice(ctx, NewNotice(NoticeSourceService, kind, text))
+	return a.queueNotice(ctx, NewNotice(NoticeSourceService, kind, text))
 }
 
-// QueueNotice queues a notice Message, of any source and kind, as Notice does.
+// queueNotice queues a notice Message, of any source and kind, as Notice does.
 // It is for the host that speaks for Gotato, such as the host layer's
 // time_away; a service's own notice goes through Notice.
-func (a *Session) QueueNotice(ctx context.Context, message Message) (uint64, error) {
+func (a *Session) queueNotice(ctx context.Context, message Message) (uint64, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

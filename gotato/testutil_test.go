@@ -84,7 +84,7 @@ func (j *journalTranscript) Write(_ context.Context, events []Event) ([]Event, e
 	out := make([]Event, len(events))
 	for i, event := range events {
 		j.last++
-		out[i] = WithNumber(event, j.last)
+		out[i] = withNumber(event, j.last)
 	}
 	j.writes = append(j.writes, out)
 	j.before = append(j.before, committed)

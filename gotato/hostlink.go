@@ -1,17 +1,24 @@
 package gotato
 
-import "github.com/jinhuang712/gotato/internal/hostlink"
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/internal/hostlink"
+)
 
 // The calls that only the host of a Session needs are not methods of the
 // core's API (decision 048): a library user who sees them could call them by
 // mistake, and each is contract once exported. The core sets them as function
-// values in internal/hostlink, and package host and testkit assert their types
-// once. They are in four groups: the options that tie a Session to its host
-// (withFeed, withRunStart, withQueueHandoff, withRequestID), the messages a Run
-// leaves (takeQueued, requeue, dropQueued), the Feeds (newFeed,
-// newInstanceFeed, mirrorTo, setLabel, publish, publishLabeled) and the count
-// of what a Session published (published), and of what a Feed was given
-// (lastNumber).
+// values in internal/hostlink, and package host, testkit, record and store
+// assert their types once. They are in six groups: the options that tie a
+// Session to its host (withFeed, withRunStart, withQueueHandoff,
+// withRequestID), the messages a Run leaves (takeQueued, requeue, dropQueued),
+// the Feeds (newFeed, newInstanceFeed, mirrorTo, setLabel, publish,
+// publishLabeled) and the count of what a Session published (published), and
+// of what a Feed was given (lastNumber), the host's own notices and streams
+// (queueNotice, subscribeVerify, subscribeLabelFilter), and the edits of a
+// stored Event's Header and body that the Record and its writer make
+// (withNumber, withSession, withoutBody).
 func init() {
 	hostlink.WithFeed = withFeed
 	hostlink.WithRunStart = withRunStart
@@ -30,4 +37,14 @@ func init() {
 	hostlink.SetLabel = func(f *Feed, label string) { f.setLabel(label) }
 	hostlink.Publish = func(f *Feed, event Event) { f.publish(event) }
 	hostlink.PublishLabeled = func(f *Feed, event Event, label string) { f.publishLabeled(event, label) }
+
+	hostlink.QueueNotice = func(ctx context.Context, s *Session, message Message) (uint64, error) {
+		return s.queueNotice(ctx, message)
+	}
+	hostlink.SubscribeVerify = subscribeVerify
+	hostlink.SubscribeLabelFilter = subscribeLabelFilter
+
+	hostlink.WithNumber = withNumber
+	hostlink.WithSession = withSession
+	hostlink.WithoutBody = withoutBody
 }

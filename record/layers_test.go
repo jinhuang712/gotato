@@ -35,6 +35,7 @@ var fileLayer = map[string]int{
 	"entry.go":       layerValues,
 	"errors.go":      layerValues,
 	"header.go":      layerValues,
+	"hostlink.go":    layerValues,
 	"recordepoch.go": layerValues,
 	// the Record
 	"document.go":    layerRecord,

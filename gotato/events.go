@@ -354,9 +354,9 @@ type ToolResultSpilled struct {
 	Body string `json:"body,omitempty"`
 }
 
-// WithoutBody returns the Event as subscribers and the retained window see it:
+// withoutBody returns the Event as subscribers and the retained window see it:
 // a ToolResultSpilled without its Body. Any other Event is returned as it is.
-func WithoutBody(event Event) Event {
+func withoutBody(event Event) Event {
 	if spilled, ok := event.(ToolResultSpilled); ok {
 		spilled.Body = ""
 		return spilled

@@ -137,7 +137,7 @@ func ForAgents(agents ...string) gotato.SubscribeOption {
 	for _, agent := range agents {
 		keep[agent] = true
 	}
-	return gotato.SubscribeLabelFilter(func(_ gotato.Event, label string) bool {
+	return subscribeLabelFilter(func(_ gotato.Event, label string) bool {
 		return label != "" && keep[label]
 	})
 }

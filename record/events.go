@@ -56,8 +56,8 @@ func (s *Record) retainedEvents() []gotato.Event {
 // as an Entry once the Record is stored. The caller holds the lock.
 func (s *Record) number(event gotato.Event) gotato.Event {
 	s.last++
-	event = gotato.WithNumber(event, s.last)
-	s.retain(gotato.WithoutBody(event))
+	event = withNumber(event, s.last)
+	s.retain(withoutBody(event))
 	if s.logging {
 		s.pending = append(s.pending, event)
 	}
@@ -79,7 +79,7 @@ func (s *Record) emit(event gotato.Event) {
 func (s *Record) Emit(event gotato.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.emit(gotato.WithSession(event, gotato.SessionID(s.id)))
+	s.emit(withSession(event, gotato.SessionID(s.id)))
 }
 
 // foldLive applies what a Run's Event says about Runs and usage. Messages and
@@ -130,7 +130,7 @@ func (s *Record) Write(_ context.Context, events []gotato.Event) ([]gotato.Event
 	defer s.mu.Unlock()
 	out := make([]gotato.Event, len(events))
 	for i, event := range events {
-		event = gotato.WithSession(event, gotato.SessionID(s.id))
+		event = withSession(event, gotato.SessionID(s.id))
 		out[i] = s.number(event)
 		s.keepSpilled(out[i])
 		s.foldLive(out[i])

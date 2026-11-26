@@ -18,6 +18,7 @@ var (
 	newFeed          = hostlink.NewFeed.(func(gotato.EventSource) *gotato.Feed)
 	newInstanceFeed  = hostlink.NewInstanceFeed.(func() *gotato.Feed)
 	publish          = hostlink.Publish.(func(*gotato.Feed, gotato.Event))
+	withNumber       = hostlink.WithNumber.(func(gotato.Event, uint64) gotato.Event)
 )
 
 // Every host call is set by the core's init, so a program that imports the
@@ -29,6 +30,8 @@ func TestEveryHostCallIsSetByTheCore(t *testing.T) {
 		"DropQueued": hostlink.DropQueued, "Published": hostlink.Published, "FeedLast": hostlink.FeedLast,
 		"NewFeed": hostlink.NewFeed, "NewInstanceFeed": hostlink.NewInstanceFeed, "MirrorTo": hostlink.MirrorTo,
 		"SetLabel": hostlink.SetLabel, "Publish": hostlink.Publish, "PublishLabeled": hostlink.PublishLabeled,
+		"QueueNotice": hostlink.QueueNotice, "SubscribeVerify": hostlink.SubscribeVerify, "SubscribeLabelFilter": hostlink.SubscribeLabelFilter,
+		"WithNumber": hostlink.WithNumber, "WithSession": hostlink.WithSession, "WithoutBody": hostlink.WithoutBody,
 	} {
 		if call == nil {
 			t.Errorf("hostlink.%s is nil: the core did not set it", name)

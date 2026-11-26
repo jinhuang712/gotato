@@ -23,7 +23,8 @@ const modulePath = "github.com/jinhuang712/gotato"
 //
 // internal/text and internal/hostlink are the shared packages of internal/
 // (standard library only): the first is text helpers, the second the calls the
-// core hands the host that runs its Sessions (decision 048). The rest of
+// core hands the host that runs its Sessions and the layers that store their
+// Events (decision 048). The rest of
 // internal/ is our test tools, which no shipped package may import, and so
 // never appear here.
 //
@@ -32,9 +33,9 @@ const modulePath = "github.com/jinhuang712/gotato"
 // and nothing else, and adapter/http the layers up to host.
 var allowedImports = map[string][]string{
 	"gotato":          {"internal/hostlink", "internal/text", "ref"},
-	"record":          {"gotato", "internal/text", "ref"},
-	"store":           {"gotato", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"model":           {"gotato", "internal/text"},           // text.Cut: an error body is cut on a rune boundary
+	"record":          {"gotato", "internal/hostlink", "internal/text", "ref"},
+	"store":           {"gotato", "internal/hostlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"model":           {"gotato", "internal/text"},                                // text.Cut: an error body is cut on a rune boundary
 	"ref":             {},
 	"testkit":         {"gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"store/storetest": {"gotato", "record", "store"},

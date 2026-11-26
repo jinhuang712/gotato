@@ -80,7 +80,7 @@ func (f *Feed) mirrorTo(other *Feed) {
 
 // setLabel sets the label that goes with every Event published here when it is
 // mirrored to another Feed, such as the name of the Agent whose Session this
-// is. A subscriber of the other Feed can filter on it (SubscribeLabelFilter).
+// is. A subscriber of the other Feed can filter on it (subscribeLabelFilter).
 func (f *Feed) setLabel(label string) {
 	f.mu.Lock()
 	f.label = label
@@ -178,7 +178,7 @@ func (f *Feed) publish(event Event) {
 }
 
 // publishLabeled is Publish with the label that a subscriber's
-// SubscribeLabelFilter sees.
+// subscribeLabelFilter sees.
 func (f *Feed) publishLabeled(event Event, label string) {
 	f.mu.Lock()
 	if f.closed {
@@ -312,19 +312,19 @@ func SubscribeAfter(n uint64) SubscribeOption {
 // there. A Feed is given only the Events that its own Instance writes. A
 // stream that follows a Session whose writer is another Instance needs the
 // tail to see what that Instance writes; it costs one read of the source per
-// interval while the stream is idle, and a SubscribeVerify check only after a
+// interval while the stream is idle, and a subscribeVerify check only after a
 // read that returned Events. It has no effect on a Feed without a source, or
 // on an Instance's stream.
 func SubscribeTail(interval time.Duration) SubscribeOption {
 	return func(c *subscribeConfig) { c.tail = interval }
 }
 
-// SubscribeVerify has a Session's stream run check after every read from the
+// subscribeVerify has a Session's stream run check after every read from the
 // source that returned Events, and before it queues any of them. When check
 // fails, the stream ends with its error and none of those Events is delivered:
 // a Session's stream uses it to end when the Record it reads is not the one it
 // follows. A read that returned nothing costs no check.
-func SubscribeVerify(check func(context.Context) error) SubscribeOption {
+func subscribeVerify(check func(context.Context) error) SubscribeOption {
 	return func(c *subscribeConfig) { c.verify = check }
 }
 
@@ -344,12 +344,12 @@ func SubscribeFilter(keep func(Event) bool) SubscribeOption {
 	return func(c *subscribeConfig) { c.filter = keep }
 }
 
-// SubscribeLabelFilter keeps only the Events for which keep returns true,
+// subscribeLabelFilter keeps only the Events for which keep returns true,
 // given the label of the Feed the Event was mirrored from (see setLabel). The
 // label is empty for an Event published to this Feed directly. Like
 // SubscribeFilter's keep, it may call Close or End, and a panic in it ends this
 // Subscription.
-func SubscribeLabelFilter(keep func(event Event, label string) bool) SubscribeOption {
+func subscribeLabelFilter(keep func(event Event, label string) bool) SubscribeOption {
 	return func(c *subscribeConfig) { c.labeled = keep }
 }
 

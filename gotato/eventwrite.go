@@ -128,7 +128,7 @@ func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *Ru
 			a.events.last.Store(number)
 		}
 		if a.events.sendStored {
-			a.events.feed.publish(WithoutBody(event))
+			a.events.feed.publish(withoutBody(event))
 		}
 	}
 	return written, nil

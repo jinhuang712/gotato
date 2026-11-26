@@ -51,7 +51,7 @@ func (j *holdJournal) Write(_ context.Context, events []gotato.Event) ([]gotato.
 	out := make([]gotato.Event, len(events))
 	for i, e := range events {
 		j.last++
-		out[i] = gotato.WithNumber(e, j.last)
+		out[i] = withNumber(e, j.last)
 	}
 	j.events = append(j.events, out...)
 	return out, nil

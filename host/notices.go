@@ -110,7 +110,7 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, gota
 	}
 	message := gotato.NewNotice(gotato.NoticeSourceService, kind, text)
 	message.ID = newMessageID()
-	number, err := h.live.QueueNotice(ctx, message)
+	number, err := queueNotice(ctx, h.live, message)
 	return number, message.ID, err
 }
 
@@ -221,7 +221,7 @@ func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, r
 		location = time.UTC
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
-	_, _ = live.QueueNotice(ctx, gotato.NewNotice(gotato.NoticeSourceGotato, gotato.NoticeTimeAway, text))
+	_, _ = queueNotice(ctx, live, gotato.NewNotice(gotato.NoticeSourceGotato, gotato.NoticeTimeAway, text))
 }
 
 // day is the length of a day, the largest unit away names.

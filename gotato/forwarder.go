@@ -196,7 +196,7 @@ func (w *forwarder) look(ctx context.Context) error {
 
 // read is the one read of the Feed's source, which a catch-up and the tail
 // share: the next batch of stored Events after number after, checked with
-// SubscribeVerify when it holds any, and kept[i] says batch[i] passes the
+// subscribeVerify when it holds any, and kept[i] says batch[i] passes the
 // filter.
 // [CONCURRENCY] no lock of the subscription is held, so the filter and the check may call End or Close.
 func (w *forwarder) read(ctx context.Context, after uint64) (batch []Event, kept []bool, err error) {
@@ -216,7 +216,7 @@ func (w *forwarder) read(ctx context.Context, after uint64) (batch []Event, kept
 	return batch, kept, nil
 }
 
-// check runs the SubscribeVerify function, if any, after a read that returned
+// check runs the subscribeVerify function, if any, after a read that returned
 // Events. A panic in it ends this Subscription.
 // [LIVENESS] a panic in the host's verify function ends this one Subscription, not the process.
 func (w *forwarder) check(ctx context.Context) error {

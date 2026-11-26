@@ -121,6 +121,6 @@ func (e Entry) Event(sessionID gotato.SessionID) (gotato.Event, error) {
 	if err != nil {
 		return nil, fmt.Errorf("record: entry %d (%s): %w", e.Seq, e.Kind, err)
 	}
-	event = gotato.WithNumber(event, e.Seq)
-	return gotato.WithSession(event, sessionID), nil
+	event = withNumber(event, e.Seq)
+	return withSession(event, sessionID), nil
 }

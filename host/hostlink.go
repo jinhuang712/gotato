@@ -1,6 +1,8 @@
 package host
 
 import (
+	"context"
+
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 )
@@ -27,4 +29,8 @@ var (
 	setLabel        = hostlink.SetLabel.(func(*gotato.Feed, string))
 	publish         = hostlink.Publish.(func(*gotato.Feed, gotato.Event))
 	publishLabeled  = hostlink.PublishLabeled.(func(*gotato.Feed, gotato.Event, string))
+
+	queueNotice          = hostlink.QueueNotice.(func(context.Context, *gotato.Session, gotato.Message) (uint64, error))
+	subscribeVerify      = hostlink.SubscribeVerify.(func(func(context.Context) error) gotato.SubscribeOption)
+	subscribeLabelFilter = hostlink.SubscribeLabelFilter.(func(func(gotato.Event, string) bool) gotato.SubscribeOption)
 )

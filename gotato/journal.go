@@ -67,7 +67,7 @@ func (j *memoryJournal) Write(_ context.Context, events []Event) ([]Event, error
 	out := make([]Event, len(events))
 	for i, event := range events {
 		j.last++
-		out[i] = WithNumber(event, j.last)
+		out[i] = withNumber(event, j.last)
 	}
 	return out, nil
 }

@@ -328,7 +328,7 @@ func StoredEvents(ctx context.Context, store Records, id string, after uint64, l
 		if err != nil {
 			return nil, err
 		}
-		events = append(events, gotato.WithoutBody(event))
+		events = append(events, withoutBody(event))
 	}
 	return events, nil
 }
@@ -355,7 +355,7 @@ func (w *Writer) send(events []gotato.Event) {
 		return
 	}
 	for _, event := range events {
-		publish(gotato.WithoutBody(event))
+		publish(withoutBody(event))
 	}
 }
 
@@ -391,7 +391,7 @@ func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
 	w.rec.Stored(entries[len(entries)-1].Seq)
 	if w.publish != nil {
 		for _, event := range events {
-			w.publish(gotato.WithoutBody(event))
+			w.publish(withoutBody(event))
 		}
 	}
 	return events, nil

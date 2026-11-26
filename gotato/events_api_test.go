@@ -336,7 +336,7 @@ func (j *gatedJournal) Write(_ context.Context, events []gotato.Event) ([]gotato
 	out := make([]gotato.Event, len(events))
 	for i, event := range events {
 		j.last++
-		out[i] = gotato.WithNumber(event, j.last)
+		out[i] = withNumber(event, j.last)
 	}
 	return out, nil
 }

@@ -30,13 +30,13 @@ func NewHeader(session SessionID, run RunID, turn TurnNumber) Header {
 	return Header{Time: time.Now(), SessionID: session, RunID: run, Turn: turn}
 }
 
-// WithNumber returns a copy of event whose Number is number.
-func WithNumber(event Event, number uint64) Event {
+// withNumber returns a copy of event whose Number is number.
+func withNumber(event Event, number uint64) Event {
 	return withHeader(event, func(h *Header) { h.Number = number })
 }
 
-// WithSession returns a copy of event whose SessionID is id, when it has none.
-func WithSession(event Event, id SessionID) Event {
+// withSession returns a copy of event whose SessionID is id, when it has none.
+func withSession(event Event, id SessionID) Event {
 	if event.Head().SessionID != "" || id == "" {
 		return event
 	}

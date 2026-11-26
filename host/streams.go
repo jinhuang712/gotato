@@ -158,7 +158,7 @@ func (r *Runner) StreamSession(ctx context.Context, sessionID string, from Strea
 	}
 	epoch := loaded.Header.Epoch
 	key := feedKey{sessionID, epoch}
-	sub, err := r.openSessionStream(ctx, key, from.After, gotato.SubscribeVerify(r.epochVerifier(sessionID, epoch)))
+	sub, err := r.openSessionStream(ctx, key, from.After, subscribeVerify(r.epochVerifier(sessionID, epoch)))
 	if err != nil {
 		r.dropStream(stream)
 		return nil, err

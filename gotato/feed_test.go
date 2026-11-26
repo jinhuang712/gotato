@@ -645,7 +645,7 @@ func TestHostFunctionPanicEndsOnlyThatSubscription(t *testing.T) {
 	boom := func(Event) bool { panic("boom") }
 	for name, options := range map[string][]SubscribeOption{
 		"filter":  {SubscribeFilter(boom)},
-		"labeled": {SubscribeLabelFilter(func(Event, string) bool { panic("boom") })},
+		"labeled": {subscribeLabelFilter(func(Event, string) bool { panic("boom") })},
 		"until":   {SubscribeUntil(boom)},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -732,12 +732,12 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 	}
 }
 
-// A panic in a SubscribeVerify function ends the Subscription with an error.
+// A panic in a subscribeVerify function ends the Subscription with an error.
 func TestVerifyPanicEndsTheSubscription(t *testing.T) {
 	source := &sliceSource{}
 	source.add(storedEvent(1))
 	feed := newFeed(source)
-	s, err := feed.Subscribe(context.Background(), SubscribeAfter(0), SubscribeVerify(func(context.Context) error { panic("boom") }))
+	s, err := feed.Subscribe(context.Background(), SubscribeAfter(0), subscribeVerify(func(context.Context) error { panic("boom") }))
 	if err != nil {
 		t.Fatal(err)
 	}
