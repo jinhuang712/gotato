@@ -37,15 +37,15 @@ type Counts struct {
 
 // Memory is the bound on the Sessions an Instance keeps, with the cache whose
 // copies count toward it.
-type Memory struct {
+type Memory[V any] struct {
 	// MaxSessions is the hard limit on the Sessions the Instance keeps: those
 	// with an admitted Run and the warm ones without. Zero means no limit.
 	MaxSessions int
-	Cache       *warm.Cache
+	Cache       *warm.Cache[V]
 }
 
 // Table is the admitted Runs of one Instance.
-type Table[H comparable] struct {
+type Table[H comparable, V any] struct {
 	mu       sync.Mutex
 	handles  map[string][]H
 	inflight int
@@ -61,8 +61,8 @@ type Table[H comparable] struct {
 }
 
 // New returns an empty table.
-func New[H comparable]() *Table[H] {
-	t := &Table[H]{handles: map[string][]H{}}
+func New[H comparable, V any]() *Table[H, V] {
+	t := &Table[H, V]{handles: map[string][]H{}}
 	t.idle = sync.NewCond(&t.mu)
 	return t
 }
@@ -79,7 +79,7 @@ func New[H comparable]() *Table[H] {
 //     refuse; its release is returned for the caller to run when the Run ends.
 //
 // Only then is the Run registered and counted. decide may be nil.
-func (t *Table[H]) Admit(h H, id string, mem Memory, decide func(Counts) (release func(), err error)) (victim *warm.Entry, release func(), err error) {
+func (t *Table[H, V]) Admit(h H, id string, mem Memory[V], decide func(Counts) (release func(), err error)) (victim *warm.Entry[V], release func(), err error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.draining {
@@ -101,7 +101,7 @@ func (t *Table[H]) Admit(h H, id string, mem Memory, decide func(Counts) (releas
 // boundLocked applies the memory bound to a Run on session id: it returns the
 // warm copy to evict, or ErrOverloaded when none can be, or neither when the
 // Run fits. The caller holds the lock.
-func (t *Table[H]) boundLocked(id string, mem Memory) (*warm.Entry, error) {
+func (t *Table[H, V]) boundLocked(id string, mem Memory[V]) (*warm.Entry[V], error) {
 	limit := mem.MaxSessions
 	if limit <= 0 {
 		return nil, nil
@@ -119,7 +119,7 @@ func (t *Table[H]) boundLocked(id string, mem Memory) (*warm.Entry, error) {
 
 // countsLocked is the Instance's counts, as the Admitter is given them. The
 // caller holds the lock.
-func (t *Table[H]) countsLocked(cache *warm.Cache) Counts {
+func (t *Table[H, V]) countsLocked(cache *warm.Cache[V]) Counts {
 	counts := Counts{ActiveRuns: t.inflight, ActiveSessions: t.activeLocked()}
 	if cache != nil {
 		counts.WarmSessions = cache.Len()
@@ -128,11 +128,11 @@ func (t *Table[H]) countsLocked(cache *warm.Cache) Counts {
 }
 
 // busy says a Session has an admitted Run. The caller holds the lock.
-func (t *Table[H]) busy(id string) bool { return len(t.handles[id]) > 0 }
+func (t *Table[H, V]) busy(id string) bool { return len(t.handles[id]) > 0 }
 
 // liveLocked counts the Sessions the Instance keeps: those with an admitted
 // Run, and the warm ones without.
-func (t *Table[H]) liveLocked(cache *warm.Cache) int {
+func (t *Table[H, V]) liveLocked(cache *warm.Cache[V]) int {
 	n := t.activeLocked()
 	if cache != nil {
 		n += cache.Idle(t.busy)
@@ -142,7 +142,7 @@ func (t *Table[H]) liveLocked(cache *warm.Cache) int {
 
 // activeLocked counts the Sessions with an admitted Run. Runs that create a
 // Session have no ID yet, and each counts as one Session of its own.
-func (t *Table[H]) activeLocked() int {
+func (t *Table[H, V]) activeLocked() int {
 	n := len(t.handles)
 	if fresh := len(t.handles[""]); fresh > 1 {
 		n += fresh - 1
@@ -153,7 +153,7 @@ func (t *Table[H]) activeLocked() int {
 // Victim returns the warm copy to evict when the cache holds more than limit
 // (a negative limit is none), skipping the Sessions with an admitted Run, or
 // nil.
-func (t *Table[H]) Victim(cache *warm.Cache, limit int) *warm.Entry {
+func (t *Table[H, V]) Victim(cache *warm.Cache[V], limit int) *warm.Entry[V] {
 	if limit < 0 {
 		return nil
 	}
@@ -167,7 +167,7 @@ func (t *Table[H]) Victim(cache *warm.Cache, limit int) *warm.Entry {
 
 // Done ends the count of one admitted Run, after the Run has released its
 // Session.
-func (t *Table[H]) Done() {
+func (t *Table[H, V]) Done() {
 	t.mu.Lock()
 	t.inflight--
 	if t.inflight == 0 {
@@ -178,7 +178,7 @@ func (t *Table[H]) Done() {
 
 // Locked counts a caller that takes, or waits for, a Session lock; the
 // returned func ends it. A drain waits until none is left.
-func (t *Table[H]) Locked() func() {
+func (t *Table[H, V]) Locked() func() {
 	t.mu.Lock()
 	t.locked++
 	t.mu.Unlock()
@@ -193,14 +193,14 @@ func (t *Table[H]) Locked() func() {
 }
 
 // Of returns the Runs admitted on session id.
-func (t *Table[H]) Of(id string) []H {
+func (t *Table[H, V]) Of(id string) []H {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return append([]H(nil), t.handles[id]...)
 }
 
 // All returns every admitted Run.
-func (t *Table[H]) All() []H {
+func (t *Table[H, V]) All() []H {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var all []H
@@ -213,7 +213,7 @@ func (t *Table[H]) All() []H {
 // Move re-registers h from session from to session to: a Run is admitted
 // before its Session is loaded or created, so the ID it turned out to own is
 // attached afterwards.
-func (t *Table[H]) Move(h H, from, to string) {
+func (t *Table[H, V]) Move(h H, from, to string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if from == to {
@@ -224,13 +224,13 @@ func (t *Table[H]) Move(h H, from, to string) {
 }
 
 // Remove unregisters h from session id.
-func (t *Table[H]) Remove(h H, id string) {
+func (t *Table[H, V]) Remove(h H, id string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.removeLocked(h, id)
 }
 
-func (t *Table[H]) removeLocked(h H, id string) {
+func (t *Table[H, V]) removeLocked(h H, id string) {
 	list := t.handles[id]
 	for i, candidate := range list {
 		if candidate == h {
@@ -246,21 +246,21 @@ func (t *Table[H]) removeLocked(h H, id string) {
 }
 
 // ActiveRuns is the number of Runs admitted.
-func (t *Table[H]) ActiveRuns() int {
+func (t *Table[H, V]) ActiveRuns() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.inflight
 }
 
 // ActiveSessions is the number of Sessions with an admitted Run.
-func (t *Table[H]) ActiveSessions() int {
+func (t *Table[H, V]) ActiveSessions() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.activeLocked()
 }
 
 // Draining reports whether the table refuses new Runs.
-func (t *Table[H]) Draining() bool {
+func (t *Table[H, V]) Draining() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.draining
@@ -270,7 +270,7 @@ func (t *Table[H]) Draining() bool {
 // every Run admitted before, and every caller of Locked, is done. The first
 // call starts the wait and reports first; a later one returns the same
 // channel.
-func (t *Table[H]) Drain() (done <-chan struct{}, first bool) {
+func (t *Table[H, V]) Drain() (done <-chan struct{}, first bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.draining = true
@@ -291,7 +291,7 @@ func (t *Table[H]) Drain() (done <-chan struct{}, first bool) {
 }
 
 // Drained returns the channel Drain made, or nil before the first Drain.
-func (t *Table[H]) Drained() <-chan struct{} {
+func (t *Table[H, V]) Drained() <-chan struct{} {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.drained

@@ -12,16 +12,16 @@ import (
 
 type handle struct{ name string }
 
-func newCache() *warm.Cache { return warm.New(clock.System()) }
+func newCache() *warm.Cache[any] { return warm.New[any](clock.System()) }
 
 // checked is a table under test, with the test that fails when a check of it
 // does.
 type checked struct {
 	t  *testing.T
-	tb *Table[*handle]
+	tb *Table[*handle, any]
 }
 
-func (c checked) mustAdmit(h *handle, id string, mem Memory, decide func(Counts) (func(), error)) func() {
+func (c checked) mustAdmit(h *handle, id string, mem Memory[any], decide func(Counts) (func(), error)) func() {
 	c.t.Helper()
 	victim, release, err := c.tb.Admit(h, id, mem, decide)
 	if victim != nil || err != nil {
@@ -31,9 +31,9 @@ func (c checked) mustAdmit(h *handle, id string, mem Memory, decide func(Counts)
 }
 
 func TestAdmitRegistersAndCounts(t *testing.T) {
-	tb := New[*handle]()
+	tb := New[*handle, any]()
 	cache := newCache()
-	mem := Memory{Cache: cache}
+	mem := Memory[any]{Cache: cache}
 	a, b, c := &handle{"a"}, &handle{"b"}, &handle{"c"}
 	checked{t, tb}.mustAdmit(a, "s1", mem, nil)
 	checked{t, tb}.mustAdmit(b, "s1", mem, nil) // a second Run waiting on the same Session
@@ -72,10 +72,10 @@ func TestAdmitRegistersAndCounts(t *testing.T) {
 }
 
 func TestDecideSeesTheCountsAndRefusesBeforeRegistering(t *testing.T) {
-	tb := New[*handle]()
+	tb := New[*handle, any]()
 	cache := newCache()
-	cache.Put("warm", "agent", nil, warm.Plan{TTL: time.Hour})
-	mem := Memory{Cache: cache}
+	cache.Put("warm", "agent", nil, warm.Plan[any]{TTL: time.Hour})
+	mem := Memory[any]{Cache: cache}
 	checked{t, tb}.mustAdmit(&handle{"a"}, "s1", mem, nil)
 
 	var seen Counts
@@ -103,14 +103,14 @@ func TestDecideSeesTheCountsAndRefusesBeforeRegistering(t *testing.T) {
 }
 
 func TestMemoryBoundEvictsOrRefusesBeforeDecide(t *testing.T) {
-	tb := New[*handle]()
+	tb := New[*handle, any]()
 	cache := newCache()
-	mem := Memory{MaxSessions: 2, Cache: cache}
+	mem := Memory[any]{MaxSessions: 2, Cache: cache}
 	decided := 0
 	decide := func(Counts) (func(), error) { decided++; return nil, nil }
 
 	checked{t, tb}.mustAdmit(&handle{"a"}, "s1", mem, decide)
-	cache.Put("idle", "agent", nil, warm.Plan{TTL: time.Hour})
+	cache.Put("idle", "agent", nil, warm.Plan[any]{TTL: time.Hour})
 
 	// At the limit (one active, one warm), a new Session first evicts the warm one.
 	victim, _, err := tb.Admit(&handle{"b"}, "s2", mem, decide)
@@ -133,17 +133,17 @@ func TestMemoryBoundEvictsOrRefusesBeforeDecide(t *testing.T) {
 	// A Run on a Session that is active already adds nothing to the count.
 	checked{t, tb}.mustAdmit(&handle{"d"}, "s1", mem, decide)
 	// A warm copy of the Session itself is not evicted for its own Run.
-	cache.Put("s9", "agent", nil, warm.Plan{TTL: time.Hour})
-	tb2 := New[*handle]()
-	checked{t, tb2}.mustAdmit(&handle{"e"}, "s9", Memory{MaxSessions: 1, Cache: cache}, nil)
+	cache.Put("s9", "agent", nil, warm.Plan[any]{TTL: time.Hour})
+	tb2 := New[*handle, any]()
+	checked{t, tb2}.mustAdmit(&handle{"e"}, "s9", Memory[any]{MaxSessions: 1, Cache: cache}, nil)
 }
 
 func TestVictimOverLimitSkipsSessionsWithARun(t *testing.T) {
-	tb := New[*handle]()
+	tb := New[*handle, any]()
 	cache := newCache()
-	cache.Put("busy", "agent", nil, warm.Plan{TTL: time.Hour})
-	cache.Put("idle", "agent", nil, warm.Plan{TTL: time.Hour})
-	checked{t, tb}.mustAdmit(&handle{"a"}, "busy", Memory{Cache: cache}, nil)
+	cache.Put("busy", "agent", nil, warm.Plan[any]{TTL: time.Hour})
+	cache.Put("idle", "agent", nil, warm.Plan[any]{TTL: time.Hour})
+	checked{t, tb}.mustAdmit(&handle{"a"}, "busy", Memory[any]{Cache: cache}, nil)
 
 	if tb.Victim(cache, 2) != nil || tb.Victim(cache, -1) != nil {
 		t.Fatal("a victim within the limit, or with no limit")
@@ -154,8 +154,8 @@ func TestVictimOverLimitSkipsSessionsWithARun(t *testing.T) {
 }
 
 func TestDrainRefusesAndWaitsForRunsAndLockedCallers(t *testing.T) {
-	tb := New[*handle]()
-	mem := Memory{Cache: newCache()}
+	tb := New[*handle, any]()
+	mem := Memory[any]{Cache: newCache()}
 	if tb.Drained() != nil || tb.Draining() {
 		t.Fatal("a table drains before Drain")
 	}
@@ -197,8 +197,8 @@ func TestDrainRefusesAndWaitsForRunsAndLockedCallers(t *testing.T) {
 // Admission is atomic: a limit that decide enforces by the counts never lets
 // more Runs through than it allows, however many ask at once.
 func TestConcurrentAdmitHonoursALimitOfDecide(t *testing.T) {
-	tb := New[*handle]()
-	mem := Memory{Cache: newCache()}
+	tb := New[*handle, any]()
+	mem := Memory[any]{Cache: newCache()}
 	const limit, askers = 5, 50
 	var admitted, refused int
 	var mu sync.Mutex

@@ -76,11 +76,11 @@ func none(string) bool { return false }
 
 func TestVictimIsTheLongestIdleThatIsNotBusy(t *testing.T) {
 	c := &manual{now: time.Unix(0, 0)}
-	cache := New(c)
-	cache.Put("a", "agent", nil, Plan{TTL: time.Hour})
+	cache := New[any](c)
+	cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
 	c.Advance(time.Minute)
-	cache.Put("b", "agent", nil, Plan{TTL: time.Hour})
-	cache.Put("c", "agent", nil, Plan{TTL: time.Hour}) // idle at the same time as b, put after it
+	cache.Put("b", "agent", nil, Plan[any]{TTL: time.Hour})
+	cache.Put("c", "agent", nil, Plan[any]{TTL: time.Hour}) // idle at the same time as b, put after it
 
 	if got := cache.Victim(none); got == nil || got.ID != "a" {
 		t.Fatalf("Victim = %v, want a, the longest idle", got)
@@ -99,10 +99,10 @@ func TestVictimIsTheLongestIdleThatIsNotBusy(t *testing.T) {
 
 func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
 	c := &manual{now: time.Unix(0, 0)}
-	cache := New(c)
-	expired := map[*Entry]bool{}
+	cache := New[any](c)
+	expired := map[*Entry[any]]bool{}
 	var mu sync.Mutex
-	plan := Plan{TTL: time.Hour, OnExpire: func(e *Entry) { mu.Lock(); expired[e] = true; mu.Unlock() }}
+	plan := Plan[any]{TTL: time.Hour, OnExpire: func(e *Entry[any]) { mu.Lock(); expired[e] = true; mu.Unlock() }}
 	first := cache.Put("a", "agent", 1, plan)
 	second := cache.Put("a", "agent", 2, plan)
 	if cache.Len() != 1 || cache.Get("a") != second {
@@ -118,10 +118,10 @@ func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
 
 func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
 	c := &manual{now: time.Unix(0, 0)}
-	cache := New(c)
+	cache := New[any](c)
 	idle := 0
-	cache.Put("a", "agent", nil, Plan{TTL: time.Hour, IdleAfter: 55 * time.Minute, OnIdle: func(*Entry) { idle++ }})
-	cache.Put("b", "agent", nil, Plan{TTL: time.Hour, IdleAfter: 2 * time.Hour, OnIdle: func(*Entry) { idle += 10 }})
+	cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour, IdleAfter: 55 * time.Minute, OnIdle: func(*Entry[any]) { idle++ }})
+	cache.Put("b", "agent", nil, Plan[any]{TTL: time.Hour, IdleAfter: 2 * time.Hour, OnIdle: func(*Entry[any]) { idle += 10 }})
 	c.Advance(56 * time.Minute)
 	if idle != 1 {
 		t.Fatalf("idle = %d, want only the first copy's compaction to be called", idle)
@@ -130,9 +130,9 @@ func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
 
 func TestTakeAndRemoveStopTheTimersAndMarkTheEntryDead(t *testing.T) {
 	c := &manual{now: time.Unix(0, 0)}
-	cache := New(c)
+	cache := New[any](c)
 	fired := false
-	plan := Plan{TTL: time.Hour, OnExpire: func(*Entry) { fired = true }}
+	plan := Plan[any]{TTL: time.Hour, OnExpire: func(*Entry[any]) { fired = true }}
 	entry := cache.Put("a", "agent", nil, plan)
 	if got := cache.Take("a"); got != entry || cache.Len() != 0 {
 		t.Fatalf("Take = %v", got)
@@ -154,16 +154,16 @@ func TestTakeAndRemoveStopTheTimersAndMarkTheEntryDead(t *testing.T) {
 }
 
 func TestClosedCacheKeepsNothing(t *testing.T) {
-	cache := New(clock.System())
+	cache := New[any](clock.System())
 	cache.Close()
-	if cache.Put("a", "agent", nil, Plan{TTL: time.Hour}) != nil || cache.Len() != 0 {
+	if cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour}) != nil || cache.Len() != 0 {
 		t.Fatal("a closed cache kept a copy")
 	}
 }
 
 func TestHoldCancelsTheIdleCompactionAndKeepsANewOneAway(t *testing.T) {
-	cache := New(clock.System())
-	entry := cache.Put("a", "agent", nil, Plan{TTL: time.Hour})
+	cache := New[any](clock.System())
+	entry := cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
 	ctx, end, ok := entry.BeginIdle()
 	if !ok {
 		t.Fatal("no idle compaction began")
@@ -194,8 +194,8 @@ func TestHoldCancelsTheIdleCompactionAndKeepsANewOneAway(t *testing.T) {
 }
 
 func TestHoldGivesUpWhenItsContextEnds(t *testing.T) {
-	cache := New(clock.System())
-	entry := cache.Put("a", "agent", nil, Plan{TTL: time.Hour})
+	cache := New[any](clock.System())
+	entry := cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
 	_, end, _ := entry.BeginIdle() // a compaction that never lets go
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

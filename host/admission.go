@@ -121,7 +121,7 @@ func (r *Runner) admit(ctx context.Context, handle *runHandle, request RunReques
 		}
 		return release, nil
 	}
-	memory := runs.Memory{MaxSessions: r.bounds.MaxActiveSessions, Cache: r.warm}
+	memory := runs.Memory[*warmCopy]{MaxSessions: r.bounds.MaxActiveSessions, Cache: r.warm}
 	for {
 		victim, release, err := r.runs.Admit(handle, handle.sessionID, memory, decide)
 		if victim != nil {

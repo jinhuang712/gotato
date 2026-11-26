@@ -24,6 +24,10 @@ const (
 	// that an idle Session is compacted for: below it the model call costs
 	// more than it saves.
 	defaultIdleMinTokens = 20000
+	// leadMargin is how many times the lead must fit in what bounds it: the lead
+	// is at most the TTL over leadMargin, and the cache retention counts only
+	// from leadMargin times the lead.
+	leadMargin = 2
 )
 
 // WarmPolicy says how long a Session stays in memory after its
@@ -89,9 +93,9 @@ func (p WarmPolicy) idleSchedule(retention time.Duration) (after time.Duration, 
 		return 0, "", false
 	}
 	ttl := p.ttl()
-	lead := min(p.lead(), ttl/2)
+	lead := min(p.lead(), ttl/leadMargin)
 	after, why = ttl-lead, gotato.CompactionWhyBeforeUnload
-	if retention >= 2*p.lead() && retention-lead < after {
+	if retention >= leadMargin*p.lead() && retention-lead < after {
 		after, why = retention-lead, gotato.CompactionWhyBeforeCacheExpires
 	}
 	return after, why, true
@@ -103,9 +107,6 @@ type warmCopy struct {
 	writer *store.Writer
 	spec   profile.AgentProfile
 }
-
-// copyOf returns the copy a warm entry keeps.
-func copyOf(entry *warm.Entry) *warmCopy { return entry.Value.(*warmCopy) }
 
 // WarmSessions reports the idle Sessions this Instance holds in memory.
 func (r *Runner) WarmSessions() int { return r.warm.Len() }
@@ -122,9 +123,9 @@ func (r *Runner) keepWarm(writer *store.Writer, spec profile.AgentProfile) {
 	if r.Draining() {
 		return
 	}
-	plan := warm.Plan{TTL: ttl, OnExpire: r.expire}
+	plan := warm.Plan[*warmCopy]{TTL: ttl, OnExpire: r.expire}
 	if after, why, on := r.warmPolicy.idleSchedule(spec.Model.Config().Facts.CacheRetention); on {
-		plan.IdleAfter, plan.OnIdle = after, func(entry *warm.Entry) { r.idleCompact(entry, why) }
+		plan.IdleAfter, plan.OnIdle = after, func(entry *warm.Entry[*warmCopy]) { r.idleCompact(entry, why) }
 	}
 	if r.warm.Put(writer.ID(), spec.Name, &warmCopy{writer: writer, spec: spec}, plan) == nil {
 		return
@@ -160,7 +161,7 @@ func (r *Runner) dropAllWarm(why string) {
 
 // dropEntry cancels entry's idle compaction, waits for it to let go of the
 // Writer, and drops the copy, if it is still the cached one.
-func (r *Runner) dropEntry(entry *warm.Entry, why string) {
+func (r *Runner) dropEntry(entry *warm.Entry[*warmCopy], why string) {
 	entry.CancelIdle()
 	if r.warm.Remove(entry) {
 		r.unloaded(entry.ID, entry.Agent, why)
@@ -168,7 +169,7 @@ func (r *Runner) dropEntry(entry *warm.Entry, why string) {
 }
 
 // expire is the TTL timer: the idle Session leaves memory.
-func (r *Runner) expire(entry *warm.Entry) { r.dropEntry(entry, "ttl") }
+func (r *Runner) expire(entry *warm.Entry[*warmCopy]) { r.dropEntry(entry, "ttl") }
 
 // holdWarm is called before a caller takes the Session lock. It cancels an
 // idle compaction of the Session, waits for it to finish, and keeps a new one
@@ -195,7 +196,7 @@ func (r *Runner) holdWarm(ctx context.Context, id string) (func(), error) {
 // stretch is below the minimum is left alone, with no write. A compaction
 // that cannot be written leaves the copy ahead of the store, so the copy is
 // dropped and the next Run loads the Session again.
-func (r *Runner) idleCompact(entry *warm.Entry, why gotato.CompactionWhy) {
+func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why gotato.CompactionWhy) {
 	ctx, end, ok := entry.BeginIdle()
 	if !ok {
 		return
@@ -211,11 +212,11 @@ func (r *Runner) idleCompact(entry *warm.Entry, why gotato.CompactionWhy) {
 
 // compactIdleLocked is idleCompact once it holds the Session's lock: check
 // that the copy is still the Session's, resume its Writer, compact, release.
-func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry, why gotato.CompactionWhy) {
+func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmCopy], why gotato.CompactionWhy) {
 	if r.warm.Get(entry.ID) != entry || ctx.Err() != nil {
 		return
 	}
-	kept := copyOf(entry)
+	kept := entry.Value
 	writer := kept.writer
 	if r.dropStaleIdle(ctx, entry, writer) {
 		return
@@ -239,7 +240,7 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry, why g
 
 // dropStaleIdle drops the warm copy when another Instance wrote the Record or
 // the store cannot say, and reports whether it is stale.
-func (r *Runner) dropStaleIdle(ctx context.Context, entry *warm.Entry, writer *store.Writer) bool {
+func (r *Runner) dropStaleIdle(ctx context.Context, entry *warm.Entry[*warmCopy], writer *store.Writer) bool {
 	if stale, err := writer.Stale(ctx); err != nil || stale {
 		if ctx.Err() == nil && r.warm.Remove(entry) {
 			r.unloaded(entry.ID, entry.Agent, "taken_over")
@@ -251,7 +252,7 @@ func (r *Runner) dropStaleIdle(ctx context.Context, entry *warm.Entry, writer *s
 
 // resumeIdle resumes the entry's Writer. When it cannot, it drops the copy and
 // reports false.
-func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry, writer *store.Writer) bool {
+func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry[*warmCopy], writer *store.Writer) bool {
 	err := writer.Resume(ctx)
 	if err == nil {
 		return true
@@ -279,7 +280,7 @@ func (r *Runner) compactIdle(ctx context.Context, rec *record.Record, spec profi
 
 // releaseIdle saves and releases the entry's Writer, and drops the copy when
 // that failed.
-func (r *Runner) releaseIdle(ctx context.Context, entry *warm.Entry, writer *store.Writer) {
+func (r *Runner) releaseIdle(ctx context.Context, entry *warm.Entry[*warmCopy], writer *store.Writer) {
 	saveCtx, cancelSave := persistContext(ctx)
 	releaseErr := r.releaseWriter(saveCtx, writer)
 	cancelSave()

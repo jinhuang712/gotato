@@ -86,10 +86,13 @@ func (r *Runner) open(ctx context.Context, sessionID string) (*store.Writer, []g
 
 const (
 	// openFirstPause is open's first pause before it looks again at a Session
-	// another Instance holds; each pause doubles, up to openMaxPause.
+	// another Instance holds; each pause grows by openPauseGrowth, up to
+	// openMaxPause.
 	openFirstPause = 20 * time.Millisecond
 	// openMaxPause is the longest pause of open between two looks.
 	openMaxPause = 500 * time.Millisecond
+	// openPauseGrowth is the factor by which each pause outgrows the last.
+	openPauseGrowth = 2
 )
 
 // openWait is where open stands in its wait for a Session another Instance
@@ -149,7 +152,7 @@ func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWai
 	if err := clock.Sleep(ctx, r.clock, min(wait.pause, remaining)); err != nil {
 		return err
 	}
-	wait.pause = min(wait.pause*2, openMaxPause)
+	wait.pause = min(wait.pause*openPauseGrowth, openMaxPause)
 	return nil
 }
 
@@ -185,8 +188,8 @@ func (r *Runner) acquire(ctx context.Context, sessionID string) (writer *store.W
 // acquireWarm is acquire with the warm copy entry: the copy's Writer, claimed
 // again, or the error of the Run, or no Writer and no error when the copy is
 // of no use and the Session is loaded from the store.
-func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.Entry) (*store.Writer, []gotato.Event, *store.WriteStats, error) {
-	kept := copyOf(entry)
+func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.Entry[*warmCopy]) (*store.Writer, []gotato.Event, *store.WriteStats, error) {
+	kept := entry.Value
 	w := kept.writer
 	stale, staleErr := w.Stale(ctx)
 	switch {

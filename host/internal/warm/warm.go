@@ -20,12 +20,12 @@ import (
 )
 
 // Entry is the copy of one idle Session. It holds no Claim.
-type Entry struct {
+type Entry[V any] struct {
 	// ID is the Session's ID and Agent the name of its Agent.
 	ID    string
 	Agent string
 	// Value is what the Runner keeps with the copy.
-	Value any
+	Value V
 
 	timers []clock.Timer
 	// since is when the Session went idle, and seq orders copies that went
@@ -49,51 +49,51 @@ type idleRun struct {
 }
 
 // Plan says when a copy leaves memory and when it is compacted while it idles.
-type Plan struct {
+type Plan[V any] struct {
 	// TTL is how long the copy stays.
 	TTL time.Duration
 	// OnExpire is called, in a goroutine of its own, when the TTL ends.
-	OnExpire func(*Entry)
+	OnExpire func(*Entry[V])
 	// OnIdle, when set, is called in a goroutine of its own IdleAfter after
 	// the copy was put, unless that is not before the TTL ends.
-	OnIdle    func(*Entry)
+	OnIdle    func(*Entry[V])
 	IdleAfter time.Duration
 }
 
 // Cache holds the warm copies of one Instance.
-type Cache struct {
+type Cache[V any] struct {
 	clock clock.Clock
 
 	mu      sync.Mutex
-	entries map[string]*Entry
+	entries map[string]*Entry[V]
 	closed  bool
 	seq     uint64
 }
 
 // New returns an empty cache that reads and waits by c.
-func New(c clock.Clock) *Cache {
-	return &Cache{clock: c, entries: map[string]*Entry{}}
+func New[V any](c clock.Clock) *Cache[V] {
+	return &Cache[V]{clock: c, entries: map[string]*Entry[V]{}}
 }
 
 // Len is the number of copies.
-func (c *Cache) Len() int {
+func (c *Cache[V]) Len() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return len(c.entries)
 }
 
 // Get returns the copy of Session id, or nil.
-func (c *Cache) Get(id string) *Entry {
+func (c *Cache[V]) Get(id string) *Entry[V] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.entries[id]
 }
 
 // Entries returns every copy.
-func (c *Cache) Entries() []*Entry {
+func (c *Cache[V]) Entries() []*Entry[V] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := make([]*Entry, 0, len(c.entries))
+	out := make([]*Entry[V], 0, len(c.entries))
 	for _, entry := range c.entries {
 		out = append(out, entry)
 	}
@@ -102,8 +102,8 @@ func (c *Cache) Entries() []*Entry {
 
 // Put keeps a copy of Session id for plan.TTL, replacing and stopping an older
 // one of the same Session. A cache that is closed keeps none: Put returns nil.
-func (c *Cache) Put(id, agent string, value any, plan Plan) *Entry {
-	entry := &Entry{ID: id, Agent: agent, Value: value, since: c.clock.Now()}
+func (c *Cache[V]) Put(id, agent string, value V, plan Plan[V]) *Entry[V] {
+	entry := &Entry[V]{ID: id, Agent: agent, Value: value, since: c.clock.Now()}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
@@ -126,7 +126,7 @@ func (c *Cache) Put(id, agent string, value any, plan Plan) *Entry {
 
 // Take removes the Session's copy, if there is one, and stops its timers. The
 // caller holds the Session lock, so no idle compaction is running on it.
-func (c *Cache) Take(id string) *Entry {
+func (c *Cache[V]) Take(id string) *Entry[V] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry := c.entries[id]
@@ -138,7 +138,7 @@ func (c *Cache) Take(id string) *Entry {
 }
 
 // Remove removes entry if it is still its Session's copy, and says so.
-func (c *Cache) Remove(entry *Entry) bool {
+func (c *Cache[V]) Remove(entry *Entry[V]) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.entries[entry.ID] != entry {
@@ -148,7 +148,7 @@ func (c *Cache) Remove(entry *Entry) bool {
 	return true
 }
 
-func (c *Cache) drop(entry *Entry) {
+func (c *Cache[V]) drop(entry *Entry[V]) {
 	delete(c.entries, entry.ID)
 	entry.stopTimers()
 	entry.mu.Lock()
@@ -159,7 +159,7 @@ func (c *Cache) drop(entry *Entry) {
 // Close says the Runner has let every copy go: from now on Put keeps none. It
 // removes none itself, since dropping a copy needs its idle compaction
 // canceled first, which the Runner does.
-func (c *Cache) Close() {
+func (c *Cache[V]) Close() {
 	c.mu.Lock()
 	c.closed = true
 	c.mu.Unlock()
@@ -168,10 +168,10 @@ func (c *Cache) Close() {
 // Victim returns the copy to evict: the longest-idle one whose Session busy
 // does not name, and nil when there is none. Eviction is chosen here and
 // nowhere else; the caller drops the copy it returns (it is not removed).
-func (c *Cache) Victim(busy func(id string) bool) *Entry {
+func (c *Cache[V]) Victim(busy func(id string) bool) *Entry[V] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var victim *Entry
+	var victim *Entry[V]
 	for _, entry := range c.entries {
 		if busy(entry.ID) {
 			continue
@@ -184,7 +184,7 @@ func (c *Cache) Victim(busy func(id string) bool) *Entry {
 }
 
 // Idle counts the copies whose Session busy does not name.
-func (c *Cache) Idle(busy func(id string) bool) int {
+func (c *Cache[V]) Idle(busy func(id string) bool) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	n := 0
@@ -196,7 +196,7 @@ func (c *Cache) Idle(busy func(id string) bool) int {
 	return n
 }
 
-func (e *Entry) stopTimers() {
+func (e *Entry[V]) stopTimers() {
 	for _, timer := range e.timers {
 		timer.Stop()
 	}
@@ -205,7 +205,7 @@ func (e *Entry) stopTimers() {
 
 // CancelIdle cancels the entry's idle compaction and waits until it has let go
 // of the Writer.
-func (e *Entry) CancelIdle() {
+func (e *Entry[V]) CancelIdle() {
 	e.mu.Lock()
 	run := e.idle
 	e.mu.Unlock()
@@ -220,7 +220,7 @@ func (e *Entry) CancelIdle() {
 // starting until the returned func is called, so a message that arrives while
 // the Session compacts is served first and never finds it busy. It returns
 // ctx's error when ctx ends while it waits.
-func (e *Entry) Hold(ctx context.Context) (unhold func(), err error) {
+func (e *Entry[V]) Hold(ctx context.Context) (unhold func(), err error) {
 	e.mu.Lock()
 	e.holds++
 	run := e.idle
@@ -246,7 +246,7 @@ func (e *Entry) Hold(ctx context.Context) (unhold func(), err error) {
 // compaction runs under, canceled by CancelIdle and Hold, and the func that
 // ends it. It reports false, and starts nothing, when a caller holds the
 // entry, the entry is dead, or another idle compaction is going.
-func (e *Entry) BeginIdle() (ctx context.Context, end func(), ok bool) {
+func (e *Entry[V]) BeginIdle() (ctx context.Context, end func(), ok bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &idleRun{cancel: cancel, done: make(chan struct{})}
 	e.mu.Lock()

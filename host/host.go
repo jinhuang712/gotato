@@ -240,10 +240,10 @@ type Runner struct {
 	instance *heartbeat.Row
 	// runs holds the admitted Runs, their counts and the drain wait
 	// (internal/runs). Lock order: runs, then warm.
-	runs *runs.Table[*runHandle]
+	runs *runs.Table[*runHandle, *warmCopy]
 	// warm holds the idle Sessions, each a cache of a Record and never a lock
 	// (warm.go).
-	warm *warm.Cache
+	warm *warm.Cache[*warmCopy]
 	// locks serializes the Runs of a Session in this process (locks.go).
 	locks *sessionLocks
 	// feeds are the Instance's stream and the Feeds of the Records in use
@@ -312,7 +312,7 @@ func New(cfg Config) (*Runner, error) {
 		timeAway:       cfg.TimeAwayAfter,
 		bounds:         cfg.Bounds,
 		admitter:       cfg.Admitter,
-		runs:           runs.New[*runHandle](),
+		runs:           runs.New[*runHandle, *warmCopy](),
 		locks:          newSessionLocks(),
 		clock:          cfg.clock,
 	}
@@ -332,7 +332,7 @@ func New(cfg Config) (*Runner, error) {
 	if err := r.applyDefaults(); err != nil {
 		return nil, err
 	}
-	r.warm = warm.New(r.clock)
+	r.warm = warm.New[*warmCopy](r.clock)
 	r.feeds.instance = newInstanceFeed()
 	return r, nil
 }

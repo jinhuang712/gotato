@@ -49,7 +49,7 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	entry := r.warm.Get(sessionID)
 	if entry != nil {
 		// A warm copy that is current says no other Instance has written since.
-		if stale, err := copyOf(entry).writer.Stale(ctx); err == nil && !stale {
+		if stale, err := entry.Value.writer.Stale(ctx); err == nil && !stale {
 			return nil
 		}
 	}
