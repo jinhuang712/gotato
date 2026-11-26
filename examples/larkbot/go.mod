@@ -3,7 +3,7 @@ module github.com/jinhuang712/gotato/examples/larkbot
 go 1.26.0
 
 require (
-	github.com/jinhuang712/gotato v0.2.0
+	github.com/jinhuang712/gotato v0.3.0
 	github.com/jinhuang712/gotato/adapter/http v0.0.0
 	github.com/jinhuang712/gotato/adapter/mcp v0.0.0
 	github.com/larksuite/oapi-sdk-go/v3 v3.12.2

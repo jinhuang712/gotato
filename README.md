@@ -35,7 +35,7 @@ Gotato is not a coding agent, a workflow language, a platform or infrastructure.
 ## Install
 
 ```sh
-go get github.com/jinhuang712/gotato@v0.2.0
+go get github.com/jinhuang712/gotato@v0.3.0
 ```
 
 The MCP adapter and the HTTP adapter are modules of their own, so a service that uses neither carries none of them. [wiki/how-to/install.md](wiki/how-to/install.md) has their commands and the Go version each needs, and says what was never checked against a real provider.

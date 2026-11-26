@@ -2,7 +2,7 @@ module github.com/jinhuang712/gotato/adapter/mcp
 
 go 1.25.0
 
-require github.com/jinhuang712/gotato v0.2.0
+require github.com/jinhuang712/gotato v0.3.0
 
 require (
 	github.com/google/jsonschema-go v0.4.3 // indirect

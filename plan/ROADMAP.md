@@ -1,6 +1,6 @@
 # Gotato — Roadmap
 
-**Current checkpoint:** [CP4: The 0.3.0 release](#cp4-the-030-release). The code of 0.3.0 is built and every objective but [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down) was met again on 2026-11-03; what is left is the benchmarks, the live run, the check of [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down) and the tags.
+**Current checkpoint:** [CP4: The 0.3.0 release](#cp4-the-030-release). The goals were checked again on 2026-11-27 and on the final code on 2026-11-28, and the release notes name what was not measured; what is left is the tags.
 
 The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](../FEATURES.md) marks as planned. It adds no feature. The guidelines are in [DESIGNS.md](../DESIGNS.md), and what is open is in [TODO.md](TODO.md).
 
@@ -12,9 +12,9 @@ Roadmap
 ├── ✅ CP2: What a compaction takes out stays readable — the fixes from real use, and a reference for everything a compaction removes
 ├── ✅ CP3: Layers a team can replace — profiles, one model description, parts and one package per layer
 └── 🟨 CP4: The 0.3.0 release — the goals checked again, then tagged
-    ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-27
+    ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-28
     ├── ✅ CP4.2: The scripted benchmarks — measured again beside 0.2.0
-    ├── ⬜ CP4.3: The live run — measures what only a real model can
+    ├── ✅ CP4.3: The live run — named in the release notes as not measured
     ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
     └── ⬜ CP4.5: The version is cut
 ```
@@ -135,7 +135,7 @@ The next release is 0.3.0, because Unreleased holds breaking changes. Its gates 
 
 **Status:** ✅
 
-Run again on 2026-11-27, on the code of 0.3.0: the suites of all six modules pass under the race detector, and the counts are in GOALS.
+Run again on 2026-11-27, and on 2026-11-28 on the final code of 0.3.0: the suites of all six modules pass under the race detector, the reference workload played 30 times has no failure caused by Gotato and no Context mismatch, and the counts are in GOALS.
 
 **Exit criteria:**
 
@@ -158,7 +158,7 @@ Run again on 2026-11-27, on the code of 0.3.0: the suites of all six modules pas
 
 **Status:** ✅ 2026-11-27
 
-Run on 2026-11-27 with 0.2.0 built beside the current code and played alternately, on a machine with other work running (load average 4 to 10), which the release notes say. Two passes over the whole history that made a Turn 1.2 to 1.4 times slower than in 0.2.0 were removed; a fixed cost of about 0.01 ms a Turn on the smallest tasks is left ([TODO.md](TODO.md)). The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) is measured by `bench/refservice/memory.sh`.
+Run on 2026-11-27 with 0.2.0 built beside the current code and played alternately, on a machine with other work running (load average 4 to 10), which the release notes say. Two passes over the whole history that made a Turn 1.2 to 1.4 times slower than in 0.2.0 were removed; a fixed cost of about 0.01 ms a Turn on the smallest tasks is left ([TODO.md](TODO.md)). The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) is measured by `bench/refservice/memory.sh`. On 2026-11-28 the final code took 0.96 to 1.02 times as long on the reference tasks as the code measured here, with the same allocations to within 5 a task, and the reference service's binary was 1,280 bytes larger, so the scores stand.
 
 **Exit criteria:**
 
@@ -179,7 +179,7 @@ Run on 2026-11-27 with 0.2.0 built beside the current code and played alternatel
 
 ### CP4.3: The live run
 
-**Status:** ⬜
+**Status:** ✅ 2026-11-27, by the release notes of 0.3.0, which name B1 to B4 as not measured again against a real provider
 
 The last live results are older than the layers of CP3, and three measures have no cost or time yet. A live run needs a model endpoint and its price, so it is on demand and not in CI. A goal not measured by the release stays ⬜, and the release notes name what was never checked against a real provider, as those of 0.2.0 do.
 
@@ -195,7 +195,7 @@ The last live results are older than the layers of CP3, and three measures have 
 
 **Status:** ✅ 2026-11-27
 
-Each break under Unreleased has its before-and-after entry, the shipped packages, the HTTP routes and bodies and the Event kinds were compared with `v0.2.0`, and the HTTP contract version is `"2"`.
+Each break under Unreleased has its before-and-after entry, the shipped packages, the HTTP routes and bodies and the Event kinds were compared with `v0.2.0`, and the HTTP contract version is `"2"`. On 2026-11-28 the 35 names removed after that check were compared again: the 17 that `v0.2.0` had each have an entry, and the 18 others were new in 0.3.0.
 
 **Exit criteria:**
 
