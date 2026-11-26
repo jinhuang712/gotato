@@ -100,7 +100,7 @@ An arrow reads "imports". Some imports skip a layer, and the table lists all of 
 | `adapter/http` | `gotato`, `record`, `store`, `host` |
 | `adapter/mcp` | `gotato` |
 
-The order is `host`, `profile`, `store`, `record`, `gotato`, `ref`: a package imports its own layer and the ones after it, never one before it. `store` imports `record`, and `record` does not know how it is saved. `model` and `adapter/mcp` depend on the core alone, and not on each other (`model` also uses the shared `internal/text`). `testkit` imports the core and `record`, and `store/storetest` the core, `record` and `store`. `profile` sits between `host` and `store`: it imports no `host`, and the core, `record` and `store` import none of it, so a program that does not host Agents never loads it. Of the shipped packages, only `adapter/http` imports `host`.
+The order of the layers, and why, is in [the architecture](../../specs/ARCHITECTURE.md#the-layers). `store` imports `record`, and `record` does not know how it is saved. `model` and `adapter/mcp` depend on the core alone, and not on each other (`model` also uses the shared `internal/text`). `testkit` imports the core and `record`, and `store/storetest` the core, `record` and `store`. `profile` sits between `host` and `store`: it imports no `host`, and the core, `record` and `store` import none of it, so a program that does not host Agents never loads it. Of the shipped packages, only `adapter/http` imports `host`.
 
 `gotato/layering_test.go` holds this table as `allowedImports` and the order as `layerOrder`, and fails on any import outside the table or against the order, on a table entry no code uses, and on a new package that is not in it. To add a dependency on purpose, extend the table in the same commit and say why.
 

@@ -88,7 +88,7 @@ There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd
 - **Keep the package layout.** The module root holds no Go code, and `gotato/layering_test.go` fails when a `.go` file appears there.
 - **Name a directory as its package.** No import then needs an alias, except `adapter/http`, whose package is named `http` like `net/http`: a program that imports both imports it as `httpapi "github.com/jinhuang712/gotato/adapter/http"`.
 - **Put a test-helper package next to what it tests,** like `net/http/httptest`: `store/storetest` beside `store`.
-- **Keep dependencies layered** ([decision 010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md), [decision 050](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md)). Each package is one layer named for its job and imports only the layers below it: `host` -> `profile` -> `store` -> `record` -> `gotato` -> `ref`.
+- **Keep dependencies layered** ([decision 010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md), [decision 050](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md)). Each package is one layer named for its job and imports only the layers below it, in the order [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md#the-layers) gives.
 - **Keep the core small.** `gotato` imports only the standard library, `ref` and the shared packages of `internal/`, so code reads `gotato.NewSession`.
 - **Keep `store` and `record` one way.** `store` imports `record`, never the reverse, because the Record does not know how it is saved.
 - **Keep `profile` between `host` and `store`.** It holds the AgentProfiles and TaskSpecs a host registers, and imports no `host`.

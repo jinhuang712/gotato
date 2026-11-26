@@ -475,7 +475,7 @@ On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **Want:** [A small footprint](../PROPOSAL.md#it-fits-into-your-service), under [Each layer does one job, and each default can be replaced](../DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced).
 
-**Condition:** the core and the shared package of `internal/` import only the standard library. Every other shipped package imports only what its layer allows, in the order `host`, `profile`, `store`, `record`, `gotato`, `ref`; `model`, `testkit` and the adapters sit beside them and import down. The module root holds no Go code.
+**Condition:** the core and the shared package of `internal/` import only the standard library. Every other shipped package imports only what its layer allows, in the order of the layers that specs/ARCHITECTURE.md gives. The module root holds no Go code.
 
 **How:** `TestLayering` in `gotato/layering_test.go`, which fails on an edge the table does not list and on an entry no code uses.
 
