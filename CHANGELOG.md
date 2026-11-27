@@ -24,6 +24,9 @@ Grouped by area; each entry says whether it breaks, changes, adds or fixes. Pack
 - Fixed: **A Steer is never queued and then rejected.** The place in the queue is reserved before `message_queued` is written.
   - Before: concurrent Steers at the limit could each write `message_queued` and then be refused with `message_rejected` (`queue_full`).
   - After: a full queue refuses before anything is queued.
+- Fixed: **A model retry whose Events the Journal refuses fails the Run.** The write of `model_retried`, and of the `reply_cut_off` and `reply_started` that follow a cut stream, is checked like the write of any step.
+  - Before: the failed write was dropped. A `store.Writer` stops at its first failed write, so the Run failed at its next write; under a Journal of your own that does not stop, the Run completed over a Record that lacked those Events.
+  - After: the Run fails with the write's error (`store_failure`, or `conflict`) as soon as the Model returns from the call that reported the retry.
 
 ### Sessions
 

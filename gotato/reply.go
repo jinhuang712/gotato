@@ -95,6 +95,10 @@ type assistantReader struct {
 	// nothing to lose.
 	partText, partReasoning strings.Builder
 	partStarted             time.Time
+	// writeErr is the first failed write of a retry. The Model reports a retry
+	// from inside Recv, which has no error of the Session's to return, so read
+	// ends the reply with it.
+	writeErr *RuntimeError
 }
 
 // read receives Model events until the stream completes, and returns the
@@ -102,6 +106,10 @@ type assistantReader struct {
 func (r *assistantReader) read(modelCtx context.Context, stream ModelStream) (Message, Usage, *RuntimeError) {
 	for !r.complete {
 		modelEvent, recvErr := receive(modelCtx, stream)
+		// [DATA-LOSS] a retry whose Events the Journal refused fails the Run, or the Run completes over a Record that lacks them.
+		if r.writeErr != nil {
+			return r.broken(r.writeErr)
+		}
 		if recvErr != nil {
 			if errors.Is(recvErr, io.EOF) {
 				return r.broken(runtimeError(CodeModelProtocolFailure, "ModelStream", "stream ended without completion", recvErr))
@@ -256,7 +264,7 @@ func (r *assistantReader) retried(retry ModelRetry) {
 	if len(r.assistant.Parts) == 0 && len(r.assistant.ToolCalls) == 0 {
 		// A retry before any output falls between steps: it gets a write of
 		// its own.
-		_ = a.write(r.ctx, []Event{retried})
+		r.keepWriteErr(a.write(r.ctx, []Event{retried}))
 		return
 	}
 	// The stream was cut after some output and the same request is sent
@@ -272,7 +280,14 @@ func (r *assistantReader) retried(retry ModelRetry) {
 	r.size = 0
 	r.resetPart()
 	a.stage(ReplyStarted{Header: NewHeader(a.def.id, r.runID, r.turn), MessageID: r.assistant.ID})
-	_ = a.flush(r.ctx)
+	r.keepWriteErr(a.flush(r.ctx))
+}
+
+// keepWriteErr keeps the first failed write of a retry for read.
+func (r *assistantReader) keepWriteErr(err *RuntimeError) {
+	if r.writeErr == nil {
+		r.writeErr = err
+	}
 }
 
 // signReasoning attaches a reasoning artifact to the reasoning block the
