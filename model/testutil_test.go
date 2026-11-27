@@ -14,7 +14,15 @@ import (
 
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
+	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/testkit"
+)
+
+// The calls of the core that a Session makes and the tests here make as it
+// does: the layout of a request, and a notice Message.
+var (
+	assembleRequest = hostlink.AssembleRequest.(func(gotato.ModelContext, []gotato.ToolSpec) (gotato.ModelRequest, string))
+	newNotice       = hostlink.NewNotice.(func(gotato.NoticeSource, string, string) gotato.Message)
 )
 
 func collectEvents(t *testing.T, stream gotato.ModelStream) ([]gotato.ModelEvent, error) {
@@ -247,7 +255,7 @@ func twoRounds(api API) []gotato.Message {
 // markers and the tool a Session would send.
 func encodeWith(t *testing.T, api API, facts gotato.ModelFacts, messages []gotato.Message) string {
 	t.Helper()
-	request, _ := gotato.AssembleRequest(gotato.ModelContext{SystemInstructions: "sys", Messages: messages},
+	request, _ := assembleRequest(gotato.ModelContext{SystemInstructions: "sys", Messages: messages},
 		[]gotato.ToolSpec{{ID: "echo", Name: "echo", InputSchema: []byte(`{"type":"object"}`)}})
 	body, _, err := wireEncoders[api](modelOf(facts), request)
 	if err != nil {

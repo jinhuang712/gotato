@@ -64,3 +64,7 @@ var (
 	estimateTokens = hostlink.EstimateTokens.(func([]gotato.Message) int)
 	reportOf       = hostlink.ReportOf.(func(gotato.ContextInspection) record.Report)
 )
+
+// newNotice is the core's notice Message, handed over through
+// internal/hostlink in the same way and asserted here.
+var newNotice = hostlink.NewNotice.(func(gotato.NoticeSource, string, string) gotato.Message)

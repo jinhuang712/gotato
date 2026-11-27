@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// estimateMessages is a history with every kind of Message EstimateContext
+// estimateMessages is a history with every kind of Message estimateRequest
 // sorts and ForModel reduces.
 func estimateMessages() []Message {
 	tagged := func(tag, body string) ContentPart {
@@ -28,14 +28,14 @@ func estimateMessages() []Message {
 		{ID: "m5", Role: RoleUser, Parts: []ContentPart{tagged(TagSegment, "closed stretch <x>")}},
 		{ID: "m6", Role: RoleUser, Parts: []ContentPart{tagged(TagRecap, "recap & so on")}},
 		{ID: "m7", Role: RoleAssistant, Parts: []ContentPart{tagged(TagToolCalls, "call lines")}},
-		NewNotice(NoticeSourceService, `deploy "x" <y>`, "the build <b>broke</b>"),
+		newNotice(NoticeSourceService, `deploy "x" <y>`, "the build <b>broke</b>"),
 		{ID: "m8", Role: RoleAssistant, Parts: []ContentPart{{Kind: ContentKindText, Text: "half a repl"}}, StopReason: StopReasonCutOff},
 		{ID: "m9", Role: RoleNotice, Parts: []ContentPart{{Kind: ContentKindText, Text: "cut notice"}}, Notice: &NoticeInfo{Kind: "k"}, StopReason: StopReasonCutOff},
 		{ID: "m10", Role: RoleAssistant, Parts: []ContentPart{{Kind: ContentKindText, Text: "done"}}},
 	}
 }
 
-// estimateByMessage is EstimateContext as it was first written: each Message
+// estimateByMessage is estimateRequest as it was first written: each Message
 // reduced by ForModel and marshaled on its own.
 func estimateByMessage(built ModelContext, request ModelRequest) ContextEstimate {
 	tools, _ := json.Marshal(request.Tools)
@@ -65,25 +65,25 @@ func estimateByMessage(built ModelContext, request ModelRequest) ContextEstimate
 }
 
 // TestEstimateContextKeepsItsNumbers: the estimate of every part is the one
-// marshaling each Message on its own gives, for EstimateContext and for the
+// marshaling each Message on its own gives, for estimateRequest and for the
 // request a Turn sends, on any prefix of a history with every kind of Message.
 func TestEstimateContextKeepsItsNumbers(t *testing.T) {
 	messages := estimateMessages()
 	tools := []ToolSpec{{ID: "read", Description: "reads <a> & b"}}
 	for n := 0; n <= len(messages); n++ {
 		built := ModelContext{SystemInstructions: "be <brief>", Messages: messages[:n]}
-		request, _ := AssembleRequest(built, tools)
+		request, _ := assembleRequest(built, tools)
 		want := estimateByMessage(built, request)
-		if got := EstimateContext(built, request); got != want {
-			t.Fatalf("first %d Messages: EstimateContext = %+v, want %+v", n, got, want)
+		if got := estimateRequest(built, request); got != want {
+			t.Fatalf("first %d Messages: estimateRequest = %+v, want %+v", n, got, want)
 		}
 		if got := estimateContext(built, request.Messages, request); got != want {
 			t.Fatalf("first %d Messages: from the request = %+v, want %+v", n, got, want)
 		}
 	}
 	all := ModelContext{Messages: messages}
-	request, _ := AssembleRequest(all, tools)
-	if est := EstimateContext(all, request); est.Segments == 0 || est.History == 0 || est.ToolResults == 0 {
+	request, _ := assembleRequest(all, tools)
+	if est := estimateRequest(all, request); est.Segments == 0 || est.History == 0 || est.ToolResults == 0 {
 		t.Fatalf("every part should count: %+v", est)
 	}
 }

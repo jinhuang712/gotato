@@ -497,7 +497,7 @@ func TestFakeNoticeGoesAsAUserTurnOnEachWireAPI(t *testing.T) {
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
-			notice := gotato.NewNotice(gotato.NoticeSourceService, "time_away", "You were away for an hour.")
+			notice := newNotice(gotato.NoticeSourceService, "time_away", "You were away for an hour.")
 			_, err := drainFake(t, client, gotato.ModelRequest{SystemInstructions: "be brief", Messages: gotato.ForModel([]gotato.Message{
 				gotato.UserMessage("first"), gotato.AssistantMessage("answer"), gotato.UserMessage("second"), notice})})
 			if err != nil {

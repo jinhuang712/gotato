@@ -15,7 +15,7 @@ func TestAssembleRequestLayout(t *testing.T) {
 		},
 	}
 	tools := []ToolSpec{{ID: "b", InputSchema: []byte(`{"type":"object"}`)}, {ID: "a", InputSchema: []byte(`{"type":"object"}`)}}
-	request, hash := AssembleRequest(built, tools)
+	request, hash := assembleRequest(built, tools)
 
 	if request.SystemInstructions != "be helpful\n\n<rules>\n- one\n- two\n</rules>" {
 		t.Fatalf("system = %q", request.SystemInstructions)
@@ -46,18 +46,18 @@ func TestAssembleRequestLayout(t *testing.T) {
 	}
 	// The original Context is untouched.
 	if len(built.Messages[2].Parts) != 1 {
-		t.Fatal("AssembleRequest mutated the built Context")
+		t.Fatal("assembleRequest mutated the built Context")
 	}
 }
 
 func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
 	built := ModelContext{Messages: []Message{UserMessage("first")}}
-	request, _ := AssembleRequest(built, nil)
+	request, _ := assembleRequest(built, nil)
 	want := CacheBreakpoint{After: CacheAnchorAfterMessage, Index: 0}
 	if len(request.CacheBreakpoints) != 1 || request.CacheBreakpoints[0] != want {
 		t.Fatalf("breakpoints for a one-message request = %+v, want %+v", request.CacheBreakpoints, want)
 	}
-	if empty, _ := AssembleRequest(ModelContext{}, nil); len(empty.CacheBreakpoints) != 0 {
+	if empty, _ := assembleRequest(ModelContext{}, nil); len(empty.CacheBreakpoints) != 0 {
 		t.Fatalf("breakpoints for an empty request = %+v", empty.CacheBreakpoints)
 	}
 }
@@ -69,7 +69,7 @@ func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
 			{Role: RoleToolResult, ToolResult: &ToolResult{CallID: "c", Status: ToolResultStatusOK}, Parts: []ContentPart{{Kind: ContentKindJSON, Text: `{"r":1}`}}},
 		},
 	}
-	request, _ := AssembleRequest(built, nil)
+	request, _ := assembleRequest(built, nil)
 	if parts := request.Messages[1].Parts; len(parts) != 1 || parts[0].Text != `{"r":1}` {
 		t.Fatalf("tool result parts = %+v", parts)
 	}

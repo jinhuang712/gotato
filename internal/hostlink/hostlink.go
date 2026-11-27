@@ -165,3 +165,19 @@ var (
 	// the ContextInspection a live Session returns.
 	ReportOf any
 )
+
+// The calls of the core that the inspection of a Record and the host's own
+// notices make. Each is nil until the core is loaded, and set by its init.
+var (
+	// AssembleRequest is func(gotato.ModelContext, []gotato.ToolSpec)
+	// (gotato.ModelRequest, string): the request a Session sends for a built
+	// Context and the visible Tools, with its prefix hash.
+	AssembleRequest any
+	// EstimateContext is func(gotato.ModelContext, gotato.ModelRequest)
+	// gotato.ContextEstimate: the estimate, in tokens, of each part of the
+	// request built from a Context.
+	EstimateContext any
+	// NewNotice is func(gotato.NoticeSource, string, string) gotato.Message: a
+	// notice Message of the source and kind, holding the text.
+	NewNotice any
+)

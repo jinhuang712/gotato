@@ -69,7 +69,7 @@ type Report struct {
 // InspectContext.
 func reportOf(inspection gotato.ContextInspection) Report {
 	encoded, _ := json.Marshal(inspection.Request)
-	estimate := gotato.EstimateContext(inspection.Context, inspection.Request)
+	estimate := estimateContext(inspection.Context, inspection.Request)
 	return Report{
 		EstimateSystemTokens:      estimate.System,
 		EstimateToolDefsTokens:    estimate.ToolDefs,
@@ -91,7 +91,7 @@ func reportOf(inspection gotato.ContextInspection) Report {
 // Inspect builds the Context for snapshot with the given visible tools and
 // describes the request that would be sent. It runs builder alone: no
 // Extension, no model options and no Tool catalog, so its PrefixHash equals a
-// Session's only when the Session has no catalog (see gotato.AssembleRequest).
+// Session's only when the Session has no catalog (see gotato.Session.InspectContext).
 func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato.ContextSnapshot, tools []gotato.ToolSpec) (Report, error) {
 	if builder == nil {
 		builder = gotato.FullHistoryContext()
@@ -103,7 +103,7 @@ func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato
 	if built.SystemInstructions == "" {
 		built.SystemInstructions = snapshot.SystemInstructions
 	}
-	request, prefix := gotato.AssembleRequest(built, tools)
+	request, prefix := assembleRequest(built, tools)
 	return reportOf(gotato.ContextInspection{
 		SourceMessages: len(snapshot.Messages),
 		Context:        built,

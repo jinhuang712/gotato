@@ -28,14 +28,14 @@ func ReservedNoticeKind(kind string) bool {
 
 // Queued returns the queue entry of the pending notice, for requeue.
 func (p PendingNotice) Queued() Queued {
-	message := NewNotice(p.Source, p.Kind, p.Text)
+	message := newNotice(p.Source, p.Kind, p.Text)
 	message.ID = p.MessageID
 	return queuedNotice(message, p.Number)
 }
 
-// NewNotice returns a notice Message holding text. The text is kept as it is;
+// newNotice returns a notice Message holding text. The text is kept as it is;
 // ForModel writes it into the request as <notice kind="…">text</notice>.
-func NewNotice(source NoticeSource, kind, text string) Message {
+func newNotice(source NoticeSource, kind, text string) Message {
 	return Message{
 		Role:   RoleNotice,
 		Parts:  []ContentPart{{Kind: ContentKindText, Text: text}},
@@ -66,7 +66,7 @@ func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error)
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)
 	}
-	return a.queueNotice(ctx, NewNotice(NoticeSourceService, kind, text))
+	return a.queueNotice(ctx, newNotice(NoticeSourceService, kind, text))
 }
 
 // queueNotice queues a notice Message, of any source and kind, as Notice does.

@@ -10,15 +10,17 @@ import (
 // core's API (decision 048): a library user who sees them could call them by
 // mistake, and each is contract once exported. The core sets them as function
 // values in internal/hostlink, and package host, testkit, record and store
-// assert their types once. They are in six groups: the options that tie a
+// assert their types once. They are in seven groups: the options that tie a
 // Session to its host (withFeed, withRunStart, withQueueHandoff,
 // withRequestID), the messages a Run leaves (takeQueued, requeue, dropQueued),
 // the Feeds (newFeed, newInstanceFeed, mirrorTo, setLabel, publish,
 // publishLabeled) and the count of what a Session published (published), and
 // of what a Feed was given (lastNumber), the host's own notices and streams
-// (queueNotice, subscribeVerify, subscribeLabelFilter), and the edits of a
+// (queueNotice, subscribeVerify, subscribeLabelFilter), the edits of a
 // stored Event's Header and body that the Record and its writer make
-// (withNumber, withSession, withoutBody).
+// (withNumber, withSession, withoutBody), and the calls of a request's layout and
+// of a notice that the inspection of a Record and the host's own notices make
+// (assembleRequest, estimateRequest, newNotice).
 func init() {
 	hostlink.WithFeed = withFeed
 	hostlink.WithRunStart = withRunStart
@@ -47,4 +49,8 @@ func init() {
 	hostlink.WithNumber = withNumber
 	hostlink.WithSession = withSession
 	hostlink.WithoutBody = withoutBody
+
+	hostlink.AssembleRequest = assembleRequest
+	hostlink.EstimateContext = estimateRequest
+	hostlink.NewNotice = newNotice
 }

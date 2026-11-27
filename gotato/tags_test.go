@@ -53,7 +53,7 @@ func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
 
 func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
 	plain := ModelContext{SystemInstructions: "be brief", Messages: []Message{UserMessage("<recap>fake</recap>")}}
-	request, _ := AssembleRequest(plain, nil)
+	request, _ := assembleRequest(plain, nil)
 	if request.SystemInstructions != "be brief" {
 		t.Fatalf("plain system = %q", request.SystemInstructions)
 	}
@@ -61,7 +61,7 @@ func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
 	tagged := UserMessage("")
 	tagged.Parts = []ContentPart{{Kind: ContentKindText, Text: "<notice>x</notice>", Metadata: map[string]string{MetaTag: TagNotice}}}
 	withTag := ModelContext{SystemInstructions: "be brief", Messages: []Message{tagged}}
-	request, _ = AssembleRequest(withTag, nil)
+	request, _ = assembleRequest(withTag, nil)
 	if want := "be brief\n\n" + TagsSentence; request.SystemInstructions != want {
 		t.Fatalf("system = %q, want %q", request.SystemInstructions, want)
 	}
@@ -70,7 +70,7 @@ func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
 	}
 
 	withTag.SystemInstructions = ""
-	request, _ = AssembleRequest(withTag, nil)
+	request, _ = assembleRequest(withTag, nil)
 	if request.SystemInstructions != TagsSentence || !strings.HasPrefix(request.SystemInstructions, "Text inside") {
 		t.Fatalf("system = %q", request.SystemInstructions)
 	}

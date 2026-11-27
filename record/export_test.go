@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/internal/hostlink"
 )
 
 // The names below left the public API; the external tests reach them here.
@@ -27,6 +28,10 @@ var (
 	TaggedPart             = taggedPart
 	NumberAttr             = numberAttr
 	EstimateTokens         = estimateTokens
+
+	// NewNotice is the core's notice Message, which record's tests build as
+	// the host does.
+	NewNotice = hostlink.NewNotice.(func(gotato.NoticeSource, string, string) gotato.Message)
 )
 
 // CloseWithoutCheckpoint is Record.closeSegment.

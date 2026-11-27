@@ -47,7 +47,7 @@ func textsOf(item map[string]any) []string {
 }
 
 func notice(kind, text string) gotato.Message {
-	return gotato.NewNotice(gotato.NoticeSourceService, kind, text)
+	return newNotice(gotato.NoticeSourceService, kind, text)
 }
 
 // roundOnlyFacts are the facts of a model that takes back only the current

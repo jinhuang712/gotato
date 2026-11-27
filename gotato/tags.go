@@ -15,7 +15,7 @@ const (
 
 // MetaTag is the ContentPart.Metadata key that marks a Part as tagged text
 // written by Gotato. ForModel leaves a marked Part as it is, and
-// AssembleRequest adds TagsSentence to the system part when a request holds
+// assembleRequest adds TagsSentence to the system part when a request holds
 // one. The value names the tag the Part holds.
 const MetaTag = "gotato.tag"
 

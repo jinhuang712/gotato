@@ -212,7 +212,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 			seen := recordAll(t, session)
 			texts := map[MessageID]string{}
 			for i := range notices {
-				message := NewNotice(NoticeSourceService, "k", fmt.Sprintf("n%d", i))
+				message := newNotice(NoticeSourceService, "k", fmt.Sprintf("n%d", i))
 				message.ID = MessageID(fmt.Sprintf("notice-%d", i))
 				texts[message.ID] = fmt.Sprintf("n%d", i)
 				if _, err := session.queueNotice(context.Background(), message); err != nil {

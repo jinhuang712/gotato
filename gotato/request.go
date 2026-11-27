@@ -13,10 +13,10 @@ import (
 	"github.com/jinhuang712/gotato/internal/text"
 )
 
-// AssembleRequest lays out one ModelRequest from a built Context and the
+// assembleRequest lays out one ModelRequest from a built Context and the
 // visible Tools, in cache-friendly order, and reports the prefix hash. It is
-// what the Session sends; it is exported so inspection tools show exactly the
-// same bytes.
+// what the Session sends; package record's Inspect reaches it through
+// internal/hostlink, so inspection shows exactly the same bytes.
 //
 //   - Messages are reduced to what a provider needs (ForModel).
 //   - When a Message holds a Part marked MetaTag, the system part ends with
@@ -35,7 +35,7 @@ import (
 // the one in ContextBuilt and in ContextInspection, covers them too, so it
 // differs from this one for such a Session. Without a catalog the two are the
 // same. To compare with a Session, use its own inspection (Session.InspectContext).
-func AssembleRequest(built ModelContext, tools []ToolSpec) (ModelRequest, string) {
+func assembleRequest(built ModelContext, tools []ToolSpec) (ModelRequest, string) {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
 	if hasTagMeta(built.Messages) {
@@ -202,7 +202,7 @@ func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (M
 		}
 		built.Messages = transformed
 	}
-	request, _ := AssembleRequest(built, a.tools.registry.visibleSpecs())
+	request, _ := assembleRequest(built, a.tools.registry.visibleSpecs())
 	request.LoadedTools, request.UnloadedTools = a.tools.registry.catalogView()
 	prefix := prefixHash(request)
 	request.Sampling = a.def.sampling
@@ -233,15 +233,15 @@ func (e ContextEstimate) Total() int {
 	return e.System + e.ToolDefs + e.Segments + e.History + e.ToolResults
 }
 
-// EstimateContext estimates the parts of the request built from built and
+// estimateRequest estimates the parts of the request built from built and
 // request: the instruction and the tools come from request, the Messages from
 // built, sorted by what they are. A Message is sized as the model receives it
 // (see ForModel).
-func EstimateContext(built ModelContext, request ModelRequest) ContextEstimate {
+func estimateRequest(built ModelContext, request ModelRequest) ContextEstimate {
 	return estimateContext(built, ForModel(built.Messages), request)
 }
 
-// estimateContext is EstimateContext with sent, the Messages of built as
+// estimateContext is estimateRequest with sent, the Messages of built as
 // ForModel reduces them: one for each Message of built that is not cut off, in
 // the same order.
 func estimateContext(built ModelContext, sent []Message, request ModelRequest) ContextEstimate {
@@ -278,10 +278,10 @@ func estimateContext(built ModelContext, sent []Message, request ModelRequest) C
 	return est
 }
 
-// bytesPerToken is the bytes EstimateContext counts as one token.
+// bytesPerToken is the bytes estimateRequest counts as one token.
 const bytesPerToken = 4
 
-// estimatedTokens is the tokens EstimateContext counts for n bytes, rounded up.
+// estimatedTokens is the tokens estimateRequest counts for n bytes, rounded up.
 func estimatedTokens(n int) int {
 	return (n + bytesPerToken - 1) / bytesPerToken
 }
@@ -339,7 +339,7 @@ func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 		Tools:            len(b.request.Tools),
 	}
 	// The request's Messages are the built ones as ForModel reduces them
-	// (AssembleRequest), so they are sized as they are.
+	// (assembleRequest), so they are sized as they are.
 	estimate := estimateContext(b.built, b.request.Messages, b.request)
 	contextBuilt.EstimateSystemTokens = estimate.System
 	contextBuilt.EstimateToolDefsTokens = estimate.ToolDefs

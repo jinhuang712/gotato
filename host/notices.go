@@ -108,7 +108,7 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, gota
 	if h.live == nil {
 		return 0, "", gotato.ErrorOf(gotato.CodeInvalidState, "host: the run is over")
 	}
-	message := gotato.NewNotice(gotato.NoticeSourceService, kind, text)
+	message := newNotice(gotato.NoticeSourceService, kind, text)
 	message.ID = newMessageID()
 	number, err := queueNotice(ctx, h.live, message)
 	return number, message.ID, err
@@ -118,7 +118,7 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, gota
 // Run going. The Record keeps it for the Session's next Run.
 func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (uint64, gotato.MessageID, error) {
 	var number uint64
-	message := gotato.NewNotice(gotato.NoticeSourceService, request.Kind, request.Text)
+	message := newNotice(gotato.NoticeSourceService, request.Kind, request.Text)
 	message.ID = newMessageID()
 	err := r.sessionLock(ctx, request.SessionID, QueuePolicyWait, func() error {
 		var err error
@@ -222,7 +222,7 @@ func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, r
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
 	// [LIMITATION] a time_away notice that is refused is dropped: it is not worth failing the Run for.
-	_, _ = queueNotice(ctx, live, gotato.NewNotice(gotato.NoticeSourceGotato, gotato.NoticeTimeAway, text))
+	_, _ = queueNotice(ctx, live, newNotice(gotato.NoticeSourceGotato, gotato.NoticeTimeAway, text))
 }
 
 // day is the length of a day, the largest unit away names.
