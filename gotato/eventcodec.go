@@ -74,14 +74,6 @@ func marshalKind(kind EventKind, v any) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// UnknownEvent is an Event whose kind this version does not know, kept as its
-// JSON so a consumer can pass it on.
-type UnknownEvent struct {
-	Header
-	EventKind EventKind
-	Raw       json.RawMessage
-}
-
 // Kind implements Event.
 func (e UnknownEvent) Kind() EventKind { return e.EventKind }
 

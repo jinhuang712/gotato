@@ -38,7 +38,8 @@
 //     (Message, RunID, NoticeInfo, SpilledResult), model.go (ModelRequest,
 //     ModelEvent, ModelConfig), tool.go (ToolSpec, ToolEffect, PublicError),
 //     toolschema.go (a Tool's JSON schema), events.go and eventkinds.go
-//     (every Event type and its kind), eventheader.go and eventcodec.go (the
+//     (every Event type and its kind, held there by
+//     TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go (the
 //     Header and the JSON form), errors.go (RuntimeError and its codes),
 //     limits.go, retry.go, segment.go (Segment and compaction values),
 //     tags.go, clone.go and validate.go.

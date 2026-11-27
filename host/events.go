@@ -1,166 +1,152 @@
 package host
 
-import (
-	"context"
-	"sync"
+import "github.com/jinhuang712/gotato/gotato"
 
-	"github.com/jinhuang712/gotato/gotato"
-	"github.com/jinhuang712/gotato/store"
+// The Runner's Instance Events (decision 048): the Events that happen where no
+// Record can take them, such as a request that arrives or a store that is slow.
+// They are published on the Instance's stream (Runner.SubscribeInstance) and
+// nowhere else. The core keeps the two it publishes itself, SessionUnloaded and
+// EventsSkipped.
+//
+// Each type embeds gotato.Header and states its Kind and Class, as an Event
+// type of any package does, so gotato.MarshalEvent writes it as one flat object
+// whose "kind" names it, with the same kinds and fields as before.
+// gotato.UnmarshalEvent reads it back as a gotato.UnknownEvent: Gotato ships no
+// Go client that needs more. Encode one with gotato.MarshalEvent, not with
+// encoding/json alone, which would leave the kind out.
+
+// The kinds of the Runner's Instance Events, as they are named in JSON.
+const (
+	EventKindRunRequested     gotato.EventKind = "run_requested"
+	EventKindRunWaiting       gotato.EventKind = "run_waiting"
+	EventKindRunRejected      gotato.EventKind = "run_rejected"
+	EventKindSessionFenced    gotato.EventKind = "session_fenced"
+	EventKindLivenessLapsed   gotato.EventKind = "liveness_lapsed"
+	EventKindSessionDeleted   gotato.EventKind = "session_deleted"
+	EventKindSessionLoaded    gotato.EventKind = "session_loaded"
+	EventKindSessionSaved     gotato.EventKind = "session_saved"
+	EventKindStoreWriteFailed gotato.EventKind = "store_write_failed"
 )
 
-// feedSet is the Runner's Feeds: the Instance's own stream, and the Feeds of
-// the Records in use, one per Session ID and epoch, each mirrored to it.
-type feedSet struct {
-	instance *gotato.Feed
-	mu       sync.Mutex
-	byKey    map[feedKey]*sessionFeed
+// RunRequested is published when a request for a new Run arrives. An Instance
+// Event.
+type RunRequested struct {
+	gotato.Header
+	Agent string `json:"agent,omitempty"`
 }
 
-// sessionFeed is the Feed of one Record on this Instance, shared by every
-// Run, every subscriber and every write that concerns the Record while any of
-// them is active. It is mirrored to the Instance's Feed.
-type sessionFeed struct {
-	feed *gotato.Feed
-	refs int
+// RunWaiting is published when a request waits for a busy Session. An Instance
+// Event.
+type RunWaiting struct {
+	gotato.Header
+	Why string `json:"why,omitempty"`
 }
 
-// feedKey names the Feed of one Record: its Session's ID, and its epoch. A
-// Session deleted and created again under the same ID is a Record with
-// another epoch, so it never shares a Feed with the old one: a stream of the
-// old Record is never given the new Record's Events, and the new Record's
-// streams catch up to its own last number, not to the old one's.
-type feedKey struct {
-	id    string
-	epoch string
+// RunRejected is published when a request is refused, with why: "busy",
+// "at_capacity", "draining", or "activation_limit" when the Instance is past
+// its hard limit of active Sessions. An Instance Event.
+type RunRejected struct {
+	gotato.Header
+	Why string `json:"why"`
 }
 
-// acquireFeed returns the Record's Feed, creating it on first use, and counts
-// one more user of it. A Feed catches a slow subscriber up from the store.
-func (r *Runner) acquireFeed(key feedKey, agent string) *gotato.Feed {
-	r.feeds.mu.Lock()
-	defer r.feeds.mu.Unlock()
-	entry := r.feeds.byKey[key]
-	if entry == nil {
-		feed := newFeed(storeSource{store: r.store.Records, id: key.id})
-		mirrorTo(feed, r.feeds.instance)
-		entry = &sessionFeed{feed: feed}
-		r.feeds.byKey[key] = entry
-	}
-	if agent != "" {
-		setLabel(entry.feed, agent)
-	}
-	entry.refs++
-	return entry.feed
+// SessionFenced is published when a write is refused because another Instance
+// holds the Claim. An Instance Event.
+type SessionFenced struct {
+	gotato.Header
+	Instance string `json:"instance"`
+	// Position is the position of the Record that the refused write needed.
+	Position uint64 `json:"position,omitempty"`
 }
 
-// releaseFeed drops one user of the Record's Feed, and closes the Feed when
-// nobody is left.
-func (r *Runner) releaseFeed(key feedKey) {
-	r.feeds.mu.Lock()
-	entry := r.feeds.byKey[key]
-	if entry == nil {
-		r.feeds.mu.Unlock()
-		return
-	}
-	entry.refs--
-	if entry.refs > 0 {
-		r.feeds.mu.Unlock()
-		return
-	}
-	delete(r.feeds.byKey, key)
-	r.feeds.mu.Unlock()
-	entry.feed.Close()
+// LivenessLapsed is published when this Instance's Liveness row is not renewed
+// in time, so it writes nothing more. An Instance Event.
+type LivenessLapsed struct {
+	gotato.Header
+	Instance string `json:"instance"`
 }
 
-// publisher returns the function that hands Events a Writer wrote outside a
-// live Session, such as a claim or a release, to the Record's Feed when this
-// Instance has one, and to the Instance's otherwise.
-func (r *Runner) publisher(key feedKey, agent string) func(gotato.Event) {
-	return func(event gotato.Event) {
-		r.feeds.mu.Lock()
-		entry := r.feeds.byKey[key]
-		r.feeds.mu.Unlock()
-		if entry != nil {
-			publish(entry.feed, event)
-			return
-		}
-		publishLabeled(r.feeds.instance, event, agent)
-	}
+// SessionDeleted is published when the Session's Record is deleted. An Instance
+// Event.
+type SessionDeleted struct{ gotato.Header }
+
+// SessionLoaded is published with how long the store took to load the Session.
+// An Instance Event.
+type SessionLoaded struct {
+	gotato.Header
+	Messages  int     `json:"messages"`
+	ElapsedMS float64 `json:"elapsed_ms"`
+	Failed    bool    `json:"failed,omitempty"`
 }
 
-// publishOpened makes the Feed of the Record writer opened the one place its
-// Events go: it hands that Feed the Events the open wrote, which waited until
-// the load told the Record's epoch, and sets it as the Writer's publisher, so
-// the Writer sends every later write there itself, a live Session's among
-// them.
-func (r *Runner) publishOpened(writer *store.Writer, early []gotato.Event, agent string) {
-	publish := r.publisher(feedKey{writer.ID(), writer.Record().RecordEpoch()}, agent)
-	setPublisher(writer, publish)
-	for _, event := range early {
-		publish(event)
-	}
+// SessionSaved is published with how long the store took to write a Run's
+// steps, summed, and how many writes that was. An Instance Event.
+type SessionSaved struct {
+	gotato.Header
+	Messages  int     `json:"messages"`
+	ElapsedMS float64 `json:"elapsed_ms"`
+	Writes    int     `json:"writes"`
+	Failed    bool    `json:"failed,omitempty"`
 }
 
-// notice publishes an Instance Event: one that happens where no Record can take
-// it. It goes to the Instance's subscribers only.
-func (r *Runner) notice(event gotato.Event, agent string) {
-	publishLabeled(r.feeds.instance, event, agent)
+// StoreWriteFailed is published when a write fails, for another reason than a
+// taken position. An Instance Event; the store's own error text stays out,
+// because Events reach clients.
+type StoreWriteFailed struct {
+	gotato.Header
+	Code gotato.ErrorCode `json:"code,omitempty"`
 }
 
-// storeSource reads a Session's stored Events again from the store, for a
-// subscriber that fell behind or that starts after a number.
-type storeSource struct {
-	store store.Records
-	id    string
-}
+// Kind implements gotato.Event.
+func (RunRequested) Kind() gotato.EventKind { return EventKindRunRequested }
 
-func (s storeSource) EventsAfter(ctx context.Context, after uint64, limit int) ([]gotato.Event, error) {
-	return store.StoredEvents(ctx, s.store, s.id, after, limit)
-}
+// Class implements gotato.Event.
+func (RunRequested) Class() gotato.EventClass { return gotato.EventClassInstance }
 
-// SubscribeInstance starts a Subscription to the Instance's stream: every
-// Event of every Session this Instance serves, and its own Instance Events,
-// such as session_loaded and liveness_lapsed. Options keep only some of them:
-// ForAgents, or gotato.SubscribeFilter. The stream has no single number: a
-// subscriber that reads too slowly skips Events and is told how many, with an
-// events_skipped Event; each stored Event names its Session and number, so what
-// it missed can be read from the Record. A Run that is not saved, because it
-// sets SkipSave, has no Events here.
-func (r *Runner) SubscribeInstance(ctx context.Context, options ...gotato.SubscribeOption) (gotato.Subscription, error) {
-	return r.feeds.instance.Subscribe(ctx, options...)
-}
+// Kind implements gotato.Event.
+func (RunWaiting) Kind() gotato.EventKind { return EventKindRunWaiting }
 
-// ForAgents keeps only the Events of Sessions of the named Agents. The Instance
-// Events that concern no Session, such as liveness_lapsed, are left out too.
-func ForAgents(agents ...string) gotato.SubscribeOption {
-	keep := map[string]bool{}
-	for _, agent := range agents {
-		keep[agent] = true
-	}
-	return subscribeLabelFilter(func(_ gotato.Event, label string) bool {
-		return label != "" && keep[label]
-	})
-}
+// Class implements gotato.Event.
+func (RunWaiting) Class() gotato.EventClass { return gotato.EventClassInstance }
 
-// feedSubscription gives a Session's Feed back when its Subscription ends.
-type feedSubscription struct {
-	gotato.Subscription
-	once    sync.Once
-	release func()
-}
+// Kind implements gotato.Event.
+func (RunRejected) Kind() gotato.EventKind { return EventKindRunRejected }
 
-func (s *feedSubscription) Next(ctx context.Context) (gotato.Event, error) {
-	event, err := s.Subscription.Next(ctx)
-	if err != nil && ctx.Err() == nil {
-		s.done()
-	}
-	return event, err
-}
+// Class implements gotato.Event.
+func (RunRejected) Class() gotato.EventClass { return gotato.EventClassInstance }
 
-func (s *feedSubscription) Close() error {
-	err := s.Subscription.Close()
-	s.done()
-	return err
-}
+// Kind implements gotato.Event.
+func (SessionFenced) Kind() gotato.EventKind { return EventKindSessionFenced }
 
-func (s *feedSubscription) done() { s.once.Do(s.release) }
+// Class implements gotato.Event.
+func (SessionFenced) Class() gotato.EventClass { return gotato.EventClassInstance }
+
+// Kind implements gotato.Event.
+func (LivenessLapsed) Kind() gotato.EventKind { return EventKindLivenessLapsed }
+
+// Class implements gotato.Event.
+func (LivenessLapsed) Class() gotato.EventClass { return gotato.EventClassInstance }
+
+// Kind implements gotato.Event.
+func (SessionDeleted) Kind() gotato.EventKind { return EventKindSessionDeleted }
+
+// Class implements gotato.Event.
+func (SessionDeleted) Class() gotato.EventClass { return gotato.EventClassInstance }
+
+// Kind implements gotato.Event.
+func (SessionLoaded) Kind() gotato.EventKind { return EventKindSessionLoaded }
+
+// Class implements gotato.Event.
+func (SessionLoaded) Class() gotato.EventClass { return gotato.EventClassInstance }
+
+// Kind implements gotato.Event.
+func (SessionSaved) Kind() gotato.EventKind { return EventKindSessionSaved }
+
+// Class implements gotato.Event.
+func (SessionSaved) Class() gotato.EventClass { return gotato.EventClassInstance }
+
+// Kind implements gotato.Event.
+func (StoreWriteFailed) Kind() gotato.EventKind { return EventKindStoreWriteFailed }
+
+// Class implements gotato.Event.
+func (StoreWriteFailed) Class() gotato.EventClass { return gotato.EventClassInstance }

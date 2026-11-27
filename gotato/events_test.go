@@ -3,6 +3,10 @@ package gotato
 import (
 	"context"
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -173,4 +177,124 @@ func classOfKind(kind EventKind) EventClass {
 		return ""
 	}
 	return event.Class()
+}
+
+// The files that declare a package's Events: the types in eventsFile, and
+// their kinds there or in eventKindsFile.
+const (
+	eventsFile     = "events.go"
+	eventKindsFile = "eventkinds.go"
+)
+
+// Every Event type is declared in its package's events.go, and every kind
+// there or in eventkinds.go, so what a user can read is in one place per
+// package, and a new Event is added there on purpose.
+func TestEventsAreDeclaredInOneFile(t *testing.T) {
+	root := moduleRoot(t)
+	found := 0
+	for _, pkg := range extensionPackages {
+		paths, err := filepath.Glob(filepath.Join(root, pkg, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range paths {
+			if strings.HasSuffix(path, "_test.go") {
+				continue
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			base := filepath.Base(path)
+			for _, name := range eventTypes(file) {
+				found++
+				if base != eventsFile {
+					t.Errorf("the Event %s.%s is declared in %s: move it to %s/%s", pkg, name, base, pkg, eventsFile)
+				}
+			}
+			for _, name := range eventKinds(file) {
+				if base != eventsFile && base != eventKindsFile {
+					t.Errorf("the kind %s.%s is declared in %s: move it to %s/%s or %s", pkg, name, base, pkg, eventsFile, eventKindsFile)
+				}
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("no Event type was found: the check reads nothing")
+	}
+}
+
+// eventTypes returns the exported struct types of file that embed a Header,
+// which is what makes a type an Event.
+func eventTypes(file *ast.File) []string {
+	var out []string
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			typ, ok := spec.(*ast.TypeSpec)
+			if !ok || !typ.Name.IsExported() {
+				continue
+			}
+			if st, ok := typ.Type.(*ast.StructType); ok && embedsHeader(st) {
+				out = append(out, typ.Name.Name)
+			}
+		}
+	}
+	return out
+}
+
+// embedsHeader reports whether st embeds Header, or gotato.Header.
+func embedsHeader(st *ast.StructType) bool {
+	for _, field := range st.Fields.List {
+		if len(field.Names) != 0 {
+			continue
+		}
+		switch e := field.Type.(type) {
+		case *ast.Ident:
+			if e.Name == "Header" {
+				return true
+			}
+		case *ast.SelectorExpr:
+			if e.Sel.Name == "Header" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// eventKinds returns the exported constants of file whose type is EventKind.
+func eventKinds(file *ast.File) []string {
+	var out []string
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			value, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			typ := ""
+			switch e := value.Type.(type) {
+			case *ast.Ident:
+				typ = e.Name
+			case *ast.SelectorExpr:
+				typ = e.Sel.Name
+			}
+			if typ != "EventKind" {
+				continue
+			}
+			for _, name := range value.Names {
+				if name.IsExported() {
+					out = append(out, name.Name)
+				}
+			}
+		}
+	}
+	return out
 }

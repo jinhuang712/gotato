@@ -1,6 +1,7 @@
 package gotato
 
 import (
+	"encoding/json"
 	"time"
 )
 
@@ -639,4 +640,12 @@ type ExtensionFailed struct {
 type EventsSkipped struct {
 	Header
 	Skipped uint64 `json:"skipped"`
+}
+
+// UnknownEvent is an Event whose kind this version does not know, kept as its
+// JSON so a consumer can pass it on.
+type UnknownEvent struct {
+	Header
+	EventKind EventKind
+	Raw       json.RawMessage
 }
