@@ -83,7 +83,7 @@ const ReservedPrefix = "gotato."
 // ReservedPrefix. A client reads them from a Record's metadata; none can set one.
 const (
 	metaAgent    = ReservedPrefix + "agent"     // AgentProfile name used for this Session
-	metaTask     = ReservedPrefix + "task_spec" // the TaskSpec a Session was opened for, as the Run found it (profile.EncodeTaskSpec)
+	metaTask     = ReservedPrefix + "task_spec" // the TaskSpec a Session was opened for, as the Run found it (encodeTaskSpec)
 	metaModel    = ReservedPrefix + "model"     // informational: model name last used
 	metaCacheKey = ReservedPrefix + "cache_key" // the prompt cache key; a fork keeps its parent's
 	// metaToolPrefix + <tool id> = "inactive" hides one of the Agent's Tools

@@ -46,7 +46,7 @@ func (r *Runner) resolveTask(ctx context.Context, name string, value *profile.Ta
 			return nil, profileError(err)
 		}
 	}
-	snapshot, err := profile.EncodeTaskSpec(spec)
+	snapshot, err := encodeTaskSpec(spec)
 	if err != nil {
 		return nil, profileError(err)
 	}
@@ -82,7 +82,7 @@ type getter interface {
 // keeps the value it was built from.
 func (r *Runner) agentOf(ctx context.Context, s getter) (profile.AgentProfile, error) {
 	if doc, ok := s.Get(metaTask); ok {
-		spec, err := profile.DecodeTaskSpec("", []byte(doc))
+		spec, err := decodeTaskSpec("", []byte(doc))
 		if err != nil {
 			return profile.AgentProfile{}, profileError(err)
 		}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -267,15 +268,22 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 
 type noReadBack struct{ gotato.ReadBack }
 
+// The TaskSpec document calls profile keeps for package host, reached as host
+// reaches them.
+var (
+	encodeTaskSpec = hostlink.EncodeTaskSpec.(func(profile.TaskSpec) ([]byte, error))
+	decodeTaskSpec = hostlink.DecodeTaskSpec.(func(string, []byte) (profile.TaskSpec, error))
+)
+
 func TestTaskSpecDocumentRoundTrips(t *testing.T) {
 	temp := 0.2
 	spec := profile.TaskSpec{Name: "daily", Profile: "writer", Background: "Today: report.", Tools: []string{"search"}, ToolSets: []string{},
 		MaxEffect: gotato.ToolEffectRead, RunTimeout: time.Minute, Sampling: gotato.Sampling{MaxTokens: 9, Temperature: &temp}}
-	doc, err := profile.EncodeTaskSpec(spec)
+	doc, err := encodeTaskSpec(spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := profile.DecodeTaskSpec("daily", doc)
+	got, err := decodeTaskSpec("daily", doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,11 +292,11 @@ func TestTaskSpecDocumentRoundTrips(t *testing.T) {
 		got.Sampling.MaxTokens != 9 || *got.Sampling.Temperature != 0.2 {
 		t.Fatalf("%+v", got)
 	}
-	bare, err := profile.DecodeTaskSpec("t", []byte(`{"profile":"p"}`))
+	bare, err := decodeTaskSpec("t", []byte(`{"profile":"p"}`))
 	if err != nil || bare.Tools != nil || bare.ToolSets != nil {
 		t.Fatalf("absent tools keep all (nil): %+v, %v", bare, err)
 	}
-	if _, err := profile.DecodeTaskSpec("t", []byte(`{"profile":"p","facts":{}}`)); err == nil {
+	if _, err := decodeTaskSpec("t", []byte(`{"profile":"p","facts":{}}`)); err == nil {
 		t.Fatal("a TaskSpec cannot carry a model's Facts")
 	}
 }

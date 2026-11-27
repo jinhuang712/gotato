@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -48,4 +49,11 @@ var (
 	setPublisher    = hostlink.SetPublisher.(func(*store.Writer, func(gotato.Event)))
 	resume          = hostlink.Resume.(func(context.Context, *store.Writer) error)
 	writeTimeout    = hostlink.WriteTimeout.(time.Duration)
+)
+
+// The TaskSpec document calls of package profile that only the host makes,
+// handed over through internal/hostlink in the same way and asserted here.
+var (
+	encodeTaskSpec = hostlink.EncodeTaskSpec.(func(profile.TaskSpec) ([]byte, error))
+	decodeTaskSpec = hostlink.DecodeTaskSpec.(func(string, []byte) (profile.TaskSpec, error))
 )

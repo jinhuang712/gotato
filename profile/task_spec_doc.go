@@ -27,11 +27,11 @@ type TaskSpecDoc struct {
 	Sampling   gotato.Sampling `json:"sampling,omitzero"`
 }
 
-// DecodeTaskSpec reads the document stored under name as a TaskSpec; an empty
+// decodeTaskSpec reads the document stored under name as a TaskSpec; an empty
 // name takes the document's own, as a Record's copy of one has. It refuses
 // a field it does not know and a value that cannot work; it looks up no
 // AgentProfile, so the check that it only narrows is Narrow's.
-func DecodeTaskSpec(name string, doc []byte) (TaskSpec, error) {
+func decodeTaskSpec(name string, doc []byte) (TaskSpec, error) {
 	var d TaskSpecDoc
 	if err := decodeStrict(doc, &d); err != nil {
 		return TaskSpec{}, invalid(fmt.Sprintf("TaskSpec %q: %v", name, err))
@@ -52,9 +52,9 @@ func DecodeTaskSpec(name string, doc []byte) (TaskSpec, error) {
 	return t, t.validate()
 }
 
-// EncodeTaskSpec writes t as a document: a store keeps it, and a Record keeps
-// the one a Run used. DecodeTaskSpec reads it back as it was.
-func EncodeTaskSpec(t TaskSpec) ([]byte, error) {
+// encodeTaskSpec writes t as a document: a store keeps it, and a Record keeps
+// the one a Run used. decodeTaskSpec reads it back as it was.
+func encodeTaskSpec(t TaskSpec) ([]byte, error) {
 	d := TaskSpecDoc{Name: t.Name, Profile: t.Profile, Background: t.Background, Tools: t.Tools, ToolSets: t.ToolSets, MaxEffect: string(t.MaxEffect), Sampling: t.Sampling}
 	if t.RunTimeout != 0 {
 		d.RunTimeout = t.RunTimeout.String()

@@ -155,7 +155,7 @@ func (r *Registry) TaskSpec(ctx context.Context, name string) (TaskSpec, error) 
 	if err != nil {
 		return TaskSpec{}, loadFailed("TaskSpec", name, err)
 	}
-	return DecodeTaskSpec(name, doc)
+	return decodeTaskSpec(name, doc)
 }
 
 // Narrowed returns the AgentProfile t names, as t runs it: the check that t

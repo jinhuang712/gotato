@@ -24,7 +24,8 @@ const modulePath = "github.com/jinhuang712/gotato"
 // internal/text, internal/hostlink and internal/recordlink are the shared
 // packages of internal/ (standard library only): the first is text helpers, the
 // second the calls the core hands the host that runs its Sessions and the
-// layers that store their Events (decision 048), the third the calls a Record
+// layers that store their Events, and those the layers below the host hand it
+// (decision 048), the third the calls a Record
 // hands the writer that stores it. The rest of
 // internal/ is our test tools, which no shipped package may import, and so
 // never appear here.
@@ -43,7 +44,7 @@ var allowedImports = map[string][]string{
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"profile": {"gotato", "record", "store"},
+	"profile": {"gotato", "internal/hostlink", "record", "store"},
 	"host":    {"gotato", "internal/hostlink", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.

@@ -21,7 +21,8 @@
 //
 // The layers between the core and the host hand the host the calls only it
 // makes in the same way, each set in the init of the package that declares
-// it: store the options and calls that tie a Writer to its Instance.
+// it: store the options and calls that tie a Writer to its Instance, and
+// profile the document of the TaskSpec a Record keeps.
 //
 // Nothing here is a second API: a host outside this module cannot import an
 // internal package. If a second host of Gotato Sessions is ever written, this
@@ -137,4 +138,17 @@ var (
 	// WriteTimeout is time.Duration: the bound of one write of a Writer, which
 	// the host also puts on the last write of a Run.
 	WriteTimeout any
+)
+
+// The calls of package profile that only the host makes, as it keeps the
+// TaskSpec a Session was opened for in the Record. Each is nil until profile
+// is loaded, and set by its init.
+var (
+	// EncodeTaskSpec is func(profile.TaskSpec) ([]byte, error): the TaskSpec
+	// as a document, as a store keeps it and a Record keeps the one a Run used.
+	EncodeTaskSpec any
+	// DecodeTaskSpec is func(string, []byte) (profile.TaskSpec, error): the
+	// document stored under the name read back as a TaskSpec; an empty name
+	// takes the document's own.
+	DecodeTaskSpec any
 )
