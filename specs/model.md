@@ -1,6 +1,6 @@
 # Model
 
-An agent is only as steady as the call to its model, and that call crosses a network Gotato does not control. Providers shed load, cut streams, refuse long requests and word the same failure in different ways. The Model seam keeps all of that outside the core. The core sees one small interface and one kind of error answer, whichever provider is behind it. This spec is the `model` part of the [map](ARCHITECTURE.md): a package that sits beside the layers and imports the core only.
+An agent is only as steady as the call to its model, and that call crosses a network Gotato does not control. Providers shed load, cut streams, refuse long requests and word the same failure in different ways. The Model Extension keeps all of that outside the core. The core sees one small interface and one kind of error answer, whichever provider is behind it. This spec is the `model` part of the [map](ARCHITECTURE.md): a package that sits beside the layers and imports the core only.
 
 ## TL;DR
 - A Model is two methods: `Stream` returns a stream of events, and `Config` says what the model is. The core reads the stream and builds the reply from it.

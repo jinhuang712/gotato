@@ -53,7 +53,7 @@ It costs freedom to tidy: old content stays where it is, and every correction is
 **Ask:** does this change any byte the provider has already been sent?
 
 - **Decisions:** [006](plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md) the request is laid out for the cache; [031](plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md) notices; [029](plan/decisions/029-reasoning-goes-back-for-the-current-round.md) reasoning for the current Round; [039](plan/decisions/039-tools-load-one-by-one-from-a-catalog.md) tools load from a catalog; [034](plan/decisions/034-a-segment-is-written-once.md) a Segment is written once; [032](plan/decisions/032-compaction-closes-a-segment-and-never-rewrites-one.md) compaction closes a Segment; [045](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md) a model bridge in layers; [046](plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md) compaction as a frame with parts.
-- **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the model seam](specs/model.md).
+- **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the Model Extension](specs/model.md).
 
 ## 3. The Context is a bounded view
 
@@ -75,11 +75,11 @@ It costs an answer for every failure: each error says whether anything ran and w
 **Ask:** when this fails, what does it cost beyond itself?
 
 - **Decisions:** [023](plan/decisions/023-a-mistake-the-model-can-fix-is-a-tool-result.md) mistakes and settling; [035](plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md) ran, and retry; [038](plan/decisions/038-a-limit-guards-a-real-failure.md) a limit guards a real failure; [018](plan/decisions/018-events-are-typed-written-before-sent-and-never-awaited.md) typed Events, written before sent; [027](plan/decisions/027-instances-coordinate-through-the-stores-conditional-writes.md) conditional writes and liveness.
-- **How it works:** [errors](specs/errors.md), [the model seam](specs/model.md), [a Session](specs/session.md).
+- **How it works:** [errors](specs/errors.md), [the Model Extension](specs/model.md), [a Session](specs/session.md).
 
 ## 5. Keep subtracting
 
-Gotato does the least it takes to run Sessions in the cloud. Every addition is weight that each service embedding Gotato carries for as long as it does, so the default answer to a new feature is no. A better model improves the Loop with no code change, while every node, interface and extension point is code someone keeps.
+Gotato does the least it takes to run Sessions in the cloud. Every addition is weight that each service embedding Gotato carries for as long as it does, so the default answer to a new feature is no. A better model improves the Loop with no code change, while every node, interface and Extension is code someone keeps.
 
 The weight is what a user has to learn and depend on, not the lines it takes: the terms of the glossary, the exported names, the settings, the modules it pulls in and the footprint it leaves. A guarantee makes code, and that code is fine when it is the least that keeps the guarantee. A feature that stays is still built with the fewest names and settings that do its job, and a setting with no reason is a default fixed in code.
 
@@ -88,18 +88,18 @@ It costs the features a team would have liked: what a Go service can do without 
 **Ask:** can a Go service that embeds an agent work without it? If it can, it stays out. If it stays, can it do its job with fewer terms, names or settings?
 
 - **Decisions:** [008](plan/decisions/008-agents-are-flat-and-the-application-composes-them.md) flat Agents; [009](plan/decisions/009-one-loop-extended-at-fixed-stages.md) one Loop; [010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md) a light library; [038](plan/decisions/038-a-limit-guards-a-real-failure.md) a limit guards a real failure; [001](plan/decisions/001-one-implementation-per-wire-api.md) one implementation per wire API; [041](plan/decisions/041-a-read-only-bash-for-large-results-is-another-project.md) a bash is another project; [052](plan/decisions/052-the-footprint-is-a-measure-and-has-no-limit.md) the footprint has no limit; [053](plan/decisions/053-minimal-is-measured-in-what-a-user-learns-and-depends-on.md) minimal is measured in what a user learns.
-- **How it works:** [a Session and its Loop](specs/session.md), [the model seam](specs/model.md).
+- **How it works:** [a Session and its Loop](specs/session.md), [the Model Extension](specs/model.md).
 
 ## 6. Stay inside the boundary
 
-Gotato is a library inside your service. Routing, authentication, databases, telemetry and user interfaces are all needed, and your service already has them. Gotato does its own job well and leaves seams for theirs, and a transport such as HTTP is an optional adapter beside the layers and not part of them. Where *Keep subtracting* asks whether something is needed at all, this guideline asks whose job it is: routing is needed, it is just not Gotato's.
+Gotato is a library inside your service. Routing, authentication, databases, telemetry and user interfaces are all needed, and your service already has them. Gotato does its own job well and leaves Extensions for theirs, and a transport such as HTTP is an optional adapter beside the layers and not part of them. Where *Keep subtracting* asks whether something is needed at all, this guideline asks whose job it is: routing is needed, it is just not Gotato's.
 
-It costs the batteries: a team supplies its own store, telemetry, authentication and clients, and Gotato keeps the seams for them stable.
+It costs the batteries: a team supplies its own store, telemetry, authentication and clients, and Gotato keeps the Extensions for them stable.
 
 **Ask:** is this a job only an agent runtime has, or one the service around it already does?
 
 - **Decisions:** [024](plan/decisions/024-gotato-builds-no-infrastructure.md) no infrastructure; [003](plan/decisions/003-gotato-owns-the-shapes-and-adapters-own-storage.md) shapes and adapters; [025](plan/decisions/025-callers-credentials-and-quotas-belong-to-the-service.md) callers, credentials, quotas; [037](plan/decisions/037-when-the-hash-missed-the-answer-names-the-writer.md) the answer names the writer; [010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md) a light library; [001](plan/decisions/001-one-implementation-per-wire-api.md) one implementation per wire API; [026](plan/decisions/026-gotato-ships-no-machine-no-client-and-no-tool-catalog.md) no machine, client or catalog; [050](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) a transport is an adapter.
-- **How it works:** [the map](specs/ARCHITECTURE.md), [hosting](specs/host.md), [the model seam](specs/model.md), [MCP tools](specs/mcp.md), [the HTTP API](specs/http.md).
+- **How it works:** [the map](specs/ARCHITECTURE.md), [hosting](specs/host.md), [the Model Extension](specs/model.md), [MCP tools](specs/mcp.md), [the HTTP API](specs/http.md).
 
 ## 7. What an Agent may do is read from its definition
 
@@ -138,11 +138,11 @@ It costs a stored Event for each step and the discipline to count nothing outsid
 
 Gotato is a library, and a library is used in ways its authors did not foresee. So each layer does one job and knows only the layer below it: the packages run from the host through the definitions, the store and the Record down to the core, each importing only those below it, and a test fails when one does not. A definition is not mixed with runtime policy, a model's facts are not mixed with the connection to it, and a transport's shapes are not mixed with the runtime's.
 
-Wherever Gotato decides something for its user, such as where a definition comes from, when to compact, which wire API to speak or how to authenticate, the decision is a default behind a small interface. The user can replace it without forking Gotato or reimplementing the layer around it. A default may be held in code or loaded from a store, and both go through the same seam.
+Wherever Gotato decides something for its user, such as where a definition comes from, when to compact, which wire API to speak or how to authenticate, the decision is a default behind a small interface. The user can replace it without forking Gotato or reimplementing the layer around it. A default may be held in code or loaded from a store, and both go through the same Extension.
 
 Nothing a user plugs in can bypass a layer that owns a guarantee: an option cannot replace the part that writes the Record, and a value read from a store cannot raise an Agent above its cap. Each value has one owner and one typed way in, and any other way in is refused before anything is written, never dropped or overridden. *Keep subtracting* decides whether a behavior exists at all, and this guideline decides how a behavior that exists is built.
 
-It costs a contract for every seam: each interface stays stable once it ships, and a replaceable part needs a frame that keeps the guarantees whatever it returns.
+It costs a contract for every Extension: each interface stays stable once it ships, and a replaceable part needs a frame that keeps the guarantees whatever it returns.
 
 **Ask:** can a user replace this default without copying the code around it, and does this type hold one layer's concerns?
 

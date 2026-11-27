@@ -274,11 +274,11 @@ type Runner struct {
 
 	// clock is the one clock of the Runner: every time it reads or waits for.
 	clock clock.Clock
-	// hooks are the seams the tests of this package set (export_test.go).
+	// hooks are what the tests of this package set (export_test.go).
 	hooks testHooks
 }
 
-// testHooks are the seams the tests of this package set, and nothing else
+// testHooks are the hooks the tests of this package set, and nothing else
 // does: each is nil, or zero, in a Runner that runs for real.
 type testHooks struct {
 	// beforeDetach runs when a Run has settled and its live Session still

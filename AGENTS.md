@@ -169,7 +169,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
     | `[CONCURRENCY]` | A lock order, a "caller holds X", or a check and its change in one step |
     | `[FAILURE-CLASS]` | Why an error is, or is not, NotRun or Retryable |
     | `[CONTRACT]` | Behavior that a document, the Store suite or a serialized name requires |
-    | `[SEAM]` | Code that looks unused but is an intended extension point, event, metric or introspection |
+    | `[EXTENSION]` | Code that looks unused but is an intended Extension, event, metric or introspection |
     | `[WORKAROUND]` | A deliberate duplicate or detour; the comment says when it can go |
     | `[LIMITATION]` | A known gap left on purpose; the comment says why |
     | `[IMPORTANT]` | Only when no other tag fits; the comment says what breaks if it changes |

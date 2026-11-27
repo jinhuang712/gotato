@@ -4,7 +4,7 @@
 //
 // A Clock is Now and AfterFunc. The rest (Since, After, Sleep, Every) is built
 // on those two here, so a fake clock implements two methods and nothing else.
-// It is internal: the clock is not a seam for a user (decision 048).
+// It is internal: the clock is not an Extension for a user (decision 048).
 package clock
 
 import (

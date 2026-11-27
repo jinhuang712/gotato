@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/store"
 )
 
-// storeValue is a value that is both seams of a Store.
+// storeValue is a value that is both Extensions of a Store.
 type storeValue interface {
 	store.Records
 	store.Liveness

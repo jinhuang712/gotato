@@ -1,5 +1,5 @@
 // Package storetest checks that a store keeps the contract Gotato relies on.
-// There is one suite for each seam of a store.Store:
+// There is one suite for each Extension of a store.Store:
 //
 //   - RunRecords checks store.Records: a Record is an append-only log, every
 //     write is all or nothing, a position is written once, a stale writer is

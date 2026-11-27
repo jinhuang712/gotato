@@ -3,12 +3,12 @@
 A Session has to outlive its Instance: the process can stop between two Steps, and any other Instance must be able to pick the Session up. The Store is where it lives. Gotato asks very little of it, so that a plain SQL or document database, or a directory of files, can keep the contract. This spec is the `store` layer of the [map](ARCHITECTURE.md). It shows what the Store promises, how a Writer binds a Record to it, what keeps two writers or two lives of one ID apart, and how an adapter proves its work. The Record itself, the log that is saved, is in `record.md`, and the package `record` does not know how it is saved: `store` imports it, never the reverse.
 
 ## TL;DR
-- A Store is two seams. `Records` makes one promise: a batch of Entries lands whole, at the position after the head the writer read, or it is refused. `Liveness` keeps one row per Instance, timed by the store's clock.
-- Listing Records is an optional third seam, `Lister`. Stored definitions are a separate contract, `Definitions`, that is not part of the Store.
+- A Store is two Extensions. `Records` makes one promise: a batch of Entries lands whole, at the position after the head the writer read, or it is refused. `Liveness` keeps one row per Instance, timed by the store's clock.
+- Listing Records is an optional third Extension, `Lister`. Stored definitions are a separate contract, `Definitions`, that is not part of the Store.
 - A Writer binds one Record to a `Records` as the Instance that holds its Claim. It writes every Step as one batch, and stops at its first failed write.
 - A memory store and a file store ship. `storetest` is the suite that an adapter of your own runs to prove the contract.
 
-## Two seams
+## Two Extensions
 
 A `store.Store` is a struct of two interfaces, so a service may keep them in two databases. Gotato calls what each declares and finds an optional capability by type assertion on the field.
 
@@ -147,7 +147,7 @@ A write goes to a temporary file, is synced, and is then linked to its name. Lin
 
 ## Proving an adapter
 
-`store/storetest` has one suite for each seam: `RunRecords`, `RunLiveness`, `RunLister` and `RunDefinitions`. An adapter runs the ones it implements from its own tests. The suites check the rules above by their failure messages: an append is all or nothing, a position is written once, the epoch is checked before the position, a load racing appends is one read, the Header comes back as it was written, an expired row never returns, and concurrent saves of one key leave one whole document. A liveness test moves the store's clock with `WithAdvance` and never sleeps. The suite is a package of its own so that importing `testkit` does not link the `testing` package into a program.
+`store/storetest` has one suite for each Extension: `RunRecords`, `RunLiveness`, `RunLister` and `RunDefinitions`. An adapter runs the ones it implements from its own tests. The suites check the rules above by their failure messages: an append is all or nothing, a position is written once, the epoch is checked before the position, a load racing appends is one read, the Header comes back as it was written, an expired row never returns, and concurrent saves of one key leave one whole document. A liveness test moves the store's clock with `WithAdvance` and never sleeps. The suite is a package of its own so that importing `testkit` does not link the `testing` package into a program.
 
 ## What this buys you
 - A SQL or document database keeps the contract with one conditional insert for Records and one renewable row for each Instance.

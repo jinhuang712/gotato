@@ -1,6 +1,6 @@
-# Extension points
+# Extensions
 
-> [Wiki](../README.md) › [Reference](../README.md#reference) › Extension points
+> [Wiki](../README.md) › [Reference](../README.md#reference) › Extensions
 
 By the end of this page you know which Extension of Gotato to reach for when the default is not what you want, and which ones you will most likely never need. Each one is a Go interface or a function type: you write a small value, and pass it in an option or a field.
 

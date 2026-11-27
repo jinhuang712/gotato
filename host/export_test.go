@@ -6,11 +6,11 @@ import (
 	"github.com/jinhuang712/gotato/host/internal/clock"
 )
 
-// SetBeforeDetach sets the seam that holds a Run after it has settled and
+// SetBeforeDetach sets the hook that holds a Run after it has settled and
 // before its live Session stops taking messages.
 func (r *Runner) SetBeforeDetach(fn func()) { r.hooks.beforeDetach = fn }
 
-// SetBeforeRelease sets the seam that holds a Run after it has stopped taking
+// SetBeforeRelease sets the hook that holds a Run after it has stopped taking
 // messages and before it releases its Session.
 func (r *Runner) SetBeforeRelease(fn func()) { r.hooks.beforeRelease = fn }
 
@@ -27,7 +27,7 @@ func WithClock(cfg Config, c Clock) Config {
 	return cfg
 }
 
-// SetOnSendRetry sets the seam that counts the rounds of Send's loop.
+// SetOnSendRetry sets the hook that counts the rounds of Send's loop.
 func (r *Runner) SetOnSendRetry(fn func()) { r.hooks.onSendRetry = fn }
 
 // SetDrainStopWait sets how long Drain waits for the Runs it stopped.

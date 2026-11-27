@@ -97,7 +97,7 @@ type ToolSource interface {
 // its qualified ID, and none is above the Effect cap, switched off or loaded
 // already), and loads the first three IDs it returns and lists the next five.
 // An ID that is not among tools is ignored.
-// [SEAM] a team plugs in its own search; the built-in BM25 is the default.
+// [EXTENSION] a team plugs in its own search; the built-in BM25 is the default.
 type ToolSearcher interface {
 	Search(ctx context.Context, query string, tools []ToolSpec) ([]string, error)
 }
@@ -107,7 +107,7 @@ type ToolSearcher interface {
 // The Session applies ContextTransformer and MessageConverter Extensions to the
 // builder's Messages afterwards, so a builder is the primary strategy and
 // Extensions remain post-processing.
-// [SEAM] a host replaces how the Model's view is built from the Transcript; the Session's own builder is the default.
+// [EXTENSION] a host replaces how the Model's view is built from the Transcript; the Session's own builder is the default.
 type ContextBuilder interface {
 	Build(context.Context, ContextSnapshot) (ModelContext, error)
 }
@@ -151,7 +151,7 @@ type Transcript interface {
 // Events and sends them in one order, so it must not call back into the
 // Session (Subscribe, Prompt, Abort or any other method). A panic in it fails
 // the Run.
-// [SEAM] a store other than record.Record plugs in here; no Gotato package implements it besides session.
+// [EXTENSION] a store other than record.Record plugs in here; no Gotato package implements it besides session.
 type Journal interface {
 	// Write keeps events as the next Entries, in order, and returns every
 	// Event it wrote with its Number: the Events it was given, and any that
@@ -169,7 +169,7 @@ type Journal interface {
 // far behind is no longer buffered in memory: it catches up from its Feed's
 // source, because the Record only grows. store.Writer is the source of a
 // Session that has a store.
-// [SEAM] a Feed catches a slow subscriber up from this source; store.Writer is the one implementation in the repository.
+// [EXTENSION] a Feed catches a slow subscriber up from this source; store.Writer is the one implementation in the repository.
 type EventSource interface {
 	// EventsAfter returns the stored Events whose Number is greater than
 	// after, in order. limit is a hint for how many the caller reads at once:
@@ -196,7 +196,7 @@ type LoadedToolSource interface {
 // preview counts its pages by, so the three cannot disagree. The Session asks
 // it once, in NewSession, and refuses a value below 1.
 // record.ReadBack is the default.
-// [SEAM] a host replaces where originals are read from, how a page is cut and how a read is worded.
+// [EXTENSION] a host replaces where originals are read from, how a page is cut and how a read is worded.
 type ReadBack interface {
 	ToolSource
 	PageBytes() int
@@ -354,7 +354,7 @@ type TurnStopper interface {
 // and the Loop builds the request again from it. An error ends the Run; one
 // that is a *RuntimeError ends it with that code, any other ends it
 // with CodeExtensionFailure.
-// [SEAM] a host rewrites the Transcript before a Turn builds its request; record.AutoCompactor is the one in the repository.
+// [EXTENSION] a host rewrites the Transcript before a Turn builds its request; record.AutoCompactor is the one in the repository.
 type TurnPreparer interface {
 	PrepareTurn(context.Context, PendingTurn) (TurnPrepared, error)
 }

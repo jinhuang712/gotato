@@ -6,7 +6,7 @@ By the end of this page your adapter passes the conformance suite: `storetest.Ru
 
 ## Run the suite
 
-There is one suite for each seam, and each runs every check as a subtest, each on a new backing store. You give it a function that creates one empty backing store and returns how to open handles on it, and how to clean it up. `RunRecords` and `RunLister` take handles of `store.Records`, and `RunLiveness` takes handles of `store.Liveness`; a Store whose two seams live in two databases has two backings. The clock that times a Liveness row is the store's, so give `RunLiveness` a way to move it, `storetest.WithAdvance`, and no check sleeps.
+There is one suite for each Extension, and each runs every check as a subtest, each on a new backing store. You give it a function that creates one empty backing store and returns how to open handles on it, and how to clean it up. `RunRecords` and `RunLister` take handles of `store.Records`, and `RunLiveness` takes handles of `store.Liveness`; a Store whose two Extensions live in two databases has two backings. The clock that times a Liveness row is the store's, so give `RunLiveness` a way to move it, `storetest.WithAdvance`, and no check sleeps.
 
 ```go
 package mystore_test

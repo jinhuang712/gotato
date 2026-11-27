@@ -27,7 +27,7 @@ import (
 // Reads return what the Context holds now. A write is one batch: it closes or
 // merges and writes the Checkpoint that lists the result together, and when it
 // fails, nothing changed.
-// [SEAM] a Transcript that is not a record.Record compacts through its own store.
+// [EXTENSION] a Transcript that is not a record.Record compacts through its own store.
 type SegmentStore interface {
 	// ID is the Session's ID, which the Events of a compaction carry.
 	ID() string
@@ -84,7 +84,7 @@ type TurnState struct {
 // Segments merge after it, if they pass their budget). The frame compacts at
 // most once per Turn, whatever the answer, and ends a Run that is still past
 // the ceiling after its compaction. CeilingTrigger is the default.
-// [SEAM] a host decides when a Session compacts.
+// [EXTENSION] a host decides when a Session compacts.
 type Trigger interface {
 	Due(ctx context.Context, state TurnState) (why gotato.CompactionWhy, due bool)
 }
@@ -106,7 +106,7 @@ type CutInfo struct {
 // The frame moves the index forward to a Turn boundary, so a tool call keeps
 // its result, and back to keep a Run's last Turn; an index outside the stretch
 // fails the compaction. TailBudget is the default.
-// [SEAM] a host decides how much of the recent conversation stays word for word.
+// [EXTENSION] a host decides how much of the recent conversation stays word for word.
 type Cutter interface {
 	Cut(stretch []gotato.Message, info CutInfo) int
 }
@@ -139,7 +139,7 @@ type SegmentInfo struct {
 // A ref the frame checks is one in the two shapes CodeSegments writes: the
 // `[result:<call_id> ...]` that ends a tool call line inside <tool_calls>, and
 // a line `ref msg:<message_id>` inside <segment>.
-// [SEAM] a host decides what a closed stretch keeps.
+// [EXTENSION] a host decides what a closed stretch keeps.
 type Builder interface {
 	Build(closed []gotato.Message, info SegmentInfo) (gotato.Segment, error)
 }
@@ -150,7 +150,7 @@ type Builder interface {
 // of them. 0 merges nothing; anything else fails the merge. The merged
 // Segment's Recap is a MergeRecapWriter's, or the digest built by code.
 // OldestToHalf is the default.
-// [SEAM] a host decides how much of the far past is folded at once.
+// [EXTENSION] a host decides how much of the far past is folded at once.
 type Picker interface {
 	Pick(segments []gotato.Segment, budgetTokens int) int
 }
@@ -165,7 +165,7 @@ type Picker interface {
 // nil. They are methods and not a match on ModelRecap's type, so a user's
 // writer that wraps a ModelRecap passes the Agent's model on, and a
 // *ModelRecap is treated like a ModelRecap.
-// [SEAM] a host writes the Recap its own way: another model, a template, a hand-written note.
+// [EXTENSION] a host writes the Recap its own way: another model, a template, a hand-written note.
 type RecapWriter interface {
 	Name() string
 	WriteRecap(context.Context, RecapRequest) (gotato.Message, error)
@@ -183,7 +183,7 @@ type RecapWriter interface {
 // the oldest Segments, from their Recaps alone. A writer that is not one, such
 // as TruncateRecap, leaves the merged Segment with a digest built
 // by code (mergeDigest). ModelRecap is one.
-// [SEAM] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
+// [EXTENSION] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
 type MergeRecapWriter interface {
 	RecapWriter
 	WriteMergeRecap(context.Context, MergeRequest) (gotato.Message, error)
@@ -196,7 +196,7 @@ type MergeRecapWriter interface {
 //
 // OriginalsOf reads a record.Record and its log. Any Transcript that
 // keeps the originals can supply its own.
-// [SEAM] a Transcript that is not a record.Record says where its originals are.
+// [EXTENSION] a Transcript that is not a record.Record says where its originals are.
 type Originals interface {
 	// Ref returns the original a ref names, whole: a Tool Result Message with
 	// the full text of its body, even a spilled one, or a user or assistant

@@ -8,7 +8,7 @@ By the end of this page you have a `store.Store` of your own, written against th
 
 ### What a Store is
 
-A `store.Store` is a struct of two seams, `Store{Records: …, Liveness: …}`, so the two may live in different databases. Each is an interface, and a caller finds anything optional by type assertion on the field.
+A `store.Store` is a struct of two Extensions, `Store{Records: …, Liveness: …}`, so the two may live in different databases. Each is an interface, and a caller finds anything optional by type assertion on the field.
 
 The contract is in two packages, and the line between them is "does it exist without being saved?". Package `store` holds the contract (`Store`, `Records`, `Liveness`, `Lister`, `Definitions`), the checks every store makes (`CheckID`, `CheckBatch`), the errors `ErrExists`, `ErrConflict`, `ErrExpired` and `ErrInvalidID`, `InstanceRow` and `InstanceState`, and the suite, `store/storetest`. Package `record` holds what an adapter keeps and returns: `Entry`, `Header`, `Info`, `Loaded`, and `ErrNotFound`, which a store returns for a Record that is not there. An adapter imports both; `store` imports `record`, never the reverse.
 
@@ -40,7 +40,7 @@ For `Lister`:
 
 - **It reads an Entry's `Seq`, `Kind` and `Layer`, and `IsCheckpoint` to find where a load starts, and the Header's `Epoch`.** The rest of an Entry, its `Data`, and the Header's `Info` are kept as they are.
 - **It keeps every field.** `Header`, `Info`, `Entry` and `InstanceRow` gain fields over time. An adapter that maps them to columns must round-trip every field, also those it was written before; the suite fills each field by reflection and fails an adapter that drops one. Storing the whole value as JSON next to the columns you index keeps a later field for free.
-- **`Records` gains no methods after 0.3.0.** A later capability is an optional interface that a caller finds by type assertion, as `Lister` is, so an adapter written today keeps compiling. Wrap neither seam in a type that hides what it wraps: a wrapper around a `Records` must pass on `List` if the caller is to find it.
+- **`Records` gains no methods after 0.3.0.** A later capability is an optional interface that a caller finds by type assertion, as `Lister` is, so an adapter written today keeps compiling. Wrap neither Extension in a type that hides what it wraps: a wrapper around a `Records` must pass on `List` if the caller is to find it.
 - **What `Load`, `Log` and `List` return is the caller's to read and the store's to keep.** A caller must not modify it, and an adapter with a cache may return it without a copy. `MemoryStore` returns copies.
 
 ## The adapter

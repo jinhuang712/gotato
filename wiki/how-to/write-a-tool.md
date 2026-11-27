@@ -52,7 +52,7 @@ s, err := gotato.NewSession(ctx,
 // s.Tools() is empty: the model is never offered close_ticket.
 ```
 
-On the service side, `profile.AgentProfile` has a `MaxEffect` field with the same cap, so one Agent can be read-only and another not. A `PreToolUse` Extension can gate a single call by its Effect; see [the extension points](../reference/extension-points.md).
+On the service side, `profile.AgentProfile` has a `MaxEffect` field with the same cap, so one Agent can be read-only and another not. A `PreToolUse` Extension can gate a single call by its Effect; see [the Extensions](../reference/extension-points.md).
 
 ## Write a tool as a type
 

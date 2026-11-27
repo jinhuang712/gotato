@@ -44,10 +44,10 @@ type FileStore struct {
 	beatMu sync.Mutex // orders the heartbeats of this handle; never held with mu
 
 	// beforeWrite, when set, runs at the start of writeBatch, after Append has
-	// checked the writer: a test seam that holds a write in that window.
+	// checked the writer: a test hook that holds a write in that window.
 	beforeWrite func()
 	// duringBeat, when set, runs in Beat where it starts its file work: a test
-	// seam that holds a heartbeat there, as a slow disk would.
+	// hook that holds a heartbeat there, as a slow disk would.
 	duringBeat func()
 }
 

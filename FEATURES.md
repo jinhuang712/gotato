@@ -99,7 +99,7 @@ Features
 ├── ✅ F8: Store — each Session saved as a Record, and the store is the truth
 │   ├── ✅ F8.1: Memory store
 │   ├── ✅ F8.2: File store — a crash never tears a write
-│   ├── ✅ F8.3: Your own store — two small seams over your database
+│   ├── ✅ F8.3: Your own store — two small Extensions over your database
 │   ├── ✅ F8.4: Conformance suite — prove an adapter keeps the rules
 │   ├── ✅ F8.5: An append-only Record — a load reads from the last Checkpoint
 │   ├── ✅ F8.6: Session IDs — which IDs are refused
@@ -1274,7 +1274,7 @@ The file store keeps Records on local disk for one process, and a crash never te
 
 **Status:** ✅
 
-A team backs the store with the database it already runs. The contract is two seams, Records and Liveness, and each call is one ordinary conditional write or read.
+A team backs the store with the database it already runs. The contract is two Extensions, Records and Liveness, and each call is one ordinary conditional write or read.
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary), [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
 - **How it works:** [specs/store.md](specs/store.md)
@@ -1285,8 +1285,8 @@ A team backs the store with the database it already runs. The contract is two se
 - A team stores Sessions in the database it already runs, through an adapter of its own.
 
 - The adapter owns the schema and the migrations.
-- Listing and definitions are optional seams of their own.
-- The Records seam gains no methods after 0.3.0.
+- Listing and definitions are optional Extensions of their own.
+- The Records Extension gains no methods after 0.3.0.
 
 ### F8.4: Conformance suite
 
