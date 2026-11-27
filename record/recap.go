@@ -19,48 +19,6 @@ import (
 // costs nothing.
 const DefaultRecapMaxTokens = 8192
 
-// RecapRequest is what a RecapWriter is asked to summarize.
-type RecapRequest struct {
-	// Segment is the number of the Segment the Recap ends.
-	Segment int
-	// Closed are the Messages the Segment closes.
-	Closed []gotato.Message
-	// From is when the closed stretch began, zero when unknown, shown in
-	// Location (UTC when nil).
-	From     time.Time
-	Location *time.Location
-	// Context is the request the next model call would send for the Session
-	// as it is now: the same instruction, tools, Messages and cache hints. A
-	// writer that asks a model builds its request from it, so the provider
-	// reads the prefix from its cache. Nil when the caller supplied none
-	// (record.WithRecapContext).
-	Context *gotato.ModelRequest
-}
-
-// RecapWriter writes the Recap that ends a Segment. A writer that fails, or
-// returns no text, leaves the Segment without a Recap. The Message it returns
-// carries the Recap as its text and, for a model call, the call's Usage.
-//
-// A writer that asks a model has no model of its own to start with when an
-// Agent turns it on: WithAgentModel gives it the Agent's, and Validate says
-// whether it can work as set. A writer that needs neither returns itself and
-// nil. They are methods and not a match on ModelRecap's type, so a user's
-// writer that wraps a ModelRecap passes the Agent's model on, and a
-// *ModelRecap is treated like a ModelRecap.
-// [SEAM] a host writes the Recap its own way: another model, a template, a hand-written note.
-type RecapWriter interface {
-	Name() string
-	WriteRecap(context.Context, RecapRequest) (gotato.Message, error)
-	// WithAgentModel returns the writer set to use model, the Agent's Model, when
-	// it asks a model and names none; any other writer returns itself. It must
-	// not change the writer it is called on, which a Compactor shares.
-	WithAgentModel(model gotato.Model) RecapWriter
-	// Validate checks a writer that cannot work as set, such as a model Recap
-	// with no Model, so a misconfiguration is an error at first use, not a
-	// Segment that quietly has no Recap. nil means it can.
-	Validate() error
-}
-
 // TruncateRecap is the deterministic writer for tests and for use without a
 // Model: it lists the text of the closed Messages by role and truncates to
 // MaxChars (default 2000).
@@ -484,16 +442,6 @@ func recoverPanic(err *error) {
 	if recovered := recover(); recovered != nil {
 		*err = fmt.Errorf("record: Recap panic: %v\n%s", recovered, debug.Stack())
 	}
-}
-
-// MergeRequest is what a MergeRecapWriter is asked to write a Recap of.
-type MergeRequest struct {
-	// Segments are the Segments the merge replaces, oldest first. The first
-	// may itself be a merged Segment, and then its Recap comes before the
-	// others.
-	Segments []gotato.Segment
-	// Location is the time zone of the times the ask shows; nil means UTC.
-	Location *time.Location
 }
 
 // numbers returns the numbers of the Segments the merge stands for, oldest

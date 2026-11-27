@@ -30,26 +30,36 @@
 //
 // # Where things are
 //
-// The files stand in three layers, from the bottom up. A file may use what
+// The files stand in four layers, from the bottom up. A file may use what
 // its own layer or a lower one declares, never a higher one; TestFileLayers
 // (layers_test.go) holds every file to its layer.
 //
-//  1. Values and contracts: what a Session, its Events and its Tools are
-//     made of. types.go (Message, RunID, NoticeInfo, SpilledResult),
-//     model.go (Model), tool.go (Tool, ToolSpec, ToolResult), toolschema.go
-//     (a Tool's JSON schema), events.go and eventkinds.go (every Event type
-//     and its kind), eventheader.go and eventcodec.go (the Header and the
-//     JSON form), errors.go (RuntimeError and its codes), limits.go, retry.go,
-//     segment.go (Segment and compaction values), tags.go, clone.go and
-//     validate.go.
-//  2. Mechanism that needs no Session: parts a caller can read without it.
-//     transcript.go (Transcript), journal.go (storing Events before they are
-//     sent), feed.go, subscription.go and forwarder.go (Feed, EventSource, Subscription),
-//     context.go (ContextBuilder, ModelContext), extensions.go (the stages of
-//     a Turn that an Extension hooks), turnprep.go (TurnPreparer), toolset.go
-//     (ToolSet), toolfunc.go (a Tool from a Go function), bm25.go (ranking for
-//     Tool search), coalesce.go and cutoff.go (shaping a reply).
-//  3. The Session and its Loop, and everything that runs on them. session.go
+//  1. Values: what a Session, its Events and its Tools are made of. types.go
+//     (Message, RunID, NoticeInfo, SpilledResult), model.go (ModelRequest,
+//     ModelEvent, ModelConfig), tool.go (ToolSpec, ToolEffect, PublicError),
+//     toolschema.go (a Tool's JSON schema), events.go and eventkinds.go
+//     (every Event type and its kind), eventheader.go and eventcodec.go (the
+//     Header and the JSON form), errors.go (RuntimeError and its codes),
+//     limits.go, retry.go, segment.go (Segment and compaction values),
+//     tags.go, clone.go and validate.go.
+//  2. The extension points: what a team plugs its own code into, and the
+//     values those are given. extensions.go holds them all: the Seams, which
+//     replace a default (Model, Tool, ToolSet, ToolSource, ToolSearcher,
+//     ContextBuilder, Transcript, Journal, EventSource, LoadedToolSource,
+//     ReadBack), and the six stages of an Extension, which wrap the Loop
+//     (TurnPreparer, ContextTransformer, MessageConverter, PreToolUse,
+//     PostToolUse, TurnStopper). TestExtensionPointsAreDeclaredInOneFile
+//     (extensionpoints_test.go) fails when an exported interface is declared
+//     elsewhere.
+//  3. Mechanism that needs no Session: parts a caller can read without it.
+//     transcript.go (the Transcript a Session keeps in memory), journal.go
+//     (storing Events before they are sent), feed.go, subscription.go and
+//     forwarder.go (Feed, Subscription), context.go (the default
+//     ContextBuilder), extensionset.go (running the stages of an Extension),
+//     toolset.go (holding ToolSets), toolintake.go (taking Tools in),
+//     toolfunc.go (a Tool from a Go function), bm25.go (ranking for Tool
+//     search), coalesce.go and cutoff.go (shaping a reply).
+//  4. The Session and its Loop, and everything that runs on them. session.go
 //     (Session, NewSession, Prompt), sessionoptions.go (every SessionOption,
 //     with sessionConfig), sessionlifecycle.go (Abort, Close, the command
 //     loop), loop.go and turn.go (the Turn loop), reply.go (reading the Model's reply),
@@ -62,8 +72,8 @@
 //     Tools on demand) and toolbatch.go and toolworker.go (parallel calls).
 //
 // A SessionOption is declared in sessionoptions.go even when it configures a
-// part of layer 2, because it names sessionConfig, which belongs to layer 3.
-// A file of layer 3 may use any file below it, and the files inside one layer
+// part of layer 3, because it names sessionConfig, which belongs to layer 4.
+// A file of layer 4 may use any file below it, and the files inside one layer
 // may use each other. knownBackEdges in layers_test.go lists the uses that
 // point up; it is empty, and it may only shrink.
 //

@@ -5,7 +5,14 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/ref"
 )
+
+// This file holds the package's extension points: its Seams, the interfaces and
+// function types a team implements to replace a default, with the values they
+// are given (decision 058). gotato/extensionpoints_test.go fails when an
+// exported interface or function type is declared in another file and is not
+// listed there with a reason.
 
 // The parts of a compaction. A Compactor is a frame that runs them in order
 // and alone holds the guarantees; a part returns a value, and only the frame
@@ -147,4 +154,97 @@ type Builder interface {
 // [SEAM] a host decides how much of the far past is folded at once.
 type Picker interface {
 	Pick(segments []gotato.Segment, budgetTokens int) int
+}
+
+// RecapWriter writes the Recap that ends a Segment. A writer that fails, or
+// returns no text, leaves the Segment without a Recap. The Message it returns
+// carries the Recap as its text and, for a model call, the call's Usage.
+//
+// A writer that asks a model has no model of its own to start with when an
+// Agent turns it on: WithAgentModel gives it the Agent's, and Validate says
+// whether it can work as set. A writer that needs neither returns itself and
+// nil. They are methods and not a match on ModelRecap's type, so a user's
+// writer that wraps a ModelRecap passes the Agent's model on, and a
+// *ModelRecap is treated like a ModelRecap.
+// [SEAM] a host writes the Recap its own way: another model, a template, a hand-written note.
+type RecapWriter interface {
+	Name() string
+	WriteRecap(context.Context, RecapRequest) (gotato.Message, error)
+	// WithAgentModel returns the writer set to use model, the Agent's Model, when
+	// it asks a model and names none; any other writer returns itself. It must
+	// not change the writer it is called on, which a Compactor shares.
+	WithAgentModel(model gotato.Model) RecapWriter
+	// Validate checks a writer that cannot work as set, such as a model Recap
+	// with no Model, so a misconfiguration is an error at first use, not a
+	// Segment that quietly has no Recap. nil means it can.
+	Validate() error
+}
+
+// MergeRecapWriter is a RecapWriter that also writes the Recap of a merge of
+// the oldest Segments, from their Recaps alone. A writer that is not one, such
+// as TruncateRecap, leaves the merged Segment with a digest built
+// by code (mergeDigest). ModelRecap is one.
+// [SEAM] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
+type MergeRecapWriter interface {
+	RecapWriter
+	WriteMergeRecap(context.Context, MergeRequest) (gotato.Message, error)
+}
+
+// Originals is where the originals of what compaction and the spill moved out
+// of the Context are read from: the part of ReadBack that knows the store.
+// ReadBack owns the IDs of the tools, the paging, the escaping, the read
+// Effect and the wording; an Originals only finds Messages.
+//
+// OriginalsOf reads a record.Record and its log. Any Transcript that
+// keeps the originals can supply its own.
+// [SEAM] a Transcript that is not a record.Record says where its originals are.
+type Originals interface {
+	// Ref returns the original a ref names, whole: a Tool Result Message with
+	// the full text of its body, even a spilled one, or a user or assistant
+	// Message. It fails with ErrNoOriginal when nothing in the conversation
+	// has the ref, and ErrRemoved when it had one that was pruned. Any other
+	// error is a store failure: its text is never shown to the model. The zero
+	// Ref asks what there is to read: it fails with ErrNoOriginal, and the
+	// error's Hint() string, if it has one, is shown to the model after the
+	// words of a ref that names nothing.
+	Ref(ctx context.Context, r ref.Ref) (gotato.Message, error)
+	// Segment returns the Messages the Segment n closed, in order, and
+	// whether it returned them all: false when the store pruned the first
+	// ones. It returns no Messages, with a nil error or ErrRemoved, when it
+	// pruned them all, and ErrNoOriginal for a number no Segment has.
+	Segment(ctx context.Context, n int) (messages []gotato.Message, complete bool, err error)
+}
+
+// EntryLog is the part of Records that reads a Record's log. Every Records is
+// one.
+type EntryLog interface {
+	Log(ctx context.Context, id string, after uint64, limit int) ([]Entry, error)
+}
+
+// RecapRequest is what a RecapWriter is asked to summarize.
+type RecapRequest struct {
+	// Segment is the number of the Segment the Recap ends.
+	Segment int
+	// Closed are the Messages the Segment closes.
+	Closed []gotato.Message
+	// From is when the closed stretch began, zero when unknown, shown in
+	// Location (UTC when nil).
+	From     time.Time
+	Location *time.Location
+	// Context is the request the next model call would send for the Session
+	// as it is now: the same instruction, tools, Messages and cache hints. A
+	// writer that asks a model builds its request from it, so the provider
+	// reads the prefix from its cache. Nil when the caller supplied none
+	// (record.WithRecapContext).
+	Context *gotato.ModelRequest
+}
+
+// MergeRequest is what a MergeRecapWriter is asked to write a Recap of.
+type MergeRequest struct {
+	// Segments are the Segments the merge replaces, oldest first. The first
+	// may itself be a merged Segment, and then its Recap comes before the
+	// others.
+	Segments []gotato.Segment
+	// Location is the time zone of the times the ask shows; nil means UTC.
+	Location *time.Location
 }

@@ -17,9 +17,10 @@ import (
 // own layer or of a lower one, never of a higher one, so a reader can follow
 // the package from the bottom up. See "Where things are" in doc.go.
 const (
-	layerValues    = 1 // values and contracts: what a Session, its Events and its Tools are made of
-	layerMechanism = 2 // mechanism that needs no Session: Transcript, Tool sets, the Feed, Context, Extensions
-	layerSession   = 3 // the Session, its Loop, and everything that runs on it
+	layerValues     = 1 // values: what a Session, its Events and its Tools are made of
+	layerExtensions = 2 // the extension points: the Seams and the stages of an Extension, and the values they are given
+	layerMechanism  = 3 // mechanism that needs no Session: Transcript, Tool sets, the Feed, Context, Extensions
+	layerSession    = 4 // the Session, its Loop, and everything that runs on it
 )
 
 // fileLayer gives the layer of every non-test file. A new file fails
@@ -43,21 +44,23 @@ var fileLayer = map[string]int{
 	"toolschema.go":  layerValues,
 	"types.go":       layerValues,
 	"validate.go":    layerValues,
+	// the extension points
+	"extensions.go": layerExtensions,
 	// mechanism
 	"bm25.go":         layerMechanism,
 	"coalesce.go":     layerMechanism,
 	"controlqueue.go": layerMechanism,
 	"context.go":      layerMechanism,
 	"cutoff.go":       layerMechanism,
-	"extensions.go":   layerMechanism,
+	"extensionset.go": layerMechanism,
 	"feed.go":         layerMechanism,
 	"forwarder.go":    layerMechanism,
 	"journal.go":      layerMechanism,
 	"subscription.go": layerMechanism,
+	"toolintake.go":   layerMechanism,
 	"toolfunc.go":     layerMechanism,
 	"toolset.go":      layerMechanism,
 	"transcript.go":   layerMechanism,
-	"turnprep.go":     layerMechanism,
 	// Session and Loop
 	"eventwrite.go":       layerSession,
 	"hostlink.go":         layerSession,

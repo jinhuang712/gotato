@@ -129,6 +129,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 | An Event type is a past participle; a stream piece is a `…Delta`, and `ToolProgress` is the one other noun | `RunStarted`, `TextDelta` |
 | A package's main type is built by a bare `New` | `host.New`, `model.New` |
 | A package's sentinel errors live in its `errors.go`, in one `var` block; the codes live in `gotato/errors.go` | `host.ErrBusy` in `host/errors.go`, `gotato.CodeBusy` in `gotato/errors.go` |
+| A package's extension points, its Seams and in the core the six stages of an Extension, are declared in its `extensions.go`; `gotato/extensionpoints_test.go` lists the exported interfaces and function types that are not one, each with a reason | `store.Records` in `store/extensions.go`, `gotato.TurnStopper` in `gotato/extensions.go` |
 | Every exported name has a doc comment that starts with its name, which the linter checks | `// RunStarted is published when a Run starts.` |
 | A field that holds a count names its unit: `Tokens`, `Messages` or `Bytes` | `TailTokens`, `KeepMessages`, `TokensBefore` |
 | The reason an Event happened is a `…Why` type and the JSON field `why`; the reason a thing stopped or was asked for is a `…Reason` | `ClaimWhy`, `CompactionWhy`; `StopReason`, `CompactReason` |

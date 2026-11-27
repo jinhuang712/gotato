@@ -54,19 +54,6 @@ type Verdict struct {
 	Limit               int
 }
 
-// Classifier says what a Failure means. DefaultClassifier is the one a Client
-// uses unless WithClassifier gives another. A team that only adds to it
-// wraps it:
-//
-//	func(f model.Failure) model.Verdict {
-//		v := model.DefaultClassifier(f)
-//		if strings.Contains(f.Message, "request_too_big") {
-//			v.Overflow, v.Retryable = true, false
-//		}
-//		return v
-//	}
-type Classifier func(Failure) Verdict
-
 // DefaultClassifier is the Classifier a Client uses unless WithClassifier says
 // otherwise. It holds this package's own tables, and nothing in it names a
 // provider's address or model:

@@ -12,16 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/internal/text"
 )
 
-// MergeRecapWriter is a RecapWriter that also writes the Recap of a merge of
-// the oldest Segments, from their Recaps alone. A writer that is not one, such
-// as TruncateRecap, leaves the merged Segment with a digest built
-// by code (mergeDigest). ModelRecap is one.
-// [SEAM] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
-type MergeRecapWriter interface {
-	RecapWriter
-	WriteMergeRecap(context.Context, MergeRequest) (gotato.Message, error)
-}
-
 // MergeReason says why a merge did nothing, or failed, in MergeResult.Reason.
 type MergeReason string
 

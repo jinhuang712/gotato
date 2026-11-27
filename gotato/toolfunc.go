@@ -343,3 +343,20 @@ func mapSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any
 	}
 	return map[string]any{"type": "object", "additionalProperties": values}, nil
 }
+
+// ToolWithEffect returns tool with its spec's Effect set to effect. It suits
+// tools built by NewFuncTool and tools from sources that leave Effect unset.
+func ToolWithEffect(tool Tool, effect ToolEffect) Tool {
+	return effectTool{Tool: tool, effect: effect}
+}
+
+type effectTool struct {
+	Tool
+	effect ToolEffect
+}
+
+func (t effectTool) Spec() ToolSpec {
+	spec := t.Tool.Spec()
+	spec.Effect = t.effect
+	return spec
+}

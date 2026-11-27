@@ -1,27 +1,8 @@
 package gotato
 
 import (
-	"context"
 	"time"
 )
-
-// Model is the interface Gotato calls for a reply, as a stream of events.
-// Stream starts a call and returns its ModelStream, or an error when the call
-// could not start. The ctx ends the call. Config says what the model is: its
-// name, the facts the runtime reads (the context window, the prompt cache
-// retention) and its default sampling. A wrapper that embeds a Model
-// forwards Config with it, so a fact is never hidden by a wrapper that forgot
-// to pass it on.
-//
-// A Model written by hand, a fake in a test for instance, returns the zero
-// ModelConfig when it has nothing to state. That is a valid answer: no
-// window, which reads as unknown, so compaction has no ceiling trigger and
-// runs only when the provider refuses a request as too long; no retention;
-// no default sampling.
-type Model interface {
-	Stream(context.Context, ModelRequest) (ModelStream, error)
-	Config() ModelConfig
-}
 
 // ModelRequest is what the Model receives for one call: the Context a
 // ContextBuilder built, with the Tools to offer.
@@ -138,14 +119,6 @@ func (s Sampling) over(defaults Sampling) Sampling {
 		s.ReasoningSummary = defaults.ReasoningSummary
 	}
 	return s
-}
-
-// ModelStream is the events of one model call. One goroutine reads it: Recv
-// returns the next event, and io.EOF after the last. The caller always calls
-// Close, which releases the call.
-type ModelStream interface {
-	Recv(context.Context) (ModelEvent, error)
-	Close() error
 }
 
 // ModelEventKind says what a ModelEvent carries.

@@ -7,19 +7,6 @@ import (
 	"strings"
 )
 
-// ContextBlock is one tagged piece of prompt content. It renders as
-//
-//	<tag attr="value">text</tag>
-//
-// or as bare text when Tag is empty. XML tags mark boundaries and provenance;
-// the text inside is whatever the content is: markdown for prose, JSON for
-// structured data.
-type ContextBlock struct {
-	Tag   string            `json:"tag,omitempty"`
-	Attrs map[string]string `json:"attrs,omitempty"`
-	Text  string            `json:"text"`
-}
-
 // renderBlocks renders Blocks one per line, attributes in sorted order so
 // the output is byte-stable for identical input.
 func renderBlocks(blocks []ContextBlock) string {
@@ -67,25 +54,6 @@ func writeTaggedBlock(b *strings.Builder, block ContextBlock) {
 	b.WriteByte('>')
 }
 
-// ModelContext is what the Model sees for one Turn, laid out for prompt
-// caching: the most static content first, the history last.
-//
-//	SystemInstructions + System  →  system prompt      (stable across Runs)
-//	tools                        →  tool definitions   (stable across Turns)
-//	Messages                     →  history            (append-only prefix)
-//
-// It is a projection built from the Transcript by a ContextBuilder; nothing
-// in it is committed back.
-type ModelContext struct {
-	SystemInstructions string         `json:"system_instructions,omitempty"`
-	System             []ContextBlock `json:"system,omitempty"`
-	Messages           []Message      `json:"messages"`
-	// Metadata describes how the Context was built so the decision can be
-	// inspected. Builders set at least "strategy", "source_messages",
-	// "selected_messages", and "dropped_messages".
-	Metadata map[string]string `json:"metadata,omitempty"`
-}
-
 // renderSystem returns the system prompt: the instructions followed by the
 // static Blocks.
 func (c ModelContext) renderSystem() string {
@@ -97,16 +65,6 @@ func (c ModelContext) renderSystem() string {
 		return rendered
 	}
 	return c.SystemInstructions + "\n\n" + rendered
-}
-
-// ContextBuilder decides what the Model sees now. It receives a read-only
-// snapshot of the committed Transcript and returns the layout for this Turn.
-// The Session applies ContextTransformer and MessageConverter Extensions to the
-// builder's Messages afterwards, so a builder is the primary strategy and
-// Extensions remain post-processing.
-// [SEAM] a host replaces how the Model's view is built from the Transcript; the Session's own builder is the default.
-type ContextBuilder interface {
-	Build(context.Context, ContextSnapshot) (ModelContext, error)
 }
 
 // ContextBuilderFunc adapts a function to ContextBuilder.

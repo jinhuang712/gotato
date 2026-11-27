@@ -81,3 +81,4 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [055](055-a-delete-keeps-nothing-and-the-record-epoch-tells-lives-apart.md) | 2026-11-04 | A delete keeps nothing, and the Record epoch tells two lives of an ID apart |
 | [056](056-a-stored-event-is-sent-by-the-writer-that-wrote-it.md) | 2026-11-04 | A stored Event is sent by the Writer that wrote it |
 | [057](057-a-name-only-another-layer-calls-is-reached-through-an-internal-link.md) | 2026-11-27 | A name only another layer of Gotato calls is reached through an internal link, and a name nothing calls is gone before 0.3.0 |
+| [058](058-the-extension-points-of-a-package-are-one-file-in-a-layer-of-its-own.md) | 2026-11-27 | The extension points of a package are one file, in a file layer of its own |

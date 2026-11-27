@@ -10,10 +10,6 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Transport makes a fresh SDK transport each time the ToolSet connects, since
-// a transport (a subprocess, say) cannot be used twice.
-type Transport func() sdk.Transport
-
 // HTTPOption configures StreamableHTTP.
 type HTTPOption func(*httpConfig)
 

@@ -27,7 +27,7 @@ var hostFuncFields = []string{"filter", "labeled", "until", "verify", "toolFilte
 // "file.go:function" with the reason. The list may only shrink: an entry that
 // no longer matches a call fails the test.
 var hostCallAllowed = map[string]string{
-	"tool.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
+	"toolfunc.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
 }
 
 // TestEveryHostCallIsGuarded holds each call into host code to the panic

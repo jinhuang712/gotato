@@ -8,12 +8,6 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 )
 
-// EntryLog is the part of Records that reads a Record's log. Every Records is
-// one.
-type EntryLog interface {
-	Log(ctx context.Context, id string, after uint64, limit int) ([]Entry, error)
-}
-
 // committedMessages reads back the Messages that Entries from to to (both
 // included) of Record id committed, in order, as they were: this is how a
 // Segment's originals are read once the Context holds only its rendering. A

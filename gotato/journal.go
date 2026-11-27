@@ -7,35 +7,6 @@ import (
 	"time"
 )
 
-// Journal is what a Transcript declares in Capabilities when it keeps the
-// Session's stored Events, numbered, as the Entries of its Record. The Session calls
-// Write under its write lock, which numbers the Events in order, so Writes do
-// not overlap, but from any goroutine: the Session's own at the end of each
-// step, after the step's Messages are committed through Append, and the
-// goroutine of a Steer, a Notice or an Abort for an Event of its own. When a
-// step's write fails, the Run fails
-// with its error, and the Events of the step are not sent. record.Record and
-// store.Writer implement it; a Session whose Transcript declares no Journal
-// numbers its Events in memory.
-//
-// Write is called under the Session's write-ordering lock, which numbers the
-// Events and sends them in one order, so it must not call back into the
-// Session (Subscribe, Prompt, Abort or any other method). A panic in it fails
-// the Run.
-// [SEAM] a store other than record.Record plugs in here; no Gotato package implements it besides session.
-type Journal interface {
-	// Write keeps events as the next Entries, in order, and returns every
-	// Event it wrote with its Number: the Events it was given, and any that
-	// the Record had queued before them, such as a metadata change. An
-	// Event that was not written is not returned.
-	//
-	// Write may be called with a context that is already done: the Run's
-	// last writes (run_ended, the closing results, abort_requested) are
-	// made under a context detached from the caller's cancellation and
-	// bounded by a timeout, so a Journal must still write then.
-	Write(ctx context.Context, events []Event) ([]Event, error)
-}
-
 // finalWriteTimeout bounds the Run's last writes, which are made under a
 // context detached from the caller's cancellation.
 const finalWriteTimeout = 10 * time.Second

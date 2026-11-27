@@ -10,31 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/ref"
 )
 
-// Originals is where the originals of what compaction and the spill moved out
-// of the Context are read from: the part of ReadBack that knows the store.
-// ReadBack owns the IDs of the tools, the paging, the escaping, the read
-// Effect and the wording; an Originals only finds Messages.
-//
-// OriginalsOf reads a record.Record and its log. Any Transcript that
-// keeps the originals can supply its own.
-// [SEAM] a Transcript that is not a record.Record says where its originals are.
-type Originals interface {
-	// Ref returns the original a ref names, whole: a Tool Result Message with
-	// the full text of its body, even a spilled one, or a user or assistant
-	// Message. It fails with ErrNoOriginal when nothing in the conversation
-	// has the ref, and ErrRemoved when it had one that was pruned. Any other
-	// error is a store failure: its text is never shown to the model. The zero
-	// Ref asks what there is to read: it fails with ErrNoOriginal, and the
-	// error's Hint() string, if it has one, is shown to the model after the
-	// words of a ref that names nothing.
-	Ref(ctx context.Context, r ref.Ref) (gotato.Message, error)
-	// Segment returns the Messages the Segment n closed, in order, and
-	// whether it returned them all: false when the store pruned the first
-	// ones. It returns no Messages, with a nil error or ErrRemoved, when it
-	// pruned them all, and ErrNoOriginal for a number no Segment has.
-	Segment(ctx context.Context, n int) (messages []gotato.Message, complete bool, err error)
-}
-
 var (
 	// ErrNoOriginal is what Originals returns for a ref or a Segment number
 	// that nothing in the conversation has.

@@ -16,28 +16,34 @@ import (
 // own layer or of a lower one, never of a higher one. The rules that matter:
 // the Record knows nothing of the Context built from it, and rendering and
 // inspection know nothing about compaction.
+// The extension points are a layer of their own right above the values
+// (decision 058): any file above may name one, and the rules keep apart the
+// code behind them.
 const (
-	layerValues     = 1 // what a Record is made of and reads through: Entry, Header, the errors, and the seams that read a log
-	layerRecord     = 2 // the Record: its state, its log, its Claim, its Segments, and how it is rebuilt and handed to a writer
-	layerFoundation = 3 // the Context: capabilities, tokens, inspection, the part interfaces, and how a Segment's text is written
-	layerSegments   = 4 // what builds or reads back one Segment or Recap
-	layerDecisions  = 5 // what compaction decides: the policy, the Compactor and its default parts, the merge
-	layerCompact    = 6 // Compact, which runs the decisions
-	layerAuto       = 7 // AutoCompact, the TurnPreparer on top of Compact
+	layerValues     = 1 // what a Record is made of: Entry, Header and the errors
+	layerExtensions = 2 // the extension points: the Seams a team implements, and the values they are given
+	layerRecord     = 3 // the Record: its state, its log, its Claim, its Segments, and how it is rebuilt and handed to a writer
+	layerFoundation = 4 // the Context: capabilities, tokens, inspection, and how a Segment's text is written
+	layerSegments   = 5 // what builds or reads back one Segment or Recap
+	layerDecisions  = 6 // what compaction decides: the policy, the Compactor and its default parts, the merge
+	layerCompact    = 7 // Compact, which runs the decisions
+	layerAuto       = 8 // AutoCompact, the TurnPreparer on top of Compact
 )
 
 // fileLayer gives the layer of every non-test file. A new file fails
 // TestFileLayers until it is listed here.
 var fileLayer = map[string]int{
-	// values and seams
-	"committed.go":   layerValues,
-	"doc.go":         layerValues,
-	"entry.go":       layerValues,
-	"errors.go":      layerValues,
-	"header.go":      layerValues,
-	"hostlink.go":    layerValues,
-	"recordepoch.go": layerValues,
+	// values
+	"doc.go":      layerValues,
+	"entry.go":    layerValues,
+	"errors.go":   layerValues,
+	"header.go":   layerValues,
+	"hostlink.go": layerValues,
+	// the extension points
+	"extensions.go": layerExtensions,
 	// the Record
+	"committed.go":   layerRecord,
+	"recordepoch.go": layerRecord,
 	"document.go":    layerRecord,
 	"events.go":      layerRecord,
 	"holder.go":      layerRecord,
@@ -52,7 +58,6 @@ var fileLayer = map[string]int{
 	// the Context: foundation and rendering
 	"context.go":        layerFoundation,
 	"inspect.go":        layerFoundation,
-	"parts.go":          layerFoundation,
 	"readerror.go":      layerFoundation,
 	"segment_render.go": layerFoundation,
 	"tokens.go":         layerFoundation,

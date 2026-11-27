@@ -19,21 +19,6 @@ import (
 // it writes has a reader; the ReadBack owns the page size, which the spill
 // threshold, the pages the preview counts and the read tools all use.
 
-// ReadBack makes the originals Gotato moved out of the Context readable
-// again: a ToolSource that offers the tools that read a spilled Tool Result
-// and a closed Segment back, and the one owner of the page size.
-//
-// PageBytes is the most one page holds, in bytes. It is the line past which a
-// Tool Result is spilled, the size of a page of every read tool, and what the
-// preview counts its pages by, so the three cannot disagree. The Session asks
-// it once, in NewSession, and refuses a value below 1.
-// record.ReadBack is the default.
-// [SEAM] a host replaces where originals are read from, how a page is cut and how a read is worded.
-type ReadBack interface {
-	ToolSource
-	PageBytes() int
-}
-
 // WithReadBack installs the ReadBack that gives the Session its read tools and
 // its page size, and turns the spill of large Tool Results on. A later call
 // replaces an earlier one. NewSession fails with CodeInvalidArgument when its

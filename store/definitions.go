@@ -1,7 +1,6 @@
 package store
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"unicode"
@@ -11,19 +10,6 @@ import (
 // MaxDefinitionKeyBytes is the longest kind or name, in bytes, that
 // CheckDefinitionKey accepts.
 const MaxDefinitionKeyBytes = 128
-
-// Definitions is a store of documents keyed by (kind, name). It knows nothing
-// of what a document holds: it keeps the bytes as they were written, and an
-// implementation copies them in and out, so that it and its caller never
-// share bytes. It is not part of Store; a caller passes it on its own.
-type Definitions interface {
-	// SaveDefinition stores doc under (kind, name), replacing what was there.
-	// A kind or name that CheckDefinitionKey refuses is ErrInvalidID.
-	SaveDefinition(ctx context.Context, kind, name string, doc []byte) error
-	// LoadDefinition returns the document stored under (kind, name), or an
-	// error that errors.Is ErrNotFound when there is none.
-	LoadDefinition(ctx context.Context, kind, name string) ([]byte, error)
-}
 
 // CheckDefinitionKey returns ErrInvalidID, with the reason, for a kind or name
 // no Definitions store should keep: an empty one, one longer than

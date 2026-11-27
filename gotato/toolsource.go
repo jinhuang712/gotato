@@ -8,24 +8,6 @@ import (
 	"sync"
 )
 
-// ToolSource supplies Tools whose set may change between Turns. The Session
-// asks every installed ToolSource for its Tools at the start of each Turn and
-// keeps that set for the whole Turn, so a Tool the Model was shown can always
-// be resolved when the Model calls it.
-//
-// Tools returned by a ToolSource are qualified under the root namespace like
-// Tools installed with WithTools, and cannot take a name WithTools refuses.
-//
-// Tools takes the ctx of the Run (or of NewSession, or of the inspection) and
-// must honor it. When it fails, panics or returns a bad Tool (see Tool), the
-// Session keeps the last set it had from every ToolSource, as one source, and
-// stores an ExtensionFailed Event with Stage "toolsource", as it does for a
-// ToolSet that fails; the Run goes on. NewSession, which has no earlier set,
-// fails instead. A ctx that ended is the caller's, and ends the Run.
-type ToolSource interface {
-	Tools(ctx context.Context) ([]Tool, error)
-}
-
 // WithToolSource installs a dynamic Tool source.
 func WithToolSource(source ToolSource) SessionOption {
 	return func(c *sessionConfig) error {

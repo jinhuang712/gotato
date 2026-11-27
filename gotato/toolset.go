@@ -4,25 +4,6 @@ import (
 	"context"
 )
 
-// ToolSetSpec identifies a ToolSet. The name must be stable and unique.
-type ToolSetSpec struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description,omitempty"`
-	Metadata    map[string]string `json:"metadata,omitempty"`
-}
-
-// ToolSet is a named group of Tools from one source, such as an MCP server. It
-// is a grouping, not the unit of loading: the Model loads its Tools one by one
-// with search_tools, unless the ToolSet is installed active. Resolution must
-// be deterministic, and a failure must not partially register the returned
-// collection: a ToolSet whose Tools fails, or that returns one bad Tool (see
-// Tool), is unavailable as a whole. A Tool's ID in the Session is
-// "<set>.<tool>".
-type ToolSet interface {
-	Spec() ToolSetSpec
-	Tools(context.Context) ([]Tool, error)
-}
-
 // installMode says how much of a ToolSet the Model sees.
 type installMode int
 
@@ -35,16 +16,6 @@ const (
 	// modeActive: every Tool is visible, as if it were a base Tool.
 	modeActive
 )
-
-// LoadedToolSource is what a Transcript declares in Capabilities.Loaded: the
-// qualified IDs of the catalog Tools the Model loaded in earlier Runs of the
-// Session, in the order it loaded them, with a compaction's unloads applied.
-// NewSession loads those Tools again, so every instance that loads the Session
-// from the same Record offers the same Tools; a record.Record implements it. An ID that no
-// installed ToolSet carries any more stays unloaded.
-type LoadedToolSource interface {
-	LoadedTools() []string
-}
 
 type toolSetConfig struct {
 	set  ToolSet
