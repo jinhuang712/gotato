@@ -199,7 +199,7 @@ func (m merging) recap(ctx context.Context, replaced []gotato.Segment, result *M
 		result.RecapUsage = &usage
 	}
 	if writeErr == nil {
-		recap, writeErr = ValidateRecap(gotato.TextOf(message))
+		recap, writeErr = validateRecap(gotato.TextOf(message))
 	}
 	if writeErr != nil {
 		return "", "", writeErr, nil

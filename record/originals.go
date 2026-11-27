@@ -138,7 +138,7 @@ func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages
 	if at.source.SessionID != "" {
 		id = string(at.source.SessionID)
 	}
-	same, err = SameRecord(ctx, o.log, id, at.source.RecordEpoch)
+	same, err = sameRecord(ctx, o.log, id, at.source.RecordEpoch)
 	if err != nil || !same {
 		return nil, false, same, err
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 )
 
-// SameRecord reports whether the Record stored under id is the one with this
+// sameRecord reports whether the Record stored under id is the one with this
 // epoch (Record.RecordEpoch). A reference from one Record to another's log
 // (SpilledResult, SegmentSource) keeps the epoch, so that a Record deleted and
 // created again under the same ID is not read as the one the reference meant.
@@ -15,7 +15,7 @@ import (
 // that has none, and any Record under id is then the same. A log that is not
 // Records is asked for the Record's first Entry, and when that was removed, or
 // holds no epoch, the answer is false.
-func SameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, error) {
+func sameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, error) {
 	if epoch == "" {
 		return true, nil
 	}

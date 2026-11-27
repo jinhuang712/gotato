@@ -29,8 +29,7 @@ var (
 	// dropped and the Record is as it was; the Run goes on.
 	ErrBadPart = gotato.ErrorOf(gotato.CodeExtensionFailure, "record: a compaction part failed or broke the rules of the frame")
 
-	// ErrBadRecap is what ValidateRecap and ModelRecap return for a reply that is
-	// not a Recap.
+	// ErrBadRecap is what ModelRecap returns for a reply that is not a Recap.
 	ErrBadRecap = gotato.ErrorOf(gotato.CodeModelProtocolFailure, "record: the reply is not a valid Recap")
 )
 

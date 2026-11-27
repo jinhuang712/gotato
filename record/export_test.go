@@ -14,6 +14,8 @@ var (
 	LayerOf     = layerOf
 	ReadSpilled = readSpilled
 
+	ValidateRecap = validateRecap
+
 	MergeDigest            = mergeDigest
 	MergeOldest            = mergeOldest
 	SegmentsBudget         = segmentsBudget

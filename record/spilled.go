@@ -96,7 +96,7 @@ func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled gotato.S
 	if from := string(spilled.SessionID); from != "" && from != s.ID() {
 		// An Entry of another Record (a fork's parent): its position means
 		// nothing in this Record's cache.
-		if same, err := SameRecord(ctx, log, from, spilled.RecordEpoch); err != nil || !same {
+		if same, err := sameRecord(ctx, log, from, spilled.RecordEpoch); err != nil || !same {
 			return "", err == nil, err
 		}
 		return readSpilled(ctx, log, from, spilled.Seq)
@@ -156,7 +156,7 @@ func (s *Record) findInSource(ctx context.Context, log EntryLog, source gotato.S
 	if from == "" || from == s.ID() {
 		return gotato.SpilledResult{}, false, nil
 	}
-	if same, err := SameRecord(ctx, log, from, source.RecordEpoch); err != nil {
+	if same, err := sameRecord(ctx, log, from, source.RecordEpoch); err != nil {
 		return gotato.SpilledResult{}, false, err
 	} else if !same {
 		return gotato.SpilledResult{}, false, nil

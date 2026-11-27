@@ -77,8 +77,9 @@ func truncateLine(message gotato.Message) string {
 // ModelRecap is the Agent's model writing the Recap. It sends the Context the
 // next call would send, so the provider's cache is read, followed by one plain
 // user message that asks for the Recap. That message is never stored. The
-// reply must pass ValidateRecap. A Recap from a model is a choice a team
-// makes: no default turns it on.
+// reply must follow the frame of a Recap: it starts with one of the five
+// headings, uses no other `## ` heading, and has `## What happened`. A Recap
+// from a model is a choice a team makes: no default turns it on.
 type ModelRecap struct {
 	// Model writes the Recap. A Runner fills it with the Agent's model when
 	// it is nil.
@@ -138,12 +139,12 @@ func (m ModelRecap) Name() string {
 	return "model"
 }
 
-// RecapModelRequest returns the request that asks for a Recap: the Context of
+// recapModelRequest returns the request that asks for a Recap: the Context of
 // request, unchanged, and one user message after it. It is a copy; request is
 // not modified. Only the output limit differs from the Context, since a Recap
 // needs room; the instruction, tools, Messages, cache hints and key are the
 // next call's own, byte for byte.
-func RecapModelRequest(request RecapRequest, maxTokens uint32) (gotato.ModelRequest, error) {
+func recapModelRequest(request RecapRequest, maxTokens uint32) (gotato.ModelRequest, error) {
 	if request.Context == nil {
 		return gotato.ModelRequest{}, ErrNoRecapContext
 	}
@@ -152,7 +153,7 @@ func RecapModelRequest(request RecapRequest, maxTokens uint32) (gotato.ModelRequ
 	for _, message := range request.Context.Messages {
 		out.Messages = append(out.Messages, message.Clone())
 	}
-	out.Messages = append(out.Messages, gotato.UserMessage(RecapAsk(request)))
+	out.Messages = append(out.Messages, gotato.UserMessage(recapAsk(request)))
 	if maxTokens == 0 {
 		maxTokens = DefaultRecapMaxTokens
 	}
@@ -163,9 +164,9 @@ func RecapModelRequest(request RecapRequest, maxTokens uint32) (gotato.ModelRequ
 // The five headings of a Recap, in the order the message asks for them.
 var recapHeadings = []string{"What happened", "Key facts", "Decisions", "Open items", "Where it stands"}
 
-// RecapAsk is the message that asks for a Recap (FEATURES.md → F5.1.4). It is a
+// recapAsk is the message that asks for a Recap (FEATURES.md → F5.1.4). It is a
 // request for work, so it carries no tag, and it is never stored.
-func RecapAsk(request RecapRequest) string {
+func recapAsk(request RecapRequest) string {
 	loc := request.Location
 	if loc == nil {
 		loc = time.UTC
@@ -209,7 +210,7 @@ const recapHeadingBlock = `## What happened     what the user asked for, and wha
 // follow it, each with the times it covers. A Segment that has no Recap
 // contributes the digest of its conversation and tool calls instead. When the
 // first is a merged Segment, its Recap comes first and is the far past. Like
-// RecapAsk it is a request for work, so it carries no tag, and it is never
+// recapAsk it is a request for work, so it carries no tag, and it is never
 // stored.
 func mergeRecapAsk(request MergeRequest) string {
 	loc := request.Location
@@ -271,10 +272,10 @@ func mergeRecapOf(segment gotato.Segment, loc *time.Location) (name, recap strin
 	return name, recap
 }
 
-// ValidateRecap checks a Recap's text: it starts with one of the five
+// validateRecap checks a Recap's text: it starts with one of the five
 // headings, uses no other `## ` heading, and has `## What happened`. A heading
 // with nothing under it is fine. It returns the text trimmed.
-func ValidateRecap(text string) (string, error) {
+func validateRecap(text string) (string, error) {
 	text = strings.TrimSpace(text)
 	heading := func(line string) (string, bool) {
 		rest, ok := strings.CutPrefix(line, "## ")
@@ -309,7 +310,7 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (gotato.
 	if err := m.validate(); err != nil {
 		return gotato.Message{}, err
 	}
-	request, err := RecapModelRequest(recap, m.MaxTokens)
+	request, err := recapModelRequest(recap, m.MaxTokens)
 	if err != nil {
 		return gotato.Message{}, err
 	}
@@ -331,8 +332,8 @@ func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) gotato.Model
 }
 
 // WriteMergeRecap implements MergeRecapWriter: the Agent's model writes one
-// Recap from the Recaps of the oldest Segments alone, under the rules of
-// ValidateRecap.
+// Recap from the Recaps of the oldest Segments alone, under the
+// same frame.
 func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (gotato.Message, error) {
 	if err := m.validate(); err != nil {
 		return gotato.Message{}, err
@@ -366,7 +367,7 @@ func (m ModelRecap) complete(ctx context.Context, request gotato.ModelRequest) (
 	case reply.stop == gotato.StopReasonMaxTokens:
 		return spent, fmt.Errorf("%w: the reply was cut off at the output limit", ErrBadRecap)
 	}
-	text, err := ValidateRecap(reply.text)
+	text, err := validateRecap(reply.text)
 	if err != nil {
 		return spent, err
 	}
