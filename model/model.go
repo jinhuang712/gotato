@@ -268,3 +268,6 @@ func (c *Client) retryWait(header http.Header, attempt int) time.Duration {
 	}
 	return min(delay, c.retry.MaxWait)
 }
+
+// Client implements this Extension, which the compiler checks here.
+var _ gotato.Model = (*Client)(nil)

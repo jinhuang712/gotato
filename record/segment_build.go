@@ -406,3 +406,6 @@ func cutParts(parts []gotato.ContentPart, budget int) (out []gotato.ContentPart,
 	}
 	return out, false
 }
+
+// CodeSegments implements this Extension, which the compiler checks here.
+var _ Builder = CodeSegments{}

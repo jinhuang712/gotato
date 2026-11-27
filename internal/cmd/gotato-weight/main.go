@@ -10,14 +10,17 @@
 // struct whose name ends in Config or Policy, or an exported function that
 // returns a type whose name ends in Option.
 //
-// The names come in six kinds. Two are known by the file that declares them:
+// The names come in seven kinds. Two are known by the file that declares them:
 // an Extension is declared in a package's extensions.go, and is what a team
 // implements; an Event is declared in events.go or eventkinds.go, and is what
 // a user reads. A method counts with its type. The others are known by their
 // declaration: an error is a variable named Err… or a constant of type
 // ErrorCode, a value is any other constant or variable, a type is a type, and
-// a call is a function or a method. The calls are what a user has to learn to
-// use Gotato, and the number that Keep subtracting watches first.
+// a function or a method is a call, unless the method is one of an Extension
+// its type says it implements (see implements.go): then it is an
+// implementation, a name the Extension already taught. The calls are what a
+// user has to learn to use Gotato, and the number that Keep subtracting
+// watches first.
 package main
 
 import (
@@ -73,12 +76,13 @@ const (
 	kindError
 	kindValue
 	kindType
+	kindImplementation
 	kindCall
 	kindCount
 )
 
 // kindNames are the columns of the report, in the order of the kinds.
-var kindNames = [kindCount]string{"extensions", "events", "errors", "values", "types", "calls"}
+var kindNames = [kindCount]string{"extensions", "events", "errors", "values", "types", "implements", "calls"}
 
 // kindOfFile is the kind of the names a file declares, when the file decides
 // it: ok is false for a file that is neither a package's Extensions nor its
@@ -133,7 +137,7 @@ func weighPackages(root string) (map[string]*weight, error) {
 	if err != nil {
 		return nil, err
 	}
-	types := kindsOfTypes(sources)
+	idx := &index{types: kindsOfTypes(sources), implemented: implemented(sources, modulePrefix(root))}
 	pkgs := map[string]*weight{}
 	for _, src := range sources {
 		w := pkgs[src.pkg]
@@ -141,9 +145,30 @@ func weighPackages(root string) (map[string]*weight, error) {
 			w = &weight{}
 			pkgs[src.pkg] = w
 		}
-		count(src, types, w)
+		count(src, idx, w)
 	}
 	return pkgs, nil
+}
+
+// index is what the count of a method needs to know of its type.
+type index struct {
+	// types is the kind of the types that are Extensions or Events, by
+	// package and name.
+	types map[string]kind
+	// implemented is the methods of the Extensions a type says it implements,
+	// by the type's package and name.
+	implemented map[string]map[string]bool
+}
+
+// kindOfMethod is the kind of a method of the type named recv in pkg.
+func (idx *index) kindOfMethod(pkg, recv, name string) kind {
+	if k, ok := idx.types[pkg+"."+recv]; ok {
+		return k
+	}
+	if idx.implemented[pkg+"."+recv][name] {
+		return kindImplementation
+	}
+	return kindCall
 }
 
 // kindsOfTypes gives the kind of every type that is an Extension or an Event,
@@ -250,14 +275,12 @@ func printRow(label string, w *weight) {
 	fmt.Printf(" %9d\n", w.settings)
 }
 
-// count adds the exported names and the settings of one file to w. types
-// holds the kind of the types that are Extensions or Events, by package and
-// name.
-func count(src source, types map[string]kind, w *weight) {
+// count adds the exported names and the settings of one file to w.
+func count(src source, idx *index, w *weight) {
 	for _, decl := range src.file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			countFunc(d, src, types, w)
+			countFunc(d, src, idx, w)
 		case *ast.GenDecl:
 			for _, spec := range d.Specs {
 				countSpec(spec, d.Tok, src.path, w)
@@ -268,22 +291,16 @@ func count(src source, types map[string]kind, w *weight) {
 
 // countFunc adds an exported function, or an exported method of an exported
 // type, to w, and a setting when the function returns an Option. A method has
-// the kind of its type when that is an Extension or an Event, and a function
-// the kind of its file; any other is a call.
-func countFunc(d *ast.FuncDecl, src source, types map[string]kind, w *weight) {
+// the kind its type gives it (see kindOfMethod), and a function the kind of
+// its file, or is a call.
+func countFunc(d *ast.FuncDecl, src source, idx *index, w *weight) {
 	if !d.Name.IsExported() {
 		return
 	}
 	if d.Recv != nil {
-		recv := receiverName(d.Recv.List[0].Type)
-		if !ast.IsExported(recv) {
-			return
+		if recv := receiverName(d.Recv.List[0].Type); ast.IsExported(recv) {
+			w.kinds[idx.kindOfMethod(src.pkg, recv, d.Name.Name)]++
 		}
-		k, ok := types[src.pkg+"."+recv]
-		if !ok {
-			k = kindCall
-		}
-		w.kinds[k]++
 		return
 	}
 	w.kinds[kindOr(src.path, kindCall)]++

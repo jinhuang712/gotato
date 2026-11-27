@@ -185,3 +185,7 @@ func (s *stream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
 }
 
 func (s *stream) Close() error { return nil }
+
+// FakeModel and ReplayModel each implement an Extension, which the compiler checks here.
+var _ gotato.Model = (*FakeModel)(nil)
+var _ gotato.Model = (*ReplayModel)(nil)

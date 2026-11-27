@@ -64,3 +64,6 @@ func (f *FileDefinitions) LoadDefinition(_ context.Context, kind, name string) (
 	}
 	return doc, err
 }
+
+// FileDefinitions implements this Extension, which the compiler checks here.
+var _ Definitions = (*FileDefinitions)(nil)

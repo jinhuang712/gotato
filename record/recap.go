@@ -448,3 +448,7 @@ func recoverPanic(err *error) {
 // numbers returns the numbers of the Segments the merge stands for, oldest
 // first, which read_segment reads once it is merged.
 func (r MergeRequest) numbers() []int { return numbersOf(r.Segments) }
+
+// ModelRecap and TruncateRecap each implement an Extension, which the compiler checks here.
+var _ MergeRecapWriter = ModelRecap{}
+var _ RecapWriter = TruncateRecap{}

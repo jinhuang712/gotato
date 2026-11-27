@@ -86,3 +86,8 @@ func (OldestToHalf) Pick(segments []gotato.Segment, budgetTokens int) int {
 	}
 	return count
 }
+
+// CeilingTrigger, OldestToHalf and TailBudget each implement an Extension, which the compiler checks here.
+var _ Trigger = CeilingTrigger{}
+var _ Picker = OldestToHalf{}
+var _ Cutter = TailBudget{}

@@ -71,3 +71,6 @@ func (t *FakeTool) Calls() int {
 	defer t.mu.Unlock()
 	return len(t.uses)
 }
+
+// FakeTool implements this Extension, which the compiler checks here.
+var _ gotato.Tool = (*FakeTool)(nil)

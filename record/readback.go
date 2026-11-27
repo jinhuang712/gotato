@@ -73,3 +73,6 @@ func (r ReadBack) segments() (segments []gotato.Segment, listed bool) {
 	}
 	return lister.Segments(), true
 }
+
+// ReadBack implements this Extension, which the compiler checks here.
+var _ gotato.ReadBack = ReadBack{}

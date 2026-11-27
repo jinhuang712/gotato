@@ -411,3 +411,10 @@ func Fork(parent *Record, options ...Option) *Record {
 	child.updatedAt = child.now().UTC()
 	return child
 }
+
+// Record implements these Extensions, which the compiler checks here.
+var _ gotato.EventSource = (*Record)(nil)
+var _ gotato.Journal = (*Record)(nil)
+var _ gotato.LoadedToolSource = (*Record)(nil)
+var _ gotato.Transcript = (*Record)(nil)
+var _ SegmentStore = (*Record)(nil)

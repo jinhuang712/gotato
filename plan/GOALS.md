@@ -56,7 +56,7 @@ Goals
 │   ├── ✅ B10: Startup time — 10 to 13 ms
 │   ├── ✅ B11: Concurrent Runs per instance — between 2 and 4
 │   ├── ⬜ B12: The Recap keeps the facts ⭐ — not measured
-│   └── ✅ B13: What a user learns — 987 exported names against 880 in 0.2.0, 351 of them calls
+│   └── ✅ B13: What a user learns — 987 exported names against 880 in 0.2.0, 272 of them calls
 ├── Comparisons
 │   └── ✅ C1: Footprint — 9.1 MB against 14.8 MB
 └── Constraints
@@ -439,11 +439,12 @@ names    = exported package-level names + exported methods of exported types
            errors     = of the others, the variables named Err… and the constants of type ErrorCode
            values     = the other constants and variables
            types      = the other types
+           implementations = the methods of an Extension on a type that declares it implements it (var _ Extension = …)
            calls      = the other functions and methods
 settings = exported fields of a struct named …Config or …Policy + exported functions that return an …Option
 ```
 
-**Last score:** on 2026-11-27, 121 terms, 987 exported names and 75 settings. Of the names, 52 are Extensions, which a team implements, and 261 are Events, 54 errors and 100 values, which a user reads; 169 are types and 351 are calls, the functions and methods a user has to learn, which *Keep subtracting* watches first. 0.2.0 declared neither Extensions nor Events in one place, so its 880 names cannot be split the same way. The totals stand against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057; 1,028 and 81 before the names with none of the three reasons of decision 059 were taken back). The core package `gotato` holds 471 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 134, `host` 127, `store` 72 and `profile` 32. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
+**Last score:** on 2026-11-27, 121 terms, 987 exported names and 75 settings. Of the names, 52 are Extensions, which a team implements, and 261 are Events, 54 errors and 100 values, which a user reads; 169 are types; 79 are implementations, the methods Gotato's own Stores, Record, Writer, parts and models have because they implement an Extension; and 272 are calls, the functions and methods a user has to learn, which *Keep subtracting* watches first. 0.2.0 declared neither Extensions nor Events in one place, so its 880 names cannot be split the same way. The totals stand against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057; 1,028 and 81 before the names with none of the three reasons of decision 059 were taken back). The core package `gotato` holds 471 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 134, `host` 127, `store` 72 and `profile` 32. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
 
 ### Comparisons
 

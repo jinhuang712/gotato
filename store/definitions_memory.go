@@ -45,3 +45,6 @@ func (m *MemoryDefinitions) LoadDefinition(_ context.Context, kind, name string)
 	}
 	return bytes.Clone(doc), nil
 }
+
+// MemoryDefinitions implements this Extension, which the compiler checks here.
+var _ Definitions = (*MemoryDefinitions)(nil)

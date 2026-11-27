@@ -462,3 +462,9 @@ func classifyStore(err error, notRun bool) error {
 	failure.Operation, failure.Cause, failure.NotRun = "store.Writer", err, notRun
 	return failure
 }
+
+// Writer implements these Extensions, which the compiler checks here.
+var _ gotato.EventSource = (*Writer)(nil)
+var _ gotato.Journal = (*Writer)(nil)
+var _ gotato.LoadedToolSource = (*Writer)(nil)
+var _ gotato.Transcript = (*Writer)(nil)

@@ -491,3 +491,6 @@ func chatStopReason(reason string) (stop gotato.StopReason, ok bool) {
 	}
 	return "", false
 }
+
+// ChatCompletions implements this Extension, which the compiler checks here.
+var _ WireAPI = ChatCompletions{}

@@ -102,3 +102,7 @@ func DemoEchoTool() gotato.Tool {
 	}
 	return tool
 }
+
+// DemoModel and EchoModel each implement an Extension, which the compiler checks here.
+var _ gotato.Model = DemoModel{}
+var _ gotato.Model = EchoModel{}

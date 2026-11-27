@@ -294,3 +294,6 @@ func (a *AutoCompactor) size(messages []gotato.Message, overhead int) int {
 	}
 	return estimateTokens(messages) + overhead
 }
+
+// AutoCompactor implements this Extension, which the compiler checks here.
+var _ gotato.TurnPreparer = (*AutoCompactor)(nil)

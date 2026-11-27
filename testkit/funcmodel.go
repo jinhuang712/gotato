@@ -100,3 +100,6 @@ func UserText(request gotato.ModelRequest) string {
 	}
 	return b.String()
 }
+
+// FuncModel implements this Extension, which the compiler checks here.
+var _ gotato.Model = (*FuncModel)(nil)

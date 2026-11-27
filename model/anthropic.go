@@ -359,3 +359,6 @@ func anthropicCacheMarker(ttl string) anthropicBlock {
 	}
 	return anthropicBlock{"type": "ephemeral"}
 }
+
+// AnthropicMessages implements this Extension, which the compiler checks here.
+var _ WireAPI = AnthropicMessages{}

@@ -161,3 +161,6 @@ func refusedByAdmitter(err error) error {
 	refused.NotRun, refused.Cause = true, err
 	return refused
 }
+
+// Limits implements this Extension, which the compiler checks here.
+var _ Admitter = Limits{}

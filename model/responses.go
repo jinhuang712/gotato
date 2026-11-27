@@ -416,3 +416,6 @@ func splitResponsesCallID(id string) (callID, itemID string) {
 	}
 	return id, ""
 }
+
+// Responses implements this Extension, which the compiler checks here.
+var _ WireAPI = Responses{}

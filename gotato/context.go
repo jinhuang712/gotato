@@ -94,3 +94,6 @@ func FullHistoryContext() ContextBuilder {
 		}, nil
 	})
 }
+
+// ContextBuilderFunc implements this Extension, which the compiler checks here.
+var _ ContextBuilder = ContextBuilderFunc(nil)
