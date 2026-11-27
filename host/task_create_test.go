@@ -139,7 +139,7 @@ func TestTasksListsTheRegisteredTaskSpecsWithTheirAgents(t *testing.T) {
 	ctx := context.Background()
 	reg := taskRegistry(t, testkit.NewFakeModel(testkit.Text("x")))
 	defs := store.NewMemoryDefinitions()
-	if err := defs.SaveDefinition(ctx, "task_spec", "stored", []byte(`{"profile":"writer"}`)); err != nil {
+	if err := defs.SaveDefinition(ctx, profile.KindTaskSpec, "stored", []byte(`{"profile":"writer"}`)); err != nil {
 		t.Fatal(err)
 	}
 	for _, register := range []error{

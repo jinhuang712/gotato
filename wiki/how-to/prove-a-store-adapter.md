@@ -65,7 +65,6 @@ func TestLiveness(t *testing.T) {
 
 - **`Open` returns a new handle on the same backing store each time it is called.** Two handles are two Instances sharing one database; the suite uses them to prove that one sees what the other wrote and that racing writers lose.
 - **For a real database,** create a schema (or a database) in the first function and drop it in the cleanup function. The suite makes one backing store per check: 24 for `RunRecords`, 5 for `RunLister` and 7 for `RunLiveness` today.
-- **`storetest.CheckRecords`, `CheckLister` and `CheckLiveness(ctx, backing)`** do the same without `testing` and return the problems, for a tool that checks a store at startup.
 - **Without `WithAdvance`,** `RunLiveness` sleeps past a short ttl, which works when the store's clock is the machine's and fails when it is a fake one you did not give it.
 
 `go test -race -v` lists what the suite checks:
@@ -86,7 +85,7 @@ func TestLiveness(t *testing.T) {
 
 ## Run it without a database
 
-The suite needs no external service and no transaction. `store.NewMemoryStore`, `store.NewFileStore` and the `mystore` above all pass it ([`TestMemoryStoreConformance` and `TestFileStoreConformance`](../../store/file_test.go) run it on the first two), so you can write the adapter's tests against a map or a directory first and point the same function at a real database later. To check a store outside `go test`, for example at startup, call `storetest.CheckRecords`.
+The suite needs no external service and no transaction. `store.NewMemoryStore`, `store.NewFileStore` and the `mystore` above all pass it ([`TestMemoryStoreConformance` and `TestFileStoreConformance`](../../store/file_test.go) run it on the first two), so you can write the adapter's tests against a map or a directory first and point the same function at a real database later.
 
 What the contract asks of a backing store is one conditional write: a single-document atomic write, plus a unique `(id, seq)` key, is enough. A multi-document transaction is a cost of one design (entries and head in separate documents or rows), not a Gotato rule. If your database cannot take a transaction, choose a layout that does not need one; `Load` is the one read that must not tear, so a layout with the Header apart from the Entries reads both in one snapshot.
 

@@ -15,8 +15,8 @@ import (
 // documents (store.Definitions).
 const KindAgentProfile = "agent_profile"
 
-// kindTaskSpec is the kind of TaskSpec documents.
-const kindTaskSpec = "task_spec"
+// KindTaskSpec is the kind of TaskSpec documents.
+const KindTaskSpec = "task_spec"
 
 // AgentProfileDoc is the stored shape of an AgentProfile: data only. It names a
 // model, Tools and ToolSets, which a Catalog resolves, and holds numbers and

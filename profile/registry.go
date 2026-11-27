@@ -95,7 +95,7 @@ func (r *Registry) RegisterAgentProfileWithStore(name string, defs store.Definit
 }
 
 // RegisterTaskSpecWithStore registers name as a TaskSpec read from defs, under
-// kind kindTaskSpec, at every lookup.
+// kind KindTaskSpec, at every lookup.
 func (r *Registry) RegisterTaskSpecWithStore(name string, defs store.Definitions) error {
 	name, err := storeName(name, defs)
 	if err != nil {
@@ -151,7 +151,7 @@ func (r *Registry) TaskSpec(ctx context.Context, name string) (TaskSpec, error) 
 	case src.value != nil:
 		return *src.value, nil
 	}
-	doc, err := src.defs.LoadDefinition(ctx, kindTaskSpec, name)
+	doc, err := src.defs.LoadDefinition(ctx, KindTaskSpec, name)
 	if err != nil {
 		return TaskSpec{}, loadFailed("TaskSpec", name, err)
 	}
