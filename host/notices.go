@@ -221,6 +221,7 @@ func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, r
 		location = time.UTC
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
+	// [LIMITATION] a time_away notice that is refused is dropped: it is not worth failing the Run for.
 	_, _ = queueNotice(ctx, live, gotato.NewNotice(gotato.NoticeSourceGotato, gotato.NoticeTimeAway, text))
 }
 

@@ -20,6 +20,7 @@ func NewRecord(turns ...string) *record.Record {
 			message.StopReason = gotato.StopReasonEndTurn
 		}
 		message.ID = gotato.MessageID("fixture-" + strconv.Itoa(i+1))
+		// A Record that is not stored takes every Message: Append returns nil.
 		_ = s.Append(message)
 	}
 	return s

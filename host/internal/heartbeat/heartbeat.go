@@ -190,6 +190,7 @@ func (r *Row) Live(ctx context.Context) error {
 // each beat.
 func (r *Row) tick() {
 	ctx, cancel := context.WithTimeout(context.Background(), r.cfg.TTL/beatsPerTTL)
+	// [LIMITATION] a beat that fails is not reported here: the next tick beats again, and Lapsed says when the row is too old.
 	_ = r.renew(ctx)
 	cancel()
 	if r.cfg.OnBeat != nil {
@@ -243,6 +244,7 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 		// Closed meanwhile, or another renewal registered a name first: the
 		// row just written belongs to no one.
 		r.mu.Unlock()
+		// [LIMITATION] the removal is best effort: a row that stays expires at its TTL.
 		_ = r.cfg.Store.Beat(ctx, store.InstanceRow{ID: row.ID}, 0)
 		return nil
 	}
@@ -251,6 +253,7 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	r.reported = false
 	r.lastSent = sent
 	r.mu.Unlock()
+	// [LIMITATION] the removal is best effort: an expired row that stays is not alive, only kept.
 	_ = r.cfg.Store.Beat(ctx, store.InstanceRow{ID: old.ID}, 0)
 	// A warm copy holds no Claim, but resumes with the old name.
 	if r.cfg.OnRename != nil {

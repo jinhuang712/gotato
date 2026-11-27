@@ -78,8 +78,7 @@ func (a *Session) enqueueControl(ctx context.Context, message Message, operation
 		message.ID = MessageID(nextID("message"))
 	}
 	reject := func(why string, err error) error {
-		// A refusal is reported as an Event, written on a best-effort basis:
-		// the caller already gets the error.
+		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
 		_ = a.writeNow(ctx, MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: source, Why: why})
 		return err
 	}
@@ -173,6 +172,7 @@ func (a *Session) fillControl(queued control) controlOutcome {
 // dropAfterQueued closes a message_queued that was written and whose message
 // no queue took: it writes the message_dropped, and returns err.
 func (a *Session) dropAfterQueued(id MessageID, source MessageSource, why string, err error) error {
+	// [LIMITATION] the message_dropped is best effort: the caller already gets err.
 	_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: id, Source: source, Why: why})
 	return err
 }
@@ -263,6 +263,7 @@ func (a *Session) requeue(messages []Queued) (rest []Queued) {
 // each, with why.
 func (a *Session) dropQueued(messages []Queued, why string) {
 	for _, m := range messages {
+		// [LIMITATION] the message_dropped is best effort: nobody waits for it, and one the Journal refuses leaves its message_queued open in the Record.
 		_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: m.Message.ID, Source: m.Source, Why: why})
 	}
 }

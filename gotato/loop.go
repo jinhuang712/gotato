@@ -111,6 +111,7 @@ func (st *runState) fail(err *RuntimeError) (RunResult, error) {
 	}
 	turn := st.currentTurn()
 	st.a.closeOpenCalls(st.runID, &st.batch, err, result.Status)
+	// [LIMITATION] the Run already fails with err; a run_ended the Journal refuses too is not reported beside it.
 	_ = st.end(turn, result, nil)
 	return result, err
 }

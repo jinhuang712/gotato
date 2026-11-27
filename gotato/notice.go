@@ -93,6 +93,7 @@ func (a *Session) queueNotice(ctx context.Context, message Message) (uint64, err
 		message.ID = MessageID(nextID("message"))
 	}
 	reject := func(why string, err error) (uint64, error) {
+		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
 		_ = a.writeNow(context.Background(), MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: MessageSourceNotice, Why: why})
 		return 0, err
 	}

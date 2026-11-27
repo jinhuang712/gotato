@@ -39,6 +39,7 @@ func (a *Session) abort() bool {
 		defer a.run.aborts.Done()
 		ctx, cancel := finalContext(context.Background())
 		defer cancel()
+		// [LIMITATION] the abort_requested is best effort: the Run stops either way, and no caller waits for the write.
 		_ = a.writeNow(ctx, AbortRequested{Header: a.nowHeader()})
 	}()
 	stop()
@@ -167,6 +168,7 @@ func (a *Session) finishClose() {
 // was queued also learns that it was not taken.
 func (a *Session) dropLeftoverControl() {
 	for _, queued := range a.queue.seal() {
+		// [LIMITATION] the message_dropped is best effort: the Session is closing, and one the Journal refuses leaves its message_queued open in the Record.
 		_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: "session_closed"})
 	}
 }
