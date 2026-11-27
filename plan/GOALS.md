@@ -437,7 +437,7 @@ names    = exported package-level names + exported methods of exported types
 settings = exported fields of a struct named …Config or …Policy + exported functions that return an …Option
 ```
 
-**Last score:** on 2026-11-27, 123 terms, 1,028 exported names and 81 settings, against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057). The core package `gotato` holds 474 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 140, `host` 127, `store` 79 and `profile` 52. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
+**Last score:** on 2026-11-27, 121 terms, 1,028 exported names and 81 settings, against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057). The core package `gotato` holds 474 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 140, `host` 127, `store` 79 and `profile` 52. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
 
 ### Comparisons
 

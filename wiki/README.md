@@ -17,7 +17,7 @@ How-to pages for people who use Gotato in a Go service. The wiki lives in the re
 | limit what a tenant can run | [Limit Runs per tenant](how-to/limit-runs-per-tenant.md) |
 | have a person approve a step | [Ask a person before a step](how-to/ask-a-person-before-a-step.md) |
 | understand an error or a surprise | [Troubleshooting](troubleshooting.md) |
-| find the seam that changes a default | [Extension points](reference/extension-points.md) |
+| find the Extension that changes a default | [Extension points](reference/extension-points.md) |
 | know which packages to import | [Packages](reference/packages.md) |
 
 ## Tutorials
@@ -88,7 +88,7 @@ One task on each page. Each assumes you have done [Getting started](tutorials/ge
 
 Look a thing up.
 
-- [Extension points](reference/extension-points.md): which seam changes what, and which page explains it.
+- [Extension points](reference/extension-points.md): which Extension changes what, and which page explains it.
 - [Packages](reference/packages.md): which to import, what leaving one out costs, and who imports whom.
 
 ## How the wiki is kept

@@ -10,9 +10,9 @@ The terms come in three tiers. Read the first tier and you can use Gotato; read 
 |---|---|---|
 | **1. Everyday** | you build an agent and run it | Agent, Session, Run, Turn, Message, Model, Tool, Effect, Event, Subscription, Steer, FollowUp, Interrupt, Abort |
 | **2. Running a service** | you keep Sessions in a store and run many Instances | Host, Runner, AgentProfile, TaskSpec, Registry, Name catalog, Store, Definitions, Record, Instance, Writer, Claim, Drain, Admission, Admitter, Not writer, Not run, Retryable, Warm Session, TTL |
-| **3. Inside and extending** | you tune long Sessions, write an adapter, or add your own seam | Layer, Extension point, Seam, Part, Adapter, Context, Context builder, Context block, Compaction, Segment, Recap, Checkpoint, Entry, Fact, Log entry, Journal, Feed, Event source, Extension, ToolSet, Tool catalog, Tool search, Model config, Model facts, Model bridge, Epoch, Record epoch, Liveness row |
+| **3. Inside and extending** | you tune long Sessions, write an adapter, or write an Extension | Layer, Extension, Part, Adapter, Context, Context builder, Context block, Compaction, Segment, Recap, Checkpoint, Entry, Fact, Log entry, Journal, Feed, Event source, ToolSet, Tool catalog, Tool search, Model config, Model facts, Model bridge, Epoch, Record epoch, Liveness row |
 
-[wiki/reference/extension-points.md](wiki/reference/extension-points.md) says which seam does what.
+[wiki/reference/extension-points.md](wiki/reference/extension-points.md) says which Extension does what.
 
 ## Core
 
@@ -103,7 +103,7 @@ The terms come in three tiers. Read the first tier and you can use Gotato; read 
 
 | Term | Meaning |
 |---|---|
-| **Store** | Where Sessions are saved, as Records: memory, a file, or your own database. The Store is the truth, and a Runner's memory is only a cache. A Session built with `gotato.NewSession` alone keeps its Record in memory.<br>**Not:** repository, persistence<br>**In code:** `store.Store{Records, Liveness}`, two seams, and an optional `store.Lister`; `store.MemoryStore`, `store.FileStore`; the conformance suite `store/storetest` |
+| **Store** | Where Sessions are saved, as Records: memory, a file, or your own database. The Store is the truth, and a Runner's memory is only a cache. A Session built with `gotato.NewSession` alone keeps its Record in memory.<br>**Not:** repository, persistence<br>**In code:** `store.Store{Records, Liveness}`, two Extensions, and an optional `store.Lister`; `store.MemoryStore`, `store.FileStore`; the conformance suite `store/storetest` |
 | **Entry** | One line of a Record, at a position no other Entry ever takes: a Fact or a Log entry. Every Entry is a stored Event, and its position is that Event's number.<br>**Not:** row<br>**In code:** `record.Entry` (`Kind`, `Seq`) |
 | **Fact** | An Entry a rebuild reads: a Message, Tool calls that started, a metadata change, a Run's start and end, a Claim and its release, a queued message or notice, part of a streaming reply, or a Checkpoint. The Context is built from the Facts on every Turn and is never stored.<br>**In code:** `record.LayerFact` |
 | **Log entry** | An Entry that records what happened, for people and telemetry: a Turn, a built Context, a model call, a retry, a large Tool Result's body. A rebuild does not read it.<br>**In code:** `record.LayerLog` |
@@ -128,7 +128,7 @@ The terms come in three tiers. Read the first tier and you can use Gotato; read 
 | **Feed** | What fans a stream of Events out to Subscriptions. Publishing never blocks.<br>**Not:** broker, bus<br>**In code:** `gotato.Feed` (`Subscribe`, `Close`); a host's own plumbing for it is internal |
 | **Event source** | Where a Subscription that fell behind reads stored Events again, by number. The Record is one.<br>**In code:** `gotato.EventSource`, implemented by `store.Writer` |
 | **Journal** | What a Transcript declares when it keeps the Session's stored Events: the Session hands it the Events of each Step to write, in order, and it returns them numbered. Without one, the Session numbers its Events in memory and stores none.<br>**Not:** event writer<br>**In code:** `gotato.Journal`, implemented by `record.Record` and `store.Writer` |
-| **Extension** | Code that wraps the Loop at a defined point. One value may take part in several of the six stages: `TurnPreparer` (before a model call, the one safe point to rewrite the Transcript), `ContextTransformer`, `MessageConverter`, `PreToolUse`, `PostToolUse` and `TurnStopper`.<br>**Not:** hook, middleware, plugin<br>**In code:** `gotato.WithExtension` and the stage interfaces named here, declared in `gotato/extensions.go` |
+| **Extension** | What Gotato lets a team extend with its own code, without forking it: an interface that Gotato calls and a team implements. Most replace a default, such as the Store, a Model, a Wire API, a Part or a ToolSource. Six wrap the Loop at a fixed stage, and one value may take part in several: `TurnPreparer` (before a model call, the one safe point to rewrite the Transcript), `ContextTransformer`, `MessageConverter`, `PreToolUse`, `PostToolUse` and `TurnStopper`. A package declares all of its Extensions in one file, which is a file layer of its own right above the package's values.<br>**Not:** hook, middleware, plugin, port<br>**In code:** `extensions.go` in each shipped package that has one; `gotato.WithExtension` installs one that wraps the Loop; `gotato/extensions_test.go` fails when an exported interface is declared elsewhere. |
 
 ## Design
 
@@ -136,9 +136,7 @@ The terms come in three tiers. Read the first tier and you can use Gotato; read 
 |---|---|
 | **Guideline** | One of the twelve hard commitments in [DESIGNS.md](DESIGNS.md) that the whole design must meet, each with the question it asks of a new requirement. A design breaks one guideline or none.<br>**Not:** principle (the word decisions written before 2026-11-03 use)<br>**In code:** no type |
 | **Layer** | A package that does one job and imports only the layers below it: `host`, then `profile`, then `store`, then `record`, then `gotato`, then `ref`. The model bridge, `testkit` and the Adapters sit beside the layers and import down.<br>**Not:** tier<br>**In code:** `gotato/layering_test.go` enforces the order. |
-| **Extension point** | A place where a team plugs its own code into Gotato without forking it. There are two kinds: a Seam, which replaces a default, and a stage of an Extension, which wraps the Loop. A package declares all of its extension points in one file, which is a file layer of its own right above the package's values.<br>**Not:** hook, plugin, port<br>**In code:** `extensions.go` in each shipped package that has one; `gotato/extensionpoints_test.go` fails when an exported interface is declared elsewhere. |
-| **Seam** | A small interface where Gotato ships a default and a user can plug in their own, without forking Gotato: the Store, a Model, a Wire API, a Part, a ToolSource. It is one kind of Extension point.<br>**Not:** hook, plugin<br>**In code:** no type; declared in the package's `extensions.go` |
-| **Part** | One replaceable piece behind a Seam, with a default, inside a frame that keeps the guarantees whatever the Part returns. Compaction has Trigger, Cutter, Builder, RecapWriter and Picker.<br>**Not:** module, stage (a stage is an Extension's place in the Loop) |
+| **Part** | An Extension that is one replaceable piece of a frame, with a default: the frame keeps the guarantees whatever the Part returns. Compaction has Trigger, Cutter, Builder, RecapWriter and Picker.<br>**Not:** module, stage (a stage is a place in the Loop that an Extension wraps) |
 | **Adapter** | A module of its own that connects Gotato to something outside it: the HTTP API over a Runner, an MCP server's tools as a ToolSet. No core or runtime package imports one.<br>**Not:** plugin, driver<br>**In code:** `adapter/http`, `adapter/mcp` |
 
 ## Cluster and positioning

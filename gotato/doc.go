@@ -42,20 +42,19 @@
 //     Header and the JSON form), errors.go (RuntimeError and its codes),
 //     limits.go, retry.go, segment.go (Segment and compaction values),
 //     tags.go, clone.go and validate.go.
-//  2. The extension points: what a team plugs its own code into, and the
-//     values those are given. extensions.go holds them all: the Seams, which
-//     replace a default (Model, Tool, ToolSet, ToolSource, ToolSearcher,
-//     ContextBuilder, Transcript, Journal, EventSource, LoadedToolSource,
-//     ReadBack), and the six stages of an Extension, which wrap the Loop
-//     (TurnPreparer, ContextTransformer, MessageConverter, PreToolUse,
-//     PostToolUse, TurnStopper). TestExtensionPointsAreDeclaredInOneFile
-//     (extensionpoints_test.go) fails when an exported interface is declared
-//     elsewhere.
+//  2. The Extensions: the interfaces a team implements to extend Gotato, and
+//     the values they are given. extensions.go holds them all. Most replace a
+//     default (Model, Tool, ToolSet, ToolSource, ToolSearcher, ContextBuilder,
+//     Transcript, Journal, EventSource, LoadedToolSource, ReadBack), and six
+//     wrap the Loop at a fixed stage (TurnPreparer, ContextTransformer,
+//     MessageConverter, PreToolUse, PostToolUse, TurnStopper).
+//     TestExtensionsAreDeclaredInOneFile (extensions_test.go) fails when an
+//     exported interface is declared elsewhere.
 //  3. Mechanism that needs no Session: parts a caller can read without it.
 //     transcript.go (the Transcript a Session keeps in memory), journal.go
 //     (storing Events before they are sent), feed.go, subscription.go and
 //     forwarder.go (Feed, Subscription), context.go (the default
-//     ContextBuilder), extensionset.go (running the stages of an Extension),
+//     ContextBuilder), extensionset.go (running the Extensions that wrap the Loop),
 //     toolset.go (holding ToolSets), toolintake.go (taking Tools in),
 //     toolfunc.go (a Tool from a Go function), bm25.go (ranking for Tool
 //     search), coalesce.go and cutoff.go (shaping a reply).

@@ -2,11 +2,11 @@ package gotato
 
 import "context"
 
-// This file holds the package's extension points: its Seams, the interfaces a
-// team implements to replace a default, and the six stages of an Extension,
-// which wrap the Loop, with the values both are given (decision 058).
-// gotato/extensionpoints_test.go fails when an exported interface or function
-// type is declared in another file and is not listed there with a reason.
+// This file holds the package's Extensions: the interfaces a team implements to
+// extend Gotato, with the values they are given (decision 058). Most replace a
+// default, and six wrap the Loop at a fixed stage. gotato/extensions_test.go
+// fails when an exported interface or function type is declared in another
+// file and is not listed there with a reason.
 
 // Model is the interface Gotato calls for a reply, as a stream of events.
 // Stream starts a call and returns its ModelStream, or an error when the call

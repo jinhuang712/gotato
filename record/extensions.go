@@ -8,11 +8,10 @@ import (
 	"github.com/jinhuang712/gotato/ref"
 )
 
-// This file holds the package's extension points: its Seams, the interfaces and
-// function types a team implements to replace a default, with the values they
-// are given (decision 058). gotato/extensionpoints_test.go fails when an
-// exported interface or function type is declared in another file and is not
-// listed there with a reason.
+// This file holds the package's Extensions: the interfaces and function types a
+// team implements to extend Gotato, with the values they are given (decision
+// 058). gotato/extensions_test.go fails when an exported interface or function
+// type is declared in another file and is not listed there with a reason.
 
 // The parts of a compaction. A Compactor is a frame that runs them in order
 // and alone holds the guarantees; a part returns a value, and only the frame

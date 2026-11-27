@@ -2,11 +2,10 @@ package model
 
 import "github.com/jinhuang712/gotato/gotato"
 
-// This file holds the package's extension points: its Seams, the interfaces and
-// function types a team implements to replace a default, with the values they
-// are given (decision 058). gotato/extensionpoints_test.go fails when an
-// exported interface or function type is declared in another file and is not
-// listed there with a reason.
+// This file holds the package's Extensions: the interfaces and function types a
+// team implements to extend Gotato, with the values they are given (decision
+// 058). gotato/extensions_test.go fails when an exported interface or function
+// type is declared in another file and is not listed there with a reason.
 
 // WireAPI is the first layer of a Client: how a request and its reply are
 // written on the wire. It holds the shape of one protocol and nothing else: a

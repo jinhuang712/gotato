@@ -16,12 +16,12 @@ import (
 // own layer or of a lower one, never of a higher one. The rules that matter:
 // the Record knows nothing of the Context built from it, and rendering and
 // inspection know nothing about compaction.
-// The extension points are a layer of their own right above the values
-// (decision 058): any file above may name one, and the rules keep apart the
-// code behind them.
+// The Extensions are a layer of their own right above the values (decision
+// 058): any file above may name one, and the rules keep apart the code behind
+// them.
 const (
 	layerValues     = 1 // what a Record is made of: Entry, Header and the errors
-	layerExtensions = 2 // the extension points: the Seams a team implements, and the values they are given
+	layerExtensions = 2 // the Extensions: the interfaces a team implements, and the values they are given
 	layerRecord     = 3 // the Record: its state, its log, its Claim, its Segments, and how it is rebuilt and handed to a writer
 	layerFoundation = 4 // the Context: capabilities, tokens, inspection, and how a Segment's text is written
 	layerSegments   = 5 // what builds or reads back one Segment or Recap
@@ -39,7 +39,7 @@ var fileLayer = map[string]int{
 	"errors.go":   layerValues,
 	"header.go":   layerValues,
 	"hostlink.go": layerValues,
-	// the extension points
+	// the Extensions
 	"extensions.go": layerExtensions,
 	// the Record
 	"committed.go":   layerRecord,

@@ -18,7 +18,7 @@ import (
 // the package from the bottom up. See "Where things are" in doc.go.
 const (
 	layerValues     = 1 // values: what a Session, its Events and its Tools are made of
-	layerExtensions = 2 // the extension points: the Seams and the stages of an Extension, and the values they are given
+	layerExtensions = 2 // the Extensions: the interfaces a team implements, and the values they are given
 	layerMechanism  = 3 // mechanism that needs no Session: Transcript, Tool sets, the Feed, Context, Extensions
 	layerSession    = 4 // the Session, its Loop, and everything that runs on it
 )
@@ -44,7 +44,7 @@ var fileLayer = map[string]int{
 	"toolschema.go":  layerValues,
 	"types.go":       layerValues,
 	"validate.go":    layerValues,
-	// the extension points
+	// the Extensions
 	"extensions.go": layerExtensions,
 	// mechanism
 	"bm25.go":         layerMechanism,

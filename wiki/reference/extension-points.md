@@ -2,13 +2,13 @@
 
 > [Wiki](../README.md) › [Reference](../README.md#reference) › Extension points
 
-By the end of this page you know which seam of Gotato to reach for when the default is not what you want, and which seams you will most likely never need. Each one is a Go interface or a function type: you write a small value, and pass it in an option or a field.
+By the end of this page you know which Extension of Gotato to reach for when the default is not what you want, and which ones you will most likely never need. Each one is a Go interface or a function type: you write a small value, and pass it in an option or a field.
 
 ## TL;DR
 
 **Common** (most services use one or two of these)
 
-| I want to | Seam |
+| I want to | Extension |
 |---|---|
 | call my own model or provider, and say what it is (its window, cache retention, reasoning rule) | `gotato.Model` (`Stream` and `Config`) |
 | give the agent a capability | `gotato.Tool` (`NewFuncTool`) |
@@ -21,7 +21,7 @@ By the end of this page you know which seam of Gotato to reach for when the defa
 
 **Sometimes**
 
-| I want to | Seam |
+| I want to | Extension |
 |---|---|
 | expose a group of tools, such as an MCP server | `gotato.ToolSet` |
 | keep Agent and job definitions in my own database | `store.Definitions`, with `RegisterAgentProfileWithStore`, `RegisterTaskSpecWithStore` and a `profile.Catalog` |
@@ -35,7 +35,7 @@ By the end of this page you know which seam of Gotato to reach for when the defa
 
 **Rare** (a specific need, or a store adapter's concern)
 
-| I want to | Seam |
+| I want to | Extension |
 |---|---|
 | put tagged blocks in the system prompt | `gotato.ContextBlock` |
 | replace the search of `search_tools` | `gotato.ToolSearcher` |
@@ -48,9 +48,9 @@ By the end of this page you know which seam of Gotato to reach for when the defa
 
 ## The chooser
 
-Each row says what you want, the seam that does it, and where it lives. "Tier" tells how often a service needs it: **common**, **sometimes**, or **rare**.
+Each row says what you want, the Extension that does it, and where it lives. "Tier" tells how often a service needs it: **common**, **sometimes**, or **rare**.
 
-| I want to ... | Use this seam | Where it is | Tier |
+| I want to ... | Use this Extension | Where it is | Tier |
 |---|---|---|---|
 | call a model of my own, or wrap one (retries, a header, a counter) | `gotato.Model` | `gotato.WithModel`; `profile.AgentProfile.Model` | common |
 | give the agent a function to call | `gotato.Tool`, built by `gotato.NewFuncTool` | `gotato.WithTools`; `profile.AgentProfile.Tools` | common |
@@ -83,9 +83,9 @@ Each row says what you want, the seam that does it, and where it lives. "Tier" t
 | write a Session's Events to a store of my own | `gotato.Journal` (declared in `Transcript.Capabilities()` with `EventSource`, `Spill` and `LoadedToolSource`) | a `Transcript` given to `gotato.WithTranscript`; `store.Records` is the usual way | rare |
 | let a subscriber catch up from my own log | `gotato.EventSource` | `Events` in the `Capabilities` of a `Transcript` given to `gotato.WithTranscript` | rare |
 
-## Where each seam is explained
+## Where each Extension is explained
 
-| Seam | Page |
+| Extension | Page |
 |---|---|
 | `gotato.Model` and its `Config` | [Wrap a model](../how-to/wrap-a-model.md), [State what your model is](../how-to/state-what-your-model-is.md) |
 | `gotato.Tool` | [Write a tool](../how-to/write-a-tool.md) |
@@ -102,7 +102,7 @@ Each row says what you want, the seam that does it, and where it lives. "Tier" t
 | `gotato.ReadBack`, `record.Originals` | [Read back from your own store](../how-to/read-back-from-your-own-store.md) |
 | `model.WireAPI`, `Connection`, `Retry`, `Classifier` | [Customize the model bridge](../how-to/customize-the-model-bridge.md) |
 
-## The common seams in brief
+## The common Extensions in brief
 
 ### Model
 
@@ -114,9 +114,9 @@ A tool is a `gotato.Tool`. `NewFuncTool` builds one from a Go function, and its 
 
 ### Store
 
-A Store is where Records live. The memory and file stores ship with `store`. A `store.Store` is two seams side by side: `Records` (`Create`, `Append`, `Load`, `Log`, `Delete`) and `Liveness` (`Beat`, `Instance`), so they may live in two databases. A `Records` may also be a `store.Lister`, which `Runner.Sessions` and `GET /v1/sessions` need and the runtime does not; without one they answer `not_supported`. For a database of your own, implement them and run `storetest.RunRecords`, `RunLiveness` and, if you list, `RunLister` (package `store/storetest`) on it; the suite names the rules the Runner relies on. Definitions are a separate contract, below.
+A Store is where Records live. The memory and file stores ship with `store`. A `store.Store` is two Extensions side by side: `Records` (`Create`, `Append`, `Load`, `Log`, `Delete`) and `Liveness` (`Beat`, `Instance`), so they may live in two databases. A `Records` may also be a `store.Lister`, which `Runner.Sessions` and `GET /v1/sessions` need and the runtime does not; without one they answer `not_supported`. For a database of your own, implement them and run `storetest.RunRecords`, `RunLiveness` and, if you list, `RunLister` (package `store/storetest`) on it; the suite names the rules the Runner relies on. Definitions are a separate contract, below.
 
-## What is not a seam
+## What is not an Extension
 
 Gotato has no hook for roles, agent hierarchy, workflow or UI. Those belong to your application, which keeps them in `Session.Metadata` ([GLOSSARY.md](../../GLOSSARY.md)).
 
