@@ -70,7 +70,7 @@ func TestARunOverHTTP(t *testing.T) {
 ```
 
 - `go test -race ./...` is the check to run: a handler is concurrent by nature.
-- A test of the HTTP wire itself, such as an error table, asserts on the JSON and the `Gotato-Not-Run` and `Gotato-Retryable` headers, not on prose. See [HTTP in five minutes](http-in-five-minutes.md).
+- A test of the HTTP wire itself, such as an error table, asserts on the JSON and the `Gotato-Not-Run` and `Gotato-Retryable` headers, not on prose. See [HTTP in five minutes](../tutorials/http-in-five-minutes.md).
 - A test of a graceful shutdown starts a Run on a slow model, calls `runner.Drain`, and checks the Run `completed`: [A minimal main](../tutorials/a-minimal-main.md).
 
 ## See also
