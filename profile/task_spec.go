@@ -58,15 +58,15 @@ func (t TaskSpec) validate() error {
 	return nil
 }
 
-// Narrow checks that the TaskSpec only narrows p, its AgentProfile: its Tools
+// narrow checks that the TaskSpec only narrows p, its AgentProfile: its Tools
 // and ToolSets are some of p's, its MaxEffect is no higher, its RunTimeout no
-// longer, and its Sampling.MaxTokens no higher. It returns a *WidenError for
-// the first bound that widens, or an *UnknownNameError when a name is p's and
+// longer, and its Sampling.MaxTokens no higher. It returns a *widenError for
+// the first bound that widens, or an *unknownNameError when a name is p's and
 // the Catalog's alike unknown (the Catalog may be nil).
 //
 // An AgentProfile with no cap, no deadline or no MaxTokens (its own, else the
 // Model's default) has nothing to widen: a bound the TaskSpec sets is narrower.
-func (t TaskSpec) Narrow(p AgentProfile, catalog *Catalog) error {
+func (t TaskSpec) narrow(p AgentProfile, catalog *Catalog) error {
 	if err := t.narrowTools(p, catalog); err != nil {
 		return err
 	}
@@ -85,9 +85,9 @@ func (t TaskSpec) Narrow(p AgentProfile, catalog *Catalog) error {
 	return nil
 }
 
-// widens is the *WidenError for a bound of the TaskSpec that widens p.
+// widens is the *widenError for a bound of the TaskSpec that widens p.
 func (t TaskSpec) widens(p AgentProfile, bound, detail string) error {
-	return &WidenError{Task: t.Name, Profile: p.Name, Bound: bound, Detail: detail}
+	return &widenError{Task: t.Name, Profile: p.Name, Bound: bound, Detail: detail}
 }
 
 // narrowTools checks that the TaskSpec's Tools are some of p's.
@@ -100,7 +100,7 @@ func (t TaskSpec) narrowTools(p AgentProfile, catalog *Catalog) error {
 		if have[id] {
 			continue
 		}
-		if _, err := catalog.Tool(id); err != nil {
+		if _, err := catalog.tool(id); err != nil {
 			return err
 		}
 		return t.widens(p, "tools", fmt.Sprintf("Tool %q is not the AgentProfile's", id))
@@ -118,7 +118,7 @@ func (t TaskSpec) narrowToolSets(p AgentProfile, catalog *Catalog) error {
 		if have[name] {
 			continue
 		}
-		if _, err := catalog.ToolSet(name); err != nil {
+		if _, err := catalog.toolSet(name); err != nil {
 			return err
 		}
 		return t.widens(p, "toolsets", fmt.Sprintf("ToolSet %q is not the AgentProfile's", name))
@@ -151,10 +151,10 @@ func (p AgentProfile) maxTokens() uint32 {
 	return p.Model.Config().Sampling.MaxTokens
 }
 
-// Apply returns p as the TaskSpec runs it: the Background after the
+// apply returns p as the TaskSpec runs it: the Background after the
 // instruction, the Tools and ToolSets the TaskSpec keeps, its cap, deadline and
-// Sampling over p's. p is not changed. Apply trusts that Narrow said yes.
-func (t TaskSpec) Apply(p AgentProfile) AgentProfile {
+// Sampling over p's. p is not changed. apply trusts that narrow said yes.
+func (t TaskSpec) apply(p AgentProfile) AgentProfile {
 	switch {
 	case t.Background == "":
 	case p.Instruction == "":

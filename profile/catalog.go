@@ -77,32 +77,32 @@ func (c *Catalog) addToolSets(toolSets []gotato.ToolSet) error {
 	return nil
 }
 
-// Model returns the model of that name, or an *UnknownNameError.
-func (c *Catalog) Model(name string) (gotato.Model, error) {
+// model returns the model of that name, or an *unknownNameError.
+func (c *Catalog) model(name string) (gotato.Model, error) {
 	if c != nil {
 		if model, ok := c.models[name]; ok {
 			return model, nil
 		}
 	}
-	return nil, &UnknownNameError{Kind: KindModel, Name: name}
+	return nil, &unknownNameError{Kind: kindModel, Name: name}
 }
 
-// Tool returns the Tool with that ID, or an *UnknownNameError.
-func (c *Catalog) Tool(name string) (gotato.Tool, error) {
+// tool returns the Tool with that ID, or an *unknownNameError.
+func (c *Catalog) tool(name string) (gotato.Tool, error) {
 	if c != nil {
 		if tool, ok := c.tools[name]; ok {
 			return tool, nil
 		}
 	}
-	return nil, &UnknownNameError{Kind: KindTool, Name: name}
+	return nil, &unknownNameError{Kind: kindTool, Name: name}
 }
 
-// ToolSet returns the ToolSet with that name, or an *UnknownNameError.
-func (c *Catalog) ToolSet(name string) (gotato.ToolSet, error) {
+// toolSet returns the ToolSet with that name, or an *unknownNameError.
+func (c *Catalog) toolSet(name string) (gotato.ToolSet, error) {
 	if c != nil {
 		if set, ok := c.toolSets[name]; ok {
 			return set, nil
 		}
 	}
-	return nil, &UnknownNameError{Kind: KindToolSet, Name: name}
+	return nil, &unknownNameError{Kind: kindToolSet, Name: name}
 }

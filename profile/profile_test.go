@@ -149,7 +149,7 @@ func TestALaterRegistrationReplaces(t *testing.T) {
 	if err := reg.RegisterTaskSpecInline(task); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.RegisterTaskSpecWithStore("daily", definitionsWith(t, profile.KindTaskSpec, "daily", `{"profile":"writer","background":"two"}`)); err != nil {
+	if err := reg.RegisterTaskSpecWithStore("daily", definitionsWith(t, "task_spec", "daily", `{"profile":"writer","background":"two"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := reg.TaskSpec(ctx, "daily"); err != nil || got.Background != "two" {
@@ -204,8 +204,7 @@ func TestAStoredDefinitionNamesOnlyWhatTheCatalogOffers(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := reg.AgentProfile(ctx, "p")
-		var unknown *profile.UnknownNameError
-		if !errors.Is(err, profile.ErrUnknownName) || !errors.As(err, &unknown) || unknown.Kind != name {
+		if !errors.Is(err, profile.ErrUnknownName) || profile.UnknownKind(err) != name {
 			t.Errorf("%s: %v", name, err)
 		}
 		if !gotato.IsCode(err, gotato.CodeInvalidArgument) {
@@ -312,11 +311,9 @@ func TestATaskSpecThatWidensIsRefused(t *testing.T) {
 	for bound, spec := range cases {
 		spec.Name, spec.Profile = "job", "writer"
 		_, err := reg.Narrowed(ctx, spec)
-		var widen *profile.WidenError
-		var unknown *profile.UnknownNameError
 		switch {
-		case bound == "toolsets" && errors.As(err, &unknown) && unknown.Kind == profile.KindToolSet:
-		case errors.As(err, &widen) && widen.Bound == bound:
+		case bound == "toolsets" && profile.UnknownKind(err) == "toolset":
+		case profile.WidenBound(err) == bound:
 		default:
 			t.Errorf("%s: %v", bound, err)
 		}
@@ -333,8 +330,7 @@ func TestATaskSpecThatWidensIsRefused(t *testing.T) {
 	if err := reg.RegisterAgentProfileInline(only); err != nil {
 		t.Fatal(err)
 	}
-	var widen *profile.WidenError
-	if _, err := reg.Narrowed(ctx, spec); !errors.As(err, &widen) || widen.Bound != "toolsets" {
+	if _, err := reg.Narrowed(ctx, spec); profile.WidenBound(err) != "toolsets" {
 		t.Fatalf("%v", err)
 	}
 }

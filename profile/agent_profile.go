@@ -45,8 +45,8 @@ const (
 	ToolSetActive ToolSetMode = "active"
 )
 
-// Valid reports whether the mode is one of the three, or empty (listed).
-func (m ToolSetMode) Valid() bool {
+// valid reports whether the mode is one of the three, or empty (listed).
+func (m ToolSetMode) valid() bool {
 	switch m {
 	case "", ToolSetListed, ToolSetFolded, ToolSetActive:
 		return true
@@ -156,7 +156,7 @@ func (p AgentProfile) validate() error {
 		if set.Set == nil {
 			return invalid(fmt.Sprintf("AgentProfile %q has a nil ToolSet at ToolSets[%d]", p.Name, i))
 		}
-		if !set.Mode.Valid() {
+		if !set.Mode.valid() {
 			return invalid(fmt.Sprintf("AgentProfile %q has unknown ToolSet Mode %q", p.Name, set.Mode))
 		}
 	}

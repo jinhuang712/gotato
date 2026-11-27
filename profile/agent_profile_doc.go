@@ -12,11 +12,11 @@ import (
 )
 
 // KindAgentProfile is the kind under which a store keeps AgentProfile
-// documents (store.Definitions), and KindTaskSpec the kind of TaskSpecs.
-const (
-	KindAgentProfile = "agent_profile"
-	KindTaskSpec     = "task_spec"
-)
+// documents (store.Definitions).
+const KindAgentProfile = "agent_profile"
+
+// kindTaskSpec is the kind of TaskSpec documents.
+const kindTaskSpec = "task_spec"
 
 // AgentProfileDoc is the stored shape of an AgentProfile: data only. It names a
 // model, Tools and ToolSets, which a Catalog resolves, and holds numbers and
@@ -61,12 +61,12 @@ type CompactDoc struct {
 	Location string `json:"location,omitempty"`
 }
 
-// DecodeAgentProfile reads the document stored under name as an AgentProfile,
+// decodeAgentProfile reads the document stored under name as an AgentProfile,
 // with the model, Tools and ToolSets resolved through the Catalog (which may be
 // nil when the document names none). It refuses a field it does not know, a name
-// the Catalog lacks (*UnknownNameError), and a value that cannot work. It does
+// the Catalog lacks (ErrUnknownName), and a value that cannot work. It does
 // not narrow or look anything else up: the Registry does that.
-func DecodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile, error) {
+func decodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile, error) {
 	var d AgentProfileDoc
 	if err := decodeStrict(doc, &d); err != nil {
 		return AgentProfile{}, invalid(fmt.Sprintf("AgentProfile %q: %v", name, err))
@@ -74,7 +74,7 @@ func DecodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile
 	if d.Name != "" && d.Name != name {
 		return AgentProfile{}, invalid(fmt.Sprintf("AgentProfile %q: the document is named %q", name, d.Name))
 	}
-	model, err := catalog.Model(d.Model)
+	model, err := catalog.model(d.Model)
 	if err != nil {
 		return AgentProfile{}, err
 	}
@@ -98,14 +98,14 @@ func DecodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile
 // decodeToolRefs resolves the Tools and ToolSets d names through the Catalog into p.
 func decodeToolRefs(p *AgentProfile, d AgentProfileDoc, catalog *Catalog) error {
 	for _, id := range d.Tools {
-		tool, err := catalog.Tool(id)
+		tool, err := catalog.tool(id)
 		if err != nil {
 			return err
 		}
 		p.Tools = append(p.Tools, tool)
 	}
 	for _, ref := range d.ToolSets {
-		set, err := catalog.ToolSet(ref.Name)
+		set, err := catalog.toolSet(ref.Name)
 		if err != nil {
 			return err
 		}
@@ -133,7 +133,7 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 // ErrNotData for a profile that holds Go values a document cannot carry
 // (ToolSources, Extensions, a ToolSearcher, ContextBuilder, ReadBack or a part
 // of Compact), and for a Compact that sets a window, which the Runner fills
-// from the model. DecodeAgentProfile reads it back through a Catalog that holds
+// from the model. decodeAgentProfile reads it back through a Catalog that holds
 // the same names.
 func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
 	c := p.Compact

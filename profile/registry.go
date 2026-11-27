@@ -95,7 +95,7 @@ func (r *Registry) RegisterAgentProfileWithStore(name string, defs store.Definit
 }
 
 // RegisterTaskSpecWithStore registers name as a TaskSpec read from defs, under
-// kind KindTaskSpec, at every lookup.
+// kind kindTaskSpec, at every lookup.
 func (r *Registry) RegisterTaskSpecWithStore(name string, defs store.Definitions) error {
 	name, err := storeName(name, defs)
 	if err != nil {
@@ -121,7 +121,7 @@ func storeName(name string, defs store.Definitions) (string, error) {
 // AgentProfile returns the AgentProfile registered as name: the value, or the
 // document read from its store, resolved through the Catalog. A name that is
 // registered nowhere, and a stored one whose row is gone, fail with
-// ErrNotRegistered; a name the Catalog lacks fails with an *UnknownNameError.
+// ErrNotRegistered; a name the Catalog lacks fails with ErrUnknownName.
 func (r *Registry) AgentProfile(ctx context.Context, name string) (AgentProfile, error) {
 	r.mu.RLock()
 	src, ok := r.agents[name]
@@ -136,7 +136,7 @@ func (r *Registry) AgentProfile(ctx context.Context, name string) (AgentProfile,
 	if err != nil {
 		return AgentProfile{}, loadFailed("AgentProfile", name, err)
 	}
-	return DecodeAgentProfile(name, doc, r.catalog)
+	return decodeAgentProfile(name, doc, r.catalog)
 }
 
 // TaskSpec returns the TaskSpec registered as name, as AgentProfile does. It
@@ -151,7 +151,7 @@ func (r *Registry) TaskSpec(ctx context.Context, name string) (TaskSpec, error) 
 	case src.value != nil:
 		return *src.value, nil
 	}
-	doc, err := src.defs.LoadDefinition(ctx, KindTaskSpec, name)
+	doc, err := src.defs.LoadDefinition(ctx, kindTaskSpec, name)
 	if err != nil {
 		return TaskSpec{}, loadFailed("TaskSpec", name, err)
 	}
@@ -161,7 +161,7 @@ func (r *Registry) TaskSpec(ctx context.Context, name string) (TaskSpec, error) 
 // Narrowed returns the AgentProfile t names, as t runs it: the check that t
 // only narrows it, and that every name t keeps is known, is made here, once the
 // profile is resolved whether it came inline or from a store, and then
-// TaskSpec.Apply. It is the one way a TaskSpec reaches a Session, for a
+// applying the TaskSpec. It is the one way a TaskSpec reaches a Session, for a
 // registered TaskSpec and for one a request carries alike.
 func (r *Registry) Narrowed(ctx context.Context, t TaskSpec) (AgentProfile, error) {
 	if err := t.validate(); err != nil {
@@ -171,10 +171,10 @@ func (r *Registry) Narrowed(ctx context.Context, t TaskSpec) (AgentProfile, erro
 	if err != nil {
 		return AgentProfile{}, fmt.Errorf("TaskSpec %q: %w", t.Name, err)
 	}
-	if err := t.Narrow(p, r.catalog); err != nil {
+	if err := t.narrow(p, r.catalog); err != nil {
 		return AgentProfile{}, err
 	}
-	return t.Apply(p), nil
+	return t.apply(p), nil
 }
 
 // AgentProfiles lists the registered AgentProfile names, sorted.
