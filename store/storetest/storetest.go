@@ -67,7 +67,7 @@ type OpenDefinitions func() store.Definitions
 // returns how to open handles on it, and how to clean it up.
 type DefinitionsBacking func() (OpenDefinitions, func(), error)
 
-// LivenessOption configures RunLiveness and CheckLiveness.
+// LivenessOption configures RunLiveness.
 type LivenessOption func(*livenessConfig)
 
 type livenessConfig struct {
@@ -230,40 +230,6 @@ func RunDefinitions(t *testing.T, backing DefinitionsBacking) {
 			}
 		})
 	}
-}
-
-// CheckRecords runs every check of store.Records, each on a new backing
-// store, and returns the problems it found, named by check. It needs no
-// testing package: a tool can check a store at startup.
-func CheckRecords(ctx context.Context, backing Backing) []error {
-	return problemsOf(ctx, backing, recordsChecks)
-}
-
-// CheckLister is CheckRecords for the checks of store.Lister.
-func CheckLister(ctx context.Context, backing Backing) []error {
-	return problemsOf(ctx, backing, listerChecks)
-}
-
-func problemsOf(ctx context.Context, backing Backing, checks []check) []error {
-	var problems []error
-	for _, c := range checks {
-		if err := runCheck(ctx, backing, c); err != nil {
-			problems = append(problems, fmt.Errorf("%s: %w", c.name, err))
-		}
-	}
-	return problems
-}
-
-// CheckLiveness is CheckRecords for the checks of store.Liveness.
-func CheckLiveness(ctx context.Context, backing LivenessBacking, options ...LivenessOption) []error {
-	config := newLivenessConfig(options)
-	var problems []error
-	for _, c := range livenessChecks {
-		if err := runLivenessCheck(ctx, backing, config, c); err != nil {
-			problems = append(problems, fmt.Errorf("%s: %w", c.name, err))
-		}
-	}
-	return problems
 }
 
 func runCheck(ctx context.Context, backing Backing, c check) error {
