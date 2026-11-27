@@ -73,7 +73,7 @@ func (OldestToHalf) Pick(segments []gotato.Segment, budgetTokens int) int {
 	sizes := make([]int, len(segments))
 	total := 0
 	for i, segment := range segments {
-		sizes[i] = EstimateTokens(segment.Messages)
+		sizes[i] = estimateTokens(segment.Messages)
 		total += sizes[i]
 	}
 	if total <= budgetTokens {

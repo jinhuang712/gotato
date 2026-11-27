@@ -48,7 +48,7 @@ func withinBudget(messages []gotato.Message, budget, floor int) int {
 	total := 0
 	start := len(messages)
 	for i := len(messages) - 1; i >= floor; i-- {
-		total += EstimateTokens(messages[i : i+1])
+		total += estimateTokens(messages[i : i+1])
 		if total > budget {
 			break
 		}

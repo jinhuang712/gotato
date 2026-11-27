@@ -26,6 +26,7 @@ var (
 	CloneSegments          = cloneSegments
 	TaggedPart             = taggedPart
 	NumberAttr             = numberAttr
+	EstimateTokens         = estimateTokens
 )
 
 // CloseWithoutCheckpoint is Record.closeSegment.

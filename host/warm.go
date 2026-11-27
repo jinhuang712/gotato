@@ -228,7 +228,7 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 		spec = current
 	}
 	minTokens := r.warmPolicy.minTokens()
-	if minTokens > 0 && record.EstimateTokens(rec.Tail()) < minTokens {
+	if minTokens > 0 && estimateTokens(rec.Tail()) < minTokens {
 		return
 	}
 	if !r.resumeIdle(ctx, entry, writer) {

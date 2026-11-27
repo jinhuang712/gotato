@@ -21,8 +21,9 @@
 //
 // The layers between the core and the host hand the host the calls only it
 // makes in the same way, each set in the init of the package that declares
-// it: store the options and calls that tie a Writer to its Instance, and
-// profile the document of the TaskSpec a Record keeps.
+// it: store the options and calls that tie a Writer to its Instance,
+// profile the document of the TaskSpec a Record keeps, and record the estimate
+// of Messages and the Report of a live Session.
 //
 // Nothing here is a second API: a host outside this module cannot import an
 // internal package. If a second host of Gotato Sessions is ever written, this
@@ -151,4 +152,16 @@ var (
 	// document stored under the name read back as a TaskSpec; an empty name
 	// takes the document's own.
 	DecodeTaskSpec any
+)
+
+// The calls of package record that only the host makes, as it sizes a warm
+// copy's tail and describes a live Session's Context. Each is nil until record
+// is loaded, and set by its init.
+var (
+	// EstimateTokens is func([]gotato.Message) int: the bytes/4 estimate of
+	// the JSON encoding of the Messages a provider would receive.
+	EstimateTokens any
+	// ReportOf is func(gotato.ContextInspection) record.Report: the Report of
+	// the ContextInspection a live Session returns.
+	ReportOf any
 )

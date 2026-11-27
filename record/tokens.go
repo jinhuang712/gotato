@@ -13,10 +13,10 @@ func requestOverhead(request gotato.ModelRequest) int {
 	return tokensOf(len(request.SystemInstructions) + len(tools))
 }
 
-// EstimateTokens is the bytes/4 heuristic over the JSON encoding of the
+// estimateTokens is the bytes/4 heuristic over the JSON encoding of the
 // Messages a provider would receive. Provider-reported usage lives in the
 // Session's Run records; this estimate exists for budgets and inspection.
-func EstimateTokens(messages []gotato.Message) int {
+func estimateTokens(messages []gotato.Message) int {
 	encoded, _ := json.Marshal(gotato.ForModel(messages))
 	return tokensOf(len(encoded))
 }

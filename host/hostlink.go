@@ -57,3 +57,10 @@ var (
 	encodeTaskSpec = hostlink.EncodeTaskSpec.(func(profile.TaskSpec) ([]byte, error))
 	decodeTaskSpec = hostlink.DecodeTaskSpec.(func(string, []byte) (profile.TaskSpec, error))
 )
+
+// The calls of package record that only the host makes, handed over through
+// internal/hostlink in the same way and asserted here.
+var (
+	estimateTokens = hostlink.EstimateTokens.(func([]gotato.Message) int)
+	reportOf       = hostlink.ReportOf.(func(gotato.ContextInspection) record.Report)
+)

@@ -233,7 +233,7 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 	segments := store.Segments()
 	stretch := store.Tail()
 	all := slices.Concat(flatten(segments), stretch)
-	if call.minTokens > 0 && EstimateTokens(stretch) < call.minTokens {
+	if call.minTokens > 0 && estimateTokens(stretch) < call.minTokens {
 		return skippedResult(store, all, CompactReasonBelowMinTokens), nil
 	}
 	if call.why == "" {
@@ -284,8 +284,8 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		RecapError:       recap.failure,
 		RecapUsage:       recap.usage,
 		Segment:          segment.Number,
-		TokensBefore:     EstimateTokens(all),
-		TokensAfter:      EstimateTokens(after),
+		TokensBefore:     estimateTokens(all),
+		TokensAfter:      estimateTokens(after),
 		BytesBefore:      len(before),
 		BytesAfter:       len(encoded),
 		CeilingTokens:    call.EffectiveCeilingTokens(),
@@ -325,14 +325,14 @@ func mergeAfterClose(ctx context.Context, store SegmentStore, c Compactor, why g
 	if merge.Merged || merge.Error != "" {
 		result.Merge = &merge
 		merged := contextOf(store, store.Segments())
-		result.MessagesAfter, result.TokensAfter = len(merged), EstimateTokens(merged)
+		result.MessagesAfter, result.TokensAfter = len(merged), estimateTokens(merged)
 	}
 	return result, nil
 }
 
 // skippedResult is the Result of a Compact that closes nothing, for reason.
 func skippedResult(store SegmentStore, all []gotato.Message, reason CompactReason) Result {
-	tokens := EstimateTokens(all)
+	tokens := estimateTokens(all)
 	return Result{SessionID: store.ID(), Reason: reason, MessagesBefore: len(all), MessagesAfter: len(all), TokensBefore: tokens, TokensAfter: tokens}
 }
 

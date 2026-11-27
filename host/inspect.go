@@ -38,7 +38,7 @@ func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectCo
 	if err != nil {
 		return record.Report{}, err
 	}
-	report := record.ReportOf(inspection)
+	report := reportOf(inspection)
 	report.SessionID = s.ID()
 	report.Compactions = s.Compactions()
 	if auto != nil {

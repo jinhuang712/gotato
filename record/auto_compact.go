@@ -101,7 +101,7 @@ func (a *AutoCompactor) turnState(pending gotato.PendingTurn, ceiling, overhead 
 	if pending.Turn == 1 {
 		// Sized as a merge sizes them, one Segment at a time.
 		for _, segment := range segments {
-			state.SegmentTokens += EstimateTokens(segment.Messages)
+			state.SegmentTokens += estimateTokens(segment.Messages)
 		}
 	}
 	return state
@@ -112,7 +112,7 @@ func (a *AutoCompactor) turnState(pending gotato.PendingTurn, ceiling, overhead 
 func (a *AutoCompactor) checkCeiling(prepared gotato.TurnPrepared, dropped bool, overhead, ceiling int) error {
 	// After a compaction the old usage no longer counts: the size is
 	// estimated afresh from what the Context is now.
-	fresh := EstimateTokens(slices.Concat(flatten(a.store.Segments()), a.store.Tail())) + overhead
+	fresh := estimateTokens(slices.Concat(flatten(a.store.Segments()), a.store.Tail())) + overhead
 	if fresh <= ceiling {
 		return nil
 	}
@@ -289,8 +289,8 @@ func (a *AutoCompactor) size(messages []gotato.Message, overhead int) int {
 	for i, message := range slices.Backward(messages) {
 		usage := message.Usage
 		if message.Role == gotato.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
-			return int(usage.InputTokens+usage.OutputTokens) + EstimateTokens(messages[i+1:])
+			return int(usage.InputTokens+usage.OutputTokens) + estimateTokens(messages[i+1:])
 		}
 	}
-	return EstimateTokens(messages) + overhead
+	return estimateTokens(messages) + overhead
 }

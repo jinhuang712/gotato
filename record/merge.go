@@ -107,7 +107,7 @@ func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget in
 func mergeSizes(segments []gotato.Segment, budget int) MergeResult {
 	result := MergeResult{BudgetTokens: budget}
 	for _, segment := range segments {
-		result.SegmentTokens += EstimateTokens(segment.Messages)
+		result.SegmentTokens += estimateTokens(segment.Messages)
 	}
 	switch {
 	case result.SegmentTokens <= budget:
@@ -234,8 +234,8 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 		RecapUsage:       result.RecapUsage,
 		Segment:          merged.Number,
 		Merged:           merged.Numbers(),
-		TokensBefore:     EstimateTokens(before),
-		TokensAfter:      EstimateTokens(after),
+		TokensBefore:     estimateTokens(before),
+		TokensAfter:      estimateTokens(after),
 		BytesBefore:      len(beforeBytes),
 		BytesAfter:       len(afterBytes),
 		CeilingTokens:    c.EffectiveCeilingTokens(),
