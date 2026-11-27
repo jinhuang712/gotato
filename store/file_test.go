@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -146,7 +147,7 @@ func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runSession(t, s, testkit.EchoModel{}, "first")
+	journaltest.RunSession(t, s, testkit.EchoModel{}, "first")
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +164,7 @@ func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
 		t.Fatalf("metadata lost: %v", loaded.Metadata())
 	}
 	model := testkit.NewFakeModel(testkit.Text("second answer"))
-	runSession(t, loaded, model, "second")
+	journaltest.RunSession(t, loaded, model, "second")
 	request, _ := model.LastRequest()
 	if len(request.Messages) != 3 || gotato.TextOf(request.Messages[0]) != "first" {
 		t.Fatalf("continued run saw %d messages", len(request.Messages))

@@ -48,12 +48,13 @@ var allowedImports = map[string][]string{
 	"host":    {"gotato", "internal/hostlink", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
-	"host/internal/clock":     {},
-	"host/internal/heartbeat": {"gotato", "host/internal/clock", "internal/text", "store"},
-	"host/internal/runs":      {"host/internal/warm"},
-	"host/internal/warm":      {"host/internal/clock"},
-	"adapter/http":            {"gotato", "host", "record", "store"},
-	"adapter/mcp":             {"gotato"},
+	"host/internal/clock":           {},
+	"host/internal/clock/clocktest": {"host/internal/clock"}, // the clock a test moves by hand
+	"host/internal/heartbeat":       {"gotato", "host/internal/clock", "internal/text", "store"},
+	"host/internal/runs":            {"host/internal/warm"},
+	"host/internal/warm":            {"host/internal/clock"},
+	"adapter/http":                  {"gotato", "host", "record", "store"},
+	"adapter/mcp":                   {"gotato"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a

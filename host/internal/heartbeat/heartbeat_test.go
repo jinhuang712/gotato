@@ -9,72 +9,9 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/host/internal/clock"
+	"github.com/jinhuang712/gotato/host/internal/clock/clocktest"
 	"github.com/jinhuang712/gotato/store"
 )
-
-// manual is a clock a test advances itself; its timers fire inside Advance, on
-// the caller's goroutine, so every renewal has finished when Advance returns.
-type manual struct {
-	mu     sync.Mutex
-	now    time.Time
-	timers []*manualTimer
-}
-
-type manualTimer struct {
-	c       *manual
-	at      time.Time
-	f       func()
-	stopped bool
-	fired   bool
-}
-
-func (m *manual) Now() time.Time {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.now
-}
-
-func (m *manual) AfterFunc(d time.Duration, f func()) clock.Timer {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	t := &manualTimer{c: m, at: m.now.Add(d), f: f}
-	m.timers = append(m.timers, t)
-	return t
-}
-
-func (t *manualTimer) Stop() bool {
-	t.c.mu.Lock()
-	defer t.c.mu.Unlock()
-	was := !t.stopped && !t.fired
-	t.stopped = true
-	return was
-}
-
-func (m *manual) Advance(d time.Duration) {
-	m.mu.Lock()
-	target := m.now.Add(d)
-	m.mu.Unlock()
-	for {
-		m.mu.Lock()
-		var next *manualTimer
-		for _, t := range m.timers {
-			if !t.stopped && !t.fired && !t.at.After(target) && (next == nil || t.at.Before(next.at)) {
-				next = t
-			}
-		}
-		if next == nil {
-			m.now = target
-			m.mu.Unlock()
-			return
-		}
-		next.fired = true
-		if next.at.After(m.now) {
-			m.now = next.at
-		}
-		m.mu.Unlock()
-		next.f()
-	}
-}
 
 // flaky is a Liveness store a test can make refuse a renewal.
 type flaky struct {
@@ -112,7 +49,7 @@ func (r *recorder) config(st store.Liveness, c clock.Clock) Config {
 
 func TestLiveWritesTheRowOnceAndRenewsItEveryThirdOfTheTTL(t *testing.T) {
 	ctx := context.Background()
-	c := &manual{now: time.Unix(1000, 0)}
+	c := clocktest.New(time.Unix(1000, 0))
 	st := &flaky{Liveness: store.NewMemoryStore()}
 	rec := &recorder{}
 	row := New(rec.config(st, c))
@@ -142,7 +79,7 @@ func TestLiveWritesTheRowOnceAndRenewsItEveryThirdOfTheTTL(t *testing.T) {
 
 func TestGuardRefusesOnceRenewalsFailAndTellsOnce(t *testing.T) {
 	ctx := context.Background()
-	c := &manual{now: time.Unix(1000, 0)}
+	c := clocktest.New(time.Unix(1000, 0))
 	st := &flaky{Liveness: store.NewMemoryStore()}
 	rec := &recorder{}
 	row := New(rec.config(st, c))
@@ -174,7 +111,7 @@ func TestGuardRefusesOnceRenewalsFailAndTellsOnce(t *testing.T) {
 
 func TestExpiredRowTakesANewNameAndRefusesTheOldOne(t *testing.T) {
 	ctx := context.Background()
-	c := &manual{now: time.Unix(1000, 0)}
+	c := clocktest.New(time.Unix(1000, 0))
 	st := &flaky{Liveness: store.NewMemoryStore()}
 	rec := &recorder{}
 	row := New(rec.config(st, c))
@@ -205,7 +142,7 @@ func TestExpiredRowTakesANewNameAndRefusesTheOldOne(t *testing.T) {
 
 func TestMarkDrainingIsCarriedByTheRow(t *testing.T) {
 	ctx := context.Background()
-	c := &manual{now: time.Unix(1000, 0)}
+	c := clocktest.New(time.Unix(1000, 0))
 	st := &flaky{Liveness: store.NewMemoryStore()}
 	row := New((&recorder{}).config(st, c))
 	t.Cleanup(func() { _ = row.Close(ctx) })
@@ -224,7 +161,7 @@ func TestMarkDrainingIsCarriedByTheRow(t *testing.T) {
 
 func TestCloseRemovesTheRowAndRefusesLaterWrites(t *testing.T) {
 	ctx := context.Background()
-	c := &manual{now: time.Unix(1000, 0)}
+	c := clocktest.New(time.Unix(1000, 0))
 	st := &flaky{Liveness: store.NewMemoryStore()}
 	rec := &recorder{}
 	row := New(rec.config(st, c))

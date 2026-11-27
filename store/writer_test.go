@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -29,9 +30,9 @@ func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
 	if claim := second.Record().Claim(); claim.Instance != "instance-b" || claim.Epoch != 2 {
 		t.Fatalf("claim = %+v, want instance-b at epoch 2", claim)
 	}
-	commit(t, second, gotato.UserMessage("from b"))
+	journaltest.Commit(t, second, gotato.UserMessage("from b"))
 	_ = first.Record().Append(gotato.UserMessage("from a, stale"))
-	_, err = first.Write(ctx, []gotato.Event{messageEvent(gotato.UserMessage("from a, stale"))})
+	_, err = first.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("from a, stale"))})
 	if !errors.Is(err, store.ErrConflict) || !gotato.IsCode(err, gotato.CodeConflict) {
 		t.Fatalf("stale Flush = %v, want a conflict", err)
 	}
@@ -78,7 +79,7 @@ func TestCreateIsBusyUntilReleasedUnlessIdle(t *testing.T) {
 	if loaded, err := st.Load(ctx, "busy"); err != nil || heldOf(t, loaded) || loaded.Seq != 3 {
 		t.Fatalf("after Release = %+v, %v; want idle at head 3", loaded.Header.Info, err)
 	}
-	if kinds := storedKinds(t, st, "busy", 0); len(kinds) != 3 || kinds[2] != gotato.EventKindSessionReleased {
+	if kinds := journaltest.StoredKinds(t, st, "busy", 0); len(kinds) != 3 || kinds[2] != gotato.EventKindSessionReleased {
 		t.Fatalf("entries = %v, want session_created, session_claimed, session_released", kinds)
 	}
 
@@ -228,27 +229,27 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := kindsOf(published); len(got) != 2 || got[0] != gotato.EventKindSessionCreated || got[1] != gotato.EventKindSessionClaimed {
+	if got := journaltest.KindsOf(published); len(got) != 2 || got[0] != gotato.EventKindSessionCreated || got[1] != gotato.EventKindSessionClaimed {
 		t.Fatalf("Create published %v", got)
 	}
 	writer.Record().Set("agent", "support")
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := kindsOf(published); len(got) != 3 || got[2] != gotato.EventKindMetadataChanged {
+	if got := journaltest.KindsOf(published); len(got) != 3 || got[2] != gotato.EventKindMetadataChanged {
 		t.Fatalf("Flush published %v", got)
 	}
 	// What a live Session writes through Write is returned to it, and sent by
 	// the publisher before Write returns.
-	events, err := writer.Write(ctx, []gotato.Event{messageEvent(gotato.UserMessage("hi"))})
+	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("hi"))})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("Write = %v, %v", events, err)
 	}
-	if got := kindsOf(published); len(got) != 4 || got[3] != gotato.EventKindMessageCommitted {
+	if got := journaltest.KindsOf(published); len(got) != 4 || got[3] != gotato.EventKindMessageCommitted {
 		t.Fatalf("Write published %v", got)
 	}
 	if err := writer.Flush(ctx); err != nil || len(published) != 4 {
-		t.Fatalf("a Flush with nothing queued published %v, %v", kindsOf(published), err)
+		t.Fatalf("a Flush with nothing queued published %v, %v", journaltest.KindsOf(published), err)
 	}
 	for i, event := range published {
 		if event.Head().Number != uint64(i+1) {
@@ -271,13 +272,13 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := kindsOf(published); len(got) != 1 || got[0] != gotato.EventKindSessionClaimed || published[0].Head().Number != 3 {
+	if got := journaltest.KindsOf(published); len(got) != 1 || got[0] != gotato.EventKindSessionClaimed || published[0].Head().Number != 3 {
 		t.Fatalf("OpenWriter published %v", got)
 	}
 	if err := writer.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := kindsOf(published); len(got) != 2 || got[1] != gotato.EventKindSessionReleased || published[1].Head().Number != 4 {
+	if got := journaltest.KindsOf(published); len(got) != 2 || got[1] != gotato.EventKindSessionReleased || published[1].Head().Number != 4 {
 		t.Fatalf("Release published %v", got)
 	}
 	released, ok := published[1].(gotato.SessionReleased)
@@ -292,7 +293,7 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 		t.Fatalf("stored after the claim = %+v, %v", entries, err)
 	}
 	if err := writer.Release(ctx); err != nil || len(published) != 2 {
-		t.Fatalf("a second Release published %v, %v", kindsOf(published), err)
+		t.Fatalf("a second Release published %v, %v", journaltest.KindsOf(published), err)
 	}
 }
 
@@ -324,11 +325,11 @@ func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 		t.Fatalf("Flush = %v, want a store failure", err)
 	}
 	if len(published) != 0 {
-		t.Fatalf("an Event of a failed write was published: %v", kindsOf(published))
+		t.Fatalf("an Event of a failed write was published: %v", journaltest.KindsOf(published))
 	}
 	st.fail = false
 	if err := writer.Release(ctx); err == nil || len(published) != 0 {
-		t.Fatalf("a Writer that failed went on: %v, published %v", err, kindsOf(published))
+		t.Fatalf("a Writer that failed went on: %v, published %v", err, journaltest.KindsOf(published))
 	}
 }
 
@@ -620,7 +621,7 @@ func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
 		if err := writer.Append(message); err != nil {
 			t.Fatal(err)
 		}
-		written, err := writer.Write(ctx, []gotato.Event{messageEvent(message)})
+		written, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(message)})
 		if err != nil {
 			t.Fatal(err)
 		}

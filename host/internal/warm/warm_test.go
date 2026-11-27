@@ -7,75 +7,13 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/host/internal/clock"
+	"github.com/jinhuang712/gotato/host/internal/clock/clocktest"
 )
-
-// manual is a clock a test advances itself; its timers fire inside Advance.
-type manual struct {
-	mu     sync.Mutex
-	now    time.Time
-	timers []*manualTimer
-}
-
-type manualTimer struct {
-	c       *manual
-	at      time.Time
-	f       func()
-	stopped bool
-	fired   bool
-}
-
-func (m *manual) Now() time.Time {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.now
-}
-
-func (m *manual) AfterFunc(d time.Duration, f func()) clock.Timer {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	t := &manualTimer{c: m, at: m.now.Add(d), f: f}
-	m.timers = append(m.timers, t)
-	return t
-}
-
-func (t *manualTimer) Stop() bool {
-	t.c.mu.Lock()
-	defer t.c.mu.Unlock()
-	was := !t.stopped && !t.fired
-	t.stopped = true
-	return was
-}
-
-func (m *manual) Advance(d time.Duration) {
-	m.mu.Lock()
-	target := m.now.Add(d)
-	m.mu.Unlock()
-	for {
-		m.mu.Lock()
-		var next *manualTimer
-		for _, t := range m.timers {
-			if !t.stopped && !t.fired && !t.at.After(target) && (next == nil || t.at.Before(next.at)) {
-				next = t
-			}
-		}
-		if next == nil {
-			m.now = target
-			m.mu.Unlock()
-			return
-		}
-		next.fired = true
-		if next.at.After(m.now) {
-			m.now = next.at
-		}
-		m.mu.Unlock()
-		next.f()
-	}
-}
 
 func none(string) bool { return false }
 
 func TestVictimIsTheLongestIdleThatIsNotBusy(t *testing.T) {
-	c := &manual{now: time.Unix(0, 0)}
+	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
 	cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
 	c.Advance(time.Minute)
@@ -98,7 +36,7 @@ func TestVictimIsTheLongestIdleThatIsNotBusy(t *testing.T) {
 }
 
 func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
-	c := &manual{now: time.Unix(0, 0)}
+	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
 	expired := map[*Entry[any]]bool{}
 	var mu sync.Mutex
@@ -117,7 +55,7 @@ func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
 }
 
 func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
-	c := &manual{now: time.Unix(0, 0)}
+	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
 	idle := 0
 	cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour, IdleAfter: 55 * time.Minute, OnIdle: func(*Entry[any]) { idle++ }})
@@ -129,7 +67,7 @@ func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
 }
 
 func TestTakeAndRemoveStopTheTimersAndMarkTheEntryDead(t *testing.T) {
-	c := &manual{now: time.Unix(0, 0)}
+	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
 	fired := false
 	plan := Plan[any]{TTL: time.Hour, OnExpire: func(*Entry[any]) { fired = true }}

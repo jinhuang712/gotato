@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -29,7 +30,7 @@ func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Write(context.Background(), []gotato.Event{gotato.TurnEnded{Header: header()}}); err != nil {
+	if _, err := s.Write(context.Background(), []gotato.Event{gotato.TurnEnded{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
 	}
 	got := s.Events()
@@ -43,7 +44,7 @@ func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 // dropped, not an error.
 func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	s := record.New()
-	if _, err := s.Write(context.Background(), []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}, gotato.TurnStarted{Header: header()}}); err != nil {
+	if _, err := s.Write(context.Background(), []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}, gotato.TurnStarted{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(s.Snapshot())
@@ -54,7 +55,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := kindsOf(doc.Events); len(kinds) != 2 || kinds[0] != gotato.EventKindRunStarted || kinds[1] != gotato.EventKindTurnStarted {
+	if kinds := journaltest.KindsOf(doc.Events); len(kinds) != 2 || kinds[0] != gotato.EventKindRunStarted || kinds[1] != gotato.EventKindTurnStarted {
 		t.Fatalf("document events = %v", kinds)
 	}
 	withFuture := []byte(`{"id":"x","schema_version":1,"events":[{"kind":"from_the_future"},{"kind":"turn_started","time":"2026-10-17T12:00:00Z"}]}`)
@@ -62,7 +63,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(withFuture, &future); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := kindsOf(future.Events); len(kinds) != 1 || kinds[0] != gotato.EventKindTurnStarted {
+	if kinds := journaltest.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != gotato.EventKindTurnStarted {
 		t.Fatalf("future document events = %v", kinds)
 	}
 }
@@ -106,10 +107,10 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 				t.Fatal(err)
 			}
 			rec := writer.Record()
-			commit(t, writer, runMessage("u1", "user", "one", "run-a"))
-			commit(t, writer, runMessage("a1", "assistant", "ok one", "run-a"))
-			commit(t, writer, runMessage("u2", "user", "two", "run-b"))
-			commit(t, writer, idMessage("a2", "assistant", "ok two")) // outside a Run
+			journaltest.Commit(t, writer, runMessage("u1", "user", "one", "run-a"))
+			journaltest.Commit(t, writer, runMessage("a1", "assistant", "ok one", "run-a"))
+			journaltest.Commit(t, writer, runMessage("u2", "user", "two", "run-b"))
+			journaltest.Commit(t, writer, idMessage("a2", "assistant", "ok two")) // outside a Run
 			reloaded, err := store.Open(ctx, st, "run-1")
 			if err != nil {
 				t.Fatal(err)

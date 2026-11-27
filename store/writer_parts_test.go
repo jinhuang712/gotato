@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -212,9 +213,9 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commit(t, writer, gotato.UserMessage("question"))
+	journaltest.Commit(t, writer, gotato.UserMessage("question"))
 	for _, text := range []string{"half an ", "answer"} {
-		if _, err := writer.Write(ctx, []gotato.Event{gotato.ReplyPartKept{Header: header(), MessageID: "reply-1", Text: text}}); err != nil {
+		if _, err := writer.Write(ctx, []gotato.Event{gotato.ReplyPartKept{Header: journaltest.Header(), MessageID: "reply-1", Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -223,7 +224,7 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commit(t, next, gotato.UserMessage("again"))
+	journaltest.Commit(t, next, gotato.UserMessage("again"))
 	view, err := store.View(ctx, st, writer.ID())
 	if err != nil {
 		t.Fatal(err)

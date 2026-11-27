@@ -39,7 +39,7 @@ The module root holds the documents and the module files, and no Go code. The tr
 | `gotato/`, `ref/`, `record/`, `store/`, `profile/`, `host/` | The layers of the runtime, from the core down to the host (see *Hard architectural rules*) |
 | `store/storetest/` | The Store contract suite |
 | `model/`, `testkit/` | The bridge to a model over HTTP, and the fakes for tests |
-| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, `layercheck`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, `wikicode` and `gatewayconf`) |
+| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, `wikicode` and `gatewayconf`) |
 | `adapter/http/`, `adapter/mcp/` | Adapters, each a Go module of its own |
 | `examples/larkbot/` | An application, a Go module of its own |
 | `bench/refservice/` | The reference service that GOALS measures, a Go module of its own |
@@ -94,7 +94,7 @@ There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd
 - **Keep `profile` between `host` and `store`.** It holds the AgentProfiles and TaskSpecs a host registers, and imports no `host`.
 - **Keep `model`, `testkit` and the adapters beside the layers.** They import down, and no layer imports them.
 - **Keep the layering test passing.** `gotato/layering_test.go` enforces all of this and holds the allowed imports.
-- **`internal/` holds two kinds of package.** The shared ones (`internal/text`, `internal/hostlink`, `internal/recordlink`) import the standard library only, and any shipped package may import them. Our test tools (`internal/reftasks`, `internal/workload`, `internal/fakemodel`, `internal/layercheck` and `internal/cmd/...`) are imported by no shipped package.
+- **`internal/` holds two kinds of package.** The shared ones (`internal/text`, `internal/hostlink`, `internal/recordlink`) import the standard library only, and any shipped package may import them. Our test tools (`internal/reftasks`, `internal/workload`, `internal/fakemodel`, `internal/layercheck`, `internal/journaltest` and `internal/cmd/...`) are imported by no shipped package.
 - **Prefer the standard library.** Add a dependency only after checking that the standard library or a smaller solution falls short. The root module depends only on `gopkg.in/yaml.v3`, which `internal/cmd/gatewayconf` (the test tools' gateway file) uses and no shipped package imports.
 
 ## Keeping it small

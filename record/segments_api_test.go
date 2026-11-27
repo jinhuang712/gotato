@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -26,7 +27,7 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 			}
 			rec := writer.Record()
 			for _, message := range []gotato.Message{idMessage("u1", "user", "one"), idMessage("a1", "assistant", "ok one"), idMessage("u2", "user", "two"), idMessage("a2", "assistant", "ok two")} {
-				commit(t, writer, message)
+				journaltest.Commit(t, writer, message)
 			}
 			first, err := rec.CloseWithoutCheckpoint(rendered(0, "SEGMENT-ONE-TEXT", "reply"))
 			if err != nil || first.Number != 1 || first.Rendered != 2 {
@@ -41,7 +42,7 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 			if err := writer.Flush(ctx); err != nil {
 				t.Fatal(err)
 			}
-			commit(t, writer, idMessage("u3", "user", "three"))
+			journaltest.Commit(t, writer, idMessage("u3", "user", "three"))
 
 			entries, err := st.Log(ctx, "seg-1", 0, 0)
 			if err != nil {
@@ -104,17 +105,17 @@ func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
 				t.Fatal(err)
 			}
 			rec := writer.Record()
-			commit(t, writer, idMessage("u1", "user", "one"))
-			commit(t, writer, idMessage("a1", "assistant", "ok one"))
+			journaltest.Commit(t, writer, idMessage("u1", "user", "one"))
+			journaltest.Commit(t, writer, idMessage("a1", "assistant", "ok one"))
 			if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "first reply")); err != nil {
 				t.Fatal(err)
 			}
 			if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
 				t.Fatal(err)
 			}
-			commit(t, writer, idMessage("u2", "user", "two"))
-			commit(t, writer, idMessage("a2", "assistant", "ok two"))
-			commit(t, writer, idMessage("u3", "user", "three"))
+			journaltest.Commit(t, writer, idMessage("u2", "user", "two"))
+			journaltest.Commit(t, writer, idMessage("a2", "assistant", "ok two"))
+			journaltest.Commit(t, writer, idMessage("u3", "user", "three"))
 			bytesOf := func(r *record.Record) []byte {
 				data, _ := json.Marshal(r.Segments()[0].Messages)
 				return data
@@ -173,9 +174,9 @@ func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := writer.Record()
-	events := commit(t, writer, idMessage("u1", "user", "one"))
-	commit(t, writer, idMessage("a1", "assistant", "ok one"))
-	commit(t, writer, idMessage("u2", "user", "two"))
+	events := journaltest.Commit(t, writer, idMessage("u1", "user", "one"))
+	journaltest.Commit(t, writer, idMessage("a1", "assistant", "ok one"))
+	journaltest.Commit(t, writer, idMessage("u2", "user", "two"))
 	position, ok := rec.Position("u1")
 	if !ok || position.Number != events[0].Head().Number || position.Time.IsZero() {
 		t.Fatalf("Position(u1) = %+v, %v; want the Entry number %d and a time", position, ok, events[0].Head().Number)
@@ -207,7 +208,7 @@ func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
 	if loaded, ok := reopened.Position("u2"); !ok || loaded.Number != again.Number || !loaded.Time.Equal(again.Time) {
 		t.Fatalf("a load lost the kept tail's position: %+v, %v, want %+v", loaded, ok, again)
 	}
-	commit(t, writer, idMessage("u3", "user", "three"))
+	journaltest.Commit(t, writer, idMessage("u3", "user", "three"))
 	reopened, err = store.Open(ctx, st, "pos-1")
 	if err != nil {
 		t.Fatal(err)
@@ -243,7 +244,7 @@ func TestCheckpointWithMessagesLeavesNoSegments(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := writer.Record()
-	commit(t, writer, idMessage("u1", "user", "one"))
+	journaltest.Commit(t, writer, idMessage("u1", "user", "one"))
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +288,7 @@ func TestForkCopiesSegments(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			commit(t, writer, idMessage("u3", "user", "three"))
+			journaltest.Commit(t, writer, idMessage("u3", "user", "three"))
 			if _, err := writer.Record().CloseWithoutCheckpoint(rendered(0, "second", "reply two")); err != nil {
 				t.Fatal(err)
 			}
@@ -385,7 +386,7 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 			}
 			rec := writer.Record()
 			for _, message := range []gotato.Message{idMessage("u1", "user", "one"), idMessage("a1", "assistant", "ok one"), idMessage("u2", "user", "two")} {
-				commit(t, writer, message)
+				journaltest.Commit(t, writer, message)
 			}
 			closed, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, "one", "ok one"), rec.Tail()[2:], nil)
 			if err != nil || closed.Number != 1 || closed.Rendered != 2 {
@@ -485,7 +486,7 @@ func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
 			closeAndList(t, rec, "one", "r1")
 			closeAndList(t, rec, "two", "r2")
 			closeAndList(t, rec, "three", "r3")
-			commit(t, writer, idMessage("tail-1", "user", "the tail"))
+			journaltest.Commit(t, writer, idMessage("tail-1", "user", "the tail"))
 			keptBefore, _ := json.Marshal(rec.Segments()[2].Messages)
 
 			merged, err := rec.MergeSegments(gotato.CompactionWhyPastBudget, mergedOf(1, 2), []int{1, 2}, rec.Tail(), &gotato.Compaction{Segment: 4, Merged: []int{1, 2}})

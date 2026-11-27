@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -97,7 +98,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 	if _, err := writer.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-0", 0)}, notice, runEnded, gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, writer, gotato.UserMessage("hi"))
+	journaltest.Commit(t, writer, gotato.UserMessage("hi"))
 	if _, err := writer.Record().CloseSegment(gotato.CompactionWhyOnDemand, gotato.Segment{Messages: []gotato.Message{gotato.UserMessage("hi")}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}

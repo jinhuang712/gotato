@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -70,12 +71,12 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 	var entries []record.Entry
 	entries = append(entries, record.TakePending(r)...)
 
-	commit(t, r, gotato.UserMessage("hi"))
+	journaltest.Commit(t, r, gotato.UserMessage("hi"))
 	r.Set("agent", "support")
 	if _, err := r.Write(ctx, []gotato.Event{runEvent("start", "run-1", time.Date(2026, 10, 17, 12, 0, 1, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, r, gotato.AssistantMessage("hello"))
+	journaltest.Commit(t, r, gotato.AssistantMessage("hello"))
 	if _, err := r.Write(ctx, []gotato.Event{runEvent("end", "run-1", time.Date(2026, 10, 17, 12, 0, 2, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
@@ -118,12 +119,12 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 func TestFactsAloneRebuildTheTranscript(t *testing.T) {
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
-	commit(t, r, gotato.UserMessage("hi"))
+	journaltest.Commit(t, r, gotato.UserMessage("hi"))
 	if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run-1", time.Now())}); err != nil {
 		t.Fatal(err)
 	}
 	r.Set("k", "v")
-	commit(t, r, gotato.AssistantMessage("hello"))
+	journaltest.Commit(t, r, gotato.AssistantMessage("hello"))
 	entries := record.TakePending(r)
 	var facts []record.Entry
 	for _, entry := range entries {
@@ -147,11 +148,11 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
 	for _, text := range []string{"one", "two", "three"} {
-		commit(t, r, gotato.UserMessage(text))
+		journaltest.Commit(t, r, gotato.UserMessage(text))
 	}
 	summary := gotato.AssistantMessage("summary of one and two")
 	r.Checkpoint(gotato.CompactionWhyOnDemand, []gotato.Message{summary, gotato.UserMessage("three")}, &gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
-	commit(t, r, gotato.UserMessage("four"))
+	journaltest.Commit(t, r, gotato.UserMessage("four"))
 	entries := record.TakePending(r)
 
 	last := -1
@@ -227,8 +228,8 @@ func TestUnknownKindIsRefused(t *testing.T) {
 func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
 	r := record.New()
 	record.StartLog(r)
-	commit(t, r, gotato.UserMessage("hi"))
-	commit(t, r, gotato.UserMessage("again"))
+	journaltest.Commit(t, r, gotato.UserMessage("hi"))
+	journaltest.Commit(t, r, gotato.UserMessage("again"))
 	entries := record.TakePending(r)
 	if _, err := record.FromEntries(entries[1:]); err == nil {
 		t.Fatal("FromEntries accepted a log that does not start at a checkpoint")
@@ -242,7 +243,7 @@ func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
 func TestUnstoredRecordKeepsNoPending(t *testing.T) {
 	r := record.New()
 	for range 100 {
-		commit(t, r, gotato.UserMessage("hi"))
+		journaltest.Commit(t, r, gotato.UserMessage("hi"))
 		if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run", time.Now())}); err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +273,7 @@ func TestSetSameValueAppendsNothing(t *testing.T) {
 func TestEntryIsTheStoredEvent(t *testing.T) {
 	r := record.New()
 	record.StartLog(r)
-	commit(t, r, gotato.UserMessage("hi"))
+	journaltest.Commit(t, r, gotato.UserMessage("hi"))
 	for _, entry := range record.TakePending(r) {
 		event, err := entry.Event(gotato.SessionID(r.ID()))
 		if err != nil {
@@ -290,7 +291,7 @@ func TestEntryIsTheStoredEvent(t *testing.T) {
 func TestForkRecordsWhereItBranched(t *testing.T) {
 	parent := record.New()
 	record.StartLog(parent)
-	commit(t, parent, gotato.UserMessage("hi"))
+	journaltest.Commit(t, parent, gotato.UserMessage("hi"))
 	head := record.TakePending(parent)
 	child := record.Fork(parent)
 	record.StartLog(child)

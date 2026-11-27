@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -21,7 +22,7 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 	if _, err := first.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, first, gotato.UserMessage("hi"))
+	journaltest.Commit(t, first, gotato.UserMessage("hi"))
 	// instance-a stops here, and never ends its Run.
 	id := first.Record().ID()
 	if _, err := store.OpenWriter(ctx, st, id, "instance-b"); err != nil {
@@ -64,10 +65,10 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commit(t, writer, gotato.UserMessage("go"))
-	commit(t, writer, toolCallReply())
+	journaltest.Commit(t, writer, gotato.UserMessage("go"))
+	journaltest.Commit(t, writer, toolCallReply())
 	// call-1 started, then the instance stopped: call-2 never started.
-	if _, err := writer.Write(ctx, []gotato.Event{gotato.ToolStarted{Header: header(), MessageID: "reply-1", CallID: "call-1", ToolID: "demo.echo"}}); err != nil {
+	if _, err := writer.Write(ctx, []gotato.Event{gotato.ToolStarted{Header: journaltest.Header(), MessageID: "reply-1", CallID: "call-1", ToolID: "demo.echo"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, open := range []func() (*record.Record, error){

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -113,7 +114,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			commit(t, old, gotato.UserMessage("one")) // a warm head for the file store
+			journaltest.Commit(t, old, gotato.UserMessage("one")) // a warm head for the file store
 			if err := st.Delete(ctx, "same"); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +122,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			commit(t, fresh, gotato.UserMessage("one"))
+			journaltest.Commit(t, fresh, gotato.UserMessage("one"))
 			if old.Record().RecordEpoch() == fresh.Record().RecordEpoch() {
 				t.Fatal("the two Records share an epoch")
 			}
@@ -133,7 +134,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err := old.Record().Append(gotato.UserMessage("two")); err != nil {
 				t.Fatal(err)
 			}
-			_, err = old.Write(ctx, []gotato.Event{messageEvent(gotato.UserMessage("two"))})
+			_, err = old.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("two"))})
 			if !errors.Is(err, record.ErrNotFound) {
 				t.Fatalf("a write of the deleted Record = %v, want ErrNotFound", err)
 			}

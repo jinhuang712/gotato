@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -71,7 +72,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 		}
 	}
 	if started != 1 || ended != 1 {
-		t.Fatalf("run_started=%d run_ended=%d in %v", started, ended, kindsOf(events))
+		t.Fatalf("run_started=%d run_ended=%d in %v", started, ended, journaltest.KindsOf(events))
 	}
 
 	// A second Run adds to the Runs and the usage, and the numbers go on.
@@ -104,7 +105,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"one", "two", "three"} {
-		commit(t, writer, gotato.UserMessage(text))
+		journaltest.Commit(t, writer, gotato.UserMessage(text))
 	}
 	writer.Record().Checkpoint(gotato.CompactionWhyBeforeUnload,
 		[]gotato.Message{gotato.AssistantMessage("summary"), gotato.UserMessage("three")},
@@ -112,7 +113,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, writer, gotato.UserMessage("four"))
+	journaltest.Commit(t, writer, gotato.UserMessage("four"))
 
 	entries, err := st.Log(ctx, "cp-1", 0, 0)
 	if err != nil {
@@ -161,7 +162,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	if err != nil || view.Len() != 3 || view.Head() != 7 {
 		t.Fatalf("View = %v, %v", view, err)
 	}
-	if kinds := storedKinds(t, st, "cp-1", 0); len(kinds) != 7 || kinds[2] != gotato.EventKindMessageCommitted {
+	if kinds := journaltest.StoredKinds(t, st, "cp-1", 0); len(kinds) != 7 || kinds[2] != gotato.EventKindMessageCommitted {
 		t.Fatalf("stored kinds = %v", kinds)
 	}
 }
@@ -177,10 +178,10 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"one", "two", "three"} {
-		commit(t, writer, gotato.UserMessage(text))
-		commit(t, writer, gotato.AssistantMessage("ok "+text))
+		journaltest.Commit(t, writer, gotato.UserMessage(text))
+		journaltest.Commit(t, writer, gotato.AssistantMessage("ok "+text))
 	}
-	before := storedKinds(t, st, "cmp-1", 0)
+	before := journaltest.StoredKinds(t, st, "cmp-1", 0)
 	stopped, stop := context.WithCancel(ctx)
 	stop()
 	if _, err := record.Compact(stopped, writer.Record(), record.Compactor{Recap: failingRecap{}}, record.CompactConfig{KeepMessages: 2}); err == nil {
@@ -192,7 +193,7 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 	if writer.Record().Len() != 6 {
 		t.Fatalf("a failed compaction changed the Messages: %d", writer.Record().Len())
 	}
-	got := storedKinds(t, st, "cmp-1", uint64(len(before)))
+	got := journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)))
 	if len(got) != 2 || got[0] != gotato.EventKindCompactionStarted || got[1] != gotato.EventKindCompactionFailed {
 		t.Fatalf("after a failed compaction: %v", got)
 	}
@@ -203,7 +204,7 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got = storedKinds(t, st, "cmp-1", uint64(len(before)+2))
+	got = journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)+2))
 	if len(got) != 3 || got[0] != gotato.EventKindCompactionStarted || got[1] != gotato.EventKindSegmentClosed || got[2] != gotato.EventKindCompactionEnded {
 		t.Fatalf("after a compaction: %v", got)
 	}
@@ -224,7 +225,7 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 // records carries it. Without a Record it generates its own.
 func TestLiveSessionTakesItsRecordID(t *testing.T) {
 	r := record.New(record.WithID("order-42"))
-	runSession(t, r, testkit.EchoModel{}, "hi")
+	journaltest.RunSession(t, r, testkit.EchoModel{}, "hi")
 	events := r.Events()
 	if len(events) == 0 {
 		t.Fatal("no Events recorded")
@@ -250,7 +251,7 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
 		append(testkit.Script{{Kind: gotato.ModelEventKindUsage, Usage: gotato.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2}}}, testkit.Text("done")...),
 	)
-	result := runSession(t, s, model, "use-tool")
+	result := journaltest.RunSession(t, s, model, "use-tool")
 	if result.Status != gotato.RunStatusCompleted {
 		t.Fatalf("status = %s", result.Status)
 	}
@@ -271,7 +272,7 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 	if len(events) == 0 {
 		t.Fatal("no events recorded")
 	}
-	kinds := kindsOf(events)
+	kinds := journaltest.KindsOf(events)
 	if kinds[0] != gotato.EventKindRunStarted || kinds[len(kinds)-1] != gotato.EventKindRunEnded {
 		t.Fatalf("events = %v", kinds)
 	}
@@ -322,11 +323,11 @@ func TestSummaryMetadataIsIsolated(t *testing.T) {
 }
 
 func loaded(id string) gotato.Event {
-	return gotato.ToolLoaded{Header: header(), ToolID: id, Why: gotato.ToolLoadedWhyNames}
+	return gotato.ToolLoaded{Header: journaltest.Header(), ToolID: id, Why: gotato.ToolLoadedWhyNames}
 }
 
 func unloaded(id string) gotato.Event {
-	return gotato.ToolUnloaded{Header: header(), ToolID: id, Why: gotato.ToolUnloadedWhyCompaction}
+	return gotato.ToolUnloaded{Header: journaltest.Header(), ToolID: id, Why: gotato.ToolUnloadedWhyCompaction}
 }
 
 func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
@@ -389,7 +390,7 @@ func TestCheckpointKeepsLoadedTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	commit(t, w, gotato.UserMessage("one"))
+	journaltest.Commit(t, w, gotato.UserMessage("one"))
 	if _, err := w.Write(ctx, []gotato.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
