@@ -1,6 +1,7 @@
 package gotato
 
 import (
+	"fmt"
 	"go/ast"
 	"go/importer"
 	"go/parser"
@@ -162,3 +163,31 @@ func defersRecover(body *ast.BlockStmt) bool {
 	}
 	return false
 }
+
+// checkDir type-checks the non-test files of dir, which import the standard
+// library only.
+func checkDir(fset *token.FileSet, dir string, imp types.Importer) (*types.Package, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	if err != nil {
+		return nil, err
+	}
+	var files []*ast.File
+	for _, p := range paths {
+		if strings.HasSuffix(p, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, p, nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no Go files in %s", dir)
+	}
+	return (&types.Config{Importer: imp}).Check(files[0].Name.Name, fset, files, nil)
+}
+
+type importerFunc func(path string) (*types.Package, error)
+
+func (f importerFunc) Import(path string) (*types.Package, error) { return f(path) }

@@ -1,15 +1,9 @@
 package store
 
 import (
-	"go/ast"
-	"go/importer"
-	"go/parser"
-	"go/token"
-	"go/types"
-	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/internal/layercheck"
 )
 
 // Layers of the files of this package, in three groups. A file may use a
@@ -59,64 +53,5 @@ var knownBackEdges = map[string]string{}
 // non-test file that names a declaration of this package, the declaring file
 // is in the same group or a lower one.
 func TestFileLayers(t *testing.T) {
-	fset := token.NewFileSet()
-	paths, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []*ast.File
-	seenFile := map[string]bool{}
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, f)
-		seenFile[p] = true
-		if fileLayer[p] == 0 {
-			t.Errorf("%s has no layer; add it to fileLayer", p)
-		}
-	}
-	for p := range fileLayer {
-		if !seenFile[p] {
-			t.Errorf("fileLayer lists %s, which does not exist; remove it", p)
-		}
-	}
-
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := conf.Check("store", fset, files, info)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	seen := map[string]bool{}
-	for id, obj := range info.Uses {
-		if obj.Pkg() != pkg || !obj.Pos().IsValid() {
-			continue
-		}
-		user := filepath.Base(fset.Position(id.Pos()).Filename)
-		used := filepath.Base(fset.Position(obj.Pos()).Filename)
-		if user != used && fileLayer[used] > fileLayer[user] {
-			seen[user+" -> "+used] = true
-		}
-	}
-	for edge := range seen {
-		if _, ok := knownBackEdges[edge]; !ok {
-			t.Errorf("%s points up (a file may use only its own group or a lower one); move the declaration down or its user up", edge)
-		}
-	}
-	var stale []string
-	for edge := range knownBackEdges {
-		if !seen[edge] {
-			stale = append(stale, edge)
-		}
-	}
-	slices.Sort(stale)
-	for _, edge := range stale {
-		t.Errorf("knownBackEdges lists %q, which no longer exists; remove it", edge)
-	}
+	layercheck.Run(t, layercheck.Check{Package: "store", Layers: fileLayer, BackEdges: knownBackEdges, Unit: "group"})
 }

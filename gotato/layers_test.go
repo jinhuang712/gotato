@@ -1,16 +1,9 @@
 package gotato
 
 import (
-	"fmt"
-	"go/ast"
-	"go/importer"
-	"go/parser"
-	"go/token"
-	"go/types"
-	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/internal/layercheck"
 )
 
 // Layers of the files of this package. A file may use a declaration of its
@@ -95,105 +88,5 @@ var knownBackEdges = map[string]string{}
 // non-test file that names a declaration of this package, the declaring file
 // is in the same layer or a lower one.
 func TestFileLayers(t *testing.T) {
-	fset := token.NewFileSet()
-	paths, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var files []*ast.File
-	seenFile := map[string]bool{}
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, f)
-		seenFile[p] = true
-		if fileLayer[p] == 0 {
-			t.Errorf("%s has no layer; add it to fileLayer", p)
-		}
-	}
-	for p := range fileLayer {
-		if !seenFile[p] {
-			t.Errorf("fileLayer lists %s, which does not exist; remove it", p)
-		}
-	}
-
-	// Type-check with the standard library from source. internal/text is the
-	// one other import of the core; it imports the standard library only.
-	std := importer.ForCompiler(fset, "source", nil)
-	var imp importerFunc
-	imp = func(path string) (*types.Package, error) {
-		if path == modulePath+"/internal/text" {
-			return checkDir(fset, "../internal/text", imp)
-		}
-		if path == modulePath+"/internal/hostlink" {
-			return checkDir(fset, "../internal/hostlink", imp)
-		}
-		return std.Import(path)
-	}
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
-	conf := types.Config{Importer: imp}
-	pkg, err := conf.Check("gotato", fset, files, info)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	seen := map[string]bool{}
-	for id, obj := range info.Uses {
-		if obj.Pkg() != pkg || !obj.Pos().IsValid() {
-			continue
-		}
-		user := filepath.Base(fset.Position(id.Pos()).Filename)
-		used := filepath.Base(fset.Position(obj.Pos()).Filename)
-		if user != used && fileLayer[used] > fileLayer[user] {
-			seen[user+" -> "+used] = true
-		}
-	}
-	for edge := range seen {
-		if _, ok := knownBackEdges[edge]; !ok {
-			t.Errorf("%s points up (a file may use only its own layer or a lower one); move the declaration down or its user up", edge)
-		}
-	}
-	var stale []string
-	for edge := range knownBackEdges {
-		if !seen[edge] {
-			stale = append(stale, edge)
-		}
-	}
-	slices.Sort(stale)
-	for _, edge := range stale {
-		t.Errorf("knownBackEdges lists %q, which no longer exists; remove it", edge)
-	}
+	layercheck.Run(t, layercheck.Check{Package: "gotato", Layers: fileLayer, BackEdges: knownBackEdges})
 }
-
-// checkDir type-checks the non-test files of dir, which import the standard
-// library only.
-func checkDir(fset *token.FileSet, dir string, imp types.Importer) (*types.Package, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
-	if err != nil {
-		return nil, err
-	}
-	var files []*ast.File
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, f)
-	}
-	if len(files) == 0 {
-		return nil, fmt.Errorf("no Go files in %s", dir)
-	}
-	return (&types.Config{Importer: imp}).Check(files[0].Name.Name, fset, files, nil)
-}
-
-type importerFunc func(path string) (*types.Package, error)
-
-func (f importerFunc) Import(path string) (*types.Package, error) { return f(path) }
