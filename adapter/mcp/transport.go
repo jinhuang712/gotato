@@ -14,8 +14,7 @@ import (
 type HTTPOption func(*httpConfig)
 
 type httpConfig struct {
-	client         *http.Client
-	noNotification bool
+	client *http.Client
 }
 
 // WithHTTPClient sets the HTTP client of a streamable HTTP transport, for
@@ -24,13 +23,6 @@ type httpConfig struct {
 // Transport.ResponseHeaderTimeout and the Run's context instead.
 func WithHTTPClient(client *http.Client) HTTPOption {
 	return func(c *httpConfig) { c.client = client }
-}
-
-// WithoutNotifications keeps the client from opening the standalone stream
-// that carries a server's list_changed. The ToolSet then relies on its list
-// cache (WithListCache) alone to see a change, and on each Run when that is 0.
-func WithoutNotifications() HTTPOption {
-	return func(c *httpConfig) { c.noNotification = true }
 }
 
 // StreamableHTTP connects to an MCP endpoint over streamable HTTP. Gotato uses
@@ -43,9 +35,8 @@ func StreamableHTTP(endpoint string, options ...HTTPOption) Transport {
 	}
 	return func() sdk.Transport {
 		return &sdk.StreamableClientTransport{
-			Endpoint:             endpoint,
-			HTTPClient:           cfg.client,
-			DisableStandaloneSSE: cfg.noNotification,
+			Endpoint:   endpoint,
+			HTTPClient: cfg.client,
 		}
 	}
 }

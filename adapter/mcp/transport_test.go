@@ -176,24 +176,6 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 	}
 }
 
-func TestWithoutNotificationsAKeptCacheIsNotRefreshedByTheServer(t *testing.T) {
-	server := newServer()
-	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
-	httpServer := httptest.NewServer(handler)
-	t.Cleanup(httpServer.Close)
-	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithoutNotifications()), gmcp.WithListCache(time.Hour))
-	before := toolIDs(set, t)
-	server.AddTool(&sdk.Tool{Name: "late", InputSchema: map[string]any{"type": "object"}},
-		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-			return textResult("late"), nil
-		})
-	// The same wait that TestListChangedIsSeenWhenTheCacheIsKept needs far less than.
-	time.Sleep(500 * time.Millisecond)
-	if after := toolIDs(set, t); !slices.Equal(after, before) {
-		t.Fatalf("tools = %v, want the cached %v", after, before)
-	}
-}
-
 func TestAnHTTPServerThatRestartsIsReachedAgain(t *testing.T) {
 	server := newServer()
 	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
@@ -339,23 +321,11 @@ func clientInfoSeenBy(t *testing.T) (gmcp.Transport, func() (name, version strin
 }
 
 func TestTheClientTellsTheServerWhoItIs(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		options     []gmcp.ToolSetOption
-		wantName    string
-		wantVersion string
-	}{
-		{"default", nil, "gotato", "0"},
-		{"WithClientInfo", []gmcp.ToolSetOption{gmcp.WithClientInfo("billing-svc", "1.2")}, "billing-svc", "1.2"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			transport, seen := clientInfoSeenBy(t)
-			set := newSet(t, transport, tc.options...)
-			specs(t, set) // the first resolution connects and initializes
-			if name, version := seen(); name != tc.wantName || version != tc.wantVersion {
-				t.Fatalf("server saw client %q %q, want %q %q", name, version, tc.wantName, tc.wantVersion)
-			}
-		})
+	transport, seen := clientInfoSeenBy(t)
+	set := newSet(t, transport)
+	specs(t, set) // the first resolution connects and initializes
+	if name, version := seen(); name != "gotato" || version != "0" {
+		t.Fatalf("server saw client %q %q, want \"gotato\" \"0\"", name, version)
 	}
 }
 

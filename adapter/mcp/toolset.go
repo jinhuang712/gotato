@@ -67,8 +67,6 @@ type config struct {
 	rename           func(string) string
 	sequentialWrites bool
 	cacheTTL         time.Duration
-	clientName       string
-	clientVer        string
 	// connectTimeout bounds one connect (the transport and the initialize
 	// exchange); not above zero means no bound.
 	connectTimeout time.Duration
@@ -143,11 +141,6 @@ func WithListCache(ttl time.Duration) ToolSetOption {
 	return func(c *config) { c.cacheTTL = ttl }
 }
 
-// WithClientInfo sets the name and version this client tells the server.
-func WithClientInfo(name, version string) ToolSetOption {
-	return func(c *config) { c.clientName, c.clientVer = name, version }
-}
-
 // ToolSet is an MCP server as a gotato.ToolSet. Make one with NewToolSet and
 // install it with gotato.WithToolSet or WithFoldedToolSet. It is safe for
 // concurrent use.
@@ -215,7 +208,7 @@ func NewToolSet(name string, transport Transport, options ...ToolSetOption) (*To
 		return nil, errors.New("mcp: transport is nil")
 	}
 	s := &ToolSet{name: name, transport: transport, cfg: config{
-		effects: map[string]gotato.ToolEffect{}, clientName: "gotato", clientVer: "0",
+		effects:        map[string]gotato.ToolEffect{},
 		connectTimeout: DefaultConnectTimeout,
 	}}
 	for _, option := range options {
@@ -231,7 +224,7 @@ func NewToolSet(name string, transport Transport, options ...ToolSetOption) (*To
 	if s.cfg.hasDefaultEffect && !s.cfg.defaultEffect.Valid() {
 		return nil, fmt.Errorf("mcp: unknown default Effect %q", s.cfg.defaultEffect)
 	}
-	s.client = sdk.NewClient(&sdk.Implementation{Name: s.cfg.clientName, Version: s.cfg.clientVer}, &sdk.ClientOptions{
+	s.client = sdk.NewClient(&sdk.Implementation{Name: "gotato", Version: "0"}, &sdk.ClientOptions{
 		ToolListChangedHandler: func(context.Context, *sdk.ToolListChangedRequest) { s.gen.Add(1) },
 		// A server that asks for input in the middle of a call gets no answer:
 		// there is no user and no model to ask. The SDK's automatic answer is
