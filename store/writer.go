@@ -58,7 +58,7 @@ func WithIdle() WriterOption {
 	return func(c *writerConfig) { c.idle = true }
 }
 
-// WithPublisher has the Writer hand every Event it writes to publish, in the
+// withPublisher has the Writer hand every Event it writes to publish, in the
 // order of their numbers, once its write has succeeded: what CreateWriter,
 // OpenWriter, Flush and Release write, and what a live Session writes through
 // Write, so publish is the one sender of the Record's Events on this Instance.
@@ -67,34 +67,34 @@ func WithIdle() WriterOption {
 // returns the Writer. publish must not block, or call back into the Writer.
 //
 // It is for hosts that run Sessions on many Instances.
-func WithPublisher(publish func(gotato.Event)) WriterOption {
+func withPublisher(publish func(gotato.Event)) WriterOption {
 	return func(c *writerConfig) { c.publish = publish }
 }
 
-// WithWaited tells OpenWriter that the caller waited for the Record's Writer to
+// withWaited tells OpenWriter that the caller waited for the Record's Writer to
 // finish before it opened the Record, so the Claim says so.
 //
 // It is for hosts that run Sessions on many Instances.
-func WithWaited() WriterOption {
+func withWaited() WriterOption {
 	return func(c *writerConfig) { c.waited = true }
 }
 
-// WithGuard runs guard before every write. When it fails, the write is not
+// withGuard runs guard before every write. When it fails, the write is not
 // made and the Writer stops: an Instance whose Liveness row may have expired
 // must not write, since another Instance may hold the Record by now.
 //
 // It is for hosts that run Sessions on many Instances.
-func WithGuard(guard func() error) WriterOption {
+func withGuard(guard func() error) WriterOption {
 	return func(c *writerConfig) { c.guard = guard }
 }
 
-// WithHolderCheck has OpenWriter ask check before it claims a Record that
+// withHolderCheck has OpenWriter ask check before it claims a Record that
 // another Instance holds, with that Claim and whether the holder is using the
 // Session (busy, or a Run not ended). When check fails, OpenWriter returns its
 // error and writes nothing.
 //
 // It is for hosts that run Sessions on many Instances.
-func WithHolderCheck(check func(ctx context.Context, holder record.Claim, busy bool) error) WriterOption {
+func withHolderCheck(check func(ctx context.Context, holder record.Claim, busy bool) error) WriterOption {
 	return func(c *writerConfig) { c.holder = check }
 }
 
@@ -205,7 +205,7 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 	return w, nil
 }
 
-// Resume claims the Record again for another Run, on a Writer that released
+// resume claims the Record again for another Run, on a Writer that released
 // it and kept the Record in memory (a warm copy). It writes the Claim again
 // with the same Epoch, as OpenWriter does for a Record this Instance holds,
 // and marks the Record busy until Release. The write takes the next position
@@ -213,7 +213,7 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 // ErrConflict, or ErrNotFound for a Record deleted or created again, when the
 // copy is stale; the Writer has stopped then, and the Record must be opened
 // again. Call Stale first to learn that without a write.
-func (w *Writer) Resume(ctx context.Context) error {
+func (w *Writer) resume(ctx context.Context) error {
 	if err := w.Failed(); err != nil {
 		return err
 	}
@@ -227,7 +227,7 @@ func (w *Writer) Resume(ctx context.Context) error {
 // reads only what follows the head, which is nothing for a copy that is
 // current. It does not check the epoch: a Record deleted and created again
 // with a log shorter than the head reports a copy as current, and the next
-// write fails with ErrNotFound (see Resume).
+// write fails with ErrNotFound (see resume).
 func (w *Writer) Stale(ctx context.Context) (bool, error) {
 	entries, err := w.store.Log(ctx, w.rec.ID(), w.rec.Head(), 1)
 	if err != nil {
@@ -257,10 +257,10 @@ func View(ctx context.Context, store Records, id string) (*record.Record, error)
 	return viewRecord(entries)
 }
 
-// SetPublisher sets the publisher, once the host knows where the Session's
+// setPublisher sets the publisher, once the host knows where the Session's
 // Events go. It may be called at any time: it waits for a write in progress,
 // and the new publisher gets the Events of the writes after it.
-func (w *Writer) SetPublisher(publish func(gotato.Event)) {
+func (w *Writer) setPublisher(publish func(gotato.Event)) {
 	w.mu.Lock()
 	w.publish = publish
 	w.mu.Unlock()
@@ -333,10 +333,10 @@ func StoredEvents(ctx context.Context, store Records, id string, after uint64, l
 	return events, nil
 }
 
-// WriteTimeout bounds one write of a Writer. A write does not end with the
+// writeTimeout bounds one write of a Writer. A write does not end with the
 // caller's context: a canceled Run still writes its last steps. The service
 // layer bounds the last write of a Run (its save) by the same value.
-const WriteTimeout = 10 * time.Second
+const writeTimeout = 10 * time.Second
 
 // Flush writes the Record's queued Events, if any, in one write, and hands
 // them to the publisher.
@@ -365,7 +365,7 @@ func (w *Writer) send(events []gotato.Event) {
 // written.
 func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
 	// [DATA-LOSS] a write the caller canceled still lands whole, and a stalled Store cannot hold it for good.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), WriteTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	if w.failed != nil {
 		return nil, w.failed

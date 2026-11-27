@@ -19,6 +19,10 @@
 // imports it), so each value is an any and its type is stated here, in the
 // comment on it.
 //
+// The layers between the core and the host hand the host the calls only it
+// makes in the same way, each set in the init of the package that declares
+// it: store the options and calls that tie a Writer to its Instance.
+//
 // Nothing here is a second API: a host outside this module cannot import an
 // internal package. If a second host of Gotato Sessions is ever written, this
 // package becomes its public package. It imports the standard library only.
@@ -104,4 +108,33 @@ var (
 	// WithoutBody is func(gotato.Event) gotato.Event: the Event as subscribers
 	// and the retained window see it, a ToolResultSpilled without its Body.
 	WithoutBody any
+)
+
+// The calls of package store that only the host makes, as it ties a Writer to
+// its Instance: the options it opens a Writer with, the publisher it sets once
+// a Session's Feed exists, the claim again on a warm copy, and the bound of
+// one write. Each is nil until store is loaded, and set by its init.
+var (
+	// WithGuard is func(func() error) store.WriterOption: the Writer runs the
+	// guard before every write, and stops without writing when it fails.
+	WithGuard any
+	// WithHolderCheck is func(func(context.Context, record.Claim, bool) error)
+	// store.WriterOption: OpenWriter asks the check before it claims a Record
+	// that another Instance holds, with that Claim and whether it is busy.
+	WithHolderCheck any
+	// WithPublisher is func(func(gotato.Event)) store.WriterOption: the
+	// Writer hands every Event it writes to the publisher.
+	WithPublisher any
+	// WithWaited is func() store.WriterOption: the caller waited for the
+	// Record's Writer to finish before it opened the Record.
+	WithWaited any
+	// SetPublisher is func(*store.Writer, func(gotato.Event)): the publisher
+	// of a Writer, set once the host knows where the Session's Events go.
+	SetPublisher any
+	// Resume is func(context.Context, *store.Writer) error: it claims the
+	// Record again for another Run on a warm copy, with the same Epoch.
+	Resume any
+	// WriteTimeout is time.Duration: the bound of one write of a Writer, which
+	// the host also puts on the last write of a Run.
+	WriteTimeout any
 )

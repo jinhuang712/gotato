@@ -1,5 +1,7 @@
 package store
 
+import "context"
+
 // The names below left the public API; the external tests reach them here.
 
 // SetBeforeWrite makes f call fn at the start of every write of a batch, after
@@ -15,3 +17,15 @@ func CachedHeads(f *FileStore) int {
 
 // SetDuringBeat makes f call fn in every Beat, where its file work starts.
 func SetDuringBeat(f *FileStore, fn func()) { f.duringBeat = fn }
+
+// The Writer's calls for the host, which package host reaches through
+// internal/hostlink.
+var (
+	WithGuard       = withGuard
+	WithHolderCheck = withHolderCheck
+	WithPublisher   = withPublisher
+	WithWaited      = withWaited
+)
+
+// Resume is Writer.resume.
+func (w *Writer) Resume(ctx context.Context) error { return w.resume(ctx) }

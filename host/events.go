@@ -95,7 +95,7 @@ func (r *Runner) publisher(key feedKey, agent string) func(gotato.Event) {
 // them.
 func (r *Runner) publishOpened(writer *store.Writer, early []gotato.Event, agent string) {
 	publish := r.publisher(feedKey{writer.ID(), writer.Record().RecordEpoch()}, agent)
-	writer.SetPublisher(publish)
+	setPublisher(writer, publish)
 	for _, event := range early {
 		publish(event)
 	}

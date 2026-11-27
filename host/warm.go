@@ -253,7 +253,7 @@ func (r *Runner) dropStaleIdle(ctx context.Context, entry *warm.Entry[*warmCopy]
 // resumeIdle resumes the entry's Writer. When it cannot, it drops the copy and
 // reports false.
 func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry[*warmCopy], writer *store.Writer) bool {
-	err := writer.Resume(ctx)
+	err := resume(ctx, writer)
 	if err == nil {
 		return true
 	}

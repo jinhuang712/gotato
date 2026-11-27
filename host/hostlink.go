@@ -2,9 +2,12 @@ package host
 
 import (
 	"context"
+	"time"
 
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/store"
 )
 
 // The calls the core keeps for the host of its Sessions (decision 048). The core
@@ -33,4 +36,16 @@ var (
 	queueNotice          = hostlink.QueueNotice.(func(context.Context, *gotato.Session, gotato.Message) (uint64, error))
 	subscribeVerify      = hostlink.SubscribeVerify.(func(func(context.Context) error) gotato.SubscribeOption)
 	subscribeLabelFilter = hostlink.SubscribeLabelFilter.(func(func(gotato.Event, string) bool) gotato.SubscribeOption)
+)
+
+// The calls of a store Writer that only the host makes, handed over by
+// package store through internal/hostlink in the same way and asserted here.
+var (
+	withGuard       = hostlink.WithGuard.(func(func() error) store.WriterOption)
+	withHolderCheck = hostlink.WithHolderCheck.(func(func(context.Context, record.Claim, bool) error) store.WriterOption)
+	withPublisher   = hostlink.WithPublisher.(func(func(gotato.Event)) store.WriterOption)
+	withWaited      = hostlink.WithWaited.(func() store.WriterOption)
+	setPublisher    = hostlink.SetPublisher.(func(*store.Writer, func(gotato.Event)))
+	resume          = hostlink.Resume.(func(context.Context, *store.Writer) error)
+	writeTimeout    = hostlink.WriteTimeout.(time.Duration)
 )

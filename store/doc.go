@@ -9,7 +9,8 @@
 // InstanceRow with InstanceState, plus the errors ErrExists, ErrConflict and
 // ErrExpired here and record.ErrNotFound. Prove the adapter with
 // store/storetest. MemoryStore and FileStore are the Stores that ship. Writer,
-// WriteStats and the Writer options are for hosts that run Sessions on many
-// Instances (package host uses them); a program that runs one Session
+// WriteStats and WithIdle are for hosts that run Sessions on many Instances
+// (package host uses them, with the options it reaches through
+// internal/hostlink); a program that runs one Session
 // needs only a Record and a store to open it from.
 package store

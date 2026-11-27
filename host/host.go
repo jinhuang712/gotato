@@ -54,12 +54,12 @@ import (
 
 // persistContext returns a context for a write that must happen even when ctx
 // is canceled: it keeps ctx's values, drops its cancellation, and ends after
-// store.WriteTimeout, so a stalled Store cannot pin a settled Run. It bounds
+// the bound of a store write (writeTimeout), so a stalled Store cannot pin a settled Run. It bounds
 // the terminal Session write and the cleanup delete, as the Writer bounds each
 // of its own writes.
 func persistContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	// [DATA-LOSS] the terminal write of a canceled Run still happens, and a stalled Store cannot hold it for good.
-	return context.WithTimeout(context.WithoutCancel(ctx), store.WriteTimeout)
+	return context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 }
 
 // DefaultDrainTimeout is how long Drain waits for the Runs in flight when

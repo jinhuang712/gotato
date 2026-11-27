@@ -46,7 +46,7 @@ func (r *Runner) create(ctx context.Context, s *record.Record, agent string, opt
 	name := r.id()
 	mark := r.streamMark()
 	publish := r.publisher(feedKey{s.ID(), s.RecordEpoch()}, agent)
-	options = append([]store.WriterOption{store.WithGuard(func() error { return r.guardFor(name) }), store.WithPublisher(publish)}, options...)
+	options = append([]store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withPublisher(publish)}, options...)
 	writer, err := store.CreateWriter(ctx, r.store.Records, s, name, options...)
 	if errors.Is(err, store.ErrExists) {
 		return nil, ErrSessionExists
@@ -109,9 +109,9 @@ func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) 
 	name := r.id()
 	var early []gotato.Event
 	keep := func(event gotato.Event) { early = append(early, event) }
-	options := []store.WriterOption{store.WithGuard(func() error { return r.guardFor(name) }), store.WithHolderCheck(r.holderCheck), store.WithPublisher(keep)}
+	options := []store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withHolderCheck(r.holderCheck), withPublisher(keep)}
 	if wait.waited {
-		options = append(options, store.WithWaited())
+		options = append(options, withWaited())
 	}
 	mark := r.streamMark()
 	writer, err := store.OpenWriter(ctx, r.store.Records, sessionID, name, options...)
@@ -212,8 +212,8 @@ func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.
 		}
 		base := w.Stats()
 		var claimed []gotato.Event
-		w.SetPublisher(func(event gotato.Event) { claimed = append(claimed, event) })
-		err := w.Resume(ctx)
+		setPublisher(w, func(event gotato.Event) { claimed = append(claimed, event) })
+		err := resume(ctx, w)
 		if err == nil {
 			return w, claimed, &base, nil
 		}

@@ -30,7 +30,6 @@ var fileLayer = map[string]int{
 	"definitions.go": layerContract,
 	"doc.go":         layerContract,
 	"errors.go":      layerContract,
-	"hostlink.go":    layerContract,
 	"extensions.go":  layerContract,
 	"store.go":       layerContract,
 	// the Stores
@@ -45,6 +44,7 @@ var fileLayer = map[string]int{
 	"memory.go":             layerStores,
 	"store_check.go":        layerStores,
 	// the Writer
+	"hostlink.go":      layerWriter,
 	"recordlink.go":    layerWriter,
 	"writer.go":        layerWriter,
 	"writer_append.go": layerWriter,
