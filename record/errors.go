@@ -31,6 +31,12 @@ var (
 
 	// ErrBadRecap is what ModelRecap returns for a reply that is not a Recap.
 	ErrBadRecap = gotato.ErrorOf(gotato.CodeModelProtocolFailure, "record: the reply is not a valid Recap")
+	// ErrNoOriginal is what Originals returns for a ref or a Segment number
+	// that nothing in the conversation has.
+	ErrNoOriginal = errors.New("record: nothing in the conversation has that ref")
+	// ErrRemoved is what Originals returns for an original that the store has
+	// pruned: only what the conversation keeps of it is left.
+	ErrRemoved = errors.New("record: the original was removed from the store")
 )
 
 // causeOf names the code of a failure for the Event that reports it.

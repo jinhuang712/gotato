@@ -11,10 +11,10 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 )
 
-// ErrorCodes lists every code of codes.go: a code added there and not listed
+// ErrorCodes lists every code of errors.go: a code added there and not listed
 // fails here, before a transport can miss it.
 func TestErrorCodesListsEveryCodeOfTheService(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "codes.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), "errors.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

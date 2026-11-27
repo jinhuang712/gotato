@@ -130,7 +130,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 | A boolean method is the adjective with no `Is`; a noun keeps `Is`, as the standard library does | `Retryable()`, `IsCheckpoint()` |
 | An Event type is a past participle; a stream piece is a `…Delta`, and `ToolProgress` is the one other noun | `RunStarted`, `TextDelta` |
 | A package's main type is built by a bare `New` | `host.New`, `model.New` |
-| A package's sentinel errors live in its `errors.go`, in one `var` block; the codes live in `gotato/errors.go` | `host.ErrBusy` in `host/errors.go`, `gotato.CodeBusy` in `gotato/errors.go` |
+| A package's sentinel errors live in its `errors.go`, in one `var` block, and its error codes there too; `gotato/errors_test.go` fails when one is declared elsewhere | `host.ErrBusy` and `host.CodeNotWriter` in `host/errors.go`, `gotato.CodeBusy` in `gotato/errors.go` |
 | A package's Extensions, the interfaces and function types a team implements to extend Gotato, are declared in its `extensions.go`; `gotato/extensions_test.go` lists the exported interfaces and function types that are not one, each with a reason | `store.Records` in `store/extensions.go`, `gotato.TurnStopper` in `gotato/extensions.go` |
 | A package's Event types are declared in its `events.go`, and their kinds there or in `eventkinds.go`; `gotato/events_test.go` fails when one is declared elsewhere | `gotato.RunStarted` in `gotato/events.go`, `host.RunRejected` in `host/events.go` |
 | Every exported name has a doc comment that starts with its name, which the linter checks | `// RunStarted is published when a Run starts.` |

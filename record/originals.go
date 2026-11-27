@@ -10,15 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/ref"
 )
 
-var (
-	// ErrNoOriginal is what Originals returns for a ref or a Segment number
-	// that nothing in the conversation has.
-	ErrNoOriginal = errors.New("record: nothing in the conversation has that ref")
-	// ErrRemoved is what Originals returns for an original that the store has
-	// pruned: only what the conversation keeps of it is left.
-	ErrRemoved = errors.New("record: the original was removed from the store")
-)
-
 // noOriginal is an ErrNoOriginal that adds what a model can read instead, in
 // text for the model, such as the refs of the results the Record holds.
 type noOriginal struct{ hint string }

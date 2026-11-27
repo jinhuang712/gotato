@@ -10,11 +10,14 @@
 // struct whose name ends in Config or Policy, or an exported function that
 // returns a type whose name ends in Option.
 //
-// The names come in three kinds, by the file that declares them. An Extension
-// is declared in a package's extensions.go, and is what a team implements. An
-// Event is declared in events.go or eventkinds.go, and is what a user reads. A
-// method counts with its type. The rest is what a user calls, and is the
-// number that Keep subtracting watches.
+// The names come in six kinds. Two are known by the file that declares them:
+// an Extension is declared in a package's extensions.go, and is what a team
+// implements; an Event is declared in events.go or eventkinds.go, and is what
+// a user reads. A method counts with its type. The others are known by their
+// declaration: an error is a variable named Err… or a constant of type
+// ErrorCode, a value is any other constant or variable, a type is a type, and
+// a call is a function or a method. The calls are what a user has to learn to
+// use Gotato, and the number that Keep subtracting watches first.
 package main
 
 import (
@@ -38,9 +41,21 @@ var skipped = map[string]bool{"internal": true, "examples": true, "bench": true,
 // maxGlossaryLineBytes is the longest line of GLOSSARY.md that countTerms reads.
 const maxGlossaryLineBytes = 1 << 20
 
-// weight is what one package weighs: its exported names, how many of them are
-// Extensions and Events, and its settings.
-type weight struct{ names, extensions, events, settings int }
+// weight is what one package weighs: its exported names by kind, and its
+// settings.
+type weight struct {
+	kinds    [kindCount]int
+	settings int
+}
+
+// names is the number of exported names, of every kind.
+func (w *weight) names() int {
+	n := 0
+	for _, k := range w.kinds {
+		n += k
+	}
+	return n
+}
 
 // The files that declare a package's Extensions and its Events.
 const (
@@ -53,20 +68,38 @@ const (
 type kind int
 
 const (
-	kindRest kind = iota
-	kindExtension
+	kindExtension kind = iota
 	kindEvent
+	kindError
+	kindValue
+	kindType
+	kindCall
+	kindCount
 )
 
-// kindOfFile is the kind of the names a file declares.
-func kindOfFile(path string) kind {
+// kindNames are the columns of the report, in the order of the kinds.
+var kindNames = [kindCount]string{"extensions", "events", "errors", "values", "types", "calls"}
+
+// kindOfFile is the kind of the names a file declares, when the file decides
+// it: ok is false for a file that is neither a package's Extensions nor its
+// Events.
+func kindOfFile(path string) (k kind, ok bool) {
 	switch filepath.Base(path) {
 	case extensionsFile:
-		return kindExtension
+		return kindExtension, true
 	case eventsFile, eventKindsFile:
-		return kindEvent
+		return kindEvent, true
 	}
-	return kindRest
+	return 0, false
+}
+
+// kindOr is the kind the file decides, and otherwise the kind of the
+// declaration.
+func kindOr(path string, declared kind) kind {
+	if k, ok := kindOfFile(path); ok {
+		return k
+	}
+	return declared
 }
 
 // source is one parsed file of a shipped package.
@@ -113,13 +146,15 @@ func weighPackages(root string) (map[string]*weight, error) {
 	return pkgs, nil
 }
 
-// kindsOfTypes gives the kind of every type, by package and name: a method
-// counts with its type, wherever it is declared.
+// kindsOfTypes gives the kind of every type that is an Extension or an Event,
+// by package and name: a method counts with its type, wherever it is declared.
 func kindsOfTypes(sources []source) map[string]kind {
 	types := map[string]kind{}
 	for _, src := range sources {
 		for _, spec := range typeSpecs(src.file) {
-			types[src.pkg+"."+spec.Name.Name] = kindOfFile(src.path)
+			if k, ok := kindOfFile(src.path); ok {
+				types[src.pkg+"."+spec.Name.Name] = k
+			}
 		}
 	}
 	return types
@@ -188,43 +223,44 @@ func printReport(pkgs map[string]*weight, terms int) {
 		names = append(names, p)
 	}
 	sort.Strings(names)
+	fmt.Printf("%-16s %6s", "package", "names")
+	for _, name := range kindNames {
+		fmt.Printf(" %10s", name)
+	}
+	fmt.Printf(" %9s\n", "settings")
 	var total weight
-	const row = "%-22s %6d %11d %7d %6d %9d\n"
-	fmt.Printf("%-22s %6s %11s %7s %6s %9s\n", "package", "names", "extensions", "events", "rest", "settings")
 	for _, p := range names {
 		w := pkgs[p]
-		total.names += w.names
-		total.extensions += w.extensions
-		total.events += w.events
+		for k, n := range w.kinds {
+			total.kinds[k] += n
+		}
 		total.settings += w.settings
-		fmt.Printf(row, p, w.names, w.extensions, w.events, w.names-w.extensions-w.events, w.settings)
+		printRow(p, w)
 	}
-	fmt.Printf(row, "total", total.names, total.extensions, total.events, total.names-total.extensions-total.events, total.settings)
+	printRow("total", &total)
 	fmt.Printf("terms in GLOSSARY.md   %d\n", terms)
 }
 
-// add counts n names of kind k in w.
-func (w *weight) add(n int, k kind) {
-	w.names += n
-	switch k {
-	case kindExtension:
-		w.extensions += n
-	case kindEvent:
-		w.events += n
+// printRow prints the weight of one package, or of all.
+func printRow(label string, w *weight) {
+	fmt.Printf("%-16s %6d", label, w.names())
+	for _, n := range w.kinds {
+		fmt.Printf(" %10d", n)
 	}
+	fmt.Printf(" %9d\n", w.settings)
 }
 
 // count adds the exported names and the settings of one file to w. types
-// holds the kind of every type, by package and name.
+// holds the kind of the types that are Extensions or Events, by package and
+// name.
 func count(src source, types map[string]kind, w *weight) {
-	of := kindOfFile(src.path)
 	for _, decl := range src.file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			countFunc(d, src.pkg, of, types, w)
+			countFunc(d, src, types, w)
 		case *ast.GenDecl:
 			for _, spec := range d.Specs {
-				countSpec(spec, of, w)
+				countSpec(spec, d.Tok, src.path, w)
 			}
 		}
 	}
@@ -232,36 +268,60 @@ func count(src source, types map[string]kind, w *weight) {
 
 // countFunc adds an exported function, or an exported method of an exported
 // type, to w, and a setting when the function returns an Option. A method has
-// the kind of its type, and a function the kind of its file.
-func countFunc(d *ast.FuncDecl, pkg string, of kind, types map[string]kind, w *weight) {
+// the kind of its type when that is an Extension or an Event, and a function
+// the kind of its file; any other is a call.
+func countFunc(d *ast.FuncDecl, src source, types map[string]kind, w *weight) {
 	if !d.Name.IsExported() {
 		return
 	}
 	if d.Recv != nil {
-		if recv := receiverName(d.Recv.List[0].Type); ast.IsExported(recv) {
-			w.add(1, types[pkg+"."+recv])
+		recv := receiverName(d.Recv.List[0].Type)
+		if !ast.IsExported(recv) {
+			return
 		}
+		k, ok := types[src.pkg+"."+recv]
+		if !ok {
+			k = kindCall
+		}
+		w.kinds[k]++
 		return
 	}
-	w.add(1, of)
+	w.kinds[kindOr(src.path, kindCall)]++
 	if d.Type.Results != nil && len(d.Type.Results.List) == 1 && strings.HasSuffix(typeName(d.Type.Results.List[0].Type), "Option") {
 		w.settings++
 	}
 }
 
 // countSpec adds the exported names of a type or value declaration to w, and
-// the settings of a Config or Policy struct.
-func countSpec(spec ast.Spec, of kind, w *weight) {
+// the settings of a Config or Policy struct. tok says whether a value is a
+// constant or a variable.
+func countSpec(spec ast.Spec, tok token.Token, path string, w *weight) {
 	switch s := spec.(type) {
 	case *ast.TypeSpec:
 		if !s.Name.IsExported() {
 			return
 		}
-		w.add(1, of)
+		w.kinds[kindOr(path, kindType)]++
 		w.settings += settingsOf(s)
 	case *ast.ValueSpec:
-		w.add(exported(s.Names), of)
+		for _, name := range s.Names {
+			if name.IsExported() {
+				w.kinds[kindOr(path, valueKind(tok, name.Name, s.Type))]++
+			}
+		}
 	}
+}
+
+// valueKind says whether a constant or a variable is an error: a variable
+// named Err…, or a constant of type ErrorCode. Any other is a value.
+func valueKind(tok token.Token, name string, typ ast.Expr) kind {
+	if tok == token.VAR && strings.HasPrefix(name, "Err") {
+		return kindError
+	}
+	if tok == token.CONST && typ != nil && typeName(typ) == "ErrorCode" {
+		return kindError
+	}
+	return kindValue
 }
 
 // settingsOf counts the exported fields of a struct type whose name ends in
