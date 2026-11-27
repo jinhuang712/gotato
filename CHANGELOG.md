@@ -70,6 +70,9 @@ Grouped by area; each entry says whether it breaks, changes, adds or fixes. Pack
 
 ### Context
 
+- Breaking: **`AssembleRequest`, `EstimateTokens`, `ReportOf` and `NewNotice` are no longer exported.** Only other layers of Gotato called them.
+  - Before: `gotato.AssembleRequest(built, tools)` gave the request of a built Context, `modelctx.EstimateTokens(messages)` its size in tokens, `modelctx.ReportOf(inspection)` the Report of an inspection, and `gotato.NewNotice(source, kind, text)` a notice Message.
+  - After: they are internal. `Session.InspectContext`, `record.Inspect` and `Runner.Inspect` show the request a Turn sends with its sizes, and a notice is queued with `Session.Notice(ctx, kind, text)` or `Runner.Notice`.
 - Breaking: **`inspect` always reports `compact_ceiling_tokens`.** The Report of `modelctx`, the CLI's `context inspect --json` and the HTTP endpoints carry the field with 0 when the ceiling trigger is off (no context window and no `CeilingTokens`), and the text output says `compact_ceiling_tokens 0 (off: compacts only after a refusal as too long)`.
   - Before: `compact_ceiling_tokens` was left out of the JSON when it was 0, so a program could not tell "off" from "not reported".
   - After: the key is always there; 0 means off. A consumer that tested for the key to know a ceiling was set should test for a value above 0.
@@ -214,6 +217,9 @@ Grouped by area; each entry says whether it breaks, changes, adds or fixes. Pack
 
 ### Store
 
+- Breaking: **The calls that tie a Writer to its Instance are no longer exported.** Only the Runner called them.
+  - Before: `session.WithGuard`, `WithHolderCheck`, `WithPublisher` and `WithWaited` were options of a Writer, `Writer.SetPublisher` and `Writer.Resume` were methods, and `session.WriteTimeout` named the bound of one write.
+  - After: they are internal to Gotato. A program that writes a Record without a Runner opens it with `store.CreateWriter` or `store.OpenWriter`, with `store.WithIdle` when it runs no Run, and a write is still bounded by 10 seconds.
 - Breaking: **The conformance suite is one function for each seam, and a Liveness check can move the clock.** `storetest.Run` and `storetest.Check` are replaced by `RunRecords`, `RunLiveness` and `RunLister`, each with its own backing; a `Load` racing appends is checked; `RunLiveness` takes an optional `storetest.WithAdvance` that replaces its sleeps. `session.NewMemoryStore` and `session.NewFileStore` take `session.WithClock`, which times their Liveness rows.
   - Before: `storetest.Run(t, func() (storetest.Open, func(), error) { … return func() session.Store { … } … })` ran every check against one `session.Store`, and a test that needed a row to expire slept; `NewMemoryStore()` and `NewFileStore(dir)` always used the machine's clock.
   - After: `storetest.RunRecords(t, backing)` with a `func() session.Records` per handle, `storetest.RunLiveness(t, backing)` with a `func() session.Liveness`, and `storetest.RunLister(t, backing)` for a `Records` that implements `session.Lister` (an adapter with no `Lister` does not call it). `session.NewMemoryStore(session.WithClock(clock.Now))` and `session.NewFileStore(dir, session.WithClock(clock.Now))` move with a fake clock.
@@ -261,7 +267,7 @@ Grouped by area; each entry says whether it breaks, changes, adds or fixes. Pack
   - Before: `gotato.RunRejected`, `gotato.EventKindRunRejected`; `gotato.UnmarshalEvent` decoded them to their types.
   - After: `service.RunRejected`, `service.EventKindRunRejected`, and the same for the other eight. Their kinds and JSON fields are unchanged, so no HTTP client sees a difference. A Go program that read the Instance stream switches on `service.RunRejected` and the others; `gotato.UnmarshalEvent` reads their JSON as an `UnknownEvent`, since Gotato ships no Go client that needs more. Encode one with `gotato.MarshalEvent`: `encoding/json` alone leaves the kind out. `SessionUnloaded` and `EventsSkipped`, which the core publishes itself, stay in `gotato`.
 - Added: **`message_dropped` has the why `commit_failed`.** It closes the one message a Run took and could not commit (it would fail again in the next Run); the messages behind it go back to the queue.
-- Breaking: **A stored Event is sent by the Writer that wrote it** (D-056). The publisher of a `store.Writer` (`WithPublisher`, `SetPublisher`) now gets every Event the Writer writes, those a live Session writes through `Write` included, and a Session given a host's Feed sends only its deltas.
+- Breaking: **A stored Event is sent by the Writer that wrote it** (D-056). The publisher a host gives a `store.Writer` now gets every Event the Writer writes, those a live Session writes through `Write` included, and a Session given a host's Feed sends only its deltas.
   - Before: a live Session sent its stored Events to its Feed, and the Writer's publisher got only what `Flush`, `Release` and `CreateWriter` wrote, so two senders fed one Feed.
   - After: one sender. A publisher that also forwarded a Session's own Events now gets them twice: drop the forwarding. A Session with no Writer, in library use, still sends its stored Events itself.
 
@@ -288,7 +294,7 @@ Grouped by area; each entry says whether it breaks, changes, adds or fixes. Pack
     | `modelctx.<anything>` (Context, `Compact`, `Compactor`, `AutoCompact`, `ReadBack`, `Originals`, the parts, `ErrBadPart`, ...) | `record.<same name>` |
     | `modelctx.RecordOriginals` | `record.OriginalsOf` |
     | `session.Store`, `Records`, `Liveness`, `Lister`, `ListQuery`, `ListPage`, `InstanceRow`, `InstanceState`, `Definitions` and its memory and file stores, `MemoryStore`, `FileStore`, `NewMemoryStore`, `NewFileStore`, `WithClock`, `CheckID`, `CheckBatch`, `CheckDefinitionKey`, `Open`, `View`, `StoredEvents`, `ErrInvalidID`, `ErrExists`, `ErrConflict`, `ErrExpired` | `store.<same name>` |
-    | `session.CreateWriter`, `OpenWriter`, `Writer`, `WriterOption`, `WithIdle`, `WithPublisher`, `WithWaited`, `WithGuard`, `WithHolderCheck`, `WriteStats`, `WriteTimeout` | `store.<same name>` |
+    | `session.CreateWriter`, `OpenWriter`, `Writer`, `WriterOption`, `WithIdle`, `WriteStats` | `store.<same name>` |
     | `session.StoreOption` | `store.Option` |
     | `session/storetest` | `store/storetest` |
     | `gateway.<anything>` (`New`, `Client`, `Connection`, `WireAPI`, `Retry`, `Classifier`, the wire APIs, ...) | `model.<same name>` |

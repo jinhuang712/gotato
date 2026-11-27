@@ -112,6 +112,8 @@ There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd
 
 When no answer is yes, it stays, and the last question is whether it can do its job with fewer terms, names or settings; if it can, shrink it. A verdict is one of keep, shrink, unexport, move out or delete, and one that changes the contract follows *Breaking changes*.
 
+A name that stays exported has one of three reasons ([decision 059](plan/decisions/059-a-name-is-exported-for-one-of-three-reasons.md)): it is an Extension or a value an Extension is given, a user calls it to run or host an Agent, or it is data a user reads. A name with none of the three is unexported, and one that only another layer of Gotato calls goes through `internal/hostlink`.
+
 ## Naming
 
 Exported names follow one set of rules, so a reader can guess a name before looking it up. They follow the standard library where it has a habit, and [GLOSSARY.md](GLOSSARY.md) for what a thing is called.

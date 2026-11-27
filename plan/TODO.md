@@ -11,23 +11,6 @@
 - next: build a live form of the long session, and a task with a pause, in `internal/reftasks`, so `gotato-workload -live` can play them.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
 
-### [P3][DISCUSSION] Exported names a user sees that may go after 0.3.0
-
-- description: before 0.3.0 the names only another layer calls went behind internal links and the names nothing called went (decision 057). These are visible to a user, so removing one changes what a user's code does and needs its own decision:
-  - The 38 `MarshalJSON` methods of the core's Event types repeat `gotato.MarshalEvent`, which writes the kind of any Event. Without them `json.Marshal(event)` loses `kind`, and `record.Document` would need its own encoding.
-  - profile's typed errors `UnknownNameError` and `WidenError`, their methods and the `Kind…` constants (11 names) beside the sentinels `ErrUnknownName` and `ErrWidens`; they carry the name and the kind a caller may want.
-  - profile's stored-document types (`AgentProfileDoc`, `TaskSpecDoc`, `CompactDoc`, `ToolSetRef`) appear in no exported signature, and `TaskSpec.Narrow`, `TaskSpec.Apply`, `Catalog.Model`, `Catalog.Tool`, `Catalog.ToolSet` and `ToolSetMode.Valid` are called only inside `profile`.
-  - storetest's `CheckRecords`, `CheckLister` and `CheckLiveness` are the `Run…` suites without `testing.T`.
-  - adapter/mcp's `WithClientInfo` and `WithoutNotifications` are settings with no stated reason, each set by one test.
-  - record's `Cutter`, `Picker` and `Trigger` have one implementation each, while the Compactor's doc promises that a user can replace a part.
-  - `ContextTransformer` and `MessageConverter` shape the model's view beside `ContextBuilder`, with no implementation outside the core's tests.
-  - The store's options for hosts (`WithGuard`, `WithHolderCheck`, `WithWaited`, `Writer.SetPublisher`, `Writer.Resume`, `WriteTimeout`) are used only by `host`; they stay exported for a team that writes its own host, which is not a use anyone has asked for yet.
-- created: 2026-11-27
-- status: open
-- found: the review of the exported names before 0.3.0, with the questions of *Keeping it small* in AGENTS.md.
-- next: decide each with the questions of *Keeping it small*; a removal is a break with its CHANGELOG entry.
-- related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns)
-
 ### [P3][ISSUE] The smallest tasks take about 0.01 ms a Turn more than in 0.2.0
 
 - description: Gotato's time per Turn on the reference tasks, with a fake model and a memory store, is back to 0.2.0's for the history tasks since two passes over the whole history were removed from every Turn on 2026-11-27 (an estimate per Message for `context_built`, and the sizing of the Context with no ceiling): `history_1000` is 1.02 times 0.2.0 by the fastest of nine samples of `BenchmarkReferenceTasks`, with the same allocations within 1%. The smallest tasks keep a fixed cost that does not grow with the history: 1.12 to 1.22 times by the benchmark's fastest samples (`lookup` 59.7 µs against 50.9), 1.02 to 1.15 times by 30 plays of `gotato-workload`, and 3 to 6% more allocations. The machine had other work running (load average 6 to 8).

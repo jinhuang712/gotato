@@ -56,7 +56,7 @@ Goals
 │   ├── ✅ B10: Startup time — 10 to 13 ms
 │   ├── ✅ B11: Concurrent Runs per instance — between 2 and 4
 │   ├── ⬜ B12: The Recap keeps the facts ⭐ — not measured
-│   └── ✅ B13: What a user learns — 1,028 exported names against 880 in 0.2.0
+│   └── ✅ B13: What a user learns — 987 exported names against 880 in 0.2.0
 ├── Comparisons
 │   └── ✅ C1: Footprint — 9.1 MB against 14.8 MB
 └── Constraints
@@ -437,7 +437,7 @@ names    = exported package-level names + exported methods of exported types
 settings = exported fields of a struct named …Config or …Policy + exported functions that return an …Option
 ```
 
-**Last score:** on 2026-11-27, 121 terms, 1,028 exported names and 81 settings, against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057). The core package `gotato` holds 474 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 140, `host` 127, `store` 79 and `profile` 52. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
+**Last score:** on 2026-11-27, 121 terms, 987 exported names and 75 settings, against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057; 1,028 and 81 before the names with none of the three reasons of decision 059 were taken back). The core package `gotato` holds 471 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 134, `host` 127, `store` 72 and `profile` 32. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
 
 ### Comparisons
 

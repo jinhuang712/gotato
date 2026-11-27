@@ -93,11 +93,11 @@ After a Run the Instance keeps the Record and its Writer in memory, with no Clai
  next request, on this Instance:
    cancel any idle compaction (the request is served first)
    head check: does the Store hold Entries after my head?
-     no  ─▶ Resume: write a Claim again (same Epoch) ─▶ run on the copy, nothing loaded
+     no  ─▶ resume: write a Claim again (same Epoch) ─▶ run on the copy, nothing loaded
      yes ─▶ another Instance wrote: drop the copy, load from the last Checkpoint
 ```
 
-The copy holds no Claim, so another Instance can take the Session over at any time and nothing is pinned to this one; the head check finds out in one cheap read. If the Resume loses a race, the copy falls back to a load. Warm Sessions count toward the Instance's limit of active Sessions (`Bounds.MaxActiveSessions`), and the longest-idle one is evicted first, in one place for both bounds, so a Run is refused only when every live Session is running. A copy whose Writer failed is never kept. How long a copy stays, and when a pause counts as time away, are the host's settings, `Config.Warm` and `Config.TimeAwayAfter`, the same for every Agent the Runner serves.
+The copy holds no Claim, so another Instance can take the Session over at any time and nothing is pinned to this one; the head check finds out in one cheap read. If that Claim loses a race, the copy falls back to a load. Warm Sessions count toward the Instance's limit of active Sessions (`Bounds.MaxActiveSessions`), and the longest-idle one is evicted first, in one place for both bounds, so a Run is refused only when every live Session is running. A copy whose Writer failed is never kept. How long a copy stays, and when a pause counts as time away, are the host's settings, `Config.Warm` and `Config.TimeAwayAfter`, the same for every Agent the Runner serves.
 
 ## A Runner is built from parts
 

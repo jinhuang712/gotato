@@ -18,7 +18,7 @@ The Loop builds the request from the Transcript just before it calls the model, 
  2 read the Messages       ◀ Transcript
  3 ContextBuilder.Build         the Messages the model sees now
  4 Extensions                   may reshape those Messages
- 5 AssembleRequest              system, tools, Messages, cache breakpoints
+ 5 assemble the request        system, tools, Messages, cache breakpoints
  6 TurnPreparer.PrepareTurn     may rewrite the Transcript
         │ changed ─────────────▶ back to step 2
         ▼ not changed
