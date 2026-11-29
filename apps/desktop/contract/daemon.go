@@ -1,0 +1,188 @@
+package contract
+
+import "time"
+
+// The routes the Daemon serves beside the runtime's HTTP contract. A Run
+// started through the runtime's own routes lives as long as its request, so
+// these routes start a Run on the Daemon's side and answer at once.
+const (
+	// RouteStatus answers GET with a Status.
+	RouteStatus = "/daemon/v1/status"
+	// RouteEvents answers GET with a server-sent-event stream of Notices. The
+	// open connection is the Client's lease on the Daemon.
+	RouteEvents = "/daemon/v1/events"
+	// RouteCatalog answers GET with a Catalog; the query "workspace" names the
+	// directory whose rules and skills it lists.
+	RouteCatalog = "/daemon/v1/catalog"
+	// RouteSessions answers GET with a SessionList and POST (NewSession) with
+	// the SessionInfo of the Session it created.
+	RouteSessions = "/daemon/v1/sessions"
+	// RoutePrompt answers POST (Prompt) with 202 once the Run is admitted. The
+	// pattern's {id} is the Session.
+	RoutePrompt = "/daemon/v1/sessions/{id}/prompt"
+	// RouteMessages answers POST (Message) with a Sent.
+	RouteMessages = "/daemon/v1/sessions/{id}/messages"
+	// RouteTasks answers GET with a TaskList.
+	RouteTasks = "/daemon/v1/tasks"
+	// RouteStopTask answers POST by stopping the background task {id}.
+	RouteStopTask = "/daemon/v1/tasks/{id}/stop"
+	// RouteShutdown answers POST by draining the Daemon and ending it.
+	RouteShutdown = "/daemon/v1/shutdown"
+)
+
+// The kinds of a Notice on RouteEvents.
+const (
+	// NoticeSessions says the list of Sessions, or a title or a running mark
+	// in it, changed.
+	NoticeSessions = "sessions"
+	// NoticeTasks says a background task started or ended.
+	NoticeTasks = "tasks"
+	// NoticeCatalog says the configuration a new Run would use changed.
+	NoticeCatalog = "catalog"
+)
+
+// CodeNoKey is the code of the error a Prompt gets when no API key is set.
+const CodeNoKey = "no_api_key"
+
+// Status is what the Daemon says about itself.
+type Status struct {
+	PID       int       `json:"pid"`
+	Version   string    `json:"version"`
+	StartedAt time.Time `json:"started_at"`
+	Socket    string    `json:"socket"`
+	DataDir   string    `json:"data_dir"`
+	GlobalDir string    `json:"global_dir"`
+	Draining  bool      `json:"draining"`
+	Leases    Leases    `json:"leases"`
+}
+
+// Leases counts what keeps the Daemon alive. It ends once all are 0 for a
+// while.
+type Leases struct {
+	Clients int `json:"clients"`
+	Runs    int `json:"runs"`
+	Tasks   int `json:"tasks"`
+}
+
+// SessionInfo is one Session in the list.
+type SessionInfo struct {
+	ID        string    `json:"id"`
+	Title     string    `json:"title"`
+	Workspace string    `json:"workspace"`
+	Parent    string    `json:"parent,omitempty"`
+	Model     string    `json:"model,omitempty"`
+	Effort    string    `json:"effort,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Messages  int       `json:"messages"`
+	Running   bool      `json:"running"`
+}
+
+// SessionList is the answer of GET RouteSessions, most recently updated first.
+type SessionList struct {
+	Sessions []SessionInfo `json:"sessions"`
+}
+
+// NewSession is the body of POST RouteSessions.
+type NewSession struct {
+	// Workspace is the directory the Session's tools work in. Empty is the
+	// person's home directory.
+	Workspace string `json:"workspace,omitempty"`
+	// Parent is the Session this one was spawned by, if any.
+	Parent string `json:"parent,omitempty"`
+}
+
+// Prompt is the body of POST RoutePrompt. An empty Model or Effort keeps what
+// the Session used last, or the Catalog's default for a new Session.
+type Prompt struct {
+	Text   string `json:"text"`
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+}
+
+// The kinds of a Message, as the runtime names them.
+const (
+	// MessageSteer is taken at the next Turn.
+	MessageSteer = "steer"
+	// MessageFollowUp is taken where the Run would settle.
+	MessageFollowUp = "follow_up"
+	// MessageInterrupt cuts the model call under way and is taken at once.
+	MessageInterrupt = "interrupt"
+)
+
+// Message is the body of POST RouteMessages.
+type Message struct {
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// Sent is the answer of POST RouteMessages.
+type Sent struct {
+	// MessageID names the queued message in the Session's stream.
+	MessageID string `json:"message_id,omitempty"`
+	// Queued is true when a Run in flight took the message into its queue,
+	// and false when the message started a Run of its own.
+	Queued bool `json:"queued"`
+}
+
+// Catalog is what a new Run would be built from.
+type Catalog struct {
+	// KeySet reports whether an API key is configured. Without one a Prompt
+	// is refused with CodeNoKey.
+	KeySet        bool        `json:"key_set"`
+	Endpoint      string      `json:"endpoint"`
+	Models        []ModelInfo `json:"models"`
+	Efforts       []string    `json:"efforts"`
+	DefaultModel  string      `json:"default_model"`
+	DefaultEffort string      `json:"default_effort"`
+	Workspace     string      `json:"workspace,omitempty"`
+	Rules         []RuleInfo  `json:"rules,omitempty"`
+	Skills        []SkillInfo `json:"skills,omitempty"`
+	Problems      []string    `json:"problems,omitempty"`
+}
+
+// ModelInfo is one model a Run can use.
+type ModelInfo struct {
+	ID string `json:"id"`
+	// WindowTokens is the size of the model's context window.
+	WindowTokens int `json:"window_tokens"`
+}
+
+// RuleInfo is one rule file of the configuration.
+type RuleInfo struct {
+	Layer string `json:"layer"`
+	Path  string `json:"path"`
+	Bytes int    `json:"bytes"`
+}
+
+// SkillInfo is one skill of the configuration.
+type SkillInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Layer       string `json:"layer"`
+	Path        string `json:"path"`
+	Bytes       int    `json:"bytes"`
+}
+
+// TaskInfo is one background task.
+type TaskInfo struct {
+	ID        string    `json:"id"`
+	Session   string    `json:"session"`
+	Command   string    `json:"command"`
+	PID       int       `json:"pid"`
+	Log       string    `json:"log"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at,omitzero"`
+	Running   bool      `json:"running"`
+	ExitCode  int       `json:"exit_code"`
+}
+
+// TaskList is the answer of GET RouteTasks, newest first.
+type TaskList struct {
+	Tasks []TaskInfo `json:"tasks"`
+}
+
+// Notice is one event of RouteEvents: its Kind is the event's name.
+type Notice struct {
+	Kind string `json:"kind"`
+}
