@@ -1,0 +1,85 @@
+/* Colors, type sizes and the reading column, from specs/UIUX.md. A locked value changes here and nowhere else. */
+
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --chrome: #f7f7f8;
+  --border: #e5e7eb;
+  --border-strong: #d3d6dc;
+  --text: #1b1c20;
+  --text-2: #474a52;
+  --muted: #7b7e87;
+  --accent: #2b5fd9;
+  --accent-soft: #edf2fe;
+  --accent-line: #c5d5f8;
+  --on-accent: #ffffff;
+  --ok: #1d9a55;
+  --warn: #a86400;
+  --warn-soft: #fff5dd;
+  --warn-line: #f1d9a0;
+  --err: #cf2f38;
+  --err-soft: #fdeeee;
+  --err-line: #f5c4c7;
+  --selection: #d6e3ff;
+  --row: #ececef;
+  --part-1: #4b4e57;
+  --part-2: #2b5fd9;
+  --part-3: #8a4fd0;
+  --part-4: #1d9a55;
+  --part-5: #d9742b;
+  --syn-keyword: #9a2fb0;
+  --syn-string: #0f7b46;
+  --syn-call: #2456c4;
+  --syn-comment: #8a8d96;
+  --desk: #e6e7ea;
+  --scrim: rgba(20, 22, 30, 0.28);
+  --shadow: 0 18px 50px rgba(20, 22, 30, 0.16), 0 2px 6px rgba(20, 22, 30, 0.08);
+  --shadow-pop: 0 10px 30px rgba(20, 22, 30, 0.16), 0 1px 3px rgba(20, 22, 30, 0.1);
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --size-body: 14px;
+  --size-ui: 13px;
+  --size-caption: 12px;
+  --size-code: 12.5px;
+  --column: 760px;
+  --win-w: 900px;
+  --win-h: 720px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #111214;
+  --chrome: #181a1d;
+  --border: #2a2d33;
+  --border-strong: #3b3f47;
+  --text: #e8e9ec;
+  --text-2: #bfc1c8;
+  --muted: #8a8d96;
+  --accent: #6d9bff;
+  --accent-soft: #18233b;
+  --accent-line: #2a3f6b;
+  --on-accent: #0b0c0e;
+  --ok: #46cf85;
+  --warn: #f0b343;
+  --warn-soft: #2a2110;
+  --warn-line: #5a4716;
+  --err: #f47a80;
+  --err-soft: #2b1517;
+  --err-line: #5d262a;
+  --selection: #233a6b;
+  --row: #22252a;
+  --part-1: #a3a6ae;
+  --part-2: #6d9bff;
+  --part-3: #b48cf0;
+  --part-4: #46cf85;
+  --part-5: #f0975a;
+  --syn-keyword: #d08be0;
+  --syn-string: #6fd19b;
+  --syn-call: #8fb4ff;
+  --syn-comment: #73767f;
+  --desk: #050506;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}

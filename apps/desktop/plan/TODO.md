@@ -25,12 +25,12 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] How the conversation window looks
 
 - checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
-- description: [specs/UIUX.md](../specs/UIUX.md) now holds the complete handoff specification covering the conversation-only 3-pane workbench, `Steer`/`FollowUp`/`Interrupt`/`Stop` queues, 6 Config pages (`S6`), full `Context Profile` (`S7`), OS menu bar + 6 popovers + 9 right-click context menus, and 7 state machines; [prototype/README.md](../prototype/README.md) indexes 30 pages in 5 folders, one subject per file, and `prototype/index.html` shows them side by side. The maintainer has not picked yet: the proportions of `screens/s1` and `screens/s2`, the Dark palette of `layout/theme-dark.svg`, and the right-aligned `UserBubble`.
+- description: [specs/UIUX.md](../specs/UIUX.md) now holds the complete handoff specification covering the conversation-only 3-pane workbench, `Steer`/`FollowUp`/`Interrupt`/`Stop` queues, 6 Config pages (`S6`), full `Context Profile` (`S7`), OS menu bar + 6 popovers + 9 right-click context menus, and 7 state machines; [prototype/README.md](../prototype/README.md) indexes 27 HTML pages in 4 folders, one subject per page, each with a theme switch, and each screen with a window-size switch. The maintainer has not picked yet: the proportions of `screens/s1-empty-session.html` and `screens/s2-conversation.html`, the Dark palette, and the right-aligned `UserBubble`.
 - created: 2026-11-29
 - updated: 2026-11-30
 - status: OPEN
 - found: while the docs were written
-- next: The maintainer looks over the pages side by side and picks; the dimensions of `S1` and `S2` are then locked in [specs/UIUX.md](../specs/UIUX.md).
+- next: The maintainer goes through the pages from `prototype/index.html` and picks; the dimensions of `S1` and `S2` are then locked in [specs/UIUX.md](../specs/UIUX.md).
 
 ---
 

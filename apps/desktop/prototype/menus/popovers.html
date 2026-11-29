@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inline popovers · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../menus/os-menu-bar.html" aria-label="Previous page: OS menu bar">Previous</a>
+  <a href="../menus/context-menus.html" aria-label="Next page: Right-click menus">Next</a>
+  <span class="name">Inline popovers</span>
+  <span class="muted">direction, CP2, CP4</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 6 popovers, each opened from a control in the composer, the header or the sidebar</li><li>A grey line is information the popover shows, not a command</li></ul><h2>Still open</h2><ul><li>◇ An action that FEATURES.md does not list yet</li><li>† An action that needs a call Gotato Runtime does not have</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:1180px"><div class="menus"><div class="specimen"><div class="caption"><b>Model selector</b></div><div class="sample "><ul class="menu "><li class="info">Models, grouped by provider</li><li class="info">Effort: low, medium, high, xhigh</li><li class="sep" role="separator"></li><li class="info">Applies from the next Run</li></ul></div></div><div class="specimen"><div class="caption"><b>Attach</b></div><div class="sample "><ul class="menu "><li class="">Attach Files…</li><li class="todo">Attach Folder Reference</li><li class="">Paste Clipboard Image</li><li class="todo">Insert Workspace File<kbd>@</kbd></li></ul></div></div><div class="specimen"><div class="caption"><b>Context ring</b></div><div class="sample "><ul class="menu "><li class="info">Tokens of the ceiling, 5-part bar</li><li class="info">Cache hit rate</li><li class="sep" role="separator"></li><li class="">Open Overview<kbd>⌘I</kbd></li><li class="">Open Context Profile<kbd>⇧⌘I</kbd></li><li class="off">Compact Now, off while busy</li></ul></div></div><div class="specimen"><div class="caption"><b>Send mode</b></div><div class="sample "><ul class="menu "><li class="">Queue Steer<kbd>↩</kbd></li><li class="">Queue FollowUp<kbd>⌘↩</kbd></li><li class="">Interrupt<kbd>⌥.</kbd></li><li class="">Stop Run<kbd>Esc</kbd></li><li class="sep" role="separator"></li><li class="info">Only while a Run is active</li></ul></div></div><div class="specimen"><div class="caption"><b>Session header, more</b></div><div class="sample "><ul class="menu "><li class="">Context Profile<kbd>⇧⌘I</kbd></li><li class="todo">Fork Session</li><li class="todo">Export Transcript</li><li class="">Compact Now</li><li class="">Reveal Session Record File</li><li class="">Copy Session ID</li></ul></div></div><div class="specimen"><div class="caption"><b>Daemon badge</b></div><div class="sample "><ul class="menu "><li class="info">Daemon PID and uptime</li><li class="info">Active leases</li><li class="sep" role="separator"></li><li class="">Reconnect</li><li class="">Open Logs</li><li class="">Graceful Drain and Restart</li></ul></div></div></div><div class="legend"><span class="todo">◇ named here, with no row in FEATURES.md yet</span><span class="nocall">† needs a call Gotato Runtime does not have: a queued message cannot be taken back</span></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

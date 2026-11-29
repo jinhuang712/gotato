@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S6 Settings: Skills · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s6-settings-rules.html" aria-label="Previous page: S6 Settings: Rules &amp; Instructions">Previous</a>
+  <a href="../screens/s6-settings-mcp.html" aria-label="Next page: S6 Settings: MCP Servers &amp; Resources">Next</a>
+  <span class="name">S6 Settings: Skills</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720" data-default>960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>Skills by layer</li><li>What a summary costs against what a body costs</li><li>Which skills this Session has loaded</li></ul><h2>Try</h2><ul><li>Press a page on the left: the 6 pages link to each other</li></ul><h2>Still open</h2><ul><li>◇ Enabling or disabling a skill has no row in FEATURES.md yet</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Settings</span>
+    
+  </div>
+  <div class="body">
+    <nav class="settings-nav" aria-label="Settings pages"><a class="row" href="s6-settings-models.html" style="color:inherit;text-decoration:none"><span class="t">Models &amp; Providers</span></a><a class="row" href="s6-settings-rules.html" style="color:inherit;text-decoration:none"><span class="t">Rules &amp; Instructions</span></a><a class="row on" href="s6-settings-skills.html" style="color:inherit;text-decoration:none"><span class="t">Skills</span></a><a class="row" href="s6-settings-mcp.html" style="color:inherit;text-decoration:none"><span class="t">MCP Servers &amp; Resources</span></a><a class="row" href="s6-settings-daemon.html" style="color:inherit;text-decoration:none"><span class="t">Daemon &amp; Storage</span></a><a class="row" href="s6-settings-appearance.html" style="color:inherit;text-decoration:none"><span class="t">Appearance &amp; Shortcuts</span></a></nav>
+    <div class="view">
+      <div class="banner">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</div>
+      <h1>Skills</h1>
+      <table>
+        <tr><th>Skill</th><th>Layer</th><th class="num">Summary</th><th class="num">Body</th><th>In this Session</th></tr>
+        <tr><td>docs-cleanup</td><td class="ui">Workspace</td><td class="num">22 tok</td><td class="num">640 tok</td><td class="ui"><i class="dot"></i>loaded</td></tr>
+        <tr><td>gotato</td><td class="ui">Workspace</td><td class="num">18 tok</td><td class="num">910 tok</td><td class="ui"><i class="dot"></i>loaded</td></tr>
+        <tr><td>release-notes</td><td class="ui">Workspace</td><td class="num">14 tok</td><td class="num">350 tok</td><td class="ui muted">not loaded</td></tr>
+        <tr><td>go-review</td><td class="ui">Global</td><td class="num">6 tok</td><td class="num">1,280 tok</td><td class="ui muted">not loaded</td></tr>
+        <tr><td>shell-safety</td><td class="ui">Global</td><td class="num">4 tok</td><td class="num">220 tok</td><td class="ui muted">not loaded</td></tr>
+      </table>
+      <p class="muted">The 5 summaries cost 64 tok in every request. A body enters Context only when the Agent loads the skill.</p>
+      <div class="btns"><button type="button" class="btn todo">Enable or disable for next Run</button><button type="button" class="btn">Preview SKILL.md</button><button type="button" class="btn">Open skills folder</button></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

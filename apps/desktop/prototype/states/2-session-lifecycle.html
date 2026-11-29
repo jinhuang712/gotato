@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 2: Session Lifecycle and crash · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/1-client-daemon.html" aria-label="Previous page: State machine 1: Client and Daemon">Previous</a>
+  <a href="../states/3-live-activity.html" aria-label="Next page: State machine 3: Live Activity">Next</a>
+  <span class="name">State machine 2: Session Lifecycle and crash</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>A set-aside row and its loading skeleton</li><li>The notice after a crash</li></ul><h2>Still open</h2><ul><li>Whether Set Aside waits for the prompt cache</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">created</span><span class="arrow">→</span><span class="state">idle</span><span class="arrow">↔</span><span class="state on">running</span><span class="arrow">→</span><span class="state">draining</span><span class="arrow">→</span><span class="state">idle</span><span class="arrow">→</span><span class="state">set_aside</span><span class="arrow">→</span><span class="state">idle</span><span class="break"></span><span class="lead">How the last Run ended</span><span class="state">completed</span><span class="state">canceled</span><span class="state">deadline_exceeded</span><span class="state">failed</span><span class="state">interrupted_crash</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="row aside"><i class="dot off"></i><span class="t">Explain the race flag</span><span class="age">3d</span></div><div class="skeleton"><i style="width:70%"></i><i style="width:48%"></i></div><div class="runstatus"><div class="head">Interrupted by a crash</div><div class="foot"><span>bash was running when the Daemon was killed. What it changed is unknown.</span><button type="button">Resume and inspect</button></div></div></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>A Session that was set aside is dimmed in the list.</li><li>Opening it shows a short skeleton while its Record loads.</li><li>After a crash, the notice says what was running and that its effects are unknown.</li><li>The one action offered is to resume and inspect.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

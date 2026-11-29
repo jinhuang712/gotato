@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 1: Client and Daemon · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../menus/context-menus.html" aria-label="Previous page: Right-click menus">Previous</a>
+  <a href="../states/2-session-lifecycle.html" aria-label="Next page: State machine 2: Session Lifecycle and crash">Next</a>
+  <span class="name">State machine 1: Client and Daemon</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The banners for a reconnect and an upgrade</li><li>The 3 colors of the Daemon's badge</li></ul><h2>Still open</h2><ul><li>Whether the first release upgrades with two Daemons</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">Booting</span><span class="arrow">→</span><span class="state on">Connected</span><span class="arrow">→</span><span class="state">Reconnecting</span><span class="arrow">→</span><span class="state">Connected</span><span class="break"></span><span class="lead">On an upgrade</span><span class="state">Upgrading</span><span class="arrow">→</span><span class="state">Draining</span><span class="break"></span><span class="lead">When no Daemon answers</span><span class="state">Unreachable</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="banner warn">Reconnecting. Resuming after event 1,284.<span class="grow"></span><button type="button">Retry</button></div><div class="banner">Upgrading. 1 Run finishes on the old Daemon.</div><ul class="badges"><li><i class="dot"></i>Connected</li><li><i class="dot warn"></i>Reconnecting or draining</li><li><i class="dot err"></i>Unreachable</li></ul></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>The Daemon&#x27;s badge shows green, amber or red.</li><li>A banner offers Retry and never blocks the conversation.</li><li>The stream resumes after the last event the window saw.</li><li>Closing the window never ends a Run.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

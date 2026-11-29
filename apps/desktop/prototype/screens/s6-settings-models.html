@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S6 Settings: Models &amp; Providers · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s5-quick-session.html" aria-label="Previous page: S5 Quick Session launcher">Previous</a>
+  <a href="../screens/s6-settings-rules.html" aria-label="Next page: S6 Settings: Rules &amp; Instructions">Next</a>
+  <span class="name">S6 Settings: Models &amp; Providers</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720" data-default>960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>Default model and effort, endpoint, key source, price</li><li>The models pinned to the model selector</li></ul><h2>Try</h2><ul><li>Press a page on the left: the 6 pages link to each other</li></ul><h2>Still open</h2><ul><li>◇ Test connection has no row in FEATURES.md yet</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Settings</span>
+    
+  </div>
+  <div class="body">
+    <nav class="settings-nav" aria-label="Settings pages"><a class="row on" href="s6-settings-models.html" style="color:inherit;text-decoration:none"><span class="t">Models &amp; Providers</span></a><a class="row" href="s6-settings-rules.html" style="color:inherit;text-decoration:none"><span class="t">Rules &amp; Instructions</span></a><a class="row" href="s6-settings-skills.html" style="color:inherit;text-decoration:none"><span class="t">Skills</span></a><a class="row" href="s6-settings-mcp.html" style="color:inherit;text-decoration:none"><span class="t">MCP Servers &amp; Resources</span></a><a class="row" href="s6-settings-daemon.html" style="color:inherit;text-decoration:none"><span class="t">Daemon &amp; Storage</span></a><a class="row" href="s6-settings-appearance.html" style="color:inherit;text-decoration:none"><span class="t">Appearance &amp; Shortcuts</span></a></nav>
+    <div class="view">
+      <div class="banner">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</div>
+      <h1>Models &amp; Providers</h1>
+      <dl class="facts">
+        <dt>Default model</dt><dd>claude-sonnet</dd>
+        <dt>Effort</dt><dd>high</dd>
+        <dt>Endpoint</dt><dd>https://api.anthropic.com</dd>
+        <dt>Key</dt><dd>from env ANTHROPIC_API_KEY, ending 4f2a</dd>
+        <dt>Env file</dt><dd>~/.config/gotato/env</dd>
+        <dt>Price</dt><dd>$3 in, $15 out, per million tokens</dd>
+      </dl>
+      <h2>Quick list in the model selector</h2>
+      <div class="pills">
+        <button type="button" class="pill" aria-pressed="true">claude-sonnet</button>
+        <button type="button" class="pill" aria-pressed="true">claude-haiku</button>
+        <button type="button" class="pill" aria-pressed="true">claude-opus</button>
+        <button type="button" class="pill" aria-pressed="false">local-model</button>
+      </div>
+      <div class="btns"><button type="button" class="btn todo">Test connection</button><button type="button" class="btn">Edit env</button><button type="button" class="btn">Edit pricing</button></div>
+      <p class="muted">The key itself is never shown, only where it comes from.</p>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

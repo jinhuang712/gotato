@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 5: Progress reconciliation · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/4-queues.html" aria-label="Previous page: State machine 4: Steer and FollowUp queues">Previous</a>
+  <a href="../states/6-config-reload.html" aria-label="Next page: State machine 6: Configuration reload">Next</a>
+  <span class="name">State machine 5: Progress reconciliation</span>
+  <span class="muted">direction, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>A progress view after its Run was stopped</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">Hidden</span><span class="arrow">→</span><span class="state on">Active</span><span class="arrow">→</span><span class="state">Collapsed</span><span class="arrow">or</span><span class="state">Settled</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="progress stopped"><div class="head"><b>Progress, 2 of 4 steps. Run canceled.</b><span class="mono muted">idle, 1m 04s</span></div><div class="bar"><i style="width:50%"></i></div><ul class="steps"><li class="done">Read docs</li><li class="done">Draw the screens</li><li class="cut">Draw the menus, interrupted</li><li class="">Check links</li></ul></div></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>A trivial prompt shows no progress view.</li><li>When a Run settles, stops or crashes, code closes any step still in progress.</li><li>No step is left spinning after the Run stops.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

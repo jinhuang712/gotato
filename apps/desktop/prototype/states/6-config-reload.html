@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 6: Configuration reload · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/5-progress-reconciliation.html" aria-label="Previous page: State machine 5: Progress reconciliation">Previous</a>
+  <a href="../states/7-composer-and-sub-agent.html" aria-label="Next page: State machine 7: Composer and Sub-agent view">Next</a>
+  <span class="name">State machine 6: Configuration reload</span>
+  <span class="muted">direction, CP3.4</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The banner for a changed configuration</li><li>A server that is draining</li></ul><h2>Still open</h2><ul><li>Whether the configuration needs a file watcher</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">Synced</span><span class="arrow">→</span><span class="state on">New snapshot published</span><span class="arrow">→</span><span class="state">Draining old MCP</span><span class="arrow">→</span><span class="state">Synced</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="banner">Configuration changed. It counts at the next Run.</div><ul class="badges"><li><i class="dot"></i>This Run: prefix unchanged</li><li><i class="dot warn"></i>linear-mcp is draining; 1 Run still reads it</li></ul></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>A banner says the change counts at the next Run.</li><li>The Run in flight keeps its prefix, so its prompt cache holds.</li><li>A retired MCP server shows as draining until the last Run that reads it settles.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

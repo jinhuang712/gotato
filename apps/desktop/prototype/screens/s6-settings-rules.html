@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S6 Settings: Rules &amp; Instructions · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s6-settings-models.html" aria-label="Previous page: S6 Settings: Models &amp; Providers">Previous</a>
+  <a href="../screens/s6-settings-skills.html" aria-label="Next page: S6 Settings: Skills">Next</a>
+  <span class="name">S6 Settings: Rules &amp; Instructions</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720" data-default>960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 3 layers as a cascade, with each file's size</li><li>What the layers add up to in every request</li></ul><h2>Try</h2><ul><li>Press a page on the left: the 6 pages link to each other</li></ul><h2>Still open</h2><ul><li>How two layers that disagree combine</li><li>Where the Global layer lives on disk</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Settings</span>
+    
+  </div>
+  <div class="body">
+    <nav class="settings-nav" aria-label="Settings pages"><a class="row" href="s6-settings-models.html" style="color:inherit;text-decoration:none"><span class="t">Models &amp; Providers</span></a><a class="row on" href="s6-settings-rules.html" style="color:inherit;text-decoration:none"><span class="t">Rules &amp; Instructions</span></a><a class="row" href="s6-settings-skills.html" style="color:inherit;text-decoration:none"><span class="t">Skills</span></a><a class="row" href="s6-settings-mcp.html" style="color:inherit;text-decoration:none"><span class="t">MCP Servers &amp; Resources</span></a><a class="row" href="s6-settings-daemon.html" style="color:inherit;text-decoration:none"><span class="t">Daemon &amp; Storage</span></a><a class="row" href="s6-settings-appearance.html" style="color:inherit;text-decoration:none"><span class="t">Appearance &amp; Shortcuts</span></a></nav>
+    <div class="view">
+      <div class="banner">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</div>
+      <h1>Rules &amp; Instructions</h1>
+      <div class="tree">
+        <div class="layer"><b>Global</b><span class="path">~/.config/gotato/rules.md</span><span class="mono muted">1.2 KB, 310 tok</span><span class="note">Active</span></div>
+        <div class="layer d1"><b>Workspace</b><span class="path">./AGENTS.md</span><span class="mono muted">8.6 KB, 2,140 tok</span><span class="note">Active</span></div>
+        <div class="layer d2"><b>Folder</b><span class="path">./apps/desktop/AGENTS.md</span><span class="mono muted">1.7 KB, 420 tok</span><span class="note">Active. Overrides 1 key of Workspace.</span></div>
+      </div>
+      <dl class="facts"><dt>Effective</dt><dd>2,870 tok in the system prefix of every request</dd></dl>
+      <div class="btns"><button type="button" class="btn">Preview effective rules</button><button type="button" class="btn">Open file</button><button type="button" class="btn">Reveal in Finder</button></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

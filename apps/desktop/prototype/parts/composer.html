@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComposerInput · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s7-context-profile.html" aria-label="Previous page: S7 Context Profile">Previous</a>
+  <a href="../parts/tool-call-card.html" aria-label="Next page: ToolCallCard">Next</a>
+  <span class="name">ComposerInput</span>
+  <span class="muted">wireframe, CP2, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 6 states of the composer</li><li>The footer: attach, model and effort, context ring, Send or the controls of a Run</li></ul><h2>Try</h2><ul><li>Type in any of them: the box grows with the text</li></ul><h2>Still open</h2><ul><li>How composed input is checked, beyond a simulated input method</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:860px"><div class="specimen"><div class="caption"><b>Empty.</b> Send is off.</div><div class="sample "><div class="composer">
+      <textarea rows="1" placeholder="Ask anything" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 0.0% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="0.0 37.7" transform="rotate(-90 8 8)"/></svg><span>0.0%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send" disabled data-locked><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>Drafting.</b> It grows from 1 line to 8, then scrolls. Shift+Enter adds a line.</div><div class="sample "><div class="composer">
+      <textarea rows="1" placeholder="Message" aria-label="Message">Compare the two ways the registry could reload:
+1. watch the files
+2. compare them when a Run is admitted</textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>Composing.</b> Enter picks a candidate and never sends.</div><div class="sample "><div class="composer">
+      <div class="draft">然后检查<span class="composing">nihao</span></div><div class="candidates"><span><b>1</b> 你好</span><span><b>2</b> 拟好</span><span><b>3</b> 尼豪</span></div>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>With attachments.</b> A pasted image or a picked file is a chip that can be removed.</div><div class="sample "><div class="composer">
+      <div class="attachments"><span class="chip">architecture.png<button type="button" aria-label="Remove architecture.png">×</button></span><span class="chip">notes.md<button type="button" aria-label="Remove notes.md">×</button></span></div><textarea rows="1" placeholder="Message" aria-label="Message">Read both and tell me what the diagram leaves out.</textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>A Run is active.</b> Enter queues a Steer, and the split button holds the other 3 ways to send.</div><div class="sample "><div class="composer">
+      <textarea rows="1" placeholder="Enter queues a Steer" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 51.4% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="19.38 37.7" transform="rotate(-90 8 8)"/></svg><span>51.4%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="btn" aria-haspopup="menu">Queue Steer <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button><button type="button" class="btn warn">Interrupt</button><button type="button" class="btn stop">Stop</button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>Offline.</b> The draft is kept, and Send waits for the Daemon.</div><div class="sample "><div class="composer">
+      <textarea rows="1" placeholder="Message" aria-label="Message">also check the links in specs/</textarea><div class="hint">Reconnecting. The draft is kept.</div>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 51.4% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="19.38 37.7" transform="rotate(-90 8 8)"/></svg><span>51.4%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send" disabled data-locked><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

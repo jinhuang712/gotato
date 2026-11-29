@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QueueBar, RunControls and SendModeMenu · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/progress-view.html" aria-label="Previous page: ProgressView">Previous</a>
+  <a href="../menus/os-menu-bar.html" aria-label="Next page: OS menu bar">Next</a>
+  <span class="name">QueueBar, RunControls and SendModeMenu</span>
+  <span class="muted">wireframe, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The queue: queued, full, dropped</li><li>A Steer lands at the next Turn, 8 at most</li><li>A FollowUp waits until the Run would settle, 4 at most</li><li>The controls of the composer, idle and while a Run is active</li></ul><h2>Still open</h2><ul><li>† Taking a queued message back needs a call Gotato Runtime does not have</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:860px"><div class="specimen"><div class="caption"><b>Queued.</b> One chip for each waiting message.</div><div class="sample "><div class="queue"><div class="qchip steer"><span class="kind">Steer 1/8</span><span class="text">also run boundary_test.go before reporting</span><button type="button" aria-label="Edit"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5l.6-2.6 6.3-6.3 2 2-6.3 6.3z"/></svg></button><button type="button" aria-label="Remove"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div><div class="qchip "><span class="kind">FollowUp 1/4</span><span class="text">then update CHANGELOG</span><button type="button" aria-label="Promote to Steer"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button><button type="button" aria-label="Edit"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5l.6-2.6 6.3-6.3 2 2-6.3 6.3z"/></svg></button><button type="button" aria-label="Remove"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div></div></div></div><div class="specimen"><div class="caption"><b>Full.</b> The next message is refused, and the bar says so.</div><div class="sample "><div class="sample row-wrap"><span class="count steer">Steer 8/8</span><span class="count">FollowUp 4/4</span></div><div class="banner warn">Queue full. The 9th Steer was not taken, and its text stays in the composer.</div></div></div><div class="specimen"><div class="caption"><b>Dropped.</b> Always with the reason.</div><div class="sample "><div class="banner plain">FollowUp dropped: the Run was stopped before it was taken.<span class="grow"></span><button type="button" style="color:var(--accent)">Restore draft</button></div></div></div><div class="specimen"><div class="caption"><b>Chip actions.</b> Promote, edit and remove. <span style="color:var(--err)">† All 3 need a call Gotato Runtime does not have yet.</span></div><div class="sample "><div class="queue"><div class="qchip "><span class="kind">FollowUp 1/4</span><span class="text">then update CHANGELOG</span><button type="button" aria-label="Promote to Steer"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button><button type="button" aria-label="Edit in composer"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5l.6-2.6 6.3-6.3 2 2-6.3 6.3z"/></svg></button><button type="button" aria-label="Remove"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div></div></div></div><div class="specimen"><div class="caption"><b>Controls, idle.</b> One Send button.</div><div class="sample "><div class="composer">
+      <textarea rows="1" placeholder="Message" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>Controls, while a Run is active.</b> The split button with its menu open, Interrupt and Stop.</div><div class="sample" style="padding-top:136px"><div class="composer">
+      <textarea rows="1" placeholder="Enter queues a Steer" aria-label="Message"></textarea>
+      <ul class="menu up" aria-label="Send mode">
+        <li class="on">Queue Steer <span class="sub">at the next Turn</span><kbd>↩</kbd></li>
+        <li>Queue FollowUp <span class="sub">after the Run</span><kbd>⌘↩</kbd></li>
+        <li>Interrupt <span class="sub">cut the model call</span><kbd>⌥.</kbd></li>
+        <li>Stop Run <span class="sub">Abort</span><kbd>Esc</kbd></li>
+      </ul>
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 51.4% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="19.38 37.7" transform="rotate(-90 8 8)"/></svg><span>51.4%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="btn" aria-haspopup="menu">Queue Steer <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button><button type="button" class="btn warn">Interrupt</button><button type="button" class="btn stop">Stop</button>
+      </footer>
+    </div></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

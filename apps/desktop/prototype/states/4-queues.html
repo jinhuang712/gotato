@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 4: Steer and FollowUp queues · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/3-live-activity.html" aria-label="Previous page: State machine 3: Live Activity">Previous</a>
+  <a href="../states/5-progress-reconciliation.html" aria-label="Next page: State machine 5: Progress reconciliation">Next</a>
+  <span class="name">State machine 4: Steer and FollowUp queues</span>
+  <span class="muted">direction, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>A full queue</li><li>A dropped message with its reason</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">Idle</span><span class="arrow">→</span><span class="state">Queued</span><span class="arrow">→</span><span class="state on">QueueFull</span><span class="arrow">→</span><span class="state">Committed</span><span class="arrow">or</span><span class="state">Dropped</span><span class="break"></span><span class="lead">Why a message is dropped</span><span class="state">queue_full</span><span class="state">commit_failed</span><span class="state">session_closed</span><span class="state">run_ended</span><span class="state">draining</span><span class="state">writer_failed</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="sample row-wrap"><span class="count steer">Steer 8/8</span><span class="count">FollowUp 4/4</span></div><div class="banner warn">Queue full. The 9th Steer was not taken.</div><div class="banner plain">FollowUp dropped: the Run was stopped.<span class="grow"></span><button type="button" style="color:var(--accent)">Restore draft</button></div></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>The 9th Steer and the 5th FollowUp are refused where the person typed them.</li><li>A dropped message always says why.</li><li>Its text can return to the composer as a draft.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

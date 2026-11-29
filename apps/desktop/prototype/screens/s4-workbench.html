@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S4 Workbench with Overview · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s3-active-run.html" aria-label="Previous page: S3 Active Run and queues">Previous</a>
+  <a href="../screens/s5-quick-session.html" aria-label="Next page: S5 Quick Session launcher">Next</a>
+  <span class="name">S4 Workbench with Overview</span>
+  <span class="muted">wireframe, CP4.2, CP4.4</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800" data-default>1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The sidebar: New conversation, a flat list, the Daemon's badge and Settings</li><li>A row for a Session that was set aside, dimmed</li><li>The header: sidebar toggle, title, more, Overview</li><li>The 7 sections of the Overview pane</li><li>ProgressView above the composer</li></ul><h2>Try</h2><ul><li>Switch to 960: the sidebar folds while Overview is open</li><li>Switch to 780: the conversation stands alone</li></ul><h2>Still open</h2><ul><li>How a folded pane slides back over the conversation</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <button type="button" class="ghost" aria-label="Toggle sidebar"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="10" height="8" rx="2"/><path d="M5.5 3v8"/></svg></button><span class="title">Refactor monorepo docs</span>
+    <span class="grow"></span><button type="button" class="ghost" aria-label="More"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="3" cy="7" r=".6"/><circle cx="7" cy="7" r=".6"/><circle cx="11" cy="7" r=".6"/></svg></button><button type="button" class="ghost" aria-pressed="true">Overview <kbd>⌘I</kbd></button>
+  </div>
+  <div class="body">
+    <aside class="side auto" aria-label="Conversations">
+      <div class="new"><button type="button" class="btn"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg> New conversation</button></div>
+      <h2>Conversations</h2>
+      <div class="list">
+        <div class="row on"><i class="dot accent"></i><span class="t">Refactor monorepo docs</span><span class="age">now</span></div>
+        <div class="row"><i class="dot off"></i><span class="t">Fix IME Enter commit</span><span class="age">12m</span></div>
+        <div class="row"><i class="dot off"></i><span class="t">Bench refservice RSS</span><span class="age">2h</span></div>
+        <div class="row aside"><i class="dot off"></i><span class="t">Explain the race flag</span><span class="age">3d</span></div>
+      </div>
+      <footer><i class="dot"></i><span>Daemon 4127, 5 leases</span><span class="grow"></span><button type="button" class="ghost" aria-label="Settings"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6M11.5 4h.5M2 10h.5M6 10h6"/><circle cx="9.5" cy="4" r="1.5"/><circle cx="4.5" cy="10" r="1.5"/></svg></button></footer>
+    </aside>
+    <div class="pane">
+      <div class="stream" tabindex="0" aria-label="Conversation">
+        <div class="column">
+          <div class="user">Reorganize the monorepo docs, verify all links, and redraw the UI wireframes.</div>
+          <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 1.6s</div>
+          <details class="tool"><summary><i class="dot"></i><span class="name">bash</span><span class="arg">python3 scripts/check_links.py</span><span class="meta">48ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>125 files, 0 broken links</pre></div></details>
+          <div class="reply"><p>The links hold. I updated <code>specs/UIUX.md</code> with the Overview pane and the progress view, and I'm redrawing the prototype pages now<span class="caret" aria-hidden="true"></span></p></div>
+        </div>
+      </div>
+      <div class="dock"><div class="column">
+        <div class="progress "><div class="head"><b>Progress, 2 of 3 steps</b><span class="mono muted">running_tool, 14s, 12 tool calls</span></div><div class="bar"><i style="width:66%"></i></div><ul class="steps"><li class="done">Update UIUX.md and FEATURES.md</li><li class="now">Redraw the prototype pages</li><li class="">Run scripts/check.sh</li></ul></div>
+        <div class="composer">
+      <textarea rows="1" placeholder="Enter queues a Steer" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 63.8% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="24.05 37.7" transform="rotate(-90 8 8)"/></svg><span>63.8%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="btn" aria-haspopup="menu">Queue Steer <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button><button type="button" class="btn warn">Interrupt</button><button type="button" class="btn stop">Stop</button>
+      </footer>
+    </div>
+      </div></div>
+    </div>
+    <aside class="overview auto" aria-label="Overview">
+      <div class="card"><h3>Context <span>63.8%, 71.5k of 112k</span></h3>
+        <div class="parts"><i class="p1" style="width:5.1%"></i><i class="p2" style="width:15.4%"></i><i class="p3" style="width:3.6%"></i><i class="p4" style="width:28.8%"></i><i class="p5" style="width:10.9%"></i></div>
+        <ul style="margin-top:8px"><li><span class="t">1 compaction, $0.041</span><a href="s7-context-profile.html">Context Profile</a></li></ul></div>
+      <div class="card"><h3>Changed files <span><span class="plus">+529</span> <span class="minus">−4</span></span></h3>
+        <ul class="mono"><li><span class="t">apps/desktop/specs/UIUX.md</span></li><li><span class="t">apps/desktop/FEATURES.md</span></li><li><span class="t">ROADMAP.md</span></li><li class="muted">2 more</li></ul></div>
+      <div class="card"><h3>Files <span>8 read</span></h3>
+        <ul class="mono"><li><span class="t">apps/desktop/prototype/README.md</span></li><li><span class="t">apps/desktop/plan/TODO.md</span></li><li class="muted">6 more</li></ul></div>
+      <div class="card"><h3>Skills <span>2 loaded</span></h3>
+        <ul><li><span class="t">docs-cleanup</span><span class="r">Workspace</span></li><li><span class="t">gotato</span><span class="r">Workspace</span></li></ul></div>
+      <div class="card"><h3>MCP servers <span>3</span></h3>
+        <ul><li><i class="dot"></i><span class="t">github-mcp</span><span class="r">6 tools</span></li><li><i class="dot"></i><span class="t">postgres-ro</span><span class="r">2 tools</span></li><li><i class="dot err"></i><span class="t">linear-mcp</span><span class="r">disconnected</span></li></ul></div>
+      <div class="card"><h3>Sub-agents <span>2</span></h3>
+        <ul><li><i class="dot accent"></i><span class="t">link-checker</span><span class="r">running</span></li><li><i class="dot"></i><span class="t">svg-validator</span><span class="r">done</span></li></ul></div>
+      <div class="card"><h3>Background tasks <span>2</span></h3>
+        <ul class="mono"><li><i class="dot accent"></i><span class="t">go test -race ./...</span><span class="r">14s</span></li><li><i class="dot"></i><span class="t">golangci-lint</span><span class="r">done, 3s</span></li></ul></div>
+    </aside>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

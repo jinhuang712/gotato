@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S1 Empty session · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/7-composer-and-sub-agent.html" aria-label="Previous page: State machine 7: Composer and Sub-agent view">Previous</a>
+  <a href="../screens/s2-conversation.html" aria-label="Next page: S2 Conversation shell">Next</a>
+  <span class="name">S1 Empty session</span>
+  <span class="muted">wireframe, CP2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720" data-default>900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The window before the first message</li><li>3 starter prompts</li><li>The composer with attach, model and effort, and Send</li></ul><h2>Try</h2><ul><li>Type a character: Send turns on</li></ul><h2>Still open</h2><ul><li>Whether the starter prompts stay, and what they say</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">New conversation</span>
+    
+  </div>
+  <div class="pane">
+    <div class="stream center">
+      <div class="column empty">
+        <h1>New conversation</h1>
+        <p>Enter sends. Shift+Enter adds a line.</p>
+        <div class="starters">
+          <button type="button" class="btn">Look over a folder</button>
+          <button type="button" class="btn">Read a long document</button>
+          <button type="button" class="btn">Run a script and explain its output</button>
+        </div>
+      </div>
+    </div>
+    <div class="dock"><div class="column">
+      <div class="composer">
+      <textarea rows="1" placeholder="Ask anything" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send" disabled data-locked><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div>
+    </div></div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 3: Live Activity · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/2-session-lifecycle.html" aria-label="Previous page: State machine 2: Session Lifecycle and crash">Previous</a>
+  <a href="../states/4-queues.html" aria-label="Next page: State machine 4: Steer and FollowUp queues">Next</a>
+  <span class="name">State machine 3: Live Activity</span>
+  <span class="muted">direction, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 6 activity states</li><li>Where the current state shows</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">idle</span><span class="arrow">→</span><span class="state">compacting</span><span class="arrow">→</span><span class="state">waiting_model</span><span class="arrow">→</span><span class="state">streaming_reply</span><span class="arrow">↔</span><span class="state on">running_tool</span><span class="arrow">↔</span><span class="state">waiting_subagents</span><span class="arrow">→</span><span class="state">idle</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="progress "><div class="head"><b>Progress, 2 of 3 steps</b><span class="mono muted">running_tool, 14s</span></div><div class="bar"><i style="width:66%"></i></div><ul class="steps"><li class="now">Run window test suite</li></ul></div><details class="tool running"><summary><i class="dot"></i><span class="name">bash</span><span class="arg">go test -race ./window/...</span><span class="meta">running, 1.4s</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary></details></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>There are 6 states, as GLOSSARY.md names them.</li><li>The progress view&#x27;s header shows the state as code sees it.</li><li>A tool call card pulses while it runs, then shows how long it took.</li><li>An Interrupt leaves a cut-off reply.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

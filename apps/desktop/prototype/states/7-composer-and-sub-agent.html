@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State machine 7: Composer and Sub-agent view · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/6-config-reload.html" aria-label="Previous page: State machine 6: Configuration reload">Previous</a>
+  <a href="../screens/s1-empty-session.html" aria-label="Next page: S1 Empty session">Next</a>
+  <span class="name">State machine 7: Composer and Sub-agent view</span>
+  <span class="muted">direction, CP2, CP4.2</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The header of a sub-agent's conversation</li><li>The composer while the input method composes</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">Empty</span><span class="arrow">↔</span><span class="state">Drafting</span><span class="arrow">↔</span><span class="state on">Composing</span><span class="break"></span><span class="lead">Also</span><span class="state">With attachments</span><span class="state">Run active</span><span class="state">Offline</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="titlebar" style="border:1px solid var(--border);border-radius:8px"><button type="button" class="ghost crumb"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5 4.5 7 9 11.5"/></svg> Refactor monorepo docs</button><span class="title">link-checker</span><span class="grow"></span><span class="muted">⌘[</span></div><div class="composer">
+      <div class="draft">然后检查<span class="composing">nihao</span></div><div class="candidates"><span><b>1</b> 你好</span><span><b>2</b> 拟好</span><span><b>3</b> 尼豪</span></div>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>Enter picks a candidate while the input method composes.</li><li>A draft survives a switch of conversation, a reconnect and an upgrade.</li><li>A sub-agent&#x27;s view shows the way back to its parent.</li></ul></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

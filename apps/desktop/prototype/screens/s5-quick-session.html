@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S5 Quick Session launcher · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s4-workbench.html" aria-label="Previous page: S4 Workbench with Overview">Previous</a>
+  <a href="../screens/s6-settings-models.html" aria-label="Next page: S6 Settings: Models &amp; Providers">Next</a>
+  <span class="name">S5 Quick Session launcher</span>
+  <span class="muted">wireframe, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720" data-default>900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The launcher over the conversation, opened by ⌘K</li><li>Its own model and effort, and a mark that the context is isolated</li></ul><h2>Still open</h2><ul><li>What it takes from the view behind</li><li>How its answer comes back, and how it becomes a normal conversation</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Boundary checks</span>
+    
+  </div>
+  <div class="pane">
+    <div class="stream"><div class="column"><div class="user">Show the boundary check that keeps harness/ and cmd/gotato-run/ free of UI imports.</div>
+          <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 2.1s</div>
+          <div class="reply">
+            <p>The agent's logic lives in <code>harness/</code>. One test walks every Go file of the module and reads its imports, and it fails when a headless package reaches for the window or the UI toolkit:</p>
+            <div class="code">
+              <header><span>Go, boundary_test.go</span><button type="button" class="btn small">Copy</button></header>
+<pre><span class="k">if</span> headless &amp;&amp; (<span class="f">hasPrefixOrEq</span>(path, desktopModule+<span class="s">"/window"</span>) ||
+    <span class="f">hasPrefixOrEq</span>(path, <span class="s">"github.com/egoist/mygo"</span>)) {
+    <span class="c">// a headless package must build with no window</span>
+    problems = <span class="k">append</span>(problems, rel+<span class="s">" imports "</span>+path)
+}</pre>
+            </div>
+            <p>So <code>gotato-run</code> builds and runs with no display, and the check costs nothing at run time.</p>
+          </div></div></div>
+    <div class="dock"><div class="column"><div class="composer">
+      <textarea rows="1" placeholder="Message" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 24.1% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="9.09 37.7" transform="rotate(-90 8 8)"/></svg><span>24.1%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div></div></div>
+  </div>
+  <div class="scrim">
+    <div class="launcher composer" role="dialog" aria-label="Quick Session">
+      <div class="tagline"><span class="tag">Isolated context</span></div>
+      <textarea rows="2" aria-label="Quick prompt">Check why TestBoundaries failed on CI.</textarea>
+      <footer>
+        <button type="button" class="select" aria-label="Model and effort">claude-haiku · low <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <span class="muted">Esc closes. The conversation behind is untouched.</span>
+        <span class="grow"></span>
+        <button type="button" class="round send" aria-label="Send"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button>
+      </footer>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

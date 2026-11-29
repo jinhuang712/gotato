@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProgressView · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/stream-notices.html" aria-label="Previous page: Stream notices">Previous</a>
+  <a href="../parts/queue-and-send-menu.html" aria-label="Next page: QueueBar, RunControls and SendModeMenu">Next</a>
+  <span class="name">ProgressView</span>
+  <span class="muted">wireframe, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 4 states of the progress view</li><li>Steps come from the Agent; the count, the activity and the timer come from code</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:860px"><div class="specimen"><div class="caption"><b>Active.</b> It sits above the queue and the composer.</div><div class="sample "><div class="progress "><div class="head"><b>Progress, 2 of 3 steps</b><span class="mono muted">running_tool, 14s, 4 tool calls</span></div><div class="bar"><i style="width:66%"></i></div><ul class="steps"><li class="done">Read chat.go</li><li class="now">Run window test suite</li><li class="">Verify boundary_test.go</li></ul></div></div></div><div class="specimen"><div class="caption"><b>A blocked step.</b> The Agent reports it.</div><div class="sample "><div class="progress warn"><div class="head"><b>Progress, 1 of 3 steps</b><span class="mono muted">waiting_subagents, 52s, 6 tool calls</span></div><div class="bar"><i style="width:33%"></i></div><ul class="steps"><li class="done">Read chat.go</li><li class="blocked">Wait for link-checker, blocked</li><li class="">Verify boundary_test.go</li></ul></div></div></div><div class="specimen"><div class="caption"><b>Reconciled.</b> The Run was stopped, and code closes the step the Agent left open.</div><div class="sample "><div class="progress stopped"><div class="head"><b>Progress, 1 of 3 steps. Run canceled.</b><span class="mono muted">idle, 1m 04s, 6 tool calls</span></div><div class="bar"><i style="width:33%"></i></div><ul class="steps"><li class="done">Read chat.go</li><li class="cut">Run window test suite, interrupted</li><li class="">Verify boundary_test.go</li></ul></div></div></div><div class="specimen"><div class="caption"><b>Settled.</b> It collapses to one line.</div><div class="sample "><div class="progress settled"><span>Progress, 3 of 3 steps</span><span class="mono">41s, 9 tool calls</span></div></div></div><div class="specimen"><div class="caption"><b>Hidden.</b> A trivial prompt reports no steps, and no progress view shows.</div><div class="sample "></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

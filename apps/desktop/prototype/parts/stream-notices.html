@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream notices · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/tool-call-card.html" aria-label="Previous page: ToolCallCard">Previous</a>
+  <a href="../parts/progress-view.html" aria-label="Next page: ProgressView">Next</a>
+  <span class="name">Stream notices</span>
+  <span class="muted">wireframe, CP2, CP4</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The thinking block, streaming and settled</li><li>A reply cut off by an Interrupt</li><li>The 3 kinds of notice</li><li>The compaction divider</li><li>The 4 ways a Run ends other than completed</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:860px"><div class="specimen"><div class="caption"><b>Thinking, while reasoning streams.</b></div><div class="sample "><div class="thinking-open"><div class="head"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thinking, 1.2s</div>The key handler returns true for Enter with no modifier, so an Enter that picks a candidate is sent too. Check whether the toolkit reports composition before the key arrives</div></div></div><div class="specimen"><div class="caption"><b>Thinking, settled.</b> One line once the Turn settles.</div><div class="sample "><div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 2.1s</div></div></div><div class="specimen"><div class="caption"><b>A cut-off reply.</b> What an Interrupt leaves behind.</div><div class="sample "><div class="reply cut"><p>I'll rewrite the key handler so that Enter is swallowed while the input method compos</p></div><div class="rule dashed">Cut off by Interrupt. It stays here and leaves the model's Context.</div></div></div><div class="specimen"><div class="caption"><b>Notices.</b> 3 kinds, each a message of its own.</div><div class="sample "><div class="notice">You were away for 3h 12m</div><div class="notice">Sub-agent link-checker finished in 12s <button type="button">Open</button></div><div class="notice">Continuing: the reply reached its output limit</div></div></div><div class="specimen"><div class="caption"><b>A compaction.</b> The divider opens the Context Profile.</div><div class="sample "><div class="rule">Segment 2 closed: 14 messages, 38k to 4k tokens <button type="button">Context Profile</button></div></div></div><div class="specimen"><div class="caption"><b>How a Run ends, other than completed.</b></div><div class="sample "><div class="banner plain">Run canceled. You stopped it.</div><div class="banner warn">Run ended at its deadline.</div><div class="banner err">Run failed. The model was overloaded.<span class="grow"></span><button type="button">Retry</button></div><div class="runstatus"><div class="head">Interrupted by a crash</div><div class="foot"><span>bash was running when the Daemon was killed. What it changed is unknown.</span><button type="button">Resume and inspect</button></div></div></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToolCallCard · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/composer.html" aria-label="Previous page: ComposerInput">Previous</a>
+  <a href="../parts/stream-notices.html" aria-label="Next page: Stream notices">Next</a>
+  <span class="name">ToolCallCard</span>
+  <span class="muted">wireframe, CP4.3</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 5 states of a tool call card</li><li>No card has an approve button</li></ul><h2>Try</h2><ul><li>Press a card: it opens and closes</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:860px"><div class="specimen"><div class="caption"><b>Collapsed, done.</b> One line: status, tool, target, time.</div><div class="sample "><details class="tool"><summary><i class="dot"></i><span class="name">read</span><span class="arg">apps/desktop/window/chat.go</span><span class="meta">12ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary></details></div></div><div class="specimen"><div class="caption"><b>Expanded, done.</b> Input and output.</div><div class="sample "><details class="tool" open><summary><i class="dot"></i><span class="name">write</span><span class="arg">apps/desktop/window/seam.go</span><span class="meta">9ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>input   path apps/desktop/window/seam.go, 1,204 bytes
+output  written, +38 −0</pre></div></details></div></div><div class="specimen"><div class="caption"><b>Failed.</b> The mistake goes back to the model, and the Run continues.</div><div class="sample "><details class="tool failed" open><summary><i class="dot"></i><span class="name">edit</span><span class="arg">apps/desktop/window/chat.go</span><span class="meta">failed, 4ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>target mismatch on line 88</pre></div></details></div></div><div class="specimen"><div class="caption"><b>Spilled.</b> A large result is read in pages.</div><div class="sample "><details class="tool" open><summary><i class="dot"></i><span class="name">bash</span><span class="arg">rg -n &quot;OnTextKey&quot; apps/desktop</span><span class="meta">38ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><div class="foot"><span>result spilled as result:call_4, 48 KB, page 1 of 6</span><button type="button" class="btn small accent">Read next page</button></div></div></details></div></div><div class="specimen"><div class="caption"><b>Running.</b> Output streams in. The person stops it with Interrupt or Stop.</div><div class="sample "><details class="tool running" open><summary><i class="dot"></i><span class="name">bash</span><span class="arg">go test -race ./window/...</span><span class="meta">running, 1.4s</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>=== RUN   TestAPromptTypedIntoTheComposerIsAnsweredInTheWindow
+--- PASS: TestAPromptTypedIntoTheComposerIsAnsweredInTheWindow (0.14s)
+=== RUN   TestEnterWhileComposingSendsNothing</pre></div></details></div></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

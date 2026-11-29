@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS menu bar · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/queue-and-send-menu.html" aria-label="Previous page: QueueBar, RunControls and SendModeMenu">Previous</a>
+  <a href="../menus/popovers.html" aria-label="Next page: Inline popovers">Next</a>
+  <span class="name">OS menu bar</span>
+  <span class="muted">direction, CP4</span>
+  <span class="spacer"></span>
+  
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 7 menus of the menu bar</li><li>Quitting the window and draining the Daemon are 2 separate commands</li></ul><h2>Still open</h2><ul><li>◇ An action that FEATURES.md does not list yet</li><li>† An action that needs a call Gotato Runtime does not have</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="sheet" style="--sheet:1180px"><div class="menus"><div class="specimen"><div class="caption"><b>Gotato</b></div><div class="sample "><ul class="menu "><li class="">About Gotato Desktop</li><li class="">Settings…<kbd>⌘,</kbd></li><li class="">Context Profile<kbd>⇧⌘I</kbd></li><li class="todo">Check Updates</li><li class="sep" role="separator"></li><li class="">Detach and Quit Window<kbd>⌘Q</kbd></li><li class="">Quit and Drain Daemon<kbd>⌥⌘Q</kbd></li></ul></div></div><div class="specimen"><div class="caption"><b>File</b></div><div class="sample "><ul class="menu "><li class="">New Conversation<kbd>⌘N</kbd></li><li class="">Quick Session<kbd>⌘K</kbd></li><li class="">Attach File or Image<kbd>⌘O</kbd></li><li class="">Open Config Folder</li><li class="todo">Export Conversation</li><li class="sep" role="separator"></li><li class="">Close Window<kbd>⌘W</kbd></li></ul></div></div><div class="specimen"><div class="caption"><b>Edit</b></div><div class="sample "><ul class="menu "><li class="">Undo and Redo</li><li class="">Cut, Copy, Paste</li><li class="">Copy as Markdown</li><li class="todo">Paste as Quoted Context</li><li class="todo">Find in Conversation<kbd>⌘F</kbd></li></ul></div></div><div class="specimen"><div class="caption"><b>View</b></div><div class="sample "><ul class="menu "><li class="">Toggle Left Sidebar<kbd>⌘\</kbd></li><li class="">Toggle Overview<kbd>⌘I</kbd></li><li class="">Context Profile<kbd>⇧⌘I</kbd></li><li class="">Jump to Bottom<kbd>⌘↓</kbd></li><li class="">Expand or Collapse Tool Cards</li><li class="">Zoom In and Out</li></ul></div></div><div class="specimen"><div class="caption"><b>Session</b></div><div class="sample "><ul class="menu "><li class="todo">Rename Title</li><li class="todo">Fork Session</li><li class="sep" role="separator"></li><li class="">Queue FollowUp<kbd>⌘↩</kbd></li><li class="">Interrupt Turn<kbd>⌥.</kbd></li><li class="">Stop Run<kbd>Esc</kbd></li><li class="sep" role="separator"></li><li class="">Compact Context Now</li><li class="">Navigate to Parent<kbd>⌘[</kbd></li></ul></div></div><div class="specimen"><div class="caption"><b>Window</b></div><div class="sample "><ul class="menu "><li class="">Minimize</li><li class="">Zoom</li><li class="">Bring All to Front</li></ul></div></div><div class="specimen"><div class="caption"><b>Help</b></div><div class="sample "><ul class="menu "><li class="">Keyboard Shortcuts<kbd>⌘/</kbd></li><li class="">Open Daemon Diagnostics</li><li class="">Report Issue</li></ul></div></div></div><div class="legend"><span class="todo">◇ named here, with no row in FEATURES.md yet</span><span class="nocall">† needs a call Gotato Runtime does not have: a queued message cannot be taken back</span></div></div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

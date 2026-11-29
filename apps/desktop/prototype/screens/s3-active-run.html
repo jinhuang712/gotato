@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S3 Active Run and queues · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s2-conversation.html" aria-label="Previous page: S2 Conversation shell">Previous</a>
+  <a href="../screens/s4-workbench.html" aria-label="Next page: S4 Workbench with Overview">Next</a>
+  <span class="name">S3 Active Run and queues</span>
+  <span class="muted">wireframe, CP4.3</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800" data-default>1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>A banner for a configuration change</li><li>Tool call cards: done, failed, spilled, running</li><li>A reply cut off by an Interrupt, and the message that interrupted it</li><li>A notice from a sub-agent</li><li>A compaction divider</li><li>ProgressView above the composer</li><li>QueueBar with one Steer and one FollowUp</li><li>The composer while a Run is active: the split button, Interrupt and Stop</li></ul><h2>Try</h2><ul><li>Press a tool call card: it opens and closes</li><li>Scroll the conversation: the dock stays</li></ul><h2>Still open</h2><ul><li>QueueBar's edit, promote and remove need a call Gotato Runtime does not have</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Run composer tests</span>
+    
+  </div>
+  <div class="pane">
+    <div class="stream" tabindex="0" aria-label="Conversation">
+      <div class="column">
+          <div class="banner">Skills and rules changed on disk. This Run keeps its snapshot, and the change counts at the next Run.<span class="grow"></span><button type="button" aria-label="Dismiss"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div>
+          <div class="user">Make Enter safe while I'm composing Chinese, then run the window tests.</div>
+          <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 2.1s</div>
+          <details class="tool"><summary><i class="dot"></i><span class="name">read</span><span class="arg">apps/desktop/window/chat.go</span><span class="meta">12ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary></details>
+          <details class="tool failed" open><summary><i class="dot"></i><span class="name">edit</span><span class="arg">apps/desktop/window/chat.go</span><span class="meta">failed, 4ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>target mismatch on line 88
+The mistake goes back to the model, and the Run continues.</pre></div></details>
+          <details class="tool" open><summary><i class="dot"></i><span class="name">bash</span><span class="arg">rg -n &quot;OnTextKey&quot; apps/desktop</span><span class="meta">38ms</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><div class="foot"><span>result spilled as result:call_4, 48 KB, page 1 of 6</span><button type="button" class="btn small accent">Read next page</button></div></div></details>
+          <div class="reply cut"><p>I'll rewrite the key handler so that Enter is swallowed while the input method compos</p></div><div class="rule dashed">Cut off by Interrupt. It stays here and leaves the model's Context.</div>
+          <div class="user">Keep the handler. Only swallow Enter while the input method is composing.</div>
+          <div class="notice">Sub-agent link-checker finished in 12s <button type="button">Open</button></div>
+          <div class="rule">Segment 2 closed: 14 messages, 38k to 4k tokens <button type="button">Context Profile</button></div>
+          <div class="thinking"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg> Thought for 1.4s</div>
+          <details class="tool running" open><summary><i class="dot"></i><span class="name">bash</span><span class="arg">go test -race ./window/...</span><span class="meta">running, 1.4s</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary><div class="out"><pre>=== RUN   TestAPromptTypedIntoTheComposerIsAnsweredInTheWindow
+--- PASS: TestAPromptTypedIntoTheComposerIsAnsweredInTheWindow (0.14s)
+=== RUN   TestEnterWhileComposingSendsNothing</pre></div></details>
+          <div class="reply"><p>Running the window tests after the change to the composer's key handler<span class="caret" aria-hidden="true"></span></p></div>
+      </div>
+    </div>
+    <div class="dock"><div class="column">
+      <div class="progress "><div class="head"><b>Progress, 2 of 3 steps</b><span class="mono muted">running_tool, 14s, 4 tool calls</span></div><div class="bar"><i style="width:66%"></i></div><ul class="steps"><li class="done">Read chat.go</li><li class="now">Run window test suite</li><li class="">Verify boundary_test.go</li></ul></div>
+      <div class="queue"><div class="qchip steer"><span class="kind">Steer 1/8</span><span class="text">also run boundary_test.go before reporting</span><button type="button" aria-label="Edit"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5l.6-2.6 6.3-6.3 2 2-6.3 6.3z"/></svg></button><button type="button" aria-label="Remove"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div><div class="qchip "><span class="kind">FollowUp 1/4</span><span class="text">then update CHANGELOG</span><button type="button" aria-label="Promote to Steer"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11.5v-9M3 6l4-4 4 4"/></svg></button><button type="button" aria-label="Edit"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5l.6-2.6 6.3-6.3 2 2-6.3 6.3z"/></svg></button><button type="button" aria-label="Remove"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg></button></div></div>
+      <div class="composer">
+      <textarea rows="1" placeholder="Enter queues a Steer" aria-label="Message"></textarea>
+      
+      <footer>
+        <button type="button" class="round" aria-label="Attach"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg></button>
+        <button type="button" class="select" aria-label="Model and effort">claude-sonnet · high <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button>
+        <button type="button" class="ring" aria-label="Context, 51.4% full"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="19.38 37.7" transform="rotate(-90 8 8)"/></svg><span>51.4%</span></button>
+        <span class="grow"></span>
+        <button type="button" class="btn" aria-haspopup="menu">Queue Steer <svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5 7 9.5 11.5 5"/></svg></button><button type="button" class="btn warn">Interrupt</button><button type="button" class="btn stop">Stop</button>
+      </footer>
+    </div>
+    </div></div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

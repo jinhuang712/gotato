@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S6 Settings: MCP Servers &amp; Resources · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s6-settings-skills.html" aria-label="Previous page: S6 Settings: Skills">Previous</a>
+  <a href="../screens/s6-settings-daemon.html" aria-label="Next page: S6 Settings: Daemon &amp; Storage">Next</a>
+  <span class="name">S6 Settings: MCP Servers &amp; Resources</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720" data-default>960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>Each pooled server with its status, tools and resources</li><li>Which Runs still read a server that is draining</li><li>The last error of a failed server</li></ul><h2>Try</h2><ul><li>Press a page on the left: the 6 pages link to each other</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Settings</span>
+    
+  </div>
+  <div class="body">
+    <nav class="settings-nav" aria-label="Settings pages"><a class="row" href="s6-settings-models.html" style="color:inherit;text-decoration:none"><span class="t">Models &amp; Providers</span></a><a class="row" href="s6-settings-rules.html" style="color:inherit;text-decoration:none"><span class="t">Rules &amp; Instructions</span></a><a class="row" href="s6-settings-skills.html" style="color:inherit;text-decoration:none"><span class="t">Skills</span></a><a class="row on" href="s6-settings-mcp.html" style="color:inherit;text-decoration:none"><span class="t">MCP Servers &amp; Resources</span></a><a class="row" href="s6-settings-daemon.html" style="color:inherit;text-decoration:none"><span class="t">Daemon &amp; Storage</span></a><a class="row" href="s6-settings-appearance.html" style="color:inherit;text-decoration:none"><span class="t">Appearance &amp; Shortcuts</span></a></nav>
+    <div class="view">
+      <div class="banner">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</div>
+      <h1>MCP Servers &amp; Resources</h1>
+      <table>
+        <tr><th>Server</th><th>Status</th><th class="num">Tools</th><th class="num">Resources</th><th>Read by</th></tr>
+        <tr><td><i class="dot"></i>github-mcp</td><td class="ui">connected</td><td class="num">6</td><td class="num">0</td><td class="ui">2 Runs</td></tr>
+        <tr><td><i class="dot"></i>postgres-ro</td><td class="ui">connected</td><td class="num">2</td><td class="num">0</td><td class="ui">1 Run</td></tr>
+        <tr><td><i class="dot warn"></i>linear-mcp</td><td class="ui state-warn">draining</td><td class="num">4</td><td class="num">0</td><td class="ui">1 Run, on the old snapshot</td></tr>
+        <tr><td><i class="dot"></i>files</td><td class="ui">connected</td><td class="num">0</td><td class="num">3</td><td class="ui muted">no Run</td></tr>
+        <tr><td><i class="dot err"></i>jira-mcp</td><td class="ui state-err">error</td><td class="num">0</td><td class="num">0</td><td class="ui muted">no Run</td></tr>
+      </table>
+      <p class="muted">Catalog snapshot 14. One older snapshot is still read by 1 Run. Each server has one connection, shared by every Session.</p>
+      <div class="log">12:04:11  jira-mcp: dial tcp 127.0.0.1:7801: connection refused</div>
+      <div class="btns"><button type="button" class="btn">Expand tools and resource URIs</button><button type="button" class="btn">Reconnect server</button><button type="button" class="btn">Open MCP config</button></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

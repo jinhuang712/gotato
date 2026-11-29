@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S7 Context Profile · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s6-settings-appearance.html" aria-label="Previous page: S6 Settings: Appearance &amp; Shortcuts">Previous</a>
+  <a href="../parts/composer.html" aria-label="Next page: ComposerInput">Next</a>
+  <span class="name">S7 Context Profile</span>
+  <span class="muted">direction, CP4.4</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800" data-default>1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>How full the Context is, against the compaction threshold</li><li>The prefix hash and whether it hit the cache</li><li>The 5 parts of the next request and the 3 cache breakpoints</li><li>Tokens and cost for each Turn and Sub-agent</li><li>Each compaction, with its recap</li><li>The request as the model receives it</li></ul><h2>Try</h2><ul><li>Switch to 960: the two panels stack</li></ul><h2>Still open</h2><ul><li>Every number comes from Gotato's context_built Event; the page computes no estimate of its own</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Context Profile: Refactor monorepo docs</span>
+    <span class="grow"></span><button type="button" class="btn small">Copy JSON</button><button type="button" class="btn small" disabled>Compact now</button>
+  </div>
+  <div class="body">
+    <div class="view">
+      <div>
+        <div class="meter-head"><b>71,480 / 112,000</b><span class="muted">estimated tokens, 63.8% full</span><span class="grow"></span><span class="muted">The next request does not compact</span></div>
+        <div class="meter" style="margin:10px 0 28px"><div class="parts" style="width:63.8%"><i class="p1" style="width:8.0%"></i><i class="p2" style="width:24.1%"></i><i class="p3" style="width:5.7%"></i><i class="p4" style="width:45.2%"></i><i class="p5" style="width:17.0%"></i></div><div class="mark" style="left:75%"><span>75% compaction threshold</span></div></div>
+        <div class="kv"><span class="muted">Prefix hash</span><span class="mono">0x91c4e2a0</span><span class="tag" style="color:var(--ok)">Cache hit against Turn 11</span><span class="muted">Cache key</span><span class="mono">gotato-8f2a</span></div>
+      </div>
+      <div class="banner warn">A Run is in flight. This is the last request it built; a live inspection returns when the Session is idle.</div>
+      <div class="cols">
+        <div class="panel"><h2>What the next request holds <span>5 parts, 3 cache breakpoints</span></h2><div class="part-row"><i style="background:var(--part-1)"></i><span>System and rules</span><span class="mono">5,700 tok</span><span class="mono muted">8.0%</span><span class="bp-cell"><span class=bp>BP 1</span></span><span class="sub">Global rules and Workspace AGENTS.md</span></div><div class="part-row"><i style="background:var(--part-2)"></i><span>Tool definitions</span><span class="mono">17,200 tok</span><span class="mono muted">24.1%</span><span class="bp-cell"><span class=bp>BP 2</span></span><span class="sub">4 environment, 5 protocol, 12 MCP (3 not loaded)</span></div><div class="part-row"><i style="background:var(--part-3)"></i><span>Segments and recaps</span><span class="mono">4,100 tok</span><span class="mono muted">5.7%</span><span class="bp-cell"></span><span class="sub">1 closed Segment</span></div><div class="part-row"><i style="background:var(--part-4)"></i><span>History</span><span class="mono">32,300 tok</span><span class="mono muted">45.2%</span><span class="bp-cell"><span class=bp>BP 3</span></span><span class="sub">38 messages since the last compaction</span></div><div class="part-row"><i style="background:var(--part-5)"></i><span>Tool results</span><span class="mono">12,180 tok</span><span class="mono muted">17.0%</span><span class="bp-cell"></span><span class="sub">2 spilled: result:call_4, result:call_9</span></div></div>
+        <div class="panel"><h2>Usage and cost <span>money shows once a price is set</span></h2>
+          <table>
+            <tr><th></th><th class="num">In</th><th class="num">Cache read</th><th class="num">Cache write</th><th class="num">Out</th><th class="num">First token</th><th class="num">Cost</th></tr>
+            <tr><td class="ui">Turn 10</td><td class="num">4.2k</td><td class="num">0</td><td class="num">4.2k</td><td class="num">380</td><td class="num">0.6s</td><td class="num">$0.008</td></tr>
+            <tr><td class="ui">Turn 11</td><td class="num">4.9k</td><td class="num">4.2k</td><td class="num">0.7k</td><td class="num">620</td><td class="num">0.3s</td><td class="num">$0.006</td></tr>
+            <tr><td class="ui">Turn 12</td><td class="num">5.6k</td><td class="num">4.9k</td><td class="num">0.7k</td><td class="num">410</td><td class="num">0.3s</td><td class="num">$0.005</td></tr>
+            <tr><td class="ui">Sub-agent link-checker</td><td class="num">8.1k</td><td class="num">6.0k</td><td class="num">0</td><td class="num">1.2k</td><td class="num">0.4s</td><td class="num">$0.011</td></tr>
+            <tr class="total"><td class="ui">Session</td><td class="num">51.3k</td><td class="num">38.9k</td><td class="num">9.8k</td><td class="num">6.4k</td><td class="num"></td><td class="num">$0.041</td></tr>
+          </table>
+          <h2 style="margin-top:16px">Compactions <span>1</span></h2>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span class="mono">Segment 1: 38.2k to 4.1k tokens, messages 1 to 14</span><button type="button" class="btn small accent">Read recap</button></div>
+        </div>
+      </div>
+      <div class="panel"><h2>What the model sees <span class="seg"><button type="button" aria-pressed="true">Structured</button><button type="button" aria-pressed="false">Raw wire JSON</button></span></h2>
+        <ul class="wire">
+          <li class="open"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="bp">BP 1</span><span class="mono">system</span><span class="sub">2 blocks, 5,700 tok</span></li>
+          <li class="open"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="bp">BP 2</span><span class="mono">tools</span><span class="sub">21 definitions, sorted by ID, 17,200 tok</span></li>
+          <li><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span></span><span class="mono">segment recap</span><span class="sub">Segment 1, 4,100 tok</span></li>
+          <li><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span></span><span class="mono">messages 15 to 51</span><span class="sub">37 messages; a tool result is inline or a reference to a spilled one</span></li>
+          <li class="open"><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="bp">BP 3</span><span class="mono">latest message</span><span class="sub">from the user; Gotato's own tags are shown escaped</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S6 Settings: Appearance &amp; Shortcuts · Gotato Desktop prototype</title>
+<link rel="stylesheet" href="../assets/proto.css">
+</head>
+<body>
+
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s6-settings-daemon.html" aria-label="Previous page: S6 Settings: Daemon &amp; Storage">Previous</a>
+  <a href="../screens/s7-context-profile.html" aria-label="Next page: S7 Context Profile">Next</a>
+  <span class="name">S6 Settings: Appearance &amp; Shortcuts</span>
+  <span class="muted">direction, CP4.2</span>
+  <span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720" data-default>960</button><button type="button" data-size-set="900x720">900</button><button type="button" data-size-set="780x720">780</button></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+  <details class="proto-notes">
+    <summary>Notes</summary>
+    <div class="notes"><h2>This page shows</h2><ul><li>Theme, prose size, code size, line wrap</li><li>The 17 shortcuts</li></ul><h2>Try</h2><ul><li>Press a page on the left: the 6 pages link to each other</li></ul><h2>Still open</h2><ul><li>Esc both closes a popover and stops a Run: one slip ends a long Run</li></ul></div>
+  </details>
+</nav>
+
+<main class="desk">
+<div class="win">
+  <div class="titlebar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="title">Settings</span>
+    
+  </div>
+  <div class="body">
+    <nav class="settings-nav" aria-label="Settings pages"><a class="row" href="s6-settings-models.html" style="color:inherit;text-decoration:none"><span class="t">Models &amp; Providers</span></a><a class="row" href="s6-settings-rules.html" style="color:inherit;text-decoration:none"><span class="t">Rules &amp; Instructions</span></a><a class="row" href="s6-settings-skills.html" style="color:inherit;text-decoration:none"><span class="t">Skills</span></a><a class="row" href="s6-settings-mcp.html" style="color:inherit;text-decoration:none"><span class="t">MCP Servers &amp; Resources</span></a><a class="row" href="s6-settings-daemon.html" style="color:inherit;text-decoration:none"><span class="t">Daemon &amp; Storage</span></a><a class="row on" href="s6-settings-appearance.html" style="color:inherit;text-decoration:none"><span class="t">Appearance &amp; Shortcuts</span></a></nav>
+    <div class="view">
+      <div class="banner">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</div>
+      <h1>Appearance &amp; Shortcuts</h1>
+      <dl class="facts">
+        <dt>Theme</dt><dd><span class="seg"><button type="button" aria-pressed="true">System</button><button type="button" aria-pressed="false">Light</button><button type="button" aria-pressed="false">Dark</button></span></dd>
+        <dt>Prose size</dt><dd>14pt</dd>
+        <dt>Code size</dt><dd>12.5pt</dd>
+        <dt>Wrap code lines</dt><dd>on</dd>
+      </dl>
+      <h2>Shortcuts</h2>
+      <ul class="keys"><li><kbd>↩</kbd><span>Send, or queue a Steer</span></li><li><kbd>⇧↩</kbd><span>New line</span></li><li><kbd>⌘↩</kbd><span>Queue a FollowUp</span></li><li><kbd>⌥.</kbd><span>Interrupt</span></li><li><kbd>Esc</kbd><span>Close a popover, else Stop</span></li><li><kbd>⌘N</kbd><span>New conversation</span></li><li><kbd>⌘K</kbd><span>Quick Session</span></li><li><kbd>⌘\</kbd><span>Toggle the sidebar</span></li><li><kbd>⌘I</kbd><span>Toggle Overview</span></li><li><kbd>⇧⌘I</kbd><span>Context Profile</span></li><li><kbd>⌘,</kbd><span>Settings</span></li><li><kbd>⌘F</kbd><span>Find in conversation</span></li><li><kbd>⌘↓</kbd><span>Jump to bottom</span></li><li><kbd>⌘[</kbd><span>Back to the parent Session</span></li><li><kbd>⌘/</kbd><span>Shortcuts help</span></li><li><kbd>⌘Q</kbd><span>Detach and quit the window</span></li><li><kbd>⌥⌘Q</kbd><span>Quit and drain the Daemon</span></li></ul>
+      <div class="btns"><button type="button" class="btn">Reset appearance defaults</button></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="../assets/proto.js"></script>
+</body>
+</html>
