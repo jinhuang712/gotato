@@ -15,7 +15,7 @@ Features
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
 │   │   └── ⬜ F1.3.3: Paste an image or a file — sent with the message
-│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn and the view follows the end; 1,000 messages not measured
+│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, and a pill jumps back to it; 1,000 messages not measured
 │   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result cut into pages shows its first page only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only
 │   │   ├── 🚧 F1.6.1: Steer — a message taken at the next Turn
@@ -25,7 +25,7 @@ Features
 │   └── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
 ├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
 │   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it; multi-Workspace sidebar trees deferred past v0.1
-│   ├── 🚧 F2.2: Session list — conversation-only sidebar list with a mark on a running one; no rename and no delete
+│   ├── 🚧 F2.2: Session list — conversation-only sidebar list with a mark on a running one, and delete from a row's menu; no rename
 │   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built; the upgrade beside a running Daemon is not
 │   ├── 🚧 F2.4: Local storage and crash recording — every Event is stored as it happens; a hard kill in the middle of a tool call is not recorded yet
 │   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured

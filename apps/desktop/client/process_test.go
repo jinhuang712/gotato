@@ -127,6 +127,22 @@ func TestStartDetachesTheDaemon(t *testing.T) {
 	}
 }
 
+// On a machine that never ran the Daemon, the directory of its log does not
+// exist yet, and Start makes it.
+func TestStartMakesTheLogsDirectory(t *testing.T) {
+	bin := buildHelper(t)
+	dir := shortDir(t)
+	logFile := filepath.Join(dir, "logs", "nested", "daemon.log")
+	socket, err := Start(context.Background(), bin, filepath.Join(dir, "run"), logFile)
+	if err != nil {
+		t.Fatalf("Start on a first run: %v", err)
+	}
+	stopHelper(t, socket)
+	if _, err := os.Stat(logFile); err != nil {
+		t.Errorf("the log was not created: %v", err)
+	}
+}
+
 func TestStartFailsWhenTheDaemonExits(t *testing.T) {
 	dir := shortDir(t)
 	_, err := Start(context.Background(), "/usr/bin/false", dir, filepath.Join(dir, "log"))

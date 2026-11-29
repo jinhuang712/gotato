@@ -124,3 +124,22 @@ func TestARunShowsInTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// The menu of a conversation's row deletes it at the Daemon, and the window
+// goes back to a new conversation when it was the open one.
+func TestTheRowMenuDeletesAConversation(t *testing.T) {
+	r := newRig(t)
+	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.open("s1")
+	r.tt.Frame()
+	if err := r.tt.RightClick("A task"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.tt.ChooseMenuItem("Delete the conversation"); err != nil {
+		t.Fatalf("the row's menu holds %q: %v", r.tt.Menu(), err)
+	}
+	r.until("the conversation closes", func() bool { return r.app.selected == "" })
+	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 1 {
+		t.Errorf("the Daemon was asked to delete %d conversations", n)
+	}
+}

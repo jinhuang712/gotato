@@ -30,6 +30,7 @@ type fakeDaemon struct {
 	prompts  []contract.Prompt
 	messages []contract.Message
 	aborts   int
+	deleted  int
 	refuse   error
 	keySet   bool
 	events   chan gotato.Event
@@ -55,7 +56,12 @@ func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contr
 	return contract.SessionInfo{ID: "s1", Workspace: s.Workspace}, nil
 }
 
-func (d *fakeDaemon) Delete(context.Context, string) error { return nil }
+func (d *fakeDaemon) Delete(context.Context, string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.deleted++
+	return nil
+}
 
 func (d *fakeDaemon) Prompt(_ context.Context, _ string, p contract.Prompt) error {
 	d.mu.Lock()

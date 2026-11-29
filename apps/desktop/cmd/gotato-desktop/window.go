@@ -38,10 +38,7 @@ func runWindow() error {
 		Post:       func(fn func()) { win.Update(fn) },
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
 	}
-	dirs := local.DirsOf(home)
-	daemon, err := client.Connect(context.Background(), client.ConnectConfig{
-		RunDir: dirs.Run, Version: version(), LogFile: filepath.Join(dirs.Logs, logFile),
-	})
+	daemon, err := connect(home, "")
 	if err != nil {
 		cfg.Problem = "The Daemon did not start: " + err.Error()
 	} else {
@@ -60,6 +57,15 @@ func runWindow() error {
 		app.Start()
 	})
 	return mygo.App.Run()
+}
+
+// connect finds the Daemon of this build under a home directory, or starts
+// executable as one. An empty executable is this program.
+func connect(home, executable string) (*client.Client, error) {
+	dirs := local.DirsOf(home)
+	return client.Connect(context.Background(), client.ConnectConfig{
+		RunDir: dirs.Run, Version: version(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
+	})
 }
 
 // pickFolder asks the person for a folder with the system's dialog. It

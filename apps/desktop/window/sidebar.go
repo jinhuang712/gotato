@@ -86,9 +86,43 @@ func (a *App) conversationRow(c *ui.Context, s contract.SessionInfo) {
 			ui.Text(c, age(a.cfg.Now().Sub(s.UpdatedAt))).FontSize(sizeCaption).TextColor(a.look.muted)
 		})
 	})
+	row.PopoverMenu(func(m *ui.Menu) {
+		if m.Item("Copy the Session ID").Chosen() {
+			c.WriteClipboard(s.ID)
+		}
+		m.Separator()
+		if m.Item("Delete the conversation").Disabled(s.Running).Chosen() {
+			a.remove(s.ID)
+		}
+	})
 	if row.Clicked() {
 		a.open(s.ID)
 	}
+}
+
+// remove deletes a conversation that has no Run in flight, and closes it
+// when it is the open one.
+func (a *App) remove(id string) {
+	if a.cfg.Backend == nil {
+		return
+	}
+	go func() {
+		err := a.cfg.Backend.Delete(a.ctx, id)
+		a.cfg.Post(func() {
+			if err != nil {
+				a.problem = err.Error()
+				return
+			}
+			if cv := a.convs[id]; cv != nil {
+				cv.stop()
+				delete(a.convs, id)
+			}
+			if a.selected == id {
+				a.startNew()
+			}
+			a.reloadSessions()
+		})
+	}()
 }
 
 // titleOf is the title a conversation shows.

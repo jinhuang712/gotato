@@ -94,6 +94,9 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 	if err := os.MkdirAll(runDir, runDirMode); err != nil {
 		return "", fmt.Errorf("client: create the run directory %s: %w", runDir, err)
 	}
+	if err := os.MkdirAll(filepath.Dir(logFile), runDirMode); err != nil {
+		return "", fmt.Errorf("client: create the directory of the Daemon's log %s: %w", logFile, err)
+	}
 	log, err := os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
 	if err != nil {
 		return "", fmt.Errorf("client: open the Daemon's log %s: %w", logFile, err)

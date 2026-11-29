@@ -46,7 +46,9 @@ func runDaemon() error {
 	if dir := os.Getenv(client.EnvRunDir); dir != "" {
 		dirs.Run = dir
 	}
-	adoptLoginPath()
+	// The shell can take seconds to answer, and the Daemon must not: the
+	// PATH is in place long before an Agent runs its first command.
+	go adoptLoginPath()
 	// A missing key is no reason to stop: the Daemon serves everything but a
 	// Prompt, and the window says what is missing.
 	cfg, _ := provider.FromEnv()
