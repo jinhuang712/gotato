@@ -1,0 +1,203 @@
+package timeline
+
+import (
+	"encoding/json"
+	"maps"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+// toolCalled makes the pending Item of one call a reply asked for. A call of
+// update_session makes none: it updates the semantic state.
+func (s *State) toolCalled(c gotato.ToolCall, at time.Time) {
+	if c.ToolID == contract.ToolUpdateSession {
+		s.protocol[c.ID] = true
+		s.semantic.update(c.Arguments)
+		return
+	}
+	item := &Item{Kind: ItemTool, At: at, Tool: &ToolCall{
+		CallID:  c.ID,
+		ToolID:  c.ToolID,
+		Args:    c.Arguments,
+		Summary: summary(c.ToolID, c.Arguments),
+		State:   ToolPending,
+	}}
+	s.tools[c.ID] = s.add(item, "tool:"+string(c.ID))
+}
+
+func (s *State) toolStarted(e gotato.ToolStarted) bool {
+	s.running[e.CallID] = true
+	s.run.ToolCalls++
+	item := s.tools[e.CallID]
+	if item == nil {
+		return false
+	}
+	item.Tool.State = ToolRunning
+	item.Tool.Started = e.Time
+	return true
+}
+
+func (s *State) toolProgress(e gotato.ToolProgress) bool {
+	item := s.tools[e.CallID]
+	if item == nil {
+		return false
+	}
+	item.Tool.Output = tail(item.Tool.Output+e.Text, MaxOutputBytes)
+	return true
+}
+
+func (s *State) toolEnded(e gotato.ToolEnded) bool {
+	delete(s.running, e.CallID)
+	item := s.tools[e.CallID]
+	if item == nil {
+		return false
+	}
+	item.Tool.State = stateOf(e.Status)
+	item.Tool.Elapsed = elapsedMS(e.ElapsedMS)
+	return true
+}
+
+func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
+	delete(s.running, e.CallID)
+	item := s.tools[e.CallID]
+	if item == nil {
+		return false
+	}
+	result := e.Message.ToolResult
+	if result == nil {
+		result = &gotato.ToolResult{Status: e.Status}
+	}
+	item.Text = resultText(result)
+	item.Tool.Metadata = maps.Clone(result.Metadata)
+	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning {
+		item.Tool.State = stateOf(e.Status)
+	}
+	if e.Status == gotato.ToolResultStatusOK {
+		s.note(item.Tool)
+	}
+	return true
+}
+
+func (s *State) toolResultSpilled(e gotato.ToolResultSpilled) bool {
+	item := s.tools[e.CallID]
+	if item == nil {
+		return false
+	}
+	item.Tool.Spilled = true
+	return true
+}
+
+func stateOf(status gotato.ToolResultStatus) ToolState {
+	switch status {
+	case gotato.ToolResultStatusOK:
+		return ToolOK
+	case gotato.ToolResultStatusBlocked:
+		return ToolBlocked
+	case gotato.ToolResultStatusCanceled:
+		return ToolCanceled
+	}
+	return ToolFailed
+}
+
+// resultText returns the text parts of a result, or its public failure text
+// when it has none.
+func resultText(r *gotato.ToolResult) string {
+	var b strings.Builder
+	for _, p := range r.Content {
+		if p.Kind == gotato.ContentKindText {
+			b.WriteString(p.Text)
+		}
+	}
+	if b.Len() == 0 {
+		return r.SafeError
+	}
+	return b.String()
+}
+
+// tail returns the last max bytes of text, cut at a character boundary.
+func tail(text string, max int) string {
+	if len(text) <= max {
+		return text
+	}
+	text = text[len(text)-max:]
+	for len(text) > 0 && !utf8.RuneStart(text[0]) {
+		text = text[1:]
+	}
+	return text
+}
+
+// summary returns the one line a tool Item shows of its arguments.
+func summary(toolID string, args []byte) string {
+	var a struct {
+		Path    string `json:"path"`
+		Command string `json:"command"`
+		Name    string `json:"name"`
+	}
+	if json.Unmarshal(args, &a) != nil {
+		return ""
+	}
+	switch toolID {
+	case contract.ToolRead, contract.ToolWrite, contract.ToolEdit:
+		return a.Path
+	case contract.ToolBash:
+		line, _, _ := strings.Cut(a.Command, "\n")
+		if utf8.RuneCountInString(line) > MaxSummaryRunes {
+			line = string([]rune(line)[:MaxSummaryRunes])
+		}
+		return line
+	case contract.ToolLoadSkill:
+		return a.Name
+	}
+	return ""
+}
+
+// note adds what a call that ended ok did to the ledger.
+func (s *State) note(c *ToolCall) {
+	meta := c.Metadata
+	path := meta[contract.MetaPath]
+	switch {
+	case path == "":
+	case c.ToolID == contract.ToolRead:
+		s.once(&s.ledger.Read, "read:", path)
+	case c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit:
+		s.noteChange(path, meta)
+	}
+	if id := meta[contract.MetaTaskID]; id != "" {
+		pid, _ := strconv.Atoi(meta[contract.MetaPID])
+		var args contract.BashArgs
+		_ = json.Unmarshal(c.Args, &args)
+		s.ledger.Tasks = append(s.ledger.Tasks, TaskRef{ID: id, PID: pid, Log: meta[contract.MetaLog], Command: args.Command})
+	}
+	if skill := meta[contract.MetaSkill]; skill != "" {
+		s.once(&s.ledger.Skills, "skill:", skill)
+	}
+}
+
+func (s *State) noteChange(path string, meta map[string]string) {
+	i, ok := s.changed[path]
+	if !ok {
+		i = len(s.ledger.Changed)
+		s.changed[path] = i
+		s.ledger.Changed = append(s.ledger.Changed, FileChange{Path: path})
+	}
+	change := &s.ledger.Changed[i]
+	added, _ := strconv.Atoi(meta[contract.MetaAdded])
+	removed, _ := strconv.Atoi(meta[contract.MetaRemoved])
+	change.Added += added
+	change.Removed += removed
+	change.Created = change.Created || meta[contract.MetaCreated] == "true"
+}
+
+// once appends value to list the first time it is seen.
+func (s *State) once(list *[]string, kind, value string) {
+	if s.seen[kind+value] {
+		return
+	}
+	s.seen[kind+value] = true
+	*list = append(*list, value)
+}

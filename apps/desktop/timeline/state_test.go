@@ -1,0 +1,175 @@
+package timeline_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status gotato.RunStatus) []gotato.Event {
+	c := call(t, gotato.ToolCallID("u-"+string(q.run)), contract.ToolUpdateSession, update)
+	events := []gotato.Event{
+		gotato.RunStarted{Header: q.stored()},
+		gotato.ReplyStarted{Header: q.stored(), MessageID: gotato.MessageID("a-" + string(q.run))},
+		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg(gotato.MessageID("a-"+string(q.run)), "", "", c)},
+	}
+	events = append(events, toolRun(q, c.ID, contract.ToolUpdateSession, gotato.ToolResultStatusOK, "ok", nil)...)
+	return append(events, gotato.RunEnded{Header: q.stored(), Status: status})
+}
+
+func TestUpdateSessionAndReconciliation(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	update := contract.SessionUpdate{Title: "Fix tests", Status: "reading", Steps: []contract.Step{
+		{Label: "read", State: contract.StepDone},
+		{Label: "fix", State: contract.StepInProgress},
+		{Label: "check", State: contract.StepPending},
+	}}
+	events := updateRun(t, q, update, gotato.RunStatusCompleted)
+	applyAll(s, events[:3])
+	if len(s.Items()) != 0 {
+		t.Fatalf("update_session made items: %v", kinds(s.Items()))
+	}
+	m := s.Semantic()
+	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 3 || m.Done() != 1 {
+		t.Fatalf("semantic = %+v", m)
+	}
+	applyAll(s, events[3:])
+	if len(s.Items()) != 0 {
+		t.Fatalf("update_session made items: %v", kinds(s.Items()))
+	}
+	if got := s.Semantic().Steps[1].State; got != timeline.StepDone {
+		t.Fatalf("completed Run left step %s", got)
+	}
+
+	// The next Run clears Status, keeps the steps, and a failure interrupts them.
+	q.run = "run-2"
+	update = contract.SessionUpdate{Steps: []contract.Step{{Label: "more", State: contract.StepInProgress}}}
+	events = updateRun(t, q, update, gotato.RunStatusFailed)
+	s.Apply(events[0])
+	if m := s.Semantic(); m.Status != "" || m.Title != "Fix tests" || len(m.Steps) != 3 {
+		t.Fatalf("after run start semantic = %+v", m)
+	}
+	applyAll(s, events[1:])
+	m = s.Semantic()
+	if m.Title != "Fix tests" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepInterrupted {
+		t.Fatalf("after failed Run semantic = %+v", m)
+	}
+	wantKinds(t, s, timeline.ItemRunEnd)
+}
+
+func TestUpdateSessionBadArgs(t *testing.T) {
+	q := newSeq()
+	bad := gotato.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
+	s := fold([]gotato.Event{
+		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))},
+		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)},
+	})
+	if s.Semantic().Title != "T" || len(s.Items()) != 0 {
+		t.Fatalf("semantic = %+v items %v", s.Semantic(), kinds(s.Items()))
+	}
+}
+
+func TestQueue(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	s.Apply(gotato.RunStarted{Header: q.stored()})
+	s.NoteQueued("m1", "also do Y")
+	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m1", Source: gotato.MessageSourceSteer})
+	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m2", Source: gotato.MessageSourceFollowUp})
+	s.NoteQueued("m2", "then Z")
+	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m3", Source: gotato.MessageSourceFollowUp})
+	queue := s.Queue()
+	if len(queue) != 3 || queue[0].Text != "also do Y" || queue[1].Text != "then Z" || queue[2].Text != "" || queue[0].Source != gotato.MessageSourceSteer {
+		t.Fatalf("queue = %+v", queue)
+	}
+	s.Apply(gotato.MessageCommitted{Header: q.stored(), Message: userMsg("m1", "also do Y"), Source: gotato.MessageSourceSteer})
+	s.Apply(gotato.MessageDropped{Header: q.stored(), MessageID: "m2", Source: gotato.MessageSourceFollowUp, Why: "run_ended"})
+	s.Apply(gotato.MessageRejected{Header: q.stored(), MessageID: "m4", Source: gotato.MessageSourceSteer, Why: "queue_full"})
+	if got := s.Queue(); len(got) != 1 || got[0].ID != "m3" {
+		t.Fatalf("queue = %+v", got)
+	}
+	dropped := s.Dropped()
+	if len(dropped) != 2 || dropped[0].ID != "m2" || dropped[0].Text != "then Z" || dropped[0].Why != "run_ended" || dropped[1].Why != "queue_full" {
+		t.Fatalf("dropped = %+v", dropped)
+	}
+	wantKinds(t, s, timeline.ItemUser)
+	s.ClearDropped()
+	if len(s.Dropped()) != 0 {
+		t.Fatal("ClearDropped left drops")
+	}
+}
+
+func TestLedger(t *testing.T) {
+	q := newSeq()
+	calls := []gotato.ToolCall{
+		call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
+		call(t, "c2", contract.ToolEdit, contract.EditArgs{Path: "a.go"}),
+		call(t, "c3", contract.ToolWrite, contract.WriteArgs{Path: "b.go"}),
+		call(t, "c4", contract.ToolEdit, contract.EditArgs{Path: "a.go"}),
+		call(t, "c5", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
+		call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "npm run dev", Background: true}),
+		call(t, "c7", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
+		call(t, "c8", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
+		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
+	}
+	events := []gotato.Event{gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
+	meta := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	ok := gotato.ToolResultStatusOK
+	events = append(events, toolRun(q, "c1", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
+	events = append(events, toolRun(q, "c2", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "3", contract.MetaRemoved, "1"))...)
+	events = append(events, toolRun(q, "c3", contract.ToolWrite, ok, "", meta(contract.MetaPath, "/w/b.go", contract.MetaAdded, "10", contract.MetaCreated, "true"))...)
+	events = append(events, toolRun(q, "c4", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "2", contract.MetaRemoved, "2"))...)
+	events = append(events, toolRun(q, "c5", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
+	events = append(events, toolRun(q, "c6", contract.ToolBash, ok, "", meta(contract.MetaTaskID, "t1", contract.MetaPID, "42", contract.MetaLog, "/tmp/t1.log"))...)
+	events = append(events, toolRun(q, "c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, toolRun(q, "c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, toolRun(q, "c9", contract.ToolEdit, gotato.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
+	l := fold(events).Ledger()
+
+	want := []timeline.FileChange{{Path: "/w/a.go", Added: 5, Removed: 3}, {Path: "/w/b.go", Added: 10, Created: true}}
+	if !slices.Equal(l.Changed, want) {
+		t.Fatalf("changed = %+v, want %+v", l.Changed, want)
+	}
+	if !slices.Equal(l.Read, []string{"/w/a.go"}) || !slices.Equal(l.Skills, []string{"go"}) {
+		t.Fatalf("read = %v skills = %v", l.Read, l.Skills)
+	}
+	if len(l.Tasks) != 1 || l.Tasks[0] != (timeline.TaskRef{ID: "t1", PID: 42, Log: "/tmp/t1.log", Command: "npm run dev"}) {
+		t.Fatalf("tasks = %+v", l.Tasks)
+	}
+}
+
+func TestContext(t *testing.T) {
+	q := newSeq()
+	built := func(hash string) gotato.ContextBuilt {
+		return gotato.ContextBuilt{Header: q.stored(), PrefixHash: hash, EstimateSystemTokens: 1, EstimateToolDefsTokens: 2,
+			EstimateSegmentsTokens: 3, EstimateHistoryTokens: 4, EstimateToolResultsTokens: 5}
+	}
+	s := fold([]gotato.Event{
+		gotato.SessionCreated{Header: q.stored(), Compactions: []gotato.Compaction{{}}},
+		built("h1"),
+		gotato.TurnEnded{Header: q.stored(), Usage: gotato.Usage{InputTokens: 7}},
+	})
+	c := s.Context()
+	if c.TotalTokens != 15 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {
+		t.Fatalf("context = %+v", c)
+	}
+	s.Apply(built("h1"))
+	if !s.Context().PrefixStable {
+		t.Fatal("same hash not stable")
+	}
+	s.Apply(gotato.CompactionEnded{Header: q.stored()})
+	s.Apply(built("h2"))
+	if c := s.Context(); c.PrefixStable || c.Compactions != 2 {
+		t.Fatalf("after compaction context = %+v", c)
+	}
+}

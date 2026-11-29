@@ -1,0 +1,189 @@
+// Package timeline folds the Events of one Session into the state a Client
+// shows: the conversation as items, the Run in flight and what it does, the
+// semantic state the Agent reports, the queue of waiting messages, the ledger
+// of files and tasks, and what the last request held.
+//
+// It is pure: it reads Events and keeps no goroutine, clock or I/O. A Client
+// that reattaches and replays the stored Events from number 0 reaches the same
+// state, with the same item IDs, without the deltas it missed.
+package timeline
+
+import (
+	"time"
+
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+// ItemKind says what an Item of the conversation is.
+type ItemKind string
+
+// The kinds of Item.
+const (
+	ItemUser       ItemKind = "user"
+	ItemThinking   ItemKind = "thinking"
+	ItemReply      ItemKind = "reply"
+	ItemTool       ItemKind = "tool"
+	ItemNotice     ItemKind = "notice"
+	ItemCompaction ItemKind = "compaction"
+	ItemRunEnd     ItemKind = "run_end"
+)
+
+// Item is one entry of the conversation a Client shows. The fields that do not
+// fit its Kind stay empty.
+type Item struct {
+	// ID is stable across Apply calls and unique in the State, so a view can use
+	// it as a list key.
+	ID   string
+	Kind ItemKind
+	// At is the time of the Event that made the Item.
+	At time.Time
+
+	// Source is where a user Item came from: prompt, steer, follow_up or
+	// interrupt.
+	Source string
+	// Text is what a user, thinking, reply or notice Item says, and the result
+	// text of a tool Item.
+	Text string
+	// Streaming is set on a thinking or reply Item while deltas still arrive.
+	Streaming bool
+	// Elapsed is how long a thinking Item thought: from reply_started to the
+	// first text delta or the end of the reply.
+	Elapsed time.Duration
+	// CutOff is set on a reply an Interrupt cut: it stays in the conversation
+	// and leaves the model's Context.
+	CutOff bool
+	// Model is the model that wrote a thinking or reply Item.
+	Model string
+	// Tool is the call of a tool Item.
+	Tool *ToolCall
+	// NoticeKind is the kind of a notice Item.
+	NoticeKind string
+	// Compaction is what a compaction Item replaced.
+	Compaction *gotato.Compaction
+	// Status and Cause say how a run_end Item's Run ended. Only a Run that did
+	// not complete makes one.
+	Status gotato.RunStatus
+	Cause  gotato.ErrorCode
+}
+
+// ToolState is where one tool call stands.
+type ToolState string
+
+// The states of a tool call.
+const (
+	ToolPending  ToolState = "pending"
+	ToolRunning  ToolState = "running"
+	ToolOK       ToolState = "ok"
+	ToolFailed   ToolState = "failed"
+	ToolBlocked  ToolState = "blocked"
+	ToolCanceled ToolState = "canceled"
+)
+
+// MaxOutputBytes is how much live progress text a ToolCall keeps: the last
+// 16 KiB.
+const MaxOutputBytes = 16 << 10
+
+// MaxSummaryRunes is the longest Summary of a bash call, in characters.
+const MaxSummaryRunes = 120
+
+// ToolCall is one call the model made, as a tool Item shows it.
+type ToolCall struct {
+	CallID gotato.ToolCallID
+	ToolID string
+	// Args are the arguments as the model wrote them.
+	Args []byte
+	// Summary is one line from the arguments: the path of read, write and edit,
+	// the first line of a bash command, the name of a skill; empty for any
+	// other tool.
+	Summary string
+	State   ToolState
+	// Output is the live progress text while the call runs, at most the last
+	// MaxOutputBytes.
+	Output string
+	// Metadata are the facts the result carries.
+	Metadata map[string]string
+	Elapsed  time.Duration
+	// Spilled is set when the result was cut and is read in pages.
+	Spilled bool
+	Started time.Time
+}
+
+// Activity says what a Run does at the moment.
+type Activity string
+
+// The activities of a Run. ActivityWaitingSubagents is not produced yet.
+const (
+	ActivityIdle             Activity = "idle"
+	ActivityCompacting       Activity = "compacting"
+	ActivityWaitingModel     Activity = "waiting_model"
+	ActivityStreamingReply   Activity = "streaming_reply"
+	ActivityRunningTool      Activity = "running_tool"
+	ActivityWaitingSubagents Activity = "waiting_subagents"
+)
+
+// Run is the Run in flight, or the last one.
+type Run struct {
+	ID       gotato.RunID
+	Running  bool
+	Activity Activity
+	// StartedAt and EndedAt are the times of run_started and run_ended.
+	StartedAt, EndedAt time.Time
+	Turns, ToolCalls   int
+	// Status is how the last Run that ended ended.
+	Status gotato.RunStatus
+}
+
+// Queued is a message a Client sent that waits for its point in the Run, or
+// was dropped before it got there.
+type Queued struct {
+	ID     gotato.MessageID
+	Source gotato.MessageSource
+	// Text is the text NoteQueued gave, or empty.
+	Text string
+	At   time.Time
+	// Why says why a dropped message was dropped or refused.
+	Why string
+}
+
+// Ledger is what the tool calls that ended ok did.
+type Ledger struct {
+	// Changed are the files changed, by path, in order of first change.
+	Changed []FileChange
+	// Read are the paths read, in order of first read, each once.
+	Read []string
+	// Tasks are the background tasks started.
+	Tasks []TaskRef
+	// Skills are the skills loaded, each once.
+	Skills []string
+}
+
+// FileChange is what the calls did to one file: the lines added and removed,
+// summed, and whether one of them created it.
+type FileChange struct {
+	Path           string
+	Added, Removed int
+	Created        bool
+}
+
+// TaskRef names a background task a command started.
+type TaskRef struct {
+	ID      string
+	PID     int
+	Log     string
+	Command string
+}
+
+// Context is what the last request held, from the last context_built, and
+// what the last Turn used.
+type Context struct {
+	SystemTokens, ToolDefsTokens, SegmentsTokens, HistoryTokens, ToolResultsTokens int
+	// TotalTokens is the sum of the five estimates.
+	TotalTokens int
+	PrefixHash  string
+	// PrefixStable is set when PrefixHash equals the one before it.
+	PrefixStable bool
+	// Compactions counts the compactions so far.
+	Compactions int
+	// Usage is what the last Turn used.
+	Usage gotato.Usage
+}
