@@ -1,0 +1,294 @@
+package client
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+// bigFrameBytes is the size of a frame larger than any small line buffer.
+const bigFrameBytes = 300 << 10
+
+// stored is a stored Event with number n.
+func stored(n uint64) gotato.Event {
+	return gotato.RunStarted{SessionID: "s", Number: n}
+}
+
+// delta is a delta that follows the stored Event n.
+func delta(n uint64, text string) gotato.Event {
+	return gotato.TextDelta{SessionID: "s", Number: n, Text: text}
+}
+
+// sse writes events as the runtime's session stream does.
+func sse(t *testing.T, events ...gotato.Event) string {
+	t.Helper()
+	var b strings.Builder
+	for _, event := range events {
+		data, err := gotato.MarshalEvent(event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.Class() == gotato.EventClassStored {
+			fmt.Fprintf(&b, "id: %d\n", event.Head().Number)
+		}
+		fmt.Fprintf(&b, "event: %s\ndata: %s\n\n", event.Kind(), data)
+	}
+	return b.String()
+}
+
+// head is the first frame of a session stream.
+func head(epoch string) string {
+	return "retry: 1000\nevent: stream\ndata: {\"session_id\":\"s\",\"record_epoch\":\"" + epoch + "\",\"after\":0,\"head\":0}\n\n"
+}
+
+// script serves one scripted answer per connection to the stream route and
+// records each connection's query.
+type script struct {
+	t       *testing.T
+	mu      sync.Mutex
+	queries []string
+	answers []func(w http.ResponseWriter, r *http.Request)
+}
+
+func (s *script) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/v1/sessions/s/stream" {
+		http.NotFound(w, r)
+		return
+	}
+	s.mu.Lock()
+	n := len(s.queries)
+	s.queries = append(s.queries, r.URL.RawQuery)
+	s.mu.Unlock()
+	if n >= len(s.answers) {
+		<-r.Context().Done()
+		return
+	}
+	s.answers[n](w, r)
+}
+
+func (s *script) seen() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.queries...)
+}
+
+// streamOK answers a stream with its head and body, then closes it.
+func streamOK(epoch, body string) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Record-Epoch", "header-"+epoch)
+		_, _ = io.WriteString(w, head(epoch)+body)
+	}
+}
+
+// refuse answers a stream with an error status.
+func refuse(status int, body string) func(w http.ResponseWriter, r *http.Request) {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}
+}
+
+func newScript(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Request)) (*script, *Client) {
+	s := &script{t: t, answers: answers}
+	socket := filepath.Join(shortDir(t), "d.sock")
+	serveSocket(t, socket, s)
+	return s, New(Config{Socket: socket})
+}
+
+// drain reads a Stream to its end.
+func drain(t *testing.T, s *Stream) ([]gotato.Event, error) {
+	t.Helper()
+	var events []gotato.Event
+	for {
+		event, err := s.Next(context.Background())
+		if err != nil {
+			return events, err
+		}
+		events = append(events, event)
+	}
+}
+
+func TestStreamDecodesEventsAndDeltas(t *testing.T) {
+	big := strings.Repeat("x", bigFrameBytes)
+	body := sse(t, stored(1)) + ": keepalive\n\n" + sse(t, delta(1, big), stored(2))
+	srv, c := newScript(t, streamOK("e1", body))
+	s, err := c.Stream(context.Background(), "s", Position{After: 7, Epoch: "e0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if s.Epoch() != "e1" {
+		t.Fatalf("epoch %q, want the first frame's e1", s.Epoch())
+	}
+	events, err := drain(t, s)
+	if !errors.Is(err, io.EOF) {
+		t.Fatalf("end %v, want io.EOF", err)
+	}
+	if len(events) != 3 {
+		t.Fatalf("%d events, want 3", len(events))
+	}
+	if d, ok := events[1].(gotato.TextDelta); !ok || d.Text != big || d.Head().Number != 1 {
+		t.Fatalf("second event %T is not the big delta", events[1])
+	}
+	if events[2].Head().Number != 2 || events[2].Class() != gotato.EventClassStored {
+		t.Fatalf("third event %+v", events[2])
+	}
+	if q := srv.seen()[0]; q != "after=7&record_epoch=e0" {
+		t.Fatalf("query %q", q)
+	}
+}
+
+func TestStreamEndsOnReconnectAndError(t *testing.T) {
+	reconnect := sse(t, stored(1)) + "event: reconnect\nretry: 50\ndata: {\"retry_after_ms\":50,\"why\":\"draining\"}\n\n" + sse(t, stored(2))
+	failed := sse(t, stored(1)) + "event: error\ndata: {\"code\":\"store_failure\",\"message\":\"disk\",\"retryable\":true}\n\n"
+	_, c := newScript(t, streamOK("e1", reconnect), streamOK("e1", failed))
+	s, err := c.Stream(context.Background(), "s", Position{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err := drain(t, s)
+	if !errors.Is(err, io.EOF) || len(events) != 1 {
+		t.Fatalf("reconnect: %d events, end %v", len(events), err)
+	}
+	s, err = c.Stream(context.Background(), "s", Position{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, err = drain(t, s)
+	want := &Error{Code: "store_failure", Message: "disk", Retryable: true}
+	var got *Error
+	if !errors.As(err, &got) || *got != *want || len(events) != 1 {
+		t.Fatalf("error frame: %d events, end %#v", len(events), err)
+	}
+}
+
+func TestStreamRefusals(t *testing.T) {
+	_, c := newScript(t,
+		refuse(http.StatusNotFound, `{"code":"not_found","message":"no Session"}`),
+		refuse(http.StatusConflict, `{"code":"cannot_resume","message":"replaced","record_epoch":"e2"}`))
+	if _, err := c.Stream(context.Background(), "s", Position{}); !IsCode(err, "not_found") {
+		t.Fatalf("got %v, want not_found", err)
+	}
+	_, err := c.Stream(context.Background(), "s", Position{After: 3, Epoch: "e1"})
+	var e *Error
+	if !errors.As(err, &e) || e.Code != "cannot_resume" || e.Epoch != "e2" || e.Status != http.StatusConflict {
+		t.Fatalf("got %#v, want cannot_resume with epoch e2", err)
+	}
+}
+
+func TestStreamNextStopsWithItsContext(t *testing.T) {
+	_, c := newScript(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, head("e1"))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	s, err := c.Stream(context.Background(), "s", Position{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.Next(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("got %v, want context.Canceled", err)
+	}
+}
+
+// watchLog records what a Watch reports.
+type watchLog struct {
+	mu     sync.Mutex
+	items  []string
+	cancel context.CancelFunc
+	stopAt int
+	seen   int
+}
+
+func (l *watchLog) add(item string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.items = append(l.items, item)
+}
+
+func (l *watchLog) watcher() Watcher {
+	return Watcher{
+		Apply: func(e gotato.Event) {
+			l.add(fmt.Sprintf("%s#%d", e.Kind(), e.Head().Number))
+			l.mu.Lock()
+			l.seen++
+			if l.seen == l.stopAt {
+				l.cancel()
+			}
+			l.mu.Unlock()
+		},
+		Reset: func() { l.add("reset") },
+		State: func(s ConnState, _ error) { l.add(string(s)) },
+	}
+}
+
+func (l *watchLog) all() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string(nil), l.items...)
+}
+
+func TestWatchResumesAfterADroppedConnection(t *testing.T) {
+	first := sse(t, stored(1), delta(1, "a"), stored(2))
+	// The second connection repeats Event 2, which the Watch has applied.
+	second := sse(t, stored(2), stored(3))
+	srv, c := newScript(t, streamOK("e1", first), streamOK("e1", second))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := &watchLog{cancel: cancel, stopAt: 4}
+	if err := c.Watch(ctx, "s", log.watcher()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Watch ended with %v", err)
+	}
+	want := []string{"connected", "run_started#1", "text_delta#1", "run_started#2", "reconnecting", "connected", "run_started#3"}
+	if got := log.all(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v\nwant %v", got, want)
+	}
+	if q := srv.seen(); q[0] != "" || q[1] != "after=2&record_epoch=e1" {
+		t.Fatalf("queries %q", q)
+	}
+}
+
+func TestWatchResetsWhenTheRecordWasReplaced(t *testing.T) {
+	srv, c := newScript(t,
+		streamOK("e1", sse(t, stored(1), stored(2))),
+		refuse(http.StatusConflict, `{"code":"cannot_resume","message":"replaced","record_epoch":"e2"}`),
+		streamOK("e2", sse(t, stored(1))))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := &watchLog{cancel: cancel, stopAt: 3}
+	if err := c.Watch(ctx, "s", log.watcher()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Watch ended with %v", err)
+	}
+	want := []string{"connected", "run_started#1", "run_started#2", "reconnecting", "reset", "connected", "run_started#1"}
+	if got := log.all(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v\nwant %v", got, want)
+	}
+	if q := srv.seen(); q[1] != "after=2&record_epoch=e1" || q[2] != "" {
+		t.Fatalf("queries %q", q)
+	}
+}
+
+func TestWatchGivesUpOnAMissingSession(t *testing.T) {
+	_, c := newScript(t, refuse(http.StatusNotFound, `{"code":"not_found","message":"no Session"}`))
+	log := &watchLog{}
+	err := c.Watch(context.Background(), "s", log.watcher())
+	if !IsCode(err, "not_found") {
+		t.Fatalf("got %v, want not_found", err)
+	}
+	if got := log.all(); !reflect.DeepEqual(got, []string{"lost"}) {
+		t.Fatalf("states %v", got)
+	}
+}

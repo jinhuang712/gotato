@@ -1,0 +1,109 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+// The frames of a Session's stream that carry no Event.
+const (
+	frameStream    = "stream"
+	frameError     = "error"
+	frameReconnect = "reconnect"
+)
+
+// Position is where a Session's stream resumes: after the stored Event
+// number After of the Record whose epoch is Epoch. The zero Position is the
+// start of the Record.
+type Position struct {
+	After uint64
+	Epoch string
+}
+
+// Stream is a Session's stream: every stored Event after a Position, and then
+// the live Events across Runs. Its methods are not for concurrent use.
+type Stream struct {
+	frames *frames
+	epoch  string
+}
+
+// streamStart is the first frame of a Session's stream.
+type streamStart struct {
+	RecordEpoch string `json:"record_epoch"`
+}
+
+// Stream opens the Session's stream from a Position. It answers an *Error
+// before streaming: not_found for a Session that does not exist, and
+// cannot_resume (with the current Epoch) when the Position does not fit the
+// Record. It reads the first frame, so Epoch is known when it returns.
+func (c *Client) Stream(ctx context.Context, session string, from Position) (*Stream, error) {
+	resp, frames, err := c.openStream(ctx, streamPath(session, from))
+	if err != nil {
+		return nil, err
+	}
+	s := &Stream{frames: frames, epoch: resp.Header.Get("Record-Epoch")}
+	first, err := frames.next(ctx)
+	if err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("client: read the first frame of the stream of %s: %w", session, err)
+	}
+	if first.event != frameStream {
+		_ = s.Close()
+		return nil, fmt.Errorf("client: the stream of %s opened with %q, not %q", session, first.event, frameStream)
+	}
+	var start streamStart
+	if err := json.Unmarshal([]byte(first.data), &start); err != nil {
+		_ = s.Close()
+		return nil, fmt.Errorf("client: decode the first frame of the stream of %s: %w", session, err)
+	}
+	if start.RecordEpoch != "" {
+		s.epoch = start.RecordEpoch
+	}
+	return s, nil
+}
+
+// Epoch returns the epoch of the Record the stream reads.
+func (s *Stream) Epoch() string {
+	return s.epoch
+}
+
+// Next returns the next Event. It returns io.EOF when the stream ends
+// cleanly (the server closed it, or advised a reconnect), an *Error for an
+// error frame, and ctx's error when ctx ends first; the Stream stays usable
+// after a ctx error.
+func (s *Stream) Next(ctx context.Context) (gotato.Event, error) {
+	for {
+		fr, err := s.frames.next(ctx)
+		if err != nil {
+			return nil, err
+		}
+		switch fr.event {
+		case frameStream:
+			continue
+		case frameReconnect:
+			_ = s.Close()
+			return nil, io.EOF
+		case frameError:
+			_ = s.Close()
+			e := &Error{}
+			if err := json.Unmarshal([]byte(fr.data), e); err != nil {
+				return nil, fmt.Errorf("client: decode an error frame: %w", err)
+			}
+			return nil, e
+		}
+		event, err := gotato.UnmarshalEvent([]byte(fr.data))
+		if err != nil {
+			return nil, fmt.Errorf("client: decode the %q frame: %w", fr.event, err)
+		}
+		return event, nil
+	}
+}
+
+// Close ends the stream.
+func (s *Stream) Close() error {
+	return s.frames.close()
+}
