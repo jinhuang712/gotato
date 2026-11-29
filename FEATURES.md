@@ -1140,7 +1140,7 @@ Temperature, the output limit and reasoning settings are set per Agent, under th
 - A team runs a creative Agent warm and an extraction Agent cold on the same model.
 
 - The request carries only what the Agent and the Sampling set.
-- Reasoning settings go on Responses; a request that sets them on the other two wires is refused as `not_supported` before anything is sent.
+- The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent.
 
 ### F7.4: Retries
 

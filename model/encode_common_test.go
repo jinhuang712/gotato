@@ -292,7 +292,8 @@ func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
 }
 
 // ReasoningEffort and ReasoningSummary are sent where the wire can carry them
-// and refused with not_supported where it cannot, never ignored.
+// and refused with not_supported where it cannot, never ignored. Anthropic
+// Messages carries the effort and not the summary.
 func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -304,7 +305,8 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 		{"responses summary alone", APIResponses, gotato.Sampling{ReasoningSummary: "detailed"}, false},
 		{"chat effort", APIChatCompletions, gotato.Sampling{ReasoningEffort: "high"}, true},
 		{"chat summary", APIChatCompletions, gotato.Sampling{ReasoningSummary: "auto"}, true},
-		{"anthropic effort", APIAnthropicMessages, gotato.Sampling{ReasoningEffort: "high"}, true},
+		{"anthropic effort", APIAnthropicMessages, gotato.Sampling{ReasoningEffort: "high"}, false},
+		{"anthropic effort with a summary", APIAnthropicMessages, gotato.Sampling{ReasoningEffort: "high", ReasoningSummary: "auto"}, true},
 		{"anthropic summary", APIAnthropicMessages, gotato.Sampling{ReasoningSummary: "auto"}, true},
 		{"chat none", APIChatCompletions, gotato.Sampling{}, false},
 	}
@@ -313,6 +315,11 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 			var sent map[string]any
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				_ = json.NewDecoder(r.Body).Decode(&sent)
+				if tc.api == APIAnthropicMessages {
+					writeSSE(t, w, `{"type":"message_delta","delta":{"stop_reason":"end_turn"}}`)
+					writeSSE(t, w, `{"type":"message_stop"}`)
+					return
+				}
 				writeSSE(t, w, `{"type":"response.completed","response":{"status":"completed"}}`)
 			}))
 			defer server.Close()
@@ -337,6 +344,12 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 			if tc.api == APIResponses {
 				if sent["reasoning"] == nil {
 					t.Fatalf("reasoning not sent: %v", sent)
+				}
+			}
+			if tc.api == APIAnthropicMessages {
+				config, _ := sent["output_config"].(map[string]any)
+				if config["effort"] != tc.config.ReasoningEffort {
+					t.Fatalf("output_config = %v, want the effort %q", sent["output_config"], tc.config.ReasoningEffort)
 				}
 			}
 		})

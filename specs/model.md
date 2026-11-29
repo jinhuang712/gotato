@@ -89,7 +89,8 @@ How the facts steer a shipped wire:
 | `RoundReasoning` | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out, and a cache marker where the last Round started |
 | `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more |
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
-| `Sampling.ReasoningEffort`, `ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
+| `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
+| `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
 
 ### The connection
 

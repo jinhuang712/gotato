@@ -49,9 +49,10 @@ func (w AnthropicMessages) Validate() error {
 // refusing the request; and with a CacheRetention of an hour or more every
 // cache_control marker asks for the one-hour ttl, which costs twice the input
 // price for a cache write, where a shorter or unknown retention keeps the
-// provider's default. It sends Sampling's Temperature and MaxTokens (8192 when
-// unset) and refuses a request that sets a reasoning effort or summary. The
-// CacheKey goes in the Connection's CacheKeyHeader only.
+// provider's default. It sends Sampling's Temperature, its MaxTokens (8192 when
+// unset) and its ReasoningEffort, as output_config.effort, and refuses a
+// request that sets a reasoning summary. The CacheKey goes in the Connection's
+// CacheKeyHeader only.
 func (w AnthropicMessages) Encode(call Call) (*Request, error) {
 	native, err := w.Deferred.native()
 	if err != nil {
@@ -89,7 +90,16 @@ type anthropicRequest struct {
 	Tools       []anthropicTool    `json:"tools,omitempty"`
 	Temperature *float64           `json:"temperature,omitempty"`
 	Thinking    *anthropicThinking `json:"thinking,omitempty"`
-	Stream      bool               `json:"stream"`
+	// OutputConfig is last before Stream and left out when unset, so a request
+	// with no effort keeps the bytes it had.
+	OutputConfig *anthropicOutputConfig `json:"output_config,omitempty"`
+	Stream       bool                   `json:"stream"`
+}
+
+// anthropicOutputConfig carries Sampling.ReasoningEffort, which the provider
+// reads as how hard the model works on the request.
+type anthropicOutputConfig struct {
+	Effort string `json:"effort"`
 }
 
 // anthropicThinking is sent only to carry block_binding, on the models whose
@@ -122,7 +132,7 @@ type anthropicTool struct {
 type blockRef struct{ message, block int }
 
 func encodeAnthropicRequest(model gotato.ModelConfig, request gotato.ModelRequest, native bool) ([]byte, map[string]string, error) {
-	if err := refuseReasoningConfig("Anthropic Messages", request.Sampling); err != nil {
+	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
 		return nil, nil, err
 	}
 	names, err := functionNames(request)
@@ -178,6 +188,9 @@ func newAnthropicPayload(model gotato.ModelConfig, request gotato.ModelRequest) 
 	}
 	if model.Facts.ThinkingBinding {
 		payload.Thinking = &anthropicThinking{Type: "adaptive", BlockBinding: anthropicBlockBinding{PrefixMismatchBehavior: "drop_block"}}
+	}
+	if request.Sampling.ReasoningEffort != "" {
+		payload.OutputConfig = &anthropicOutputConfig{Effort: request.Sampling.ReasoningEffort}
 	}
 	if request.SystemInstructions != "" {
 		payload.System = []anthropicBlock{{"type": "text", "text": request.SystemInstructions}}

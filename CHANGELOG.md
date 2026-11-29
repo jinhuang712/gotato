@@ -2,6 +2,12 @@
 
 What changed in Gotato, from the user's side. Newest first. A breaking change carries a before/after note, so you can move your code in one pass. Additive changes may be listed, but breaking ones must be.
 
+## Unreleased
+
+### Model
+
+- **The Anthropic Messages wire sends the reasoning effort.** `Sampling.ReasoningEffort` goes out as `output_config.effort`, so an Agent on that wire can ask for `low` up to `max`. Before, a request that set it was refused as `not_supported`. `Sampling.ReasoningSummary` is still refused on that wire, and a request with no effort is sent with the same bytes as before.
+
 ## 0.3.0 — 2026-11-29
 
 Gotato 0.3.0 cuts the runtime into one package per layer: the core, the Record, the store, the profiles, the model bridge and the host, with the HTTP API as a module of its own. A package a team can extend declares its Extensions in one file, `extensions.go`. It needs Go 1.24 (the MCP adapter needs Go 1.25). Every break since 0.2.0 is below, with a before and after.

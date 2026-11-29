@@ -309,3 +309,18 @@ func TestEndpointIsPostedToAsGiven(t *testing.T) {
 		}
 	}
 }
+
+// A request with no effort set names no output_config, so the provider's own
+// default holds and the bytes of the request are what they were.
+func TestAnthropicSendsNoOutputConfigWithoutAnEffort(t *testing.T) {
+	request, err := AnthropicMessages{}.Encode(Call{
+		Model:   modelOf(gotato.ModelFacts{}),
+		Request: gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(request.Body), "output_config") {
+		t.Fatalf("the request names output_config with no effort set:\n%s", request.Body)
+	}
+}
