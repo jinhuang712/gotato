@@ -32,7 +32,8 @@ AGENTS.md holds the full rules for this repository, for people and coding agents
 The root module and the two adapters a service imports, `adapter/mcp` and `adapter/http`, are tagged together; each adapter's tag carries its path, such as `adapter/mcp/v0.3.0`. The test CLI, the example and the benchmark are modules too, and they are not for `go get`. No release script exists yet, so the steps are manual.
 
 1. **Set every module's `require` of the root.** In the release commit, every `go.mod` that requires the root names the new root version. The adapters need it because a consumer ignores the `replace` that points at `../..`; the test CLI, the example and the benchmark need it because they import the adapters, and `go build` stops with "updates to go.mod needed" while the two versions differ.
-2. **Push the root tag first,** since each adapter requires the root at a release.
-3. **Push the adapter tags** at once after it, on the same commit, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapter/mcp/@v/v0.3.0.info`.
-4. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for the root and for each adapter at the new tag. Announce the release only when this passes.
-5. **Expect lag.** A new nested tag can take minutes, sometimes about an hour, to appear on proxy.golang.org; a consumer can set `GOPROXY=direct` until it does.
+2. **Wait for CI on the commit you tag.** Push `main`, and tag only once CI passes on it in every module: `scripts/check.sh` runs with your Go, and CI runs each module with the Go its `go.mod` names, the oldest it supports.
+3. **Push the root tag first,** since each adapter requires the root at a release.
+4. **Push the adapter tags** at once after it, on the same commit, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapter/mcp/@v/v0.3.0.info`.
+5. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for the root and for each adapter at the new tag. Announce the release only when this passes.
+6. **Expect lag.** A new nested tag can take minutes, sometimes about an hour, to appear on proxy.golang.org; a consumer can set `GOPROXY=direct` until it does.
