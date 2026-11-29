@@ -30,9 +30,8 @@ ul, ol { padding: 0; list-style: none; }
   height: var(--win-h);
   max-height: 100%;
   background: var(--canvas);
-  border: 1px solid var(--border-strong);
   border-radius: 11px;
-  box-shadow: var(--shadow);
+  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
