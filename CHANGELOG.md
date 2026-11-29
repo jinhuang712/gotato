@@ -4,6 +4,10 @@ What changed in Gotato, from the user's side. Newest first. A breaking change ca
 
 ## Unreleased
 
+### Monorepo
+
+- **Gotato Desktop (`apps/desktop`) joins the repository as its seventh Go module.** The native desktop app (`cmd/gotato-desktop`), headless command (`cmd/gotato-run`) and harness (`harness/`) build on the public runtime API in a module of their own with `replace` to the root module, while `apps/desktop/boundary_test.go` prevents imports from `internal/`. Nothing is tagged or released from `apps/desktop` yet.
+
 ### Model
 
 - **The Anthropic Messages wire sends the reasoning effort.** `Sampling.ReasoningEffort` goes out as `output_config.effort`, so an Agent on that wire can ask for `low` up to `max`. Before, a request that set it was refused as `not_supported`. `Sampling.ReasoningSummary` is still refused on that wire, and a request with no effort is sent with the same bytes as before.

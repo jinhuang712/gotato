@@ -28,6 +28,7 @@ github.com/jinhuang712/gotato
 │                      which no shipped package imports
 ├── adapter/http/      a module of its own: an HTTP API over host
 ├── adapter/mcp/       a module of its own
+├── apps/desktop/      a module of its own: native desktop app and harness
 ├── examples/larkbot/  a module of its own
 └── bench/refservice/  a module of its own
 ```

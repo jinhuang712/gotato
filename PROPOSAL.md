@@ -175,6 +175,8 @@ you:     store · model provider · tools · MCP servers · auth · telemetry
 
 ## What we don't want
 
+These exclusions apply to the core runtime library (the root module) so cloud services pay for nothing they do not need; end-user applications such as the native desktop app and harness live apart under `apps/` (`apps/desktop`) and import only the runtime's public API.
+
 - **A cloud coding agent:** coding stays on developers' machines and in coding products, since Sessions in the cluster investigate and decide.
 - **A remote dev environment:** shells, browsers and build tools stay out of the pods so that a Session acts only through its Agent's tools.
 - **A general-purpose assistant:** Gotato is for purpose-built agents, because a general agent needs people to step in and a purpose-built one should not.

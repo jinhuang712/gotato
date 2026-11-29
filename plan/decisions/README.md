@@ -83,3 +83,4 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [057](057-a-name-only-another-layer-calls-is-reached-through-an-internal-link.md) | 2026-11-27 | A name only another layer of Gotato calls is reached through an internal link, and a name nothing calls is gone before 0.3.0 |
 | [058](058-the-extensions-of-a-package-are-one-file-in-a-layer-of-its-own.md) | 2026-11-27 | The Extensions of a package are one file, in a file layer of its own |
 | [059](059-a-name-is-exported-for-one-of-three-reasons.md) | 2026-11-27 | A name is exported for one of three reasons |
+| [060](060-gotato-is-a-monorepo-with-applications-under-apps.md) | 2026-11-29 | Gotato is a monorepo with applications under `apps/` |

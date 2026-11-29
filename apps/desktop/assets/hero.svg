@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" role="img" aria-label="Gotato: native desktop app and Go agent harness">
+  <rect width="880" height="300" rx="24" fill="#1d1a16"/>
+  <ellipse cx="170" cy="150" rx="92" ry="70" fill="#d9b06a"/>
+  <ellipse cx="150" cy="128" rx="40" ry="24" fill="#e8c88c"/>
+  <circle cx="122" cy="168" r="5" fill="#a8803c"/>
+  <circle cx="196" cy="182" r="4" fill="#a8803c"/>
+  <circle cx="216" cy="130" r="4" fill="#a8803c"/>
+  <text x="310" y="148" font-family="ui-sans-serif, system-ui, sans-serif" font-size="96" font-weight="700" fill="#f4ead8">Gotato</text>
+  <text x="314" y="196" font-family="ui-sans-serif, system-ui, sans-serif" font-size="28" fill="#d9b06a">native desktop app</text>
+  <text x="314" y="232" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20" fill="#b9ad98">a Go agent harness with no cgo and no webview</text>
+</svg>

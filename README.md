@@ -40,6 +40,20 @@ go get github.com/jinhuang712/gotato@v0.3.0
 
 The MCP adapter and the HTTP adapter are modules of their own, so a service that uses neither carries none of them. [wiki/how-to/install.md](wiki/how-to/install.md) has their commands and the Go version each needs, and says what was never checked against a real provider.
 
+## Monorepo modules
+
+Gotato is one repository holding the core runtime library, its adapters and the applications built on them:
+
+| Module | What it is |
+|---|---|
+| [.](.) | The runtime library: `gotato`, `ref`, `record`, `store`, `profile`, `model`, `host`, `testkit` |
+| [adapter/http](adapter/http) | The HTTP and streaming API over `host` |
+| [adapter/mcp](adapter/mcp) | An MCP server's tools as a `gotato.ToolSet` |
+| [apps/desktop](apps/desktop/README.md) | Gotato Desktop: native desktop app (`gotato-desktop`), harness and headless command (`gotato-run`) |
+| [examples/larkbot](examples/larkbot/README.md) | A chat bot example on several instances and a local cluster |
+| [bench/refservice](bench/refservice/README.md) | The reference service that [plan/GOALS.md](plan/GOALS.md) measures |
+| [internal/cmd/gotato](internal/cmd/gotato/README.md) | The maintainers' test tool |
+
 ## How to use
 
 The first task is one agent with one tool, answering a question.
@@ -105,6 +119,7 @@ Start with the proposal to see why Gotato exists, and with the architecture to s
 | [RUNBOOK.md](RUNBOOK.md) | keeping a service built on Gotato running |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | changing Gotato itself, the checks, and cutting a release |
 | [wiki/README.md](wiki/README.md) | the wiki: where to start, by what you want to do |
+| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: the native desktop app, harness and headless command |
 | [examples/larkbot/README.md](examples/larkbot/README.md) | a Lark chat bot on several instances, and a local cluster to try it on |
 | [bench/refservice/README.md](bench/refservice/README.md) | the reference service that GOALS measures |
 | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) | the maintainers' test tool |

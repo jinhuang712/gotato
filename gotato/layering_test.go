@@ -190,7 +190,7 @@ func importsOf(t *testing.T, dir string) []string {
 // modulePackages returns the packages of the root module that ship, as paths
 // relative to root: every directory with Go code except internal/ (our test
 // tools and the shared package) and adapter/ (a module of its own, checked by
-// name). A nested module (examples/larkbot, bench/refservice) is an
+// name). A nested module (apps/desktop, examples/larkbot, bench/refservice) is an
 // application above the layers, and is skipped.
 func modulePackages(t *testing.T, root string) []string {
 	t.Helper()

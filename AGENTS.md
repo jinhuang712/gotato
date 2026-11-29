@@ -43,9 +43,10 @@ The module root holds the documents and the module files, and no Go code. The tr
 | `adapter/http/`, `adapter/mcp/` | Adapters, each a Go module of its own |
 | `examples/larkbot/` | An application, a Go module of its own |
 | `bench/refservice/` | The reference service that GOALS measures, a Go module of its own |
+| `apps/desktop/` | Gotato Desktop: the native desktop app, harness and headless command, a Go module of its own |
 | `notes/` | Work notes, ignored by Git and never committed |
 
-There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd/gotato`, `examples/larkbot` and `bench/refservice`. CI checks each of them.
+There are seven Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd/gotato`, `examples/larkbot`, `bench/refservice` and `apps/desktop`. CI checks each of them.
 
 ## While you work
 
@@ -78,8 +79,8 @@ There are six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd
 - **Preserve library-first use.** A small `main` must be able to build an agent with a fake model and run it in-process, with server, daemon and database all optional.
 - **Keep the service on top.** `host` and `adapter/http` turn the runtime into a service by composing it, and Agent semantics stay in the runtime.
 - **Keep adapters outside the core.** `adapter/http` is the HTTP API over `host`, and `adapter/mcp` supplies an MCP server's tools as a `ToolSet`. Each is a Go module of its own with a `replace` to the root, and no core or runtime package imports one.
-- **Keep applications on top.** `examples/larkbot` is a chat bot and a local-cluster harness in a Go module of its own. It imports the root module and the adapters through `replace`, and nothing imports it.
-- **UI lives in applications.** Gotato has no human-facing surface of its own, so widgets, TUIs and desktop state belong to the applications above it.
+- **Keep applications on top.** `examples/larkbot` and `apps/desktop` sit above the runtime, each in a Go module of its own. They import the root module (and any adapters they use) through `replace`, nothing imports them, and `apps/desktop/boundary_test.go` keeps `apps/desktop` from importing `internal/`.
+- **UI lives in applications.** The runtime library has no human-facing surface of its own, so widgets, TUIs and desktop state live in applications such as `apps/desktop`.
 - **The CLI is our test tool, not a deliverable.** `internal/cmd/gotato` is a thin client of the packages, and a Go module of its own because `serve` needs `adapter/http`. It carries no runtime logic, so a behavior it needs goes into a package first. It promises no contract: its flags, JSON fields and exit codes are not versioned.
 - **Prefer ordinary Go** over framework machinery: option functions, interfaces, channels and `context.Context`.
 
@@ -155,6 +156,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The example, or a type it uses (`host.Runner`, `profile.AgentProfile`, `ToolSet`) | `examples/larkbot` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
+   | `gotato` or `model` changes, or `apps/desktop` itself | `apps/desktop` too |
 
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets (today `examples/larkbot`). CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.

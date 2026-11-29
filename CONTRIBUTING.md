@@ -12,7 +12,7 @@ A change passes one test first: would a Go service that embeds an agent want thi
 
 ## Set up
 
-You need the Go versions in [wiki/how-to/install.md](wiki/how-to/install.md), and the newest of them to run the checks in every module. The repository holds six Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd/gotato`, `examples/larkbot` and `bench/refservice`. Nothing else is needed: the tests run with no network and no model provider.
+You need the Go versions in [wiki/how-to/install.md](wiki/how-to/install.md), and the newest of them to run the checks in every module. The repository holds seven Go modules: the root, `adapter/http`, `adapter/mcp`, `internal/cmd/gotato`, `examples/larkbot`, `bench/refservice` and `apps/desktop`. Nothing else is needed: the tests run with no network and no model provider.
 
 ## Make a change
 
@@ -29,7 +29,7 @@ AGENTS.md holds the full rules for this repository, for people and coding agents
 
 ## Cut a release
 
-The root module and the two adapters a service imports, `adapter/mcp` and `adapter/http`, are tagged together; each adapter's tag carries its path, such as `adapter/mcp/v0.3.0`. The test CLI, the example and the benchmark are modules too, and they are not for `go get`. No release script exists yet, so the steps are manual.
+The root module and the two adapters a service imports, `adapter/mcp` and `adapter/http`, are tagged together; each adapter's tag carries its path, such as `adapter/mcp/v0.3.0`. The test CLI, the example, the benchmark and `apps/desktop` are modules too, and they are not for `go get`. No release script exists yet, so the steps are manual.
 
 1. **Set every module's `require` of the root.** In the release commit, every `go.mod` that requires the root names the new root version. The adapters need it because a consumer ignores the `replace` that points at `../..`; the test CLI, the example and the benchmark need it because they import the adapters, and `go build` stops with "updates to go.mod needed" while the two versions differ.
 2. **Wait for CI on the commit you tag.** Push `main`, and tag only once CI passes on it in every module: `scripts/check.sh` runs with your Go, and CI runs each module with the Go its `go.mod` names, the oldest it supports.
