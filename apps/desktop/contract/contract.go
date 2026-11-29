@@ -1,0 +1,123 @@
+// Package contract names what the harness and its Clients agree on beyond the
+// runtime's own contract: the IDs and arguments of the harness's tools, the
+// facts a tool result carries, the semantic state an Agent reports, and the
+// keys of a Session's metadata. It imports no window and no UI toolkit, so the
+// harness, the headless command and the window all read the same names.
+package contract
+
+// The IDs of the 4 environment tools and the protocol tools.
+const (
+	// ToolRead reads a file.
+	ToolRead = "read"
+	// ToolWrite creates a file or replaces its content.
+	ToolWrite = "write"
+	// ToolEdit replaces exact pieces of text in a file.
+	ToolEdit = "edit"
+	// ToolBash runs a shell command.
+	ToolBash = "bash"
+	// ToolUpdateSession reports the Agent's semantic state.
+	ToolUpdateSession = "update_session"
+	// ToolLoadSkill loads the body of a skill.
+	ToolLoadSkill = "load_skill"
+)
+
+// The keys of the facts a tool result carries in its Metadata. Code writes
+// them and a Client reads them, so no model token is spent on them.
+const (
+	// MetaPath is the absolute path a call read or changed.
+	MetaPath = "path"
+	// MetaAdded and MetaRemoved are the lines a change added and removed, in
+	// decimal.
+	MetaAdded   = "added"
+	MetaRemoved = "removed"
+	// MetaCreated is "true" when a write created the file.
+	MetaCreated = "created"
+	// MetaLines is the range of lines a read returned, as "first-last".
+	MetaLines = "lines"
+	// MetaExitCode is the exit code of a command, in decimal.
+	MetaExitCode = "exit_code"
+	// MetaTaskID names the background task a command started.
+	MetaTaskID = "task_id"
+	// MetaPID is the process ID of a background task, in decimal.
+	MetaPID = "pid"
+	// MetaLog is the path of the file a background task writes its output to.
+	MetaLog = "log"
+	// MetaSkill is the name of the skill a call loaded.
+	MetaSkill = "skill"
+)
+
+// The keys of a Session's metadata that the harness writes.
+const (
+	// SessionTitle is the title the sidebar shows.
+	SessionTitle = "title"
+	// SessionWorkspace is the directory the Session's tools work in.
+	SessionWorkspace = "workspace"
+	// SessionParent is the ID of the Session that spawned this one.
+	SessionParent = "parent"
+)
+
+// ReadArgs are the arguments of ToolRead.
+type ReadArgs struct {
+	Path   string `json:"path" description:"Path of the file to read, absolute or relative to the workspace"`
+	Offset int    `json:"offset,omitempty" description:"Line to start at, counted from 1"`
+	Limit  int    `json:"limit,omitempty" description:"Most lines to return"`
+}
+
+// WriteArgs are the arguments of ToolWrite.
+type WriteArgs struct {
+	Path    string `json:"path" description:"Path of the file to write, absolute or relative to the workspace"`
+	Content string `json:"content" description:"The whole content of the file"`
+}
+
+// Replacement is one exact replacement of ToolEdit.
+type Replacement struct {
+	OldText string `json:"old_text" description:"Text to find, exactly as it is in the file, and found once"`
+	NewText string `json:"new_text" description:"Text that replaces it"`
+}
+
+// EditArgs are the arguments of ToolEdit.
+type EditArgs struct {
+	Path  string        `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
+	Edits []Replacement `json:"edits" description:"Replacements, each matched against the file as it was before the call"`
+}
+
+// BashArgs are the arguments of ToolBash.
+type BashArgs struct {
+	Command    string `json:"command" description:"Shell command to run in the workspace"`
+	Timeout    int    `json:"timeout,omitempty" description:"Seconds before the command is stopped"`
+	Background bool   `json:"background,omitempty" description:"Start the command as a background task and return at once"`
+}
+
+// LoadSkillArgs are the arguments of ToolLoadSkill.
+type LoadSkillArgs struct {
+	Name string `json:"name" description:"Name of the skill, as the list of skills gives it"`
+}
+
+// StepState is where one step of the Agent's Progress stands.
+type StepState string
+
+const (
+	// StepPending is a step not started yet.
+	StepPending StepState = "pending"
+	// StepInProgress is the step the Agent works on.
+	StepInProgress StepState = "in_progress"
+	// StepDone is a finished step.
+	StepDone StepState = "done"
+	// StepBlocked is a step the Agent cannot go on with.
+	StepBlocked StepState = "blocked"
+)
+
+// Step is one line of the Agent's Progress.
+type Step struct {
+	Label string    `json:"label" description:"A few words that name the step"`
+	State StepState `json:"state" enum:"pending,in_progress,done,blocked"`
+}
+
+// SessionUpdate is the semantic state an Agent reports through
+// ToolUpdateSession. A field left empty keeps what was reported before, and
+// Steps given replace the whole list.
+type SessionUpdate struct {
+	Title  string `json:"title,omitempty" description:"A short title of the task, a few words"`
+	Status string `json:"status,omitempty" description:"One short sentence on what you are doing now"`
+	Steps  []Step `json:"steps,omitempty" description:"The whole list of steps, each with its state"`
+}

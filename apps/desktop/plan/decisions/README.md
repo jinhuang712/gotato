@@ -13,3 +13,4 @@ Architecture decisions specific to `apps/desktop` (Gotato Desktop and its harnes
 | [005](005-client-daemon-separation-with-single-binary-self-spawn.md) | 2026-11-29 | Client–Daemon separation with single-binary self-spawn |
 | [006](006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) | 2026-11-29 | Microservice-cluster harness with RCU registry and shared layers |
 | [007](007-tiered-evaluation-pipeline-at-repo-root.md) | 2026-11-29 | Tiered evaluation pipeline at the repository root |
+| [008](008-a-client-derives-a-sessions-state-from-its-stream.md) | 2026-11-30 | A Client derives a Session's state from its stream |

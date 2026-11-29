@@ -12,7 +12,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
   - **Harness & `/eval/` track (`⬜ CP3`):** start with [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
   - Both tracks join at **`⬜ CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar).
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
-- **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which screens the UI spec locks for the first release](TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release), [What the window reads a Session through](TODO.md#p2discussion-what-the-window-reads-a-session-through), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers-that-disagree-combine), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), [Where the HTTP client lives](TODO.md#p2discussion-where-the-http-client-lives).
+- **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which screens the UI spec locks for the first release](TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers-that-disagree-combine), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
 
 ---
 
@@ -387,7 +387,7 @@ Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`),
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly)
   - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
 
-Open: [Where the HTTP client lives](TODO.md#p2discussion-where-the-http-client-lives) and [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
+Open: [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 
 ---
 

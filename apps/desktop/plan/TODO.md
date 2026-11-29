@@ -45,17 +45,6 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
-### [P2][DISCUSSION] What the window reads a Session through
-
-- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
-- description: `window/` holds a `*gotato.Session` today, and at CP4.2 it reads the Daemon over HTTP. If CP2 builds the window on the Session directly, CP4.2 writes the window's data path a second time. A proposal: one narrow interface in `window/`, Events in and commands out, with an in-process implementation for CP2 and the HTTP client behind it at CP4.2.
-- created: 2026-11-30
-- status: OPEN
-- found: in the review of 2026-11-30
-- related: [Where the HTTP client lives](#p2discussion-where-the-http-client-lives)
-
----
-
 ### [P2][DISCUSSION] Which tasks the task set holds
 
 - checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
@@ -148,19 +137,6 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
-### [P2][DISCUSSION] Where the HTTP client lives
-
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
-- description: Decision [005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) moves `window/` and `gotato-run` onto HTTP/1.1 + JSON + SSE (`after_seq`) over per-PID Unix sockets locally and HTTPS remotely via `adapter/http`. Decide whether the reusable Go client package belongs inside `adapter/http/client` (helping both `apps/desktop` and future Go services) or inside `apps/desktop/harness`.
-- created: 2026-11-29
-- updated: 2026-11-29
-- status: OPEN
-- found: promoted to near-term by Client–Daemon separation (`005`)
-- blocks: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window)
-- next: Evaluate putting a clean typed HTTP/SSE client in `adapter/http` before implementing `CP4.2` transport in `apps/desktop`.
-
----
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
@@ -181,17 +157,6 @@ Ordered by the checkpoint they block or inform.
 - status: OPEN
 - found: in the review of 2026-11-30
 - related: [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-
----
-
-### [P2][DISCUSSION] Whether the first release upgrades with two Daemons
-
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
-- description: Decision [005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) starts a new Daemon beside the old one and routes by `NotWriter`. A Client of one version then speaks to a Daemon of another, so the wire contract has to stay compatible across versions from the first release, and no document states that yet. A proposal: the first release runs one Daemon with Detach and Reattach, and the Daemon restarts on the new binary once no Run is active; the upgrade with two Daemons follows as a later step of CP4.
-- created: 2026-11-30
-- status: OPEN
-- found: in the review of 2026-11-30
-- related: [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
 
 ---
 
