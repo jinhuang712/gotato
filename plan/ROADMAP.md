@@ -1,6 +1,6 @@
 # Gotato — Roadmap
 
-**Current checkpoint:** [CP4: The 0.3.0 release](#cp4-the-030-release). The goals were checked again on 2026-11-27 and on the final code on 2026-11-28, and the release notes name what was not measured; what is left is the tags.
+**Current checkpoint:** none yet. The last, [CP4: The 0.3.0 release](#cp4-the-030-release), was tagged on 2026-11-29, and the next one is not planned.
 
 The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](../FEATURES.md) marks as planned. It adds no feature. The guidelines are in [DESIGNS.md](../DESIGNS.md), and what is open is in [TODO.md](TODO.md).
 
@@ -11,12 +11,12 @@ Roadmap
 ├── ✅ CP1: The first release, 0.2.0 — a library that runs on many instances, tagged 2026-10-29
 ├── ✅ CP2: What a compaction takes out stays readable — the fixes from real use, and a reference for everything a compaction removes
 ├── ✅ CP3: Layers a team can replace — profiles, one model description, parts and one package per layer
-└── 🟨 CP4: The 0.3.0 release — the goals checked again, then tagged
+└── ✅ CP4: The 0.3.0 release — the goals checked again, tagged 2026-11-29
     ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-28
     ├── ✅ CP4.2: The scripted benchmarks — measured again beside 0.2.0
     ├── ✅ CP4.3: The live run — named in the release notes as not measured
     ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
-    └── ⬜ CP4.5: The version is cut
+    └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
 ```
 
 ## CP1: The first release, 0.2.0
@@ -109,9 +109,9 @@ Each layer does one job, and a team replaces a default without copying the code 
 
 ## CP4: The 0.3.0 release
 
-**Status:** 🟨
+**Status:** ✅ 2026-11-29
 
-The next release is 0.3.0, because Unreleased holds breaking changes. Its gates are the goals checked again, in the order below, and then the tags. A goal whose last result is dated before 2026-11-02 predates the layers of CP3 and is measured again here.
+The release is 0.3.0 and not 0.2.1, because it holds breaking changes. Its gates are the goals checked again, in the order below, and then the tags. A goal whose last result is dated before 2026-11-02 predates the layers of CP3 and is measured again here.
 
 **Delivers:**
 
@@ -195,7 +195,7 @@ The last live results are older than the layers of CP3, and three measures have 
 
 **Status:** ✅ 2026-11-27
 
-Each break under Unreleased has its before-and-after entry, the shipped packages, the HTTP routes and bodies and the Event kinds were compared with `v0.2.0`, and the HTTP contract version is `"2"`. On 2026-11-28 the 35 names removed after that check were compared again: the 17 that `v0.2.0` had each have an entry, and the 18 others were new in 0.3.0.
+Each break of 0.3.0 has its before-and-after entry, the shipped packages, the HTTP routes and bodies and the Event kinds were compared with `v0.2.0`, and the HTTP contract version is `"2"`. On 2026-11-28 the 35 names removed after that check were compared again: the 17 that `v0.2.0` had each have an entry, and the 18 others were new in 0.3.0.
 
 **Exit criteria:**
 
@@ -204,9 +204,9 @@ Each break under Unreleased has its before-and-after entry, the shipped packages
 
 ### CP4.5: The version is cut
 
-**Status:** ⬜
+**Status:** ✅ 2026-11-29
 
-The Unreleased entries become the 0.3.0 entry with its date, and the root and both adapters are tagged as the release procedure in CONTRIBUTING.md says. `adapter/http` has no tag yet, so this is its first.
+The Unreleased entries became the 0.3.0 entry of 2026-11-29. CI passed on the release commit in all six modules, and the root and both adapters were tagged `v0.3.0` on that commit, as the release procedure in CONTRIBUTING.md says; it is the first tag of `adapter/http`. A new module with an empty module cache got all three through proxy.golang.org, and the example of the getting-started tutorial ran on them.
 
 **Exit criteria:**
 
