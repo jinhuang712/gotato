@@ -117,3 +117,18 @@ func TestSnapshotRunning(t *testing.T) {
 	a.draft = "and tell me what is still red"
 	snap(t, "running", snapWidth, snapHeight, a.View)
 }
+
+func TestSnapshotOverview(t *testing.T) {
+	a, _ := sampleConversation(t, nil)
+	a.overviewShown = true
+	snap(t, "overview", snapWidth+overviewWidth, snapHeight, a.View)
+}
+
+func TestSnapshotSettings(t *testing.T) {
+	a := sampleApp()
+	a.settingsShown = true
+	a.catalog.Endpoint = "https://api.anthropic.com/v1/messages"
+	a.status = contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
+		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}}
+	snap(t, "settings", snapWidth, snapHeight, a.View)
+}

@@ -45,7 +45,7 @@ func (a *App) conv() *conversation {
 
 // open shows the conversation of a Session and starts following it.
 func (a *App) open(id string) {
-	a.selected = id
+	a.selected, a.settingsShown = id, false
 	a.pickedModel, a.pickedEffort = "", ""
 	if _, ok := a.convs[id]; ok || a.cfg.Backend == nil {
 		return

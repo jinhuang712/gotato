@@ -78,6 +78,10 @@ type App struct {
 	modelOpen    bool
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen bool
+	// settingsShown says the Settings view shows in place of the
+	// conversation, and settingsPage which of its pages is open.
+	settingsShown bool
+	settingsPage  int
 	// contextUsed is the share of the model's context window in use.
 	contextUsed float32
 }
@@ -117,8 +121,15 @@ func (a *App) View(c *ui.Context) {
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
 			a.header(c, bar)
-			a.body(c)
+			if a.settingsShown {
+				a.settings(c)
+			} else {
+				a.body(c)
+			}
 		})
+		if a.overviewShown && !a.settingsShown {
+			a.overview(c, a.conv())
+		}
 	})
 }
 
@@ -131,11 +142,11 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 	}
 	ui.Row(c).Height(headerHeight).Shrink(0).Padding(0, headerPad, 0, left).Gap(gapTight).DragWindow().Children(func() {
 		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
-			a.sidebarHidden = !a.sidebarHidden
+			a.ToggleSidebar()
 		}
 		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
 		if a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
-			a.overviewShown = !a.overviewShown
+			a.ToggleOverview()
 		}
 	})
 }
@@ -143,8 +154,11 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 // headerPad is the room at each end of the header.
 const headerPad = 10
 
-// title is the title of the open conversation.
+// title is the title of the open conversation, or of the Settings view.
 func (a *App) title() string {
+	if a.settingsShown {
+		return "Settings"
+	}
 	if s, ok := a.session(a.selected); ok && s.Title != "" {
 		return s.Title
 	}
@@ -197,3 +211,21 @@ func (a *App) shortcuts(c *ui.Context, cv *conversation) {
 
 // greetingSize is the size of the line a new conversation opens with.
 const greetingSize = 22
+
+// NewConversation opens an empty conversation. It is what the menu's New
+// Conversation does.
+func (a *App) NewConversation() { a.startNew() }
+
+// ToggleSidebar shows or hides the sidebar.
+func (a *App) ToggleSidebar() { a.sidebarHidden = !a.sidebarHidden }
+
+// ToggleOverview shows or hides the Overview pane.
+func (a *App) ToggleOverview() { a.overviewShown = !a.overviewShown }
+
+// ToggleSettings shows the Settings view, or goes back to the conversation.
+func (a *App) ToggleSettings() {
+	a.settingsShown = !a.settingsShown
+	if a.settingsShown {
+		a.reload()
+	}
+}

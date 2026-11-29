@@ -104,7 +104,9 @@ func (a *App) sideFoot(c *ui.Context) {
 	ui.Row(c).Shrink(0).Padding(sidePad, sidePad, sidePad, sidePad+rowPad).Gap(gapLoose).Children(func() {
 		ui.Box(c).Size(dotSize, dotSize).Radius(dotSize / 2).Background(a.linkColor())
 		a.label(c, a.linkText()).Grow(1).MinWidth(0)
-		a.iconButton(c, "settings", iconSettings, "Settings")
+		if a.iconButton(c, "settings", iconSettings, "Settings").Clicked() {
+			a.ToggleSettings()
+		}
 	})
 }
 
@@ -168,6 +170,7 @@ func (a *App) short(path string) string {
 // startNew opens an empty conversation: its Session is created with its
 // first message.
 func (a *App) startNew() {
-	a.selected = ""
+	a.selected, a.settingsShown = "", false
+	a.pickedModel, a.pickedEffort = "", ""
 	a.composer.Focus()
 }
