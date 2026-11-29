@@ -12,7 +12,7 @@ Evaluating Gotato as both a runtime library and a general-purpose desktop harnes
 
 ## The choice
 
-The evaluation harness is designed as an independent Go module at `/eval/` in the repository root, executing across Gotato Runtime, `apps/desktop`, and baseline agent CLIs (`claude`, `codex`, `opencode`, `pi`) under a unified metrics and cost-guardrail model:
+The evaluation harness is designed as an independent Go module at `/eval/` in the repository root, executing across Gotato Runtime, `apps/desktop`, and baseline agent CLIs (`claude`, `codex`, `agy`, `opencode`, `pi`) under a unified metrics and cost-guardrail model:
 
 - **Independent root `/eval/` Go module:** Holds reproducible task specs (plus `--extra-tasks <dir>` for private real-world tasks outside version control), CLI/harness adapters, `pricing.yaml` for exact cost accounting (including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker.
 - **6 dimensions and 40 metrics:** Measures `D1 Effectiveness` (`T1–T8`), `D2 Time & Latency` (`L1–L5`), `D3 Cost & Tokens` (`C1–C8`), `D4 Behavior & Multi-Agent` (`B1–B6`), `D5 Systems & Desktop UX` (`S1–S8`), and `D6 Durability & Hot-Reload` (`R1–R5`).

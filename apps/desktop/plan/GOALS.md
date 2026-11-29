@@ -19,8 +19,8 @@ Goals
 │   └── ⬜ O6: Gotato Desktop carries a day of work
 ├── Constraints
 │   ├── ⬜ R1: One binary with no cgo and no webview
-│   ├── ⬜ R2: The harness imports no window
-│   ├── ⬜ R3: Public API of the runtime only
+│   ├── ✅ R2: The harness imports no window
+│   ├── ✅ R3: Public API of the runtime only
 │   └── ⬜ R4: One more Session starts no process
 ├── Measures
 │   ├── ⬜ M1: Tokens and cost for a task
@@ -43,7 +43,7 @@ Goals
 
 Evaluations execute through an independent Go module planned at **`/eval/`** in the repository root so benchmarks test Gotato Runtime, `apps/desktop`, and competitor CLIs cleanly on shared definitions ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)):
 
-- **Pipeline structure (`/eval/`):** reproducible task definitions (plus `--extra-tasks <dir>` for private tasks outside Git), runner adapters (`gotato`, `claude`, `codex`, `opencode`, `pi`), `pricing.yaml` (exact cost including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker.
+- **Pipeline structure (`/eval/`):** reproducible task definitions (plus `--extra-tasks <dir>` for private tasks outside Git), runner adapters (`gotato`, `claude`, `codex`, `agy`, `opencode`, `pi`), `pricing.yaml` (exact cost including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker.
 - **Trigger authorization policy:** automated `$0` checks run continuously; live LLM spending stays strictly tiered below.
 
 ### Execution tiers and trigger authorization
@@ -57,14 +57,16 @@ Evaluations execute through an independent Go module planned at **`/eval/`** in 
 
 ### Complete 40-metric catalog
 
+The table lists the 40 metrics by dimension. A metric is always written with its dimension, as `D3.C1`, so it is never read as a goal such as `C1` in the Summary above.
+
 | Dimension | Count | Metrics mapped to goals & harness telemetry |
 |---|---|---|
-| **D1 Effectiveness** | 8 | `T1` `pass@1` · `T2` `pass^k` (consistency) · `T3` rubric score · `T4` first-pass rate · `T5` false completion rate · `T6` unintended side effects · `T7` model-agnostic transferability · `T8` ablation delta (maps to `B1`) |
-| **D2 Time & Latency** | 5 | `L1` wall time p50/p95 (`M2`) · `L2` 5-part latency attribution (TTFT / stream / tool / compaction / harness) · `L3` turns / tool calls / wasted turns · `L4` sub-agent spawn latency · `L5` cold resume latency |
-| **D3 Cost & Tokens** | 8 | `C1` exact `$` incl. `cache_write` & sub-agents (`M1`) · `C2` cost-per-success · `C3` cache hit rate · `C4` unexpected cache invalidations · `C5` protocol overhead ratio (`update_session`, etc.) · `C6` context bloat & redundant reads · `C7` compaction fidelity & cost · `C8` dynamic `load_skill` / tool loading savings |
-| **D4 Behavior & Multi-Agent** | 6 | `B1` tool error / self-recovery / loop rate · `B2` Title/Status/Progress accuracy & restraint · `B3` Rule/Skill compliance & trigger precision/recall · `B4` delegation quality & over-delegation rate · `B5` parallel speedup vs cost multiplier · `B6` inter-agent communication accuracy |
-| **D5 Systems & Desktop UX** | 8 | `S1` desktop RSS vs apps (`C1`) · `S2` daemon-only RSS · `S3` headless peak RSS vs CLIs (`C3`) · `S4` per-Session marginal RSS (`M4`) · `S5` long-stay leak rate (`M3`) · `S6` concurrency latency curve · `S7` frame time (`M5`/`M6`) & idle CPU (`C2`) · `S8` IME & editing (`O1`) |
-| **D6 Durability & Hot-Reload** | 5 | `R1` Detach/Reattach fidelity & latency (`O4`) · `R2` zero-disruption RCU hot reload (`O3`) · `R3` graceful Safe-Point drain upgrade (`O4`) · `R4` `SIGKILL` crash recovery (`O4`) · `R5` idle `Set Aside` eviction & cold resume consistency (`O5`) |
+| **D1 Effectiveness** | 8 | `D1.T1` `pass@1` · `D1.T2` `pass^k` (consistency) · `D1.T3` rubric score · `D1.T4` first-pass rate · `D1.T5` false completion rate · `D1.T6` unintended side effects · `D1.T7` model-agnostic transferability · `D1.T8` ablation delta (maps to `B1`) |
+| **D2 Time & Latency** | 5 | `D2.L1` wall time p50/p95 (`M2`) · `D2.L2` 5-part latency attribution (TTFT / stream / tool / compaction / harness) · `D2.L3` turns / tool calls / wasted turns · `D2.L4` sub-agent spawn latency · `D2.L5` cold resume latency |
+| **D3 Cost & Tokens** | 8 | `D3.C1` exact `$` incl. `cache_write` & sub-agents (`M1`) · `D3.C2` cost-per-success · `D3.C3` cache hit rate · `D3.C4` unexpected cache invalidations · `D3.C5` protocol overhead ratio (`update_session`, etc.) · `D3.C6` context bloat & redundant reads · `D3.C7` compaction fidelity & cost · `D3.C8` dynamic `load_skill` / tool loading savings |
+| **D4 Behavior & Multi-Agent** | 6 | `D4.B1` tool error / self-recovery / loop rate · `D4.B2` Title/Status/Progress accuracy & restraint · `D4.B3` Rule/Skill compliance & trigger precision/recall · `D4.B4` delegation quality & over-delegation rate · `D4.B5` parallel speedup vs cost multiplier · `D4.B6` inter-agent communication accuracy |
+| **D5 Systems & Desktop UX** | 8 | `D5.S1` desktop RSS vs apps (`C1`) · `D5.S2` daemon-only RSS · `D5.S3` headless peak RSS vs CLIs (`C3`) · `D5.S4` per-Session marginal RSS (`M4`) · `D5.S5` long-stay leak rate (`M3`) · `D5.S6` concurrency latency curve · `D5.S7` frame time (`M5`/`M6`) & idle CPU (`C2`) · `D5.S8` IME & editing (`O1`) |
+| **D6 Durability & Hot-Reload** | 5 | `D6.R1` Detach/Reattach fidelity & latency (`O4`) · `D6.R2` zero-disruption RCU hot reload (`O3`) · `D6.R3` graceful Safe-Point drain upgrade (`O4`) · `D6.R4` `SIGKILL` crash recovery (`O4`) · `D6.R5` idle `Set Aside` eviction & cold resume consistency (`O5`) |
 
 ---
 
@@ -86,7 +88,7 @@ Text typed through an input method reaches the composer as the person meant it.
 
 - [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods)
 
-**Acceptance**: Not decided. A check in three layers is proposed in [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked) (`Tier 0` UI telemetry metric `S8`).
+**Acceptance**: Not decided. A check in three layers is proposed in [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked) (`Tier 0` UI telemetry metric `D5.S8`).
 
 **Status**: ⬜
 
@@ -111,7 +113,7 @@ One command runs a prompt through the harness with no window and exits when the 
 
 #### O3: A changed configuration counts at the next Run
 
-A change to a skill, a rule, or an MCP server swaps atomically via the RCU `Service Registry` (`CatalogSnapshot`) for the next Run with zero reload command, never alters a Run under way, and drains retired MCP connections only after active readers finish (`Tier 0` metric `R2`).
+A change to a skill, a rule, or an MCP server swaps atomically via the RCU `Service Registry` (`CatalogSnapshot`) for the next Run with zero reload command, never alters a Run under way, and drains retired MCP connections only after active readers finish (`Tier 0` metric `D6.R2`).
 
 **Want**: Hot-swap configuration with zero reload.
 
@@ -128,7 +130,7 @@ A change to a skill, a rule, or an MCP server swaps atomically via the RCU `Serv
 
 #### O4: A detached, upgraded, or crashed Session recovers cleanly
 
-Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, and unexpected Daemon crashes preserve truth and recover cleanly (`Tier 0` metrics `R1`, `R3`, `R4`).
+Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, and unexpected Daemon crashes preserve truth and recover cleanly (`Tier 0` metrics `D6.R1`, `D6.R3`, `D6.R4`).
 
 **Want**: Detach, reattach, and upgrade without loss · Record crashes honestly.
 
@@ -140,9 +142,9 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 
 **Acceptance**:
 
-1. **Detach / Reattach (`R1`):** Dropping the UI Client SSE connection mid-stream leaves the Run completing inside the Daemon, and reattaching with `after_seq` restores exact timeline continuity with 0 lost or duplicated events.
-2. **Graceful Drain Upgrade (`R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
-3. **Hard Crash Recording (`R4`):** Killing the Daemon via `SIGKILL` mid-tool-call leaves an explicit interrupted `ToolResult` noting unknown external side effects on the dangling `ToolCallStarted`, handing recovery judgment to the model on resume.
+1. **Detach / Reattach (`D6.R1`):** Dropping the UI Client SSE connection mid-stream leaves the Run completing inside the Daemon, and reattaching with `after_seq` restores exact timeline continuity with 0 lost or duplicated events.
+2. **Graceful Drain Upgrade (`D6.R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
+3. **Hard Crash Recording (`D6.R4`):** Killing the Daemon via `SIGKILL` mid-tool-call leaves an explicit interrupted `ToolResult` noting unknown external side effects on the dangling `ToolCallStarted`, handing recovery judgment to the model on resume.
 
 **Status**: ⬜
 
@@ -150,7 +152,7 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 
 #### O5: An idle Session leaves memory and comes back whole
 
-An idle Session whose provider prompt cache is cold past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `R5`).
+An idle Session whose provider prompt cache is cold past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `D6.R5`).
 
 **Want**: Let idle memory release automatically.
 
@@ -264,7 +266,7 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 
-**How**: Executed via `/eval/` (`D3: C1–C8` using `pricing.yaml`) against real models under Tier 1–3 gating.
+**How**: Executed via `/eval/` (`D3.C1`–`D3.C8` using `pricing.yaml`) against real models under Tier 1–3 gating.
 
 **Formula**:
 
@@ -285,12 +287,12 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**How**: Executed via `/eval/` (`D2: L1–L5`), attributing p50/p95 wall time across TTFT, model stream, tool execution, compaction, and harness overhead.
+**How**: Executed via `/eval/` (`D2.L1`–`D2.L5`), attributing p50/p95 wall time across TTFT, model stream, tool execution, compaction, and harness overhead.
 
 **Formula**:
 
 ```text
-M2 = wall seconds from task start to final Run settle (with 5-part L2 attribution)
+M2 = wall seconds from task start to final Run settle (with 5-part D2.L2 attribution)
 ```
 
 **Last value**: none yet
@@ -305,7 +307,7 @@ M2 = wall seconds from task start to final Run settle (with 5-part L2 attributio
 
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 
-**How**: Both Desktop Client and Daemon run scripted multi-hour workloads triggering `Set Aside` evictions and daemon lease expirations (`D5: S5`), tracked by [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay).
+**How**: Both Desktop Client and Daemon run scripted multi-hour workloads triggering `Set Aside` evictions and daemon lease expirations (`D5.S5`), tracked by [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay).
 
 **Formula**:
 
@@ -327,7 +329,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 - [F2.6: Many Sessions at once](../features/F2-sessions-and-workspaces.md#f26-many-sessions-at-once)
 - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
 
-**How**: The headless Daemon holds `n` and `n + k` active Sessions against a fake model and measures incremental Daemon RSS (`D5: S4`).
+**How**: The headless Daemon holds `n` and `n + k` active Sessions against a fake model and measures incremental Daemon RSS (`D5.S4`).
 
 **Formula**:
 
@@ -348,7 +350,7 @@ M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / S
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: `MYGO_FRAME_STATS` records frame times while streaming into a 1,000-message conversation (`Tier 0` UI probe, `D5: S7`).
+**How**: `MYGO_FRAME_STATS` records frame times while streaming into a 1,000-message conversation (`Tier 0` UI probe, `D5.S7`).
 
 **Formula**:
 
@@ -369,7 +371,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: `MYGO_FRAME_STATS` records frame times scrolling end-to-start through a 1,000-message conversation (`Tier 0` UI probe, `D5: S7`).
+**How**: `MYGO_FRAME_STATS` records frame times scrolling end-to-start through a 1,000-message conversation (`Tier 0` UI probe, `D5.S7`).
 
 **Formula**:
 
@@ -401,7 +403,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 **Formula**:
 
 ```text
-B1 = pass@1 (T1) and pass^k (T2) over tasks in /eval/ (+ private --extra-tasks overlay)
+B1 = pass@1 (D1.T1) and pass^k (D1.T2) over tasks in /eval/ (+ private --extra-tasks overlay)
 ```
 
 **Last score**: none yet
@@ -414,7 +416,7 @@ B1 = pass@1 (T1) and pass^k (T2) over tasks in /eval/ (+ private --extra-tasks o
 
 #### C1: Memory against desktop agent apps
 
-How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop agent apps (`D5: S1`, `S2`).
+How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop agent apps (`D5.S1`, `D5.S2`).
 
 **Want**: Leave the native window open all day.
 
@@ -439,7 +441,7 @@ C1 = RSS(Gotato Client + Daemon) / RSS(app), for each baseline app
 
 #### C2: Idle CPU against desktop agent apps
 
-How much CPU Gotato Desktop uses while idle beside desktop agent apps (`D5: S7`).
+How much CPU Gotato Desktop uses while idle beside desktop agent apps (`D5.S7`).
 
 **Want**: Leave the native window open all day.
 
@@ -463,7 +465,7 @@ C2 = cpu(Gotato Desktop) / cpu(app), averaged over sample across all processes o
 
 #### C3: Memory of a headless run against agent CLIs
 
-Peak resident memory of Gotato's headless runner/daemon beside baseline agent CLIs on identical `/eval/` tasks (`D5: S3`).
+Peak resident memory of Gotato's headless runner/daemon beside baseline agent CLIs on identical `/eval/` tasks (`D5.S3`).
 
 **Want**: Take the same harness to a server.
 

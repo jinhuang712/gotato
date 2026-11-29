@@ -13,7 +13,7 @@ Ordered by the checkpoint they block or inform.
 ### [P1][DISCUSSION] How Chinese input is checked
 
 - checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
-- description: Typing English never passes through composed input, which is where Chinese input breaks. The proof of concept showed that composed input can be simulated offscreen. A check in 3 layers is proposed: editing tested offscreen with English text · composed input simulated offscreen · a short list the maintainer types through by hand with a real input method (`Tier 0` UI metric `S8`).
+- description: Typing English never passes through composed input, which is where Chinese input breaks. The proof of concept showed that composed input can be simulated offscreen. A check in 3 layers is proposed: editing tested offscreen with English text · composed input simulated offscreen · a short list the maintainer types through by hand with a real input method (`Tier 0` UI metric `D5.S8`).
 - created: 2026-11-29
 - status: OPEN
 - found: while the roadmap was set
@@ -25,12 +25,34 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] How the conversation window looks
 
 - checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
-- description: The baseline 3-pane shell (`conversation-only` left sidebar, minimal header, centered reading column with inline `ProgressView` & collapsible tool cards, floating Composer with inline `ModelSelector` & `ContextRing`, and 7-section `Overview` right sidebar) is specified in [specs/UIUX.md](../specs/UIUX.md), with wireframe SVGs `01`–`04` drafted in [prototype/](../prototype/README.md). Visual polish, typography spacing, and Dark theme variants remain to be locked before building `CP2` and `CP4` natively.
+- description: [specs/UIUX.md](../specs/UIUX.md) now holds the complete handoff specification covering the conversation-only 3-pane workbench, `Steer`/`FollowUp`/`Interrupt`/`Stop` queues, 6 Config pages (`S6`), full `Context Profile` (`S7`), OS menu bar + 6 popovers + 9 right-click context menus, and 7 state machines; [prototype/README.md](../prototype/README.md) indexes drafted wireframes `01`–`04` and planned pages `05`–`08`. Visual proportions, dark theme variants, and layouts remain to be prototyped side by side before locking `CP2` and `CP4`.
 - created: 2026-11-29
 - updated: 2026-11-29
 - status: OPEN
 - found: while the docs were written
 - next: Refine light/dark visual candidates in [prototype/](../prototype/README.md) and lock final dimensions in [specs/UIUX.md](../specs/UIUX.md).
+
+---
+
+### [P2][DISCUSSION] Which screens the UI spec locks for the first release
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: [specs/UIUX.md](../specs/UIUX.md) specifies 7 screens, 22 menu surfaces and 7 state machines, and the window has not opened on screen yet. Its menus name 13 actions that [FEATURES.md](../FEATURES.md) does not list: Fork Session · Edit & Branch · Export Conversation · Find in Conversation · Check Updates · Rename Title · Delete Session · Save Snippet · Paste as Quoted Context · Insert Workspace File · Attach Folder Reference · Test connection · enabling or disabling a skill. `QueueBar` also offers edit, reorder, promote and remove on a queued message, and we found no call in Gotato Runtime that takes a queued message back. A proposal: lock only the screens CP2 builds (`S1`, `S2`), keep the other 5 as direction, and give each unlisted action a feature or drop it.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- blocks: the lock in [How the conversation window looks](#p2discussion-how-the-conversation-window-looks)
+
+---
+
+### [P2][DISCUSSION] What the window reads a Session through
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: `window/` holds a `*gotato.Session` today, and at CP4.2 it reads the Daemon over HTTP. If CP2 builds the window on the Session directly, CP4.2 writes the window's data path a second time. A proposal: one narrow interface in `window/`, Events in and commands out, with an in-process implementation for CP2 and the HTTP client behind it at CP4.2.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [Where the HTTP client lives](#p2discussion-where-the-http-client-lives)
 
 ---
 
@@ -43,6 +65,17 @@ Ordered by the checkpoint they block or inform.
 - status: OPEN
 - found: while the goals were set
 - blocks: [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline)
+
+---
+
+### [P2][DISCUSSION] How many metrics the first evaluation commits to
+
+- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
+- description: [GOALS.md](GOALS.md#complete-40-metric-catalog) lists 40 metrics in 6 dimensions before a task, a tool or a first number exists, and some need a judge of their own, such as `D4.B2` and `D4.B4`. A proposal: keep the 4 tiers and who may trigger each, read the catalog as a menu, and name about 8 metrics the first `/eval/` run must produce.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline)
 
 ---
 
@@ -60,7 +93,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] What a changed configuration costs in cache
 
 - checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
-- description: RCU snapshots prevent mid-Run prefix changes ([F4.5](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)), yet a changed skill, rule, or MCP tool still changes the prefix starting at the next Run (`D3` metrics `C3`/`C4`). The actual token/cache-write cost in daily work is unmeasured until `/eval/` Tier 1/2 runs measure it.
+- description: RCU snapshots prevent mid-Run prefix changes ([F4.5](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)), yet a changed skill, rule, or MCP tool still changes the prefix starting at the next Run (metrics `D3.C3` and `D3.C4`). The actual token/cache-write cost in daily work is unmeasured until `/eval/` Tier 1/2 runs measure it.
 - created: 2026-11-29
 - updated: 2026-11-29
 - status: OPEN
@@ -69,12 +102,34 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] Whether the configuration needs a file watcher
+
+- checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
+- description: [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run) asks only that a change counts at the next Run, and comparing the files when a Run is admitted meets it with no watcher. A watcher adds one thing, the banner that says a change is waiting, and Go's standard library has none, so it costs a dependency or a polling loop.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)
+
+---
+
+### [P2][DISCUSSION] Where Gotato Desktop keeps its files
+
+- checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
+- description: The proof of concept reads `~/.config/gotato/env`, and decision [005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) puts the Daemon's sockets under `~/.gotato/run/`, so two roots are in use. Nothing names yet where the Global layer, the store and the logs live.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [F4.4: Layers](../features/F4-configuration.md#f44-layers)
+
+---
+
 ### [P2][DISCUSSION] What bounds the shell tool
 
 - checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
-- description: Without approval dialogs, the only boundary standing between `bash` inside Shared Sandbox and host side effects is Workspace scoping plus live user `Steer`/`Interrupt`/`Stop`. Exact working-directory/resource sandbox guards inside Shared Sandbox Service remain to be specified.
+- description: Without approval dialogs, the only boundary standing between `bash` inside Shared Sandbox and host side effects is Workspace scoping plus live user `Steer`/`Interrupt`/`Stop`. Exact working-directory/resource sandbox guards inside Shared Sandbox Service remain to be specified. The review of 2026-11-30 added two points: the service is named Shared Sandbox while nothing confines `bash` yet, and control rests on the person watching a Run ([F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)) while a Run goes on with no window open ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)), so a detached Run has nobody watching it.
 - created: 2026-11-29
-- updated: 2026-11-29
+- updated: 2026-11-30
 - status: OPEN
 - found: in the review of the first plan
 - related: [F3.4: Shell](../features/F3-tools.md#f34-shell)
@@ -118,14 +173,48 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] Whether Set Aside waits for the prompt cache
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: Set Aside waits for two things, a cold provider prompt cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache lives at the provider and follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm. Not yet verified: a test that reloads a Session from disk and compares its prefix hash. If the hash holds, one idle timer is enough and the warm-Session lease can go.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
+
+---
+
+### [P2][DISCUSSION] Whether the first release upgrades with two Daemons
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: Decision [005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) starts a new Daemon beside the old one and routes by `NotWriter`. A Client of one version then speaks to a Daemon of another, so the wire contract has to stay compatible across versions from the first release, and no document states that yet. A proposal: the first release runs one Daemon with Detach and Reattach, and the Daemon restarts on the new binary once no Run is active; the upgrade with two Daemons follows as a later step of CP4.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
+
+---
+
+### [P2][DISCUSSION] What the Daemon serves beyond the runtime's HTTP API
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: `adapter/http` serves Sessions, Runs and Events. The Overview sidebar, the Settings view and `DaemonStatusBadge` also read Lifecycle, Activity, the ledgers of files, skills and MCP servers, the leases and the catalog, and no endpoint serves those yet. Open: which of them travel as Events on the Session's stream, and which need endpoints of the Daemon's own.
+- created: 2026-11-30
+- status: OPEN
+- found: in the review of 2026-11-30
+- related: [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)
+
+---
+
 ### [P2][DISCUSSION] Which parts of the runtime Gotato Desktop exercises
 
 - checkpoint: Cross-module (Runtime × Desktop)
 - description: Gotato Desktop exercises both real-model economics (`Turn` latency, post-idle first request, compaction fidelity) and, through per-PID multi-Daemon local upgrades (`Claim`, `Liveness`, `NotWriter`, `Drain`), Gotato Runtime's multi-writer ownership path right on a single workstation — plus reveals runtime gaps such as mid-Run custom app events (`docs/runtime/plan/ISSUES.md` `I3`). Decide which probes belong directly in root `/eval/` vs Runtime benchmarks.
 - created: 2026-11-29
-- updated: 2026-11-29
+- updated: 2026-11-30
 - status: OPEN
 - found: in the review of the first plan
+- next: Before Runtime `I3` designs a new primitive, check how much the stored `MetadataChanged` Event already covers: `record.Record.Set` writes one metadata value and publishes it.
 
 ---
 

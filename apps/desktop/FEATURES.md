@@ -20,7 +20,8 @@ Features
 │   ├── ⬜ F1.6: Control a Run in flight — change its course or end it
 │   │   ├── ⬜ F1.6.1: Steer — a message taken at the next Turn
 │   │   ├── ⬜ F1.6.2: Interrupt — a message taken at once
-│   │   └── ⬜ F1.6.3: Stop — end the Run
+│   │   ├── ⬜ F1.6.3: Stop — end the Run
+│   │   └── ⬜ F1.6.4: FollowUp (Queue) — wait until the current Run settles
 │   └── ⬜ F1.7: Live progress — step checklist and objective activity inside the conversation window
 ├── ⬜ F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
 │   ├── ⬜ F2.1: Workspaces — project scope for configuration; multi-Workspace sidebar trees deferred past v0.1
@@ -44,9 +45,9 @@ Features
 │   ├── ⬜ F4.3: Rules — instructions every request carries
 │   ├── ⬜ F4.4: Layers — Global, Workspace and Folder
 │   ├── ⬜ F4.5: RCU hot reload at the next Run — atomic snapshot swap with connection draining
-│   └── ⬜ F4.6: Settings view — clean panel for provider, config layers, and shared MCP status
+│   └── ⬜ F4.6: Settings view — 6 config pages for models, rules, skills, MCP, daemon, and appearance
 ├── ⬜ F5: Inspection — see what the model sees and what it costs
-│   ├── ⬜ F5.1: What a request holds — its parts and their size
+│   ├── ⬜ F5.1: What a request holds — 5 parts, breakpoints, and full Context Profile (S7)
 │   ├── ⬜ F5.2: Compactions — what was taken out and what replaced it
 │   ├── ⬜ F5.3: Usage and cost — tokens (incl. cache write) and money for each Turn
 │   └── ⬜ F5.4: Session overview and progress — right Overview sidebar (context, files, skills, MCP, sub-agents, background tasks) and conversation-window progress

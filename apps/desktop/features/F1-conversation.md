@@ -13,7 +13,8 @@ F1: Conversation
 ├── F1.6: Control a Run in flight — change its course or end it
 │   ├── F1.6.1: Steer — a message taken at the next Turn
 │   ├── F1.6.2: Interrupt — a message taken at once
-│   └── F1.6.3: Stop — end the Run
+│   ├── F1.6.3: Stop — end the Run
+│   └── F1.6.4: FollowUp (Queue) — wait until the current Run settles
 └── F1.7: Live progress — step checklist and objective activity inside the conversation window
 ```
 
@@ -23,7 +24,7 @@ The conversation is the window's main view: a centered reading column of one Ses
 
 ## F1.1: Streaming replies
 
-A reply appears while the model writes it. Markdown is laid out as it streams, and a code block is highlighted by its language. Once the Turn settles, the committed `FinalMessage` replaces the preview and renders as selectable ordinary text.
+A reply streams live as Markdown while code blocks highlight by language (`ThinkingBlock` renders collapsible `reasoning_delta` blocks above the reply when models emit reasoning). Once the Turn settles, the committed `FinalMessage` replaces the preview and renders as selectable ordinary text.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -121,19 +122,25 @@ While a Run goes, the person can change its course or end it. Nothing they do wa
 
 ### F1.6.1: Steer
 
-A message sent while a Run goes is taken at the next Turn (`SteerQueueBar`). Up to 8 messages can wait, which is Gotato's limit.
+A message sent while a Run goes is taken at the next Turn (`QueueBar`). Up to 8 messages can wait, which is Gotato's limit.
 
 ---
 
 ### F1.6.2: Interrupt
 
-An Interrupt is taken at once. The model call under way is cut short and the text it already wrote is kept. A tool under way finishes first, so a write is never cut in half.
+An Interrupt is taken at once (`Alt+.`). The model call under way is cut short and the text it already wrote stays visible in the Record as a `Cut-off reply` (excluded from future model Context). A tool under way finishes first, so a write is never cut in half.
 
 ---
 
 ### F1.6.3: Stop
 
-Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation.
+Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation, and any pending queued messages drop with explicit reason `run_ended`.
+
+---
+
+### F1.6.4: FollowUp (Queue)
+
+A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queues as a `FollowUp` (up to 4 messages matching Gotato Runtime's bound). Unlike `Steer`, a `FollowUp` waits without interrupting active Turns until the Run would settle, allowing queued follow-up prompts to execute cleanly in order (`QueueBar` displays both `Steer` `N/8` and `FollowUp` `N/4` chips with edit, promote-to-Steer, and remove actions).
 
 ---
 

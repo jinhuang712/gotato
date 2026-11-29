@@ -14,7 +14,7 @@ Inspection shows the person what the model is given and what it costs. It reads 
 
 ## F5.1: What a request holds
 
-For a Session, the window shows the 5 parts of the next request with a token estimate for each: the instruction · the tool definitions · the Segments · the history · the tool results.
+For a Session, the Overview sidebar and full `Context Profile` (`S7`, `⇧⌘I`, [UIUX.md → Context Profile](../specs/UIUX.md#context-profile-s7)) show the 5 parts of the next request with Gotato's `context_built` token estimates, the 3 cache breakpoints, `Prefix Hash` hit/change status, `Cache Key`, Wire Stack preview, spilled `result:<call_id>` references, Segment Recaps, and per-Turn/Sub-agent cost breakdowns: the instruction · the tool definitions · the Segments · the history · the tool results.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

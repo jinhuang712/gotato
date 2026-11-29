@@ -91,7 +91,7 @@ The `Service Registry` maintains the compiled rules, skills, and MCP server cata
 
 ## F4.6: Settings view
 
-Anchored to the bottom-left `⚙ Settings` trigger (`S6` in [UIUX.md](../specs/UIUX.md)), this clean panel surfaces active model/provider defaults, disk configuration layers (`Global`, `Workspace`, `Folder`), shared MCP server connection statuses, and an "Open config folder" shortcut without replacing disk-first configuration with database preferences.
+Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Settings and Config Pages](../specs/UIUX.md#settings-and-config-pages-s6)), this two-column view renders 6 config pages backed strictly by disk files and live RCU snapshots: `Models & Providers`, `Rules & Instructions`, `Skills (SKILL.md)`, `MCP Servers & Resources` (with live connection and RCU drain counts), `Daemon & Storage` (PID, Unix socket, leases, `30m` `Set Aside` threshold, graceful restart), and `Appearance & Shortcuts`.
 
 **Stories** (1):
 
