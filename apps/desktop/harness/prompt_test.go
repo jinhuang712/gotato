@@ -152,7 +152,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 	var mu sync.Mutex
 	var log []string
 	r := newRig(t, model, func(cfg *Config) {
-		cfg.Pin = func(session gotato.SessionID, workspace string) (func(), error) {
+		cfg.Pin = func(_ gotato.SessionID, workspace string) (func(), error) {
 			mu.Lock()
 			defer mu.Unlock()
 			log = append(log, "pin "+workspace)
