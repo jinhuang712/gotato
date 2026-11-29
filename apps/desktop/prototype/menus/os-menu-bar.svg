@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 300" width="1360" height="300">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1360" height="300" fill="#fafafa"/>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">OS menu bar — 7 menus — CP4</text>
+  <text x="28" y="50" class="sans" font-size="12" fill="#71717a">The actions of the window that have no place in the conversation itself</text>
+  <text x="1332" y="32" class="mono" font-size="10" text-anchor="end" fill="#a16207">direction · locks nothing</text>
+  <rect x="24" y="72" width="180" height="156" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="25" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="24" y1="99" x2="204" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="34" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">Gotato</text>
+  <text x="34" y="118" class="sans" font-size="11" fill="#3f3f46">About Gotato Desktop</text>
+  <text x="34" y="137" class="sans" font-size="11" fill="#3f3f46">Settings…</text>
+  <text x="194" y="137" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘,</text>
+  <text x="34" y="156" class="sans" font-size="11" fill="#3f3f46">Context Profile</text>
+  <text x="194" y="156" class="mono" font-size="10" text-anchor="end" fill="#71717a">⇧⌘I</text>
+  <text x="34" y="175" class="sans" font-size="11" fill="#a16207">◇ Check Updates</text>
+  <text x="34" y="194" class="sans" font-size="11" fill="#3f3f46">Detach &amp; Quit Window</text>
+  <text x="194" y="194" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘Q</text>
+  <text x="34" y="213" class="sans" font-size="11" fill="#3f3f46">Quit &amp; Drain Daemon</text>
+  <text x="194" y="213" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌥⌘Q</text>
+  <rect x="212" y="72" width="180" height="156" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="213" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="212" y1="99" x2="392" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="222" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">File</text>
+  <text x="222" y="118" class="sans" font-size="11" fill="#3f3f46">New Conversation</text>
+  <text x="382" y="118" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘N</text>
+  <text x="222" y="137" class="sans" font-size="11" fill="#3f3f46">Quick Session</text>
+  <text x="382" y="137" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘K</text>
+  <text x="222" y="156" class="sans" font-size="11" fill="#3f3f46">Attach File / Image</text>
+  <text x="382" y="156" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘O</text>
+  <text x="222" y="175" class="sans" font-size="11" fill="#3f3f46">Open Config Folder</text>
+  <text x="222" y="194" class="sans" font-size="11" fill="#a16207">◇ Export Conversation</text>
+  <text x="222" y="213" class="sans" font-size="11" fill="#3f3f46">Close Window</text>
+  <text x="382" y="213" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘W</text>
+  <rect x="400" y="72" width="180" height="137" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="401" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="400" y1="99" x2="580" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="410" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">Edit</text>
+  <text x="410" y="118" class="sans" font-size="11" fill="#3f3f46">Undo / Redo</text>
+  <text x="410" y="137" class="sans" font-size="11" fill="#3f3f46">Cut / Copy / Paste</text>
+  <text x="410" y="156" class="sans" font-size="11" fill="#3f3f46">Copy as Markdown</text>
+  <text x="410" y="175" class="sans" font-size="11" fill="#a16207">◇ Paste as Quoted Context</text>
+  <text x="410" y="194" class="sans" font-size="11" fill="#a16207">◇ Find in Conversation</text>
+  <text x="570" y="194" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘F</text>
+  <rect x="588" y="72" width="180" height="156" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="589" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="588" y1="99" x2="768" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="598" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">View</text>
+  <text x="598" y="118" class="sans" font-size="11" fill="#3f3f46">Toggle Left Sidebar</text>
+  <text x="758" y="118" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘\</text>
+  <text x="598" y="137" class="sans" font-size="11" fill="#3f3f46">Toggle Overview</text>
+  <text x="758" y="137" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘I</text>
+  <text x="598" y="156" class="sans" font-size="11" fill="#3f3f46">Context Profile</text>
+  <text x="758" y="156" class="mono" font-size="10" text-anchor="end" fill="#71717a">⇧⌘I</text>
+  <text x="598" y="175" class="sans" font-size="11" fill="#3f3f46">Jump to Bottom</text>
+  <text x="758" y="175" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘↓</text>
+  <text x="598" y="194" class="sans" font-size="11" fill="#3f3f46">Expand / Collapse Tool Cards</text>
+  <text x="598" y="213" class="sans" font-size="11" fill="#3f3f46">Zoom In / Out</text>
+  <rect x="776" y="72" width="180" height="175" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="777" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="776" y1="99" x2="956" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="786" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">Session</text>
+  <text x="786" y="118" class="sans" font-size="11" fill="#a16207">◇ Rename Title</text>
+  <text x="786" y="137" class="sans" font-size="11" fill="#a16207">◇ Fork Session</text>
+  <text x="786" y="156" class="sans" font-size="11" fill="#3f3f46">Queue FollowUp</text>
+  <text x="946" y="156" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘↩</text>
+  <text x="786" y="175" class="sans" font-size="11" fill="#3f3f46">Interrupt Turn</text>
+  <text x="946" y="175" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌥.</text>
+  <text x="786" y="194" class="sans" font-size="11" fill="#3f3f46">Stop Run</text>
+  <text x="946" y="194" class="mono" font-size="10" text-anchor="end" fill="#71717a">Esc</text>
+  <text x="786" y="213" class="sans" font-size="11" fill="#3f3f46">Compact Context Now</text>
+  <text x="786" y="232" class="sans" font-size="11" fill="#3f3f46">Navigate to Parent</text>
+  <text x="946" y="232" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘[</text>
+  <rect x="964" y="72" width="180" height="99" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="965" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="964" y1="99" x2="1144" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="974" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">Window</text>
+  <text x="974" y="118" class="sans" font-size="11" fill="#3f3f46">Minimize</text>
+  <text x="974" y="137" class="sans" font-size="11" fill="#3f3f46">Zoom</text>
+  <text x="974" y="156" class="sans" font-size="11" fill="#3f3f46">Bring All to Front</text>
+  <rect x="1152" y="72" width="180" height="99" rx="8" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <rect x="1153" y="73" width="178" height="26" rx="7" fill="#f7f7f8"/>
+  <line x1="1152" y1="99" x2="1332" y2="99" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="1162" y="90" class="sans" font-size="11" font-weight="600" fill="#18181b">Help</text>
+  <text x="1162" y="118" class="sans" font-size="11" fill="#3f3f46">Keyboard Shortcuts</text>
+  <text x="1322" y="118" class="mono" font-size="10" text-anchor="end" fill="#71717a">⌘/</text>
+  <text x="1162" y="137" class="sans" font-size="11" fill="#3f3f46">Open Daemon Diagnostics</text>
+  <text x="1162" y="156" class="sans" font-size="11" fill="#3f3f46">Report Issue</text>
+  <text x="24" y="284" class="mono" font-size="10" fill="#a16207">◇  named here, with no row in FEATURES.md yet</text>
+  <text x="354" y="284" class="mono" font-size="10" fill="#dc2626">†  needs a call Gotato Runtime lacks: a queued message cannot be taken back</text>
+</svg>

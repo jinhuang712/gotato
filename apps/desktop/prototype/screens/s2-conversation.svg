@@ -7,7 +7,7 @@
   </defs>
 
   <rect width="960" height="760" fill="#fafafa"/>
-  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">02 · Conversation Shell — S2 (CP2 Single Pane)</text>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">S2 · Conversation shell — CP2</text>
   <text x="28" y="50" class="sans" font-size="12" fill="#71717a">Centered reading column · MessageList · UserBubble (right-aligned) · ThinkingBlock · AssistantMarkdown · Floating Composer (IME + ModelSelector + ContextRing)</text>
 
   <!-- Main Window -->

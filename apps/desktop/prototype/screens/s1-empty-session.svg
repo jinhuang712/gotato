@@ -8,7 +8,7 @@
 
   <!-- Canvas -->
   <rect width="960" height="680" fill="#fafafa"/>
-  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">01 · Empty Session — S1 (CP2)</text>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">S1 · Empty session — CP2</text>
   <text x="28" y="50" class="sans" font-size="12" fill="#71717a">Conversation-only · EmptySessionView + floating ComposerInput with inline ModelSelector and Send action</text>
 
   <!-- Window -->

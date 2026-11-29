@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotato Desktop prototypes</title>
+<style>
+  :root { --bg:#f6f6f4; --surface:#ffffff; --fg:#1b1c1f; --muted:#6b6d74; --line:#dcdcd8; --accent:#2456d6;
+    --accent-soft:#e8eefc; --mark:#9a5b00; --mark-soft:#fbf1dc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121315; --surface:#1b1d20; --fg:#e9e9ec; --muted:#9a9ca4;
+    --line:#2e3136; --accent:#7ea6ff; --accent-soft:#1b2740; --mark:#f0b24a; --mark-soft:#2e2413; color-scheme: dark; } }
+  body { margin:0; background:var(--bg); color:var(--fg); line-height:1.5;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", Helvetica, Arial, sans-serif; }
+  .wrap { max-width:1480px; margin:0 auto; padding:32px 20px 64px; display:flex; flex-direction:column; gap:36px; }
+  h1 { font-size:26px; margin:0; } h2 { font-size:17px; margin:0; } p { margin:0; color:var(--muted); }
+  nav { display:flex; flex-wrap:wrap; gap:8px; }
+  nav a { color:var(--accent); text-decoration:none; border:1px solid var(--line); border-radius:999px; padding:2px 12px;
+    background:var(--surface); font-size:13px; }
+  section { display:flex; flex-direction:column; gap:14px; }
+  .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
+  @media (max-width:860px) { .grid { grid-template-columns:minmax(0, 1fr); } }
+  figure { margin:0; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow:hidden; min-width:0; }
+  figure.wide { grid-column:1 / -1; }
+  figcaption { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  figcaption b { font-weight:600; }
+  figcaption code { font-size:12px; color:var(--muted); margin-left:auto; }
+  .tag { font-size:12px; border-radius:999px; padding:1px 9px; background:var(--accent-soft); color:var(--accent); }
+  .tag.dir { background:var(--mark-soft); color:var(--mark); }
+  figure button { all:unset; display:block; cursor:zoom-in; width:100%; }
+  figure.wide button { cursor:zoom-out; }
+  figure button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  figure img { display:block; width:100%; height:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="head"><h1>Gotato Desktop prototypes</h1>
+<p>30 pages side by side. Press a page to widen it, and press again to put it back. A wireframe is a screen or a part to build; a direction locks nothing.</p></header>
+<nav><a href="#screens">Screens</a><a href="#parts">Parts</a><a href="#menus">Menus</a><a href="#states">State machines</a><a href="#layout">Layout</a></nav>
+<section id="screens"><div class="head"><h2>Screens</h2><p>One screen per file.</p></div><div class="grid">
+<figure><figcaption><b>S1 Empty session</b><span class="tag">wireframe</span><code>screens/s1-empty-session.svg · CP2</code></figcaption><button type="button" aria-label="Widen or restore S1 Empty session"><img src="screens/s1-empty-session.svg" alt="S1 Empty session"></button></figure>
+<figure><figcaption><b>S2 Conversation shell</b><span class="tag">wireframe</span><code>screens/s2-conversation.svg · CP2</code></figcaption><button type="button" aria-label="Widen or restore S2 Conversation shell"><img src="screens/s2-conversation.svg" alt="S2 Conversation shell"></button></figure>
+<figure><figcaption><b>S3 Active Run and queues</b><span class="tag">wireframe</span><code>screens/s3-active-run.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore S3 Active Run and queues"><img src="screens/s3-active-run.svg" alt="S3 Active Run and queues"></button></figure>
+<figure><figcaption><b>S4 Workbench with Overview</b><span class="tag">wireframe</span><code>screens/s4-workbench.svg · CP4.2, CP4.4</code></figcaption><button type="button" aria-label="Widen or restore S4 Workbench with Overview"><img src="screens/s4-workbench.svg" alt="S4 Workbench with Overview"></button></figure>
+<figure><figcaption><b>S5 Quick Session launcher</b><span class="tag">wireframe</span><code>screens/s5-quick-session.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S5 Quick Session launcher"><img src="screens/s5-quick-session.svg" alt="S5 Quick Session launcher"></button></figure>
+<figure><figcaption><b>S6 Settings · Appearance &amp; Shortcuts</b><span class="tag dir">direction</span><code>screens/s6-settings-appearance.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · Appearance &amp; Shortcuts"><img src="screens/s6-settings-appearance.svg" alt="S6 Settings · Appearance &amp; Shortcuts"></button></figure>
+<figure><figcaption><b>S6 Settings · Daemon &amp; Storage</b><span class="tag dir">direction</span><code>screens/s6-settings-daemon.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · Daemon &amp; Storage"><img src="screens/s6-settings-daemon.svg" alt="S6 Settings · Daemon &amp; Storage"></button></figure>
+<figure><figcaption><b>S6 Settings · MCP Servers &amp; Resources</b><span class="tag dir">direction</span><code>screens/s6-settings-mcp.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · MCP Servers &amp; Resources"><img src="screens/s6-settings-mcp.svg" alt="S6 Settings · MCP Servers &amp; Resources"></button></figure>
+<figure><figcaption><b>S6 Settings · Models &amp; Providers</b><span class="tag dir">direction</span><code>screens/s6-settings-models.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · Models &amp; Providers"><img src="screens/s6-settings-models.svg" alt="S6 Settings · Models &amp; Providers"></button></figure>
+<figure><figcaption><b>S6 Settings · Rules &amp; Instructions</b><span class="tag dir">direction</span><code>screens/s6-settings-rules.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · Rules &amp; Instructions"><img src="screens/s6-settings-rules.svg" alt="S6 Settings · Rules &amp; Instructions"></button></figure>
+<figure><figcaption><b>S6 Settings · Skills (SKILL.md)</b><span class="tag dir">direction</span><code>screens/s6-settings-skills.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore S6 Settings · Skills (SKILL.md)"><img src="screens/s6-settings-skills.svg" alt="S6 Settings · Skills (SKILL.md)"></button></figure>
+<figure><figcaption><b>S7 Context Profile</b><span class="tag dir">direction</span><code>screens/s7-context-profile.svg · CP4.4</code></figcaption><button type="button" aria-label="Widen or restore S7 Context Profile"><img src="screens/s7-context-profile.svg" alt="S7 Context Profile"></button></figure>
+</div></section>
+<section id="parts"><div class="head"><h2>Parts</h2><p>One component, or one group of them, per file, in every state it has.</p></div><div class="grid">
+<figure><figcaption><b>ComposerInput</b><span class="tag">wireframe</span><code>parts/composer.svg · CP2, CP4.3</code></figcaption><button type="button" aria-label="Widen or restore ComposerInput"><img src="parts/composer.svg" alt="ComposerInput"></button></figure>
+<figure><figcaption><b>ProgressView</b><span class="tag">wireframe</span><code>parts/progress-view.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore ProgressView"><img src="parts/progress-view.svg" alt="ProgressView"></button></figure>
+<figure><figcaption><b>QueueBar, RunControls and SendModeMenu</b><span class="tag">wireframe</span><code>parts/queue-and-send-menu.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore QueueBar, RunControls and SendModeMenu"><img src="parts/queue-and-send-menu.svg" alt="QueueBar, RunControls and SendModeMenu"></button></figure>
+<figure><figcaption><b>Stream notices</b><span class="tag">wireframe</span><code>parts/stream-notices.svg · CP2, CP4</code></figcaption><button type="button" aria-label="Widen or restore Stream notices"><img src="parts/stream-notices.svg" alt="Stream notices"></button></figure>
+<figure><figcaption><b>ToolCallCard</b><span class="tag">wireframe</span><code>parts/tool-call-card.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore ToolCallCard"><img src="parts/tool-call-card.svg" alt="ToolCallCard"></button></figure>
+</div></section>
+<section id="menus"><div class="head"><h2>Menus</h2><p>The 22 menu surfaces in 3 files.</p></div><div class="grid">
+<figure><figcaption><b>Right-click menus</b><span class="tag dir">direction</span><code>menus/context-menus.svg · CP4</code></figcaption><button type="button" aria-label="Widen or restore Right-click menus"><img src="menus/context-menus.svg" alt="Right-click menus"></button></figure>
+<figure><figcaption><b>OS menu bar</b><span class="tag dir">direction</span><code>menus/os-menu-bar.svg · CP4</code></figcaption><button type="button" aria-label="Widen or restore OS menu bar"><img src="menus/os-menu-bar.svg" alt="OS menu bar"></button></figure>
+<figure><figcaption><b>Inline popovers</b><span class="tag dir">direction</span><code>menus/popovers.svg · CP2, CP4</code></figcaption><button type="button" aria-label="Widen or restore Inline popovers"><img src="menus/popovers.svg" alt="Inline popovers"></button></figure>
+</div></section>
+<section id="states"><div class="head"><h2>State machines</h2><p>One state machine per file: its transitions and what the person sees.</p></div><div class="grid">
+<figure><figcaption><b>State machine 1 · Client ↔ Daemon</b><span class="tag dir">direction</span><code>states/1-client-daemon.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore State machine 1 · Client ↔ Daemon"><img src="states/1-client-daemon.svg" alt="State machine 1 · Client ↔ Daemon"></button></figure>
+<figure><figcaption><b>State machine 2 · Session Lifecycle and crash</b><span class="tag dir">direction</span><code>states/2-session-lifecycle.svg · CP4.2</code></figcaption><button type="button" aria-label="Widen or restore State machine 2 · Session Lifecycle and crash"><img src="states/2-session-lifecycle.svg" alt="State machine 2 · Session Lifecycle and crash"></button></figure>
+<figure><figcaption><b>State machine 3 · Live Activity</b><span class="tag dir">direction</span><code>states/3-live-activity.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore State machine 3 · Live Activity"><img src="states/3-live-activity.svg" alt="State machine 3 · Live Activity"></button></figure>
+<figure><figcaption><b>State machine 4 · Steer and FollowUp queues</b><span class="tag dir">direction</span><code>states/4-queues.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore State machine 4 · Steer and FollowUp queues"><img src="states/4-queues.svg" alt="State machine 4 · Steer and FollowUp queues"></button></figure>
+<figure><figcaption><b>State machine 5 · Progress reconciliation</b><span class="tag dir">direction</span><code>states/5-progress-reconciliation.svg · CP4.3</code></figcaption><button type="button" aria-label="Widen or restore State machine 5 · Progress reconciliation"><img src="states/5-progress-reconciliation.svg" alt="State machine 5 · Progress reconciliation"></button></figure>
+<figure><figcaption><b>State machine 6 · Configuration reload</b><span class="tag dir">direction</span><code>states/6-config-reload.svg · CP3.4</code></figcaption><button type="button" aria-label="Widen or restore State machine 6 · Configuration reload"><img src="states/6-config-reload.svg" alt="State machine 6 · Configuration reload"></button></figure>
+<figure><figcaption><b>State machine 7 · Composer and Sub-agent view</b><span class="tag dir">direction</span><code>states/7-composer-and-sub-agent.svg · CP2, CP4.2</code></figcaption><button type="button" aria-label="Widen or restore State machine 7 · Composer and Sub-agent view"><img src="states/7-composer-and-sub-agent.svg" alt="State machine 7 · Composer and Sub-agent view"></button></figure>
+</div></section>
+<section id="layout"><div class="head"><h2>Layout</h2><p>The 2 themes and the 3 widths.</p></div><div class="grid">
+<figure><figcaption><b>Theme · Dark</b><span class="tag dir">direction</span><code>layout/theme-dark.svg · CP2</code></figcaption><button type="button" aria-label="Widen or restore Theme · Dark"><img src="layout/theme-dark.svg" alt="Theme · Dark"></button></figure>
+<figure><figcaption><b>Theme · Light</b><span class="tag dir">direction</span><code>layout/theme-light.svg · CP2</code></figcaption><button type="button" aria-label="Widen or restore Theme · Light"><img src="layout/theme-light.svg" alt="Theme · Light"></button></figure>
+<figure><figcaption><b>Widths</b><span class="tag dir">direction</span><code>layout/widths.svg · CP2, CP4</code></figcaption><button type="button" aria-label="Widen or restore Widths"><img src="layout/widths.svg" alt="Widths"></button></figure>
+</div></section>
+</div>
+<script>
+for (const f of document.querySelectorAll("figure")) f.querySelector("button").addEventListener("click", () => f.classList.toggle("wide"));
+</script>
+</body>
+</html>

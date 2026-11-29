@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="960" height="560" fill="#fafafa"/>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">ProgressView — 4 states — CP4.3</text>
+  <text x="28" y="50" class="sans" font-size="12" fill="#71717a">Steps come from the Agent through update_session; counts, Activity and the timer come from code</text>
+  <text x="932" y="32" class="mono" font-size="10" text-anchor="end" fill="#2563eb">wireframe</text>
+  <text x="120" y="88" class="mono" font-size="10" fill="#a1a1aa">Active — anchored above the QueueBar and the composer</text>
+  <rect x="120" y="96" width="720" height="72" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="134" y="116" class="sans" font-size="12" font-weight="600" fill="#18181b">Progress · 2 / 3 steps</text>
+  <text x="826" y="116" class="mono" font-size="11" text-anchor="end" fill="#71717a">running_tool · 14s · 4 tool calls</text>
+  <rect x="134" y="124" width="692" height="5" rx="2.5" fill="#e4e4e7"/>
+  <rect x="134" y="124" width="456.72" height="5" rx="2.5" fill="#2563eb"/>
+  <text x="134" y="150" class="sans" font-size="11" fill="#16a34a">✓ Read chat.go</text>
+  <text x="254.8" y="150" class="sans" font-size="11" font-weight="600" fill="#2563eb">● Run window test suite</text>
+  <text x="431.4" y="150" class="sans" font-size="11" fill="#71717a">○ Verify boundary_test.go</text>
+  <text x="120" y="196" class="mono" font-size="10" fill="#a1a1aa">A blocked step — reported by the Agent</text>
+  <rect x="120" y="204" width="720" height="72" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="134" y="224" class="sans" font-size="12" font-weight="600" fill="#18181b">Progress · 1 / 3 steps</text>
+  <text x="826" y="224" class="mono" font-size="11" text-anchor="end" fill="#71717a">waiting_subagents · 52s · 6 tool calls</text>
+  <rect x="134" y="232" width="692" height="5" rx="2.5" fill="#e4e4e7"/>
+  <rect x="134" y="232" width="228.36" height="5" rx="2.5" fill="#a16207"/>
+  <text x="134" y="258" class="sans" font-size="11" fill="#16a34a">✓ Read chat.go</text>
+  <text x="254.8" y="258" class="sans" font-size="11" font-weight="600" fill="#a16207">■ Wait for link-checker — blocked</text>
+  <text x="493.4" y="258" class="sans" font-size="11" fill="#71717a">○ Verify boundary_test.go</text>
+  <text x="120" y="304" class="mono" font-size="10" fill="#a1a1aa">Reconciled — the Run was stopped, and code closes the open step</text>
+  <rect x="120" y="312" width="720" height="72" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="134" y="332" class="sans" font-size="12" font-weight="600" fill="#18181b">Progress · 1 / 3 steps · Run canceled</text>
+  <text x="826" y="332" class="mono" font-size="11" text-anchor="end" fill="#71717a">idle · 1m 04s · 6 tool calls</text>
+  <rect x="134" y="340" width="692" height="5" rx="2.5" fill="#e4e4e7"/>
+  <rect x="134" y="340" width="228.36" height="5" rx="2.5" fill="#71717a"/>
+  <text x="134" y="366" class="sans" font-size="11" fill="#16a34a">✓ Read chat.go</text>
+  <text x="254.8" y="366" class="sans" font-size="11" fill="#a16207">! Run window test suite — interrupted</text>
+  <text x="518.2" y="366" class="sans" font-size="11" fill="#71717a">○ Verify boundary_test.go</text>
+  <text x="120" y="412" class="mono" font-size="10" fill="#a1a1aa">Settled — collapses to one line</text>
+  <rect x="120" y="420" width="720" height="32" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="134" y="440" class="sans" font-size="12" font-weight="600" fill="#16a34a">✓ Progress · 3 / 3 steps</text>
+  <text x="826" y="440" class="mono" font-size="11" text-anchor="end" fill="#71717a">41s · 9 tool calls ▸</text>
+  <text x="120" y="484" class="mono" font-size="10" fill="#a1a1aa">Hidden — a trivial prompt reports no steps and shows no ProgressView</text>
+</svg>

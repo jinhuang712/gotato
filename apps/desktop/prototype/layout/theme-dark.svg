@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="960" height="620" fill="#0b0c0d"/>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#e7e7ea">Theme · Dark — CP2</text>
+  <text x="28" y="50" class="sans" font-size="12" fill="#8b8d94">The conversation shell in one theme, and the colors it is drawn with</text>
+  <text x="932" y="32" class="mono" font-size="10" text-anchor="end" fill="#fbbf24">direction · locks nothing</text>
+  <rect x="28" y="66" width="904" height="424" rx="12" fill="#111214" stroke="#3a3d44" stroke-width="1.0"/>
+  <line x1="28" y1="102" x2="932" y2="102" stroke="#1f2226" stroke-width="1.0"/>
+  <circle cx="44" cy="84" r="4.5" fill="#3a3d44"/>
+  <circle cx="58" cy="84" r="4.5" fill="#3a3d44"/>
+  <circle cx="72" cy="84" r="4.5" fill="#3a3d44"/>
+  <text x="94" y="88" class="sans" font-size="12" font-weight="500" fill="#e7e7ea">Boundary checks &amp; IME</text>
+  <text x="918" y="88" class="mono" font-size="10" text-anchor="end" fill="#5f6168">Dark</text>
+  <rect x="510" y="116" width="330" height="34" rx="10" fill="#181a1d" stroke="#2a2d33" stroke-width="1.0"/>
+  <text x="524" y="137" class="sans" font-size="12" fill="#e7e7ea">Show the check that keeps harness/ free of UI.</text>
+  <text x="120" y="172" class="sans" font-size="11" fill="#8b8d94">▸  Thought for 2.1s</text>
+  <rect x="120" y="182" width="720" height="32" rx="8" fill="#181a1d" stroke="#2a2d33" stroke-width="1.0"/>
+  <circle cx="136" cy="198" r="4" fill="#4ade80"/>
+  <text x="148" y="202" class="mono" font-size="11" font-weight="600" fill="#e7e7ea">read</text>
+  <text x="190" y="202" class="mono" font-size="11" fill="#8b8d94">apps/desktop/boundary_test.go</text>
+  <text x="826" y="202" class="mono" font-size="10" text-anchor="end" fill="#8b8d94">9ms ▸</text>
+  <text x="120" y="236" class="sans" font-size="12" fill="#e7e7ea">The AST check in boundary_test.go refuses any import of window/ or mygo:</text>
+  <rect x="120" y="246" width="720" height="52" rx="8" fill="#181a1d" stroke="#2a2d33" stroke-width="1.0"/>
+  <text x="132" y="267" class="mono" font-size="11" fill="#e7e7ea">if headless &amp;&amp; hasPrefixOrEq(path, "github.com/egoist/mygo") {</text>
+  <text x="132" y="285" class="mono" font-size="11" fill="#c4c5ca">    problems = append(problems, rel+" imports "+path)</text>
+  <rect x="120" y="308" width="720" height="24" rx="6" fill="#2a2110" stroke="#5c4813" stroke-width="1.0"/>
+  <text x="132" y="324" class="sans" font-size="11" fill="#fbbf24">Reconnecting… resuming after event 1,284</text>
+  <rect x="120" y="340" width="720" height="24" rx="6" fill="#2a1415" stroke="#5c2326" stroke-width="1.0"/>
+  <text x="132" y="356" class="sans" font-size="11" fill="#f87171">Run failed — the model was overloaded</text>
+  <rect x="120" y="376" width="720" height="98" rx="14" fill="#111214" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="140" y="408" class="sans" font-size="13" fill="#5f6168">Ask anything…</text>
+  <line x1="136" y1="426" x2="824" y2="426" stroke="#1f2226" stroke-width="1.0"/>
+  <circle cx="150" cy="450" r="12" fill="#1f2226"/>
+  <text x="150" y="455" class="sans" font-size="15" text-anchor="middle" fill="#8b8d94">+</text>
+  <rect x="172" y="436" width="162.0" height="28" rx="14" fill="#1f2226" stroke="#2a2d33" stroke-width="1.0"/>
+  <text x="186" y="454" class="sans" font-size="12" font-weight="500" fill="#e7e7ea">claude-sonnet · high</text>
+  <text x="320.0" y="454" class="sans" font-size="11" text-anchor="end" fill="#8b8d94">▾</text>
+  <circle cx="356.0" cy="450" r="7" fill="none" stroke="#2a2d33" stroke-width="2.5"/>
+  <path d="M356.0 443 A7 7 0 1 1 349.0 450" fill="none" stroke="#60a5fa" stroke-width="2.5"/>
+  <text x="370.0" y="454" class="mono" font-size="11" fill="#8b8d94">24.1%</text>
+  <circle cx="808" cy="450" r="15" fill="#60a5fa"/>
+  <text x="808" y="455" class="sans" font-size="14" font-weight="600" text-anchor="middle" fill="#0b0c0d">→</text>
+  <rect x="28" y="512" width="92" height="44" rx="6" fill="#111214" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="28" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">canvas</text>
+  <text x="28" y="592" class="mono" font-size="10" fill="#8b8d94">#111214</text>
+  <rect x="129" y="512" width="92" height="44" rx="6" fill="#181a1d" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="129" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">chrome</text>
+  <text x="129" y="592" class="mono" font-size="10" fill="#8b8d94">#181a1d</text>
+  <rect x="230" y="512" width="92" height="44" rx="6" fill="#2a2d33" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="230" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">border</text>
+  <text x="230" y="592" class="mono" font-size="10" fill="#8b8d94">#2a2d33</text>
+  <rect x="331" y="512" width="92" height="44" rx="6" fill="#e7e7ea" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="331" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">text</text>
+  <text x="331" y="592" class="mono" font-size="10" fill="#8b8d94">#e7e7ea</text>
+  <rect x="432" y="512" width="92" height="44" rx="6" fill="#8b8d94" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="432" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">muted</text>
+  <text x="432" y="592" class="mono" font-size="10" fill="#8b8d94">#8b8d94</text>
+  <rect x="533" y="512" width="92" height="44" rx="6" fill="#60a5fa" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="533" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">accent</text>
+  <text x="533" y="592" class="mono" font-size="10" fill="#8b8d94">#60a5fa</text>
+  <rect x="634" y="512" width="92" height="44" rx="6" fill="#4ade80" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="634" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">ok</text>
+  <text x="634" y="592" class="mono" font-size="10" fill="#8b8d94">#4ade80</text>
+  <rect x="735" y="512" width="92" height="44" rx="6" fill="#fbbf24" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="735" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">warn</text>
+  <text x="735" y="592" class="mono" font-size="10" fill="#8b8d94">#fbbf24</text>
+  <rect x="836" y="512" width="92" height="44" rx="6" fill="#f87171" stroke="#3a3d44" stroke-width="1.0"/>
+  <text x="836" y="576" class="sans" font-size="11" font-weight="500" fill="#e7e7ea">error</text>
+  <text x="836" y="592" class="mono" font-size="10" fill="#8b8d94">#f87171</text>
+</svg>

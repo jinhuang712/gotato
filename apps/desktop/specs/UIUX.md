@@ -29,15 +29,17 @@ Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`)
 
 | ID | Screen / view | Coverage & trigger | Checkpoint | Status | Prototype |
 |---|---|---|---|---|---|
-| `S1` | **Empty session** | Zero-message view: header, starter prompt hints, floating Composer (`+`, `ModelSelector`, Send) | `CP2` | 🚧 | [01-empty-session.svg](../prototype/01-empty-session.svg) |
-| `S2` | **Conversation shell** | Centered `ui.List` stream (`F1.4`), Markdown + syntax highlight (`F1.1`), `ThinkingBlock`, selection/copy (`F1.2`), floating Composer (`F1.3`, `O1`) | `CP2` | 🚧 | [02-conversation-shell.svg](../prototype/02-conversation-shell.svg) |
-| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallCard` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP4.3` | ⬜ | [03-tool-calls-and-run-control.svg](../prototype/03-tool-calls-and-run-control.svg) |
-| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + `DaemonStatusBadge` + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP4.2`, `CP4.4` | ⬜ | [04-full-workbench-and-inspector.svg](../prototype/04-full-workbench-and-inspector.svg) |
-| `S5` | **Quick Session launcher** | `⌘K` lightweight overlay starting an isolated small-context Session (`F2.7`) with inline `ModelSelector` | `CP4.2` | ⬜ | [04-full-workbench-and-inspector.svg](../prototype/04-full-workbench-and-inspector.svg) |
-| `S6` | **Settings / Config Pages** | `⌘,` or `⚙ Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon & Storage`, `Appearance`) | `CP4.2`, `CP4` | ⬜ | [06-settings-and-config-pages.svg](../prototype/06-settings-and-config-pages.svg) |
-| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP4.4` | ⬜ | [05-context-profile.svg](../prototype/05-context-profile.svg) |
+| `S1` | **Empty session** | Zero-message view: header, starter prompt hints, floating Composer (`+`, `ModelSelector`, Send) | `CP2` | 🚧 | [s1-empty-session.svg](../prototype/screens/s1-empty-session.svg) |
+| `S2` | **Conversation shell** | Centered `ui.List` stream (`F1.4`), Markdown + syntax highlight (`F1.1`), `ThinkingBlock`, selection/copy (`F1.2`), floating Composer (`F1.3`, `O1`) | `CP2` | 🚧 | [s2-conversation.svg](../prototype/screens/s2-conversation.svg) |
+| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallCard` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP4.3` | ⬜ | [s3-active-run.svg](../prototype/screens/s3-active-run.svg) |
+| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + `DaemonStatusBadge` + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP4.2`, `CP4.4` | ⬜ | [s4-workbench.svg](../prototype/screens/s4-workbench.svg) |
+| `S5` | **Quick Session launcher** | `⌘K` lightweight overlay starting an isolated small-context Session (`F2.7`) with inline `ModelSelector` | `CP4.2` | ⬜ | [s5-quick-session.svg](../prototype/screens/s5-quick-session.svg) |
+| `S6` | **Settings / Config Pages** | `⌘,` or `⚙ Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon & Storage`, `Appearance`) | `CP4.2`, `CP4` | ⬜ | [models](../prototype/screens/s6-settings-models.svg) · [rules](../prototype/screens/s6-settings-rules.svg) · [skills](../prototype/screens/s6-settings-skills.svg) · [mcp](../prototype/screens/s6-settings-mcp.svg) · [daemon](../prototype/screens/s6-settings-daemon.svg) · [appearance](../prototype/screens/s6-settings-appearance.svg) |
+| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP4.4` | ⬜ | [s7-context-profile.svg](../prototype/screens/s7-context-profile.svg) |
 
 ## Component inventory
+
+The table lists every component. Their wireframes, in every state, are the files of [prototype/parts/](../prototype/README.md#parts).
 
 | Component | Area | Role, data source & interactive states | Checkpoint | Status |
 |---|---|---|---|---|

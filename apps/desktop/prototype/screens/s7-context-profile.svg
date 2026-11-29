@@ -6,14 +6,15 @@
     </style>
   </defs>
   <rect x="0" y="0" width="1360" height="840" fill="#fafafa"/>
-  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">05 · Context Profile — S7 (CP4.4) · direction, not locked</text>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">S7 · Context Profile — CP4.4</text>
   <text x="28" y="50" class="sans" font-size="12" fill="#71717a">Occupancy and threshold · prefix hash and cache key · 5 parts with 3 cache breakpoints · usage and cost by Turn and Sub-agent · Compactions · wire stack preview</text>
-  <rect x="24" y="64" width="1312" height="752" rx="12" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
-  <line x1="24" y1="104" x2="1336" y2="104" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="1332" y="32" class="mono" font-size="10" text-anchor="end" fill="#a16207">direction · locks nothing</text>
+  <rect x="24" y="64" width="1312" height="752" rx="12" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
+  <line x1="24" y1="104" x2="1336" y2="104" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="44" y="88" class="sans" font-size="12" font-weight="500" fill="#18181b">Context Profile · Refactor monorepo docs   ⇧⌘I</text>
-  <rect x="1090" y="70" width="84" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <rect x="1090" y="70" width="84" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1.0"/>
   <text x="1132.0" y="87.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Copy JSON</text>
-  <rect x="1182" y="70" width="104" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <rect x="1182" y="70" width="104" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1.0"/>
   <text x="1234.0" y="87.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#a1a1aa">Compact Now</text>
   <text x="1316" y="89" class="sans" font-size="14" text-anchor="end" fill="#71717a">×</text>
   <text x="48" y="134" class="mono" font-size="22" font-weight="600" fill="#18181b">71,480 / 112,000</text>
@@ -29,52 +30,52 @@
   <text x="1002.0" y="178" class="mono" font-size="10" fill="#a16207">75% threshold</text>
   <text x="48" y="200" class="sans" font-size="12" fill="#71717a">Prefix hash</text>
   <text x="120" y="200" class="mono" font-size="12" fill="#18181b">0x91c4e2a0</text>
-  <rect x="208" y="185" width="150" height="22" rx="11.0" fill="#ffffff" stroke="#e4e4e7" stroke-width="1"/>
-  <text x="283.0" y="199.6" class="mono" font-size="10" text-anchor="middle" fill="#16a34a">✓ Cache hit vs Turn 11</text>
+  <rect x="208" y="185" width="150" height="22.0" rx="11.0" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.0"/>
+  <text x="283.0" y="199.6" class="mono" font-size="10.0" text-anchor="middle" fill="#16a34a">✓ Cache hit vs Turn 11</text>
   <text x="378" y="200" class="sans" font-size="12" fill="#71717a">Cache key</text>
   <text x="442" y="200" class="mono" font-size="12" fill="#18181b">gotato-8f2a…</text>
-  <rect x="842" y="184" width="470" height="24" rx="6" fill="#fefce8" stroke="#fde68a" stroke-width="1"/>
+  <rect x="842" y="184" width="470" height="24" rx="6" fill="#fefce8" stroke="#fde68a" stroke-width="1.0"/>
   <text x="854" y="200" class="sans" font-size="11" fill="#a16207">A Run is in flight — this is the last context_built; live inspect returns when idle</text>
-  <rect x="48" y="226" width="620" height="292" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1"/>
+  <rect x="48" y="226" width="620" height="292" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.0"/>
   <text x="64" y="250" class="sans" font-size="12" font-weight="600" fill="#18181b">What the next request holds</text>
   <text x="652" y="250" class="mono" font-size="10" text-anchor="end" fill="#a1a1aa">5 parts · 3 cache breakpoints</text>
-  <line x1="64" y1="266" x2="652" y2="266" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="266" x2="652" y2="266" stroke="#f4f4f5" stroke-width="1.0"/>
   <rect x="64" y="280" width="10" height="22" rx="2" fill="#3f3f46"/>
   <text x="86" y="288" class="sans" font-size="12" font-weight="500" fill="#18181b">1. System and rules</text>
   <text x="86" y="305" class="sans" font-size="11" fill="#71717a">Global rules + Workspace AGENTS.md</text>
   <text x="518" y="288" class="mono" font-size="12" text-anchor="end" fill="#18181b">5,700 tok</text>
   <text x="578" y="288" class="mono" font-size="11" text-anchor="end" fill="#71717a">8.0%</text>
-  <rect x="596" y="274" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="622.0" y="287.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 1</text>
-  <line x1="64" y1="315" x2="652" y2="315" stroke="#f4f4f5" stroke-width="1"/>
+  <rect x="596" y="274" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="622.0" y="287.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 1</text>
+  <line x1="64" y1="315" x2="652" y2="315" stroke="#f4f4f5" stroke-width="1.0"/>
   <rect x="64" y="329" width="10" height="22" rx="2" fill="#2563eb"/>
   <text x="86" y="337" class="sans" font-size="12" font-weight="500" fill="#18181b">2. Tool definitions</text>
   <text x="86" y="354" class="sans" font-size="11" fill="#71717a">4 environment · 5 protocol · 12 MCP (3 not loaded)</text>
   <text x="518" y="337" class="mono" font-size="12" text-anchor="end" fill="#18181b">17,200 tok</text>
   <text x="578" y="337" class="mono" font-size="11" text-anchor="end" fill="#71717a">24.1%</text>
-  <rect x="596" y="323" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="622.0" y="336.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 2</text>
-  <line x1="64" y1="364" x2="652" y2="364" stroke="#f4f4f5" stroke-width="1"/>
+  <rect x="596" y="323" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="622.0" y="336.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 2</text>
+  <line x1="64" y1="364" x2="652" y2="364" stroke="#f4f4f5" stroke-width="1.0"/>
   <rect x="64" y="378" width="10" height="22" rx="2" fill="#7c3aed"/>
   <text x="86" y="386" class="sans" font-size="12" font-weight="500" fill="#18181b">3. Segments and recaps</text>
   <text x="86" y="403" class="sans" font-size="11" fill="#71717a">1 closed Segment</text>
   <text x="518" y="386" class="mono" font-size="12" text-anchor="end" fill="#18181b">4,100 tok</text>
   <text x="578" y="386" class="mono" font-size="11" text-anchor="end" fill="#71717a">5.7%</text>
-  <line x1="64" y1="413" x2="652" y2="413" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="413" x2="652" y2="413" stroke="#f4f4f5" stroke-width="1.0"/>
   <rect x="64" y="427" width="10" height="22" rx="2" fill="#16a34a"/>
   <text x="86" y="435" class="sans" font-size="12" font-weight="500" fill="#18181b">4. History</text>
   <text x="86" y="452" class="sans" font-size="11" fill="#71717a">38 messages since the last compaction</text>
   <text x="518" y="435" class="mono" font-size="12" text-anchor="end" fill="#18181b">32,300 tok</text>
   <text x="578" y="435" class="mono" font-size="11" text-anchor="end" fill="#71717a">45.2%</text>
-  <rect x="596" y="421" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="622.0" y="434.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 3</text>
-  <line x1="64" y1="462" x2="652" y2="462" stroke="#f4f4f5" stroke-width="1"/>
+  <rect x="596" y="421" width="52" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="622.0" y="434.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 3</text>
+  <line x1="64" y1="462" x2="652" y2="462" stroke="#f4f4f5" stroke-width="1.0"/>
   <rect x="64" y="476" width="10" height="22" rx="2" fill="#ea580c"/>
   <text x="86" y="484" class="sans" font-size="12" font-weight="500" fill="#18181b">5. Tool results</text>
   <text x="86" y="501" class="sans" font-size="11" fill="#71717a">2 spilled: result:call_4 · result:call_9</text>
   <text x="518" y="484" class="mono" font-size="12" text-anchor="end" fill="#18181b">12,180 tok</text>
   <text x="578" y="484" class="mono" font-size="11" text-anchor="end" fill="#71717a">17.0%</text>
-  <rect x="692" y="226" width="620" height="292" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1"/>
+  <rect x="692" y="226" width="620" height="292" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.0"/>
   <text x="708" y="250" class="sans" font-size="12" font-weight="600" fill="#18181b">Usage and cost by Turn and Sub-agent</text>
   <text x="1296" y="250" class="mono" font-size="10" text-anchor="end" fill="#a1a1aa">money shows once a price is set (F5.3)</text>
   <text x="708" y="274" class="mono" font-size="10" fill="#71717a">#</text>
@@ -84,7 +85,7 @@
   <text x="1148" y="274" class="mono" font-size="10" text-anchor="end" fill="#71717a">Out</text>
   <text x="1218" y="274" class="mono" font-size="10" text-anchor="end" fill="#71717a">TTFT</text>
   <text x="1296" y="274" class="mono" font-size="10" text-anchor="end" fill="#71717a">Cost</text>
-  <line x1="708" y1="282" x2="1296" y2="282" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="708" y1="282" x2="1296" y2="282" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="708" y="298" class="mono" font-size="11" fill="#3f3f46">Turn 10</text>
   <text x="908" y="298" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">4.2k</text>
   <text x="998" y="298" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">0</text>
@@ -92,7 +93,7 @@
   <text x="1148" y="298" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">380</text>
   <text x="1218" y="298" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">0.6s</text>
   <text x="1296" y="298" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">$0.008</text>
-  <line x1="708" y1="306" x2="1296" y2="306" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="708" y1="306" x2="1296" y2="306" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="708" y="322" class="mono" font-size="11" fill="#3f3f46">Turn 11</text>
   <text x="908" y="322" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">4.9k</text>
   <text x="998" y="322" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">4.2k</text>
@@ -100,7 +101,7 @@
   <text x="1148" y="322" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">620</text>
   <text x="1218" y="322" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">0.3s</text>
   <text x="1296" y="322" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">$0.006</text>
-  <line x1="708" y1="330" x2="1296" y2="330" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="708" y1="330" x2="1296" y2="330" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="708" y="346" class="mono" font-size="11" fill="#3f3f46">Turn 12</text>
   <text x="908" y="346" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">5.6k</text>
   <text x="998" y="346" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">4.9k</text>
@@ -108,7 +109,7 @@
   <text x="1148" y="346" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">410</text>
   <text x="1218" y="346" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">0.3s</text>
   <text x="1296" y="346" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">$0.005</text>
-  <line x1="708" y1="354" x2="1296" y2="354" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="708" y1="354" x2="1296" y2="354" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="708" y="370" class="mono" font-size="11" fill="#3f3f46">Sub-agent link-checker</text>
   <text x="908" y="370" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">8.1k</text>
   <text x="998" y="370" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">6.0k</text>
@@ -116,7 +117,7 @@
   <text x="1148" y="370" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">1.2k</text>
   <text x="1218" y="370" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">0.4s</text>
   <text x="1296" y="370" class="mono" font-size="11" text-anchor="end" fill="#3f3f46">$0.011</text>
-  <line x1="708" y1="378" x2="1296" y2="378" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="708" y1="378" x2="1296" y2="378" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="708" y="394" class="mono" font-size="11" font-weight="600" fill="#18181b">Session total</text>
   <text x="908" y="394" class="mono" font-size="11" font-weight="600" text-anchor="end" fill="#18181b">51.3k</text>
   <text x="998" y="394" class="mono" font-size="11" font-weight="600" text-anchor="end" fill="#18181b">38.9k</text>
@@ -124,42 +125,42 @@
   <text x="1148" y="394" class="mono" font-size="11" font-weight="600" text-anchor="end" fill="#18181b">6.4k</text>
   <text x="1218" y="394" class="mono" font-size="11" font-weight="600" text-anchor="end" fill="#18181b"></text>
   <text x="1296" y="394" class="mono" font-size="11" font-weight="600" text-anchor="end" fill="#18181b">$0.041</text>
-  <line x1="708" y1="414" x2="1296" y2="414" stroke="#e4e4e7" stroke-width="1"/>
+  <line x1="708" y1="414" x2="1296" y2="414" stroke="#e4e4e7" stroke-width="1.0"/>
   <text x="708" y="438" class="sans" font-size="12" font-weight="600" fill="#18181b">Compactions (1)</text>
   <text x="708" y="462" class="mono" font-size="11" fill="#3f3f46">Segment #1 · 38.2k → 4.1k (−89%) · messages 1–14</text>
-  <rect x="1196" y="446" width="100" height="24" rx="12.0" fill="#ffffff" stroke="#bfdbfe" stroke-width="1"/>
+  <rect x="1196" y="446" width="100" height="24" rx="12.0" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.0"/>
   <text x="1246.0" y="462.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#2563eb">Read recap ▸</text>
   <text x="708" y="488" class="sans" font-size="11" fill="#71717a">The recap text and the range it covers open in place; nothing is hidden from the person.</text>
-  <rect x="48" y="534" width="1264" height="240" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1"/>
+  <rect x="48" y="534" width="1264" height="240" rx="8" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.0"/>
   <text x="64" y="558" class="sans" font-size="12" font-weight="600" fill="#18181b">Wire stack preview — what the model sees</text>
-  <rect x="1076" y="542" width="220" height="24" rx="12" fill="#f4f4f5" stroke="#e4e4e7" stroke-width="1"/>
-  <rect x="1078" y="544" width="106" height="20" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <rect x="1076" y="542" width="220" height="24" rx="12" fill="#f4f4f5" stroke="#e4e4e7" stroke-width="1.0"/>
+  <rect x="1078" y="544" width="106" height="20" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1.0"/>
   <text x="1131" y="558" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Structured</text>
   <text x="1240" y="558" class="sans" font-size="11" text-anchor="middle" fill="#71717a">Raw wire JSON</text>
-  <line x1="64" y1="570" x2="1296" y2="570" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="570" x2="1296" y2="570" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="64" y="590" class="sans" font-size="11" fill="#71717a">▾</text>
-  <rect x="84" y="576" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="107.0" y="589.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 1</text>
+  <rect x="84" y="576" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="107.0" y="589.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 1</text>
   <text x="144" y="590" class="mono" font-size="12" font-weight="500" fill="#18181b">system</text>
   <text x="328" y="590" class="sans" font-size="11" fill="#71717a">2 blocks · 5,700 tok</text>
-  <line x1="64" y1="606" x2="1296" y2="606" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="606" x2="1296" y2="606" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="64" y="626" class="sans" font-size="11" fill="#71717a">▾</text>
-  <rect x="84" y="612" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="107.0" y="625.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 2</text>
+  <rect x="84" y="612" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="107.0" y="625.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 2</text>
   <text x="144" y="626" class="mono" font-size="12" font-weight="500" fill="#18181b">tools</text>
   <text x="328" y="626" class="sans" font-size="11" fill="#71717a">21 definitions, sorted by ID · 17,200 tok</text>
-  <line x1="64" y1="642" x2="1296" y2="642" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="642" x2="1296" y2="642" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="64" y="662" class="sans" font-size="11" fill="#71717a">▸</text>
   <text x="144" y="662" class="mono" font-size="12" font-weight="500" fill="#18181b">segment recap</text>
   <text x="328" y="662" class="sans" font-size="11" fill="#71717a">Segment #1 · 4,100 tok</text>
-  <line x1="64" y1="678" x2="1296" y2="678" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="678" x2="1296" y2="678" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="64" y="698" class="sans" font-size="11" fill="#71717a">▸</text>
   <text x="144" y="698" class="mono" font-size="12" font-weight="500" fill="#18181b">messages 15–51</text>
   <text x="328" y="698" class="sans" font-size="11" fill="#71717a">37 messages · tool results inline or as result:&lt;call_id&gt;</text>
-  <line x1="64" y1="714" x2="1296" y2="714" stroke="#f4f4f5" stroke-width="1"/>
+  <line x1="64" y1="714" x2="1296" y2="714" stroke="#f4f4f5" stroke-width="1.0"/>
   <text x="64" y="734" class="sans" font-size="11" fill="#71717a">▾</text>
-  <rect x="84" y="720" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-  <text x="107.0" y="733.6" class="mono" font-size="10" text-anchor="middle" fill="#2563eb">BP 3</text>
+  <rect x="84" y="720" width="46" height="20" rx="10.0" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.0"/>
+  <text x="107.0" y="733.6" class="mono" font-size="10.0" text-anchor="middle" fill="#2563eb">BP 3</text>
   <text x="144" y="734" class="mono" font-size="12" font-weight="500" fill="#18181b">latest message</text>
   <text x="328" y="734" class="sans" font-size="11" fill="#71717a">user · "redraw the UI wireframes" · Gotato's own tags shown escaped</text>
   <text x="48" y="800" class="sans" font-size="11" fill="#a1a1aa">Reads Gotato's context_built Event, the live inspect when idle, and the Record's Segments. It computes no estimate of its own.</text>
