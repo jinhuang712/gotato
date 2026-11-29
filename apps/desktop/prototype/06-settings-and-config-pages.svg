@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 932" width="1360" height="932">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1360" height="932" fill="#fafafa"/>
+  <text x="28" y="32" class="sans" font-size="16" font-weight="600" fill="#18181b">06 · Settings and Config Pages — S6 (CP4.2) · direction, not locked</text>
+  <text x="28" y="50" class="sans" font-size="12" fill="#71717a">Two columns: 6 pages on the left, one page in detail · Daemon &amp; Storage shown in full, the other 5 as summary cards</text>
+  <rect x="24" y="64" width="1312" height="500" rx="12" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <line x1="24" y1="104" x2="1336" y2="104" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="44" y="88" class="sans" font-size="12" font-weight="500" fill="#18181b">Settings   ⌘,</text>
+  <text x="1316" y="89" class="sans" font-size="14" text-anchor="end" fill="#71717a">×</text>
+  <rect x="25" y="104" width="236" height="459" fill="#f7f7f8"/>
+  <line x1="261" y1="104" x2="261" y2="564" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="48" y="140" class="sans" font-size="12" fill="#3f3f46">Models &amp; Providers</text>
+  <text x="48" y="174" class="sans" font-size="12" fill="#3f3f46">Rules &amp; Instructions</text>
+  <text x="48" y="208" class="sans" font-size="12" fill="#3f3f46">Skills (SKILL.md)</text>
+  <text x="48" y="242" class="sans" font-size="12" fill="#3f3f46">MCP Servers &amp; Resources</text>
+  <rect x="34" y="256" width="216" height="30" rx="7" fill="#ececee"/>
+  <text x="48" y="276" class="sans" font-size="12" font-weight="500" fill="#18181b">Daemon &amp; Storage</text>
+  <text x="48" y="310" class="sans" font-size="12" fill="#3f3f46">Appearance &amp; Shortcuts</text>
+  <rect x="286" y="118" width="1026" height="28" rx="6" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="300" y="136" class="sans" font-size="11" fill="#2563eb">Configuration lives on disk. An edit applies to the next Run and never changes a Run in flight.</text>
+  <text x="286" y="176" class="sans" font-size="16" font-weight="600" fill="#18181b">Daemon &amp; Storage</text>
+  <line x1="286" y1="188" x2="1312" y2="188" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="286" y="208" class="sans" font-size="12" fill="#71717a">Daemon</text>
+  <text x="406" y="208" class="mono" font-size="12" fill="#18181b">PID 4127 · version 0.1.0 · up 3h 12m</text>
+  <line x1="286" y1="218" x2="1312" y2="218" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="286" y="238" class="sans" font-size="12" fill="#71717a">Socket</text>
+  <text x="406" y="238" class="mono" font-size="12" fill="#18181b">~/.gotato/run/daemon-4127.sock · mode 0600</text>
+  <line x1="286" y1="248" x2="1312" y2="248" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="286" y="268" class="sans" font-size="12" fill="#71717a">Store</text>
+  <text x="406" y="268" class="mono" font-size="12" fill="#18181b">file store · 212 Sessions · 48 MB</text>
+  <line x1="286" y1="278" x2="1312" y2="278" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="286" y="298" class="sans" font-size="12" fill="#71717a">Set Aside</text>
+  <text x="406" y="298" class="mono" font-size="12" fill="#18181b">an idle Session leaves memory after 30m, once its prompt cache is cold</text>
+  <line x1="286" y1="308" x2="1312" y2="308" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="286" y="328" class="sans" font-size="12" fill="#71717a">Remote</text>
+  <text x="406" y="328" class="mono" font-size="12" fill="#18181b">no endpoint yet (CP5)</text>
+  <text x="286" y="372" class="sans" font-size="12" font-weight="600" fill="#18181b">Leases — the Daemon exits when all are gone</text>
+  <rect x="286" y="386" width="186" height="56" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="300" y="408" class="sans" font-size="11" fill="#71717a">Clients</text>
+  <text x="300" y="430" class="mono" font-size="16" font-weight="600" fill="#18181b">1</text>
+  <rect x="484" y="386" width="186" height="56" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="498" y="408" class="sans" font-size="11" fill="#71717a">Runs</text>
+  <text x="498" y="430" class="mono" font-size="16" font-weight="600" fill="#18181b">1</text>
+  <rect x="682" y="386" width="186" height="56" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="696" y="408" class="sans" font-size="11" fill="#71717a">Sub-agents</text>
+  <text x="696" y="430" class="mono" font-size="16" font-weight="600" fill="#18181b">2</text>
+  <rect x="880" y="386" width="186" height="56" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="894" y="408" class="sans" font-size="11" fill="#71717a">Background tasks</text>
+  <text x="894" y="430" class="mono" font-size="16" font-weight="600" fill="#18181b">1</text>
+  <rect x="1078" y="386" width="186" height="56" rx="8" fill="#f7f7f8" stroke="#e4e4e7" stroke-width="1"/>
+  <text x="1092" y="408" class="sans" font-size="11" fill="#71717a">Warm Sessions</text>
+  <text x="1092" y="430" class="mono" font-size="16" font-weight="600" fill="#18181b">3</text>
+  <rect x="286" y="468" width="250" height="28" rx="14.0" fill="#fefce8" stroke="#fde68a" stroke-width="1"/>
+  <text x="411.0" y="486.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#a16207">Graceful Restart (drain to Safe Point)</text>
+  <rect x="548" y="468" width="128" height="28" rx="14.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="612.0" y="486.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Open store folder</text>
+  <rect x="688" y="468" width="100" height="28" rx="14.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="738.0" y="486.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Open logs</text>
+  <text x="286" y="524" class="sans" font-size="11" fill="#a1a1aa">Every value is read from the Daemon; nothing here is a preference saved in a database.</text>
+  <rect x="24.0" y="592" width="250" height="312" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="40.0" y="618" class="sans" font-size="12" font-weight="600" fill="#18181b">Models &amp; Providers</text>
+  <line x1="24.0" y1="630" x2="274.0" y2="630" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="40.0" y="656" class="mono" font-size="11" fill="#3f3f46">Default  claude-sonnet · high</text>
+  <text x="40.0" y="682" class="mono" font-size="11" fill="#3f3f46">Endpoint  api.anthropic.com</text>
+  <text x="40.0" y="708" class="mono" font-size="11" fill="#3f3f46">Key  env ANTHROPIC_API_KEY ••••</text>
+  <text x="40.0" y="734" class="mono" font-size="11" fill="#3f3f46">Quick list  3 models pinned</text>
+  <text x="40.0" y="760" class="mono" font-size="11" fill="#3f3f46">Price  set · $3 / $15 per Mtok</text>
+  <rect x="40.0" y="800" width="218" height="26" rx="13.0" fill="#fefce8" stroke="#fde68a" stroke-width="1"/>
+  <text x="149.0" y="817.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#a16207">◇ Test connection</text>
+  <rect x="40.0" y="834" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="149.0" y="851.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Edit env / pricing</text>
+  <rect x="289.5" y="592" width="250" height="312" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="305.5" y="618" class="sans" font-size="12" font-weight="600" fill="#18181b">Rules &amp; Instructions</text>
+  <line x1="289.5" y1="630" x2="539.5" y2="630" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="305.5" y="656" class="mono" font-size="11" fill="#3f3f46">Global  1 rule · 310 tok</text>
+  <text x="305.5" y="682" class="mono" font-size="11" fill="#3f3f46">Workspace  AGENTS.md · 2,140 tok</text>
+  <text x="305.5" y="708" class="mono" font-size="11" fill="#3f3f46">Folder  apps/desktop · 420 tok</text>
+  <text x="305.5" y="734" class="mono" font-size="11" fill="#3f3f46">Override  Folder wins (open)</text>
+  <text x="305.5" y="760" class="mono" font-size="11" fill="#3f3f46">Effective  2,870 tok</text>
+  <rect x="305.5" y="800" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="414.5" y="817.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Preview effective rules</text>
+  <rect x="305.5" y="834" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="414.5" y="851.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Open file</text>
+  <rect x="555.0" y="592" width="250" height="312" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="571.0" y="618" class="sans" font-size="12" font-weight="600" fill="#18181b">Skills (SKILL.md)</text>
+  <line x1="555.0" y1="630" x2="805.0" y2="630" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="571.0" y="656" class="mono" font-size="11" fill="#3f3f46">Global  2 skills</text>
+  <text x="571.0" y="682" class="mono" font-size="11" fill="#3f3f46">Workspace  3 skills</text>
+  <text x="571.0" y="708" class="mono" font-size="11" fill="#3f3f46">Folder  0 skills</text>
+  <text x="571.0" y="734" class="mono" font-size="11" fill="#3f3f46">Summary 64 tok · body 1,900 tok</text>
+  <text x="571.0" y="760" class="mono" font-size="11" fill="#3f3f46">● docs-cleanup  loaded here</text>
+  <rect x="571.0" y="800" width="218" height="26" rx="13.0" fill="#fefce8" stroke="#fde68a" stroke-width="1"/>
+  <text x="680.0" y="817.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#a16207">◇ Enable / disable for next Run</text>
+  <rect x="571.0" y="834" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="680.0" y="851.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Open skills folder</text>
+  <rect x="820.5" y="592" width="250" height="312" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="836.5" y="618" class="sans" font-size="12" font-weight="600" fill="#18181b">MCP Servers &amp; Resources</text>
+  <line x1="820.5" y1="630" x2="1070.5" y2="630" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="836.5" y="656" class="mono" font-size="11" fill="#3f3f46">● github-mcp  6 tools · refs 2</text>
+  <text x="836.5" y="682" class="mono" font-size="11" fill="#3f3f46">● postgres-ro  2 tools · refs 1</text>
+  <text x="836.5" y="708" class="mono" font-size="11" fill="#a16207">◐ linear-mcp  draining · refs 1</text>
+  <text x="836.5" y="734" class="mono" font-size="11" fill="#3f3f46">● files  3 resources</text>
+  <text x="836.5" y="760" class="mono" font-size="11" fill="#3f3f46">Snapshot  #14 · 1 retiring</text>
+  <rect x="836.5" y="800" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="945.5" y="817.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Reconnect server</text>
+  <rect x="836.5" y="834" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="945.5" y="851.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Open MCP config</text>
+  <rect x="1086.0" y="592" width="250" height="312" rx="10" fill="#ffffff" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="1102.0" y="618" class="sans" font-size="12" font-weight="600" fill="#18181b">Appearance &amp; Shortcuts</text>
+  <line x1="1086.0" y1="630" x2="1336.0" y2="630" stroke="#f4f4f5" stroke-width="1"/>
+  <text x="1102.0" y="656" class="mono" font-size="11" fill="#3f3f46">Theme  System · Light · Dark</text>
+  <text x="1102.0" y="682" class="mono" font-size="11" fill="#3f3f46">Prose  14pt</text>
+  <text x="1102.0" y="708" class="mono" font-size="11" fill="#3f3f46">Code  12.5pt</text>
+  <text x="1102.0" y="734" class="mono" font-size="11" fill="#3f3f46">Wrap code lines  on</text>
+  <text x="1102.0" y="760" class="mono" font-size="11" fill="#3f3f46">Shortcuts  17 listed</text>
+  <rect x="1102.0" y="800" width="218" height="26" rx="13.0" fill="#f4f4f5" stroke="#d4d4d8" stroke-width="1"/>
+  <text x="1211.0" y="817.0" class="sans" font-size="11" font-weight="500" text-anchor="middle" fill="#18181b">Reset defaults</text>
+  <text x="24" y="922" class="mono" font-size="10" fill="#a16207">◇  named here, with no row in FEATURES.md yet</text>
+</svg>

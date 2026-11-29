@@ -5,49 +5,71 @@ This directory holds static visual and layout mockups (SVG wireframes, HTML/CSS 
 > [!IMPORTANT]
 > Nothing in `prototype/` is ever imported, bundled, or loaded in a webview by `cmd/gotato-desktop` ([002: Native UI with no webview](../plan/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md)). Prototypes are strictly design references.
 
-## Prototype pages (`01`–`08` handoff map)
+## Prototype pages
 
-Every screen (`S1`–`S7`), queue, config page, menu surface, and state transition in [specs/UIUX.md](../specs/UIUX.md) maps to one prototype page below (`01`–`04` have drafted v1 SVGs; `05`–`08` are queued for the design handoff).
+The 8 pages cover every screen (`S1`–`S7`), queue, config page, menu surface and state machine of [specs/UIUX.md](../specs/UIUX.md). They come in two kinds, shown in the table: pages `01`–`04` are wireframes of screens to build, and pages `05`–`08` show a direction and lock nothing, until [Which screens the UI spec locks for the first release](../plan/TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release) is settled.
 
-### Drafted wireframes (`v1`)
+| Page | Shows | Checkpoint | Kind |
+|---|---|---|---|
+| [01-empty-session.svg](01-empty-session.svg) | `S1` Empty session | [CP2](../plan/ROADMAP.md#cp2-the-native-window-holds-a-conversation) | wireframe |
+| [02-conversation-shell.svg](02-conversation-shell.svg) | `S2` Conversation shell | [CP2](../plan/ROADMAP.md#cp2-the-native-window-holds-a-conversation) | wireframe |
+| [03-tool-calls-and-run-control.svg](03-tool-calls-and-run-control.svg) | `S3` Active Run and queues | [CP4.3](../plan/ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run) | wireframe |
+| [04-full-workbench-and-inspector.svg](04-full-workbench-and-inspector.svg) | `S4` Workbench and `S5` Quick Session | [CP4.2](../plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [CP4.4](../plan/ROADMAP.md#cp44-inspection) | wireframe |
+| [05-context-profile.svg](05-context-profile.svg) | `S7` Context Profile | [CP4.4](../plan/ROADMAP.md#cp44-inspection) | direction |
+| [06-settings-and-config-pages.svg](06-settings-and-config-pages.svg) | `S6` Settings, 6 pages | [CP4.2](../plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent) | direction |
+| [07-menus-and-context-menus.svg](07-menus-and-context-menus.svg) | 22 menu surfaces | [CP4](../plan/ROADMAP.md#cp4-the-daily-tool-01) | direction |
+| [08-states-and-responsive.svg](08-states-and-responsive.svg) | 7 state machines, 2 themes, 3 widths | [CP2](../plan/ROADMAP.md#cp2-the-native-window-holds-a-conversation)–[CP4](../plan/ROADMAP.md#cp4-the-daily-tool-01) | direction |
 
-1. **[01-empty-session.svg](01-empty-session.svg)** (`S1` — [CP2](../plan/ROADMAP.md#cp2-the-native-window-holds-a-conversation))
-   - **Covers:** `S1` Empty session, `SessionHeader`, floating `ComposerInput`, `+` trigger, inline `ModelSelector`, circular Send (`→`).
-   - **Refine next:** Align bottom footer height and preview compact viewport (`900×720`).
+### 01 · Empty session
 
-   ![Empty session wireframe](01-empty-session.svg)
+![Empty session wireframe](01-empty-session.svg)
 
-2. **[02-conversation-shell.svg](02-conversation-shell.svg)** (`S2` — [CP2](../plan/ROADMAP.md#cp2-the-native-window-holds-a-conversation))
-   - **Covers:** Single-pane `AppShell`, centered reading column (`~760pt`), `MessageList` (`ui.List` + `FollowEnd`), `UserBubble`, `AssistantMarkdown` (`Stream` vs settled `View`, syntax code blocks + `Copy`), `ComposerInput` (`1–8` lines + IME composing state), `AttachmentStrip`, `ModelSelector`, `ContextRing`.
-   - **Refine next:** Add collapsible `ThinkingBlock` above assistant prose and `↓ Jump to latest` scroll-pause pill.
+- **Covers:** `S1` Empty session, `SessionHeader`, floating `ComposerInput`, `+` trigger, inline `ModelSelector`, circular Send (`→`).
 
-   ![Conversation shell wireframe](02-conversation-shell.svg)
+### 02 · Conversation shell
 
-3. **[03-tool-calls-and-run-control.svg](03-tool-calls-and-run-control.svg)** (`S3` — [CP4.3](../plan/ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run))
-   - **Covers:** Active Run view with `InlineBanner`, `ProgressView` inside the main conversation window, `CompactionDivider`, `ToolCallCard` (running/completed/failed, 0 approval buttons), `ComposerInput`, `ModelSelector`, `ContextRing`, `RunControls`.
-   - **Refine next:** Upgrade `SteerQueueBar` to unified `QueueBar` (`Steer 0–8` + `FollowUp 0–4` chips with edit/promote/remove), add `SendModeMenu` split dropdown (`Queue Steer ▾`), `ThinkingBlock`, `NoticeCard`, `CutOffReplyNotice`, spilled `result:<call_id>` card state, and `RunStatusNotice` (`interrupted_crash`).
+![Conversation shell wireframe](02-conversation-shell.svg)
 
-   ![Active Run, progress, and tool calls wireframe](03-tool-calls-and-run-control.svg)
+- **Covers:** single-pane `AppShell`, centered reading column, `MessageList` with the `↓ Jump to latest` pill, right-aligned `UserBubble`, collapsed `ThinkingBlock`, `AssistantMarkdown` (streaming and settled, code block with `Copy`, a selection across lines), `ComposerInput` (several lines, composed input), `AttachmentStrip`, `ModelSelector`, `ContextRing`.
 
-4. **[04-full-workbench-and-inspector.svg](04-full-workbench-and-inspector.svg)** (`S4` & `S5` — [CP4.2](../plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent) & [CP4.4](../plan/ROADMAP.md#cp44-inspection))
-   - **Covers:** 3-pane `AppShell`, conversation-only left sidebar (`+ New conversation`, flat list, `SessionRow` running dots, bottom-left `⚙ Settings`), `SessionHeader` (`Overview ⌘I`), `ProgressView`, `QuickSessionLauncher` (`S5`), `OverviewSidebar` (`Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks`).
-   - **Refine next:** Add `DaemonStatusBadge` beside `⚙ Settings`, `SubAgentBreadcrumb` (`← Parent / Sub-agent`), `⋯` overflow menu in `SessionHeader`, and `Open Context Profile ↗` link inside `Overview → Context`.
+### 03 · Active Run and queues
 
-   ![Full workbench, quick session, and Settings wireframe](04-full-workbench-and-inspector.svg)
+![Active Run, queues, and tool calls wireframe](03-tool-calls-and-run-control.svg)
 
-### Planned prototype pages (`05`–`08`)
+- **Covers:** `InlineBanner`, `ThinkingBlock`, `ToolCallCard` in 4 states (ok, failed, spilled with `Read next page`, running), `CutOffReplyNotice`, `NoticeCard`, `CompactionDivider`, `ProgressView` anchored above the composer, `QueueBar` with one `Steer` chip and one `FollowUp` chip, the open `SendModeMenu`, and `RunControls`.
+- **Elsewhere:** `RunStatusNotice` for `interrupted_crash` is on page 08, since a crashed Run and an active Run never show together.
 
-5. **`05-context-profile.svg`** *(planned · `S7` — [CP4.4](../plan/ROADMAP.md#cp44-inspection))*
-   - **Must cover ([Context Profile spec](../specs/UIUX.md#context-profile-s7)):** Occupancy bar + compaction threshold + `Cache Key` + `Prefix Hash` (`Cache Hit` / `Prefix Changed`) + mid-Run `busy` snapshot notice; 5-part stacked composition (`System` BP1, `Tools` BP2 incl. loaded vs unloaded count, `Segments`, `History` BP3, `Tool Results` w/ spilled `result:<call_id>`); `Wire Stack Preview` (`Structured` vs `Raw Wire JSON`, escaped Gotato tags); `Compaction History` with expandable `Recap` text; per-Turn and per-Sub-agent `Usage & Cost Ledger` (`input`, `cache_read`, `cache_write`, `output`, `TTFT`, `$` cost).
+### 04 · Workbench, Overview and Quick Session
 
-6. **`06-settings-and-config-pages.svg`** *(planned · `S6` — [CP4.2](../plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent))*
-   - **Must cover ([Settings / Config Pages spec](../specs/UIUX.md#settings-and-config-pages-s6)):** 2-column view with top RCU banner (*"Disk edits apply automatically on next Run"*) across all 6 pages: `Models & Providers`, `Rules & Instructions` (`Global` → `Workspace` → `Folder`), `Skills (SKILL.md)`, `MCP Servers & Resources` (incl. `draining` / RCU refCount), `Daemon & Storage` (PID, socket, lease table, `30m` `Set Aside` threshold, Graceful Restart), `Appearance & Shortcuts`.
+![Full workbench and Quick Session wireframe](04-full-workbench-and-inspector.svg)
 
-7. **`07-menus-and-context-menus.svg`** *(planned · [Menus & Context Menus spec](../specs/UIUX.md#menus-and-context-menus))*
-   - **Must cover:** OS top menu bar (`Gotato`, `File`, `Edit`, `View`, `Session`, `Window`, `Help` incl. `⌘Q` Detach vs `⌥⌘Q` Quit & Drain), all 6 inline popovers (`ModelSelector`, `+` Attachment, `ContextRing`, `SendModeMenu`, `SessionHeader ⋯`, `DaemonStatusBadge`), and all 9 right-click `ContextMenu` overlays (`SessionRow`, `UserBubble`, `AssistantMarkdown`/code fence, `ToolCallCard`, `QueueBar`, `CompactionDivider`, `ProgressView`, `ComposerInput`, `OverviewSidebar` rows).
+- **Covers:** 3-pane `AppShell`, conversation-only left sidebar (`+ New conversation`, flat list, `DaemonStatusBadge` beside `⚙`), `SessionHeader` (`⋯`, `Overview ⌘I`), `ProgressView`, the 7 sections of `OverviewSidebar` with the `Context Profile ↗` link, and `QuickSessionLauncher` (`S5`).
+- **Elsewhere:** `SubAgentBreadcrumb` is on page 08, and the small Settings card at the bottom right is drawn in full on page 06.
 
-8. **`08-states-and-responsive.svg`** *(planned · [State Machines spec](../specs/UIUX.md#state-machines-and-transitions))*
-   - **Must cover:** All 7 state transitions (`Client–Daemon` reconnect & `NotWriter` upgrade drain banners, `set_aside` lazy-load skeleton, `interrupted_crash` honest recovery notice, `Steer`/`FollowUp` queue-full/drop notifications, stale `ProgressView` reconciliation, `ComposerInput` draft preservation offline), Light vs Dark `x.Theme()` pairs, and 3 responsive widths (`≥1280pt`, `960–1279pt`, `<960pt`).
+### 05 · Context Profile
+
+![Context Profile direction](05-context-profile.svg)
+
+- **Covers:** occupancy bar with the compaction threshold, `Prefix Hash` with its cache-hit mark, `Cache Key`, the notice shown while a Run is in flight, the 5 parts with the 3 cache breakpoints, usage and cost by Turn and Sub-agent, Compactions with the recap, and the wire stack preview (`Structured` and `Raw Wire JSON`).
+
+### 06 · Settings and config pages
+
+![Settings direction](06-settings-and-config-pages.svg)
+
+- **Covers:** the 2-column view with its banner, `Daemon & Storage` in full (PID, socket, store, `Set Aside`, the 5 kinds of lease, Graceful Restart), and the other 5 pages as summary cards.
+
+### 07 · Menus and context menus
+
+![Menus direction](07-menus-and-context-menus.svg)
+
+- **Covers:** the OS menu bar (7 menus), the 6 inline popovers and the 9 right-click menus.
+- **Marks:** `◇` is an action that [FEATURES.md](../FEATURES.md) does not list yet, and `†` is one that needs a call Gotato Runtime does not have.
+
+### 08 · States, themes and widths
+
+![States, themes, and widths direction](08-states-and-responsive.svg)
+
+- **Covers:** the conversation shell in Light and Dark, the 3 widths (Wide, Standard, Compact), and the 7 state machines as the person sees them: the reconnect and upgrade banners, the `set_aside` skeleton, the `interrupted_crash` notice, a full queue and a dropped message, a reconciled `ProgressView`, the configuration reload, and the composer offline with `SubAgentBreadcrumb`.
 
 ## Handoff checklist for generating prototypes
 
@@ -59,6 +81,6 @@ Every screen (`S1`–`S7`), queue, config page, menu surface, and state transiti
 
 ## Workflow
 
-1. Design and refine `01`–`08` side by side here to resolve [How the conversation window looks](../plan/TODO.md#p2discussion-how-the-conversation-window-looks).
+1. Compare `01`–`08` side by side here to resolve [How the conversation window looks](../plan/TODO.md#p2discussion-how-the-conversation-window-looks).
 2. Review and lock final layout proportions and details back into [specs/UIUX.md](../specs/UIUX.md).
 3. Implement natively in `window/` with MyGo and verify via offscreen tests (`ui.Tester`), state transition tests, and `MYGO_FRAME_STATS` (`M5`, `M6`).

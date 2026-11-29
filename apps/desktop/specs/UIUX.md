@@ -34,8 +34,8 @@ Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`)
 | `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallCard` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP4.3` | ⬜ | [03-tool-calls-and-run-control.svg](../prototype/03-tool-calls-and-run-control.svg) |
 | `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + `DaemonStatusBadge` + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP4.2`, `CP4.4` | ⬜ | [04-full-workbench-and-inspector.svg](../prototype/04-full-workbench-and-inspector.svg) |
 | `S5` | **Quick Session launcher** | `⌘K` lightweight overlay starting an isolated small-context Session (`F2.7`) with inline `ModelSelector` | `CP4.2` | ⬜ | [04-full-workbench-and-inspector.svg](../prototype/04-full-workbench-and-inspector.svg) |
-| `S6` | **Settings / Config Pages** | `⌘,` or `⚙ Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon & Storage`, `Appearance`) | `CP4.2`, `CP4` | ⬜ | Planned `06` |
-| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP4.4` | ⬜ | Planned `05` |
+| `S6` | **Settings / Config Pages** | `⌘,` or `⚙ Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon & Storage`, `Appearance`) | `CP4.2`, `CP4` | ⬜ | [06-settings-and-config-pages.svg](../prototype/06-settings-and-config-pages.svg) |
+| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP4.4` | ⬜ | [05-context-profile.svg](../prototype/05-context-profile.svg) |
 
 ## Component inventory
 
