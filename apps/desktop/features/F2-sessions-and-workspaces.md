@@ -1,111 +1,158 @@
 # F2: Sessions and Workspaces
 
-```
-F2: Sessions and Workspaces
-├── F2.1: Workspaces — the project directories Gotato Desktop works in
-├── F2.2: Session list — the conversations of a Workspace
-├── F2.3: Open, Done and Archived — what a conversation means to the person
-├── F2.4: Local storage — every step saved on disk
-├── F2.5: Idle Sessions leave memory — and come back when opened
-├── F2.6: Many Sessions at once — side by side in one process
-└── F2.7: A quick Session for a small job — started in one step
+```text
+F2: Sessions, Client–Daemon, and Multi-Agent
+├── F2.1: Workspaces — project scope for configuration; multi-Workspace sidebar trees deferred past v0.1
+├── F2.2: Session list — conversation-only sidebar list with live lifecycle & activity indicators
+├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & Safe-Point Daemon draining
+├── F2.4: Local storage and crash recording — durable Record with honest SIGKILL interruption capture
+├── F2.5: Automatic Set Aside — 30 min / cold prompt cache eviction & lease-based Daemon exit
+├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
+├── F2.7: A quick Session for a small job — started in one step
+├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
+└── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 ```
 
-A Session is one conversation, and a Workspace is the project directory it works in. This group covers how the person finds a conversation, how they set one aside, how many they can run at once and how Gotato Desktop keeps them all without holding them all in memory.
+A Session is one conversation running inside the Harness Daemon. This group covers conversation navigation, Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([UI/UX spec](../specs/UIUX.md), [Architecture](../specs/ARCHITECTURE.md)).
 
 ---
 
 ## F2.1: Workspaces
 
-The person opens a project directory as a Workspace. Gotato Desktop lists the Workspaces it knows, and the Sessions of a Workspace work in its directory.
+A Workspace identifies a project directory scope for configuration layers (`Global`, `Workspace`, `Folder`) and Sandbox execution boundaries. For `CP2`–`CP4` (v0.1), navigation stays strictly **conversation-only** in the left sidebar; multi-Workspace sidebar trees and cross-project workspace switching are deferred until daily use asks for them.
 
 **Stories** (1):
 
-- The person opens the directory of a project, to keep its conversations apart from those of other projects.
+- A conversation carries project rules, skills, and execution directory scope cleanly without cluttering the sidebar with folder trees before they are needed.
 
 ---
 
 ## F2.2: Session list
 
-The window lists the Sessions of a Workspace with the state of each. The person opens one to continue it, or starts a new one.
+The left sidebar presents a flat conversation-only list showing each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk.
 
 **Stories** (1):
 
-- The person looks over the conversations of a project, to pick up the one they need.
+- The person looks over open conversations, switches between concurrent tasks, or returns to a week-old thread with one click.
 
 ---
 
-## F2.3: Open, Done and Archived
+## F2.3: Session lifecycle, Detach, and zero-downtime upgrade
 
-A conversation is in 1 of 3 states:
+The native window is a pure Client speaking HTTP + JSON + SSE (`after_seq` resumable streams) over a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`) spawned automatically by `cmd/gotato-desktop`.
 
-- **Open**: The person is still working on it.
-- **Done**: The person set it aside.
-- **Archived**: The person put it away for good.
+- **Detach and Reattach:** Closing, restarting, or crashing the window drops only the socket stream; active Runs and sub-agents continue inside the Daemon, and reopening reattaches via `after_seq` without duplicate or lost Events.
+- **Zero-downtime local upgrade:** Upgrading `cmd/gotato-desktop` immediately launches a fresh Daemon on a new per-PID socket for new or idle Sessions while the previous Daemon refuses new claims and drains running Runs cleanly to **Safe Points**. Runtime `NotWriter` routes client requests for still-finishing Runs to the old Daemon's socket until they settle.
+- **Manual Done / Archived deferred:** Conversations are never hidden behind manual archive lists in v0.1; memory release is handled automatically by [F2.5](#f25-idle-sessions-leave-memory).
 
-Marking a conversation as Done moves it out of the open ones and changes nothing else. It stays whole, and opening it again continues where it stopped. No state gives memory back or holds it ([F2.5: Idle Sessions leave memory](#f25-idle-sessions-leave-memory)). What Archived adds to Done is not decided yet.
-
-- **Stance**: [Who frees the memory of a finished conversation?](../PHILOSOPHY.md#who-frees-the-memory-of-a-finished-conversation)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
-  - [5. Keeping and holding are apart](../DESIGNS.md#5-keeping-and-holding-are-apart)
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+  - [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)
+- **Why**:
+  - [005: Client–Daemon separation with single-binary self-spawn](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)
 
 **Stories** (2):
 
-- The person marks a finished task as Done, to clear it from view without losing it.
-- The person opens a Done conversation a week later, to continue it where it stopped.
+- The person restarts or upgrades the desktop app mid-Run without losing in-progress agent work.
+- The person closes the laptop app window while long-running background commands settle cleanly in the Daemon.
 
 ---
 
-## F2.4: Local storage
+## F2.4: Local storage and crash recording
 
-Every step of a Session is saved on disk as it happens, in Gotato's file store. Quitting Gotato Desktop loses nothing, and a crash loses at most the step that was under way.
+Every Turn and Event persists to Gotato's disk file store as it happens (`store.Records`). Planned stops or upgrades drain cleanly to Safe Points ([F2.3](#f23-session-lifecycle-detach-and-zero-downtime-upgrade)). If the Daemon suffers an unexpected `SIGKILL` or power loss mid-tool-call, the harness records truth honestly in `Record`: any dangling `ToolCallStarted` receives an explicit interrupted `ToolResult` stating that side effects are unknown, and recovery judgment is handed back to the model rather than performing speculative automatic tool replays.
 
+- **Stance**: [3. What belongs to code, and what belongs to the model?](../PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
 - **Design**:
-  - [1. Gotato through its public API only](../DESIGNS.md#1-gotato-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)
 
 **Stories** (1):
 
-- The person quits Gotato Desktop in the middle of a day, to find every conversation as it was the next morning.
+- After a sudden crash during a shell edit, the Session resumes transparently with an accurate record of the interruption so the Agent inspects actual disk state before acting again.
 
 ---
 
 ## F2.5: Idle Sessions leave memory
 
-A Session that waits holds no process. After it has been idle for a set time it leaves memory, and Gotato's default for that time is 60 minutes. Opening it loads it from disk again. The person does nothing for either step and cannot force one.
+Idle memory reclamation is automatic (`Set Aside`): once an idle Session's provider prompt cache has cooled and it has sat idle past its threshold (default **30 minutes**), the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk.
 
-- **Stance**: [Who frees the memory of a finished conversation?](../PHILOSOPHY.md#who-frees-the-memory-of-a-finished-conversation)
+At the process level, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, warm Sessions with live caches, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
+
+- **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
 - **Design**:
-  - [5. Keeping and holding are apart](../DESIGNS.md#5-keeping-and-holding-are-apart)
+  - [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+- **Why**:
+  - [005: Client–Daemon separation with single-binary self-spawn](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)
 
-**Stories** (1):
+**Stories** (2):
 
-- The person leaves twenty conversations open for a week, to return to any of them without first tidying up.
+- The person leaves twenty conversations untouched after a workday; thirty minutes later caches cool, Sessions `Set Aside` onto disk, and once the window closes the Daemon exits to `0 MB`.
+- Opening a week-old conversation reloads it invisibly from disk without searching archive bins.
 
 ---
 
 ## F2.6: Many Sessions at once
 
-Several Sessions work at the same time, each on its own Run. They share one process and one connection to each MCP server, so one more Session adds a goroutine and no process. The person switches between them while they work, and none waits for another.
+Concurrent Sessions and sub-agents run in parallel inside the Daemon's logical service cluster, sharing the Shared Sandbox execution layer, Shared MCP Pool, and Shared Orchestration layer. One more Session costs a goroutine and metadata rather than an OS process or duplicate MCP servers.
 
-- **Stance**: [Is a harness an app or a service?](../PHILOSOPHY.md#is-a-harness-an-app-or-a-service)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
-  - [6. One more Session costs a goroutine](../DESIGNS.md#6-one-more-session-costs-a-goroutine)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
 
 **Stories** (1):
 
-- The person sets three Agents to three parts of a job, to have all three done in the time of one.
+- Three Agents run concurrently across independent subtasks in one project without spawning three MCP server trees.
 
 ---
 
 ## F2.7: A quick Session for a small job
 
-The person starts a new Session for a small job in one step, such as reading a log or checking a claim. It carries a small Context of its own and leaves the conversation the person was in untouched. How it is started and what it takes from that conversation are not decided yet.
+The person opens a lightweight launcher (`⌘K`, `S5` in `UIUX.md`) to start an isolated small-context Session in one step for a quick check or question, leaving the active conversation untouched. Exact launcher surface and result-return options stay open in [TODO.md](../plan/TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 
-- **Stance**: [Is a harness an app or a service?](../PHILOSOPHY.md#is-a-harness-an-app-or-a-service)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
-  - [6. One more Session costs a goroutine](../DESIGNS.md#6-one-more-session-costs-a-goroutine)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
 
 **Stories** (1):
 
-- The person hands a side question to a fresh Agent, to keep their main conversation on its subject.
+- The person hands a side question to a fresh Agent without polluting their main conversation's Context.
 
+---
+
+## F2.8: Self-reporting sessions
+
+Every Session combines an authoritative **Code State Machine** with sparse **Agent-reported Semantic State**:
+
+- **Objective state (code-maintained, zero tokens):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), resource ledger (`Changed files`, `Files`, loaded `Skills`, attached `MCP servers`, `Sub-agents`, `Background tasks`), and exact token/cache/cost/latency metrics.
+- **Semantic state (agent-reported via `update_session`):** `Title` (concise task topic), `Status` (current intent), and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]`, with counts/percentages computed by code). Simple Q&A turns skip calling `update_session`, and objective code state automatically reconciles any stale `in_progress` steps when a Run fails or finishes.
+
+- **Stance**: [3. What belongs to code, and what belongs to the model?](../PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
+- **Design**:
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+- **Why**:
+  - [006: Microservice-cluster harness with RCU registry and shared layers](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)
+
+**Stories** (1):
+
+- The UI shows accurate live file changes, elapsed timers, and semantic multi-step progress without wasting prompt tokens on deterministic bookkeeping.
+
+---
+
+## F2.9: Multi-agent orchestration
+
+Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent`, `send_message`, `read_agent`) managed by the Daemon's Shared Orchestration Layer:
+
+- **Flat Runtime identity:** Main and Sub Sessions are identical `gotato.Session` instances; parent/child lineage, roles, and aggregation state live strictly in `Session.Metadata` ([DESIGNS.md → 7](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)).
+- **Clean Context & asynchronous Notice wakeup:** Sub-agents launch with a clean isolated Context seeded by an explicit `brief` and references, share the Sandbox and MCP Pool, accept standard `Steer`/`Interrupt`/`Abort` controls, and wake their parent cleanly upon completion via Gotato `Notice`.
+
+- **Design**:
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+- **Why**:
+  - [006: Microservice-cluster harness with RCU registry and shared layers](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)
+
+**Stories** (1):
+
+- A coordinator Session spawns three worker sub-agents with isolated contexts, gets notified asynchronously as each completes, and shows all sub-agent statuses in the Overview sidebar.

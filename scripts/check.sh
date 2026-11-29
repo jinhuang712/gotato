@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Checks the Go modules of the repository the way CI does: gofmt, go build,
-# go vet, go test -race and golangci-lint, and with the root module the Go
-# code of the wiki (internal/cmd/wikicode).
+# go vet, go test -race and golangci-lint.
 #
 # Usage: scripts/check.sh [module-path ...]
 #   With no argument it checks every module; with paths (for example
@@ -102,9 +101,6 @@ for m in "${modules[@]}"; do
   step "$m go vet" go vet ./...
   step "$m go test -race" go test -race ./...
   lint "$m"
-  if [ "$m" = . ]; then
-    step ". wiki code" go run ./internal/cmd/wikicode
-  fi
   popd >/dev/null
 done
 

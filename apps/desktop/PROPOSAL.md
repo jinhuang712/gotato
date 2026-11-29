@@ -1,24 +1,24 @@
 # Gotato Desktop — Proposal
 
-> A Go agent harness built as a service: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop app as its first way in.
-
----
+> **A general-purpose agent harness built like a Go service cluster.**
+>
+> Cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
 ## In short
 
-You want an agent to do one small thing: rename a set of files, read a log, check a claim. The agent app on your desk answers by starting a process that holds hundreds of megabytes, so you do the small thing yourself. Later a long task runs on your laptop, you close the lid and it stops, because the harness on your desk is not the one that runs in the cloud.
+You want an agent to handle an ordinary task: look over a folder, read a long document, edit a report, run a script. The desktop agent app on your machine answers by starting a browser-backed process that holds hundreds of megabytes, so you do the small thing yourself. Later a longer multi-agent job runs on your laptop; you close the window, restart the app, or update it, and the work stops in the middle because the harness was welded to the window and cannot live apart from the server stack.
 
-Gotato Desktop is an agent harness written in Go as a service, built inside the Gotato monorepo at `apps/desktop`. An agent in it is a goroutine while it works and a record in a store while it waits, so starting one costs little and many run at once. The same harness runs at a desk and on a server, and a native desktop app is the first of several ways into it.
+Gotato Desktop is a general-purpose agent harness written in Go under `apps/desktop`. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
 
----
+> **Gotato Desktop is a service cluster first, and a native desktop app is only one way into it.**
 
 ## Why it should exist
 
-Agent harnesses today are built as apps. Each session is a process on a JavaScript runtime, with its own copies of the tools it talks to, and the harness is tied to the terminal or the window it shipped in. That shape makes an agent a heavy thing: costly to start, costly to keep, hard to run by the dozen and impossible to carry elsewhere.
+Agent harnesses today are built as desktop or terminal apps. Each session spawns a runtime process of its own and starts fresh copies of its tools and MCP servers, while the conversation's lifetime belongs to the terminal tab or browser window that displays it. That shape makes an agent expensive to start, expensive to leave open, fragile when a window restarts, and awkward to move between a personal computer and a server.
 
-A harness built as a service has none of these limits. Sessions share one process, a waiting Session holds nothing, and what runs behind a window runs just as well behind a command or an HTTP endpoint. Gotato's runtime already gives Go that foundation for cloud services. Gotato Desktop builds the harness on it and brings it to the desk.
+A harness built like a service cluster removes those limits. Concurrent Sessions and helper sub-agents share one execution layer, one pool of MCP servers, and one orchestration service; closing or upgrading the window never interrupts active work; and a client on a desk speaks the exact same HTTP contract as a client reaching a server. Gotato's runtime gives Go that durable record and distributed ownership core, and Gotato Desktop builds the general harness and native client on top.
 
-One machine shows the weight of the app shape. On 2026-11-29 it ran two desktop agent apps and ten sessions of one agent CLI, in whatever state a working day had left them:
+One machine shows what the app shape leaves behind. On 2026-11-29 it ran two desktop agent apps and ten sessions of one agent CLI, in whatever state a working day had left them:
 
 | What ran | Processes | Memory held |
 |---|---|---|
@@ -26,127 +26,131 @@ One machine shows the weight of the app shape. On 2026-11-29 it ran two desktop 
 | Claude desktop app | 9 | 1,692 MB |
 | Claude Code sessions | 10 | 461 MB at the median |
 
----
-
-### What Go gives
-
-Gotato Desktop is Go from the runtime to the window, and 5 things follow from that:
-
-- **A Session is a goroutine**: Sessions talk through channels, so no messaging layer has to be built between them.
-- **Input and output do not block**: Reading a file or calling a model runs in its own goroutine while everything else goes on.
-- **Many calls cost little**: Ten model calls or ten Sessions at once add goroutines and no processes.
-- **Resources are shared**: One connection to an MCP server serves every Session, where a process for each session starts the server again.
-- **One binary runs everywhere**: The same code builds for every platform with no second runtime to install.
-
----
-
 ### Pain points
 
-Gotato Desktop eases 4 pains.
-
----
+When someone works with agents every day, five pains recur.
 
 #### An agent is too heavy for a small job
 
-The person has a small job that an agent could do in a minute. Starting one means a new process, and a session that wants its own skills or MCP servers starts those again too. Starting an MCP server for each session is slow in the maintainer's own use; no number is recorded yet. The table above shows what the processes hold once they run. So the small job is done by hand, and ten agents at once are out of the question.
+You have a one-minute chore an agent could handle cleanly. Starting a conversation spawns a heavy runtime alongside duplicated MCP servers and tool processes, and starting MCP servers per session adds noticeable delay in the maintainer's own daily use (exact timings remain unmeasured). You end up doing small tasks yourself and avoiding parallel helper agents.
 
----
+#### The window owns the agent's life
 
-#### The desk and the cloud run different harnesses
+A task is halfway through on your laptop when the app crashes, closes, or updates to a new version:
 
-A long task runs on the laptop. The person closes the lid, and the task stops. To let it go on in the cloud, they would start again in another product, because the harness there is a different one with other tools, other skills and another idea of a session.
+```text
+window closes, crashes, or upgrades ──► active runs and tool calls stop
+```
 
----
+Because execution lives inside the UI process, detaching, upgrading in place, or moving long-running work onto a server means running an entirely different product with different tools and session rules.
 
-#### Giving memory back means archiving
+#### Shared work has no shared layers
 
-A session is over for now, and its memory should go back to the machine. The apps tie that to archiving the conversation. Archiving is thorough: to continue later, the person opens an archive inbox and searches it by hand. What they wanted was to mark the task as done and find it again where they left it.
+When several Sessions or delegated sub-agents work side by side, app-shaped harnesses either run everything sequentially or replicate sandboxes, files, MCP servers, and ad-hoc coordination logic per process. There is no single execution service, shared resource pool, or shared orchestration layer serving all active agents together.
 
----
+#### Housekeeping falls on the person
 
-#### A change needs a reload
+To get memory back from finished conversations, desktop apps ask the user to archive threads and search archive folders later to resume them. When someone edits a skill, rule, or MCP configuration on disk, harnesses ask for manual reload commands (such as `/reload-plugins`) or restarts that risk breaking active runs or wiping provider prompt caches mid-flight.
 
-An MCP server or a plugin is updated while a session is open. The session then needs a reload command or a restart before the change counts. Claude Code has a command for exactly this, `/reload-plugins`. The person stops their work to tell the tool what it could have seen by itself.
+#### Progress is either invisible or guessed
 
----
+During multi-step and multi-agent work, either there is nothing above raw scrolling tool logs, or the prompt asks the model to track modified files, counters, and lifecycle status that code already observed directly — wasting tokens and drifting from what actually happened.
 
 ## Why now
 
-2 things changed:
+Four changes made this shape both practical and necessary.
 
-- **Gotato's runtime reached 0.3.0 on 2026-11-29**: A Go runtime now exists that keeps a Session as a record and drops an idle one from memory.
-- **MyGo was first released on 2026-09-27**: A Go toolkit now draws native UI with no cgo, with text editing for input methods and virtualized lists.
+**1. From one chat to concurrent multi-agent work.** Useful tasks increasingly fan out across helper agents and background jobs while the user watches, steers, or works in another conversation. Concurrent goroutines inside one harness handle that workload naturally.
 
-Before both, an agent harness and its desktop app in Go alone needed a runtime and a UI toolkit that nobody had written.
+**2. From coding-only tools to general-purpose harnesses.** An everyday workbench writes reports, queries external systems over MCP, organizes files, and runs scripts as often as it edits source code, so its built-in surface must stay small, general, and composable.
 
----
+**3. Gotato Runtime reached 0.3.0 on 2026-11-29.** A small, library-first Go runtime now exists with durable session records, distributed single-writer ownership across instances, graceful draining, and bounded context compaction.
+
+**4. Pure-Go native UI arrived.** MyGo, first released on 2026-09-27, renders native OS windows directly from Go without cgo or an embedded browser engine, including composed text input for Chinese and virtualized lists for long transcripts.
+
+Before both existed in Go, building a service-shaped agent harness with a lightweight native desktop client required gluing two different language runtimes together.
 
 ## The idea
 
-Gotato Desktop is a harness that behaves like a service, and everything a person touches is a way into it.
+Gotato Desktop separates the pure Client from the Harness Daemon and structures the harness as decoupled logical services over Gotato Runtime:
 
+```text
+Clients          native window · headless command · remote HTTP clients
+                    │  HTTP + JSON + resumable SSE stream
+Harness cluster  Shared Orchestration · Registry · Shared MCP & Resources · Shared Sandbox · Store · Model
+                    │  Gotato Runtime public Go API only
+Gotato Runtime   the Loop, Session, durable Record, Writer Claim, Drain, Compaction
 ```
-ways in         a native window · a command with no window · an HTTP endpoint
-                   │
-harness         tools · skills · rules · configuration, shared by every Session
-                   │
-Gotato runtime  the loop, the Session and its record
-```
 
-The harness holds what an agent needs and has no window of its own. Because of that, the Session a person starts at the desk is the same kind of thing as one that runs on a server, and it can be reached from either.
+Running the single zero-cgo desktop binary opens the native window and automatically starts or attaches to the local background Daemon. Locally, those services talk through ordinary Go interfaces at function-call speed; remotely, clients reach the same logical cluster over HTTPS. During a local upgrade, the new client launches a new Daemon immediately for new work while the old Daemon drains active runs cleanly to Safe Points before exiting. Once idle sessions have cold provider prompt caches past their idle threshold (default 30 minutes), they leave memory into disk storage (`Set Aside`), and once all client and work leases expire, the Daemon exits cleanly down to zero memory.
 
----
+## Where Gotato Desktop fits
+
+Different agent tools make different bets on runtime weight, UI engine, and execution ownership. Gotato Desktop optimizes for low-cost concurrency and portability between desk and server.
+
+| Option | What it offers | What Gotato Desktop does instead |
+|---|---|---|
+| Browser-backed desktop apps (Antigravity, Claude, Codex, OpenCode) | Rich web UI inside Electron/webview shells tied to local app state | One native zero-cgo Go binary as a thin HTTP client over a headless Daemon |
+| Terminal agent CLIs (Claude Code, Codex CLI, pi) | Fast terminal loops with one process per active session | One shared Daemon hosting dozens of Sessions as goroutines over shared MCP pools and sandboxes |
+| Cloud-only managed agent platforms | Hosted multi-agent orchestration disconnected from your local machine | The exact same Go harness services running locally on your disk and remotely in the cloud |
+| Gotato Runtime (the root module) | A minimal, role-free library embedded inside purpose-built cloud Go services | A consumer built strictly on Runtime's public API adding coding/general tools, orchestration, and UI |
 
 ## What we want
 
-11 wants:
+The goals group into four areas.
 
-- **Start an agent for a small job**: A new Session costs a goroutine and a record, so starting one is never a decision.
-- **Run many at once**: Dozens of Sessions work side by side in one process and share what they can.
-- **Take the work elsewhere**: A Session started at the desk can go on at a server, because both run the same harness.
-- **Use the harness without the app**: The window is one way in, and a command or an endpoint reaches the same harness.
-- **Set a finished task aside**: Marking a conversation as done hides it and keeps it whole.
-- **Never manage memory**: An idle conversation leaves memory by itself and comes back when it is opened.
-- **Change a skill and keep working**: A changed skill, rule or MCP server counts from the next request with no reload.
-- **Leave it open all day**: One native binary holds less memory than the desktop agent apps it replaces.
-- **Do the day's work in it**: Code, documents and tools over MCP are all within reach of one conversation.
-- **See what the model sees**: The window shows what each request holds and what a compaction took out.
-- **Extend it in Go**: An extension is Go code, as flexible as the extensions of the most open agent CLIs.
+### Cheap enough to run by the dozen
 
----
+- **Effortless small jobs:** Starting a new Session takes a goroutine and a record, never an OS process or a fresh set of MCP subprocesses.
+- **Shared cluster layers:** Concurrent Sessions and sub-agents share one execution sandbox, one pooled connection per MCP server, and one orchestration service.
+- **Automatic memory release:** Idle Sessions leave memory (`Set Aside`) automatically once their provider prompt cache goes cold past 30 minutes, keeping their full Record on disk, and the Daemon exits cleanly when no leases remain.
+
+### A service underneath, a native app on top
+
+- **Detach, reattach, and upgrade without loss:** Closing, crashing, or upgrading the native window never terminates running Sessions, and active Runs drain cleanly to Safe Points while new work starts on the upgraded Daemon.
+- **The same harness at desk and server:** The native window, the headless CLI runner, and remote clients speak one HTTP contract against the same logical harness services.
+- **Native UI all the way:** One zero-cgo executable stays responsive all day with Chinese input-method support and smooth virtualized scrolling through 1,000+ message conversations.
+
+### Honest about state, tools, and failure
+
+- **Code facts separated from model intent:** Deterministic lifecycle, live execution activity, modified files, loaded skills, MCP status, sub-agent trees, and token/cache/cost math belong to code; the model reports only high-level title, intent status, and step progress.
+- **Minimal built-in environment tools:** Four general primitives (read, write, edit, and a shell inside the shared sandbox) handle everyday files, commands, and search alongside explicit protocol tools for skills and multi-agent coordination.
+- **Zero-reload hot swap:** Editing a rule, skill, or MCP configuration swaps snapshots cleanly between Runs with connection draining, keeping in-flight prompt prefixes unbroken.
+- **Honest crash recording:** Unexpected process termination commits an explicit interruption marker on dangling tool calls and lets the model inspect real state and decide what to do, instead of replaying side effects blindly.
+
+### Measured, not guessed
+
+- **Full visibility in the workbench:** The person sees exact context composition, compaction boundaries, token and cache-write costs, and every active resource without digging through raw JSON logs.
+- **Tiered, budget-capped evaluation:** Changes pass fast `$0` durability and UI checks first, bounded smoke checks next, and human-approved ablations and multi-CLI baselines at the repository root before major claims.
 
 ## What we don't want
 
-6 things `apps/desktop` refuses to become:
+Six things `apps/desktop` refuses to become:
 
-- **A web app in a window**: A webview brings back the browser engine whose weight Gotato Desktop exists to remove.
-- **An IDE**: A language server and a debugger are products of their own, and editors already do both well.
-- **An approval system**: A dialog before each tool call trains the person to click through it.
-- **Machinery ahead of use**: A control plane, a scheduler or an evaluation platform built before daily work asks for it serves nobody yet.
-- **A terminal UI**: It is a second interface to build and keep, and agent CLIs already fill that place.
-- **A part of the runtime library**: The core runtime module (`../..`) stays a minimal library for cloud services; `apps/desktop` stays in its own Go module and uses only the runtime's public API.
-
----
+- **A web app in a window:** Any webview brings back the browser runtime whose memory and startup weight Gotato Desktop exists to eliminate.
+- **An IDE:** Language servers and interactive debuggers are separate products, and dedicated editors already serve them well.
+- **An approval dialog system:** Clicking approve thirty times an hour trains people to stop reading; live execution cards and instant Steer, Interrupt, and Stop keep control real.
+- **A hosted web control plane:** Scheduled cloud fleets and web evaluation dashboards belong after everyday local use validates the core harness, starting only with a simple CLI eval runner.
+- **A terminal UI:** Maintaining a full-screen TUI creates a second interactive surface alongside the native window and the headless JSON-line command.
+- **A layer inside Gotato Runtime:** Core library users must never pay for desktop UI, shell sandboxes, or harness roles; boundary tests forbid importing runtime internals.
 
 ## Who it is for
 
 | Who | What they get |
 |---|---|
-| The maintainer, first | a tool for the day's own work |
-| Go developers, later | the harness as a Go SDK once it is frozen |
-| Teams that run agents on servers, later | the harness they already use at the desk |
-| The runtime | numbers from real use against a real model |
-
----
+| The maintainer, first | A fast, low-memory daily agent workbench written in Go from top to bottom |
+| Go developers, later | A proven multi-service harness architecture built cleanly on Gotato Runtime |
+| Teams running agents on servers, later | The exact same harness verified at the desk, ready for remote service deployment |
+| Gotato Runtime | Real-world API pressure, multi-instance exercise, and live prompt-cache measurements |
 
 ## Risks
 
-7 risks:
+Seven honest risks remain:
 
-- **MyGo is young**: 83 releases came out between 2026-09-27 and 2026-11-17, so `apps/desktop` pins a version and fixes what fails.
-- **A native part falls short**: With no webview to fall back on a failing part is fixed until it passes, which can hold the checkpoint that judges the window for a long time.
-- **A service is built before a tool**: A harness designed as a service invites machinery nobody uses yet, so each mechanism has to come from daily work that hurt without it.
-- **A general harness bends the runtime**: `apps/desktop` is a module of its own with `boundary_test.go` barring `gotato/internal/`, so the runtime keeps its own bar and contracts.
-- **A desk checks half the runtime**: One person on one machine never makes two instances compete for a Session, so the runtime keeps its own checks for that.
-- **A changed configuration costs a cache**: A change rewrites the front of the next request, and the cost of that is not measured yet.
-- **No approval leaves one boundary**: A shell tool can do anything the person can, and what stands in its way is the person who watches and stops it.
+- **MyGo is young:** With 83 releases in its first 51 days, widget behavior is pinned carefully and fixed natively when checks fail, holding the window checkpoint until they pass.
+- **No webview fallback:** Refusing HTML escape hatches makes text selection, code highlighting, and Chinese IME ownership strictly our problem to solve in Go.
+- **Service abstractions built ahead of cloud deployment:** The cluster layers must stay thin, idiomatic Go interfaces locally rather than speculative RPC boilerplate before remote deployment demands it.
+- **Multi-instance upgrade edge cases:** Per-process daemon handoffs, ownership forwarding, and lease-based daemon exits are subtle concurrency paths requiring strict `$0` simulated failure tests.
+- **Cache invalidation on configuration changes:** Hot-swapping snapshots between Runs spares in-flight turns, yet any altered rule, skill, or MCP schema still breaks subsequent cached prefixes until measured.
+- **Direct shell power without approval modals:** Removing per-call prompts leaves sandbox scoping and attentive live observation with Stop and Interrupt as the active safety boundaries.
+- **Evaluation cost drift:** Comparing models and baseline CLIs across real tasks can burn API budget rapidly if smoke caps and approval tiers are ignored.

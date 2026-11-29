@@ -1,19 +1,21 @@
 # Goals
 
-The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. A proof of concept gave one goal its first result, and the rest have none. No goal carries a numeric limit either: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds the question of limits until there are numbers to set them against.
+The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. A proof of concept gave one goal its first result, and the rest have none. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
+
+To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
 ---
 
 ## Summary
 
-```
+```text
 Goals
 ├── Objectives
 │   ├── ⬜ O1: The composer takes Chinese input — composed text never sends by accident
 │   ├── ✅ O2: A headless run finishes a task from one command
-│   ├── ⬜ O3: A changed configuration counts at the next Run — with no reload
-│   ├── ⬜ O4: A Done conversation continues where it stopped
-│   ├── ⬜ O5: An idle Session leaves memory and comes back whole
+│   ├── ⬜ O3: A changed configuration counts at the next Run — atomic RCU swap with no reload
+│   ├── ⬜ O4: A detached, upgraded, or crashed Session recovers cleanly
+│   ├── ⬜ O5: An idle Session leaves memory and comes back whole — 30 min / cold cache Set Aside & daemon lease exit
 │   └── ⬜ O6: Gotato Desktop carries a day of work
 ├── Constraints
 │   ├── ⬜ R1: One binary with no cgo and no webview
@@ -21,19 +23,48 @@ Goals
 │   ├── ⬜ R3: Public API of the runtime only
 │   └── ⬜ R4: One more Session starts no process
 ├── Measures
-│   ├── ⬜ M1: Tokens for a task
+│   ├── ⬜ M1: Tokens and cost for a task
 │   ├── ⬜ M2: Time for a task
 │   ├── ⬜ M3: Memory over a long stay
 │   ├── ⬜ M4: Memory for one more Session
 │   ├── ⬜ M5: Frame time while a reply streams
 │   └── ⬜ M6: Frame time while a long conversation scrolls
 ├── Benchmarks
-│   └── ⬜ B1: The task set
+│   └── ⬜ B1: The task set (measured in root /eval/)
 └── Comparisons
     ├── ⬜ C1: Memory against desktop agent apps
     ├── ⬜ C2: Idle CPU against desktop agent apps
     └── ⬜ C3: Memory of a headless run against agent CLIs
 ```
+
+---
+
+## Evaluation framework (6 dimensions, 40 metrics, 4 tiers)
+
+Evaluations execute through an independent Go module planned at **`/eval/`** in the repository root so benchmarks test Gotato Runtime, `apps/desktop`, and competitor CLIs cleanly on shared definitions ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)):
+
+- **Pipeline structure (`/eval/`):** reproducible task definitions (plus `--extra-tasks <dir>` for private tasks outside Git), runner adapters (`gotato`, `claude`, `codex`, `opencode`, `pi`), `pricing.yaml` (exact cost including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker.
+- **Trigger authorization policy:** automated `$0` checks run continuously; live LLM spending stays strictly tiered below.
+
+### Execution tiers and trigger authorization
+
+| Tier | Scope & cost | Typical runtime | Who triggers & when |
+|---|---|---|---|
+| **Tier 0** | Deterministic checks (`$0`): `scripts/check.sh`, fake-model SSE Detach/Reattach, RCU snapshot/draining, `NotWriter`/Safe-Point upgrade, `SIGKILL` recovery, IME & frame probes | Seconds | **Mandatory in CI / every change** |
+| **Tier 1** | Smoke live suite (`~$0.5–2`): 5–8 representative tasks × 1 model × `pass@1`, bounded by `--max-cost` | 1–3 min | **Agent-autonomous** after prompt, tool, context, or compaction edits |
+| **Tier 2** | Targeted suites & `--variant` ablations: UI/Resources, Context/Compaction, Multi-Agent/Protocol, or A/B diffs | 5–15 min | **Agent proposes with cost/time estimate; maintainer approves** (or checkpoint gate) |
+| **Tier 3** | Full milestone suite: full task set × `pass^3` × multiple models × baseline CLIs × real-model `SIGKILL` crash recovery | Longer | **Maintainer-initiated only** / release & milestone gate |
+
+### Complete 40-metric catalog
+
+| Dimension | Count | Metrics mapped to goals & harness telemetry |
+|---|---|---|
+| **D1 Effectiveness** | 8 | `T1` `pass@1` · `T2` `pass^k` (consistency) · `T3` rubric score · `T4` first-pass rate · `T5` false completion rate · `T6` unintended side effects · `T7` model-agnostic transferability · `T8` ablation delta (maps to `B1`) |
+| **D2 Time & Latency** | 5 | `L1` wall time p50/p95 (`M2`) · `L2` 5-part latency attribution (TTFT / stream / tool / compaction / harness) · `L3` turns / tool calls / wasted turns · `L4` sub-agent spawn latency · `L5` cold resume latency |
+| **D3 Cost & Tokens** | 8 | `C1` exact `$` incl. `cache_write` & sub-agents (`M1`) · `C2` cost-per-success · `C3` cache hit rate · `C4` unexpected cache invalidations · `C5` protocol overhead ratio (`update_session`, etc.) · `C6` context bloat & redundant reads · `C7` compaction fidelity & cost · `C8` dynamic `load_skill` / tool loading savings |
+| **D4 Behavior & Multi-Agent** | 6 | `B1` tool error / self-recovery / loop rate · `B2` Title/Status/Progress accuracy & restraint · `B3` Rule/Skill compliance & trigger precision/recall · `B4` delegation quality & over-delegation rate · `B5` parallel speedup vs cost multiplier · `B6` inter-agent communication accuracy |
+| **D5 Systems & Desktop UX** | 8 | `S1` desktop RSS vs apps (`C1`) · `S2` daemon-only RSS · `S3` headless peak RSS vs CLIs (`C3`) · `S4` per-Session marginal RSS (`M4`) · `S5` long-stay leak rate (`M3`) · `S6` concurrency latency curve · `S7` frame time (`M5`/`M6`) & idle CPU (`C2`) · `S8` IME & editing (`O1`) |
+| **D6 Durability & Hot-Reload** | 5 | `R1` Detach/Reattach fidelity & latency (`O4`) · `R2` zero-disruption RCU hot reload (`O3`) · `R3` graceful Safe-Point drain upgrade (`O4`) · `R4` `SIGKILL` crash recovery (`O4`) · `R5` idle `Set Aside` eviction & cold resume consistency (`O5`) |
 
 ---
 
@@ -49,13 +80,13 @@ Goals
 
 Text typed through an input method reaches the composer as the person meant it.
 
-**Want**: Do the day's work in it.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
 - [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods)
 
-**Acceptance**: Not decided. A check in three layers is proposed in [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked).
+**Acceptance**: Not decided. A check in three layers is proposed in [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked) (`Tier 0` UI telemetry metric `S8`).
 
 **Status**: ⬜
 
@@ -65,12 +96,12 @@ Text typed through an input method reaches the composer as the person meant it.
 
 One command runs a prompt through the harness with no window and exits when the Run settles.
 
-**Want**: Use the harness without the app.
+**Want**: Take the same harness to a server.
 
 **Checks**:
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+- [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
 **Acceptance**: A test runs the headless command with one prompt against a test server that speaks the provider's wire. It passes when the command returns no error, every line it printed is valid JSON and the last Event is a completed Run.
 
@@ -80,33 +111,38 @@ One command runs a prompt through the harness with no window and exits when the 
 
 #### O3: A changed configuration counts at the next Run
 
-A change to a skill, a rule or an MCP server reaches the next Run with no action from the person and never reaches a Run under way.
+A change to a skill, a rule, or an MCP server swaps atomically via the RCU `Service Registry` (`CatalogSnapshot`) for the next Run with zero reload command, never alters a Run under way, and drains retired MCP connections only after active readers finish (`Tier 0` metric `R2`).
 
-**Want**: Change a skill and keep working.
+**Want**: Hot-swap configuration with zero reload.
 
 **Checks**:
 
-- [F4.5: Changes at the next Run](../features/F4-configuration.md#f45-changes-at-the-next-run)
-- [4. Configuration changes between Runs](../DESIGNS.md#4-configuration-changes-between-runs)
+- [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)
+- [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
 
-**Acceptance**: A test starts a Run and changes a skill file while it goes. It passes when every Turn of that Run reports the same prefix hash and the next Run's request holds the changed skill.
+**Acceptance**: A `Tier 0` fake-model test edits skills and MCP definitions mid-Run. It passes when every Turn of the in-flight Run retains an identical prefix hash and undisturbed MCP tool handles, the next Run sees the updated configuration automatically, and retired MCP connections close cleanly once the old snapshot's reference count reaches 0.
 
 **Status**: ⬜
 
 ---
 
-#### O4: A Done conversation continues where it stopped
+#### O4: A detached, upgraded, or crashed Session recovers cleanly
 
-Marking a conversation as Done loses nothing.
+Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, and unexpected Daemon crashes preserve truth and recover cleanly (`Tier 0` metrics `R1`, `R3`, `R4`).
 
-**Want**: Set a finished task aside.
+**Want**: Detach, reattach, and upgrade without loss · Record crashes honestly.
 
 **Checks**:
 
-- [F2.3: Open, Done and Archived](../features/F2-sessions-and-workspaces.md#f23-open-done-and-archived)
-- [5. Keeping and holding are apart](../DESIGNS.md#5-keeping-and-holding-are-apart)
+- [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
+- [F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording)
+- [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)
 
-**Acceptance**: A test marks a Session as Done, opens it again and sends a message. It passes when the Transcript before the message is the one from before the mark.
+**Acceptance**:
+
+1. **Detach / Reattach (`R1`):** Dropping the UI Client SSE connection mid-stream leaves the Run completing inside the Daemon, and reattaching with `after_seq` restores exact timeline continuity with 0 lost or duplicated events.
+2. **Graceful Drain Upgrade (`R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
+3. **Hard Crash Recording (`R4`):** Killing the Daemon via `SIGKILL` mid-tool-call leaves an explicit interrupted `ToolResult` noting unknown external side effects on the dangling `ToolCallStarted`, handing recovery judgment to the model on resume.
 
 **Status**: ⬜
 
@@ -114,16 +150,16 @@ Marking a conversation as Done loses nothing.
 
 #### O5: An idle Session leaves memory and comes back whole
 
-A Session that waits past its idle time holds no memory, and opening it restores it.
+An idle Session whose provider prompt cache is cold past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `R5`).
 
-**Want**: Never manage memory.
+**Want**: Let idle memory release automatically.
 
 **Checks**:
 
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- [5. Keeping and holding are apart](../DESIGNS.md#5-keeping-and-holding-are-apart)
+- [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
 
-**Acceptance**: A test lets a Session idle past its time on a fake clock. It passes when the runtime reports no copy of it in memory and a new Run on it reads the whole Transcript.
+**Acceptance**: A `Tier 0` fake-clock test ages a Session past its cold-cache threshold (30 minutes). It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
 
 **Status**: ⬜
 
@@ -131,9 +167,9 @@ A Session that waits past its idle time holds no memory, and opening it restores
 
 #### O6: Gotato Desktop carries a day of work
 
-The maintainer does a working day in Gotato Desktop without going back to another agent tool.
+The maintainer works a full day in Gotato Desktop (conversation-only Client, Daemon self-spawn, minimal 4 env tools + protocol tools, multi-agent delegation, Overview sidebar) without falling back to another agent tool.
 
-**Want**: Do the day's work in it.
+**Want**: Build a fast, lightweight general-purpose agent workbench for daily work.
 
 **Checks**:
 
@@ -141,7 +177,7 @@ The maintainer does a working day in Gotato Desktop without going back to anothe
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../features/F3-tools.md)
 
-**Acceptance**: Not decided. [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means) holds the question.
+**Acceptance**: Not decided. [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means) holds the scenarios.
 
 **Status**: ⬜
 
@@ -153,15 +189,15 @@ The maintainer does a working day in Gotato Desktop without going back to anothe
 
 #### R1: One binary with no cgo and no webview
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
-- [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**Condition**: Gotato Desktop builds as one binary with cgo off, and no window of it shows a web page.
+**Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, with no webview HTML/JS surface.
 
-**How**: The check script builds with `CGO_ENABLED=0` and fails when the code opens a webview window.
+**How**: The check script builds with `CGO_ENABLED=0` and verifies no webview dependency or window is invoked (`Tier 0`).
 
 **Status**: ⬜
 
@@ -169,48 +205,48 @@ The maintainer does a working day in Gotato Desktop without going back to anothe
 
 #### R2: The harness imports no window
 
-**Want**: Use the harness without the app.
+**Want**: Take the same harness to a server.
 
 **Checks**:
 
-- [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+- [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
-**Condition**: No package of `harness/` or of `cmd/gotato-run/` imports `window` or the UI toolkit.
+**Condition**: No package of `harness/` or of `cmd/gotato-run/` imports `window` or `github.com/egoist/mygo`.
 
-**How**: `apps/desktop/boundary_test.go` checks the imports of both and fails on one that is not allowed.
+**How**: `apps/desktop/boundary_test.go` checks imports via AST on every check run (`Tier 0`).
 
-**Status**: ⬜
+**Status**: ✅ 2026-11-29 (enforced by `boundary_test.go`)
 
 ---
 
 #### R3: Public API of the runtime only
 
-**Want**: Prevent a general harness from bending the runtime.
+**Want**: Keep Gotato Desktop outside Gotato Runtime's core library.
 
 **Checks**:
 
-- [1. Gotato through its public API only](../DESIGNS.md#1-gotato-through-its-public-api-only)
+- [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
 **Condition**: `apps/desktop` imports no package under `github.com/jinhuang712/gotato/internal/`.
 
-**How**: `apps/desktop/boundary_test.go` checks the imports of every Go file under `apps/desktop`.
+**How**: `apps/desktop/boundary_test.go` checks every Go file under `apps/desktop` (`Tier 0`).
 
-**Status**: ⬜
+**Status**: ✅ 2026-11-29 (enforced by `boundary_test.go`)
 
 ---
 
 #### R4: One more Session starts no process
 
-**Want**: Start an agent for a small job · Run many at once.
+**Want**: Start an agent for a small job · Run multi-agent workflows cleanly.
 
 **Checks**:
 
 - [F2.6: Many Sessions at once](../features/F2-sessions-and-workspaces.md#f26-many-sessions-at-once)
-- [6. One more Session costs a goroutine](../DESIGNS.md#6-one-more-session-costs-a-goroutine)
+- [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
 
-**Condition**: Starting a Session starts no process, and two Sessions that use one MCP server share one connection to it.
+**Condition**: Concurrent Sessions and sub-agents run as goroutines in one Daemon process, sharing the Sandbox execution service, Orchestration layer, and one pooled connection per MCP server.
 
-**How**: A test starts Sessions against a fake model and a test MCP server, then counts the processes of Gotato Desktop and the connections the server saw.
+**How**: A `Tier 0` test starts concurrent Sessions and sub-agents against a fake model and test MCP server, verifying zero spawned agent processes and single pooled MCP server connections.
 
 **Status**: ⬜
 
@@ -220,21 +256,21 @@ The maintainer does a working day in Gotato Desktop without going back to anothe
 
 ---
 
-#### M1: Tokens for a task
+#### M1: Tokens and cost for a task
 
-**Want**: Leave it open all day, at a cost the person can see.
+**Want**: Understand exact prompt, cache-write, protocol, and sub-agent spend.
 
 **Checks**:
 
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 
-**How**: Each task of [B1: The task set](#b1-the-task-set), run once through the headless command against a real model.
+**How**: Executed via `/eval/` (`D3: C1–C8` using `pricing.yaml`) against real models under Tier 1–3 gating.
 
 **Formula**:
 
-```
-M1 = input tokens + output tokens, summed over the Turns of one task
-     reported for each task, with the tokens read from cache apart
+```text
+M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_write cost ($)
+     broken down by instruction, tool defs, protocol overhead, Segments, history, and tool results
 ```
 
 **Last value**: none yet
@@ -243,18 +279,18 @@ M1 = input tokens + output tokens, summed over the Turns of one task
 
 #### M2: Time for a task
 
-**Want**: Do the day's work in it.
+**Want**: Keep everyday agent workflows responsive.
 
 **Checks**:
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**How**: Each task of [B1: The task set](#b1-the-task-set), run once through the headless command against a real model.
+**How**: Executed via `/eval/` (`D2: L1–L5`), attributing p50/p95 wall time across TTFT, model stream, tool execution, compaction, and harness overhead.
 
 **Formula**:
 
-```
-M2 = seconds from the start of the command to its exit, for each task
+```text
+M2 = wall seconds from task start to final Run settle (with 5-part L2 attribution)
 ```
 
 **Last value**: none yet
@@ -263,19 +299,19 @@ M2 = seconds from the start of the command to its exit, for each task
 
 #### M3: Memory over a long stay
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 
-**How**: Gotato Desktop stays open with its window visible for a fixed number of hours of scripted use. The number of hours is open in [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay).
+**How**: Both Desktop Client and Daemon run scripted multi-hour workloads triggering `Set Aside` evictions and daemon lease expirations (`D5: S5`), tracked by [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay).
 
 **Formula**:
 
-```
-M3 = resident memory at the end / resident memory after the first conversation opens
-     both in MB, summed over every process of Gotato Desktop
+```text
+M3 = resident memory at the end / resident memory after first conversation opens
+     summed across Client + Daemon processes (with lease-drained Daemon exit verified separately)
 ```
 
 **Last value**: none yet
@@ -284,20 +320,19 @@ M3 = resident memory at the end / resident memory after the first conversation o
 
 #### M4: Memory for one more Session
 
-**Want**: Start an agent for a small job · Run many at once.
+**Want**: Start an agent for a small job · Run multi-agent workflows cleanly.
 
 **Checks**:
 
 - [F2.6: Many Sessions at once](../features/F2-sessions-and-workspaces.md#f26-many-sessions-at-once)
-- [6. One more Session costs a goroutine](../DESIGNS.md#6-one-more-session-costs-a-goroutine)
+- [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
 
-**How**: The headless harness holds a number of Sessions that each run against a fake model, and the number is then raised. Both numbers are open until the measurement is built.
+**How**: The headless Daemon holds `n` and `n + k` active Sessions against a fake model and measures incremental Daemon RSS (`D5: S4`).
 
 **Formula**:
 
-```
-M4 = (memory with n + k Sessions - memory with n Sessions) / k
-     resident memory in MB, summed over every process of Gotato Desktop
+```text
+M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / Session)
 ```
 
 **Last value**: none yet
@@ -306,19 +341,19 @@ M4 = (memory with n + k Sessions - memory with n Sessions) / k
 
 #### M5: Frame time while a reply streams
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
-- [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: A probe records the time of every frame while a fake model streams a reply into a conversation of 1,000 messages.
+**How**: `MYGO_FRAME_STATS` records frame times while streaming into a 1,000-message conversation (`Tier 0` UI probe, `D5: S7`).
 
 **Formula**:
 
-```
-M5 = the 95th percentile of the time between two frames, in ms, over the sample
+```text
+M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
 **Last value**: none yet
@@ -327,19 +362,19 @@ M5 = the 95th percentile of the time between two frames, in ms, over the sample
 
 #### M6: Frame time while a long conversation scrolls
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
 - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: The same probe records every frame while a script scrolls a conversation of 1,000 messages from end to start.
+**How**: `MYGO_FRAME_STATS` records frame times scrolling end-to-start through a 1,000-message conversation (`Tier 0` UI probe, `D5: S7`).
 
 **Formula**:
 
-```
-M6 = the 95th percentile of the time between two frames, in ms, over the sample
+```text
+M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
 **Last value**: none yet
@@ -352,21 +387,21 @@ M6 = the 95th percentile of the time between two frames, in ms, over the sample
 
 #### B1: The task set
 
-A fixed set of tasks, each with a check a script can run, scores the harness.
+A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` scores the harness and ablations.
 
-**Want**: Do the day's work in it.
+**Want**: Verify changes systematically across effectiveness, cost, and durability.
 
 **Checks**:
 
 - [F3: Tools](../features/F3-tools.md)
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**Problem set**: Not chosen. [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds) holds the question.
+**Problem set**: Not chosen yet. [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds) tracks the initial task suite.
 
 **Formula**:
 
-```
-B1 = tasks whose check passes / tasks in the set
+```text
+B1 = pass@1 (T1) and pass^k (T2) over tasks in /eval/ (+ private --extra-tasks overlay)
 ```
 
 **Last score**: none yet
@@ -379,24 +414,23 @@ B1 = tasks whose check passes / tasks in the set
 
 #### C1: Memory against desktop agent apps
 
-How much memory Gotato Desktop holds beside the desktop agent apps it replaces.
+How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop agent apps (`D5: S1`, `S2`).
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
-- [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
-- [5. Keeping and holding are apart](../DESIGNS.md#5-keeping-and-holding-are-apart)
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
+- [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
 
 **Against**: 4 desktop apps: Antigravity · Claude · Codex · OpenCode.
 
-**How**: Each app and Gotato Desktop are read in 2 states: a new empty conversation · a long conversation left idle. [I2: A baseline of the four desktop apps](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) holds what is open about the states.
+**How**: Measured in 2 states: a new empty conversation · a long conversation left idle (`I2: A baseline of the four desktop apps`).
 
 **Formula**:
 
-```
-C1 = memory(Gotato Desktop) / memory(app), for each of the 4 apps
-memory(x) = resident memory in MB, summed over every process of x
+```text
+C1 = RSS(Gotato Client + Daemon) / RSS(app), for each baseline app
 ```
 
 **Last result**: none yet. An uncontrolled sample of 2026-11-29 read Antigravity at 2,079 MB in 13 processes and Claude at 1,692 MB in 9 processes; OpenCode was not running, and no Codex desktop app was found on the machine.
@@ -405,23 +439,22 @@ memory(x) = resident memory in MB, summed over every process of x
 
 #### C2: Idle CPU against desktop agent apps
 
-How much CPU Gotato Desktop uses beside the desktop agent apps while nothing happens.
+How much CPU Gotato Desktop uses while idle beside desktop agent apps (`D5: S7`).
 
-**Want**: Leave it open all day.
+**Want**: Leave the native window open all day.
 
 **Checks**:
 
-- [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
 **Against**: 4 desktop apps: Antigravity · Claude · Codex · OpenCode.
 
-**How**: Each app and Gotato Desktop sit with a visible window and no input, in the same 2 states as [C1: Memory against desktop agent apps](#c1-memory-against-desktop-agent-apps).
+**How**: Visible window with no user input in the same 2 states as [C1: Memory against desktop agent apps](#c1-memory-against-desktop-agent-apps).
 
 **Formula**:
 
-```
-C2 = cpu(Gotato Desktop) / cpu(app), for each of the 4 apps
-cpu(x) = share of one core in percent, averaged over the sample and summed over every process of x
+```text
+C2 = cpu(Gotato Desktop) / cpu(app), averaged over sample across all processes of each
 ```
 
 **Last result**: none yet
@@ -430,24 +463,23 @@ cpu(x) = share of one core in percent, averaged over the sample and summed over 
 
 #### C3: Memory of a headless run against agent CLIs
 
-How much memory the headless command holds beside agent CLIs on the same task.
+Peak resident memory of Gotato's headless runner/daemon beside baseline agent CLIs on identical `/eval/` tasks (`D5: S3`).
 
-**Want**: Use the harness without the app.
+**Want**: Take the same harness to a server.
 
 **Checks**:
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+- [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
 **Against**: 5 agent CLIs in their headless modes: Claude Code · Codex CLI · agy · opencode · pi.
 
-**How**: Each CLI and the headless command run every task of [B1: The task set](#b1-the-task-set) once. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) holds what is open about the modes.
+**How**: Each baseline CLI runner in `/eval/` runs the Tier 3 comparison set once (`I6: A baseline of the five agent CLIs`).
 
 **Formula**:
 
-```
-C3 = peak(Gotato) / peak(cli), for each of the 5 CLIs
-peak(x) = highest resident memory in MB during a task, summed over every process of x
+```text
+C3 = peak_RSS(Gotato) / peak_RSS(cli), for each baseline CLI
 ```
 
 **Last result**: none yet. An uncontrolled sample of 2026-11-29 read 10 interactive Claude Code sessions between 27 MB and 892 MB with a median of 461 MB, and 2 Codex CLI processes at 33 MB and 77 MB. The headless command peaked at 17.3 MB on one real prompt the same day.

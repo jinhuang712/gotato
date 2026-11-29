@@ -15,117 +15,62 @@
 
 </div>
 
-Gotato is a Go library that runs agents inside your own service, on many copies of it at once. What sets it apart is one constraint: a conversation lives in your store and not in any process. Every step is saved as it happens, so any copy of your service can load the conversation and carry on, and a killed or replaced pod ends nothing. A Session is a small loop over a log, a few kilobytes while it idles, with no process, no shell and no sandbox.
+Gotato is a Go monorepo for two aligned product lines:
 
-An **Agent** is a definition: model, instruction, tools, limits. A **Session** is one conversation running it. Only one pod writes a Session at a time, claimed in the store, and a request may reach any pod. The core needs only the standard library, so the agent is a package of your service and not a system beside it.
-
-## What it does
-
-- 🔁 **One loop:** `Prompt`, `Continue` and `Abort`, and steer, follow up or interrupt a Run in flight.
-- 🧠 **A bounded context:** built fresh every Turn and laid out for the provider's prompt cache. Long Sessions compact into Segments the model can read back.
-- 🛠️ **Tools:** Go functions with an Effect that caps what an Agent may do. Tool search, MCP tool sets and paged results come with them.
-- 🔌 **Models:** three wire APIs ship and a fourth is one type of your own, in four layers a team can replace.
-- 🗄️ **Your store:** memory, files, or your database behind a small contract with a conformance suite.
-- 🌐 **Many pods:** one writer per Session, with takeover when a pod dies and a drain on shutdown. A message that misses the writer is told where to go.
-- 📡 **Events:** every step is a Go type, written before it is sent and resumable on any pod.
-- 🧪 **Testing:** fake models and tools, a fake endpoint for each wire API and a reference workload.
-
-Gotato is not a coding agent, a workflow language, a platform or infrastructure. It runs purpose-built agents inside your service, and your service owns routing, credentials, databases and screens. A program with the agent, runner, store and HTTP server links a small fraction of the modules and packages that Google ADK for Go needs, into a smaller binary; GOALS.md keeps the measurement and its date.
-
-## Install
-
-```sh
-go get github.com/jinhuang712/gotato@v0.3.0
-```
-
-The MCP adapter and the HTTP adapter are modules of their own, so a service that uses neither carries none of them. [wiki/how-to/install.md](wiki/how-to/install.md) has their commands and the Go version each needs, and says what was never checked against a real provider.
+- **Gotato Runtime** ([docs/runtime/README.md](docs/runtime/README.md)) — a minimal, synchronous Go library (`gotato`, `record`, `store`, `profile`, `model`, `host`, `testkit`) and optional adapters (`adapter/http`, `adapter/mcp`) for running purpose-built agents inside multi-instance Go cloud services. Conversations live in your store rather than in process memory, with a standard-library-only core.
+- **Gotato Desktop** ([apps/desktop/README.md](apps/desktop/README.md)) — a native Go desktop application (`gotato-desktop`), agent harness, and headless CLI (`gotato-run`) built strictly on top of the Runtime's public API with no cgo and no webview.
 
 ## Monorepo modules
 
-Gotato is one repository holding the core runtime library, its adapters and the applications built on them:
+The repository holds seven independent Go modules checked by `scripts/check.sh` and CI:
 
-| Module | What it is |
-|---|---|
-| [.](.) | The runtime library: `gotato`, `ref`, `record`, `store`, `profile`, `model`, `host`, `testkit` |
-| [adapter/http](adapter/http) | The HTTP and streaming API over `host` |
-| [adapter/mcp](adapter/mcp) | An MCP server's tools as a `gotato.ToolSet` |
-| [apps/desktop](apps/desktop/README.md) | Gotato Desktop: native desktop app (`gotato-desktop`), harness and headless command (`gotato-run`) |
-| [examples/larkbot](examples/larkbot/README.md) | A chat bot example on several instances and a local cluster |
-| [bench/refservice](bench/refservice/README.md) | The reference service that [plan/GOALS.md](plan/GOALS.md) measures |
-| [internal/cmd/gotato](internal/cmd/gotato/README.md) | The maintainers' test tool |
+| Module | Go version | What it is | Entry doc |
+|---|---|---|---|
+| `.` | 1.24 | Core runtime library (`gotato`, `ref`, `record`, `store`, `profile`, `model`, `host`, `testkit`) | [docs/runtime/README.md](docs/runtime/README.md) |
+| `adapter/http` | 1.24 | HTTP & SSE API over `host.Runner` | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
+| `adapter/mcp` | 1.25 | MCP server tools as a `gotato.ToolSet` | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
+| `apps/desktop` | 1.27.3 | Native desktop app (`gotato-desktop`), harness, and `gotato-run` | [apps/desktop/README.md](apps/desktop/README.md) |
+| `examples/larkbot` | 1.26 | Multi-instance Lark chat bot example with local `kind` cluster | [examples/larkbot/README.md](examples/larkbot/README.md) |
+| `bench/refservice` | 1.24 | Reference service measured by Runtime `GOALS.md` | [bench/refservice/README.md](bench/refservice/README.md) |
+| `internal/cmd/gotato` | 1.24 | Maintainers' internal test CLI (unversioned) | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |
 
-## How to use
+## Quick start
 
-The first task is one agent with one tool, answering a question.
+### Gotato Runtime (Go library)
 
-1. Build a model with `model.New`: a wire API, a connection with an endpoint and a key, and a `gotato.ModelConfig` that names the model and states its window. For a first run, `testkit.EchoModel` needs no key.
-2. Write a tool as a Go function with `gotato.NewFuncTool`. Its input type becomes the schema the model sees.
-3. Open a Session with `gotato.NewSession`, giving it the model, an instruction and the tool.
-4. Call `Prompt` with a user message. It runs the loop, asking the model, running the tool it calls and asking again, and returns when the Run settles with the final reply.
-
-To run on many pods, build a `host.Runner` over a Store with an AgentProfile registered, and give each request a Session ID. [Getting started](wiki/tutorials/getting-started.md) walks through the first task with code that runs as a test, and [Embed Gotato in a service](wiki/how-to/run-sessions-on-many-pods.md) goes on to pods. The chat bot in `examples/larkbot` runs on your machine with a fake chat platform and no secrets, and on a local cluster through a rolling deploy, a killed writer and a scale-down.
-
-## Architecture
-
-A request reaches any Instance, which is one copy of your service. The Instances never talk to each other: they meet only in your Store, and each layer imports only the layers below it.
-
-```text
- callers ──▶ your load balancer ──▶ Instance A │ Instance B │ Instance C     no arrows between Instances
-                                          │
- inside one Instance (a layer imports only the layers below it)
-
-   adapter/http   routes over the Runner                      ┐ beside the layers, import down:
-   host           the Runner: admit, claim, warm, drain       │   model        calls a model over HTTP ──▶ model providers
-   profile        AgentProfiles, TaskSpecs, the Registry      │   adapter/mcp  tool servers ──▶ MCP servers
-   store          the Store contract, the Writer, two stores  │   testkit      fakes for tests
-   record         the Record, compaction, read-back           ┘
-   gotato         the Session, the Loop, Model, Tool, Event
-   ref            the form of a reference
-                                          │ Records, Liveness rows, Definitions
-                                          ▼
-                 your Store: a database, files, or memory for tests
+```sh
+go get github.com/jinhuang712/gotato@v0.3.0
+go get github.com/jinhuang712/gotato/adapter/http@v0.3.0 # optional
+go get github.com/jinhuang712/gotato/adapter/mcp@v0.3.0  # optional, requires Go 1.25+
 ```
+
+See [docs/runtime/README.md](docs/runtime/README.md) for minimal usage, layer architecture, and the full Runtime documentation map.
+
+### Gotato Desktop
+
+From `apps/desktop` (with `ANTHROPIC_API_KEY` set or stored in `~/.config/gotato/env`):
+
+```sh
+cd apps/desktop
+go run ./cmd/gotato-desktop           # native window
+go run ./cmd/gotato-run "your prompt" # headless prompt, JSON lines out
+```
+
+See [apps/desktop/README.md](apps/desktop/README.md) for environment options and current status.
 
 ## Docs
 
-Start with the proposal to see why Gotato exists, and with the architecture to see how it fits together.
-
 | Doc | Answers |
 |---|---|
-| [PROPOSAL.md](PROPOSAL.md) | why Gotato exists, and what it refuses to become |
-| [PHILOSOPHY.md](PHILOSOPHY.md) | the beliefs behind it |
-| [DESIGNS.md](DESIGNS.md) | the guidelines every change must satisfy |
-| [plan/GOALS.md](plan/GOALS.md) | what is checked, and when |
-| [FEATURES.md](FEATURES.md) | what it does, and what it will do |
-| [plan/ROADMAP.md](plan/ROADMAP.md) | when, and how far along |
-| [plan/TODO.md](plan/TODO.md) | open defects and decisions |
-| [GLOSSARY.md](GLOSSARY.md) | one name per thing, and its name in code |
-| [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md) | how the parts fit together |
-| [specs/session.md](specs/session.md) | the Session, the Run and its ending |
-| [specs/events.md](specs/events.md) | Events: written, numbered, streamed, resumed |
-| [specs/context.md](specs/context.md) | what the model sees each Turn |
-| [specs/compaction.md](specs/compaction.md) | closing old history into Segments |
-| [specs/record.md](specs/record.md) | the Record: facts, log, forks, spilled results |
-| [specs/store.md](specs/store.md) | the Store contract, the Writer, the shipped stores |
-| [specs/profile.md](specs/profile.md) | AgentProfiles, TaskSpecs and the Registry |
-| [specs/host.md](specs/host.md) | the host: Claims, takeover, warm copies, drain |
-| [specs/tools.md](specs/tools.md) | Effects, tool search, calls, MCP, large results |
-| [specs/model.md](specs/model.md) | the model bridge, its four layers and retries |
-| [specs/errors.md](specs/errors.md) | what ran, and whether to retry |
-| [specs/http.md](specs/http.md) | the HTTP API: routes, errors as statuses, streaming and resuming |
-| [specs/mcp.md](specs/mcp.md) | an MCP server's tools as a tool set |
-| [specs/testing.md](specs/testing.md) | fakes at three levels, the reference workload, faults on purpose |
-| [plan/decisions/README.md](plan/decisions/README.md) | the choices made, with the ways not taken |
-| [RUNBOOK.md](RUNBOOK.md) | keeping a service built on Gotato running |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | changing Gotato itself, the checks, and cutting a release |
-| [wiki/README.md](wiki/README.md) | the wiki: where to start, by what you want to do |
-| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: the native desktop app, harness and headless command |
-| [examples/larkbot/README.md](examples/larkbot/README.md) | a Lark chat bot on several instances, and a local cluster to try it on |
-| [bench/refservice/README.md](bench/refservice/README.md) | the reference service that GOALS measures |
-| [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) | the maintainers' test tool |
-| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | a skill that helps a coding agent add Gotato to a Go project |
-| [AGENTS.md](AGENTS.md) | how to work in this repository |
-| [CHANGELOG.md](CHANGELOG.md) | what changed, newest first |
+| [ROADMAP.md](ROADMAP.md) | Monorepo dashboard: current state, next focus, and links into every module |
+| [AGENTS.md](AGENTS.md) | Repository-wide engineering rules, doc conventions, and checks |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributing workflow, module Go versions, checks, and release procedure |
+| [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, architecture, specs, features, issues, goals, decisions |
+| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: overview, design, features, roadmap, issues, goals |
+| [examples/larkbot/README.md](examples/larkbot/README.md) | Multi-instance Lark chat bot example and cluster scenarios |
+| [bench/refservice/README.md](bench/refservice/README.md) | Reference service benchmarks for startup, RSS, and footprint |
+| [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) | Maintainers' internal test CLI |
+| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | Coding-agent skill for embedding Gotato Runtime in a Go project |
 
 ## License
 

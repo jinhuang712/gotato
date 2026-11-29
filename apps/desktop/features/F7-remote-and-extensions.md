@@ -1,36 +1,38 @@
 # F7: Remote and extensions
 
-```
+```text
 F7: Remote and extensions
-├── F7.1: Local and remote Sessions in one window
-└── F7.2: Extensions in Go
+├── F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
+└── F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
 ```
 
-This group takes Gotato Desktop beyond one machine and one codebase. Both features are long-term: they wait for the daily tool to work and for a need to call for them, and the design of each is still open.
+This group extends Gotato Desktop beyond a single laptop Daemon and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start, while full multi-node cluster routing and third-party extensions wait until daily work proves the need.
 
 ---
 
 ## F7.1: Local and remote Sessions in one window
 
-The window shows Sessions that run on the person's machine beside Sessions that run on a server. A remote Session is reached over Gotato's HTTP API, and the person works with it as with a local one.
+Because the native desktop window (`window/`) already acts as a pure Client talking HTTP/1.1 + JSON + SSE (`after_seq`) to local per-PID Unix sockets via `adapter/http`, adding a remote Daemon or cloud cluster endpoint differs mainly in `DialContext` (HTTPS + authentication) and connection management. The person works with long-running server Sessions beside local Sessions inside one interface.
 
-- **Stance**: [Where does the harness run?](../PHILOSOPHY.md#where-does-the-harness-run)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
-  - [1. Gotato through its public API only](../DESIGNS.md#1-gotato-through-its-public-api-only)
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+- **Why**:
+  - [005: Client–Daemon separation with single-binary self-spawn](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)
 
 **Stories** (1):
 
-- The person follows a long task that runs on a server, to keep working when the laptop is closed.
+- The person starts an extensive task on a remote server cluster and watches its live stream, progress, and Overview sidebar smoothly from the native laptop window.
 
 ---
 
-## F7.2: Extensions in Go
+## F7.2: Extensions in Go and UI boundaries
 
-A developer adds to Gotato Desktop with Go code. What an extension can add and how it is loaded are not decided yet.
+A developer extends Gotato Desktop with Go services, custom tools, or custom structured rendering components. While the extension host runtime is deferred past v0.1, Skills (`F4.2`) and MCP (`F3.5`) keep declarative, versioned boundaries so mid/long-term custom UI extensions (such as custom component payloads emitted into the timeline) can plug in cleanly without embedding a webview or rewriting native view contracts.
 
-- **Stance**: [How does a service grow?](../PHILOSOPHY.md#how-does-a-service-grow)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 
 **Stories** (1):
 
-- A developer writes an extension for their own workflow, to add what Gotato Desktop does not ship.
+- A developer packages a custom MCP resource or workflow skill that renders clean native inspection summaries when daily work calls for it.

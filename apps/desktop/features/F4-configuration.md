@@ -1,54 +1,56 @@
 # F4: Configuration
 
-```
+```text
 F4: Configuration
-├── F4.1: Model and provider — which model answers
-├── F4.2: Skills — instructions the model loads when it needs them
+├── F4.1: Model and provider — which model answers (and inline Composer switching)
+├── F4.2: Skills — instructions the model loads when it needs them (load_skill)
 ├── F4.3: Rules — instructions every request carries
 ├── F4.4: Layers — Global, Workspace and Folder
-└── F4.5: Changes at the next Run — with no reload
+├── F4.5: RCU hot reload at the next Run — atomic snapshot swap with connection draining
+└── F4.6: Settings view — clean panel for provider, config layers, and shared MCP status
 ```
 
-The configuration is files on disk: which model answers, which skills and rules apply and which MCP servers are connected. The person changes a file, and Gotato Desktop picks the change up by itself.
+The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` watches and applies changes seamlessly between Runs with zero reload commands.
 
 ---
 
 ## F4.1: Model and provider
 
-The person names an endpoint, a key and a model. Any provider that speaks a wire API Gotato supports works through this configuration alone.
+The person names endpoints, keys, and models via configuration or environment variables (`ANTHROPIC_API_KEY`, `GOTATO_MODEL`, `GOTATO_EFFORT`, `GOTATO_ENDPOINT`, and `~/.config/gotato/env`), and switches model or reasoning effort directly from the inline `ModelSelector` inside the floating Composer footer (`S1`–`S4`, `S5`) for the next Run.
 
 - **Design**:
-  - [1. Gotato through its public API only](../DESIGNS.md#1-gotato-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
 
 **Stories** (1):
 
-- The person points Gotato Desktop at the provider they pay for, to use the model they trust.
+- The person selects a lighter model for a quick question in the Composer footer without disrupting an active Run's prefix.
 
 ---
 
 ## F4.2: Skills
 
-A skill is a `SKILL.md` file with instructions for one kind of task. Gotato Desktop finds the skills in the configured places and tells the model which exist. The model loads the body of a skill only when a task calls for it.
+A skill is a `SKILL.md` file holding instructions for a specialized workflow. The Daemon's `Service Registry` discovers skill summaries in the active `CatalogSnapshot` and lets the Agent load the full body on demand via `load_skill`, keeping inactive instructions out of Context until needed (`Loaded skills` in the Overview sidebar).
 
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
 **Stories** (1):
 
-- The person writes down how releases are cut, to have the Agent follow it whenever a release comes up.
+- The person defines twenty domain skills, and any conversation only pays prompt tokens for the one skill the task actually triggers.
 
 ---
 
 ## F4.3: Rules
 
-A rule file holds instructions that every request of a Session carries.
+A rule file holds instructions carried in the system prefix for matching requests.
 
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
 **Stories** (1):
 
-- The person states how they want replies written, to stop repeating it in every conversation.
+- The person states house style and repository constraints once, so every Run carries them automatically.
 
 ---
 
@@ -56,26 +58,41 @@ A rule file holds instructions that every request of a Session carries.
 
 The configuration has 3 layers:
 
-- **Global**: It holds for every Workspace.
-- **Workspace**: It holds for one Workspace.
-- **Folder**: It holds for one directory inside a Workspace.
+- **Global**: applies across every project scope.
+- **Workspace**: applies to one project directory.
+- **Folder**: applies to a specific subdirectory within a Workspace.
 
-How two layers that disagree combine is not decided yet.
+How two conflicting layers combine stays open in [How two layers that disagree combine](../plan/TODO.md#p2discussion-how-two-layers-that-disagree-combine).
 
 **Stories** (1):
 
-- The person gives one project its own skills, to keep them out of every other project.
+- One repository carries project-specific rules and skills without leaking into unrelated folders.
 
 ---
 
-## F4.5: Changes at the next Run
+## F4.5: RCU hot reload at the next Run
 
-A changed skill, rule or MCP server counts from the next Run. The person runs no reload command and restarts no Session. A Run that is under way keeps the configuration it started with.
+The `Service Registry` maintains the compiled rules, skills, and MCP server catalog as an immutable `CatalogSnapshot` published via `atomic.Pointer[CatalogSnapshot]`.
 
-- **Stance**: [What does a change of configuration ask of the person?](../PHILOSOPHY.md#what-does-a-change-of-configuration-ask-of-the-person)
+- Every active Run calls `Acquire()` at admission, pinning its snapshot from start to settle so provider prompt caches and in-flight MCP tool handles never break mid-Run.
+- When files on disk change, the Daemon builds a new snapshot by diffing against the current one, reuses unchanged MCP connections, atomically swaps the pointer for subsequent Runs, and closes retired MCP clients (`Connection Draining`) only after the old snapshot's reference count drops to zero.
+
+- **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
 - **Design**:
-  - [4. Configuration changes between Runs](../DESIGNS.md#4-configuration-changes-between-runs)
+  - [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
+- **Why**:
+  - [006: Microservice-cluster harness with RCU registry and shared layers](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)
 
 **Stories** (1):
 
-- The person edits a skill while a conversation is open, to have the next request follow the new text.
+- The person edits a skill or MCP entry while a long Run is active: the active Run finishes cleanly without losing cache or breaking connections, and the very next prompt picks up the update automatically.
+
+---
+
+## F4.6: Settings view
+
+Anchored to the bottom-left `⚙ Settings` trigger (`S6` in [UIUX.md](../specs/UIUX.md)), this clean panel surfaces active model/provider defaults, disk configuration layers (`Global`, `Workspace`, `Folder`), shared MCP server connection statuses, and an "Open config folder" shortcut without replacing disk-first configuration with database preferences.
+
+**Stories** (1):
+
+- The person checks which rules and MCP servers are connected and jumps straight to the config folder on disk to edit them.

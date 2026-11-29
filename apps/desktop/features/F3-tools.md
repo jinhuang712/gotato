@@ -1,82 +1,92 @@
 # F3: Tools
 
-```
+```text
 F3: Tools
 ├── F3.1: Read a file
 ├── F3.2: Write and edit a file
-├── F3.3: Search — file names and file contents
-├── F3.4: Shell — run a command
-└── F3.5: MCP servers — tools from outside
+├── F3.3: Protocol tools — update_session, load_skill, spawn_agent, send_message, read_agent
+├── F3.4: Shell and shared sandbox — foreground/background commands (covers file & content search)
+└── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
 ```
 
-The tools are what the Agent can do on the person's machine. They are Go code in the harness, so they work the same with the window and with the headless command. No tool asks before it acts: the person sees each call in the conversation and can stop the Run.
+The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
 
 ---
 
 ## F3.1: Read a file
 
-The Agent reads a file of the Workspace. A large file is read in parts.
+The Agent reads files within workspace/sandbox scope via `read`, with range/line windowing for large files. Code automatically records read/referenced paths into the Session's `Files` ledger.
 
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
 **Stories** (1):
 
-- The person asks about a piece of code, to get an answer drawn from the file itself.
+- The person asks about a file or document, and only the needed ranges enter Context while `Files` in Overview tracks what was read.
 
 ---
 
 ## F3.2: Write and edit a file
 
-The Agent creates a file or changes part of one.
+The Agent creates (`write`) or performs exact surgical replacements (`edit`) on files in workspace/sandbox scope. Code automatically computes diff stats (`+N -M`) and updates the Session's `Changed files` ledger.
 
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
 **Stories** (1):
 
-- The person asks for a change, to have it made in their files without copying it by hand.
+- The person asks for a change across several files, and `Changed files` immediately shows accurate line diffs without extra token calls.
 
 ---
 
-## F3.3: Search
+## F3.3: Protocol tools
 
-The Agent finds files by name and lines by content across the Workspace.
+Rather than bloating the environment toolset (file and content search run directly via [F3.4: Shell](#f34-shell) using `rg`, `fd`, and `find`), the harness exposes explicit protocol tools connecting Agents to the Shared Orchestration Layer and Service Registry:
+
+- `update_session`: updates semantic `Title`, `Status`, and structured step `Progress` ([F2.8](F2-sessions-and-workspaces.md#f28-self-reporting-sessions)).
+- `load_skill`: loads an on-demand `SKILL.md` body from the pinned RCU `CatalogSnapshot` ([F4.2](F4-configuration.md#f42-skills)).
+- `spawn_agent`, `send_message`, `read_agent`: orchestrates child `gotato.Session` instances over flat Runtime metadata ([F2.9](F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
 
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+- **Why**:
+  - [006: Microservice-cluster harness with RCU registry and shared layers](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)
 
 **Stories** (1):
 
-- The person asks where something is used, to learn it without knowing the file.
+- Complex tasks report clear step progress and load specialized skills lazily without polluting every turn's prompt prefix.
 
 ---
 
 ## F3.4: Shell
 
-The Agent runs a command in the Workspace and reads what it prints. The command can do whatever the person can do in a terminal, and nothing stands in its way but the person ([F1.6: Control a Run in flight](F1-conversation.md#f16-control-a-run-in-flight)).
+The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table and Overview sidebar). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`).
 
-- **Stance**: [Who stands between the Agent and a tool?](../PHILOSOPHY.md#who-stands-between-the-agent-and-a-tool)
+- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
-**Stories** (1):
+**Stories** (2):
 
-- The person asks the Agent to run the tests, to have it read the failures and fix them.
+- The Agent searches a codebase with `rg` or runs test suites synchronously via `bash` without needing bespoke search wrappers.
+- A long dev server or build watcher launches as a background task visible in Overview without blocking the main Run.
 
 ---
 
 ## F3.5: MCP servers
 
-The person names MCP servers in the configuration, and their tools join the Agent's own. Gotato Desktop holds one connection to each server and shares it among all Sessions, so a second Session starts no second server.
-
-The servers named in the configuration can change between Runs ([F4.5: Changes at the next Run](F4-configuration.md#f45-changes-at-the-next-run)).
+The person configures external MCP servers and resources once; the Daemon's `MCP Pool Service` (via `adapter/mcp`) maintains one shared connection per server across all active Sessions and sub-agents (`R4`). When configuration changes, the RCU `Service Registry` reuses unchanged MCP connections across snapshots and drains retired connections gracefully only after every active Run holding the previous snapshot settles.
 
 - **Design**:
-  - [1. Gotato through its public API only](../DESIGNS.md#1-gotato-through-its-public-api-only)
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
-  - [6. One more Session costs a goroutine](../DESIGNS.md#6-one-more-session-costs-a-goroutine)
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
+- **Why**:
+  - [006: Microservice-cluster harness with RCU registry and shared layers](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)
 
 **Stories** (1):
 
-- The person adds an MCP server for their tracker, to work on its tickets from a conversation.
+- Ten parallel sub-agents query one shared MCP database or issue tracker without spawning ten separate MCP server processes or tearing down active calls when another server reloads.

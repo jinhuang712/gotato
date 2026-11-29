@@ -11,16 +11,17 @@ Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model
 
 | You want | Read |
 |---|---|
-| add the module | `wiki/how-to/install.md` (pin `@v0.3.0`, never `@main`) |
-| one in-process agent, a tool, Events | `wiki/tutorials/getting-started.md` |
-| many pods, a Store, shutdown | `wiki/how-to/run-sessions-on-many-pods.md`, `wiki/tutorials/a-minimal-main.md` |
-| an HTTP API you can curl | `wiki/tutorials/http-in-five-minutes.md` (`adapter/http`, a module of its own) |
-| your own Tool, ToolSet or Model | `wiki/how-to/write-a-tool.md`, `wiki/how-to/group-and-supply-tools.md`, `wiki/how-to/wrap-a-model.md` |
-| your own database as the Store | `wiki/how-to/write-a-store-adapter.md` |
-| tests with no network | `wiki/how-to/test-with-fakes.md` |
-| change what the model sees, or hook a Turn | `wiki/reference/extension-points.md` |
-| MCP server tools | `adapter/mcp` (a module of its own, Go 1.25) |
-| a term you do not know | `GLOSSARY.md` |
+| add the module & minimal usage | `docs/runtime/README.md` (pin `@v0.3.0`, never `@main`) |
+| one in-process agent, a tool, Events | `docs/runtime/specs/session.md`, `docs/runtime/specs/events.md` |
+| many pods, a Store, shutdown | `docs/runtime/specs/host.md`, `examples/larkbot/README.md` |
+| an HTTP API you can curl | `docs/runtime/specs/http.md` (`adapter/http`, a module of its own) |
+| your own Tool, ToolSet or Model | `docs/runtime/specs/tools.md`, `docs/runtime/specs/model.md` |
+| your own database as the Store | `docs/runtime/specs/store.md`, `docs/runtime/specs/record.md` |
+| tests with no network | `docs/runtime/specs/testing.md` |
+| change what the model sees, or hook a Turn | `docs/runtime/specs/context.md`, `docs/runtime/specs/compaction.md` |
+| MCP server tools | `docs/runtime/specs/mcp.md` (`adapter/mcp`, a module of its own, Go 1.25) |
+| error codes, HTTP status, retries | `docs/runtime/RUNBOOK.md`, `docs/runtime/specs/errors.md` |
+| a term you do not know | `docs/runtime/GLOSSARY.md` |
 
 ## Rules that save time
 

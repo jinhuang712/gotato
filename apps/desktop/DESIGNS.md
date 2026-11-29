@@ -1,91 +1,118 @@
 # Designs
 
-A person's request and a model's replies go in. Finished work and a kept conversation come out. Between them sit a window, a harness with no window and Gotato's runtime.
+A request leaves a **Client**, travels over HTTP to a local or remote **Daemon** hosting the **Harness** service cluster, drives one or more **Sessions** through Gotato Runtime, and settles cleanly on disk. Six terms carry this page. A **Client** is any caller without execution ownership: the native window, the headless command, or a remote caller. A **Daemon** is the background process hosting one local Harness instance and exiting when no lease remains. The **Harness** is the cluster of decoupled Go services providing orchestration, configuration, MCP pooling, shared sandbox execution, storage, and model access. A **Session** is one durable conversation record running one Loop per active **Run**, where a **Safe Point** is any settled turn boundary where active tools have finished and state is durable on disk.
 
-Gotato Desktop (`apps/desktop`) is designed around 6 guidelines:
+Gotato Desktop (`apps/desktop`) is designed around eight guidelines in three groups. Each guideline is a question asked of every requirement before code is written; reversible engineering choices live in decision records, and internal mechanics live in specs.
 
-1. **Gotato through its public API only**: `apps/desktop` imports nothing internal to the runtime library.
-2. **One binary and a native window**: Go draws every pixel with none of these: cgo · a webview · HTML · JavaScript.
-3. **The harness has no window**: Everything an Agent needs works with no UI loaded.
-4. **Configuration changes between Runs**: A change counts from the next Run by itself and never inside one.
-5. **Keeping and holding are apart**: What the person keeps and what memory holds are decided separately.
-6. **One more Session costs a goroutine**: A new Session starts no process and shares what it can with the others.
+**What Gotato Desktop guarantees**
 
----
+1. **The Client never owns execution:** Closing, crashing, or upgrading a Client never terminates an active Run.
+2. **Configuration changes only between Runs:** An in-flight Run never shifts its instruction, skill, or MCP toolset mid-flight.
+3. **Failures stop honestly:** Planned stops drain cleanly to Safe Points, and hard crashes leave truth rather than guessed replays.
 
-## 1. Gotato through its public API only
+**How the Harness is shaped**
 
-`apps/desktop` lives in the Gotato monorepo as a Go module of its own with `replace github.com/jinhuang712/gotato => ../..`, and `boundary_test.go` forbids any package under `apps/desktop` from importing a package under `gotato/internal/`. What the runtime should provide and does not is fixed in the root module by the runtime's own rules (`../../AGENTS.md`). `apps/desktop` holds no workaround for such a gap, and builds only what belongs to an application.
+4. **Everything is a shared service:** Concurrent Sessions and sub-agents share one sandbox, one MCP pool, and one orchestration layer as goroutines.
+5. **Code tracks facts, the Agent reports intent:** Code maintains all deterministic observations at zero tokens; the Agent reports only sparse semantic state.
+6. **Memory follows caches and leases, not manual cleanup:** Idle Sessions leave memory once prompt caches cool, and empty Daemons exit by themselves.
 
-The cost is keeping the boundary clean even when a shortcut in `internal/` sits in the same checkout.
+**How Gotato Desktop is built**
 
-**Ask**: Can this be built on Gotato's public API alone?
+7. **Gotato Runtime through its public API only:** `apps/desktop` imports nothing internal to the runtime and adds no desktop role types to it.
+8. **One zero-cgo binary and a native window:** One pure-Go executable serves both the native window Client (no webview, HTML, or JavaScript) and its local Daemon.
 
-- **Stance**: [How does the desktop app stay outside the runtime library?](PHILOSOPHY.md#how-does-the-desktop-app-stay-outside-the-runtime-library)
-- **Decisions**:
-  - [001: The desktop app and harness live in the Gotato monorepo](specs/decisions/001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md)
+## 1. The Client never owns execution
 
----
+All tools, skills, rules, shared sandboxes, MCP connections, and Session orchestration live inside `harness/` and run inside the Daemon, completely free of `window/` and MyGo imports. The native desktop window, the headless runner, and remote clients all observe and control Sessions over one shared HTTP and server-sent-event contract, allowing instant Detach and seamless Reattach across restarts or upgrades.
 
-## 2. One binary and a native window
+It costs running and managing a local client–daemon transport even when a single laptop runs both halves.
 
-Gotato Desktop ships as one Go binary built with no cgo, and its window is native UI that Go draws. No part of the window is a web page. A part that fails its check is fixed in `apps/desktop` or in the toolkit until it passes.
+**Ask:** If the native window crashes, closes, or upgrades right now, do active Runs keep going uninterrupted and reattach cleanly?
 
-The cost is every part that a browser engine would have given for nothing, such as rich text and code highlighting.
+- **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
+- **Decisions:** [003](plan/decisions/003-a-headless-command-and-no-terminal-ui.md) headless runner and no TUI; [004](plan/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md) one Go module; [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) client–daemon separation and self-spawn.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md).
 
-**Ask**: Can Go draw this itself?
+## 2. Configuration changes only between Runs
 
-- **Stance**: [How native must the app be?](PHILOSOPHY.md#how-native-must-the-app-be)
-- **Decisions**:
-  - [002: The window is native UI with no webview to fall back on](specs/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md)
+A Session pins an immutable snapshot of its active rules, skills, and MCP servers when a Run starts and releases that pin only when the Run settles. Disk edits compute a diff, reuse unchanged MCP connections, swap the active snapshot atomically for subsequent Runs, and drain retired MCP clients once no active Run references the old snapshot. Users never invoke a reload command, and in-flight provider prompt caches stay intact from the first Turn to the last.
 
----
+It costs one Turn of latency when edits occur mid-Run, and changing prefixes between Runs still incurs cache rewrites on the next Run.
 
-## 3. The harness has no window
+**Ask:** Can editing a file on disk alter an active Run's prefix or pull an MCP connection out from under a running tool call?
 
-The tools, the skills, the rules and the configuration live in the harness, and the harness imports neither the window's code nor the UI toolkit. A command with no window (`cmd/gotato-run`) runs the same harness, and its binary holds no UI toolkit. Both rules are checked by `boundary_test.go`.
+- **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
+- **Decisions:** [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) RCU registry and snapshot draining.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
-The cost is that state the window would like to own, such as which Sessions are open, has to live below it.
+## 3. Failures stop honestly
 
-**Ask**: Does this still work with no window?
+During a local binary upgrade or planned shutdown, a fresh Daemon starts immediately on a dedicated per-process endpoint for new and idle work while the old Daemon drains running work cleanly to Safe Points and routes finishing requests to its writer endpoint until it exits. When an unexpected hard kill strikes mid-tool-call, recovery records an explicit interruption on any dangling call rather than replaying side effects blindly, leaving judgment to the model on resume.
 
-- **Stance**: [Where does the harness run?](PHILOSOPHY.md#where-does-the-harness-run)
-- **Decisions**:
-  - [003: A headless command and no terminal UI](specs/decisions/003-a-headless-command-and-no-terminal-ui.md)
-  - [004: One Go module until someone outside imports the harness](specs/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md)
+It costs handing post-crash inspection back to the model instead of hiding interruptions behind automatic replay proxies.
 
----
+**Ask:** On upgrade or unexpected kill, is every active Session either drained to a Safe Point or recorded with an explicit honest interruption?
 
-## 4. Configuration changes between Runs
+- **Stance:** [3. What belongs to code, and what belongs to the model?](PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
+- **Decisions:** [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) zero-downtime upgrade; [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) crash recovery boundary.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#daemon-lifecycle-upgrades-and-thermodynamics).
 
-A changed skill, rule or MCP server takes effect at the next Run with no action from the person. Inside a Run the configuration is one snapshot that never changes, so the front of each request stays the same from one Turn to the next.
+## 4. Everything is a shared service
 
-The cost is that a change made while a Run goes waits for the next one, and the first request after a change may read nothing from the provider's cache.
+Rather than giving each Session an isolated process and private tool copies, the Harness composes six decoupled logical Go services: Session and Orchestration, Service Registry, MCP Pool, Shared Sandbox and Execution, Store, and Model Gateway. Concurrent Sessions and delegated sub-agents run on goroutines in one local Daemon over shared MCP connections and one shared sandbox, coordinating asynchronously across flat Sessions via metadata and completion notices while preserving clean boundaries for multi-node cloud deployment.
 
-**Ask**: Does this change anything a Run already started with?
+It costs shared fate inside one Daemon process and strict discipline to avoid polluting shared services with session-specific mutable state.
 
-- **Stance**: [What does a change of configuration ask of the person?](PHILOSOPHY.md#what-does-a-change-of-configuration-ask-of-the-person)
+**Ask:** Does starting another Session or sub-agent reuse the shared sandbox, shared MCP pool, and shared orchestration layer without spawning processes?
 
----
+- **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
+- **Decisions:** [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) microservice-cluster harness and shared layers.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#ownership-split-and-logical-services).
 
-## 5. Keeping and holding are apart
+## 5. Code tracks facts, the Agent reports intent
 
-Open, Done and Archived say what a conversation means to the person. Whether it sits in memory is the runtime's business. No state of a conversation exists to give memory back, and no way of keeping a conversation holds memory while it idles.
+Every deterministically observable state — Session lifecycle, live execution activity, modified file diffs, read files, loaded skills, MCP server status, sub-agent trees, background tasks, and exact token and cost accounting — belongs to code at zero token cost. The Agent reports only sparse semantic state (conversation title, intent status, and structured step progress) via a single optional tool, skipping trivial turns and letting code reconcile stale progress whenever Runs finish or stop. Built-in environment tools stay minimal: read, write, edit, and shell execution (which also handles search), paired with crisp protocol tools and zero blocking approval modals.
 
-The cost is that the person cannot force memory back by hand.
+It costs keeping semantic steps slightly sparser than fixed code templates when an Agent chooses not to emit progress on trivial exchanges.
 
-**Ask**: Does the person have to do this to save memory?
+**Ask:** Are we asking the model to track a fact or call a wrapper that code or a shell command can already observe directly?
 
-- **Stance**: [Who frees the memory of a finished conversation?](PHILOSOPHY.md#who-frees-the-memory-of-a-finished-conversation)
+- **Stance:** [3. What belongs to code, and what belongs to the model?](PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model); [4. Who stands between the Agent and a tool?](PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
+- **Decisions:** [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) state split and minimal built-in tools.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
----
+## 6. Memory follows caches and leases, not manual cleanup
 
-## 6. One more Session costs a goroutine
+Navigation stays conversation-only in the desktop UI for v0.1, deferring manual archive states and workspace trees until daily work calls for them. Memory leaves automatically once an idle Session's provider prompt cache cools past its idle threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, active clients, runs, background tasks, and warm cached Sessions hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
 
-Every Session of one harness runs in the same process. Starting one starts a goroutine and nothing else: no process, no second copy of a tool and no second connection to an MCP server that another Session already uses. A Session that waits holds no goroutine at all.
+It costs manual memory-flush buttons, trusting timeout thresholds and lease accounting to reclaim RAM accurately.
 
-The cost is that the Sessions share a fate. A fault that brings the process down stops all of them at once, and a tool that misbehaves can disturb its neighbors.
+**Ask:** Can idle Sessions evict completely from memory and an idle Daemon exit without asking the user to archive anything?
 
-**Ask**: Does one more Session start anything but a goroutine?
+- **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
+- **Decisions:** [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) cache eviction and lease-based daemon exit.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#daemon-lifecycle-upgrades-and-thermodynamics).
 
-- **Stance**: [Is a harness an app or a service?](PHILOSOPHY.md#is-a-harness-an-app-or-a-service)
+## 7. Gotato Runtime through its public API only
+
+`apps/desktop` lives in its own Go module using only Gotato Runtime's public packages, verified on every test run by import boundary tests barring internal runtime packages. Orchestration hierarchies (`Sub-agents`), semantic session state (`Title`, `Status`, `Progress`), and shared sandboxes stay in application composition over flat `gotato.Session` metadata rather than leaking application role types into the core library. Missing runtime primitives are designed cleanly into the root module first under runtime rules.
+
+It costs keeping cross-cutting abstractions honest instead of taking shortcuts across internal packages in the same checkout.
+
+**Ask:** Does this belong strictly to `apps/desktop` over Runtime's public API, without adding application roles or desktop assumptions to Runtime?
+
+- **Stance:** [6. Why stay outside the runtime library?](PHILOSOPHY.md#6-why-stay-outside-the-runtime-library)
+- **Decisions:** [001](plan/decisions/001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md) monorepo module boundary; [007](plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md) standalone root evaluation module.
+- **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#import-boundaries).
+
+## 8. One zero-cgo binary and a native window
+
+Gotato Desktop builds as a single zero-cgo executable whose default mode launches the native MyGo window Client (with no webview, HTML, or JavaScript) and spawns itself as the background Daemon when no local Daemon answers. Headless runner entry points share the exact same Go module without linking UI dependencies, keeping one codebase and one toolchain across platforms while fixing any failing text, selection, or IME behavior natively in Go.
+
+It costs owning every rich-text layout, code block, selection range, and Chinese input-method quirk directly in Go rather than delegating to a browser engine.
+
+**Ask:** Does this compile in one zero-cgo Go binary and draw every screen element natively without embedded web views?
+
+- **Stance:** [5. How native must the desktop client be?](PHILOSOPHY.md#5-how-native-must-the-desktop-client-be)
+- **Decisions:** [002](plan/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md) native UI with no webview fallback; [004](plan/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md) one Go module; [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) single-binary self-spawn.
+- **How it works:** [UIUX.md](specs/UIUX.md).

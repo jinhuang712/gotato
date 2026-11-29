@@ -2,12 +2,12 @@
 
 ![Gotato Desktop](assets/hero.svg)
 
-> A Go agent harness built as a service: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop app as its first way in.
+> A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
 
-Gotato Desktop (`apps/desktop`) is the native desktop app and agent harness inside the [Gotato](../../README.md) monorepo. An agent in it is a goroutine while it works and a record on disk while it waits, so one more agent costs almost nothing. What sets it apart is that it is Go all the way: one binary with no cgo, whose window is native UI and never a web page.
+Gotato Desktop (`apps/desktop`) is the native desktop Client and local Daemon agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits, and the desktop window (`window/`) draws native UI with zero cgo and zero webview.
 
 > [!NOTE]
-> A proof of concept lives in this module (`cmd/gotato-desktop`, `cmd/gotato-run`), and nothing is released. The docs below say what Gotato Desktop will be and in which order.
+> A proof of concept lives in this module (`cmd/gotato-desktop`, `cmd/gotato-run`), and nothing is released yet. The docs below capture the planned Client–Daemon architecture, feature roadmap, UI specs, and tiered evaluation design.
 
 ---
 
@@ -17,7 +17,7 @@ From `apps/desktop`, with `ANTHROPIC_API_KEY` set (or saved in `~/.config/gotato
 
 ```sh
 cd apps/desktop
-go run ./cmd/gotato-desktop          # native window
+go run ./cmd/gotato-desktop           # native window client
 go run ./cmd/gotato-run "your prompt" # headless prompt, events as JSON lines
 ```
 
@@ -27,45 +27,48 @@ Check this module from the repository root with `scripts/check.sh apps/desktop`.
 
 ## What it does
 
-Every line is planned:
+Every item below is planned (with the `CP1` single-session proof of concept in place):
 
-- 🪶 **Cheap agents**: A new Session starts a goroutine and no process, so many work side by side.
-- 🗂️ **Done and not archived**: A finished conversation is set aside and stays whole, while memory takes care of itself.
-- 🔄 **No reload**: A changed skill, rule or MCP server counts from the next request.
-- 🖥️ **A native window**: Go draws every pixel, and the app stays light enough to leave open all day.
-- 🧰 **A harness with no window**: The same tools and configuration run behind a command, and later on a server.
-- 🔍 **What the model sees**: The window shows what each request holds and what it costs.
+- 🪶 **Client–Daemon with self-spawn**: One zero-cgo Go binary runs the pure native UI Client and auto-spawns the local Daemon (`Detach`/`Reattach` and zero-downtime `NotWriter`/`Drain` upgrades).
+- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`), shared MCP Servers & Resources, and shared Multi-Agent Orchestration run in-process locally and deploy cleanly to servers.
+- 🧊 **Automatic `Set Aside` & lease exit**: Idle Sessions evaporate from memory once their provider prompt cache cools past 30 minutes, and the Daemon exits to `0 MB` when all leases drop.
+- 🔄 **Zero-reload RCU config**: Edited skills, rules, and MCP servers swap atomically between Runs with connection draining and zero mid-Run cache breaks.
+- 🖥️ **Native window**: Go draws every pixel with live `Progress`, collapsible tool cards, Steer/Interrupt/Stop controls, conversation-only navigation, and the `Overview` sidebar.
+- 🧰 **Code facts vs agent intent**: Code maintains objective Lifecycle, Activity, resources, and costs; agents report only semantic `Title`, `Status`, and `Progress`.
 
 ---
 
 ## Architecture
 
-```
-ways in         a native window (cmd/gotato-desktop) · a headless command (cmd/gotato-run)
-                      │
-harness         tools · skills · rules · configuration, shared by every Session
-                      │  (public API only; boundary_test.go forbids gotato/internal/)
-Gotato runtime  the loop, the Session and its record (root module at ../..)
+```text
+clients         native window (cmd/gotato-desktop) · headless runner (cmd/gotato-run) · remote HTTPS
+                   │  HTTP/1.1 + JSON + SSE (per-PID Unix socket locally, HTTPS remotely)
+daemon cluster  Session & Orchestration · RCU Registry · MCP Pool · Shared Sandbox · Store · Model
+                   │  public API only; boundary_test.go forbids gotato/internal/
+Gotato runtime  the loop, Session, Record, Claim/Drain/NotWriter, Context compaction (../../)
 ```
 
 ---
 
 ## Docs
 
-12 docs:
+Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.md) to see what is open, or [../../ROADMAP.md](../../ROADMAP.md) for the whole monorepo.
 
-- [PROPOSAL.md](PROPOSAL.md): Why Gotato Desktop should exist.
+- [PROPOSAL.md](PROPOSAL.md): Why Gotato Desktop exists.
 - [PHILOSOPHY.md](PHILOSOPHY.md): The stances it is built on.
 - [DESIGNS.md](DESIGNS.md): The guidelines every design must meet.
 - [GLOSSARY.md](GLOSSARY.md): What its words mean.
-- [FEATURES.md](FEATURES.md): What it does and will do.
-- [plan/GOALS.md](plan/GOALS.md): What is checked and how.
-- [plan/ROADMAP.md](plan/ROADMAP.md): When, and how far along.
-- [plan/ISSUES.md](plan/ISSUES.md): The agreed work that adds no capability.
-- [plan/TODO.md](plan/TODO.md): What is still open.
-- [specs/decisions/](specs/decisions/): The choices made and the ones not taken.
+- [FEATURES.md](FEATURES.md): What it does and will do (grouped under [features/](features/)).
+- [plan/GOALS.md](plan/GOALS.md): What is checked, the 6-dimension / 40-metric / 4-tier evaluation framework, and how it runs.
+- [plan/ROADMAP.md](plan/ROADMAP.md): Checkpoints, current status, and next steps.
+- [plan/ISSUES.md](plan/ISSUES.md): Concrete test, baseline, and acceptance work.
+- [plan/TODO.md](plan/TODO.md): Open discussions and ideas.
+- [plan/decisions/README.md](plan/decisions/README.md): The choices made and the ones not taken.
+- [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md): How the window Client, Daemon cluster, and Gotato Runtime fit together.
+- [specs/UIUX.md](specs/UIUX.md): Window layout, conversation stream, controls, and Overview UI/UX spec.
+- [prototype/README.md](prototype/README.md): Visual wireframe pages for evaluating UI options.
 - [CHANGELOG.md](CHANGELOG.md): What changed in each release.
-- [AGENTS.md](AGENTS.md): How the work goes here.
+- [AGENTS.md](AGENTS.md): Module rules (extending [../../AGENTS.md](../../AGENTS.md)).
 
 ---
 

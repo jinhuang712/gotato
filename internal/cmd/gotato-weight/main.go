@@ -1,7 +1,7 @@
 // Command gotato-weight counts what a user of Gotato learns and depends on,
-// the weight of decision 053: the terms of GLOSSARY.md, and the exported names
+// the weight of decision 053: the terms of docs/runtime/GLOSSARY.md, and the exported names
 // and the settings of the shipped packages. It prints one line per package and
-// the totals. B13 in plan/GOALS.md tracks the totals.
+// the totals. B13 in docs/runtime/plan/GOALS.md tracks the totals.
 //
 //	go run ./internal/cmd/gotato-weight [repository root]
 //
@@ -118,7 +118,7 @@ func main() {
 	if len(os.Args) > 1 {
 		root = os.Args[1]
 	}
-	terms, err := countTerms(filepath.Join(root, "GLOSSARY.md"))
+	terms, err := countTerms(filepath.Join(root, "docs", "runtime", "GLOSSARY.md"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

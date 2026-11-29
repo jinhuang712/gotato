@@ -1,87 +1,104 @@
 # Issues
 
+Concrete test, acceptance, and baseline work items for `apps/desktop`. Open design discussions and future ideas live in [TODO.md](TODO.md).
+
 ---
 
 ## Summary
 
-```
+```text
 Issues
-└── test
-    ├── I2: A baseline of the four desktop apps
-    ├── I3: A frame-time probe
-    ├── I4: Offscreen tests of the conversation window
-    ├── I5: The task set
-    ├── I6: A baseline of the five agent CLIs
-    ├── I7: Tests of the tools and of the headless command
-    ├── I8: Scripts of daily scenarios
-    ├── I9: A set of daily failures
-    └── I10: A measurement of a long stay
+├── CP2.1 · Acceptance for the window
+│   ├── ⬜ I2: A baseline of the four desktop apps
+│   ├── ⬜ I3: A frame-time probe
+│   └── ⬜ I4: Offscreen tests of the conversation window
+├── CP3.1 · Acceptance for the harness & /eval/
+│   ├── ⬜ I5: The task set and root /eval/ pipeline
+│   ├── ⬜ I6: A baseline of the five agent CLIs
+│   └── ⬜ I7: Tests of the tools, RCU registry, crash recording, and headless command
+└── CP4.1 · Acceptance for daily use
+    ├── ⬜ I8: Scripts of daily scenarios
+    ├── ⬜ I9: A set of daily failures
+    └── ⬜ I10: A measurement of a long stay
 ```
 
-Each checkpoint builds its checks before its features, so all 9 issues are the checks themselves. (`scripts/check.sh apps/desktop` and CI already run gofmt, build, vet, `-race` tests and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so all 9 issues are the acceptance checks themselves. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
 ## I2: A baseline of the four desktop apps
 
+- status: ⬜ open
+- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
 - type: test
-- why: The comparisons with desktop apps need a number for each app, read by one script in the same way.
+- why: Comparisons [C1](GOALS.md#c1-memory-against-desktop-agent-apps) and [C2](GOALS.md#c2-idle-cpu-against-desktop-agent-apps) need a repeatable resident-memory and idle-CPU reading for each desktop app.
 - found: while the goals were set, 2026-11-29
 - touches:
-  - [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
-- next: Two things are open. No Codex desktop app was found on the machine, and the long conversation each app holds for the second state is not chosen.
+  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
+- next: Two things are open. No Codex desktop app was found on the machine, and the reference long conversation each app holds for the second state is not chosen.
 
 ---
 
 ## I3: A frame-time probe
 
+- status: ⬜ open
+- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
 - type: test
-- why: The two frame-time measures need the time of every frame the window draws, and nothing records it yet.
+- why: Measures [M5](GOALS.md#m5-frame-time-while-a-reply-streams) and [M6](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls) need frame render timings during streaming and 1,000-message scrolling (`Tier 0`).
 - found: while the goals were set, 2026-11-29
 - touches:
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- next: The UI toolkit has no call that returns frame times. With `MYGO_FRAME_STATS` set to a number of milliseconds it logs every frame slower than that with the time of each part, so the probe can read the log. Nobody has run it yet.
+- next: With `MYGO_FRAME_STATS` enabled to log slow frames and step durations, build the automated parser/probe script that drives streaming and scroll passes and records p95 frame time.
 
 ---
 
 ## I4: Offscreen tests of the conversation window
 
+- status: ⬜ open
+- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
 - type: test
-- why: The window has to be tested in process with no window on screen, because the maintainer uses the machine while the tests run. The tests cover 4 things: streaming · selection · a conversation of 1,000 messages · the composer.
+- why: Window UI behavior must pass deterministically in CI without launching a screen window (`Tier 0`). Covers: streaming Markdown, cross-paragraph selection/copy, 1,000-message virtualized scroll, floating composer (`ModelSelector`, `ContextRing`, attachments), and IME safety.
 - found: while the roadmap was set, 2026-11-29
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: The proof of concept has 3 offscreen tests: a prompt answered · Shift+Enter · Enter while composing. Streaming at length, selection and a conversation of 1,000 messages are still to test.
+- next: PoC has 3 composer offscreen tests; extend offscreen tests for streaming at length, text selection, `ui.List` follow/scroll-pause, inline composer controls, and live `ProgressView`.
 
 ---
 
-## I5: The task set
+## I5: The task set and root /eval/ pipeline
 
+- status: ⬜ open
+- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
 - type: test
-- why: The harness needs a fixed set of tasks with checks, so that its score and the scores of other tools mean the same thing.
-- found: while the roadmap was set, 2026-11-29
+- why: Evaluating Gotato Runtime, `apps/desktop`, and baseline CLIs cleanly across the 6 dimensions and 40 metrics in [GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers) requires building the independent `/eval/` Go module first ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
+- found: while goals and evaluation framework were set, 2026-11-29
 - touches:
   - [F3: Tools](../features/F3-tools.md)
-- next: [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds) has to be settled first.
+  - [GOALS.md](GOALS.md)
+- next: Settle the initial task list in [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), scaffold `/eval/` (`tasks`, `--extra-tasks`, `pricing.yaml`, `metrics/`, `judge/`, `--variant` + `gotato-eval diff`, `--max-cost` cap), and hook Tier 0 / Tier 1 / Tier 2 / Tier 3 runners.
 
 ---
 
 ## I6: A baseline of the five agent CLIs
 
+- status: ⬜ open
+- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
 - type: test
-- why: The comparison with agent CLIs needs each CLI run on the task set in its headless mode by one script.
+- why: Comparison [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis) and effectiveness/cost baselines need `claude --print`, `codex exec`, `agy`, `opencode run`, and `pi --print` adapters inside `/eval/` running on the same task set under `Tier 3`.
 - found: while the goals were set, 2026-11-29
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- next: Four headless modes are known: `claude --print` · `codex exec` · `opencode run` · `pi --print`. The headless mode of agy is not found yet.
+- next: Build `/eval/` CLI adapters for the 4 known headless modes and locate agy's headless invocation.
 
 ---
 
-## I7: Tests of the tools and of the headless command
+## I7: Tests of the tools, RCU registry, crash recording, and headless command
 
+- status: ⬜ open
+- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
 - type: test
-- why: Each tool needs tests on a temporary directory. The headless command has its end-to-end test since the proof of concept, and it will need more once it runs tools.
+- why: Every core harness capability needs `$0` `Tier 0` unit/integration tests before feature code ships: minimal 4 env tools (`read`, `write`, `edit`, `bash` foreground/background), protocol tools (`update_session`, `load_skill`, `spawn_agent`, `send_message`, `read_agent`), RCU `CatalogSnapshot` diff/swap & retired MCP connection draining, Shared MCP Pool reuse (`R4`), and `SIGKILL` faithful interrupted `ToolResult` recovery.
 - found: while the roadmap was set, 2026-11-29
 - touches:
   - [F3: Tools](../features/F3-tools.md)
@@ -92,20 +109,24 @@ Each checkpoint builds its checks before its features, so all 9 issues are the c
 
 ## I8: Scripts of daily scenarios
 
+- status: ⬜ open
+- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
 - type: test
-- why: The daily tool needs end-to-end scripts of whole scenarios, run through the offscreen window and the headless command.
+- why: End-to-end daily verification (`Tier 0` fake-model & offscreen UI scenarios + `Tier 2` targeted runs) must exercise the full Client–Daemon lifecycle before v0.1 release.
 - found: while the roadmap was set, 2026-11-29
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
   - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
-- next: [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means) names the scenarios.
+- next: Cover: UI Client Detach/Reattach via SSE `after_seq`; zero-downtime `NotWriter`/Safe-Point local Daemon upgrade; 30-min/cold-cache `Set Aside` and Daemon lease exit; multi-agent `spawn_agent` + `Notice` wakeup + right Overview sidebar updates; Objective state overriding stale Agent `Progress`; plus scenarios settled in [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means).
 
 ---
 
 ## I9: A set of daily failures
 
+- status: ⬜ open
+- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
 - type: test
-- why: A failure met in daily use should become a task with a check, so that it cannot come back unseen.
+- why: Every regression or failure mode met during daily dogfooding (bad edits, truncated commands, hung background jobs, stale progress, upgrade races) becomes a permanent regression case in `/eval/` and `Tier 0` suites.
 - found: in the first plan, 2026-11-29
 - touches:
   - [F3: Tools](../features/F3-tools.md)
@@ -114,9 +135,11 @@ Each checkpoint builds its checks before its features, so all 9 issues are the c
 
 ## I10: A measurement of a long stay
 
+- status: ⬜ open
+- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
 - type: test
-- why: Memory and idle CPU after hours of use need a script that drives Gotato Desktop and reads both.
+- why: Measure [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay), idle CPU, automatic `Set Aside` after 30-min / cold prompt caches, and clean lease-based Daemon exit over a multi-hour scripted run.
 - found: in the first plan, 2026-11-29
 - touches:
   - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- next: The number of hours is not chosen.
+- next: Pick scripted stay length and simulated idle gaps.

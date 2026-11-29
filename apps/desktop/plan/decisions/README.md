@@ -1,0 +1,15 @@
+# Decisions
+
+Architecture decisions specific to `apps/desktop` (Gotato Desktop and its harness). Repository-wide and runtime decisions live in [../../../../docs/runtime/plan/decisions/README.md](../../../../docs/runtime/plan/decisions/README.md).
+
+## The index
+
+| No. | Decided | Decision |
+|---|---|---|
+| [001](001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md) | 2026-11-29 | The desktop app and harness live in the Gotato monorepo |
+| [002](002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md) | 2026-11-29 | The window is native UI with no webview to fall back on |
+| [003](003-a-headless-command-and-no-terminal-ui.md) | 2026-11-29 | A headless command and no terminal UI |
+| [004](004-one-go-module-until-someone-outside-imports-the-harness.md) | 2026-11-29 | One Go module until someone outside imports the harness |
+| [005](005-client-daemon-separation-with-single-binary-self-spawn.md) | 2026-11-29 | Client–Daemon separation with single-binary self-spawn |
+| [006](006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) | 2026-11-29 | Microservice-cluster harness with RCU registry and shared layers |
+| [007](007-tiered-evaluation-pipeline-at-repo-root.md) | 2026-11-29 | Tiered evaluation pipeline at the repository root |

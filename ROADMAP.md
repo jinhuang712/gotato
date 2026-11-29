@@ -1,0 +1,48 @@
+# Gotato — Monorepo Roadmap
+
+This is the top-level map for any session entering Gotato. It summarizes what each product line owns, where it stands today, and what comes next.
+
+Status marks across the repository: `✅` done/met · `🚧` partial / built with a gap · `🟨` in progress · `⬜` planned/open · `❌` measured and not met.
+
+## Product lines at a glance
+
+| Product line | Modules | Current state | Open issues | Open discussions | Docs |
+|---|---|---|---|---|---|
+| **Gotato Runtime** (`docs/runtime/`) | `.`, `adapter/http`, `adapter/mcp` (plus `examples/larkbot`, `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); maintenance & app-driven primitives | 3 ([I1–I3](docs/runtime/plan/ISSUES.md)) | 0 (2 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
+| **Gotato Desktop** (`apps/desktop/`) | `apps/desktop` (`gotato-desktop`, `gotato-run`, harness) | `🟨 CP1` proof of concept (4/5 met; 1 window check open); Client–Daemon + microservice-cluster architecture + `/eval/` design locked (`005`–`007`) | 9 ([I2–I10](apps/desktop/plan/ISSUES.md)) | 10 near-term (3 deferred, 4 ideas) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
+
+> Planned cross-product evaluation module: **`/eval/`** at the repository root (6 dimensions, 40 metrics, 4 gated execution tiers; tracked in [I5](apps/desktop/plan/ISSUES.md#i5-the-task-set-and-root-eval-pipeline) and [decision 007](apps/desktop/plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
+
+## Now & Next
+
+1. **Close Desktop `CP1` ([apps/desktop/plan/ROADMAP.md](apps/desktop/plan/ROADMAP.md#cp1-a-proof-of-concept)):**
+   - Run `cd apps/desktop && go run ./cmd/gotato-desktop` with a real model on screen and verify the streamed reply renders cleanly.
+2. **Start Desktop `CP2` (native UI Client) and `CP3` (headless service cluster + `/eval/`) in parallel:**
+   - Follow the checkpoint rule: build each checkpoint's checks first (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines, `I7` minimal 4 env tools `read`/`write`/`edit`/`bash` + protocol tools + RCU registry + crash recording) and see them fail before building features.
+   - Settle the near-term open discussions in [apps/desktop/plan/TODO.md](apps/desktop/plan/TODO.md#open-discussions-near-term) that unblock those checks (Chinese input verification, visual polish for `01`–`04` wireframes, initial `/eval/` task suite, config layer precedence, sandbox shell bounds, HTTP client placement).
+3. **Keep Gotato Runtime lean and clean ([docs/runtime/plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md)):**
+   - Implement [I3](docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) (semantics-free mid-Run custom application event / metadata commit in `Record` & SSE) to unblock unified timeline persistence in `CP4.2` without adding role types to Runtime.
+   - Address remaining runtime backlog when prioritized: [I1](docs/runtime/plan/ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet) (live goal drivers) and [I2](docs/runtime/plan/ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020) (`lookup` 0.01 ms per-Turn overhead).
+
+## Checkpoints overview
+
+```text
+Gotato Monorepo
+├── Gotato Runtime (docs/runtime/)
+│   ├── ✅ CP1: The first release, 0.2.0 — distributed Sessions across instances (2026-10-29)
+│   ├── ✅ CP2: What a compaction takes out stays readable — refs & spilled results (2026-11-02)
+│   ├── ✅ CP3: Layers a team can replace — profiles, model layers, store/host seams (2026-11-03)
+│   └── ✅ CP4: The 0.3.0 release — goals re-verified, root + adapters tagged v0.3.0 (2026-11-29)
+└── Gotato Desktop (apps/desktop/)
+    ├── 🟨 CP1: A proof of concept — one window on one Session + headless gotato-run (4/5 met)
+    ├── ⬜ CP2: The native window holds a conversation — CP2.1 checks -> CP2.2 shell -> CP2.3 composer -> CP2.4 judge
+    ├── ⬜ CP3: The harness works with no window — /eval/ + 4 env tools & Shared Sandbox + RCU Registry + Shared MCP Pool -> CP3.6 judge
+    ├── ⬜ CP4: The daily tool, 0.1 — Client–Daemon self-spawn (Unix socket SSE), NotWriter/Drain upgrade, 30m Set Aside, Multi-Agent, Overview sidebar
+    └── ⬜ CP5: Remote and extensions — multi-node cloud deployment & declarative UI extension boundaries
+```
+
+## How a session finds what to do
+
+1. Read [AGENTS.md](AGENTS.md) for repo-wide rules, doc conventions, evaluation trigger policy, and test commands.
+2. Read this file to pick the product line and current focus.
+3. Open that product line's `plan/ROADMAP.md`, `plan/ISSUES.md`, and `plan/TODO.md` (and `apps/desktop/AGENTS.md` when touching `apps/desktop`). Consult `PROPOSAL.md`, `FEATURES.md`, `specs/`, and `plan/decisions/` in full on demand before editing what they own.

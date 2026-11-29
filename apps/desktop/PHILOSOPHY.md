@@ -1,83 +1,96 @@
 # Philosophy
 
-We believe an agent harness is a service, and that an agent in it should cost so little that nobody has to manage it. When a Session that waits holds nothing and one more Session is one more goroutine, the habits built around an agent's weight have no reason left: starting one only for a big job, running one at a time, archiving, reloading, closing a window to get memory back. Gotato Desktop is what a harness looks like once that belief is taken seriously, with a native desktop app in front of it.
+Agents on desktops are weighed down by habits borrowed from browser apps and terminal scripts: one heavy process per session, UI tied directly to execution, manual archive cleanup to reclaim RAM, and reload commands whenever config changes. When a harness runs as a lean Go service cluster behind a pure client window, every one of those habits disappears. This document answers seven first-principles questions about how Gotato Desktop should be built.
 
----
+## 1. Is a harness an app or a service cluster?
 
-## Is a harness an app or a service?
+**A harness is a decoupled cluster of services, and the native window is only one client into it.**
 
-**A harness is a service, and an app is one way into it.**
+Traditional agent tools merge execution and interface into one process and spawn fresh MCP servers per conversation. That decision silently dictates everything else: slow startup, reluctance to run small one-off tasks, lost work whenever a window crashes or updates, and one harness for a laptop beside a completely different one on servers.
 
-The harnesses people know are apps. Each ships as the terminal or the window it runs in, and each session is a process of its own. That shape decides what an agent can be: something heavy that a person starts with intent and tends while it lives.
+We separate client from daemon and divide the harness into clear logical services: orchestration over flat Sessions, configuration registry, shared MCP pool, shared execution sandbox, durable store, and model gateway. On a workstation, all six run in one background daemon over plain Go interfaces at function-call speed; in a server cluster, those same boundaries scale across machines over HTTP.
 
-We take the other shape. Sessions share one process as goroutines, talk through channels and share what they can, such as one connection to an MCP server. Then an agent is cheap enough to start for a job of one minute, and a dozen of them can work at once. A window, a command and an endpoint are ways into the same harness, and none of them is the harness.
+| Aspect | App-shaped harness | Service-cluster harness |
+|---|---|---|
+| One more Session | New process and duplicated MCP tools | One goroutine and metadata over shared pools |
+| Window crash or upgrade | Running tasks cut short mid-flight | Client detaches and reattaches; old daemon drains to a Safe Point |
+| Multi-agent work | Ad-hoc subprocesses or blocking waits | Flat Sessions sharing sandbox, MCP connections, and orchestration wakeups |
+| Desk vs cloud | Separate tools with diverging behavior | Identical HTTP contract and harness semantics everywhere |
 
-The cost is that one process holds every Session, so a fault that brings it down brings all of them down at once.
+**The other side.** A monolithic single process is simpler at first: no socket discovery, no daemon leases, no upgrade draining, and no cross-process stream recovery. Meanwhile, naming six logical services risks inviting distributed machinery long before a second node exists.
 
----
+**What it costs.** We accept the engineering discipline of a real client–daemon protocol from v0.1, while refusing premature distributed plumbing: locally everything stays in one Go daemon over ordinary interfaces until real server workloads demand network splits.
 
-## How does a service grow?
+## 2. Who manages memory, configuration, and lifecycle?
 
-**Designed as a service, grown by daily use.**
+**Machine resources follow caches, leases, and atomic swaps — never manual cleanup or reload commands.**
 
-A harness shaped like a service invites the rest of a platform: a control plane, a scheduler, an evaluation platform, a host for extensions, a public SDK. Each is reasonable, and each can be built long before anyone needs it. We keep the shape and refuse the hurry. The harness is a service from its first day, and a mechanism joins it only when a day of our own work has hurt without it.
+Asking users to mark threads archived to save memory confuses two unrelated things: whether a task is finished for the human, and whether live structs should stay in RAM. Asking users to run reload commands after editing a skill or MCP server treats an internal synchronization bug as user interface.
 
-The cost is that others wait. The harness becomes a public SDK after it has carried real work and stopped changing, not before.
+Memory reclamation follows cold prompt caches and active leases. Once an idle Session's provider prompt cache has cooled and its idle threshold passes (default 30 minutes), the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly. When no connected window client, active run, sub-agent, background task, or warm cached Session holds a lease, the daemon itself exits cleanly to zero memory.
 
----
+Configuration updates follow the same non-disruptive rule. Every active Run pins an immutable snapshot of skills, rules, and MCP tools from start to finish so provider prompt caches never break mid-flight and running tools keep their connections. Disk edits diff cleanly against the current snapshot, reuse unchanged MCP servers, publish the next snapshot for future Runs, and close retired connections only after active readers drain.
 
-## Where does the harness run?
+**The other side.** Explicit manual controls ("Unload now", `/reload`) are predictable, trivial to debug, and never surprise someone watching an idle timer or a background socket.
 
-**The same harness runs at a desk and on a server.**
+**What it costs.** Automatic eviction and snapshot draining have no human escape hatch, so clock thresholds, reference counting, and idle leases must be proven watertight by deterministic failure tests.
 
-The tools, the skills and the configuration are the harness, and none of them needs a window. If they did, work begun at a desk could not go on elsewhere without a second harness that behaves almost the same. We would rather have one. A Session at the desk and a Session on a server are then the same kind of thing.
+## 3. What belongs to code, and what belongs to the model?
 
-The cost is discipline: nothing the Agent needs may live in the window's code, however convenient that would be.
+**Code owns every deterministic fact, minimal environment execution, and honest failure records; the model owns only semantic intent and recovery judgment.**
 
----
+Asking a language model to maintain file diffs, elapsed timers, active subprocess counts, token totals, or strict lifecycle states wastes prompt tokens and invites drift. At the same time, over-engineering clever heuristic workflows in code — speculative tool replay after a hard crash, or bloated wrapper tools duplicating basic shell utilities — creates fragile abstractions that age poorly as models improve.
 
-## Who frees the memory of a finished conversation?
+| Responsibility | Owned by code | Owned by the model |
+|---|---|---|
+| Execution & resources | Lifecycle, live activity, changed/read files, loaded skills, MCP status, sub-agents, background tasks | Semantic conversation title, high-level status, optional step checklist |
+| Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`) plus crisp protocol tools | Composing shell commands (`rg`, `fd`, scripts) and choosing when to delegate |
+| Hard crash recovery | Committing an honest interruption marker on dangling tool calls | Inspecting real filesystem state on resume and deciding what comes next |
 
-**The runtime frees memory, and the person only says a thing is done.**
+Code truth always reconciles stale model state: if a Run fails, cancels, or settles, code overrides any lingering "in progress" step at once without another model round.
 
-Most desktop agent apps hand this job to the person and call it archiving. That joins two things that have nothing to do with each other. Whether a task is finished is a fact about the person's work. Whether a conversation sits in memory is a fact about the machine. An app that joins them makes the person pay for the machine with their own order of things: they archive a conversation they still care about, only to get memory back.
+**The other side.** A model given explicit search tools (`grep`, `glob`) and automatic retry-on-crash proxies can feel slightly more guided on weak models, and mandatory structured progress reporting on every turn would make UI checklists uniformly populated even on simple chats.
 
-Gotato Desktop keeps the two apart. The person marks a conversation as done to set it aside, and that is all the word means. The runtime keeps the conversation in its store, drops it from memory when it has been idle, and loads it again when it is opened. The cost is that the person cannot force memory back by hand, so the runtime has to get it right.
+**What it costs.** We give up specialized tool wrappers that duplicate shell power, skip progress updates on trivial replies, and accept that after an unexpected kill the resumed model takes one inspection turn to verify side effects rather than trusting automatic replay.
 
----
+## 4. Who stands between the Agent and a tool?
 
-## What does a change of configuration ask of the person?
+**Nobody does. The person watches live execution and steers or stops a Run whenever they choose.**
 
-**A change takes effect by itself, and nobody reloads.**
+Asking confirmation before every read or shell command looks safe and works the other way: approved dozens of times an hour, humans start clicking without reading. Real oversight happens when live tool activity and step progress remain transparent in the stream and the person can queue a `Steer`, trigger an `Interrupt`, or `Stop` execution immediately without waiting for a turn to finish.
 
-Other harnesses ask for a reload or a restart after a skill, a rule or an MCP server changes. The reload exists for the harness's sake: it does not know that something changed, or it cannot swap it while it runs. We consider that a defect the person should never see. A change to a file is already a statement of what the person wants.
+**The other side.** A single errant shell command executes immediately without a guardrail prompt in front of it, and regulated environments often require policy gates for external side effects.
 
-The stance has a limit. A change never reaches into a request that is under way, because the model's provider reuses the unchanged front of a request, and a change in the middle throws that away. So a change waits for the next request the person makes, and by then it counts.
+**What it costs.** Removing tool-approval modals leaves workspace/sandbox boundaries and attentive human supervision as the primary defense against destructive commands.
 
----
+## 5. How native must the desktop client be?
 
-## How native must the app be?
+**Native all the way: one zero-cgo Go binary draws its own window, with no browser engine to fall back on.**
 
-**Native all the way: one Go binary draws its own window, and a part that falls short is fixed, never swapped for a web page.**
+Every desktop agent app that keeps an embedded webview ends up putting complex rendering — rich Markdown, code blocks, cross-paragraph selection, smooth virtualized lists — back inside Chromium or WebKit. That restores the gigabyte memory footprint and multi-process sprawl we built Gotato Desktop to leave behind.
 
-A reasonable team would keep a webview in reserve. Rendering rich text is hard, a browser engine does it well, and the toolkit Gotato Desktop builds on is young. We refuse the reserve anyway. A web page inside the window is the first step back to the weight native Go UI exists to remove, and a fallback that exists gets used: every hard part would find its way into it.
+**The other side.** The UI toolkit (MyGo) is young, and native text selection, syntax highlighting, and Chinese input-method composition are genuinely hard to build without a DOM. Keeping a webview fallback inside hard views would ship a polished screen months sooner.
 
-Go is the reason this is worth the trouble. One language from the runtime to the window means one binary for every platform, no second runtime to install and no boundary where a Session has to be copied from one world into another.
+**What it costs.** When a native widget, scroll path, or input-method case fails its check, there is no browser escape hatch; we fix it in `window/` or upstream in MyGo until it passes, even if a window checkpoint waits.
 
-The cost is real. When a native part fails its check, there is no quick way out and no date by which we give up. We fix it in `apps/desktop`, or in the toolkit, until it passes.
+## 6. Why stay outside the runtime library?
 
----
+**Gotato Desktop is a strict consumer of Gotato Runtime's public API, never one of its internal packages.**
 
-## How does the desktop app stay outside the runtime library?
+Gotato Runtime exists to embed lightweight, role-free loops inside Go cloud services. Pulling desktop tools, UI dependencies, workspace conventions, sub-agent types, or progress schemas into the root runtime module would tax every server adopter with complexity they never asked for. Enforcing a clean public-API boundary guarantees that whenever the harness genuinely lacks a primitive — such as persisting generic mid-Run application events on a unified timeline — that capability is distilled down to its smallest role-free form and added to Runtime by Runtime's own rules.
 
-**The desktop app and harness are users of the runtime library, not one of its layers.**
+**The other side.** Reaching across internal helpers or baking `Subagent` and `Progress` types directly into Runtime is much faster to implement inside one monorepo.
 
-Gotato's core library (`../..`) is built for cloud services, and it keeps a general assistant, a ready-made client and a catalog of tools out of its root module. `apps/desktop` builds all three inside the same monorepo as a Go module of its own. Placed in the root module, the app would pull desktop dependencies and shortcuts into cloud services. Kept in `apps/desktop` with `boundary_test.go` barring `gotato/internal/`, it meets the runtime through its public API alone: when the public API falls short, the gap shows at once and is fixed in the runtime by its own rules.
+**What it costs.** Maintaining separate Go modules and writing small application composition adapters over generic Runtime metadata and extension points takes extra design discipline on every cross-cutting feature.
 
----
+## 7. How do we know a change made the harness better?
 
-## Who stands between the Agent and a tool?
+**Measure behavior deterministically first, gate live spending by tier, and test ablations against baselines.**
 
-**Nobody does. The person watches, and stops it when they must.**
+Prompt tuning, context layouts, compaction rules, and multi-agent tools change subtle behaviors: a tweak that cuts prompt tokens can double failed retries, break provider prefix caching, or make weaker models lose track. Intuition alone cannot separate gains from regressions, yet running every benchmark against live models on every edit wastes money and time.
 
-An approval before each tool call looks safe and works the other way: asked thirty times in an hour, a person stops reading the question. We put the person where their attention holds, in front of what the Agent is doing, with a way to steer it or stop it at any moment. The cost is plain. A shell tool can do whatever the person can, and nothing but the person stands in its way.
+So evaluation lives outside both Runtime and the desktop app as a shared, budget-guarded discipline with explicit tiers: instant `$0` correctness and durability checks in CI, strictly capped smoke runs after harness edits, and maintainer-approved ablations and multi-CLI baselines at checkpoint gates.
+
+**The other side.** Running curated real-model tasks by intuition as issues appear avoids building and maintaining benchmark fixtures, pricing tables, and competitor adapters.
+
+**What it costs.** Maintaining an honest multi-tier benchmark suite alongside feature work slows early experimentation slightly so later changes stay grounded in measured numbers rather than guesswork.

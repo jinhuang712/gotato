@@ -36,11 +36,11 @@ func defaultsOf(code gotato.ErrorCode) *gotato.RuntimeError {
 	return sentinel
 }
 
-// RUNBOOK.md keeps the one table of error codes: not run, retryable, HTTP
-// status and exit code. This fails when a row and the code differ, when a code
-// has no row, or when a row names a code that does not exist.
+// docs/runtime/RUNBOOK.md keeps the one table of error codes: not run, retryable,
+// HTTP status and exit code. This fails when a row and the code differ, when a
+// code has no row, or when a row names a code that does not exist.
 func TestRunbookErrorTableMatchesTheCode(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "RUNBOOK.md"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "runtime", "RUNBOOK.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRunbookErrorTableMatchesTheCode(t *testing.T) {
 	}
 	for _, code := range append(gotato.ErrorCodes(), host.ErrorCodes()...) {
 		if !seen[code] {
-			t.Errorf("RUNBOOK.md has no row for %s", code)
+			t.Errorf("docs/runtime/RUNBOOK.md has no row for %s", code)
 		}
 	}
 }

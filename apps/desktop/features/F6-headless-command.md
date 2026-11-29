@@ -13,11 +13,11 @@ The headless command runs the harness with no window. It exists for tests and me
 
 The person or a script gives the command one prompt. The command runs it with the same tools and configuration the window would use, prints each event as a line of JSON and exits when the Run settles.
 
-- **Stance**: [Where does the harness run?](../PHILOSOPHY.md#where-does-the-harness-run)
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
-  - [3. The harness has no window](../DESIGNS.md#3-the-harness-has-no-window)
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 - **Why**:
-  - [003: A headless command and no terminal UI](../specs/decisions/003-a-headless-command-and-no-terminal-ui.md)
+  - [003: A headless command and no terminal UI](../plan/decisions/003-a-headless-command-and-no-terminal-ui.md)
 
 **Stories** (2):
 

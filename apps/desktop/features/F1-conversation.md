@@ -1,33 +1,34 @@
 # F1: Conversation
 
-```
+```text
 F1: Conversation
 ├── F1.1: Streaming replies — Markdown and code as they arrive
 ├── F1.2: Selection and copy — any text in the conversation
-├── F1.3: Composer — where the person writes
+├── F1.3: Composer — floating card with attachments, inline model/effort, context ring
 │   ├── F1.3.1: Input methods — Chinese and other composed input
 │   ├── F1.3.2: Several lines — a message longer than one line
 │   └── F1.3.3: Paste an image or a file — sent with the message
 ├── F1.4: Long conversations — 1,000 messages and more
 ├── F1.5: Tool calls — what the Agent did and what came back
-└── F1.6: Control a Run in flight — change its course or end it
-    ├── F1.6.1: Steer — a message taken at the next Turn
-    ├── F1.6.2: Interrupt — a message taken at once
-    └── F1.6.3: Stop — end the Run
+├── F1.6: Control a Run in flight — change its course or end it
+│   ├── F1.6.1: Steer — a message taken at the next Turn
+│   ├── F1.6.2: Interrupt — a message taken at once
+│   └── F1.6.3: Stop — end the Run
+└── F1.7: Live progress — step checklist and objective activity inside the conversation window
 ```
 
-The conversation is the window's main view: the messages of one Session from top to bottom, with a composer under them. The person reads replies as they arrive, writes the next message and watches what the Agent does. Every part of it is native UI.
+The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../specs/ARCHITECTURE.md)).
 
 ---
 
 ## F1.1: Streaming replies
 
-A reply appears while the model writes it. Markdown is laid out as it streams, and a code block is highlighted by its language. The reply is ordinary text once it ends: it can be selected and copied like any other.
+A reply appears while the model writes it. Markdown is laid out as it streams, and a code block is highlighted by its language. Once the Turn settles, the committed `FinalMessage` replaces the preview and renders as selectable ordinary text.
 
 - **Design**:
-  - [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 - **Why**:
-  - [002: The window is native UI with no webview to fall back on](../specs/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md)
+  - [002: The window is native UI with no webview to fall back on](../plan/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md)
 
 **Stories** (1):
 
@@ -37,10 +38,10 @@ A reply appears while the model writes it. Markdown is laid out as it streams, a
 
 ## F1.2: Selection and copy
 
-The person selects any text in the conversation with the pointer and copies it. A selection can run across paragraphs.
+The person selects any text in the conversation with the pointer and copies it. A selection can run across paragraphs, and code blocks offer quick copy actions.
 
 - **Design**:
-  - [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
 **Stories** (1):
 
@@ -50,14 +51,15 @@ The person selects any text in the conversation with the pointer and copies it. 
 
 ## F1.3: Composer
 
-The composer is the text box under the conversation. The person writes a message in it and sends it. While a Run goes, what they send becomes a Steer or an Interrupt ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
+The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds file/image attachment (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), the clickable `ContextRing` occupancy indicator, and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
 
 - **Design**:
-  - [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
+  - [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
 
 **Stories** (1):
 
-- The person writes the next request in their own language, to ask for what they need without switching tools.
+- The person switches model or effort right in the composer footer without hunting through headers or losing an active Run's prefix.
 
 ---
 
@@ -69,22 +71,22 @@ The composer takes composed input, such as Chinese typed through pinyin. Text th
 
 ### F1.3.2: Several lines
 
-A message can hold several lines. The composer grows with the text and moves the caret by line.
+A message can hold several lines. The composer grows smoothly with the text (up to 8 lines before scrolling) and moves the caret by line.
 
 ---
 
 ### F1.3.3: Paste an image or a file
 
-The person pastes an image or a file into the composer, and it goes to the model with the message.
+The person pastes an image or picks a file into the composer (`+`), and it goes to the model as a removable attachment chip with the message.
 
 ---
 
 ## F1.4: Long conversations
 
-A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view. While a reply streams, the view follows its end. It stops following when the person scrolls up and follows again when they return to the end.
+A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it.
 
 - **Design**:
-  - [2. One binary and a native window](../DESIGNS.md#2-one-binary-and-a-native-window)
+  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
 **Stories** (1):
 
@@ -94,13 +96,13 @@ A conversation of 1,000 messages or more scrolls without stutter, because the wi
 
 ## F1.5: Tool calls
 
-Each tool call of the Agent shows in the conversation where it happened: the tool, what it was given and what came back. A call under way is marked as running, and a failed one shows its error.
+Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
 
-- **Stance**: [Who stands between the Agent and a tool?](../PHILOSOPHY.md#who-stands-between-the-agent-and-a-tool)
+- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 
 **Stories** (1):
 
-- The person watches which files the Agent changes, to stop it before it goes further in the wrong place.
+- The person watches which files or commands the Agent runs, to stop it before it goes further in the wrong place.
 
 ---
 
@@ -108,7 +110,7 @@ Each tool call of the Agent shows in the conversation where it happened: the too
 
 While a Run goes, the person can change its course or end it. Nothing they do waits for the Run to finish first.
 
-- **Stance**: [Who stands between the Agent and a tool?](../PHILOSOPHY.md#who-stands-between-the-agent-and-a-tool)
+- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 
 **Stories** (2):
 
@@ -119,7 +121,7 @@ While a Run goes, the person can change its course or end it. Nothing they do wa
 
 ### F1.6.1: Steer
 
-A message sent while a Run goes is taken at the next Turn. Up to 8 messages can wait, which is Gotato's limit.
+A message sent while a Run goes is taken at the next Turn (`SteerQueueBar`). Up to 8 messages can wait, which is Gotato's limit.
 
 ---
 
@@ -131,4 +133,19 @@ An Interrupt is taken at once. The model call under way is cut short and the tex
 
 ### F1.6.3: Stop
 
-Stop ends the whole Run. What was saved up to that point stays in the conversation.
+Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation.
+
+---
+
+## F1.7: Live progress
+
+During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count, automatically reconciling any stale step once a Run settles or fails.
+
+- **Design**:
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+- **Specs**:
+  - [UIUX.md](../specs/UIUX.md#component-inventory)
+
+**Stories** (1):
+
+- On a multi-step task, the person checks overall step progress right inside the conversation pane without opening side panels or reading raw logs.
