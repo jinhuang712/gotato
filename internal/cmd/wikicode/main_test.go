@@ -40,3 +40,18 @@ func TestAProbePageGetsOneProblemForEachMistake(t *testing.T) {
 		t.Errorf("problems = %d, want 4:\n%s", problems, out.String())
 	}
 }
+
+// A build that stops before it compiles, as on a module that asks for a newer
+// Go than the one running, is an error and not a check with no problems.
+func TestABuildThatStopsBeforeCompilingIsAnError(t *testing.T) {
+	work := t.TempDir()
+	if err := os.WriteFile(filepath.Join(work, "go.mod"), []byte("module probe\n\ngo 1.999\n"), filePerm); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "probe.go"), []byte("package probe\n"), filePerm); err != nil {
+		t.Fatal(err)
+	}
+	if problems, err := compile(work, nil); err == nil {
+		t.Errorf("compile returned no error, and problems %q", problems)
+	}
+}

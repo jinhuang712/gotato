@@ -12,7 +12,8 @@
 // reader's own package is not compiled. A page with a block names a test that
 // runs it ("run as a test: `TestName`", which must exist) or says that no
 // test runs it. It prints one line per problem, as page:line, and exits 1 if
-// there is any.
+// there is any, or 2 when it cannot check, as when go build stops before it
+// compiles.
 package main
 
 import (
@@ -47,7 +48,9 @@ const (
 )
 
 // modules are the repository's modules a block may import, by their folder.
-var modules = []string{".", "adapter/http", "adapter/mcp"}
+// adapter/mcp is left out: its go.mod asks for a newer Go than the root's,
+// which CI runs this check with, and no page has a block that uses it.
+var modules = []string{".", "adapter/http"}
 
 // packages maps a package name a block uses to its import path. A name whose
 // import differs from its last element gets an import name.
@@ -117,7 +120,9 @@ func run(root, wiki string, out io.Writer) int {
 		}
 	}
 	l.write(work)
-	problems = append(problems, compile(work, blocks)...)
+	compiled, err := compile(work, blocks)
+	check(err)
+	problems = append(problems, compiled...)
 	for _, p := range problems {
 		fmt.Fprintln(out, p)
 	}
@@ -435,19 +440,25 @@ func imports(file *ast.File) string {
 // diagnostic is one line of the compiler's output.
 var diagnostic = regexp.MustCompile(`^(?:\./)?([^:\s]+\.go):(\d+):\d+: (.*)$`)
 
-// compile builds the work module and returns its errors, at the page's line.
-func compile(work string, blocks []block) []string {
+// compile builds the work module and returns its errors, at the page's line,
+// or an error when the build stops before it compiles.
+func compile(work string, blocks []block) ([]string, error) {
 	cmd := exec.Command("go", "build", "-gcflags=-e", "./...")
 	cmd.Dir, cmd.Env = work, append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off", "GOPROXY=off")
-	out, _ := cmd.CombinedOutput()
+	out, err := cmd.CombinedOutput()
 	byFile := map[string][]block{}
 	for _, b := range blocks {
 		byFile[b.file] = append(byFile[b.file], b)
 	}
 	var problems []string
+	compiled := false
 	for line := range strings.SplitSeq(string(out), "\n") {
 		m := diagnostic.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil || forgiven.MatchString(m[3]) {
+		if m == nil {
+			continue
+		}
+		compiled = true
+		if forgiven.MatchString(m[3]) {
 			continue
 		}
 		n, _ := strconv.Atoi(m[2])
@@ -458,7 +469,11 @@ func compile(work string, blocks []block) []string {
 		}
 		problems = append(problems, fmt.Sprintf("%s:%d: %s", b.page, b.line+n-b.shift-1, m[3]))
 	}
-	return problems
+	// [CONTRACT] check.sh must compile the blocks: a build that stops before it compiles prints no error of a block, and would pass.
+	if err != nil && !compiled {
+		return nil, fmt.Errorf("go build stopped before it compiled the blocks: %w\n%s", err, bytes.TrimSpace(out))
+	}
+	return problems, nil
 }
 
 // blockAt returns the block of a file that holds the file's line n.
