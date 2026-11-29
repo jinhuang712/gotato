@@ -1,0 +1,199 @@
+// Package window is what the person sees and types into: the list of
+// conversations, the conversation of one Session, and the composer under it,
+// drawn as native UI. It is a Client of the Daemon: it reads a Session's
+// Events, sends what the person types, and holds no logic of the Agent.
+package window
+
+import (
+	"context"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// Config is what an App is built from.
+type Config struct {
+	// Backend is the Daemon. A nil one draws the window with nothing behind
+	// it.
+	Backend Backend
+	// Post runs a function on the UI thread and redraws, as a window's Update
+	// does. The App calls it from the goroutines that read the Daemon.
+	Post func(fn func())
+	// Home is the person's home directory, which a path is shown relative to.
+	Home string
+	// Now is the clock ages are counted from. Nil is time.Now.
+	Now func() time.Time
+	// PickFolder asks the person for a folder, starting at from, and may
+	// block. Nil leaves the folder of a new conversation as it is.
+	PickFolder func(from string) (dir string, ok bool)
+}
+
+// App is the window's state: the Sessions the Daemon lists, the one that is
+// open, and which panes show. Its fields are read and written on the UI
+// thread only.
+type App struct {
+	cfg  Config
+	look *look
+	// ctx ends when the window closes, and with it every call to the Daemon.
+	ctx  context.Context
+	stop context.CancelFunc
+
+	// convs holds the conversations opened so far, by Session ID.
+	convs map[string]*conversation
+	// loaded says the Daemon's catalog arrived, and problem what the last
+	// call that belongs to no conversation could not do.
+	loaded  bool
+	problem string
+
+	// sessions is the Daemon's list, most recently updated first, and
+	// selected the ID of the open one ("" before the first message of a new
+	// conversation).
+	sessions []contract.SessionInfo
+	selected string
+	rows     ui.ListState
+	// catalog is what a new Run would be built from: the models, and whether
+	// a key is set.
+	catalog contract.Catalog
+	// status is what the Daemon last said about itself, and link how the
+	// connection to it stands.
+	status contract.Status
+	link   linkState
+
+	// sidebarHidden and overviewShown say which side panes show.
+	sidebarHidden bool
+	overviewShown bool
+
+	// draft is the text in the composer, and workspace the directory a new
+	// conversation works in.
+	draft     string
+	workspace string
+	composer  ui.Handle
+
+	// pickedModel and pickedEffort are what the person chose for the next
+	// Run, and modelOpen says whether the selector shows.
+	pickedModel  string
+	pickedEffort string
+	modelOpen    bool
+	// sendOpen says whether the menu of ways to send shows.
+	sendOpen bool
+	// contextUsed is the share of the model's context window in use.
+	contextUsed float32
+}
+
+// linkState is how the connection to the Daemon stands.
+type linkState int
+
+const (
+	// linkUp is a Daemon that answers.
+	linkUp linkState = iota
+	// linkRetrying is a connection that dropped and is being made again.
+	linkRetrying
+	// linkDown is a Daemon that cannot be reached.
+	linkDown
+)
+
+// New returns an App with nothing loaded yet.
+func New(cfg Config) *App {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	return &App{cfg: cfg, workspace: cfg.Home, ctx: ctx, stop: stop, convs: map[string]*conversation{}}
+}
+
+// Close ends every call to the Daemon. The Runs go on there.
+func (a *App) Close() { a.stop() }
+
+// View builds the window: the sidebar, the conversation with its header, and
+// the Overview pane.
+func (a *App) View(c *ui.Context) {
+	a.look = useLook(c)
+	bar := c.TitleBar()
+	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
+		if !a.sidebarHidden {
+			a.sidebar(c, bar)
+		}
+		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
+			a.header(c, bar)
+			a.body(c)
+		})
+	})
+}
+
+// header builds the bar over the conversation: the sidebar's toggle, the
+// title, and the Overview's toggle. The window is dragged by it.
+func (a *App) header(c *ui.Context, bar ui.TitleBar) {
+	left := float32(headerPad)
+	if a.sidebarHidden {
+		left += bar.Left
+	}
+	ui.Row(c).Height(headerHeight).Shrink(0).Padding(0, headerPad, 0, left).Gap(gapTight).DragWindow().Children(func() {
+		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
+			a.sidebarHidden = !a.sidebarHidden
+		}
+		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
+		if a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
+			a.overviewShown = !a.overviewShown
+		}
+	})
+}
+
+// headerPad is the room at each end of the header.
+const headerPad = 10
+
+// title is the title of the open conversation.
+func (a *App) title() string {
+	if s, ok := a.session(a.selected); ok && s.Title != "" {
+		return s.Title
+	}
+	return "New conversation"
+}
+
+// session finds a Session of the list by its ID.
+func (a *App) session(id string) (contract.SessionInfo, bool) {
+	for _, s := range a.sessions {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return contract.SessionInfo{}, false
+}
+
+// body builds what is under the header: the conversation, or the greeting of
+// a new one, and the dock with the composer.
+func (a *App) body(c *ui.Context) {
+	cv := a.conv()
+	a.shortcuts(c, cv)
+	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+		if cv != nil && len(cv.state.Items()) > 0 {
+			a.stream(c, cv)
+		} else {
+			a.greeting(c)
+		}
+		a.dock(c, cv)
+	})
+}
+
+// greeting builds what a conversation with no message shows.
+func (a *App) greeting(c *ui.Context) {
+	ui.Column(c).Grow(1).Center().Gap(gapTight).Children(func() {
+		ui.Text(c, "What are we working on?").FontSize(greetingSize).FontWeight(weightMedium)
+		ui.Text(c, "Gotato reads and changes files in the folder below, and runs commands there.").
+			FontSize(sizeUI).TextColor(a.look.muted)
+	})
+}
+
+// shortcuts takes the keys that act on the Run in flight: Escape stops it.
+func (a *App) shortcuts(c *ui.Context, cv *conversation) {
+	if cv == nil || !cv.state.Run().Running || a.modelOpen || a.sendOpen {
+		return
+	}
+	if c.Shortcut(0, ui.KeyEscape) {
+		a.abort()
+	}
+}
+
+// greetingSize is the size of the line a new conversation opens with.
+const greetingSize = 22

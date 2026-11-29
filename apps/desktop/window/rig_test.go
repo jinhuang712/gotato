@@ -1,0 +1,169 @@
+package window
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// The size of the offscreen window of a test, and how long a test waits for
+// what the App does off the UI thread.
+const (
+	rigWidth  = 1000
+	rigHeight = 720
+	rigWait   = 5 * time.Second
+)
+
+// fakeDaemon is a Backend that records what the window asked for and sends
+// the Events a test feeds it.
+type fakeDaemon struct {
+	mu       sync.Mutex
+	created  []contract.NewSession
+	prompts  []contract.Prompt
+	messages []contract.Message
+	aborts   int
+	refuse   error
+	keySet   bool
+	events   chan gotato.Event
+}
+
+func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
+	return contract.Status{PID: 4127}, nil
+}
+
+func (d *fakeDaemon) Catalog(context.Context, string) (contract.Catalog, error) {
+	return contract.Catalog{
+		KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high",
+		Models: []contract.ModelInfo{{ID: "model-a", WindowTokens: 1000}, {ID: "model-b"}}, Efforts: []string{"low", "high"},
+	}, nil
+}
+
+func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) { return nil, nil }
+
+func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contract.SessionInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.created = append(d.created, s)
+	return contract.SessionInfo{ID: "s1", Workspace: s.Workspace}, nil
+}
+
+func (d *fakeDaemon) Delete(context.Context, string) error { return nil }
+
+func (d *fakeDaemon) Prompt(_ context.Context, _ string, p contract.Prompt) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.prompts = append(d.prompts, p)
+	return d.refuse
+}
+
+func (d *fakeDaemon) Send(_ context.Context, _ string, m contract.Message) (contract.Sent, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.messages = append(d.messages, m)
+	return contract.Sent{MessageID: "q1", Queued: true}, d.refuse
+}
+
+func (d *fakeDaemon) Abort(context.Context, string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.aborts++
+	return nil
+}
+
+func (d *fakeDaemon) Watch(ctx context.Context, _ string, w Watcher) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case e := <-d.events:
+			w.Apply(e)
+		}
+	}
+}
+
+func (d *fakeDaemon) Notices(ctx context.Context, _ func(contract.Notice)) error {
+	<-ctx.Done()
+	return nil
+}
+
+// count reads one of the fake's counters under its lock.
+func (d *fakeDaemon) count(of func() int) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return of()
+}
+
+// rig is an App on a fake Daemon, drawn offscreen, with the queue its
+// goroutines post to in place of a window.
+type rig struct {
+	t      *testing.T
+	app    *App
+	tt     *ui.Tester
+	daemon *fakeDaemon
+	posts  chan func()
+}
+
+// newRig starts an App on a fake Daemon that has a key set.
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 64)}, posts: make(chan func(), 256)}
+	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)
+	r.app.Start()
+	r.until("the catalog loads", func() bool { return r.app.loaded })
+	return r
+}
+
+// until runs what the App posted, as the window would on its own thread,
+// until done reports true.
+func (r *rig) until(what string, done func() bool) {
+	r.t.Helper()
+	timeout := time.After(rigWait)
+	for !done() {
+		select {
+		case fn := <-r.posts:
+			fn()
+			r.tt.Frame()
+		case <-timeout:
+			r.t.Fatalf("waited for %s; the window shows %q", what, r.tt.Texts())
+		}
+	}
+	r.tt.Advance(snapSettle)
+}
+
+// shows reports whether any text on screen holds want.
+func (r *rig) shows(want string) bool {
+	return strings.Contains(strings.Join(r.tt.Texts(), "\n"), want)
+}
+
+// say types a message and presses Enter with the given modifiers.
+func (r *rig) say(text string, mods ui.Modifiers) {
+	r.tt.Type(text)
+	r.tt.Key(mods, ui.KeyEnter)
+	r.tt.Frame()
+}
+
+// running opens the conversation "s1" with a Run in flight.
+func (r *rig) running() *conversation {
+	r.t.Helper()
+	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.open("s1")
+	head := gotato.NewHeader("s1", "run-1", 0)
+	head.Number = 1
+	r.daemon.events <- gotato.RunStarted{Header: head}
+	cv := r.app.convs["s1"]
+	r.until("the Run shows", func() bool { return cv.state.Run().Running })
+	return cv
+}
+
+// errRefused is what the fake Daemon refuses a message with.
+var errRefused = errors.New("the Session is busy")

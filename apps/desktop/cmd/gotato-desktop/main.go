@@ -1,23 +1,24 @@
 // Command gotato-desktop is the desktop app: one native window with the
-// conversation of one Session.
+// list of conversations and the conversation that is open.
 package main
 
 import (
-	"context"
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
 
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/apps/desktop/window"
 )
 
 const (
-	// windowWidth and windowHeight are the size the window opens at, in points.
-	windowWidth  = 900
-	windowHeight = 720
+	// windowWidth and windowHeight are the size the window opens at, and
+	// windowMinWidth and windowMinHeight the smallest it gets, in points.
+	windowWidth     = 1180
+	windowHeight    = 780
+	windowMinWidth  = 640
+	windowMinHeight = 480
 )
 
 func main() {
@@ -26,31 +27,21 @@ func main() {
 	}
 }
 
-// run opens the window on a new Session and returns when the app quits.
-func run() (err error) {
-	cfg, err := provider.FromEnv()
+// run opens the window and returns when the app quits.
+func run() error {
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	m, err := provider.New(cfg)
-	if err != nil {
-		return err
-	}
-	ctx := context.Background()
-	session, err := gotato.NewSession(ctx, gotato.WithModel(m))
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if closeErr := session.Close(ctx); err == nil {
-			err = closeErr
-		}
-	}()
-
 	var win *mygo.Window
-	chat := window.New(session, func(fn func()) { win.Update(fn) })
+	app := window.New(window.Config{Post: func(fn func()) { win.Update(fn) }, Home: home})
 	mygo.App.WhenReady(func() {
-		win = mygo.NewWindow(mygo.WindowOptions{Title: "Gotato", Width: windowWidth, Height: windowHeight, Content: ui.View(chat.View)})
+		win = mygo.NewWindow(mygo.WindowOptions{
+			Title: "Gotato", Width: windowWidth, Height: windowHeight,
+			MinWidth: windowMinWidth, MinHeight: windowMinHeight,
+			TitleBarStyle: mygo.TitleBarHiddenInset,
+			Content:       ui.View(app.View),
+		})
 	})
 	return mygo.App.Run()
 }

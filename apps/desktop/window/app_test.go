@@ -1,0 +1,126 @@
+package window
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// The first message of a new conversation creates its Session in the folder
+// the composer names and starts a Run with the model the composer shows.
+func TestEnterStartsARunInANewConversation(t *testing.T) {
+	r := newRig(t)
+	r.say("hello", 0)
+	r.until("the prompt reaches the Daemon", func() bool {
+		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.selected != ""
+	})
+	if got := r.daemon.created[0].Workspace; got != "/Users/sam" {
+		t.Errorf("the Session was created in %q", got)
+	}
+	if got := r.daemon.prompts[0]; got.Text != "hello" || got.Model != "model-a" || got.Effort != "high" {
+		t.Errorf("the prompt was %+v", got)
+	}
+	if r.app.draft != "" {
+		t.Errorf("the composer still holds %q", r.app.draft)
+	}
+	if r.app.selected != "s1" {
+		t.Errorf("the new conversation is not open: %q", r.app.selected)
+	}
+}
+
+// Enter picks a candidate while an input method composes, and sends nothing.
+func TestEnterWhileComposingSendsNothing(t *testing.T) {
+	r := newRig(t)
+	r.tt.Compose("ni", 2)
+	r.tt.Key(0, ui.KeyEnter)
+	r.tt.Frame()
+	if n := r.daemon.count(func() int { return len(r.daemon.prompts) + len(r.daemon.created) }); n != 0 {
+		t.Fatalf("composed input was sent: %d calls", n)
+	}
+}
+
+// Shift+Enter breaks the line and sends nothing.
+func TestShiftEnterBreaksTheLine(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("one")
+	r.tt.Key(ui.Shift, ui.KeyEnter)
+	r.tt.Type("two")
+	r.tt.Frame()
+	if r.app.draft != "one\ntwo" {
+		t.Errorf("the composer holds %q", r.app.draft)
+	}
+	if n := r.daemon.count(func() int { return len(r.daemon.created) }); n != 0 {
+		t.Errorf("a line break sent a message")
+	}
+}
+
+// While a Run goes, Enter queues a Steer and Command+Enter a FollowUp, and
+// neither starts a Run.
+func TestAMessageDuringARunIsQueued(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.say("also the README", 0)
+	r.say("then the changelog", ui.Cmd)
+	r.until("both messages reach the Daemon", func() bool {
+		return r.daemon.count(func() int { return len(r.daemon.messages) }) == 2
+	})
+	kinds := []string{r.daemon.messages[0].Kind, r.daemon.messages[1].Kind}
+	if kinds[0] != contract.MessageSteer || kinds[1] != contract.MessageFollowUp {
+		t.Errorf("the messages were queued as %v", kinds)
+	}
+	if n := len(r.daemon.prompts); n != 0 {
+		t.Errorf("a message during a Run started %d Runs", n)
+	}
+}
+
+// Escape stops the Run in flight.
+func TestEscapeStopsTheRun(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Frame()
+	r.until("the stop reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.aborts }) == 1 })
+}
+
+// A message the Daemon refuses goes back into the composer, with the reason
+// over it.
+func TestARefusedMessageReturnsToTheComposer(t *testing.T) {
+	r := newRig(t)
+	r.daemon.refuse = errRefused
+	r.say("hello", 0)
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	if r.app.draft != "hello" {
+		t.Errorf("the composer holds %q", r.app.draft)
+	}
+}
+
+// With no API key the window says so, and still draws.
+func TestNoKeyShowsABanner(t *testing.T) {
+	r := newRig(t)
+	r.app.catalog.KeySet = false
+	r.tt.Frame()
+	if !r.shows("No API key is set") {
+		t.Errorf("the window shows %q", r.tt.Texts())
+	}
+}
+
+// The Events of a Run show in the window as they arrive: the person's
+// message, the tool calls, the progress and the reply.
+func TestARunShowsInTheWindow(t *testing.T) {
+	r := newRig(t)
+	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.open("s1")
+	events := sampleEvents(t)
+	for _, e := range events {
+		r.daemon.events <- e
+	}
+	cv := r.app.convs["s1"]
+	r.until("the reply shows", func() bool { return !cv.state.Run().Running && r.shows("The window now only draws") })
+	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 -118", "Progress", "3 of 3", "The window now only draws"} {
+		if !r.shows(want) {
+			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
+		}
+	}
+}

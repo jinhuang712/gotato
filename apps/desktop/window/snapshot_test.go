@@ -1,0 +1,119 @@
+package window
+
+import (
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// snapshotDir names the directory the snapshots are written to. It is unset
+// in a normal test run, which then draws every view and writes nothing.
+const snapshotDir = "GOTATO_SNAPSHOT_DIR"
+
+// The size and the scale a snapshot is drawn at, and how long the clock is
+// moved on so that every animation has ended.
+const (
+	snapWidth  = 1180
+	snapHeight = 780
+	snapScale  = 2
+	snapSettle = 5 * time.Second
+)
+
+// snap draws the view offscreen in both appearances and, when snapshotDir is
+// set, writes each frame as a PNG named name-light.png and name-dark.png.
+func snap(t *testing.T, name string, width, height int, view func(c *ui.Context)) {
+	t.Helper()
+	for _, dark := range []bool{false, true} {
+		tt := ui.NewTesterWith(view, width, height, ui.TesterOptions{Dark: dark})
+		tt.SetScale(snapScale)
+		tt.Advance(snapSettle)
+		tt.Frame()
+		dir := os.Getenv(snapshotDir)
+		if dir == "" {
+			continue
+		}
+		suffix := "-light.png"
+		if dark {
+			suffix = "-dark.png"
+		}
+		f, err := os.Create(filepath.Join(dir, name+suffix))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// fixedNow is the clock the samples are drawn at.
+var fixedNow = time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
+
+// sampleApp is an App with a few conversations and a model, as the Daemon
+// would list them.
+func sampleApp() *App {
+	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
+	a.workspace = "/Users/sam/dev/gotato"
+	a.status = contract.Status{PID: 4127}
+	a.catalog = contract.Catalog{
+		KeySet: true, DefaultModel: "claude-sonnet-5-5", DefaultEffort: "high",
+		Efforts: []string{"low", "medium", "high", "xhigh", "max"},
+		Models: []contract.ModelInfo{
+			{ID: "claude-fable-5-2"}, {ID: "claude-opus-5-5"}, {ID: "claude-sonnet-5-5", WindowTokens: 2000}, {ID: "claude-haiku-5-5"},
+		},
+	}
+	a.contextUsed = 0.42
+	ago := func(d time.Duration) time.Time { return fixedNow.Add(-d) }
+	a.sessions = []contract.SessionInfo{
+		{ID: "s1", Title: "Split the chat window", UpdatedAt: ago(0), Running: true},
+		{ID: "s2", Title: "Fix Enter while the input method composes", UpdatedAt: ago(12 * time.Minute)},
+		{ID: "s3", Title: "Measure the reference service's memory", UpdatedAt: ago(2 * time.Hour)},
+		{ID: "s4", Title: "Explain the race flag", UpdatedAt: ago(3 * day)},
+	}
+	return a
+}
+
+func TestSnapshotModelSelector(t *testing.T) {
+	a := sampleApp()
+	a.modelOpen = true
+	snap(t, "selector", snapWidth, snapHeight, a.View)
+}
+
+func TestSnapshotEmptyConversation(t *testing.T) {
+	a := sampleApp()
+	a.selected = "s2"
+	snap(t, "empty", snapWidth, snapHeight, a.View)
+}
+
+func TestSnapshotConversation(t *testing.T) {
+	a, cv := sampleConversation(t, nil)
+	for _, it := range cv.state.Items() {
+		if it.Tool != nil && it.Tool.ToolID == contract.ToolBash {
+			cv.open[it.ID] = true
+		}
+	}
+	snap(t, "conversation", snapWidth, snapHeight, a.View)
+}
+
+func TestSnapshotRunning(t *testing.T) {
+	a, cv := sampleConversation(t, func(e gotato.Event) bool {
+		started, ok := e.(gotato.ToolStarted)
+		return ok && started.ToolID == contract.ToolBash
+	})
+	cv.state.NoteQueued("q1", "Also update the README")
+	head := gotato.NewHeader("s1", cv.state.Run().ID, 0)
+	head.Number = cv.state.Head() + 1
+	cv.state.Apply(gotato.MessageQueued{Header: head, MessageID: "q1", Source: gotato.MessageSourceSteer})
+	a.draft = "and tell me what is still red"
+	snap(t, "running", snapWidth, snapHeight, a.View)
+}

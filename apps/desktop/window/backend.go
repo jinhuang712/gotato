@@ -1,0 +1,45 @@
+package window
+
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// Backend is the Daemon as the window sees it. Every call goes over the
+// Daemon's HTTP contract; the window holds no Session of its own.
+type Backend interface {
+	// Status says how the Daemon stands.
+	Status(ctx context.Context) (contract.Status, error)
+	// Catalog says what a new Run in a workspace would be built from.
+	Catalog(ctx context.Context, workspace string) (contract.Catalog, error)
+	// Sessions lists the conversations, most recently updated first.
+	Sessions(ctx context.Context) ([]contract.SessionInfo, error)
+	// NewSession creates a conversation.
+	NewSession(ctx context.Context, s contract.NewSession) (contract.SessionInfo, error)
+	// Delete removes a conversation.
+	Delete(ctx context.Context, session string) error
+	// Prompt starts a Run with a message.
+	Prompt(ctx context.Context, session string, p contract.Prompt) error
+	// Send queues a message for the Run in flight.
+	Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error)
+	// Abort stops the Run in flight.
+	Abort(ctx context.Context, session string) error
+	// Watch follows a conversation until ctx ends: it calls Apply for every
+	// Event in order from the start of the Record, Reset when the Record was
+	// replaced and the Events start over, and Link each time the connection
+	// drops or comes back.
+	Watch(ctx context.Context, session string, w Watcher) error
+	// Notices calls fn for each notice of the Daemon until ctx ends.
+	Notices(ctx context.Context, fn func(contract.Notice)) error
+}
+
+// Watcher is what Watch calls. Each function runs on the goroutine that
+// reads the Daemon.
+type Watcher struct {
+	Apply func(e gotato.Event)
+	Reset func()
+	Link  func(up bool)
+}

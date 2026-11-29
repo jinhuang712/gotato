@@ -1,0 +1,33 @@
+package window
+
+import "github.com/egoist/mygo/ui"
+
+// icon parses the shapes of one icon, drawn on a 16-point grid with a line
+// of one weight in the color of the text around it.
+func icon(shapes string) *ui.SVG {
+	const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" ` +
+		`stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">`
+	return ui.MustParseSVG([]byte(open + shapes + `</svg>`))
+}
+
+// The icons of the window. Each is a few strokes, so that it reads at 14
+// points and takes the color of its label.
+var (
+	iconCompose  = icon(`<path d="M13 8.6V12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 12V5a1.5 1.5 0 0 1 1.5-1.5H8"/><path d="m10.4 2.6 3 3-4.9 4.9H5.5v-3z"/>`)
+	iconSidebar  = icon(`<rect x="2" y="3" width="12" height="10" rx="2.2"/><path d="M6 3v10"/>`)
+	iconOverview = icon(`<rect x="2" y="3" width="12" height="10" rx="2.2"/><path d="M10 3v10"/>`)
+	iconSettings = icon(`<path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/>`)
+	iconPlus     = icon(`<path d="M8 3.5v9M3.5 8h9"/>`)
+	iconDown     = icon(`<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`)
+	iconFold     = icon(`<path d="m4.5 9.5 3.5-3.5 3.5 3.5"/>`)
+	iconRight    = icon(`<path d="m6.5 4.5 3.5 3.5-3.5 3.5"/>`)
+	iconUp       = icon(`<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/>`)
+	iconStop     = icon(`<rect x="4.5" y="4.5" width="7" height="7" rx="1.6" fill="currentColor" stroke="none"/>`)
+	iconClose    = icon(`<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>`)
+	iconFolder   = icon(`<path d="M2.5 5A1.5 1.5 0 0 1 4 3.5h2.4l1.4 1.6H12A1.5 1.5 0 0 1 13.5 6.6V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11z"/>`)
+	iconDone     = icon(`<circle cx="8" cy="8" r="5.6"/><path d="m5.6 8.2 1.7 1.7 3.2-3.5"/>`)
+	iconNow      = icon(`<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor" stroke="none"/>`)
+	iconTodo     = icon(`<circle cx="8" cy="8" r="5.6"/>`)
+	iconAlert    = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5.2v3.3M8 10.9v.1"/>`)
+	iconCheck    = icon(`<path d="m3.5 8.5 3 3 6-6.5"/>`)
+)
