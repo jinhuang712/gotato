@@ -7,18 +7,19 @@
 Gotato Desktop (`apps/desktop`) is the native desktop Client and local Daemon agent harness inside the [Gotato](../../README.md) monorepo. Inside it, decoupled Go services provide shared sandbox execution, shared MCP servers and resources, and a shared multi-agent orchestration layer over Gotato Runtime. An active Session is a goroutine while it works and a compact record on disk while it waits, and the desktop window (`window/`) draws native UI with zero cgo and zero webview.
 
 > [!NOTE]
-> A proof of concept lives in this module (`cmd/gotato-desktop`, `cmd/gotato-run`), and nothing is released yet. The docs below capture the planned Client–Daemon architecture, feature roadmap, UI specs, and tiered evaluation design.
+> A first cut of the app lives in this module, and nothing is released yet. It has been checked with fake models and offscreen tests only: it has not run with a real model or in a window on screen. [FEATURES.md](FEATURES.md) names what each part still lacks.
 
 ---
 
 ## Run
 
-From `apps/desktop`, with `ANTHROPIC_API_KEY` set (or saved in `~/.config/gotato/env`, optionally with `GOTATO_MODEL`, `GOTATO_EFFORT`, `GOTATO_ENDPOINT`):
+Save the key as a line `ANTHROPIC_API_KEY=...` in `~/.config/gotato/env` (an app opened from the Finder does not see a shell's variables). `GOTATO_MODEL`, `GOTATO_EFFORT` and `GOTATO_ENDPOINT` are read from the environment.
 
 ```sh
+scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app
 cd apps/desktop
-go run ./cmd/gotato-desktop           # native window client
-go run ./cmd/gotato-run "your prompt" # headless prompt, events as JSON lines
+go run ./cmd/gotato-desktop           # the window, which finds the Daemon or starts it
+go run ./cmd/gotato-run "your prompt" # one prompt in the current directory, events as JSON lines
 ```
 
 Check this module from the repository root with `scripts/check.sh apps/desktop`.
@@ -27,7 +28,7 @@ Check this module from the repository root with `scripts/check.sh apps/desktop`.
 
 ## What it does
 
-Every item below is planned (with the `CP1` single-session proof of concept in place):
+The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each item:
 
 - 🪶 **Client–Daemon with self-spawn**: One zero-cgo Go binary runs the pure native UI Client and auto-spawns the local Daemon (`Detach`/`Reattach` and zero-downtime `NotWriter`/`Drain` upgrades).
 - 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`), shared MCP Servers & Resources, and shared Multi-Agent Orchestration run in-process locally and deploy cleanly to servers.

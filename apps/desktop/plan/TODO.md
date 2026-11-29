@@ -71,7 +71,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] How two layers that disagree combine
 
 - checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
-- description: The configuration has 3 layers (`Global`, `Workspace`, `Folder`). Nothing says yet which overrides when two name the same setting, or whether lists such as skills and rules merge additively before compiling a `CatalogSnapshot`.
+- description: The configuration has 3 layers (`Global`, `Workspace`, `Folder`). The first cut makes one choice and the maintainer has not confirmed it: rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there.
 - created: 2026-11-29
 - status: OPEN
 - found: while the docs were written
@@ -94,7 +94,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] Whether the configuration needs a file watcher
 
 - checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
-- description: [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run) asks only that a change counts at the next Run, and comparing the files when a Run is admitted meets it with no watcher. A watcher adds one thing, the banner that says a change is waiting, and Go's standard library has none, so it costs a dependency or a polling loop.
+- description: [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run) asks only that a change counts at the next Run, and comparing the files when a Run is admitted meets it with no watcher. The first cut does exactly that. A watcher adds one thing, the banner that says a change is waiting, and Go's standard library has none, so it costs a dependency or a polling loop.
 - created: 2026-11-30
 - status: OPEN
 - found: in the review of 2026-11-30
@@ -105,7 +105,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] Where Gotato Desktop keeps its files
 
 - checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
-- description: The proof of concept reads `~/.config/gotato/env`, and decision [005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) puts the Daemon's sockets under `~/.gotato/run/`, so two roots are in use. Nothing names yet where the Global layer, the store and the logs live.
+- description: Two roots are in use, and the maintainer has not confirmed the split. What the person writes is in `~/.config/gotato`: the key file `env`, the Global `AGENTS.md` and `skills/`. What the Daemon writes is in `~/.gotato`: `sessions/`, `run/` for the sockets ([005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), `tasks/` for the output of background tasks, and `logs/`.
 - created: 2026-11-30
 - status: OPEN
 - found: in the review of 2026-11-30
@@ -116,7 +116,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] What bounds the shell tool
 
 - checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
-- description: Without approval dialogs, the only boundary standing between `bash` inside Shared Sandbox and host side effects is Workspace scoping plus live user `Steer`/`Interrupt`/`Stop`. Exact working-directory/resource sandbox guards inside Shared Sandbox Service remain to be specified. The review of 2026-11-30 added two points: the service is named Shared Sandbox while nothing confines `bash` yet, and control rests on the person watching a Run ([F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)) while a Run goes on with no window open ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)), so a detached Run has nobody watching it.
+- description: Without approval dialogs, the only boundary standing between `bash` inside Shared Sandbox and host side effects is Workspace scoping plus live user `Steer`/`Interrupt`/`Stop`. The first cut scopes this much: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing. Exact working-directory/resource sandbox guards inside Shared Sandbox Service remain to be specified. The review of 2026-11-30 added two points: the service is named Shared Sandbox while nothing confines `bash` yet, and control rests on the person watching a Run ([F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)) while a Run goes on with no window open ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)), so a detached Run has nobody watching it.
 - created: 2026-11-29
 - updated: 2026-11-30
 - status: OPEN
@@ -157,17 +157,6 @@ Ordered by the checkpoint they block or inform.
 - status: OPEN
 - found: in the review of 2026-11-30
 - related: [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-
----
-
-### [P2][DISCUSSION] What the Daemon serves beyond the runtime's HTTP API
-
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
-- description: `adapter/http` serves Sessions, Runs and Events. The Overview sidebar, the Settings view and `DaemonStatusBadge` also read Lifecycle, Activity, the ledgers of files, skills and MCP servers, the leases and the catalog, and no endpoint serves those yet. Open: which of them travel as Events on the Session's stream, and which need endpoints of the Daemon's own.
-- created: 2026-11-30
-- status: OPEN
-- found: in the review of 2026-11-30
-- related: [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)
 
 ---
 

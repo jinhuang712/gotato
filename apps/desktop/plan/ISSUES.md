@@ -19,10 +19,12 @@ Issues
 └── CP4.1 · Acceptance for daily use
     ├── ⬜ I8: Scripts of daily scenarios
     ├── ⬜ I9: A set of daily failures
-    └── ⬜ I10: A measurement of a long stay
+    ├── ⬜ I10: A measurement of a long stay
+    ├── ⬜ I11: A first run on screen with a real model
+    └── ⬜ I12: A hard kill in the middle of a tool call is not recorded
 ```
 
-Each checkpoint builds its checks before its features, so all 9 issues are the acceptance checks themselves. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 2 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -143,3 +145,28 @@ Each checkpoint builds its checks before its features, so all 9 issues are the a
 - touches:
   - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 - next: Pick scripted stay length and simulated idle gaps.
+
+---
+
+## I11: A first run on screen with a real model
+
+- status: ⬜ open
+- checkpoint: [CP1](ROADMAP.md#cp1-a-proof-of-concept)
+- type: test
+- why: The app was built with no API key on the machine and with no window on screen. Every check so far uses a fake model and an offscreen window, so the real model's stream, the window's look on screen, the system's menus, a real input method and the folder dialog are unproven.
+- found: while the first cut was built, 2026-11-30
+- touches:
+  - [F1: Conversation](../features/F1-conversation.md)
+- next: Put a key in `~/.config/gotato/env`, build the app with `scripts/desktop-app.sh`, open it, and work one task through it. Each thing that breaks becomes an issue here.
+
+---
+
+## I12: A hard kill in the middle of a tool call is not recorded
+
+- status: ⬜ open
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- type: bug
+- why: [F2.4](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording) asks that a Daemon killed during a tool call leaves an explicit interrupted result on the dangling call. Nothing writes it yet, and what the window shows for such a call after a restart is not tested.
+- found: while the first cut was built, 2026-11-30
+- touches:
+  - [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)

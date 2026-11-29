@@ -23,7 +23,23 @@ Gotato Desktop (`apps/desktop`) separates a native Go UI Client from a decoupled
                           Gotato Runtime (gotato, record, store, profile, model, host, adapter/http, adapter/mcp)
 ```
 
-In the `CP1` proof of concept, `cmd/gotato-desktop` opens one `gotato.Session` in-process with `harness/provider` and passes it to `window.New`. As `CP3` and `CP4` deliver the full toolset, RCU configuration, Client–Daemon transport, and multi-agent workflows, `harness/` runs as the local Daemon services behind `adapter/http`.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). The table lists the packages of `apps/desktop` and what each holds.
+
+| Package | Holds |
+|---|---|
+| `contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
+| `timeline` | The pure fold of a Session's Events into what a Client shows: items, the Run and its Activity, the semantic state, the queue, the ledger and the Context |
+| `client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
+| `window` | The native views, built on `timeline` and one `Backend` interface that `client` fills |
+| `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, and the routes that start a Run on the Daemon's side |
+| `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
+| `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
+| `harness/sandbox` | The 4 environment tools and the background tasks |
+| `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
+| `harness/protocol` | The protocol tools `update_session` and `load_skill` |
+| `harness/provider` | The model, from the environment |
+
+The MCP Pool, the multi-agent tools of the Orchestration Service, crash recording and the upgrade beside a running Daemon are not built yet; the sections below describe them as designed.
 
 ## Import boundaries
 
@@ -62,7 +78,8 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) are enforced mechanically on ev
 
 ## Testing architecture
 
-- **Offscreen window tests (`window/*_test.go`):** Driven by `ui.NewTester` against `testkit.EchoModel` / `testkit.FakeModel` and a channel-backed `post` queue so UI tests run deterministically without opening a macOS window.
+- **Offscreen window tests (`window/*_test.go`):** Driven by `ui.NewTester` against a fake `Backend` and a channel-backed `post` queue so UI tests run deterministically without opening a macOS window. Snapshot tests draw each screen in both appearances and write PNG files when `GOTATO_SNAPSHOT_DIR` is set.
+- **End-to-end test (`e2e_test.go`):** One offscreen window on a real Daemon over a Unix socket, with a scripted model and the real tools: a task is typed, a file changes on disk, a second window reattaches, and a second Daemon lists the conversation from disk.
 - **Boundary tests (`boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
 - **Daemon, RCU, and harness tests (`cmd/gotato-run/*_test.go`, `harness/...`):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, multi-daemon `NotWriter`/drain upgrades, and `SIGKILL` record recovery (`Tier 0` checks).
 - **Performance probes (`CP2.1`, `I3`):** Frame render timings are collected via `MYGO_FRAME_STATS` during long-conversation streaming (`M5`) and scrolling (`M6`) benchmarks; cross-module benchmarks and competitor CLI runs live in `/eval/` ([GOALS.md](../plan/GOALS.md)).

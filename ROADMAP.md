@@ -9,16 +9,16 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 | Product line | Modules | Current state | Open issues | Open discussions | Docs |
 |---|---|---|---|---|---|
 | **Gotato Runtime** (`docs/runtime/`) | `.`, `adapter/http`, `adapter/mcp` (plus `examples/larkbot`, `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); maintenance & app-driven primitives | 3 ([I1–I3](docs/runtime/plan/ISSUES.md)) | 0 (2 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
-| **Gotato Desktop** (`apps/desktop/`) | `apps/desktop` (`gotato-desktop`, `gotato-run`, harness) | `🟨 CP1` proof of concept (4/5 met; 1 window check open); Client–Daemon + microservice-cluster architecture + `/eval/` design locked (`005`–`007`) | 9 ([I2–I10](apps/desktop/plan/ISSUES.md)) | 18 near-term (3 deferred, 4 ideas) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
+| **Gotato Desktop** (`apps/desktop/`) | `apps/desktop` (`gotato-desktop`, `gotato-run`, harness) | `🟨 CP1` (4/5 met; 1 window check open); a first cut of `CP2`–`CP4` built on fake models and offscreen tests, none met; architecture in `005`–`008` | 11 ([I2–I12](apps/desktop/plan/ISSUES.md)) | 14 near-term (3 deferred, 4 ideas) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
 
 > Planned cross-product evaluation module: **`/eval/`** at the repository root (6 dimensions, 40 metrics, 4 gated execution tiers; tracked in [I5](apps/desktop/plan/ISSUES.md#i5-the-task-set-and-root-eval-pipeline) and [decision 007](apps/desktop/plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
 ## Now & Next
 
 1. **Close Desktop `CP1` ([apps/desktop/plan/ROADMAP.md](apps/desktop/plan/ROADMAP.md#cp1-a-proof-of-concept)):**
-   - Run `cd apps/desktop && go run ./cmd/gotato-desktop` with a real model on screen and verify the streamed reply renders cleanly.
-2. **Start Desktop `CP2` (native UI Client) and `CP3` (headless service cluster + `/eval/`) in parallel:**
-   - Follow the checkpoint rule: build each checkpoint's checks first (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines, `I7` minimal 4 env tools `read`/`write`/`edit`/`bash` + protocol tools + RCU registry + crash recording) and see them fail before building features.
+   - Put a key in `~/.config/gotato/env`, build the app with `scripts/desktop-app.sh`, open it with a real model on screen, and verify the streamed reply renders cleanly ([I11](apps/desktop/plan/ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
+2. **Close what the first cut of Desktop `CP2`–`CP4` owes:**
+   - The features ran ahead of the checkpoint rule. Build each checkpoint's checks (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines, `I7` minimal 4 env tools `read`/`write`/`edit`/`bash` + protocol tools + RCU registry + crash recording), then judge the first cut by them.
    - Settle the near-term open discussions in [apps/desktop/plan/TODO.md](apps/desktop/plan/TODO.md#open-discussions-near-term) that unblock those checks (Chinese input verification, visual polish of the prototype wireframes, initial `/eval/` task suite, config layer precedence, sandbox shell bounds, HTTP client placement).
 3. **Keep Gotato Runtime lean and clean ([docs/runtime/plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md)):**
    - Implement [I3](docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) (semantics-free mid-Run custom application event / metadata commit in `Record` & SSE) to unblock unified timeline persistence in `CP4.2` without adding role types to Runtime.

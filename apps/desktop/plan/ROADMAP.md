@@ -1,16 +1,17 @@
 # Roadmap
 
-**Current checkpoint**: [CP1: A proof of concept](#cp1-a-proof-of-concept). It lives in `apps/desktop` on `main`, and one criterion is open: the window has never been opened on screen.
+**Current checkpoint**: [CP1: A proof of concept](#cp1-a-proof-of-concept). One criterion is open: the window has never been opened on screen. A first cut of `CP2`, `CP3` and `CP4` is on `main` beside it, checked with fake models and offscreen tests, and no checkpoint after `CP1` is met: each still owes its measurements, its baselines, and a run with a real model.
 
 Every checkpoint follows the same shape: build its acceptance checks first and see them fail, build its features, then run those checks plus the applicable `/eval/` tier to judge it ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)).
 
 ## Now & Next
 
-- **Current (`🟨 CP1`):** 4 of 5 criteria met; 1 remaining: run `go run ./cmd/gotato-desktop` on screen with a real model and verify it renders a streamed reply.
+- **Current (`🟨 CP1`):** 4 of 5 criteria met; 1 remaining: open the app on screen with a real model and verify it renders a streamed reply. It needs a key in `~/.config/gotato/env`.
+- **Built ahead of its checks (`🟨 CP2`, `🟨 CP3`, `🟨 CP4`):** the window as a Client of the Daemon, the 4 tools, rules and skills, the Daemon with Detach and Reattach, tool cards, progress, the queue, the Overview pane and the Settings view. Its checks are unit tests, offscreen window tests and one end-to-end test; [FEATURES.md](../FEATURES.md) names the gap of each item.
 - **Next (parallel once CP1 closes):**
-  - **Window track (`⬜ CP2`):** start with [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests).
-  - **Harness & `/eval/` track (`⬜ CP3`):** start with [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
-  - Both tracks join at **`⬜ CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar).
+  - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests).
+  - **Harness & `/eval/` track (`🟨 CP3`):** owed: [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
+  - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: crash recording ([I12](ISSUES.md#i12-a-hard-kill-in-the-middle-of-a-tool-call-is-not-recorded)), the upgrade beside a running Daemon, the MCP pool, sub-agents and the Context Profile.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
 - **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which screens the UI spec locks for the first release](TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers-that-disagree-combine), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
 
@@ -21,19 +22,19 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 ```text
 Roadmap
 ├── 🟨 CP1: A proof of concept — one window on one Session with a real model
-├── ⬜ CP2: The native window holds a conversation — the toolkit passes or gets fixed
+├── 🟨 CP2: The native window holds a conversation — the toolkit passes or gets fixed
 │   ├── ⬜ CP2.1: Acceptance for the window — the checks, built first
 │   ├── ⬜ CP2.2: Conversation shell — streaming, selection, and long conversations
 │   ├── ⬜ CP2.3: Composer — input methods, several lines, paste, inline model/effort
 │   └── ⬜ CP2.4: Judgement of the window — the same checks, run again
-├── ⬜ CP3: The harness works with no window — decoupled services behind one command + root /eval/
+├── 🟨 CP3: The harness works with no window — decoupled services behind one command + root /eval/
 │   ├── ⬜ CP3.1: Acceptance for the harness — /eval/ task set, CLI baselines, Tier 0 checks
 │   ├── ⬜ CP3.2: Model and headless command
 │   ├── ⬜ CP3.3: Tools & Shared Sandbox — minimal read, write/edit, shell + protocol tools
 │   ├── ⬜ CP3.4: Configuration & RCU Registry — skills, rules, layers, atomic swaps between Runs
 │   ├── ⬜ CP3.5: Shared MCP Pool — pooled connections with RCU connection draining
 │   └── ⬜ CP3.6: Judgement of the harness — /eval/ suite & CLI comparison
-├── ⬜ CP4: The daily tool, 0.1 — Client–Daemon separation, Multi-Agent, and a day of work
+├── 🟨 CP4: The daily tool, 0.1 — Client–Daemon separation, Multi-Agent, and a day of work
 │   ├── ⬜ CP4.1: Acceptance for daily use — Client–Daemon, crash, Set Aside & daily scenarios
 │   ├── ⬜ CP4.2: Sessions, Client Daemon, and Multi-Agent — self-spawn, Detach/Reattach, upgrade, Set Aside, self-report
 │   ├── ⬜ CP4.3: Tool calls, progress, and control of a Run — inline cards, ProgressView, Steer/Interrupt/Stop

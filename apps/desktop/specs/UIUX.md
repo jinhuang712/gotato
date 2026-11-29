@@ -1,6 +1,6 @@
 # Gotato Desktop — UI/UX Specification
 
-> **Status:** Complete handoff baseline (2026-11-29). `CP1` implements a minimal single-session stream in [window/chat.go](../window/chat.go). This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, 6 Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and `CP2`–`CP4` implementation.
+> **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4` and `S6`, drawn offscreen and never on screen yet; `S5` and `S7` are not built. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, 6 Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and `CP2`–`CP4` implementation.
 
 Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`) — zero cgo and zero webview ([DESIGNS.md → 8](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)). All agent execution lives in the background Daemon cluster over HTTP/SSE ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
@@ -50,7 +50,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `SessionRow` | Left | Agent `Title`, relative age, objective badge (`●` running, `◐` draining, dimmed if `set_aside`), right-click menu | `CP4.2` | ⬜ |
 | `DaemonStatusBadge` | Left | Footer badge beside `⚙ Settings`: live Daemon green/amber/red dot, PID, active leases, click popover | `CP4.2` | ⬜ |
 | `QuickSessionLauncher` | Overlay | `⌘K` centered card for 1-step isolated small-context Session (`F2.7`) | `CP4.2` | ⬜ |
-| `SettingsPanel` | Modal/View | `S6` 6-tab config viewer/editor anchored from `⚙ Settings` or `⌘,` | `CP4.2` / `CP4` | ⬜ |
+| `SettingsPanel` | Modal/View | `S6` config viewer in the conversation's place, opened from `⚙ Settings` or `⌘,`; 5 pages built, the MCP page waits for the MCP pool | `CP4.2` / `CP4` | 🚧 |
 | `ContextProfileView` | Modal/View | `S7` deep inspector modal/tab anchored from `ContextRing` or `Overview → Context` | `CP4.4` | ⬜ |
 | `MessageList` | Stream | Virtualized `ui.List` (`FollowEnd` auto-scroll; pauses on scroll-up with `↓ Jump to latest` pill) | `CP2` | 🚧 |
 | `UserBubble` | Stream | Right-aligned `theme.Surface` card, attachment chips, selectable text, right-click actions | `CP2` | 🚧 |
@@ -62,11 +62,11 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; click opens `S7 → Compactions` | `CP4.4` | ⬜ |
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP2` / `CP4.2` | 🚧 |
 | `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Activity`, elapsed, tool count, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar and no percentage; code reconciles stale steps | `CP4.3` | ⬜ |
-| `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header with the count, then one line per pending **`Steer` (`N/8`)** or **`FollowUp` (`N/4`)** message with its edit/reorder/drop controls; queue-full alerts | `CP4.3` | ⬜ |
+| `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header with the count, then one line per pending **`Steer`** or **`FollowUp`** message; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP4.3` | 🚧 |
 | `ComposerInput` | Composer | Floating card: 1–8 line IME-safe `ui.TextArea`, `AttachmentStrip`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu` | `CP2` / `CP4` | 🚧 |
 | `ModelSelector` | Composer | Footer dropdown (`model · effort ▾`) applying from next Run (`DESIGNS.md → 2`) | `CP2` / `CP4` | ⬜ |
 | `ContextRing` | Composer | Footer ring (`◯ 63.8%`) beside `ModelSelector`: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP4.4` | ⬜ |
-| `RunControls` & `SendModeMenu` | Composer | Idle: circular Send (`→`). Active Run: split send (`Queue Steer ▾` with `FollowUp`/`Interrupt`) + `Interrupt` + `Stop ■` | `CP4.3` | ⬜ |
+| `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP4.3` | 🚧 |
 | `OverviewSidebar` | Right | Collapsible `~300pt` panel (`⌘I`, off by default) with 7 sections: `Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks` | `CP4.4` | ⬜ |
 | `ContextMenu` | Global | Native right-click menu renderer supporting icons, disabled states, shortcuts, and separators across all 9 surfaces | `CP4` | ⬜ |
 

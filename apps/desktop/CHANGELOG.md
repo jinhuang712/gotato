@@ -8,16 +8,44 @@
 
 ### Conversation
 
-A window (`gotato-desktop`) shows one conversation. You type a message and press Enter, and the reply streams in as Markdown. Shift+Enter breaks the line, and Enter sends nothing while an input method is composing.
+A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line, and Enter sends nothing while an input method is composing.
+
+Each tool call shows where it happened as one line that unfolds to what came back. While a Run goes, Enter queues a Steer, Command+Enter queues a FollowUp, Option+period interrupts, and Escape or the Stop button ends the Run. The Agent's steps show over the composer as a checklist, and queued messages in a block of their own.
+
+---
+
+### Sessions and the Daemon
+
+The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
+
+A conversation works in the folder picked for it before its first message.
+
+---
+
+### Tools
+
+An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `bash`. A command can run in the background. `write` and `edit` change files inside the folder only. No tool asks for approval.
+
+---
+
+### Configuration
+
+Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. The Settings view shows what was read.
+
+---
+
+### Inspection
+
+A ring in the composer shows how full the model's context is. The Overview pane shows the parts of the last request, the files changed with their line counts, the files read, the skills loaded and the background tasks.
 
 ---
 
 ### Headless command
 
-`gotato-run "<prompt>"` runs one prompt with no window and prints each event as a line of JSON.
+`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON.
 
 ---
 
 ### Model
 
-The model is set by 4 environment variables: `ANTHROPIC_API_KEY` · `GOTATO_MODEL` · `GOTATO_EFFORT` · `GOTATO_ENDPOINT`. A key that is not in the environment is read from `~/.config/gotato/env`.
+The model is set by 4 environment variables: `ANTHROPIC_API_KEY` · `GOTATO_MODEL` · `GOTATO_EFFORT` · `GOTATO_ENDPOINT`. A key that is not in the environment is read from `~/.config/gotato/env`. The composer switches model and effort for the next Run.
