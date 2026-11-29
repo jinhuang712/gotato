@@ -136,6 +136,9 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 			}
 			return nil
 		})
+		if called {
+			h.storeTitle(request.SessionID)
+		}
 		end()
 		if !called {
 			refused <- orDefaultError(err, errNotRun)

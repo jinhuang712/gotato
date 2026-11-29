@@ -23,11 +23,17 @@ type Config struct {
 	Post func(fn func())
 	// Home is the person's home directory, which a path is shown relative to.
 	Home string
+	// Workspace is the folder a new conversation works in until the person
+	// picks another. Empty is Home.
+	Workspace string
 	// Now is the clock ages are counted from. Nil is time.Now.
 	Now func() time.Time
 	// PickFolder asks the person for a folder, starting at from, and may
 	// block. Nil leaves the folder of a new conversation as it is.
 	PickFolder func(from string) (dir string, ok bool)
+	// Problem is what went wrong before the window opened, such as a Daemon
+	// that did not start. The window shows it over the composer.
+	Problem string
 }
 
 // App is the window's state: the Sessions the Daemon lists, the one that is
@@ -103,8 +109,11 @@ func New(cfg Config) *App {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Workspace == "" {
+		cfg.Workspace = cfg.Home
+	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &App{cfg: cfg, workspace: cfg.Home, ctx: ctx, stop: stop, convs: map[string]*conversation{}}
+	return &App{cfg: cfg, workspace: cfg.Workspace, ctx: ctx, stop: stop, convs: map[string]*conversation{}, problem: cfg.Problem}
 }
 
 // Close ends every call to the Daemon. The Runs go on there.

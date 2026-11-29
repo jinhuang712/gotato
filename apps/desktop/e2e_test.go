@@ -1,0 +1,209 @@
+package desktop_test
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/testkit"
+
+	"github.com/jinhuang712/gotato/apps/desktop/client"
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
+	"github.com/jinhuang712/gotato/apps/desktop/window"
+)
+
+// The size of the offscreen window, and how long the test waits for the
+// Daemon and for the window.
+const (
+	e2eWidth  = 1180
+	e2eHeight = 780
+	e2eWait   = 20 * time.Second
+	e2eSettle = 5 * time.Second
+	e2eIdle   = 20 * time.Millisecond
+)
+
+// desk is one person's files: a data directory the Daemon keeps, a
+// directory for its sockets, and a workspace with one file.
+type desk struct {
+	data, run, workspace string
+}
+
+// newDesk makes the directories. The socket's directory is short, because a
+// socket's path has a small limit.
+func newDesk(t *testing.T) desk {
+	t.Helper()
+	run, err := os.MkdirTemp("", "ge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+	d := desk{data: t.TempDir(), run: run, workspace: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(d.workspace, "notes.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// toolCall builds one tool call of the scripted model.
+func toolCall(t *testing.T, id, tool string, args any) gotato.ToolCall {
+	t.Helper()
+	raw, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gotato.ToolCall{ID: gotato.ToolCallID(id), ToolID: tool, Arguments: raw}
+}
+
+// scriptedModel plays an Agent that reports its steps, reads a file, edits
+// it, checks it with a command, and answers. Its tool calls run the real
+// tools.
+func scriptedModel(t *testing.T) gotato.Model {
+	t.Helper()
+	steps := []contract.Step{{Label: "Read the note", State: contract.StepDone}, {Label: "Greet the world", State: contract.StepInProgress}}
+	return testkit.NewFakeModel(
+		testkit.ToolCalls(
+			toolCall(t, "c1", contract.ToolUpdateSession, contract.SessionUpdate{Title: "Fix the note", Steps: steps}),
+			toolCall(t, "c2", contract.ToolRead, contract.ReadArgs{Path: "notes.txt"})),
+		testkit.ToolCalls(toolCall(t, "c3", contract.ToolEdit, contract.EditArgs{
+			Path: "notes.txt", Edits: []contract.Replacement{{OldText: "hello", NewText: "hello, world"}}})),
+		testkit.ToolCalls(toolCall(t, "c4", contract.ToolBash, contract.BashArgs{Command: "cat notes.txt"})),
+		testkit.Text("Done. The note greets the world."),
+	)
+}
+
+// startDaemon serves a local harness with the scripted model on a socket of
+// the desk, as `gotato-desktop daemon` does, and returns a Client of it and
+// a function that stops it.
+func startDaemon(t *testing.T, d desk, model gotato.Model) (*client.Client, func()) {
+	t.Helper()
+	harness, err := local.New(local.Config{
+		DataDir: d.data, GlobalDir: filepath.Join(d.data, "config"), Version: "test",
+		NewModel: func(string, string) (gotato.Model, error) { return model, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() {
+		served <- daemon.Serve(ctx, daemon.Config{Harness: harness.Harness, RunDir: d.run, Grace: time.Hour})
+	}()
+	stop := func() {
+		cancel()
+		if err := <-served; err != nil {
+			t.Errorf("the Daemon ended with %v", err)
+		}
+		if err := harness.Close(context.Background()); err != nil {
+			t.Errorf("closing the harness: %v", err)
+		}
+	}
+	c := client.New(client.Config{Socket: daemon.SocketPath(d.run, os.Getpid())})
+	deadline := time.Now().Add(e2eWait)
+	for !c.Healthy(context.Background()) {
+		if time.Now().After(deadline) {
+			stop()
+			t.Fatal("the Daemon did not answer")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return c, stop
+}
+
+// view is a window drawn offscreen on a Client, with the queue its
+// goroutines post to in place of a window.
+type view struct {
+	t     *testing.T
+	app   *window.App
+	tt    *ui.Tester
+	posts chan func()
+}
+
+// openWindow opens a window on the Daemon, as the person would.
+func openWindow(t *testing.T, c *client.Client, d desk) *view {
+	t.Helper()
+	v := &view{t: t, posts: make(chan func(), 1024)}
+	v.app = window.New(window.Config{
+		Backend: window.NewRemote(c), Post: func(fn func()) { v.posts <- fn }, Home: d.data, Workspace: d.workspace,
+	})
+	v.tt = ui.NewTester(v.app.View, e2eWidth, e2eHeight)
+	v.app.Start()
+	return v
+}
+
+// shows reports whether any text on screen holds want.
+func (v *view) shows(want string) bool {
+	return strings.Contains(strings.Join(v.tt.Texts(), "\n"), want)
+}
+
+// until runs what the window posted, on this goroutine as the window would
+// on its own thread, until every text shows.
+func (v *view) until(wants ...string) {
+	v.t.Helper()
+	timeout := time.After(e2eWait)
+	missing := func() string {
+		for _, want := range wants {
+			if !v.shows(want) {
+				return want
+			}
+		}
+		return ""
+	}
+	for missing() != "" {
+		select {
+		case fn := <-v.posts:
+			fn()
+			v.tt.Frame()
+		case <-time.After(e2eIdle):
+			// A reply is revealed over time, so the window's clock moves on
+			// while nothing arrives.
+			v.tt.Advance(e2eSettle)
+		case <-timeout:
+			v.t.Fatalf("the window never showed %q; it shows %q", missing(), v.tt.Texts())
+		}
+	}
+	v.tt.Advance(e2eSettle)
+}
+
+// A person opens the window, types a task and presses Enter. The Daemon
+// runs it with the real tools, and the window shows every step. The window
+// closes and a new one shows the same conversation, and so does a new
+// Daemon on the same files.
+func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
+	d := newDesk(t)
+	c, stop := startDaemon(t, d, scriptedModel(t))
+	v := openWindow(t, c, d)
+	v.until("claude-haiku-5-5")
+	v.tt.Type("Greet the world in notes.txt")
+	v.tt.Key(0, ui.KeyEnter)
+	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "notes.txt", "+1 -1", "cat notes.txt", "2 of 2")
+
+	content, err := os.ReadFile(filepath.Join(d.workspace, "notes.txt"))
+	if err != nil || string(content) != "hello, world\n" {
+		t.Fatalf("notes.txt holds %q (%v), want the edit the Agent made", content, err)
+	}
+
+	v.app.Close()
+	again := openWindow(t, c, d)
+	again.until("Fix the note")
+	if err := again.tt.Click("Fix the note"); err != nil {
+		t.Fatal(err)
+	}
+	again.until("Done. The note greets the world.", "+1 -1")
+	again.app.Close()
+	stop()
+
+	c2, stop2 := startDaemon(t, d, scriptedModel(t))
+	defer stop2()
+	sessions, err := c2.Sessions(context.Background())
+	if err != nil || len(sessions) != 1 || sessions[0].Title != "Fix the note" || sessions[0].Workspace != d.workspace {
+		t.Fatalf("after a restart the Daemon lists %+v (%v)", sessions, err)
+	}
+}

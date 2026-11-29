@@ -1,47 +1,21 @@
-// Command gotato-desktop is the desktop app: one native window with the
-// list of conversations and the conversation that is open.
+// Command gotato-desktop is the desktop app. With no argument it opens the
+// native window, a Client that finds the Daemon or starts it. With the
+// argument "daemon" it runs the Daemon, the background process that owns
+// every Session and goes on when the window closes.
 package main
 
 import (
-	"log"
+	"fmt"
 	"os"
-
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-
-	"github.com/jinhuang712/gotato/apps/desktop/window"
-)
-
-const (
-	// windowWidth and windowHeight are the size the window opens at, and
-	// windowMinWidth and windowMinHeight the smallest it gets, in points.
-	windowWidth     = 1180
-	windowHeight    = 780
-	windowMinWidth  = 640
-	windowMinHeight = 480
 )
 
 func main() {
+	run := runWindow
+	if len(os.Args) > 1 && os.Args[1] == "daemon" {
+		run = runDaemon
+	}
 	if err := run(); err != nil {
-		log.Fatal(err)
+		fmt.Fprintln(os.Stderr, "gotato-desktop:", err)
+		os.Exit(1)
 	}
-}
-
-// run opens the window and returns when the app quits.
-func run() error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-	var win *mygo.Window
-	app := window.New(window.Config{Post: func(fn func()) { win.Update(fn) }, Home: home})
-	mygo.App.WhenReady(func() {
-		win = mygo.NewWindow(mygo.WindowOptions{
-			Title: "Gotato", Width: windowWidth, Height: windowHeight,
-			MinWidth: windowMinWidth, MinHeight: windowMinHeight,
-			TitleBarStyle: mygo.TitleBarHiddenInset,
-			Content:       ui.View(app.View),
-		})
-	})
-	return mygo.App.Run()
 }

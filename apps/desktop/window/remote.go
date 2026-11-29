@@ -1,0 +1,48 @@
+package window
+
+import (
+	"context"
+	"errors"
+	"io"
+
+	"github.com/jinhuang712/gotato/apps/desktop/client"
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// Remote is the Backend of a real Daemon: the client of its HTTP contract.
+type Remote struct {
+	*client.Client
+}
+
+// NewRemote returns the Backend that talks to the Daemon behind c.
+func NewRemote(c *client.Client) *Remote { return &Remote{Client: c} }
+
+// Watch follows a conversation until ctx ends, reattaching when the
+// connection drops.
+func (r *Remote) Watch(ctx context.Context, session string, w Watcher) error {
+	return r.Client.Watch(ctx, session, client.Watcher{
+		Apply: w.Apply,
+		Reset: w.Reset,
+		State: func(state client.ConnState, _ error) { w.Link(state == client.ConnStateConnected) },
+	})
+}
+
+// Notices calls fn for each notice of the Daemon until ctx ends or the
+// connection drops.
+func (r *Remote) Notices(ctx context.Context, fn func(contract.Notice)) error {
+	notices, err := r.Client.Notices(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = notices.Close() }()
+	for {
+		n, err := notices.Next(ctx)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		fn(n)
+	}
+}

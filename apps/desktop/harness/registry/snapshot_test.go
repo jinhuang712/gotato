@@ -57,3 +57,22 @@ func TestReadersFollowPinsAndReleases(t *testing.T) {
 		t.Errorf("readers %d after every release, want 0", again.Readers())
 	}
 }
+
+func TestARunWithNoPinGoesOnWithTheLastSnapshot(t *testing.T) {
+	l := newLayout(t)
+	r, workspace := l.registry(), l.workspace
+	if r.Held("s1") != nil {
+		t.Fatalf("a Session that never pinned holds %v", r.Held("s1"))
+	}
+	snap, release, err := r.Pin("s1", workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Held("s1") != snap {
+		t.Errorf("during the Run: held %v, want the pinned snapshot", r.Held("s1"))
+	}
+	release()
+	if r.Pinned("s1") != nil || r.Held("s1") != snap {
+		t.Errorf("after the Run: pinned %v, held %v; want nil and the last snapshot", r.Pinned("s1"), r.Held("s1"))
+	}
+}

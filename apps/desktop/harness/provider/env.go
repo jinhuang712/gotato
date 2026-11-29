@@ -23,7 +23,9 @@ const (
 
 // FromEnv reads a Config from the environment: ANTHROPIC_API_KEY, GOTATO_MODEL,
 // GOTATO_EFFORT and GOTATO_ENDPOINT. A key the environment does not hold is read
-// from the file ~/.config/gotato/env, which holds lines of NAME=value.
+// from the file ~/.config/gotato/env, which holds lines of NAME=value. With
+// no key anywhere it returns the rest of the Config and an error that says
+// where it looked.
 func FromEnv() (Config, error) {
 	cfg := Config{
 		Endpoint: os.Getenv("GOTATO_ENDPOINT"),
@@ -42,14 +44,14 @@ func FromEnv() (Config, error) {
 	}
 	dir, err := keyDir()
 	if err != nil {
-		return Config{}, err
+		return cfg, err
 	}
 	key, err := readKey(dir)
 	if err != nil {
-		return Config{}, err
+		return cfg, err
 	}
 	if key == "" {
-		return Config{}, fmt.Errorf("provider: no %s in the environment or in %s", keyVariable, filepath.Join(dir, keyFileName))
+		return cfg, fmt.Errorf("provider: no %s in the environment or in %s", keyVariable, filepath.Join(dir, keyFileName))
 	}
 	cfg.APIKey = key
 	return cfg, nil

@@ -31,6 +31,9 @@ type Registry struct {
 	mu         sync.Mutex
 	workspaces map[string]*workspaceEntry
 	pins       map[gotato.SessionID]*pinned
+	// last is the snapshot each Session's last Run held, for a Run that
+	// starts with no pin.
+	last map[gotato.SessionID]*Snapshot
 }
 
 // workspaceEntry is the current Snapshot of one workspace. build serializes
@@ -48,7 +51,7 @@ type pinned struct {
 
 // New returns a Registry over cfg.
 func New(cfg Config) *Registry {
-	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[gotato.SessionID]*pinned{}}
+	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[gotato.SessionID]*pinned{}, last: map[gotato.SessionID]*Snapshot{}}
 }
 
 // Pin gives the Snapshot for a workspace, rebuilt first when a file it was
@@ -65,6 +68,7 @@ func (r *Registry) Pin(session gotato.SessionID, workspace string) (snap *Snapsh
 	r.mu.Lock()
 	old := r.pins[session]
 	r.pins[session] = p
+	r.last[session] = snap
 	r.mu.Unlock()
 	if old != nil {
 		r.unpin(session, old)
@@ -94,6 +98,19 @@ func (r *Registry) Pinned(session gotato.SessionID) *Snapshot {
 		return p.snap
 	}
 	return nil
+}
+
+// Held is the snapshot a Session's Run holds or, with no pin, the one its
+// last Run held. A Run the runtime starts by itself for a message left in
+// the queue has no pin, and goes on with the instruction of the Run before
+// it.
+func (r *Registry) Held(session gotato.SessionID) *Snapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p := r.pins[session]; p != nil {
+		return p.snap
+	}
+	return r.last[session]
 }
 
 // Current builds or reuses the Snapshot of a workspace without pinning it,
@@ -136,8 +153,8 @@ func (r *Registry) entry(workspace string) *workspaceEntry {
 
 // ContextBuilder puts the pinned Snapshot's instruction in front of every
 // request of a Session: it wraps gotato.FullHistoryContext and sets the
-// system instruction from Pinned. With no pin it keeps the instruction the
-// request came with.
+// system instruction from Held. A Session that never pinned keeps the
+// instruction the request came with.
 func (r *Registry) ContextBuilder() gotato.ContextBuilder {
 	base := gotato.FullHistoryContext()
 	return gotato.ContextBuilderFunc(func(ctx context.Context, snapshot gotato.ContextSnapshot) (gotato.ModelContext, error) {
@@ -145,7 +162,7 @@ func (r *Registry) ContextBuilder() gotato.ContextBuilder {
 		if err != nil {
 			return built, err
 		}
-		if snap := r.Pinned(snapshot.SessionID); snap != nil {
+		if snap := r.Held(snapshot.SessionID); snap != nil {
 			built.SystemInstructions = snap.Instruction
 		}
 		return built, nil

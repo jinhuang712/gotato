@@ -53,7 +53,11 @@ func TestFromEnvFallsBackToTheFile(t *testing.T) {
 func TestFromEnvWithNoKeyIsAnError(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("ANTHROPIC_API_KEY", "")
-	if _, err := FromEnv(); err == nil {
+	cfg, err := FromEnv()
+	if err == nil {
 		t.Error("FromEnv returned no error with no key anywhere")
+	}
+	if cfg.Model != DefaultModel || cfg.Effort != DefaultEffort || cfg.APIKey != "" {
+		t.Errorf("FromEnv = %+v, want the defaults and no key", cfg)
 	}
 }

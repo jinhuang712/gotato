@@ -165,3 +165,38 @@ func (h *Harness) forget(id string) {
 func isNotFound(err error) bool {
 	return errors.Is(err, record.ErrNotFound) || gotato.IsCode(err, gotato.CodeNotFound)
 }
+
+// titleWriter is the Instance name the Harness stores a reported title
+// under, apart from the Runner's own.
+const titleWriter = "desktop-title"
+
+// storeTitle writes the title the Agent reported into the Session's
+// metadata once its Run has ended, so the title outlives the Daemon. It
+// changes nothing when no title was reported or the write is refused: the
+// next Run then stores the title with its first write.
+func (h *Harness) storeTitle(id string) {
+	h.mu.Lock()
+	f, ok := h.sessions[id]
+	title := ""
+	if ok && f.reported != f.title {
+		title = f.reported
+	}
+	h.mu.Unlock()
+	if title == "" {
+		return
+	}
+	ctx := context.WithoutCancel(h.ctx)
+	writer, err := store.OpenWriter(ctx, h.records, id, titleWriter)
+	if err != nil {
+		return
+	}
+	writer.Record().Set(contract.SessionTitle, title)
+	if err := writer.Release(ctx); err != nil {
+		return
+	}
+	h.mu.Lock()
+	if f, ok := h.sessions[id]; ok && f.reported == title {
+		f.title = title
+	}
+	h.mu.Unlock()
+}
