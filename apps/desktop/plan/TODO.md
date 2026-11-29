@@ -25,12 +25,12 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] How the conversation window looks
 
 - checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
-- description: [specs/UIUX.md](../specs/UIUX.md) now holds the complete handoff specification covering the conversation-only 3-pane workbench, `Steer`/`FollowUp`/`Interrupt`/`Stop` queues, 6 Config pages (`S6`), full `Context Profile` (`S7`), OS menu bar + 6 popovers + 9 right-click context menus, and 7 state machines; [prototype/README.md](../prototype/README.md) indexes 27 HTML pages in 4 folders, one subject per page, each with a theme switch, and each screen with a window-size switch. The maintainer has not picked yet: the proportions of `screens/s1-empty-session.html` and `screens/s2-conversation.html`, the Dark palette, and the right-aligned `UserBubble`.
+- description: [specs/UIUX.md](../specs/UIUX.md) now holds the complete handoff specification covering the conversation-only 3-pane workbench, `Steer`/`FollowUp`/`Interrupt`/`Stop` queues, 6 Config pages (`S6`), full `Context Profile` (`S7`), OS menu bar + 6 popovers + 9 right-click context menus, and 7 state machines; [prototype/README.md](../prototype/README.md) indexes 27 HTML pages in 4 folders, one subject per page, each with a theme switch, and each screen with a window-size switch. The maintainer picked 4 things on 2026-11-30, and the pages and the spec hold them: the fill style in Light and Dark (a block is filled and has no border, every gray is one ink at an opacity, and no accent hue), `ContextRing` beside `ModelSelector`, `ProgressView` as a checklist above `QueueBar` and expanded by default, and `QueueBar` as one block on the Composer. Not picked yet: the proportions of `screens/s1-empty-session.html` and `screens/s2-conversation.html`, the right-aligned `UserBubble`, how tall `ProgressView` may grow before it scrolls, the actions on a `QueueBar` line, the colors of the 3 states and of the 5 parts of the Context bar, and whether a tool call stays a card or becomes one line. Not yet verified: that MyGo draws the Composer's soft shadow and half-point hairline.
 - created: 2026-11-29
 - updated: 2026-11-30
 - status: OPEN
 - found: while the docs were written
-- next: The maintainer goes through the pages from `prototype/index.html` and picks; the dimensions of `S1` and `S2` are then locked in [specs/UIUX.md](../specs/UIUX.md).
+- next: The maintainer picks the open points one at a time, each on a sheet that varies only that point; the dimensions of `S1` and `S2` are then locked in [specs/UIUX.md](../specs/UIUX.md).
 
 ---
 
