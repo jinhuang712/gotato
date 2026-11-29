@@ -407,7 +407,9 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 		t.Fatalf("Compact of a Session with a Run on another Instance = %v, want busy, not run", err)
 	}
 	release()
-	<-result
+	if err := <-result; err != nil {
+		t.Fatalf("the held Run ended with %v", err)
+	}
 }
 
 // A Fork taken while a Run is going on a live Instance copies what the Record

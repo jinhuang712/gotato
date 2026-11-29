@@ -521,7 +521,10 @@ func TestOpenDoesNotCutAStreamOfANewerRecord(t *testing.T) {
 	defer func() { _ = stream.Close() }()
 
 	close(held.releaseAppend)
-	<-opened // a's Run ended; its error is not what is tested
+	// a's Run ended; its Session was deleted under it.
+	if err := <-opened; !gotato.IsCode(err, gotato.CodeNotFound) {
+		t.Fatalf("the Run of a deleted Session ended with %v, want not_found", err)
+	}
 	notCut(t, stream)
 }
 
@@ -570,6 +573,8 @@ func TestOpenCutsAStreamOfAnOlderRecordThatStartsLate(t *testing.T) {
 	defer func() { _ = got.stream.Close() }()
 
 	held.releaseAppend <- struct{}{}
-	<-opened
+	if err := <-opened; err != nil {
+		t.Fatalf("the Run ended with %v", err)
+	}
 	cut(t, got.stream)
 }

@@ -387,7 +387,9 @@ func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
 		t.Fatalf("a Run while the row is being written = %v, want ErrDraining", err)
 	}
 	store.hold.Store(false)
-	<-done
+	if err := <-done; err == nil {
+		t.Fatal("Drain reported no error though the write of its row never ended")
+	}
 }
 
 // A tool that ignores its context holds a Run, and Drain after its ctx ended

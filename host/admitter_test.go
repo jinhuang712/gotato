@@ -172,7 +172,9 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 			}
 			close(block)
 			for _, d := range done {
-				<-d
+				if err := <-d; err != nil {
+					t.Fatalf("a held Run ended with %v", err)
+				}
 			}
 		})
 	}
@@ -286,7 +288,9 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			if err := runner.AbortSession(ctx, s.ID); err != nil {
 				t.Fatal(err)
 			}
-			<-done
+			if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+				t.Fatalf("the aborted Run ended with %v, want canceled", err)
+			}
 		}, false},
 	}
 	for _, tc := range cases {
@@ -343,7 +347,9 @@ func TestMemoryBoundAndDrainRunBeforeTheAdmitter(t *testing.T) {
 			t.Fatalf("the Admitter was asked %d times, want only for the first Run", admitter.admits.Load())
 		}
 		close(block)
-		<-first
+		if err := <-first; err != nil {
+			t.Fatalf("the first Run ended with %v", err)
+		}
 	})
 
 	t.Run("an evicted warm copy is gone when the Admitter is asked", func(t *testing.T) {

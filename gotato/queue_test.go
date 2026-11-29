@@ -74,7 +74,9 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	}
 	session.Abort()
 	model.gate <- struct{}{}
-	<-done
+	if err := <-done; !IsCode(err, CodeCanceled) {
+		t.Fatalf("the aborted Run ended with %v, want canceled", err)
+	}
 	if left := session.takeQueued(); len(left) != 0 {
 		t.Fatalf("a canceled Run left %d messages for the host", len(left))
 	}

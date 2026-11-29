@@ -138,7 +138,9 @@ func TestAbortCancelsToolSetResolution(t *testing.T) {
 	}
 	canceled := resolving.Err()
 	close(set.release)
-	<-done
+	if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+		t.Fatalf("the aborted Run ended with %v, want canceled", err)
+	}
 	if canceled == nil {
 		t.Fatal("Abort returned while the ToolSet's context was still live")
 	}
@@ -153,7 +155,9 @@ func TestDrainCancelsToolSetResolution(t *testing.T) {
 	_ = r.Drain(ctx)
 	canceled := resolving.Err()
 	close(set.release)
-	<-done
+	if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+		t.Fatalf("the drained Run ended with %v, want canceled", err)
+	}
 	if canceled == nil {
 		t.Fatal("Drain ended while the ToolSet's context was still live")
 	}
