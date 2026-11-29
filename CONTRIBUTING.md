@@ -31,7 +31,7 @@ AGENTS.md holds the full rules for this repository, for people and coding agents
 
 The root module and the two adapters a service imports, `adapter/mcp` and `adapter/http`, are tagged together; each adapter's tag carries its path, such as `adapter/mcp/v0.3.0`. The test CLI, the example and the benchmark are modules too, and they are not for `go get`. No release script exists yet, so the steps are manual.
 
-1. **Set the adapters' `require`.** In the release commit, the `require` of the root in each adapter's `go.mod` names the new root version, since a consumer ignores the `replace` that points at `../..`.
+1. **Set every module's `require` of the root.** In the release commit, every `go.mod` that requires the root names the new root version. The adapters need it because a consumer ignores the `replace` that points at `../..`; the test CLI, the example and the benchmark need it because they import the adapters, and `go build` stops with "updates to go.mod needed" while the two versions differ.
 2. **Push the root tag first,** since each adapter requires the root at a release.
 3. **Push the adapter tags** at once after it, on the same commit, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapter/mcp/@v/v0.3.0.info`.
 4. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for the root and for each adapter at the new tag. Announce the release only when this passes.
