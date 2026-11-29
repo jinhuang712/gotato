@@ -1,0 +1,153 @@
+// Package registry compiles the harness's configuration files (the rules
+// every request carries and the skills the model loads when it needs one)
+// into an immutable Snapshot per workspace. A Run pins one Snapshot from its
+// start to its end, so its instruction never changes under it and the
+// provider's prompt cache holds. A change on disk counts at the next Pin: the
+// Registry compares the files then, with no reload command and no watcher.
+package registry
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+
+	"github.com/jinhuang712/gotato/gotato"
+)
+
+// Config says where the Global layer lives.
+type Config struct {
+	// GlobalDir holds the Global AGENTS.md and skills/. Empty means no Global
+	// layer.
+	GlobalDir string
+}
+
+// Registry hands out the Snapshot of each workspace and remembers which
+// Snapshot each Session's Run holds.
+type Registry struct {
+	cfg        Config
+	mu         sync.Mutex
+	workspaces map[string]*workspaceEntry
+	pins       map[gotato.SessionID]*pinned
+}
+
+// workspaceEntry is the current Snapshot of one workspace. build serializes
+// its rebuilds; readers load current without it.
+type workspaceEntry struct {
+	build   sync.Mutex
+	current atomic.Pointer[Snapshot]
+}
+
+// pinned is one Session's hold on a Snapshot.
+type pinned struct {
+	snap *Snapshot
+	once sync.Once
+}
+
+// New returns a Registry over cfg.
+func New(cfg Config) *Registry {
+	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[gotato.SessionID]*pinned{}}
+}
+
+// Pin gives the Snapshot for a workspace, rebuilt first when a file it was
+// built from changed (each file's size and modification time, and the set of
+// files), and counts one reader. The Session's pin replaces the one it had.
+// release is idempotent.
+func (r *Registry) Pin(session gotato.SessionID, workspace string) (snap *Snapshot, release func(), err error) {
+	snap, err = r.Current(workspace)
+	if err != nil {
+		return nil, nil, err
+	}
+	p := &pinned{snap: snap}
+	snap.readers.Add(1)
+	r.mu.Lock()
+	old := r.pins[session]
+	r.pins[session] = p
+	r.mu.Unlock()
+	if old != nil {
+		r.unpin(session, old)
+	}
+	return snap, func() { r.unpin(session, p) }, nil
+}
+
+// unpin drops one hold, once, and forgets it when it is still the
+// Session's pin.
+func (r *Registry) unpin(session gotato.SessionID, p *pinned) {
+	p.once.Do(func() {
+		p.snap.readers.Add(-1)
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		// [CONCURRENCY] a release of a replaced pin never drops the pin that replaced it.
+		if r.pins[session] == p {
+			delete(r.pins, session)
+		}
+	})
+}
+
+// Pinned is the Snapshot a Session's Run holds, or nil.
+func (r *Registry) Pinned(session gotato.SessionID) *Snapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p := r.pins[session]; p != nil {
+		return p.snap
+	}
+	return nil
+}
+
+// Current builds or reuses the Snapshot of a workspace without pinning it,
+// for a settings view.
+func (r *Registry) Current(workspace string) (*Snapshot, error) {
+	abs, err := filepath.Abs(workspace)
+	if err != nil {
+		return nil, fmt.Errorf("registry: resolve workspace %q: %w", workspace, err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return nil, fmt.Errorf("registry: open workspace: %w", err)
+	}
+	// [CONTRACT] a workspace is a directory.
+	if !info.IsDir() {
+		return nil, fmt.Errorf("registry: workspace %s is not a directory", abs)
+	}
+	entry := r.entry(abs)
+	entry.build.Lock()
+	defer entry.build.Unlock()
+	sc := scanAll(r.cfg.GlobalDir, abs)
+	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
+		return cur, nil
+	}
+	snap := build(abs, sc)
+	entry.current.Store(snap)
+	return snap, nil
+}
+
+func (r *Registry) entry(workspace string) *workspaceEntry {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry := r.workspaces[workspace]
+	if entry == nil {
+		entry = &workspaceEntry{}
+		r.workspaces[workspace] = entry
+	}
+	return entry
+}
+
+// ContextBuilder puts the pinned Snapshot's instruction in front of every
+// request of a Session: it wraps gotato.FullHistoryContext and sets the
+// system instruction from Pinned. With no pin it keeps the instruction the
+// request came with.
+func (r *Registry) ContextBuilder() gotato.ContextBuilder {
+	base := gotato.FullHistoryContext()
+	return gotato.ContextBuilderFunc(func(ctx context.Context, snapshot gotato.ContextSnapshot) (gotato.ModelContext, error) {
+		built, err := base.Build(ctx, snapshot)
+		if err != nil {
+			return built, err
+		}
+		if snap := r.Pinned(snapshot.SessionID); snap != nil {
+			built.SystemInstructions = snap.Instruction
+		}
+		return built, nil
+	})
+}
