@@ -1,0 +1,208 @@
+package harness
+
+import (
+	"net/http"
+	"os"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/testkit"
+)
+
+// A Prompt answers 202 at admission, and its Run completes after the
+// client's request is long gone.
+func TestAPromptRunsOnAfterItsRequestEnds(t *testing.T) {
+	model, release := blocked(testkit.Text("done"))
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hello"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s, want 202", status, code)
+	}
+	r.server.CloseClientConnections()
+	release()
+	eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+}
+
+// A Prompt is refused before admission with the runtime's status and code.
+func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
+	model, release := blocked(testkit.Text("done"))
+	r := newRig(t, model, nil)
+	defer release()
+	s := r.create(t.TempDir())
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "   "}); status != http.StatusBadRequest || code != string(gotato.CodeInvalidArgument) {
+		t.Errorf("blank prompt = %d %s, want 400 invalid_argument", status, code)
+	}
+	if status, _ := r.prompt("missing", contract.Prompt{Text: "hi"}); status != http.StatusNotFound {
+		t.Errorf("unknown session = %d, want 404", status)
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
+		t.Fatalf("first prompt = %d, want 202", status)
+	}
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusConflict || code != string(gotato.CodeBusy) {
+		t.Errorf("second prompt = %d %s, want 409 busy", status, code)
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "no-such-model"}); status != http.StatusBadRequest {
+		t.Errorf("unknown model = %d, want 400", status)
+	}
+}
+
+// With no key and no NewModel a Prompt is refused, and the rest still works.
+func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
+	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel = nil })
+	s := r.create(t.TempDir())
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusBadRequest || code != contract.CodeNoKey {
+		t.Errorf("prompt = %d %s, want 400 %s", status, code, contract.CodeNoKey)
+	}
+	if got := r.session(s.ID); got.Running {
+		t.Errorf("session %+v runs with no key", got)
+	}
+	var catalog contract.Catalog
+	if status := r.do(http.MethodGet, contract.RouteCatalog, nil, &catalog); status != http.StatusOK || catalog.KeySet {
+		t.Errorf("catalog = %d key_set %v, want 200 false", status, catalog.KeySet)
+	}
+}
+
+// The first line of the first prompt is the title until the Agent reports a
+// better one, which the list shows at once and the next Run stores.
+func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
+	call := gotato.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
+	r := newRig(t, model, func(cfg *Config) {
+		cfg.Tools = []gotato.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
+	})
+	s := r.create(t.TempDir())
+	long := "The login page fails for every user who has a long password set\nsecond line"
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: long}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	if got, want := r.metadata(s.ID)[contract.SessionTitle], string([]rune(long)[:titleRunes]); got != want {
+		t.Errorf("stored title = %q, want %q", got, want)
+	}
+	eventually(t, "the reported title", func() bool { return r.session(s.ID).Title == "Fix login" })
+	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
+		t.Fatalf("second prompt = %d", status)
+	}
+	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 2 })
+	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Fix login" {
+		t.Errorf("stored title after the second run = %q, want Fix login", got)
+	}
+}
+
+// Running and the Leases follow a Run held open, and the tasks.
+func TestRunningAndLeases(t *testing.T) {
+	model, release := blocked(testkit.Text("done"))
+	tasks := &fakeTasks{}
+	r := newRig(t, model, func(cfg *Config) { cfg.Tasks = tasks })
+	defer release()
+	s := r.create(t.TempDir())
+	if r.session(s.ID).Running || r.h.Leases().Runs != 0 {
+		t.Fatal("a session runs before any prompt")
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	if !r.session(s.ID).Running || r.h.Leases().Runs != 1 {
+		t.Errorf("running %v leases %+v, want running and 1 run", r.session(s.ID).Running, r.h.Leases())
+	}
+	release()
+	eventually(t, "the run to end", func() bool { return !r.session(s.ID).Running && r.h.Leases().Runs == 0 })
+	tasks.set(2)
+	if got := r.h.Leases().Tasks; got != 2 {
+		t.Errorf("tasks lease = %d, want 2", got)
+	}
+}
+
+// A Message during a Run is queued; with no Run it starts one.
+func TestMessagesQueueOrStartARun(t *testing.T) {
+	model, release := blocked(testkit.Text("done"))
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+	var sent contract.Sent
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: contract.MessageInterrupt, Text: "x"}, nil); status != http.StatusConflict {
+		t.Errorf("interrupt with no run = %d, want 409", status)
+	}
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Text: "start"}, &sent); status != http.StatusAccepted || sent.Queued {
+		t.Fatalf("message with no run = %d %+v, want 202 not queued", status, sent)
+	}
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: contract.MessageSteer, Text: "more"}, &sent); status != http.StatusAccepted || !sent.Queued || sent.MessageID == "" {
+		t.Fatalf("message during a run = %d %+v, want 202 queued", status, sent)
+	}
+	release()
+	eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) >= 1 })
+	events, err := r.h.Runner().Events(t.Context(), s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(events, func(e gotato.Event) bool {
+		q, ok := e.(gotato.MessageQueued)
+		return ok && string(q.MessageID) == sent.MessageID
+	}) {
+		t.Errorf("no message_queued for %s", sent.MessageID)
+	}
+}
+
+// Pin is called with the workspace before each Run and released once after.
+func TestPinWrapsEachRun(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("done"))
+	var mu sync.Mutex
+	var log []string
+	r := newRig(t, model, func(cfg *Config) {
+		cfg.Pin = func(session gotato.SessionID, workspace string) (func(), error) {
+			mu.Lock()
+			defer mu.Unlock()
+			log = append(log, "pin "+workspace)
+			return func() {
+				mu.Lock()
+				defer mu.Unlock()
+				log = append(log, "release")
+			}, nil
+		}
+	})
+	dir := t.TempDir()
+	s := r.create(dir)
+	for i := range 2 {
+		if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
+			t.Fatalf("prompt %d = %d", i, status)
+		}
+		eventually(t, "the run to end", func() bool { return !r.session(s.ID).Running })
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	want := []string{"pin " + s.Workspace, "release", "pin " + s.Workspace, "release"}
+	if !slices.Equal(log, want) {
+		t.Errorf("pins = %q, want %q", log, want)
+	}
+	if got, err := r.h.Workspace(gotato.SessionID(s.ID)); err != nil || got != s.Workspace {
+		t.Errorf("Workspace = %q %v, want %q", got, err, s.Workspace)
+	}
+	if _, err := os.Stat(s.Workspace); err != nil {
+		t.Errorf("workspace %q: %v", s.Workspace, err)
+	}
+}
+
+// fakeTasks is a TaskSource whose count of running tasks the test sets.
+type fakeTasks struct {
+	mu      sync.Mutex
+	running int
+}
+
+func (f *fakeTasks) set(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.running = n
+}
+
+func (f *fakeTasks) Tasks() []contract.TaskInfo { return nil }
+
+func (f *fakeTasks) StopTask(string) error { return errNoTask }
+
+func (f *fakeTasks) Running() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.running
+}

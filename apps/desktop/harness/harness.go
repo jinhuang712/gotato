@@ -1,0 +1,244 @@
+// Package harness is the service a Daemon serves: it composes the runtime's
+// Runner on the file store, mounts the runtime's HTTP contract, and adds the
+// routes of the Daemon (contract.Route...), so that a Run started by a Client
+// goes on after the Client closes.
+package harness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"sync"
+	"time"
+
+	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
+	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/store"
+)
+
+// Config is what a Harness is built from.
+type Config struct {
+	// DataDir holds the Sessions, in <DataDir>/sessions. Empty keeps them in
+	// memory.
+	DataDir string
+	// GlobalDir is the person's configuration directory, reported in Status.
+	GlobalDir string
+	// Version is the Daemon's version, reported in Status.
+	Version string
+	// Provider names the endpoint, the key, and the default model and effort.
+	// The key may be empty.
+	Provider provider.Config
+	// Models are the models offered. Empty is DefaultModels.
+	Models []contract.ModelInfo
+	// NewModel builds the model of a model and effort. Nil is provider.New on
+	// Provider.
+	NewModel func(model, effort string) (gotato.Model, error)
+	// Tools are every tool of an Agent.
+	Tools []gotato.Tool
+	// ContextBuilder builds the Context. Nil is the runtime's default.
+	ContextBuilder gotato.ContextBuilder
+	// Pin is called when a Run is admitted, before it starts, and its release
+	// when the Run ends.
+	Pin func(session gotato.SessionID, workspace string) (release func(), err error)
+	// Describe fills the rules, skills and problems of a Catalog for a
+	// workspace. Nil is none.
+	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
+	// Tasks are the background tasks. Nil is none.
+	Tasks TaskSource
+	// Socket is the Daemon's socket, reported in Status.
+	Socket string
+}
+
+// TaskSource is where the background tasks of the Agents live.
+type TaskSource interface {
+	// Tasks lists every task, newest first.
+	Tasks() []contract.TaskInfo
+	// StopTask stops a task, or fails when there is none of that ID.
+	StopTask(id string) error
+	// Running counts the tasks still running.
+	Running() int
+}
+
+// instanceName is the label of the Runner's Instance.
+const instanceName = "desktop"
+
+// Harness is the service of a Daemon.
+type Harness struct {
+	cfg           Config
+	models        []contract.ModelInfo
+	keySet        bool
+	defaultModel  string
+	defaultEffort string
+	started       time.Time
+	records       store.Records
+	profiles      *profile.Registry
+	runner        *host.Runner
+	api           http.Handler
+	hub           *hub
+
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	mu         sync.Mutex
+	sessions   map[string]*facts
+	running    map[string]bool
+	ended      map[string]chan struct{}
+	registered map[string]bool
+	draining   bool
+	runs       sync.WaitGroup
+	watched    chan struct{}
+
+	shutdownOnce sync.Once
+	shutdown     chan struct{}
+	closeOnce    sync.Once
+	closeErr     error
+}
+
+// New builds a Harness and starts its Runner.
+func New(cfg Config) (*Harness, error) {
+	h := &Harness{
+		cfg:           cfg,
+		models:        cfg.Models,
+		keySet:        cfg.NewModel != nil || cfg.Provider.APIKey != "",
+		defaultModel:  orDefault(cfg.Provider.Model, provider.DefaultModel),
+		defaultEffort: orDefault(cfg.Provider.Effort, provider.DefaultEffort),
+		started:       time.Now(),
+		profiles:      profile.NewRegistry(nil),
+		sessions:      map[string]*facts{},
+		running:       map[string]bool{},
+		ended:         map[string]chan struct{}{},
+		registered:    map[string]bool{},
+		watched:       make(chan struct{}),
+		shutdown:      make(chan struct{}),
+	}
+	if len(h.models) == 0 {
+		h.models = DefaultModels
+	}
+	if err := h.openStore(); err != nil {
+		return nil, err
+	}
+	agent, err := h.ensureProfile(h.defaultModel, h.defaultEffort)
+	if err != nil {
+		return nil, err
+	}
+	h.runner, err = host.New(host.Config{
+		Store:        store.Store{Records: h.records, Liveness: h.records.(store.Liveness)},
+		Profiles:     h.profiles,
+		DefaultAgent: agent,
+		Instance:     instanceName,
+		// A Prompt sent as the last Run releases its Session waits for it.
+		Bounds: host.Bounds{Queue: host.QueuePolicyWait},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("harness: start the runner: %w", err)
+	}
+	h.api = httpapi.New(h.runner)
+	h.hub = newHub(cfg.Tasks)
+	h.ctx, h.cancel = context.WithCancel(context.Background())
+	if err := h.watch(); err != nil {
+		h.cancel()
+		return nil, errors.Join(err, h.runner.Close(context.Background()))
+	}
+	return h, nil
+}
+
+// openStore opens the store of the Sessions.
+func (h *Harness) openStore() error {
+	if h.cfg.DataDir == "" {
+		h.records = store.NewMemoryStore()
+		return nil
+	}
+	files, err := store.NewFileStore(filepath.Join(h.cfg.DataDir, "sessions"))
+	if err != nil {
+		return fmt.Errorf("harness: open the store: %w", err)
+	}
+	h.records = files
+	return nil
+}
+
+// orDefault is value, or fallback when value is empty.
+func orDefault(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}
+
+// Runner is the runtime's Runner the Harness composes.
+func (h *Harness) Runner() *host.Runner { return h.runner }
+
+// Shutdown is closed once a Client asks the Daemon to end (RouteShutdown).
+func (h *Harness) Shutdown() <-chan struct{} { return h.shutdown }
+
+// Leases counts what keeps the Daemon alive: Clients on RouteEvents, Runs in
+// flight, and background tasks running.
+func (h *Harness) Leases() contract.Leases {
+	h.mu.Lock()
+	runs := len(h.running)
+	h.mu.Unlock()
+	leases := contract.Leases{Clients: h.hub.count(), Runs: max(runs, h.runner.ActiveRuns())}
+	if h.cfg.Tasks != nil {
+		leases.Tasks = h.cfg.Tasks.Running()
+	}
+	return leases
+}
+
+// Workspace is the directory a Session's tools work in.
+func (h *Harness) Workspace(session gotato.SessionID) (string, error) {
+	f, err := h.facts(context.Background(), string(session))
+	if err != nil {
+		return "", err
+	}
+	return f.workspace, nil
+}
+
+// Drain admits no new Run, ends the event streams, and waits for the Runs in
+// flight, which the Runner stops once its drain timeout passes.
+func (h *Harness) Drain(ctx context.Context) error {
+	h.mu.Lock()
+	h.draining = true
+	h.mu.Unlock()
+	h.hub.close()
+	return errors.Join(h.runner.Drain(ctx), h.waitRuns(ctx))
+}
+
+// Close stops every Run left, the watch of the Sessions, and the Runner. A
+// second Close returns what the first did.
+func (h *Harness) Close(ctx context.Context) error {
+	h.closeOnce.Do(func() {
+		h.cancel()
+		h.hub.close()
+		<-h.watched
+		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx))
+	})
+	return h.closeErr
+}
+
+// waitRuns waits for the goroutines of the Runs, or for ctx.
+func (h *Harness) waitRuns(ctx context.Context) error {
+	done := make(chan struct{})
+	go func() {
+		h.runs.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		// [LIVENESS] a Run that ignores its stop cannot hold the Harness past ctx.
+		return fmt.Errorf("harness: wait for the runs: %w", ctx.Err())
+	}
+}
+
+// isDraining reports whether Drain was called.
+func (h *Harness) isDraining() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.draining || h.runner.Draining()
+}

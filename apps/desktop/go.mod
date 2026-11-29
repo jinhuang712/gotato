@@ -5,6 +5,7 @@ go 1.27.3
 require (
 	github.com/egoist/mygo v0.10.0
 	github.com/jinhuang712/gotato v0.3.0
+	github.com/jinhuang712/gotato/adapter/http v0.0.0
 )
 
 require (
@@ -16,3 +17,5 @@ require (
 )
 
 replace github.com/jinhuang712/gotato => ../..
+
+replace github.com/jinhuang712/gotato/adapter/http => ../../adapter/http
