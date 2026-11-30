@@ -47,7 +47,7 @@ Features
 │   ├── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
 │   └── 🚧 F4.6: Settings view — 6 pages: Models connects a provider, picks the models to show and the default, and adds a provider of one's own; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
 ├── 🚧 F5: Inspection — see what the model sees and what it costs
-│   ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and whether the prompt's prefix held; no preview of the messages the model sees
+│   ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
 │   ├── 🚧 F5.2: Compactions — a line in the conversation and a list in the Context view, each with its tokens before and after; what it kept is not shown
 │   ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total; a compaction's own usage is not counted
 │   └── 🚧 F5.4: Session overview and progress — Overview shows context with cache rate and cost, changed files, files, skills and background tasks with Stop; no MCP servers and no sub-agents
