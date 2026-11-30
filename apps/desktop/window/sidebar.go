@@ -222,7 +222,7 @@ func (a *App) liveDot(c *ui.Context) {
 	ink := a.look.text2
 	ui.Box(c).Size(dotSize, dotSize).Shrink(0).Label("Running").Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Fill(r, ink.Alpha(pulseAt(p.Now())), dotSize/2)
-		p.AnimationFrameRate(pulseRate)
+		pulseNext(p)
 	})
 }
 

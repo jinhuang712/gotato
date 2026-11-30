@@ -259,7 +259,10 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 
 // idleFrames advances the window's clock by measureIdle, one refresh at a
 // time, and counts the refreshes that drew a frame: those at which the view
-// had asked for one, or that built it. It counts the builds too.
+// had asked for one, or that built it. It counts the builds too. A frame
+// that only paints again at a timer's time (Painter.After), as the pulse of
+// a waiting Run does, is not seen here: TestAWaitingRunDrawsFewFrames
+// counts those with the toolkit's own frame log.
 func (w *longWindow) idleFrames() (frames, builds int) {
 	start := w.builds
 	for range int(measureIdle / measureRefresh) {
@@ -295,7 +298,8 @@ func TestMeasureFramesOfAnIdleWindow(t *testing.T) {
 	how := fmt.Sprintf("the %d-message conversation, no input; the tester's clock advanced %v in steps of one 60 Hz refresh, "+
 		"counting the refreshes that drew a frame (the view had asked for one, or it built) and the builds of the view", 2*measureRuns, measureIdle)
 	away := how + "; the window without the keyboard (SetFocused(false)), so the composer's caret does not blink"
-	running := how + "; a RunStarted applied and nothing after it, counted from 2 s after it, once the start's animation ended"
+	running := how + "; a RunStarted applied and nothing after it, counted from 2 s after it, once the start's animation ended; " +
+		"the pulse's frames, painted at a timer's time, are not counted (TestAWaitingRunDrawsFewFrames counts them)"
 	writeMeasures(t, "idle", []measure{
 		{ID: "idle_frames", Name: "Frames of an idle window in 10 s", Value: float64(idleFrames), Unit: "frames", How: how},
 		{ID: "idle_builds", Name: "Builds of an idle window in 10 s", Value: float64(idleBuilds), Unit: "builds", How: how},

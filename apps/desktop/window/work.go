@@ -13,11 +13,12 @@ import (
 const (
 	// workGap is the room between two lines of work.
 	workGap = 2
-	// pulseEvery is how long one pulse of the live line takes, pulseRate
-	// how many times a second the line is painted again while it pulses,
-	// and pulseLow the least the line fades to.
+	// pulseEvery is how long one pulse of the live line takes, pulseStep
+	// how long the line stays as it was painted while it pulses, and
+	// pulseLow the least the line fades to. A pulse this slow looks even
+	// at a tenth of a second a step.
 	pulseEvery = 1600 * time.Millisecond
-	pulseRate  = 30
+	pulseStep  = 100 * time.Millisecond
 	pulseLow   = 0.45
 )
 
@@ -193,8 +194,15 @@ func (a *App) liveWord(c *ui.Context, word string, size float32, ink ui.Color) u
 		s := span
 		s.Color = ink.Alpha(pulseAt(p.Now()))
 		p.RichText(r.X, r.Y, r.W+1, s)
-		p.AnimationFrameRate(pulseRate)
+		pulseNext(p)
 	})
+}
+
+// pulseNext asks for what pulses to be painted again at the next step of
+// the pulse, on steps every pulse shares, so that the live line and the
+// sidebar's dot are painted in the same frames.
+func pulseNext(p *ui.Painter) {
+	p.After(pulseStep - time.Duration(p.Now().UnixNano())%pulseStep)
 }
 
 // pulseAt is how strong live work is drawn at a moment: it fades and comes
