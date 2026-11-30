@@ -178,7 +178,7 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 	t.Helper()
 	a := sampleApp()
 	for i := range a.catalog.Models {
-		if a.catalog.Models[i].ID == pricedModel {
+		if a.catalog.Models[i].ID == "anthropic/"+pricedModel {
 			a.catalog.Models[i].Rates = &sonnetRates
 			a.catalog.Models[i].WindowTokens = 200_000
 		}

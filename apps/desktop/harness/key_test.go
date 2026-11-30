@@ -5,11 +5,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -34,27 +35,6 @@ data: {"type":"message_stop"}
 
 `
 
-// liveProvider is a provider Config that a test changes while the Harness
-// runs, as the person does when they write the key file.
-type liveProvider struct {
-	mu  sync.Mutex
-	cfg provider.Config
-}
-
-// read is the Config as it stands.
-func (p *liveProvider) read() provider.Config {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.cfg
-}
-
-// set replaces the Config.
-func (p *liveProvider) set(cfg provider.Config) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.cfg = cfg
-}
-
 // keys records the key of every request a fake provider gets.
 type keys struct {
 	mu   sync.Mutex
@@ -77,22 +57,40 @@ func (k *keys) all() []string {
 	return append([]string(nil), k.seen...)
 }
 
-// A key written while the Daemon runs serves the next Prompt of a
-// conversation that was refused before: the Harness reads the provider's
-// Config again on each Prompt, and tells its Clients the catalog changed.
+// writeFile writes a file of the configuration directory dir.
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// keyRig is a Harness that builds its models on their providers, with a
+// configuration directory whose models file sends Anthropic's requests to a
+// fake provider, and no key yet.
+func keyRig(t *testing.T, seen *keys) (*rig, string) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(seen.serve))
+	t.Cleanup(server.Close)
+	dir := t.TempDir()
+	writeFile(t, dir, contract.ModelsFile, `{"providers": {"anthropic": {"endpoint": "`+server.URL+`/v1/messages"}}}`)
+	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Getenv, cfg.GlobalDir = nil, testEnv{}.get, dir })
+	return r, dir
+}
+
+// A key written to the key file while the Daemon runs serves the next
+// Prompt of a conversation that was refused before: the Harness reads the
+// files again on each Prompt, and tells its Clients the catalog changed.
 func TestAKeyWrittenLaterServesTheNextPrompt(t *testing.T) {
 	seen := &keys{}
-	server := httptest.NewServer(http.HandlerFunc(seen.serve))
-	defer server.Close()
-	live := &liveProvider{}
-	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Provider = nil, live.read })
+	r, dir := keyRig(t, seen)
 	s := r.create(t.TempDir())
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusBadRequest || code != contract.CodeNoKey {
 		t.Fatalf("prompt with no key = %d %s, want 400 %s", status, code, contract.CodeNoKey)
 	}
 	kinds := r.notices()
 
-	live.set(provider.Config{Endpoint: server.URL, APIKey: "late-key"})
+	writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=late-key\n")
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt once the key is written = %d %s, want 202", status, code)
 	}
@@ -102,21 +100,18 @@ func TestAKeyWrittenLaterServesTheNextPrompt(t *testing.T) {
 		t.Errorf("the provider saw the keys %q, want one request with late-key", got)
 	}
 	var catalog contract.Catalog
-	if status := r.do(http.MethodGet, contract.RouteCatalog, nil, &catalog); status != http.StatusOK || !catalog.KeySet || catalog.Endpoint != server.URL {
-		t.Errorf("catalog = %d %+v, want the key set and the endpoint %s", status, catalog, server.URL)
+	if status := r.do(http.MethodGet, contract.RouteCatalog, nil, &catalog); status != http.StatusOK || !catalog.KeySet {
+		t.Errorf("catalog = %d %+v, want the key set", status, catalog)
 	}
 }
 
 // A key that changes while the Daemon runs is the one the next Run sends.
 func TestAChangedKeyIsUsedByTheNextRun(t *testing.T) {
 	seen := &keys{}
-	server := httptest.NewServer(http.HandlerFunc(seen.serve))
-	defer server.Close()
-	live := &liveProvider{cfg: provider.Config{Endpoint: server.URL, APIKey: "first"}}
-	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Provider = nil, live.read })
+	r, dir := keyRig(t, seen)
 	s := r.create(t.TempDir())
 	for run, key := range []string{"first", "second"} {
-		live.set(provider.Config{Endpoint: server.URL, APIKey: key})
+		writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY="+key+"\n")
 		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 			t.Fatalf("prompt with the key %s = %d %s, want 202", key, status, code)
 		}

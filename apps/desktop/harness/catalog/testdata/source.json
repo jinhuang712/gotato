@@ -1,0 +1,32 @@
+{
+  "anthropic": {"id": "anthropic", "name": "Anthropic", "env": ["ANTHROPIC_API_KEY"], "npm": "@ai-sdk/anthropic", "doc": "x",
+    "models": {
+      "claude-a": {"id": "claude-a", "name": "Claude A", "tool_call": true, "release_date": "2026-10-01",
+        "limit": {"context": 200000, "output": 64000},
+        "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high"]}],
+        "cost": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 1.25,
+          "tiers": [{"input": 2, "output": 10, "cache_read": 0.2, "tier": {"type": "context", "size": 100000}}]}},
+      "claude-old": {"id": "claude-old", "name": "Claude Old", "tool_call": true, "status": "deprecated", "limit": {"context": 1, "output": 1}},
+      "claude-embed": {"id": "claude-embed", "name": "Claude Embed", "tool_call": false, "limit": {"context": 1, "output": 1}}
+    }},
+  "openai": {"id": "openai", "name": "OpenAI", "env": ["OPENAI_API_KEY"], "npm": "@ai-sdk/openai",
+    "models": {"gpt-x": {"id": "gpt-x", "name": "GPT X", "tool_call": true, "limit": {"context": 400000, "output": 128000},
+      "reasoning_options": [{"type": "effort", "values": ["none", "low", "medium", "high", "xhigh"]}]}}},
+  "deepseek": {"id": "deepseek", "name": "DeepSeek", "env": ["DEEPSEEK_API_KEY"], "npm": "@ai-sdk/openai-compatible", "api": "https://api.deepseek.test/",
+    "models": {"deepseek-flash": {"id": "deepseek-flash", "name": "DeepSeek Flash", "tool_call": true, "limit": {"context": 1000000, "output": 8000},
+      "cost": {"input": 0.1, "output": 0.2}}}},
+  "other": {"id": "other", "name": "Other", "env": ["OTHER_KEY"], "npm": "other-sdk-provider", "api": "https://other.test/v1",
+    "models": {"o1": {"id": "o1", "name": "O1", "tool_call": true, "limit": {"context": 1000, "output": 100}}}},
+  "nourl": {"id": "nourl", "name": "No URL", "env": ["NOURL_KEY"], "npm": "@ai-sdk/groq",
+    "models": {"n1": {"id": "n1", "name": "N1", "tool_call": true, "limit": {"context": 1000, "output": 100}}}},
+  "templated": {"id": "templated", "name": "Templated", "env": ["T_HOST", "T_KEY"], "npm": "@ai-sdk/openai-compatible", "api": "https://${T_HOST}/v1",
+    "models": {"t1": {"id": "t1", "name": "T1", "tool_call": true, "limit": {"context": 1000, "output": 100}}}},
+  "gateway": {"id": "gateway", "name": "Gateway", "env": ["GATEWAY_KEY"], "npm": "@ai-sdk/openai-compatible", "api": "https://gw.test/v1",
+    "models": {
+      "anth": {"id": "anth", "name": "Anth", "tool_call": true, "limit": {"context": 1000, "output": 100},
+        "provider": {"npm": "@ai-sdk/anthropic", "api": "https://gw.test/anthropic/v1"}},
+      "resp": {"id": "resp", "name": "Resp", "tool_call": true, "limit": {"context": 1000, "output": 100}, "provider": {"shape": "responses"}},
+      "goog": {"id": "goog", "name": "Goog", "tool_call": true, "limit": {"context": 1000, "output": 100},
+        "provider": {"npm": "@ai-sdk/google", "api": "https://gw.test/google/v1beta"}}
+    }}
+}

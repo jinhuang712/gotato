@@ -17,7 +17,6 @@ func settingsApp(page int, opened, revealed *[]string) *App {
 	a.cfg.OpenPath = func(p string) { *opened = append(*opened, p) }
 	a.cfg.Reveal = func(p string) { *revealed = append(*revealed, p) }
 	a.settingsShown, a.settingsPage = true, page
-	a.catalog.Endpoint = "https://api.anthropic.com/v1/messages"
 	a.catalog.Workspace = "/Users/sam/dev/gotato"
 	a.catalog.Rules = []contract.RuleInfo{
 		{Layer: "global", Path: "/Users/sam/.config/gotato/AGENTS.md", Bytes: 812},

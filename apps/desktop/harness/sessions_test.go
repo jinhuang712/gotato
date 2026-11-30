@@ -47,10 +47,10 @@ func TestNewSessionWorkspace(t *testing.T) {
 func TestModelAndEffortAreRemembered(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
 	s := r.create(t.TempDir())
-	if s.Model != r.h.defaultModel || s.Effort != r.h.defaultEffort {
+	if d := r.h.setup().Default; s.Model != d.Model || s.Effort != d.Effort || d.Model == "" {
 		t.Errorf("new session %s@%s, want the defaults", s.Model, s.Effort)
 	}
-	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "claude-opus-5-5", Effort: "low"}); status != http.StatusAccepted {
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-opus-5-5", Effort: "low"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
 	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
@@ -59,16 +59,16 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 	}
 	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 2 })
 	got := r.session(s.ID)
-	if got.Model != "claude-opus-5-5" || got.Effort != "low" {
-		t.Errorf("session %s@%s, want claude-opus-5-5@low", got.Model, got.Effort)
+	if got.Model != "anthropic/claude-opus-5-5" || got.Effort != "low" {
+		t.Errorf("session %s@%s, want anthropic/claude-opus-5-5@low", got.Model, got.Effort)
 	}
-	if agent := r.metadata(s.ID)["gotato.agent"]; agent != "claude-opus-5-5@low" {
+	if agent := r.metadata(s.ID)["gotato.agent"]; agent != "anthropic/claude-opus-5-5@low" {
 		t.Errorf("gotato.agent = %q", agent)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if strings.Count(strings.Join(r.chosen, " "), "claude-opus-5-5@low") != 1 {
-		t.Errorf("models built = %q, want claude-opus-5-5@low once", r.chosen)
+	if strings.Count(strings.Join(r.chosen, " "), "anthropic/claude-opus-5-5@low") != 1 {
+		t.Errorf("models built = %q, want anthropic/claude-opus-5-5@low once", r.chosen)
 	}
 }
 

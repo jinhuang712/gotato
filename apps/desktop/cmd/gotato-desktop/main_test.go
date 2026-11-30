@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/gotato"
 )
@@ -37,7 +38,11 @@ func TestAFirstRunStartsTheDaemon(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
 	t.Setenv("HOME", home)
-	t.Setenv("ANTHROPIC_API_KEY", "")
+	for _, p := range catalog.Embedded().Providers {
+		for _, name := range p.Env {
+			t.Setenv(name, "")
+		}
+	}
 
 	ctx := context.Background()
 	daemon, err := connect(home, bin)
@@ -49,9 +54,9 @@ func TestAFirstRunStartsTheDaemon(t *testing.T) {
 	if err != nil || status.PID == os.Getpid() || status.DataDir != filepath.Join(home, ".gotato") {
 		t.Fatalf("the Daemon's status is %+v (%v)", status, err)
 	}
-	catalog, err := daemon.Catalog(ctx, home)
-	if err != nil || catalog.KeySet || len(catalog.Models) == 0 {
-		t.Fatalf("the catalog is %+v (%v)", catalog, err)
+	listed, err := daemon.Catalog(ctx, home)
+	if err != nil || listed.KeySet || len(listed.Providers) == 0 || len(listed.Models) != 0 {
+		t.Fatalf("the catalog is %+v (%v), want providers and no model with no key", listed, err)
 	}
 	session, err := daemon.NewSession(ctx, contract.NewSession{Workspace: home})
 	if err != nil {
@@ -85,7 +90,7 @@ const answer = "event: message_start\n" +
 
 // writeKey does what the window's banner asks of the person: it writes the
 // key file while the Daemon runs, sends again, and waits for the reply. The
-// file also names the endpoint, a server of this test.
+// models file sends Anthropic's requests to a server of this test.
 func writeKey(t *testing.T, home, session string, daemon *client.Client) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +105,11 @@ func writeKey(t *testing.T, home, session string, daemon *client.Client) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	file := "ANTHROPIC_API_KEY=key-from-the-file\nGOTATO_ENDPOINT=" + server.URL + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "env"), []byte(file), 0o600); err != nil {
+	models := `{"default": {"model": "anthropic/claude-haiku-5-5"}, "providers": {"anthropic": {"endpoint": "` + server.URL + `/v1/messages"}}}`
+	if err := os.WriteFile(filepath.Join(dir, contract.ModelsFile), []byte(models), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, contract.KeyFile), []byte("ANTHROPIC_API_KEY=key-from-the-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), firstRunWait)
@@ -112,9 +120,9 @@ func writeKey(t *testing.T, home, session string, daemon *client.Client) {
 	if got := reply(ctx, t, daemon, session); got != "pong" {
 		t.Errorf("the reply is %q, want pong", got)
 	}
-	catalog, err := daemon.Catalog(ctx, home)
-	if err != nil || !catalog.KeySet || catalog.Endpoint != server.URL {
-		t.Errorf("the catalog is %+v (%v), want the key set and the endpoint %s", catalog, err, server.URL)
+	listed, err := daemon.Catalog(ctx, home)
+	if err != nil || !listed.KeySet || listed.DefaultModel != "anthropic/claude-haiku-5-5" {
+		t.Errorf("the catalog is %+v (%v), want the key set and the file's default", listed, err)
 	}
 }
 

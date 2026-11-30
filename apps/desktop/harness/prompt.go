@@ -78,14 +78,15 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 	if strings.TrimSpace(p.Text) == "" {
 		return gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the prompt is blank")
 	}
-	if !h.keySet() {
+	setup := h.setup()
+	if !h.keySet(setup) {
 		return errNoKey
 	}
 	f, err := h.facts(ctx, id)
 	if err != nil {
 		return err
 	}
-	model, effort, err := h.choose(f, p)
+	model, effort, err := h.choose(setup, f, p)
 	if err != nil {
 		return err
 	}

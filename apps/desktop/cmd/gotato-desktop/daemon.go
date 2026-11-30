@@ -13,7 +13,6 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 )
 
 // versionBytes is how many bytes of the program's hash name its version.
@@ -52,13 +51,9 @@ func runDaemon() error {
 	// A missing key is no reason to stop: the Daemon serves everything but a
 	// Prompt, the window says what is missing, and the key file is read again
 	// for each Prompt.
-	read := func() provider.Config {
-		cfg, _ := provider.FromEnv()
-		return cfg
-	}
 	harness, err := local.New(local.Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: version(),
-		Socket: daemon.SocketPath(dirs.Run, os.Getpid()), Provider: read,
+		Socket: daemon.SocketPath(dirs.Run, os.Getpid()),
 	})
 	if err != nil {
 		return err

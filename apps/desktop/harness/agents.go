@@ -1,9 +1,9 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,9 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 )
-
-// modelWindowTokens is the context window of the models DefaultModels offers.
-const modelWindowTokens = 1_000_000
 
 // modelCallDeadline bounds one model call of a Run.
 const modelCallDeadline = 10 * time.Minute
@@ -30,19 +27,8 @@ const agentKey = host.ReservedPrefix + "agent"
 // profileSeparator joins a model and an effort into a profile name.
 const profileSeparator = "@"
 
-// DefaultModels are the models offered when Config.Models is empty.
-var DefaultModels = []contract.ModelInfo{
-	{ID: "claude-fable-5-2", Name: "Fable 5.2", WindowTokens: modelWindowTokens},
-	{ID: "claude-opus-5-5", Name: "Opus 5.5", WindowTokens: modelWindowTokens},
-	{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", WindowTokens: modelWindowTokens},
-	{ID: "claude-haiku-5-5", Name: "Haiku 5.5", WindowTokens: modelWindowTokens},
-}
-
-// Efforts are the efforts a Run can use, least first.
-var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
-
-// errNoKey refuses a Prompt when no API key is set.
-var errNoKey = gotato.ErrorOf(gotato.ErrorCode(contract.CodeNoKey), "harness: no API key is set")
+// errNoKey refuses a Prompt when no provider is connected.
+var errNoKey = gotato.ErrorOf(gotato.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
 
 // profileName names the profile of a model and an effort.
 func profileName(model, effort string) string { return model + profileSeparator + effort }
@@ -53,18 +39,41 @@ func parseProfile(name string) (model, effort string) {
 	return model, effort
 }
 
+// setup is the providers and the person's choices as their files stand.
+func (h *Harness) setup() provider.Setup {
+	c, _ := h.catalog.Catalog()
+	return provider.Read(c, h.cfg.GlobalDir, h.cfg.Getenv)
+}
+
 // choose picks the model and effort of a Run: the Prompt's, else what the
-// Session used last, else the defaults. It refuses one not offered.
-func (h *Harness) choose(f facts, p contract.Prompt) (model, effort string, err error) {
-	model = orDefault(p.Model, orDefault(f.model, h.defaultModel))
-	effort = orDefault(p.Effort, orDefault(f.effort, h.defaultEffort))
-	if !slices.ContainsFunc(h.models, func(m contract.ModelInfo) bool { return m.ID == model }) {
-		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: model "+model+" is not offered")
+// Session used last, else the defaults. It refuses a model no connected
+// provider has, and an effort the Prompt names that the model does not
+// take; an effort it did not name becomes one the model takes.
+func (h *Harness) choose(s provider.Setup, f facts, p contract.Prompt) (model, effort string, err error) {
+	id := cmp.Or(p.Model, f.model, s.Default.Model)
+	if id == "" {
+		return "", "", errNoKey
 	}
-	if !slices.Contains(Efforts, effort) {
-		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: unknown effort "+effort)
+	found, ok := s.Find(id)
+	if !ok || !found.Account.Connected() {
+		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: model "+id+" is not offered")
 	}
-	return model, effort, nil
+	if p.Effort != "" && !found.Takes(p.Effort) {
+		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
+	}
+	return found.ID, found.EffortOr(cmp.Or(p.Effort, f.effort, s.Default.Effort)), nil
+}
+
+// shownModel is a Session's model as the list names it: by its whole ID,
+// also for a Session stored before IDs named providers.
+func (h *Harness) shownModel(model string) string {
+	if model == "" || strings.Contains(model, "/") {
+		return model
+	}
+	if found, ok := h.setup().Find(model); ok {
+		return found.ID
+	}
+	return model
 }
 
 // ensureProfile registers the profile of a model and an effort the first time
@@ -97,30 +106,19 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 }
 
 // buildModel is the model of a model and effort: Config.NewModel's, or one
-// on the provider.
+// on its provider.
 func (h *Harness) buildModel(model, effort string) (gotato.Model, error) {
 	if h.cfg.NewModel != nil {
 		return h.cfg.NewModel(model, effort)
 	}
-	return &providerModel{read: h.provider, name: model, effort: effort}, nil
+	return &providerModel{read: h.setup, id: model, effort: effort}, nil
 }
-
-// provided is the provider's Config as it stands, empty with no Provider.
-func provided(cfg Config) provider.Config {
-	if cfg.Provider == nil {
-		return provider.Config{}
-	}
-	return cfg.Provider()
-}
-
-// provider is the provider's Config as it stands.
-func (h *Harness) provider() provider.Config { return provided(h.cfg) }
 
 // keySet reports whether a Prompt has a model to reach: Config.NewModel, or
-// a key at the provider. The first time it finds a key that was missing, or
+// a connected provider. The first time it finds a key that was missing, or
 // misses one that was there, it tells every Client the catalog changed.
-func (h *Harness) keySet() bool {
-	set := h.cfg.NewModel != nil || h.provider().APIKey != ""
+func (h *Harness) keySet(s provider.Setup) bool {
+	set := h.cfg.NewModel != nil || s.Connected()
 	h.mu.Lock()
 	changed := set != h.keySeen
 	h.keySeen = set
@@ -131,16 +129,23 @@ func (h *Harness) keySet() bool {
 	return set
 }
 
-// providerModel is a profile's model on the provider. It reads the
-// provider's Config on each call, so a key written while the Daemon runs
-// serves the next Run.
+// providerModel is a profile's model on its provider. It reads the
+// providers and the person's files on each call, so a key written while the
+// Daemon runs serves the next Run.
 type providerModel struct {
-	read         func() provider.Config
-	name, effort string
+	read       func() provider.Setup
+	id, effort string
 
 	mu    sync.Mutex
 	built gotato.Model
-	from  provider.Config
+	from  reached
+}
+
+// reached is what a built model depends on: how it is reached and what it
+// says of itself. A change of either builds it again.
+type reached struct {
+	conn   provider.Conn
+	window int
 }
 
 // Stream implements gotato.Model.
@@ -152,28 +157,29 @@ func (m *providerModel) Stream(ctx context.Context, request gotato.ModelRequest)
 	return current.Stream(ctx, request)
 }
 
-// current is the Model of the provider's Config as it stands. It is built
-// again only when the Config changed, so its connections are kept.
+// current is the Model as the files stand. It is built again only when
+// they changed it, so its connections are kept.
 func (m *providerModel) current() (gotato.Model, error) {
-	cfg := m.read()
-	if cfg.APIKey == "" {
+	s := m.read()
+	found, ok := s.Find(m.id)
+	if !ok || !found.Account.Connected() {
 		// [CONTRACT] with no key a Session can still be created and listed; its
 		// profile needs a model, and a Prompt is refused before it reaches it.
 		return nil, errNoKey
 	}
-	cfg.Model, cfg.Effort = m.name, m.effort
+	now := reached{conn: found.Conn(), window: found.Window}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.built != nil && cfg == m.from {
+	if m.built != nil && now == m.from {
 		return m.built, nil
 	}
-	built, err := provider.New(cfg)
+	built, err := s.New(found.ID, m.effort)
 	if err != nil {
 		return nil, err
 	}
-	m.built, m.from = built, cfg
+	m.built, m.from = built, now
 	return built, nil
 }
 
 // Config implements gotato.Model.
-func (m *providerModel) Config() gotato.ModelConfig { return provider.Describe(m.name, m.effort) }
+func (m *providerModel) Config() gotato.ModelConfig { return m.read().Describe(m.id, m.effort) }

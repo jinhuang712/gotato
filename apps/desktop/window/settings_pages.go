@@ -6,13 +6,12 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
 
-// The files and folders the Settings view points at, under the Daemon's
-// folders.
+// The folders the Settings view points at, under the Daemon's data folder.
 const (
-	// keyFileName is the key file in the configuration folder.
-	keyFileName = "env"
 	// sessionsDir and logsDir are where the Daemon keeps the conversations
 	// and its log, in its data folder.
 	sessionsDir = "sessions"
@@ -28,34 +27,58 @@ func (a *App) globalDir() string {
 	return filepath.Join(a.cfg.Home, ".config", "gotato")
 }
 
-// keyFile is the file the API key is set in.
-func (a *App) keyFile() string { return filepath.Join(a.globalDir(), keyFileName) }
+// keyFile is the file the providers' keys are set in.
+func (a *App) keyFile() string { return filepath.Join(a.globalDir(), contract.KeyFile) }
 
-// modelsPage says how the models are reached and which ones answer.
+// modelsFile is the file the default and the models offered are set in.
+func (a *App) modelsFile() string { return filepath.Join(a.globalDir(), contract.ModelsFile) }
+
+// modelsPage says which providers are connected, the default, and the
+// models offered, and opens the two files they are set in.
 func (a *App) modelsPage(c *ui.Context) {
 	a.group(c, "reach", func() {
-		key := "Set"
-		if !a.catalog.KeySet {
-			key = "Not set. Add ANTHROPIC_API_KEY=... to " + a.short(a.keyFile())
+		connected := a.connectedNames()
+		if connected == "" {
+			connected = "None. Add a provider's key to " + a.short(a.keyFile())
 		}
-		a.settingRow(c, "key", "API key", func() { a.value(c, key) }, a.openAction("Open the key file", a.keyFile())...)
-		if a.catalog.Endpoint != "" {
-			a.settingRow(c, "endpoint", "Endpoint", func() { a.pathValue(c, a.catalog.Endpoint) })
-		}
+		a.settingRow(c, "key", "Providers", func() { a.value(c, connected) }, a.openAction("Open the key file", a.keyFile())...)
 	})
-	if len(a.catalog.Models) == 0 {
-		return
-	}
 	a.group(c, "models", func() {
-		a.settingRow(c, "default", "Default", func() {
-			a.value(c, a.modelName(a.catalog.DefaultModel)+", "+strings.ToLower(effortName(a.catalog.DefaultEffort))+" effort")
-		})
-		names := make([]string, len(a.catalog.Models))
-		for i, m := range a.catalog.Models {
-			names[i] = a.modelName(m.ID)
+		if len(a.catalog.Models) > 0 {
+			a.settingRow(c, "default", "Default", func() { a.value(c, a.defaultLabel()) })
+			a.settingRow(c, "list", "Models", func() { a.value(c, a.offeredNames()) })
 		}
-		a.settingRow(c, "list", "Models", func() { a.value(c, strings.Join(names, ", ")) })
+		a.settingRow(c, "file", "Choices", func() { a.pathValue(c, a.modelsFile()) }, a.openAction("Open models.json", a.modelsFile())...)
 	})
+}
+
+// connectedNames names the connected providers, or nothing when none is.
+func (a *App) connectedNames() string {
+	var names []string
+	for _, p := range a.catalog.Providers {
+		if p.Connected {
+			names = append(names, p.Name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+// offeredNames names the models offered.
+func (a *App) offeredNames() string {
+	names := make([]string, len(a.catalog.Models))
+	for i, m := range a.catalog.Models {
+		names[i] = a.modelName(m.ID)
+	}
+	return strings.Join(names, ", ")
+}
+
+// defaultLabel names the default model, and its effort when it takes one.
+func (a *App) defaultLabel() string {
+	name := a.modelName(a.catalog.DefaultModel)
+	if a.catalog.DefaultEffort == "" {
+		return name
+	}
+	return name + ", " + strings.ToLower(effortName(a.catalog.DefaultEffort)) + " effort"
 }
 
 // rulesPage lists the rule files every request of this folder carries, and

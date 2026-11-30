@@ -14,6 +14,9 @@ const (
 	// RouteCatalog answers GET with a Catalog; the query "workspace" names the
 	// directory whose rules and skills it lists.
 	RouteCatalog = "/daemon/v1/catalog"
+	// RouteRefreshCatalog answers POST by fetching the catalog of providers
+	// and models again, and then answers as RouteCatalog does.
+	RouteRefreshCatalog = "/daemon/v1/catalog/refresh"
 	// RouteSessions answers GET with a SessionList and POST (NewSession) with
 	// the SessionInfo of the Session it created.
 	RouteSessions = "/daemon/v1/sessions"
@@ -44,7 +47,8 @@ const (
 	NoticeCatalog = "catalog"
 )
 
-// CodeNoKey is the code of the error a Prompt gets when no API key is set.
+// CodeNoKey is the code of the error a Prompt gets when no provider has a
+// key.
 const CodeNoKey = "no_api_key"
 
 // Status is what the Daemon says about itself.
@@ -96,7 +100,9 @@ type NewSession struct {
 }
 
 // Prompt is the body of POST RoutePrompt. An empty Model or Effort keeps what
-// the Session used last, or the Catalog's default for a new Session.
+// the Session used last, or the Catalog's default for a new Session. Model
+// is "<provider>/<model>"; one with no provider is the model of the first
+// connected provider that has it.
 type Prompt struct {
 	Text   string `json:"text"`
 	Model  string `json:"model,omitempty"`
@@ -143,44 +149,81 @@ type Sent struct {
 
 // Catalog is what a new Run would be built from.
 type Catalog struct {
-	// KeySet reports whether an API key is configured. Without one a Prompt
+	// KeySet reports whether a provider is connected. Without one a Prompt
 	// is refused with CodeNoKey.
-	KeySet        bool        `json:"key_set"`
-	Endpoint      string      `json:"endpoint"`
+	KeySet bool `json:"key_set"`
+	// Providers are every provider a model can be reached through, by ID.
+	Providers []ProviderInfo `json:"providers"`
+	// Models are the models offered, grouped by provider.
 	Models        []ModelInfo `json:"models"`
-	Efforts       []string    `json:"efforts"`
 	DefaultModel  string      `json:"default_model"`
-	DefaultEffort string      `json:"default_effort"`
+	DefaultEffort string      `json:"default_effort,omitempty"`
 	Workspace     string      `json:"workspace,omitempty"`
 	Rules         []RuleInfo  `json:"rules,omitempty"`
 	Skills        []SkillInfo `json:"skills,omitempty"`
 	Problems      []string    `json:"problems,omitempty"`
 }
 
+// ProviderInfo is one provider of models.
+type ProviderInfo struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Connected is true when its key is set, in the environment or in
+	// KeyFile.
+	Connected bool `json:"connected"`
+	// KeyVariable is the variable to set its key in.
+	KeyVariable string `json:"key_variable,omitempty"`
+}
+
 // ModelInfo is one model a Run can use.
 type ModelInfo struct {
+	// ID is "<provider>/<model>".
 	ID string `json:"id"`
 	// Name is the name the person reads. Empty is the ID.
 	Name string `json:"name,omitempty"`
-	// WindowTokens is the size of the model's context window.
+	// Provider is the name of the model's provider.
+	Provider string `json:"provider,omitempty"`
+	// WindowTokens is the size of the model's context window. Zero is not
+	// known.
 	WindowTokens int `json:"window_tokens"`
-	// Rates are the prices the person stated for the model. Nil is none, and
-	// then no cost is shown for it.
+	// Efforts are the efforts the model takes, least first. None is a model
+	// that takes no effort.
+	Efforts []string `json:"efforts,omitempty"`
+	// Rates are the model's prices. Nil is not known, and then no cost is
+	// shown for it.
 	Rates *Rates `json:"rates,omitempty"`
 }
 
-// PricingFile is the name of the file in the configuration directory that
-// states the Rates of each model, by model ID.
-const PricingFile = "pricing.json"
+// The files in the configuration directory the person states their models
+// in. Both are read again each time they are needed.
+const (
+	// KeyFile holds lines of NAME=value: the keys of the providers.
+	KeyFile = "env"
+	// ModelsFile holds the default model, the models offered, and the
+	// providers the catalog lacks or that differ from it.
+	ModelsFile = "models.json"
+)
 
 // Rates are the prices of a model, in US dollars per million tokens: input
 // sent fresh, input read from the prompt cache, input written to it, and
-// output.
+// output. A request whose prompt is larger than a tier's AboveTokens is
+// priced at that tier's rates.
 type Rates struct {
-	Input      float64 `json:"input"`
-	CacheRead  float64 `json:"cache_read"`
-	CacheWrite float64 `json:"cache_write"`
-	Output     float64 `json:"output"`
+	Input      float64    `json:"input"`
+	CacheRead  float64    `json:"cache_read"`
+	CacheWrite float64    `json:"cache_write"`
+	Output     float64    `json:"output"`
+	Tiers      []RateTier `json:"tiers,omitempty"`
+}
+
+// RateTier is the prices of a request whose prompt is larger than
+// AboveTokens.
+type RateTier struct {
+	AboveTokens int     `json:"above_tokens"`
+	Input       float64 `json:"input"`
+	CacheRead   float64 `json:"cache_read"`
+	CacheWrite  float64 `json:"cache_write"`
+	Output      float64 `json:"output"`
 }
 
 // RuleInfo is one rule file of the configuration.

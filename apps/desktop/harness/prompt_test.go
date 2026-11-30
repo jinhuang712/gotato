@@ -51,7 +51,7 @@ func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
 
 // With no key and no NewModel a Prompt is refused, and the rest still works.
 func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
-	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel = nil })
+	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Getenv = nil, testEnv{}.get })
 	s := r.create(t.TempDir())
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusBadRequest || code != contract.CodeNoKey {
 		t.Errorf("prompt = %d %s, want 400 %s", status, code, contract.CodeNoKey)

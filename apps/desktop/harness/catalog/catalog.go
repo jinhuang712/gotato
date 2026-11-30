@@ -1,0 +1,173 @@
+// Package catalog holds the facts of the model providers and of their models:
+// how each provider is reached, which variables hold its key, and each
+// model's window, efforts and rates. The facts come from the open catalog at
+// SourceURL; a trimmed copy is embedded in the program, and Store keeps a
+// fresher one when the person asks for it.
+package catalog
+
+import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"sync"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// Wire is the protocol a provider is spoken to in, one of the runtime's model
+// wires.
+type Wire string
+
+// The wires a provider can be spoken to in.
+const (
+	// WireAnthropicMessages is the Anthropic Messages API.
+	WireAnthropicMessages Wire = "anthropic-messages"
+	// WireResponses is the OpenAI Responses API.
+	WireResponses Wire = "openai-responses"
+	// WireChatCompletions is the OpenAI Chat Completions API, which most
+	// compatible servers speak.
+	WireChatCompletions Wire = "openai-chat-completions"
+)
+
+// Known reports whether w is one of the wires a model can be built on.
+func (w Wire) Known() bool {
+	return w == WireAnthropicMessages || w == WireResponses || w == WireChatCompletions
+}
+
+// Catalog is every provider a model can be reached through, by provider ID.
+type Catalog struct {
+	Providers map[string]Provider `json:"providers"`
+}
+
+// Provider is one provider: its name, the variables that hold its key, its
+// wire and its endpoint, and its models by model ID.
+type Provider struct {
+	Name string `json:"name,omitempty"`
+	// Env are the names of the environment variables that hold the key, the
+	// one to set first.
+	Env  []string `json:"env,omitempty"`
+	Wire Wire     `json:"wire,omitempty"`
+	// Endpoint is the complete URL requests are posted to.
+	Endpoint string           `json:"endpoint,omitempty"`
+	Models   map[string]Model `json:"models,omitempty"`
+}
+
+// Model is one model of a provider.
+type Model struct {
+	Name string `json:"name,omitempty"`
+	// Window is the context window, and Output the most a reply holds, in
+	// tokens. Zero is not known.
+	Window int `json:"window,omitempty"`
+	Output int `json:"output,omitempty"`
+	// Efforts are the efforts the model takes, least first. None is a model
+	// that takes no effort.
+	Efforts []string `json:"efforts,omitempty"`
+	// Rates are the model's prices. Nil is not known.
+	Rates *contract.Rates `json:"rates,omitempty"`
+	// Wire and Endpoint are the model's own, when they differ from its
+	// provider's.
+	Wire     Wire   `json:"wire,omitempty"`
+	Endpoint string `json:"endpoint,omitempty"`
+	// Released is the day the model came out, as YYYY-MM-DD, which orders
+	// the newest first.
+	Released string `json:"released,omitempty"`
+}
+
+// Over returns p with every fact o states put over it. A model o names is
+// put over p's model of that ID, or added.
+func (p Provider) Over(o Provider) Provider {
+	out := p
+	out.Name = orValue(o.Name, p.Name)
+	out.Wire = Wire(orValue(string(o.Wire), string(p.Wire)))
+	out.Endpoint = orValue(o.Endpoint, p.Endpoint)
+	if len(o.Env) > 0 {
+		out.Env = append(append([]string(nil), o.Env...), p.Env...)
+	}
+	out.Models = maps.Clone(p.Models)
+	if out.Models == nil {
+		out.Models = map[string]Model{}
+	}
+	for id, m := range o.Models {
+		out.Models[id] = out.Models[id].Over(m)
+	}
+	return out
+}
+
+// Over returns m with every fact o states put over it.
+func (m Model) Over(o Model) Model {
+	out := m
+	out.Name = orValue(o.Name, m.Name)
+	out.Wire = Wire(orValue(string(o.Wire), string(m.Wire)))
+	out.Endpoint = orValue(o.Endpoint, m.Endpoint)
+	out.Released = orValue(o.Released, m.Released)
+	if o.Window > 0 {
+		out.Window = o.Window
+	}
+	if o.Output > 0 {
+		out.Output = o.Output
+	}
+	if o.Efforts != nil {
+		out.Efforts = o.Efforts
+	}
+	if o.Rates != nil {
+		out.Rates = o.Rates
+	}
+	return out
+}
+
+// orValue is value, or fallback when value is empty.
+func orValue(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}
+
+// Parse reads a Catalog in its own form, as Store keeps it.
+func Parse(raw []byte) (Catalog, error) {
+	var c Catalog
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return Catalog{}, fmt.Errorf("catalog: parse: %w", err)
+	}
+	if c.Providers == nil {
+		c.Providers = map[string]Provider{}
+	}
+	return c, nil
+}
+
+// SnapshotFile is the name of the trimmed catalog the program carries,
+// gzipped, as scripts/desktop-catalog.sh writes it.
+const SnapshotFile = "snapshot.json.gz"
+
+// snapshot is the trimmed catalog the program carries.
+//
+//go:embed snapshot.json.gz
+var snapshot []byte
+
+// embedded is the snapshot, parsed once.
+var embedded = sync.OnceValues(func() (Catalog, error) {
+	reader, err := gzip.NewReader(bytes.NewReader(snapshot))
+	if err != nil {
+		return Catalog{}, fmt.Errorf("catalog: read the snapshot: %w", err)
+	}
+	raw, err := io.ReadAll(reader)
+	if err != nil {
+		return Catalog{}, fmt.Errorf("catalog: read the snapshot: %w", err)
+	}
+	return Parse(raw)
+})
+
+// Embedded is the catalog the program carries. Its maps are shared: a caller
+// copies what it changes.
+func Embedded() Catalog {
+	c, err := embedded()
+	if err != nil {
+		// [IMPORTANT] the snapshot is written by our own program and checked by a test; a broken one is a build mistake.
+		panic(err)
+	}
+	return c
+}

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -64,10 +65,29 @@ const (
 	panelScale    = 0.98
 )
 
-// modelPanel builds the selector's content: the models, then the efforts.
-// Picking a model closes the panel; the effort is changed in place.
+// modelPanel builds the selector's content: the models, then the efforts
+// of the chosen model, when it takes any. Picking a model closes the panel;
+// the effort is changed in place.
 func (a *App) modelPanel(c *ui.Context) {
+	a.modelRows(c)
+	efforts := a.modelEfforts()
+	if len(efforts) == 0 {
+		return
+	}
+	ui.Box(c).Height(1).Margin(panelPad, 0).Background(a.look.line)
+	a.label(c, "Effort").Padding(panelPad/2, menuPad)
+	a.efforts(c, efforts)
+}
+
+// modelRows builds a row for each model offered, under the name of its
+// provider when more than one provider offers them.
+func (a *App) modelRows(c *ui.Context) {
+	grouped, provider := a.providersOffered() > 1, ""
 	for _, m := range a.catalog.Models {
+		if grouped && m.Provider != provider {
+			a.providerLabel(c, m.Provider, provider)
+			provider = m.Provider
+		}
 		var mark *ui.SVG
 		if m.ID == a.model() {
 			mark = iconCheck
@@ -81,9 +101,25 @@ func (a *App) modelPanel(c *ui.Context) {
 			a.pickedModel, a.modelOpen = m.ID, false
 		}
 	}
-	ui.Box(c).Height(1).Margin(panelPad, 0).Background(a.look.line)
-	a.label(c, "Effort").Padding(panelPad/2, menuPad)
-	a.efforts(c)
+}
+
+// providerLabel names a provider over its models; a group after the
+// models of another provider stands apart from them.
+func (a *App) providerLabel(c *ui.Context, name, after string) {
+	top := float32(panelPad / 2)
+	if after != "" {
+		top += panelPad
+	}
+	a.label(c.Key("provider-"+name), name).Padding(top, menuPad, panelPad/2, menuPad)
+}
+
+// providersOffered counts the providers of the models offered.
+func (a *App) providersOffered() int {
+	seen := map[string]bool{}
+	for _, m := range a.catalog.Models {
+		seen[m.Provider] = true
+	}
+	return len(seen)
 }
 
 // menuPad is the room left and right of a row of a panel.
@@ -106,25 +142,25 @@ func (a *App) menuRow(c *ui.Context, key, label string, mark *ui.SVG) ui.Element
 	return row
 }
 
-// efforts builds the row of efforts as one segmented control, whose thumb
-// slides to the effort chosen.
-func (a *App) efforts(c *ui.Context) {
+// efforts builds the row of the model's efforts as one segmented control,
+// whose thumb slides to the effort chosen.
+func (a *App) efforts(c *ui.Context, efforts []string) {
 	chosen := 0
-	for i, e := range a.catalog.Efforts {
+	for i, e := range efforts {
 		if e == a.effort() {
 			chosen = i
 		}
 	}
 	before := chosen
-	seg := ui.SegmentedBase(c, &chosen, len(a.catalog.Efforts))
+	seg := ui.SegmentedBase(c, &chosen, len(efforts))
 	seg.Track.Padding(2).Radius(radiusControl).Background(a.look.fill).Label("Effort").Children(func() {
-		for i, e := range a.catalog.Efforts {
+		for i, e := range efforts {
 			a.effortSegment(c, seg.Segment(i), effortName(e), i, chosen)
 		}
 	})
 	seg.Track.FillEqually()
 	if chosen != before {
-		a.pickedEffort = a.catalog.Efforts[chosen]
+		a.pickedEffort = efforts[chosen]
 	}
 }
 
@@ -164,15 +200,41 @@ func (a *App) model() string {
 	return a.catalog.DefaultModel
 }
 
-// effort is the effort the next Run uses, chosen as model is.
+// effort is the effort the next Run uses, chosen as model is, among the
+// efforts the model takes: none when it takes none.
 func (a *App) effort() string {
+	want := a.catalog.DefaultEffort
 	if a.pickedEffort != "" {
-		return a.pickedEffort
+		want = a.pickedEffort
+	} else if s, ok := a.session(a.selected); ok && s.Effort != "" {
+		want = s.Effort
 	}
-	if s, ok := a.session(a.selected); ok && s.Effort != "" {
-		return s.Effort
+	return effortAmong(a.modelEfforts(), want)
+}
+
+// modelEfforts are the efforts the model of the next Run takes.
+func (a *App) modelEfforts() []string {
+	m, _ := a.modelInfo(a.model())
+	return m.Efforts
+}
+
+// preferredEffort is the effort a model is given when the one wanted is not
+// one it takes.
+const preferredEffort = "high"
+
+// effortAmong is want when efforts holds it, else high, else the least, and
+// none when there are none.
+func effortAmong(efforts []string, want string) string {
+	switch {
+	case len(efforts) == 0:
+		return ""
+	case slices.Contains(efforts, want):
+		return want
+	case slices.Contains(efforts, preferredEffort):
+		return preferredEffort
+	default:
+		return efforts[0]
 	}
-	return a.catalog.DefaultEffort
 }
 
 // modelLabel names the model and the effort of the next Run, as the person

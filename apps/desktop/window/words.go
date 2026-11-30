@@ -14,7 +14,7 @@ import (
 
 // effortNames are the efforts as the person reads them.
 var effortNames = map[string]string{
-	"low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max",
+	"none": "None", "minimal": "Minimal", "low": "Low", "medium": "Medium", "high": "High", "xhigh": "Extra high", "max": "Max",
 }
 
 // effortName is an effort as the person reads it. One the window does not
@@ -26,14 +26,34 @@ func effortName(effort string) string {
 	return effort
 }
 
-// modelName is the name a model shows under: the catalog's, else its ID.
+// modelName is the name a model shows under: the catalog's, else its ID at
+// its provider.
 func (a *App) modelName(id string) string {
-	for _, m := range a.catalog.Models {
-		if m.ID == id && m.Name != "" {
-			return m.Name
-		}
+	if m, ok := a.modelInfo(id); ok && m.Name != "" {
+		return m.Name
+	}
+	if _, name, ok := strings.Cut(id, modelSeparator); ok {
+		return name
 	}
 	return id
+}
+
+// modelSeparator parts a provider from a model in a model ID.
+const modelSeparator = "/"
+
+// modelInfo is the catalog's entry of a model: of its whole ID, or of an ID
+// with no provider, as a conversation made before IDs named providers keeps
+// it, the first model of that name.
+func (a *App) modelInfo(id string) (contract.ModelInfo, bool) {
+	for _, exact := range []bool{true, false} {
+		for _, m := range a.catalog.Models {
+			_, name, _ := strings.Cut(m.ID, modelSeparator)
+			if m.ID == id || (!exact && id != "" && name == id) {
+				return m, true
+			}
+		}
+	}
+	return contract.ModelInfo{}, false
 }
 
 // sendWays are the ways to send a message while a Run goes, with the keys

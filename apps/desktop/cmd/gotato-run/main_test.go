@@ -6,8 +6,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 )
 
 // reply is a whole Anthropic Messages stream that says "pong".
@@ -31,8 +36,9 @@ data: {"type":"message_stop"}
 
 `
 
-// One prompt runs through the harness with no window: every line printed is
-// JSON, the reply's text is among the Events, and the last Event says the Run
+// One prompt runs through the harness with no window, on the model
+// GOTATO_MODEL names and its provider as the models file states it: every
+// line printed is JSON, the reply's text is among the Events, and the last Event says the Run
 // completed.
 func TestOnePromptPrintsTheRunAsJSONLines(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -40,8 +46,23 @@ func TestOnePromptPrintsTheRunAsJSONLines(t *testing.T) {
 		_, _ = io.WriteString(w, reply)
 	}))
 	defer server.Close()
-	t.Setenv("GOTATO_ENDPOINT", server.URL)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, p := range catalog.Embedded().Providers {
+		for _, name := range p.Env {
+			t.Setenv(name, "")
+		}
+	}
 	t.Setenv("ANTHROPIC_API_KEY", "test-key")
+	t.Setenv(modelVariable, "anthropic/claude-haiku-5-5")
+	dir := filepath.Join(home, ".config", "gotato")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	models := `{"providers": {"anthropic": {"endpoint": "` + server.URL + `/v1/messages"}}}`
+	if err := os.WriteFile(filepath.Join(dir, contract.ModelsFile), []byte(models), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	var out bytes.Buffer
 	if err := run([]string{"ping"}, &out); err != nil {

@@ -41,6 +41,7 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*Config)) *rig {
 	cfg := Config{
 		DataDir: t.TempDir(),
 		Version: "test",
+		Getenv:  testEnv{"ANTHROPIC_API_KEY": "test-key"}.get,
 		NewModel: func(name, effort string) (gotato.Model, error) {
 			r.mu.Lock()
 			r.chosen = append(r.chosen, name+"@"+effort)
@@ -68,6 +69,13 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*Config)) *rig {
 	})
 	return r
 }
+
+// testEnv is an environment of the names it holds, so that no key of the
+// machine's own reaches a test.
+type testEnv map[string]string
+
+// get reads a name.
+func (e testEnv) get(name string) string { return e[name] }
 
 // do sends a request with body as JSON, decodes the answer into out when it
 // is not nil, and returns the status.

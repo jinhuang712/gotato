@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -16,9 +17,9 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
 
@@ -29,8 +30,8 @@ const (
 	// frames and its report are written to.
 	liveEnv    = "GOTATO_LIVE"
 	liveDirEnv = "GOTATO_LIVE_DIR"
-	// liveModel is the model the live test asks.
-	liveModel = "claude-haiku-5-5"
+	// liveKeyVariable names the key the live test sends.
+	liveKeyVariable = "ANTHROPIC_API_KEY"
 	// liveWait is the longest one Run of the live test may take, liveTick
 	// how often the window is drawn while it goes, and liveShot how often a
 	// frame is kept.
@@ -40,10 +41,6 @@ const (
 	// liveScale is the scale the frames are drawn at.
 	liveScale = 2
 )
-
-// liveRates are the rates the live test prices a request with, in dollars
-// per million tokens.
-const liveRates = `{"claude-haiku-5-5": {"input": 0.1, "cache_read": 0.01, "cache_write": 0.125, "output": 0.5}}`
 
 // liveTasks are what the person types, one Run each, in one conversation.
 var liveTasks = []string{
@@ -92,13 +89,9 @@ func TestLiveTwoTasksWithARealModel(t *testing.T) {
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}
-	cfg, err := provider.FromEnv()
-	if err != nil {
-		t.Fatalf("no key for the live test: %v", err)
-	}
-	cfg.Model = liveModel
+	key := liveKey(t)
 	d := newDesk(t)
-	c, stop := startLiveDaemon(t, d, cfg)
+	c, stop := startLiveDaemon(t, d, key)
 	defer stop()
 	l := &live{t: t, v: openWindow(t, c, d), c: c, dir: os.Getenv(liveDirEnv)}
 	l.v.tt.SetScale(liveScale)
@@ -123,21 +116,36 @@ func TestLiveTwoTasksWithARealModel(t *testing.T) {
 	}
 }
 
-// startLiveDaemon starts a Daemon on d that asks the real provider, with
-// the rates of the live model in its configuration folder.
-func startLiveDaemon(t *testing.T, d desk, cfg provider.Config) (*client.Client, func()) {
+// liveKey is the Anthropic key of the person's key file, or of the
+// environment.
+func liveKey(t *testing.T) string {
 	t.Helper()
-	global := filepath.Join(d.data, "config")
-	if err := os.MkdirAll(global, 0o700); err != nil {
+	if key := os.Getenv(liveKeyVariable); key != "" {
+		return key
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(global, "pricing.json"), []byte(liveRates), 0o600); err != nil {
-		t.Fatal(err)
+	raw, err := os.ReadFile(filepath.Join(local.DirsOf(home).Global, contract.KeyFile))
+	if err != nil {
+		t.Fatalf("no key for the live test: %v", err)
 	}
-	harness, err := local.New(local.Config{
-		DataDir: d.data, GlobalDir: global, Version: "live",
-		Provider: func() provider.Config { return cfg },
-	})
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && strings.TrimSpace(name) == liveKeyVariable {
+			return strings.TrimSpace(value)
+		}
+	}
+	t.Fatalf("no %s for the live test", liveKeyVariable)
+	return ""
+}
+
+// startLiveDaemon starts a Daemon on d that asks the real provider with
+// key, on Haiku 5.5, whose rates come from the catalog.
+func startLiveDaemon(t *testing.T, d desk, key string) (*client.Client, func()) {
+	t.Helper()
+	global := configure(t, d, liveKeyVariable+"="+key+"\n")
+	harness, err := local.New(local.Config{DataDir: d.data, GlobalDir: global, Version: "live"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -61,16 +61,26 @@ var fixedNow = time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 
 // sampleApp is an App with a few conversations and a model, as the Daemon
 // would list them.
+// sampleEfforts are the efforts of the sample's Anthropic models.
+var sampleEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+
 func sampleApp() *App {
 	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
 	a.workspace = "/Users/sam/dev/gotato"
 	a.status = contract.Status{PID: 4127}
 	a.catalog = contract.Catalog{
-		KeySet: true, DefaultModel: "claude-sonnet-5-5", DefaultEffort: "high",
-		Efforts: []string{"low", "medium", "high", "xhigh", "max"},
+		KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", DefaultEffort: "high",
+		Providers: []contract.ProviderInfo{
+			{ID: "anthropic", Name: "Anthropic", Connected: true, KeyVariable: "ANTHROPIC_API_KEY"},
+			{ID: "deepseek", Name: "DeepSeek", Connected: true, KeyVariable: "DEEPSEEK_API_KEY"},
+			{ID: "openai", Name: "OpenAI", KeyVariable: "OPENAI_API_KEY"},
+		},
 		Models: []contract.ModelInfo{
-			{ID: "claude-fable-5-2", Name: "Fable 5.2"}, {ID: "claude-opus-5-5", Name: "Opus 5.5"},
-			{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", WindowTokens: 2000}, {ID: "claude-haiku-5-5", Name: "Haiku 5.5"},
+			{ID: "anthropic/claude-fable-5-2", Name: "Fable 5.2", Provider: "Anthropic", Efforts: sampleEfforts},
+			{ID: "anthropic/claude-opus-5-5", Name: "Opus 5.5", Provider: "Anthropic", Efforts: sampleEfforts},
+			{ID: "anthropic/claude-sonnet-5-5", Name: "Sonnet 5.5", Provider: "Anthropic", WindowTokens: 2000, Efforts: sampleEfforts},
+			{ID: "anthropic/claude-haiku-5-5", Name: "Haiku 5.5", Provider: "Anthropic", Efforts: sampleEfforts},
+			{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Provider: "DeepSeek", WindowTokens: 64000},
 		},
 	}
 	a.contextUsed = 0.42
@@ -128,7 +138,6 @@ func TestSnapshotOverview(t *testing.T) {
 func TestSnapshotSettings(t *testing.T) {
 	a := sampleApp()
 	a.settingsShown = true
-	a.catalog.Endpoint = "https://api.anthropic.com/v1/messages"
 	a.status = contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
 		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}}
 	snap(t, "settings", snapWidth, snapHeight, a.View)

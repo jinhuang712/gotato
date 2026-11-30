@@ -16,7 +16,6 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/protocol"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/registry"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/sandbox"
 )
@@ -31,17 +30,14 @@ type Config struct {
 	// keeps the Sessions in memory and the output in a temporary directory.
 	DataDir string
 	// GlobalDir is the person's configuration directory: the Global layer of
-	// rules and skills.
+	// rules and skills, and the key file and models file.
 	GlobalDir string
 	// Version is the Daemon's version.
 	Version string
 	// Socket is the Daemon's socket, reported in its Status.
 	Socket string
-	// Provider reads the endpoint, the key, and the default model and effort,
-	// each time one is needed.
-	Provider func() provider.Config
-	// NewModel builds the model of a model and effort. Nil is provider.New
-	// on Provider.
+	// NewModel builds the model of a model ID and an effort. Nil builds it
+	// on its provider.
 	NewModel func(model, effort string) (gotato.Model, error)
 }
 
@@ -71,8 +67,8 @@ func New(cfg Config) (*Local, error) {
 	tools := append(l.sandbox.Tools(), protocol.UpdateSession(), protocol.LoadSkill(reg.Held))
 	l.Harness, err = harness.New(harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket,
-		Provider: cfg.Provider, NewModel: cfg.NewModel,
-		Tools: tools, ContextBuilder: reg.ContextBuilder(),
+		NewModel: cfg.NewModel,
+		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
 		Pin:      pinWith(reg),
 		Describe: describeWith(reg),
 		Tasks:    taskSource{l.sandbox},

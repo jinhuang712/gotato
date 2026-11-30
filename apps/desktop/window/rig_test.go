@@ -51,7 +51,7 @@ func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
 func (d *fakeDaemon) Catalog(context.Context, string) (contract.Catalog, error) {
 	return contract.Catalog{
 		KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high",
-		Models: []contract.ModelInfo{{ID: "model-a", WindowTokens: 1000}, {ID: "model-b"}}, Efforts: []string{"low", "high"},
+		Models: []contract.ModelInfo{{ID: "model-a", WindowTokens: 1000, Efforts: []string{"low", "high"}}, {ID: "model-b"}},
 	}, nil
 }
 

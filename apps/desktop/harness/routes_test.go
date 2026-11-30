@@ -32,7 +32,7 @@ func TestStatusCatalogAndTasks(t *testing.T) {
 	}
 	var catalog contract.Catalog
 	r.do(http.MethodGet, contract.RouteCatalog+"?workspace=/w", nil, &catalog)
-	if !catalog.KeySet || len(catalog.Models) != len(DefaultModels) || !slices.Equal(catalog.Efforts, Efforts) ||
+	if !catalog.KeySet || len(catalog.Models) == 0 || len(catalog.Providers) == 0 ||
 		catalog.Workspace != "/w" || len(catalog.Rules) != 1 || catalog.DefaultModel == "" {
 		t.Errorf("catalog = %+v", catalog)
 	}

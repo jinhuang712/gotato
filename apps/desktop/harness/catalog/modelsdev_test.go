@@ -1,0 +1,85 @@
+package catalog
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// source reads the small copy of the source in testdata.
+func source(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "source.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// The source's package and URL pick each provider's wire and endpoint, and a
+// provider no wire fits is left out.
+func TestFromModelsDevMapsWires(t *testing.T) {
+	c, err := FromModelsDev(source(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		wire     Wire
+		endpoint string
+	}{
+		"anthropic": {WireAnthropicMessages, "https://api.anthropic.com/v1/messages"},
+		"openai":    {WireResponses, "https://api.openai.com/v1/responses"},
+		"deepseek":  {WireChatCompletions, "https://api.deepseek.test/chat/completions"},
+		"other":     {WireChatCompletions, "https://other.test/v1/chat/completions"},
+		"gateway":   {WireChatCompletions, "https://gw.test/v1/chat/completions"},
+	}
+	if len(c.Providers) != len(want) {
+		t.Errorf("providers = %v, want %d", slices.Sorted(maps.Keys(c.Providers)), len(want))
+	}
+	for id, w := range want {
+		p, ok := c.Providers[id]
+		if !ok || p.Wire != w.wire || p.Endpoint != w.endpoint {
+			t.Errorf("%s = %s %s, want %s %s", id, p.Wire, p.Endpoint, w.wire, w.endpoint)
+		}
+	}
+	gw := c.Providers["gateway"].Models
+	if m := gw["anth"]; m.Wire != WireAnthropicMessages || m.Endpoint != "https://gw.test/anthropic/v1/messages" {
+		t.Errorf("a model with its own package = %s %s", m.Wire, m.Endpoint)
+	}
+	if m := gw["resp"]; m.Wire != WireResponses || m.Endpoint != "https://gw.test/v1/responses" {
+		t.Errorf("a model with its own shape = %s %s", m.Wire, m.Endpoint)
+	}
+	if _, kept := gw["goog"]; kept {
+		t.Error("a model whose own package no wire fits is kept")
+	}
+}
+
+// A model keeps its window, output, efforts and rates with their tiers; a
+// model that takes no tools, or is deprecated, is left out.
+func TestFromModelsDevKeepsTheFacts(t *testing.T) {
+	c, err := FromModelsDev(source(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := c.Providers["anthropic"].Models
+	if len(models) != 1 {
+		t.Fatalf("anthropic models = %v, want claude-a only", slices.Sorted(maps.Keys(models)))
+	}
+	want := Model{
+		Name: "Claude A", Window: 200000, Output: 64000, Efforts: []string{"low", "high"}, Released: "2026-10-01",
+		Rates: &contract.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5, Tiers: []contract.RateTier{
+			{AboveTokens: 100000, Input: 2, CacheRead: 0.2, CacheWrite: 1.25, Output: 10},
+		}},
+	}
+	if got := models["claude-a"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("claude-a = %+v %+v, want %+v %+v", got, got.Rates, want, want.Rates)
+	}
+	if got := c.Providers["deepseek"].Models["deepseek-flash"].Rates; got == nil || !reflect.DeepEqual(*got, contract.Rates{Input: 0.1, Output: 0.2}) {
+		t.Errorf("deepseek rates = %+v, want input and output only", got)
+	}
+}

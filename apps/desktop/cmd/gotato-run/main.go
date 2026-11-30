@@ -24,7 +24,13 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
+)
+
+// The variables that choose the model of the Run: a "<provider>/<model>"
+// and an effort. Empty is the person's default.
+const (
+	modelVariable  = "GOTATO_MODEL"
+	effortVariable = "GOTATO_EFFORT"
 )
 
 // headerTimeout bounds how long the harness waits for a request's headers.
@@ -37,20 +43,16 @@ func main() {
 	}
 }
 
-// run sends the words of args as one prompt, in the current directory, and
-// writes the Run's Events to out.
+// run sends the words of args as one prompt, in the current directory, on
+// the model GOTATO_MODEL names, and writes the Run's Events to out.
 func run(args []string, out io.Writer) (err error) {
 	prompt := strings.TrimSpace(strings.Join(args, " "))
 	if prompt == "" {
 		return errors.New("no prompt given")
 	}
-	cfg, err := provider.FromEnv()
-	if err != nil {
-		return err
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	daemon, closeHarness, err := serve(cfg)
+	daemon, closeHarness, err := serve()
 	if err != nil {
 		return err
 	}
@@ -63,20 +65,19 @@ func run(args []string, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	return follow(ctx, daemon, session.ID, prompt, out)
+	p := contract.Prompt{Text: prompt, Model: os.Getenv(modelVariable), Effort: os.Getenv(effortVariable)}
+	return follow(ctx, daemon, session.ID, p, out)
 }
 
 // serve starts a harness that keeps its Sessions in memory, on a socket
-// only this process's user can reach, and returns a Client of it.
-func serve(cfg provider.Config) (*client.Client, func() error, error) {
+// only this process's user can reach, and returns a Client of it. It reads
+// the person's key file and models file as the Daemon does.
+func serve() (*client.Client, func() error, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, nil, fmt.Errorf("find the home directory: %w", err)
 	}
-	harness, err := local.New(local.Config{
-		GlobalDir: local.DirsOf(home).Global,
-		Provider:  func() provider.Config { return cfg },
-	})
+	harness, err := local.New(local.Config{GlobalDir: local.DirsOf(home).Global})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -99,7 +100,7 @@ func serve(cfg provider.Config) (*client.Client, func() error, error) {
 
 // follow watches the Session, sends the prompt once the watch is attached,
 // and prints each Event until the Run ends.
-func follow(ctx context.Context, daemon *client.Client, session, prompt string, out io.Writer) error {
+func follow(ctx context.Context, daemon *client.Client, session string, prompt contract.Prompt, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &printer{out: out, attached: make(chan struct{}, 1), ended: make(chan gotato.RunEnded, 1)}
 	watched, stopped := make(chan error, 1), make(chan struct{})
@@ -117,7 +118,7 @@ func follow(ctx context.Context, daemon *client.Client, session, prompt string, 
 	case err := <-watched:
 		return err
 	}
-	if err := daemon.Prompt(ctx, session, contract.Prompt{Text: prompt}); err != nil {
+	if err := daemon.Prompt(ctx, session, prompt); err != nil {
 		return err
 	}
 	select {

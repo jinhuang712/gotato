@@ -36,21 +36,32 @@ func (a *App) partsBar(c *ui.Context, ctx timeline.Context, height float32) ui.E
 // partShade is the color of part i of a request.
 func (a *App) partShade(i int) ui.Color { return a.look.text.Alpha(partShades[i]) }
 
-// ratesOf finds the rates of a model: the catalog's entry of that ID, or of
-// the ID the model's own name starts with, as a provider may add a date.
+// ratesOf finds the rates of a model a reply names: the catalog's entry of
+// that ID or of that name at its provider, else of the name the model's own
+// starts with, as a provider may add a date.
 func (a *App) ratesOf(model string) (contract.Rates, bool) {
-	for _, exact := range []bool{true, false} {
+	for _, names := range []func(id, model string) bool{namesExactly, namesByPrefix} {
 		for _, m := range a.catalog.Models {
-			matches := m.ID == model
-			if !exact {
-				matches = model != "" && strings.HasPrefix(model, m.ID)
-			}
-			if matches && m.Rates != nil {
+			if m.Rates != nil && names(m.ID, model) {
 				return *m.Rates, true
 			}
 		}
 	}
 	return contract.Rates{}, false
+}
+
+// namesExactly reports whether a reply's model is the catalog's model id:
+// its whole ID or its name at its provider.
+func namesExactly(id, model string) bool {
+	_, name, _ := strings.Cut(id, modelSeparator)
+	return id == model || name == model
+}
+
+// namesByPrefix reports whether a reply's model starts with the name of
+// the catalog's model id at its provider.
+func namesByPrefix(id, model string) bool {
+	_, name, _ := strings.Cut(id, modelSeparator)
+	return model != "" && name != "" && strings.HasPrefix(model, name)
 }
 
 // turnCost is what one Turn cost, when its model has rates.

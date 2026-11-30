@@ -79,13 +79,34 @@ func scriptedModel(t *testing.T) gotato.Model {
 	)
 }
 
+// configure writes the configuration folder of d: the key file, and a
+// models file whose default is Haiku 5.5. It returns the folder.
+func configure(t *testing.T, d desk, keys string) string {
+	t.Helper()
+	global := filepath.Join(d.data, "config")
+	if err := os.MkdirAll(global, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		contract.KeyFile:    keys,
+		contract.ModelsFile: `{"default": {"model": "anthropic/claude-haiku-5-5", "effort": "xhigh"}}`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(global, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return global
+}
+
 // startDaemon serves a local harness with the scripted model on a socket of
 // the desk, as `gotato-desktop daemon` does, and returns a Client of it and
 // a function that stops it.
 func startDaemon(t *testing.T, d desk, model gotato.Model) (*client.Client, func()) {
 	t.Helper()
+	global := configure(t, d, "ANTHROPIC_API_KEY=test-key\n")
 	harness, err := local.New(local.Config{
-		DataDir: d.data, GlobalDir: filepath.Join(d.data, "config"), Version: "test",
+		DataDir: d.data, GlobalDir: global, Version: "test",
 		NewModel: func(string, string) (gotato.Model, error) { return model, nil },
 	})
 	if err != nil {

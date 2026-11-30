@@ -51,7 +51,7 @@ func (a *App) bannerText(cv *conversation) (text string, ground, ink ui.Color) {
 	case a.link != linkUp || (cv != nil && cv.down):
 		return "Reconnecting. Your draft is kept.", a.look.fill, a.look.text2
 	case a.loaded && !a.catalog.KeySet:
-		return "No API key. Add ANTHROPIC_API_KEY=... to ~/.config/gotato/env, then send again.", a.look.fill, a.look.text2
+		return "No API key. Add a provider's key to " + a.short(a.keyFile()) + ", then send again.", a.look.fill, a.look.text2
 	}
 	return "", ui.Color{}, ui.Color{}
 }

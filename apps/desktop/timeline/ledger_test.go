@@ -99,3 +99,25 @@ func TestCost(t *testing.T) {
 		t.Errorf("cost of the conversation = %v, want %v", got, want2)
 	}
 }
+
+// A request is priced at the tier its prompt size falls in: the largest tier
+// its prompt is larger than, else the base rates.
+func TestCostUsesTheTierOfThePrompt(t *testing.T) {
+	rates := contract.Rates{Input: 1, Output: 5, Tiers: []contract.RateTier{
+		{AboveTokens: 200_000, Input: 4, Output: 20},
+		{AboveTokens: 100_000, Input: 2, Output: 10},
+	}}
+	for _, c := range []struct {
+		input uint64
+		want  float64
+	}{
+		{100_000, (100_000*1 + 1000*5) / 1e6},
+		{100_001, (100_001*2 + 1000*10) / 1e6},
+		{300_000, (300_000*4 + 1000*20) / 1e6},
+	} {
+		u := gotato.Usage{InputTokens: c.input, OutputTokens: 1000}
+		if got := timeline.Cost(u, rates); math.Abs(got-c.want) > 1e-12 {
+			t.Errorf("cost of a %d-token prompt = %v, want %v", c.input, got, c.want)
+		}
+	}
+}

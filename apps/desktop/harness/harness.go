@@ -15,7 +15,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -28,18 +28,19 @@ type Config struct {
 	// memory.
 	DataDir string
 	// GlobalDir is the person's configuration directory, reported in Status.
+	// Its key file and models file are read each time a model is needed.
+	// Empty reads no file.
 	GlobalDir string
 	// Version is the Daemon's version, reported in Status.
 	Version string
-	// Provider reads the endpoint, the key, and the default model and effort.
-	// It is called for each Prompt and each model call, so a key written
-	// while the Daemon runs serves the next Run. The key may be empty, and
-	// nil is an empty Config.
-	Provider func() provider.Config
-	// Models are the models offered. Empty is DefaultModels.
-	Models []contract.ModelInfo
-	// NewModel builds the model of a model and effort. Nil is provider.New on
-	// Provider.
+	// Getenv reads the environment for the providers' keys. Nil is
+	// os.Getenv.
+	Getenv func(string) string
+	// CatalogSource is the URL RouteRefreshCatalog fetches. Empty is
+	// catalog.SourceURL.
+	CatalogSource string
+	// NewModel builds the model of a model ID and an effort. Nil builds it on
+	// its provider.
 	NewModel func(model, effort string) (gotato.Model, error)
 	// Tools are every tool of an Agent.
 	Tools []gotato.Tool
@@ -75,16 +76,14 @@ const setAsideAfter = 30 * time.Minute
 
 // Harness is the service of a Daemon.
 type Harness struct {
-	cfg           Config
-	models        []contract.ModelInfo
-	defaultModel  string
-	defaultEffort string
-	started       time.Time
-	records       store.Records
-	profiles      *profile.Registry
-	runner        *host.Runner
-	api           http.Handler
-	hub           *hub
+	cfg      Config
+	catalog  *catalog.Store
+	started  time.Time
+	records  store.Records
+	profiles *profile.Registry
+	runner   *host.Runner
+	api      http.Handler
+	hub      *hub
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -108,27 +107,23 @@ type Harness struct {
 // New builds a Harness and starts its Runner.
 func New(cfg Config) (*Harness, error) {
 	h := &Harness{
-		cfg:           cfg,
-		models:        cfg.Models,
-		keySeen:       cfg.NewModel != nil || provided(cfg).APIKey != "",
-		defaultModel:  orDefault(provided(cfg).Model, provider.DefaultModel),
-		defaultEffort: orDefault(provided(cfg).Effort, provider.DefaultEffort),
-		started:       time.Now(),
-		profiles:      profile.NewRegistry(nil),
-		sessions:      map[string]*facts{},
-		running:       map[string]bool{},
-		ended:         map[string]chan struct{}{},
-		registered:    map[string]bool{},
-		watched:       make(chan struct{}),
-		shutdown:      make(chan struct{}),
+		cfg:        cfg,
+		catalog:    catalog.NewStore(catalog.StoreConfig{Dir: cfg.DataDir, Source: cfg.CatalogSource}),
+		started:    time.Now(),
+		profiles:   profile.NewRegistry(nil),
+		sessions:   map[string]*facts{},
+		running:    map[string]bool{},
+		ended:      map[string]chan struct{}{},
+		registered: map[string]bool{},
+		watched:    make(chan struct{}),
+		shutdown:   make(chan struct{}),
 	}
-	if len(h.models) == 0 {
-		h.models = DefaultModels
-	}
+	setup := h.setup()
+	h.keySeen = cfg.NewModel != nil || setup.Connected()
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}
-	agent, err := h.ensureProfile(h.defaultModel, h.defaultEffort)
+	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort)
 	if err != nil {
 		return nil, err
 	}

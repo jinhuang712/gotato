@@ -97,7 +97,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		Title:     f.shownTitle(),
 		Workspace: f.workspace,
 		Parent:    f.parent,
-		Model:     f.model,
+		Model:     h.shownModel(f.model),
 		Effort:    f.effort,
 		CreatedAt: info.CreatedAt,
 		UpdatedAt: info.UpdatedAt,
@@ -136,8 +136,14 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	if request.Parent != "" {
 		metadata[contract.SessionParent] = request.Parent
 	}
+	chosen := h.setup().Default
+	agent, err := h.ensureProfile(chosen.Model, chosen.Effort)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	info, err := h.runner.CreateSession(r.Context(), host.CreateSessionRequest{
-		Agent:    profileName(h.defaultModel, h.defaultEffort),
+		Agent:    agent,
 		Metadata: metadata,
 	})
 	if err != nil {
