@@ -21,9 +21,9 @@ Issues
     ├── ⬜ I9: A set of daily failures
     ├── ⬜ I10: A measurement of a long stay
     ├── ⬜ I11: A first run on screen with a real model
-    ├── ⬜ I12: A hard kill in the middle of a tool call is not recorded
     ├── ⬜ I13: The prototype pages are behind the window
-    └── ⬜ I14: An idle window builds its whole view at each blink of the caret
+    ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
+    └── ⬜ I15: The window keeps every conversation it opened
 ```
 
 Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 4 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
@@ -39,7 +39,7 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - found: while the goals were set, 2026-11-29
 - touches:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-- next: Two things are open. No Codex desktop app was found on the machine, and the reference long conversation each app holds for the second state is not chosen.
+- next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its first reading of 2026-12-01 is in the goals. Three things are open: both states with a visible window (the screen was locked), the reference long conversation each app holds for the second state, and a Codex desktop app, which is not on the machine.
 
 ---
 
@@ -53,7 +53,7 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- next: With `MYGO_FRAME_STATS` enabled to log slow frames and step durations, build the automated parser/probe script that drives streaming and scroll passes and records p95 frame time.
+- next: A build with the `e2e` tag links the toolkit's automation plugin, and with `MYGO_FRAME_STATS=all` it logs every frame of the real window while a script drives it; a first run of 2026-12-01 is in [M5](GOALS.md#m5-frame-time-while-a-reply-streams). Owed: the probe as one script that plays the streaming and the scroll pass and reads the 95th percentile, run with the screen unlocked so that frames are shown.
 
 ---
 
@@ -93,7 +93,7 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - found: while the goals were set, 2026-11-29
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- next: Build `/eval/` CLI adapters for the 4 known headless modes and locate agy's headless invocation.
+- next: `scripts/desktop-compare.sh cli` runs one small task through the headless mode of all 5 (agy's is `agy --print`), and its first reading of 2026-12-01 is in [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis); opencode could not run, because its key had expired. Owed: the adapters inside `/eval/` and the Tier 3 set.
 
 ---
 
@@ -155,23 +155,11 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - status: ⬜ open
 - checkpoint: [CP1](ROADMAP.md#cp1-a-proof-of-concept)
 - type: test
-- why: The app was built with no API key on the machine and with no window on screen. Every check uses a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. The system's menus, a real input method, the folder dialog and a whole task with changed files are still unproven on screen.
+- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, the switch to the light theme, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion, the frame interval), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven.
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: Work one task that changes files through the app on screen, and try the menus, an input method and the folder dialog. Each thing that breaks becomes an issue here.
-
----
-
-## I12: A hard kill in the middle of a tool call is not recorded
-
-- status: ⬜ open
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
-- type: bug
-- why: [F2.4](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording) asks that a Daemon killed during a tool call leaves an explicit interrupted result on the dangling call. Nothing writes it yet, and what the window shows for such a call after a restart is not tested.
-- found: while the first cut was built, 2026-11-30
-- touches:
-  - [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)
+- next: With the screen unlocked, try the menus, an input method and the two dialogs, and watch a reply stream. Each thing that breaks becomes an issue here.
 
 ---
 
@@ -193,9 +181,22 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - status: ⬜ open
 - checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
 - type: perf
-- why: With the composer focused and nothing going on, the window draws 19 frames in 10 seconds, one for each blink of the caret, and each builds the whole view. Without the keyboard it draws none. While a Run goes with nothing arriving it builds 29 times in 10 seconds, and the live line repaints by itself. A build of a 1,000-message conversation costs a few milliseconds offscreen, so the cost is small, but an idle window should cost nothing.
+- why: With the composer focused and nothing going on, the window draws 19 frames in 10 seconds, one for each blink of the caret, and each builds the whole view. The toolkit's text area asks for its next blink through the view's timer, which ends in a build, so the window cannot change it; the blinking stops 30 seconds after the last key. Without the keyboard the window draws nothing. A waiting Run draws 129 frames in 10 seconds since 2026-12-01 (614 before): its pulse repaints 10 times a second without a build, and it builds once a second for its clock. A build of a 1,000-message conversation costs a few milliseconds offscreen, so the cost is small, but an idle window should cost nothing.
 - found: by `scripts/desktop-measure.sh`, 2026-11-30
 - touches:
   - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams)
-- next: See whether the toolkit can blink the caret by repainting the composer alone, and measure the idle CPU of the real window against [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps).
+- next: Ask the toolkit to blink the caret by a repaint alone, and measure the idle CPU of the visible window against [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps).
+
+---
+
+## I15: The window keeps every conversation it opened
+
+- status: ⬜ open
+- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
+- type: perf
+- why: Each conversation the window opened stays in its memory with its whole history and its open watch until the window closes. A new window with one short conversation reads 68 MB; a window of an older build, open for 5 hours of use, read 122 MB. How much of the difference the kept conversations make is not measured.
+- found: while the window's memory was read, 2026-12-01
+- touches:
+  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
+- next: Let a conversation go when it is neither shown nor running, and read the window's memory before and after opening 50 conversations.
 

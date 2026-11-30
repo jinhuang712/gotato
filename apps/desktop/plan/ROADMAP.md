@@ -1,17 +1,17 @@
 # Roadmap
 
-**Current checkpoint**: [CP1: A proof of concept](#cp1-a-proof-of-concept). One criterion is open: the window has never been opened on screen. A first cut of `CP2`, `CP3` and `CP4` is on `main` beside it, checked with fake models and offscreen tests, and no checkpoint after `CP1` is met: each still owes its measurements, its baselines, and a run with a real model.
+**Current checkpoints**: `CP2`, `CP3` and `CP4`, whose first cut is on `main`. [CP1: A proof of concept](#cp1-a-proof-of-concept) is met. The first cut is checked with fake models, offscreen tests, a live smoke test and one scripted run of the real window with a real model, and no checkpoint after `CP1` is met: each still owes its acceptance checks, its baselines in their stated form, and its judgement.
 
 Every checkpoint follows the same shape: build its acceptance checks first and see them fail, build its features, then run those checks plus the applicable `/eval/` tier to judge it ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)).
 
 ## Now & Next
 
-- **Current (`🟨 CP1`):** 4 of 5 criteria met; 1 remaining: open the app on screen with a real model and verify it renders a streamed reply. It needs a key in `~/.config/gotato/env`.
+- **Met (`✅ CP1`):** all 5 criteria, the last on 2026-11-30, when the maintainer opened the app on screen with a real model.
 - **Built ahead of its checks (`🟨 CP2`, `🟨 CP3`, `🟨 CP4`):** the window as a Client of the Daemon, the 4 tools, rules and skills, the Daemon with Detach and Reattach, tool cards, progress, the queue, the Overview pane and the Settings view. Its checks are unit tests, offscreen window tests and one end-to-end test; [FEATURES.md](../FEATURES.md) names the gap of each item.
-- **Next (parallel once CP1 closes):**
+- **Next (in parallel):**
   - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests).
   - **Harness & `/eval/` track (`🟨 CP3`):** owed: [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
-  - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: crash recording ([I12](ISSUES.md#i12-a-hard-kill-in-the-middle-of-a-tool-call-is-not-recorded)), the upgrade beside a running Daemon, the MCP pool, sub-agents and the Context Profile.
+  - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
 - **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which screens the UI spec locks for the first release](TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers-that-disagree-combine), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
 
@@ -21,7 +21,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 ```text
 Roadmap
-├── 🟨 CP1: A proof of concept — one window on one Session with a real model
+├── ✅ CP1: A proof of concept — one window on one Session with a real model
 ├── 🟨 CP2: The native window holds a conversation — the toolkit passes or gets fixed
 │   ├── ⬜ CP2.1: Acceptance for the window — the checks, built first
 │   ├── ⬜ CP2.2: Conversation shell — streaming, selection, and long conversations
@@ -49,9 +49,9 @@ CP2 and CP3 do not depend on each other, and CP4 joins both.
 
 ## CP1: A proof of concept
 
-**Status**: 🟨
+**Status**: ✅ 2026-11-30
 
-One window on one Session reaches a real model, and a headless command runs one prompt. It lives in `apps/desktop` on `main` and proves Gotato Runtime and MyGo work in one zero-cgo binary. One criterion remains open.
+One window on one Session reaches a real model, and a headless command runs one prompt. It lives in `apps/desktop` on `main` and proves Gotato Runtime and MyGo work in one zero-cgo binary.
 
 **Delivers** (4), a first cut of each:
 
@@ -67,7 +67,7 @@ One window on one Session reaches a real model, and a headless command runs one 
 - **Its own**
   - The headless command gets a streamed reply from a real model: ✅ 2026-11-29 with 15 pieces of text from `claude-haiku-5-5` at effort `xhigh`.
   - A prompt typed into the composer is answered in the window with no window on screen: ✅ 2026-11-29 by 3 offscreen tests.
-  - The window opens on screen and shows the reply of a real model: ⬜ never run.
+  - The window opens on screen and shows the reply of a real model: ✅ 2026-11-30, when the maintainer opened the app with `claude-haiku-5-5`: a reply streamed and a `bash` call ran.
   - The code is on `main` in the Gotato monorepo (`apps/desktop`), passing `scripts/check.sh apps/desktop` and CI: ✅ 2026-11-29.
 
 ---

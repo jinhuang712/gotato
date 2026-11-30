@@ -24,6 +24,10 @@ The window names things as the person does: a model by its name and an effort as
 
 The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar renames or deletes it, and a title the person gave is kept over the Agent's later ones. The header's menu also renames, copies the conversation as Markdown, exports it to a file, opens Context, compacts and deletes. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
 
+When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted: its stored result says that the call did not finish and that its effect is unknown, nothing runs it again, and the Agent reads that at the next message and looks at the real state.
+
+`gotato-desktop` with an argument it does not know prints its usage and opens no window.
+
 A conversation works in the folder picked for it before its first message.
 
 ---
@@ -60,7 +64,7 @@ The Context view (Shift+Command+I) lists every request of the conversation: inpu
 
 A built-in catalog names the providers and their models: each model's name, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
 
-`~/.config/gotato/models.json` is optional: it names the default model and effort, the models the composer offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier.
+`~/.config/gotato/models.json` is optional: it names the default model and effort, the models the composer offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier. A reply may be as long as the catalog says its model allows.
 
 Settings has a Models page in two columns: the providers on the left, and on the right the selected provider's key and its models. A key is pasted into a masked field and saved to `env`; a switch on each model shows it in the composer or hides it, and one model is the default. A provider is added from the catalog by a search, or as one's own with its name, wire, endpoint, key variable and models. The catalog refreshes on demand. Every change is written to the same two plain files.
 

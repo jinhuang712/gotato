@@ -1,6 +1,6 @@
 # Goals
 
-The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. A proof of concept gave one goal its first result, and the rest have none. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
+The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -146,7 +146,7 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 2. **Graceful Drain Upgrade (`D6.R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
 3. **Hard Crash Recording (`D6.R4`):** Killing the Daemon via `SIGKILL` mid-tool-call leaves an explicit interrupted `ToolResult` noting unknown external side effects on the dangling `ToolCallStarted`, handing recovery judgment to the model on resume.
 
-**Status**: ⬜
+**Status**: ⬜ (1 and 3 pass their tests since 2026-12-01, and 3 was also played once with a real model; 2 is not built)
 
 ---
 
@@ -275,7 +275,15 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
      broken down by instruction, tool defs, protocol overhead, Segments, history, and tool results
 ```
 
-**Last value**: 2026-11-30, loose, not from `/eval/`: two small tasks with `claude-haiku-5-5` through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests; prompt 16,601 and 32,556 tokens, of which 12,662 and 30,311 read from the cache; output 1,294 and 1,671). No breakdown by part
+**Last value**: 2026-12-01, loose, not from `/eval/`: one small task (read a file, write a file; 3 requests) with `claude-haiku-5-5`, run 3 times by `scripts/desktop-compare.sh cli`. The table gives the median run. The task is too small to speak for a long one, where the conversation outweighs the fixed prompt. No breakdown by part.
+
+| Tool | Prompt tokens | Read from the cache | Output tokens | Cost |
+|---|---|---|---|---|
+| Gotato Desktop, headless command | 7,433 | 6,617 | 232 | $0.0003 at the catalog's rates |
+| Claude Code, without the person's settings | 60,044 | 51,572 | 374 | $0.0024 as it reports |
+| Claude Code, as configured on the machine | 105,188 | 80,632 | 1,259 | $0.0064 as it reports |
+
+On 2026-11-30 two larger tasks through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests)
 
 ---
 
@@ -295,7 +303,7 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
 M2 = wall seconds from task start to final Run settle (with 5-part D2.L2 attribution)
 ```
 
-**Last value**: 2026-11-30, loose, not from `/eval/`: the same two tasks took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply; one run each, no attribution
+**Last value**: 2026-12-01, loose, not from `/eval/`: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), median wall time of 3 runs, the process's start and end included: 2.7 s for Gotato Desktop's headless command, 5.3 s for Claude Code without the person's settings and 10.8 s with them, all three on `claude-haiku-5-5` in 3 requests. On their own models, so not comparable in time: Codex CLI 13.9 s, pi 10.7 s, agy 18.2 s. No attribution. On 2026-11-30 the two tasks of the live smoke test took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply
 
 ---
 
@@ -337,7 +345,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / Session)
 ```
 
-**Last value**: 2026-11-30, `scripts/desktop-measure.sh`: 0.134 MB per Session (Daemon RSS 53.1 MB with 10 Sessions, 66.3 MB with 110). The Sessions were created and not run, so this is the cost of a Session at rest
+**Last value**: 2026-12-01, `scripts/desktop-measure.sh`: 0.020 MB per Session (Daemon RSS 22.4 MB with 10 Sessions, 24.3 MB with 110). The Sessions were created and not run, so this is the cost of a Session at rest; 12 Sessions at work at once are in [C3: Memory of a headless run against agent CLIs](#c3-memory-of-a-headless-run-against-agent-clis). On 2026-11-30, when the Daemon still held the whole catalog of models, it was 0.134 MB
 
 ---
 
@@ -358,7 +366,7 @@ M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / S
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: building, laying out and painting one frame of a 1,000-message conversation while a reply streams costs 0.85 ms at the median and 3.90 ms at the 95th percentile on the CPU. The frame interval on a screen is not measured
+**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: building, laying out and painting one frame of a 1,000-message conversation while a reply streams costs 0.84 ms at the median and 3.98 ms at the 95th percentile on the CPU. In the real window, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
 
 ---
 
@@ -379,7 +387,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: one frame while a 1,000-message conversation scrolls costs 3.22 ms at the median and 6.14 ms at the 95th percentile on the CPU. The frame interval on a screen is not measured
+**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: one frame while a 1,000-message conversation scrolls costs 3.28 ms at the median and 6.30 ms at the 95th percentile on the CPU (2026-12-01). The frame interval on a screen is not measured
 
 ---
 
@@ -435,7 +443,16 @@ How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop
 C1 = RSS(Gotato Client + Daemon) / RSS(app), for each baseline app
 ```
 
-**Last result**: none yet. An uncontrolled sample of 2026-11-29 read Antigravity at 2,079 MB in 13 processes and Claude at 1,692 MB in 9 processes; OpenCode was not running, and no Codex desktop app was found on the machine.
+**Last result**: 2026-12-01, `scripts/desktop-compare.sh apps`, a first reading and not the two states of **How**: Gotato Desktop and OpenCode were started new, Claude and Antigravity were read as a working day had left them, the screen was locked, and no Codex desktop app is on the machine. Footprint is what the system counts for each process (`footprint`), summed; resident memory counts shared pages once for each process.
+
+| App | State | Processes | Footprint | Resident |
+|---|---|---|---|---|
+| Gotato Desktop, window and Daemon | new, one short conversation | 2 | 78 MB (window 68, Daemon 11) | 130 MB |
+| OpenCode | new, empty | 4 | 498 MB | 806 MB |
+| Claude | open for 1 day | 6 | 1,184 MB | 1,594 MB |
+| Antigravity | as left | 8 | 2,010 MB | 960 MB |
+
+By footprint, C1 is 0.16 against OpenCode, 0.07 against Claude and 0.04 against Antigravity. Of the window's 68 MB, 28 MB are the two drawing surfaces of a 1180 by 780 window at twice the density, 11 MB the system's libraries and 9 MB the Go heap. A window of the build before 2026-12-01, open for 5 hours of use, read 172 MB with its Daemon.
 
 ---
 
@@ -459,7 +476,7 @@ How much CPU Gotato Desktop uses while idle beside desktop agent apps (`D5.S7`).
 C2 = cpu(Gotato Desktop) / cpu(app), averaged over sample across all processes of each
 ```
 
-**Last result**: none yet
+**Last result**: 2026-12-01, `scripts/desktop-compare.sh apps`, over 60 seconds with the screen locked, so no window was visible and the condition of **How** is not met: Gotato Desktop 0.15% of one core (window and Daemon), OpenCode 0.17%, Antigravity 0.23%, Claude 1.93%. With a visible window it is not measured.
 
 ---
 
@@ -484,4 +501,15 @@ Peak resident memory of Gotato's headless runner/daemon beside baseline agent CL
 C3 = peak_RSS(Gotato) / peak_RSS(cli), for each baseline CLI
 ```
 
-**Last result**: none yet. An uncontrolled sample of 2026-11-29 read 10 interactive Claude Code sessions between 27 MB and 892 MB with a median of 461 MB, and 2 Codex CLI processes at 33 MB and 77 MB. The headless command peaked at 17.3 MB on one real prompt the same day.
+**Last result**: 2026-12-01, `scripts/desktop-compare.sh cli`, not the Tier 3 set: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), 3 runs each, the peak resident memory of the whole process tree read 10 times a second, median. Every tool finished the task in all 3 runs except opencode, whose key had expired.
+
+| Tool | Peak resident memory | Processes | C3 |
+|---|---|---|---|
+| Gotato Desktop, headless command | 23.9 MB | 1 | |
+| pi | 165 MB | 1 | 0.14 |
+| agy | 226 MB | 2 | 0.11 |
+| Claude Code, without the person's settings | 272 MB | 3 | 0.09 |
+| Codex CLI | 304 MB | 7 | 0.08 |
+| Claude Code, as configured on the machine | 392 MB | 3 | 0.06 |
+
+A dozen at once (`scripts/desktop-compare.sh dozen`): 12 Sessions on the task in one Daemon peaked at 33 MB in 1 process (19 MB idle) and ended in 3.8 s; 12 processes of Claude Code without the person's settings peaked at 3,289 MB in 17 processes and ended in 7.5 s. All 24 tasks were done.

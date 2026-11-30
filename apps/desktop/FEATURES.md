@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 40 of the tree's 48 entries is built and checked with fake models and offscreen tests. No item has run with a real model or in a window on screen yet.
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 40 of the tree's 48 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. No check covers what a person sees on a lit screen.
 
 ---
 
@@ -9,7 +9,7 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 ```text
 Features
 ├── 🚧 F1: Conversation — a window to work in all day
-│   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; opened on screen with a real model once, with no check of that run kept
+│   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; the real window streamed a real model's replies while a script drove it, and the frame interval on a lit screen is not measured
 │   ├── 🚧 F1.2: Selection and copy — any text in the conversation; a right click copies a message, a reply as text or Markdown, a tool call's command, path or output, and quotes into the composer; the conversation copies and exports as Markdown; a selection across messages is not built
 │   ├── 🚧 F1.3: Composer — floating card with inline model/effort and context ring; attachments are not built
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
@@ -26,8 +26,8 @@ Features
 ├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
 │   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it; multi-Workspace sidebar trees deferred past v0.1
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
-│   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built; the upgrade beside a running Daemon is not
-│   ├── 🚧 F2.4: Local storage and crash recording — every Event is stored as it happens; a hard kill in the middle of a tool call is not recorded yet
+│   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and the window brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
+│   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill gets an interrupted result that the Agent reads at the next message
 │   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
 │   ├── ⬜ F2.7: A quick Session for a small job — started in one step
@@ -40,7 +40,7 @@ Features
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   └── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
-│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, both also written from Settings; model and effort switch in the composer; only the Anthropic wire has run against a real model
+│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, both also written from Settings; model and effort switch in the composer, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open
