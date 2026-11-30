@@ -275,7 +275,7 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
      broken down by instruction, tool defs, protocol overhead, Segments, history, and tool results
 ```
 
-**Last value**: none yet
+**Last value**: 2026-11-30, loose, not from `/eval/`: two small tasks with `claude-haiku-5-5` through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests; prompt 16,601 and 32,556 tokens, of which 12,662 and 30,311 read from the cache; output 1,294 and 1,671). No breakdown by part
 
 ---
 
@@ -295,7 +295,7 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
 M2 = wall seconds from task start to final Run settle (with 5-part D2.L2 attribution)
 ```
 
-**Last value**: none yet
+**Last value**: 2026-11-30, loose, not from `/eval/`: the same two tasks took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply; one run each, no attribution
 
 ---
 
@@ -337,7 +337,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / Session)
 ```
 
-**Last value**: none yet
+**Last value**: 2026-11-30, `scripts/desktop-measure.sh`: 0.134 MB per Session (Daemon RSS 53.1 MB with 10 Sessions, 66.3 MB with 110). The Sessions were created and not run, so this is the cost of a Session at rest
 
 ---
 
@@ -358,7 +358,7 @@ M4 = (Daemon RSS with n + k Sessions - Daemon RSS with n Sessions) / k   (MB / S
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: none yet
+**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: building, laying out and painting one frame of a 1,000-message conversation while a reply streams costs 0.85 ms at the median and 3.90 ms at the 95th percentile on the CPU. The frame interval on a screen is not measured
 
 ---
 
@@ -379,7 +379,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: none yet
+**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: one frame while a 1,000-message conversation scrolls costs 3.22 ms at the median and 6.14 ms at the 95th percentile on the CPU. The frame interval on a screen is not measured
 
 ---
 

@@ -22,10 +22,11 @@ Issues
     ├── ⬜ I10: A measurement of a long stay
     ├── ⬜ I11: A first run on screen with a real model
     ├── ⬜ I12: A hard kill in the middle of a tool call is not recorded
-    └── ⬜ I13: The prototype pages are behind the window
+    ├── ⬜ I13: The prototype pages are behind the window
+    └── ⬜ I14: An idle window builds its whole view at each blink of the caret
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 3 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 4 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -184,3 +185,17 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
 - next: Redraw the pages from the window, or state in the prototype's README that the window and the spec are ahead of them.
+
+---
+
+## I14: An idle window builds its whole view at each blink of the caret
+
+- status: ⬜ open
+- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
+- type: perf
+- why: With the composer focused and nothing going on, the window draws 19 frames in 10 seconds, one for each blink of the caret, and each builds the whole view. Without the keyboard it draws none. While a Run goes with nothing arriving it builds 29 times in 10 seconds, and the live line repaints by itself. A build of a 1,000-message conversation costs a few milliseconds offscreen, so the cost is small, but an idle window should cost nothing.
+- found: by `scripts/desktop-measure.sh`, 2026-11-30
+- touches:
+  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams)
+- next: See whether the toolkit can blink the caret by repainting the composer alone, and measure the idle CPU of the real window against [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps).
+
