@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,6 +38,8 @@ type fakeDaemon struct {
 	refuse   error
 	keySet   bool
 	events   chan gotato.Event
+	// handed counts the Events the window's Watcher has taken.
+	handed atomic.Int64
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
@@ -114,6 +117,7 @@ func (d *fakeDaemon) Watch(ctx context.Context, _ string, w Watcher) error {
 			return nil
 		case e := <-d.events:
 			w.Apply(e)
+			d.handed.Add(1)
 		}
 	}
 }
@@ -188,15 +192,40 @@ func (r *rig) pump(what string, done func() bool) {
 // it, without moving the clock.
 func (r *rig) feed(e gotato.Event) {
 	r.t.Helper()
+	want := r.daemon.handed.Load() + 1
 	r.daemon.events <- e
-	select {
-	case fn := <-r.posts:
-		fn()
-		r.tt.Frame()
-	case <-time.After(rigWait):
-		r.t.Fatalf("waited for %T to reach the window", e)
+	timeout := time.After(rigWait)
+	// The App posts for other reasons too, such as a list it loaded, so one
+	// post is not the sign that the Event arrived: the fake Daemon's count
+	// and an empty inbox are.
+	for r.daemon.handed.Load() < want || r.unread() {
+		select {
+		case fn := <-r.posts:
+			fn()
+			r.tt.Frame()
+		case <-time.After(rigPoll):
+		case <-timeout:
+			r.t.Fatalf("waited for %T to reach the window", e)
+		}
 	}
+	r.tt.Frame()
 }
+
+// unread reports whether a conversation holds Events it has not applied.
+func (r *rig) unread() bool {
+	for _, cv := range r.app.convs {
+		cv.mu.Lock()
+		n := len(cv.inbox)
+		cv.mu.Unlock()
+		if n > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// rigPoll is how often feed looks again for the Event it waits for.
+const rigPoll = time.Millisecond
 
 // shows reports whether any text on screen holds want.
 func (r *rig) shows(want string) bool {
