@@ -55,7 +55,12 @@ func start(ctx context.Context, t *testing.T) started {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := runDir(t)
+	return startIn(ctx, t, h, runDir(t))
+}
+
+// startIn serves a Daemon of h in dir and waits for its socket.
+func startIn(ctx context.Context, t *testing.T, h *harness.Harness, dir string) started {
+	t.Helper()
 	s := started{socket: SocketPath(dir, os.Getpid()), done: make(chan error, 1)}
 	s.client = &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", s.socket)
@@ -193,6 +198,32 @@ func TestSocketsRemovesStaleFiles(t *testing.T) {
 		if _, err := os.Stat(file); !os.IsNotExist(err) {
 			t.Errorf("%s is still there", file)
 		}
+	}
+}
+
+// A Daemon that was killed leaves its socket behind; the next Daemon to
+// start in the directory removes it.
+func TestAStartingDaemonRemovesTheSocketOfADeadOne(t *testing.T) {
+	h, err := harness.New(harness.Config{NewModel: func(string, string) (gotato.Model, error) {
+		return testkit.NewFakeModel(testkit.Text("done")), nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := runDir(t)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	left := SocketPath(dir, 1<<22+7)
+	if err := os.WriteFile(left, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := startIn(t.Context(), t, h, dir)
+	if _, err := os.Stat(left); !os.IsNotExist(err) {
+		t.Errorf("the dead Daemon's socket is still there: %v", err)
+	}
+	if _, err := os.Stat(s.socket); err != nil {
+		t.Errorf("the Daemon's own socket: %v", err)
 	}
 }
 
