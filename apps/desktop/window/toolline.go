@@ -106,6 +106,9 @@ func (a *App) toolMeta(c *ui.Context, t *timeline.ToolCall) string {
 	case timeline.ToolCanceled:
 		return "stopped"
 	case timeline.ToolFailed:
+		if t.Metadata[contract.MetaInterrupted] == "true" {
+			return "interrupted"
+		}
 		return "failed"
 	case timeline.ToolBlocked:
 		return "blocked"
