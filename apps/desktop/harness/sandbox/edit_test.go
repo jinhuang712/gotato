@@ -39,6 +39,27 @@ func TestEditApplies(t *testing.T) {
 	}
 }
 
+// One replacement needs no list: old_text and new_text beside the path are
+// one edit, and they apply together with a list when both are given.
+func TestEditTakesOneReplacementWithoutAList(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	path := filepath.Join(ws, "f.txt")
+	writeFile(t, path, editOriginal)
+	r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt", OldText: "alpha", NewText: "ALPHA"})
+	wantStatus(t, r, gotato.ToolResultStatusOK)
+	if got := readFile(t, path); got != "ALPHA\nbeta\ngamma\nbeta\ndelta\n" {
+		t.Fatalf("content = %q", got)
+	}
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt", OldText: "ALPHA", NewText: "one",
+		Edits: []contract.Replacement{{OldText: "gamma", NewText: "three"}}})
+	wantStatus(t, r, gotato.ToolResultStatusOK)
+	if got := readFile(t, path); got != "one\nbeta\nthree\nbeta\ndelta\n" {
+		t.Fatalf("content = %q", got)
+	}
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt"})
+	wantStatus(t, r, gotato.ToolResultStatusFailed)
+}
+
 // Every refusal is a failed result naming the edit, and leaves the file
 // untouched.
 func TestEditRefusals(t *testing.T) {
@@ -47,7 +68,7 @@ func TestEditRefusals(t *testing.T) {
 		edits []contract.Replacement
 		want  string
 	}{
-		{"none", nil, "No edits"},
+		{"none", nil, "No replacement given"},
 		{"empty", []contract.Replacement{{OldText: "alpha", NewText: "A"}, {OldText: "", NewText: "x"}}, "Edit 2: old_text is empty"},
 		{"not found", []contract.Replacement{{OldText: "zeta", NewText: "x"}}, "exactly, with its whitespace"},
 		{"many", []contract.Replacement{{OldText: "beta", NewText: "x"}}, "found 2 times"},

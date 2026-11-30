@@ -87,8 +87,9 @@ const (
 		"when lines remain it ends with a line that gives the offset to read on from."
 	writeDescription = "Creates a file inside the workspace, or replaces its whole content, creating missing directories. " +
 		"To change part of a file, use edit."
-	editDescription = "Replaces exact pieces of text in a file inside the workspace. Each old_text must match the file " +
-		"exactly once, as it was before the call; either every edit applies or none does."
+	editDescription = "Replaces exact pieces of text in a file inside the workspace. Give old_text and new_text for one " +
+		"replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
+		"call; either every replacement applies or none does."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
 		"It stops the command after timeout seconds (120 by default, at most 3,600) and keeps the last 2,000 lines or " +
 		"50 KiB, saving the whole output to a file when it cuts; use background for a command that keeps running."

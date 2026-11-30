@@ -78,10 +78,23 @@ type Replacement struct {
 	NewText string `json:"new_text" description:"Text that replaces it"`
 }
 
-// EditArgs are the arguments of ToolEdit.
+// EditArgs are the arguments of ToolEdit. One replacement is OldText and
+// NewText; several are Edits. A model writes two strings more reliably than
+// a list of objects, so the common case needs no list.
 type EditArgs struct {
-	Path  string        `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
-	Edits []Replacement `json:"edits" description:"Replacements, each matched against the file as it was before the call"`
+	Path    string        `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
+	OldText string        `json:"old_text,omitempty" description:"For one replacement: text to find, exactly as it is in the file, and found once"`
+	NewText string        `json:"new_text,omitempty" description:"For one replacement: text that replaces old_text"`
+	Edits   []Replacement `json:"edits,omitempty" description:"For several replacements in one call, instead of old_text and new_text: each is matched against the file as it was before the call"`
+}
+
+// All returns the replacements of a call: the one OldText and NewText give,
+// then those of Edits.
+func (a EditArgs) All() []Replacement {
+	if a.OldText == "" {
+		return a.Edits
+	}
+	return append([]Replacement{{OldText: a.OldText, NewText: a.NewText}}, a.Edits...)
 }
 
 // BashArgs are the arguments of ToolBash.

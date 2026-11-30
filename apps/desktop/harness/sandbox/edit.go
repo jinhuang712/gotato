@@ -41,7 +41,7 @@ func (t editTool) Execute(ctx context.Context, use gotato.ToolUse, _ gotato.Tool
 		return failedResult(fmt.Sprintf("Cannot read %s: %v.", target.rel, err), target.meta()), nil
 	}
 	old := string(raw)
-	updated, failure := applyEdits(old, target.rel, args.Edits)
+	updated, failure := applyEdits(old, target.rel, args.All())
 	if failure != "" {
 		return failedResult(failure, target.meta()), nil
 	}
@@ -63,7 +63,7 @@ type match struct {
 // failed result that names the edit by its position.
 func applyEdits(content, name string, edits []contract.Replacement) (string, string) {
 	if len(edits) == 0 {
-		return "", "No edits given. Give at least one edit with old_text and new_text."
+		return "", "No replacement given. Give old_text and new_text, or edits for several."
 	}
 	matches := make([]match, 0, len(edits))
 	for i, e := range edits {
