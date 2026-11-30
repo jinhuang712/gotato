@@ -12,6 +12,8 @@ A window (`gotato-desktop`) shows the list of conversations and the one that is 
 
 Each tool call shows where it happened as one line of text, such as `Edited window/chat.go +42 −118`, that unfolds to what came back. The tool calls between two messages are one run of work: while it goes, its running line pulses and counts its time, and once a reply follows it folds to one line, such as `Worked for 41s`, that a click unfolds. While a Run goes, Enter sends a message at the next step, Command+Enter when the task ends, Option+period interrupts, and Escape or the Stop button ends the Run. The Agent's steps show over the composer as a checklist, and queued messages in a block of their own.
 
+Motion answers what the person does: a fold opens and closes over a fifth of a second, a panel comes out of its button, the sidebar slides, the composer glides from the middle of a new conversation to the foot, and the view glides to the end of a reply. A reply's words show the moment they arrive. Text fades at the upper and lower edge of the conversation instead of being cut. Every button has a pressed state, the composer keeps the focus after a send, and Command+Down jumps to the end.
+
 The window names things as the person does: a model by its name and an effort as a word, never a model ID, a process ID or a code of the runtime. A new conversation opens on one line and the composer under it. The sidebar, the conversation and the Overview share one neutral ground parted by hairlines, and the conversation is a narrow column.
 
 ---
