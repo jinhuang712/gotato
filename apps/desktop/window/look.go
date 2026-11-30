@@ -138,11 +138,19 @@ func (l *look) theme() *ui.Theme {
 	return t
 }
 
-// useLook picks the look that follows the system's appearance and themes the
-// frame with it.
-func useLook(c *ui.Context) *look {
+// useLook picks the look of the theme the person chose, "light" or "dark",
+// or the one that follows the system's appearance, and themes the frame with
+// it. The system's appearance is read before the frame is themed.
+func useLook(c *ui.Context, theme string) *look {
+	dark := c.Theme().Dark
+	switch theme {
+	case "light":
+		dark = false
+	case "dark":
+		dark = true
+	}
 	l := lightLook()
-	if c.Theme().Dark {
+	if dark {
 		l = darkLook()
 	}
 	c.SetTheme(l.theme())

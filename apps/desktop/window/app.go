@@ -34,6 +34,13 @@ type Config struct {
 	// Problem is what went wrong before the window opened, such as a Daemon
 	// that did not start. The window shows it over the composer.
 	Problem string
+	// PrefsPath is the file the person's Prefs are kept in. Empty keeps them
+	// in memory only.
+	PrefsPath string
+	// OpenPath opens a file or a folder in the app the system picks for it,
+	// and Reveal shows it in Finder. Nil hides the actions that call them.
+	OpenPath func(path string)
+	Reveal   func(path string)
 }
 
 // App is the window's state: the Sessions the Daemon lists, the one that is
@@ -90,6 +97,8 @@ type App struct {
 	settingsPage  int
 	// contextUsed is the share of the model's context window in use.
 	contextUsed float32
+	// prefs are how the person likes the window to look.
+	prefs Prefs
 }
 
 // linkState is how the connection to the Daemon stands.
@@ -111,7 +120,8 @@ func New(cfg Config) *App {
 		cfg.Workspace = cfg.Home
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &App{cfg: cfg, workspace: cfg.Workspace, ctx: ctx, stop: stop, convs: map[string]*conversation{}, problem: cfg.Problem}
+	return &App{cfg: cfg, workspace: cfg.Workspace, ctx: ctx, stop: stop, convs: map[string]*conversation{}, problem: cfg.Problem,
+		prefs: loadPrefs(cfg.PrefsPath)}
 }
 
 // Close ends every call to the Daemon. The Runs go on there.
@@ -120,7 +130,7 @@ func (a *App) Close() { a.stop() }
 // View builds the window: the sidebar, the conversation with its header, and
 // the Overview pane.
 func (a *App) View(c *ui.Context) {
-	a.look = useLook(c)
+	a.look = useLook(c, a.prefs.Theme)
 	bar := c.TitleBar()
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {

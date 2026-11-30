@@ -34,6 +34,7 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 	cv.list.Key = func(i int) any { return rows[i].key() }
 	cv.list.FollowEnd = true
 	cv.md.Theme = a.markdownTheme()
+	cv.md.WrapCode = a.prefs.WrapCode
 	ui.List(c, &cv.list, len(rows), func(i int) {
 		over := float32(streamGap)
 		if i == 0 {
@@ -96,7 +97,7 @@ func (a *App) item(c *ui.Context, cv *conversation, it *timeline.Item) {
 func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
 	ui.Row(c).Children(func() {
 		ui.Spacer(c)
-		ui.Text(c, it.Text).Selectable().FontSize(sizeBody).LineHeight(lineHeight).
+		ui.Text(c, it.Text).Selectable().FontSize(a.bodySize()).LineHeight(lineHeight).
 			Padding(bubblePadY, bubblePadX).Radius(radiusBubble).Background(a.look.fill2).MaxWidth(bubbleWidth)
 	})
 }
@@ -202,7 +203,7 @@ var noBorder = ui.RGBA(1, 1, 1, 0)
 // markdownTheme is the look of a reply's Markdown.
 func (a *App) markdownTheme() *markdown.Theme {
 	t := markdown.DefaultTheme(a.look.theme())
-	t.FontSize, t.LineHeight = sizeBody, lineHeight
+	t.FontSize, t.LineHeight = a.bodySize(), lineHeight
 	t.Text, t.Muted, t.Link, t.Strong = a.look.text, a.look.muted, a.look.text, a.look.text
 	t.CodeFont, t.Code, t.CodeBackground = "monospace", a.look.text, a.look.fill
 	t.CodeBlockBackground, t.CodeBlockBorder, t.CodeBlockRadius = a.look.fill, noBorder, radiusControl
