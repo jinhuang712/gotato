@@ -185,11 +185,11 @@ func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 }
 
 // until runs what the App posted, as the window would on its own thread,
-// until done reports true.
+// until done reports true, and lets every animation end.
 func (r *rig) until(what string, done func() bool) {
 	r.t.Helper()
 	r.pump(what, done)
-	r.tt.Advance(snapSettle)
+	settle(r.tt, &r.builds)
 }
 
 // pump runs what the App posted until done reports true, without moving
@@ -218,17 +218,23 @@ func (r *rig) feed(e gotato.Event) {
 	// The App posts for other reasons too, such as a list it loaded, so one
 	// post is not the sign that the Event arrived: the fake Daemon's count
 	// and an empty inbox are.
+	framed := false
 	for r.daemon.handed.Load() < want || r.unread() {
 		select {
 		case fn := <-r.posts:
 			fn()
 			r.tt.Frame()
+			framed = true
 		case <-time.After(rigPoll):
 		case <-timeout:
 			r.t.Fatalf("waited for %T to reach the window", e)
 		}
 	}
-	r.tt.Frame()
+	// A frame after what was posted already shows the Event; a view that
+	// pulses builds up to 20 times in each frame of the tester.
+	if !framed {
+		r.tt.Frame()
+	}
 }
 
 // unread reports whether a conversation holds Events it has not applied.

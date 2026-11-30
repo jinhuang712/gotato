@@ -1,6 +1,7 @@
 package window
 
 import (
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -30,10 +31,35 @@ const (
 // set, writes each frame as a PNG named name-light.png and name-dark.png.
 func snap(t *testing.T, name string, width, height int, view func(c *ui.Context)) {
 	t.Helper()
+	snapEach(t, name, image.Pt(width, height), view, func(*ui.Tester) {})
+}
+
+// snapRunning snaps an App whose Run goes, with its clock moving on with the
+// tester's from where it stands. A clock that stands still has the seconds
+// the Run shows ask for a build at every refresh, and never settle.
+func snapRunning(t *testing.T, name string, a *App) {
+	t.Helper()
+	base := a.cfg.Now()
+	snapEach(t, name, image.Pt(snapWidth, snapHeight), a.View, func(tt *ui.Tester) {
+		start := tt.Now()
+		a.cfg.Now = func() time.Time { return base.Add(tt.Now().Sub(start)) }
+	})
+}
+
+// snapEach draws the view as snap does, in a window of size DIPs, and gives
+// each tester to started before its clock moves.
+func snapEach(t *testing.T, name string, size image.Point, view func(c *ui.Context), started func(*ui.Tester)) {
+	t.Helper()
+	builds := 0
+	counted := func(c *ui.Context) {
+		builds++
+		view(c)
+	}
 	for _, dark := range []bool{false, true} {
-		tt := ui.NewTesterWith(view, width, height, ui.TesterOptions{Dark: dark})
+		tt := ui.NewTesterWith(counted, size.X, size.Y, ui.TesterOptions{Dark: dark})
+		started(tt)
 		tt.SetScale(snapScale)
-		tt.Advance(snapSettle)
+		settle(tt, &builds)
 		tt.Frame()
 		dir := os.Getenv(snapshotDir)
 		if dir == "" {
@@ -52,6 +78,25 @@ func snap(t *testing.T, name string, width, height int, view func(c *ui.Context)
 		}
 		if err := f.Close(); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// settledBuilds is the most builds a step of settle may take once every
+// animation has ended: one for a blink of the caret and one for a tick of
+// a clock the view shows.
+const settledBuilds = 2
+
+// settle moves the clock on until every animation has ended, in steps of
+// ended, and at most by snapSettle: until the view asks for no frame, or a
+// step built the view no more than settledBuilds times, as a view that only
+// pulses does. builds counts the builds of the view tt draws.
+func settle(tt *ui.Tester, builds *int) {
+	for moved := time.Duration(0); moved < snapSettle; moved += ended {
+		before := *builds
+		tt.Advance(ended)
+		if !tt.FramePending() || *builds-before <= settledBuilds {
+			return
 		}
 	}
 }
@@ -126,7 +171,7 @@ func TestSnapshotRunning(t *testing.T) {
 	head.Number = cv.state.Head() + 1
 	cv.state.Apply(gotato.MessageQueued{Header: head, MessageID: "q1", Source: gotato.MessageSourceSteer})
 	a.draft = "and tell me what is still red"
-	snap(t, "running", snapWidth, snapHeight, a.View)
+	snapRunning(t, "running", a)
 }
 
 func TestSnapshotOverview(t *testing.T) {

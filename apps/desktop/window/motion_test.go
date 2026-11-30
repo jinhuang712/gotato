@@ -104,15 +104,17 @@ func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 			r.feed(e)
 			continue
 		}
+		shown := rows(r.tt, 0, tallHeight)
 		for _, part := range []string{d.Text[:30], d.Text[30:60]} {
 			piece := d
 			piece.Text = part
-			before := rows(r.tt, 0, tallHeight)
 			r.feed(piece)
 			f.shoot()
-			if same(before, rows(r.tt, 0, tallHeight)) {
+			now := rows(r.tt, 0, tallHeight)
+			if same(shown, now) {
 				t.Fatalf("%q did not show as it arrived: %q", part, r.tt.Texts())
 			}
+			shown = now
 		}
 		piece := d
 		piece.Text = d.Text[60:]

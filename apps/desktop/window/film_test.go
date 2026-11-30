@@ -40,8 +40,14 @@ func newFilm(t *testing.T, tt *ui.Tester, name string, cut ui.Rect) *film {
 	return &film{t: t, tt: tt, name: name, cut: cut}
 }
 
-// shoot keeps the frame tt drew last.
+// filming reports whether the strips are kept: only then is a frame copied.
+func filming() bool { return os.Getenv(filmDir) != "" }
+
+// shoot keeps the frame tt drew last, when the strips are kept.
 func (f *film) shoot() {
+	if !filming() {
+		return
+	}
 	img := f.tt.Image()
 	r := img.Bounds()
 	if f.cut.W > 0 {
@@ -57,7 +63,12 @@ func (f *film) shoot() {
 func (f *film) width() int { return rigWidth }
 
 // roll steps the clock n times by filmStep and keeps a frame after each.
+// When no strip is kept it moves the clock as far in one step.
 func (f *film) roll(n int) {
+	if !filming() {
+		f.tt.Advance(time.Duration(n) * filmStep)
+		return
+	}
 	for range n {
 		f.tt.Advance(filmStep)
 		f.shoot()

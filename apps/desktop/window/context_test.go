@@ -120,7 +120,10 @@ func TestNoCompactWhileRunning(t *testing.T) {
 // Stop on a running background task stops it at the Daemon.
 func TestStopStopsATask(t *testing.T) {
 	r := newRig(t)
+	// [CONCURRENCY] the App's first load of the tasks may still be reading them.
+	r.daemon.mu.Lock()
 	r.daemon.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: time.Now().Add(-time.Minute)}}
+	r.daemon.mu.Unlock()
 	r.app.reloadTasks()
 	r.until("the tasks load", func() bool { return len(r.app.tasks) == 1 })
 	r.openPriced()
