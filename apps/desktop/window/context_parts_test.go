@@ -50,9 +50,31 @@ func TestContextLines(t *testing.T) {
 	if got := cacheLine(gotato.Usage{InputTokens: 4, CacheReadTokens: 3}); got != "75% of the input read from the cache" {
 		t.Errorf("cacheLine = %q", got)
 	}
-	stable := timeline.Context{PrefixStable: true}
-	if prefixLine(stable, 1) != "" || prefixLine(stable, 2) != "Prompt cache: prefix unchanged" ||
-		prefixLine(timeline.Context{}, 2) != "Prompt cache: prefix changed" {
-		t.Error("prefixLine says the wrong thing")
+}
+
+// The line under the Context view's title speaks only when the last request
+// read less from the cache than the request before it had cached, so the
+// provider wrote the prompt again; a conversation that grows and reads its
+// cache as expected says nothing.
+func TestReuseLine(t *testing.T) {
+	used := func(input, read, write uint64) timeline.TurnUsage {
+		return timeline.TurnUsage{Usage: gotato.Usage{InputTokens: input, CacheReadTokens: read, CacheWriteTokens: write}}
+	}
+	first, grown := used(1000, 0, 1000), used(1200, 1000, 200)
+	for _, c := range []struct {
+		name  string
+		turns []timeline.TurnUsage
+		want  string
+	}{
+		{"one request", []timeline.TurnUsage{first}, ""},
+		{"read as expected", []timeline.TurnUsage{first, grown, used(1400, 1200, 200)}, ""},
+		{"no cache reported", []timeline.TurnUsage{used(1000, 0, 0), used(1200, 0, 0)}, ""},
+		{"a request in flight", []timeline.TurnUsage{first, grown, {}}, ""},
+		{"read nothing", []timeline.TurnUsage{first, grown, used(1400, 0, 1400)}, "The last request could not reuse the cache"},
+		{"read a part", []timeline.TurnUsage{first, grown, used(1400, 300, 1100)}, "The last request reused only part of the cache"},
+	} {
+		if got := reuseLine(c.turns); got != c.want {
+			t.Errorf("%s: reuseLine = %q, want %q", c.name, got, c.want)
+		}
 	}
 }

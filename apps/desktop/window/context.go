@@ -78,7 +78,7 @@ func (a *App) contextTop(c *ui.Context, cv *conversation) {
 				a.contextShown = false
 			}
 		})
-		for _, line := range []string{a.compactedLine(ctx), prefixLine(ctx, len(cv.state.Turns()))} {
+		for _, line := range []string{a.compactedLine(ctx), reuseLine(cv.state.Turns())} {
 			if line != "" {
 				ui.Text(c, line).FontSize(sizeUI).TextColor(a.look.text2).SingleLine()
 			}

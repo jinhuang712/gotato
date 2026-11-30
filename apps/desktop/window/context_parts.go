@@ -127,16 +127,30 @@ func cacheLine(u gotato.Usage) string {
 	return fmt.Sprintf("%.0f%% of the input read from the cache", timeline.CacheRate(u)*percent)
 }
 
-// prefixLine says whether the prompt's prefix stayed the same since the
-// request before, once there was one.
-func prefixLine(ctx timeline.Context, turns int) string {
-	switch {
-	case turns < 2:
+// reuseLine says when the last request could not read from the cache all
+// that the request before it had cached, so the provider wrote that part of
+// the prompt again. It says nothing while the cache is read as expected, and
+// nothing for a provider that reports no cache. A request still in flight
+// has used nothing yet and is passed over.
+func reuseLine(turns []timeline.TurnUsage) string {
+	var ended []gotato.Usage
+	for _, t := range turns {
+		if t.Usage.InputTokens > 0 {
+			ended = append(ended, t.Usage)
+		}
+	}
+	if len(ended) < 2 {
 		return ""
-	case ctx.PrefixStable:
-		return "Prompt cache: prefix unchanged"
+	}
+	last, before := ended[len(ended)-1], ended[len(ended)-2]
+	cached := before.CacheReadTokens + before.CacheWriteTokens
+	switch {
+	case cached == 0 || last.CacheReadTokens >= cached:
+		return ""
+	case last.CacheReadTokens == 0:
+		return "The last request could not reuse the cache"
 	default:
-		return "Prompt cache: prefix changed"
+		return "The last request reused only part of the cache"
 	}
 }
 
