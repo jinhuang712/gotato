@@ -12,6 +12,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
 
 // The toolkit counts frames only with MYGO_FRAME_STATS set as its package
@@ -153,5 +155,58 @@ func TestAnIdleWindowBuildsOnlyForTheCaret(t *testing.T) {
 	tt.Advance(measureIdle)
 	if n := builds - before; n != 0 {
 		t.Errorf("10 idle seconds without the keyboard built the view %d times", n)
+	}
+}
+
+// idleSidebar is the sample conversation drawn offscreen without the
+// keyboard, with the App's clock moving with the tester's and the sidebar
+// holding sessions, their times taken as against fixedNow. builds counts
+// the builds of the view.
+func idleSidebar(t *testing.T, sessions []contract.SessionInfo, builds *int) *ui.Tester {
+	t.Helper()
+	a, _ := sampleConversation(t, nil)
+	base := a.cfg.Now()
+	a.sessions = sessions
+	for i := range a.sessions {
+		a.sessions[i].UpdatedAt = base.Add(a.sessions[i].UpdatedAt.Sub(fixedNow))
+	}
+	tt := ui.NewTesterWith(func(c *ui.Context) {
+		*builds++
+		a.View(c)
+	}, snapWidth, snapHeight, ui.TesterOptions{})
+	start := tt.Now()
+	a.cfg.Now = func() time.Time { return base.Add(tt.Now().Sub(start)) }
+	tt.SetFocused(false)
+	tt.Advance(snapSettle)
+	return tt
+}
+
+// The ages in the sidebar follow the clock while the window is idle: a
+// minute builds the view once, for the age that changed, and a sidebar with
+// no age under an hour builds nothing.
+func TestTheSidebarAgesFollowTheClock(t *testing.T) {
+	now := func(d time.Duration) time.Time { return fixedNow.Add(-d) }
+	builds := 0
+	tt := idleSidebar(t, []contract.SessionInfo{
+		{ID: "s2", Title: "Fix Enter", UpdatedAt: now(0)},
+		{ID: "s3", Title: "Measure", UpdatedAt: now(2 * time.Hour)},
+	}, &builds)
+	if _, ok := tt.Find("now"); !ok {
+		t.Fatalf("the new row does not say now: %q", tt.Texts())
+	}
+	before := builds
+	tt.Advance(time.Minute)
+	if n := builds - before; n > 1 {
+		t.Errorf("an idle minute built the view %d times, more than once", n)
+	}
+	if _, ok := tt.Find("1m"); !ok {
+		t.Errorf("the row's age stood still after a minute: %q", tt.Texts())
+	}
+	old := 0
+	tt = idleSidebar(t, []contract.SessionInfo{{ID: "s3", Title: "Measure", UpdatedAt: now(2 * time.Hour)}}, &old)
+	before = old
+	tt.Advance(time.Minute)
+	if n := old - before; n != 0 {
+		t.Errorf("an idle minute with no age under an hour built the view %d times", n)
 	}
 }

@@ -73,8 +73,12 @@ func (a *App) sideAction(c *ui.Context, key string, svg *ui.SVG, label string) u
 	return b
 }
 
-// conversations builds the flat list of conversations, most recent first.
+// conversations builds the flat list of conversations, most recent first,
+// and asks for one build when the next age it shows changes.
 func (a *App) conversations(c *ui.Context) {
+	if wait, ok := nextAge(a.sessions, a.cfg.Now()); ok {
+		c.After(wait)
+	}
 	a.rows.Key = func(i int) any { return a.sessions[i].ID }
 	ui.List(c, &a.rows, len(a.sessions), func(i int) {
 		a.conversationRow(c, a.sessions[i])
@@ -294,6 +298,24 @@ func age(d time.Duration) string {
 	default:
 		return fmt.Sprintf("%dw", int(d/week))
 	}
+}
+
+// nextAge is how long until the next age of a row under an hour changes,
+// and false when no row shows one: an age in hours waits for the next build.
+func nextAge(sessions []contract.SessionInfo, now time.Time) (time.Duration, bool) {
+	var wait time.Duration
+	found := false
+	for _, s := range sessions {
+		d := now.Sub(s.UpdatedAt)
+		if s.Running || d >= time.Hour {
+			continue
+		}
+		next := (d/time.Minute+1)*time.Minute - d
+		if !found || next < wait {
+			wait, found = next, true
+		}
+	}
+	return wait, found
 }
 
 // short writes a path with the home directory as "~".
