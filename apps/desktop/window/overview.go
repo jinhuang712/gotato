@@ -3,9 +3,11 @@ package window
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
 
@@ -19,6 +21,13 @@ const (
 	cardRow = 22
 	// partsHeight is the height of the bar that shows what a request holds.
 	partsHeight = 6
+	// taskRow is the height of a background task's line, which holds a
+	// button.
+	taskRow = controlHeight
+	// lineGap is the room between two lines of facts in a card.
+	lineGap = 3
+	// stateWidth is the widest the state of a background task gets.
+	stateWidth = 110
 	// listMax is the most lines a section lists before it says how many
 	// more there are.
 	listMax = 6
@@ -43,7 +52,7 @@ func (a *App) overview(c *ui.Context, cv *conversation) {
 			a.changedCard(c, cv, ledger.Changed)
 			a.listCard(c, "Files", fmt.Sprintf("%d read", len(ledger.Read)), a.relative(cv, ledger.Read))
 			a.listCard(c, "Skills", fmt.Sprintf("%d loaded", len(ledger.Skills)), ledger.Skills)
-			a.listCard(c, "Background tasks", fmt.Sprintf("%d", len(ledger.Tasks)), taskLines(ledger.Tasks))
+			a.tasksCard(c, ledger.Tasks)
 		})
 	})
 }
@@ -60,21 +69,29 @@ func (a *App) card(c *ui.Context, title, fact string, lines func()) {
 	})
 }
 
-// contextCard builds the card of the model's Context: how full it is, and
-// the 5 parts the last request held.
+// contextCard builds the card of the model's Context: how full it is, the
+// 5 parts the last request held, the cache rate, the cost so far when the
+// model has rates, and the way to the Context view.
 func (a *App) contextCard(c *ui.Context, cv *conversation) {
 	ctx := cv.state.Context()
-	fact := fmt.Sprintf("%.0f%%", a.contextShare(cv)*percent)
+	turns := cv.state.Turns()
+	fact := shareText(float64(a.contextShare(cv)))
 	a.card(c, "Context", fact, func() {
-		parts := []int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
-		ui.Row(c).Height(partsHeight).Margin(2, 0, gapTight, 0).Gap(1).Radius(partsHeight / 2).Clip().Children(func() {
-			for i, tokens := range parts {
-				if tokens > 0 {
-					ui.Box(c).FillHeight().Grow(float32(tokens)).Background(a.look.text.Alpha(partShades[i]))
-				}
+		a.partsBar(c, ctx, partsHeight).Margin(2, 0, gapTight, 0)
+		ui.Column(c).Gap(lineGap).Children(func() {
+			a.label(c, a.contextLine(ctx)).FontFeatures("tnum")
+			if line := cacheLine(timeline.Sum(turns)); line != "" {
+				a.label(c, line).FontFeatures("tnum")
+			}
+			if cost, ok := a.spent(turns); ok {
+				a.label(c, money(cost)+" so far").FontFeatures("tnum")
 			}
 		})
-		a.label(c, a.contextLine(ctx))
+		ui.Row(c).Margin(gapTight, 0, 0, -padControl).Children(func() {
+			if a.textButton(c, "overview-context", "Open Context", nil, nil).Clicked() {
+				a.ToggleContext()
+			}
+		})
 	})
 }
 
@@ -115,11 +132,12 @@ func (a *App) changedCard(c *ui.Context, cv *conversation, changed []timeline.Fi
 				a.label(c, fmt.Sprintf("%d more", len(changed)-listMax))
 				break
 			}
-			ui.Row(c).Height(cardRow).Gap(gapLoose).Children(func() {
+			row := ui.Row(c.Key("changed-" + f.Path)).Height(cardRow).Gap(gapLoose).Children(func() {
 				a.pathLine(c, a.relative(cv, []string{f.Path})[0])
 				ui.Text(c, fmt.Sprintf("+%d \u2212%d", f.Added, f.Removed)).FontSize(sizeCaption).
 					TextColor(a.look.muted).SingleLine().FontFeatures("tnum")
 			})
+			a.pathMenu(c, row, f.Path)
 		}
 	})
 }
@@ -163,11 +181,99 @@ func (a *App) relative(cv *conversation, paths []string) []string {
 	return out
 }
 
-// taskLines writes each background task as its command.
-func taskLines(tasks []timeline.TaskRef) []string {
-	out := make([]string, len(tasks))
-	for i, t := range tasks {
-		out[i] = t.Command
+// pathMenu gives a row of a file the menu a right click opens: copy its
+// path, and show it in Finder when the window can.
+func (a *App) pathMenu(c *ui.Context, row ui.Element, path string) {
+	row.PopoverMenu(func(m *ui.Menu) {
+		if m.Item("Copy path").Chosen() {
+			c.WriteClipboard(path)
+		}
+		if a.cfg.Reveal != nil && m.Item("Reveal in Finder").Chosen() {
+			a.cfg.Reveal(path)
+		}
+	})
+}
+
+// tasksCard builds the card of the background tasks the conversation
+// started: each command, how long it has run or how it ended, and Stop on
+// one that runs.
+func (a *App) tasksCard(c *ui.Context, refs []timeline.TaskRef) {
+	if len(refs) == 0 {
+		return
 	}
-	return out
+	a.card(c, "Background tasks", fmt.Sprintf("%d", len(refs)), func() {
+		for i, ref := range refs {
+			if i == listMax {
+				a.label(c, fmt.Sprintf("%d more", len(refs)-listMax))
+				break
+			}
+			info, known := a.task(ref.ID)
+			ui.Row(c.Key("task-" + ref.ID)).Height(taskRow).Gap(gapLoose).Children(func() {
+				a.pathLine(c, ref.Command)
+				if known {
+					a.taskState(c, info)
+				}
+			})
+		}
+	})
+}
+
+// taskState builds how a task stands: how long it has run and Stop, or how
+// it ended.
+func (a *App) taskState(c *ui.Context, info contract.TaskInfo) {
+	if !info.Running {
+		text, color := "Done", a.look.muted
+		if info.ExitCode != 0 {
+			text, color = fmt.Sprintf("Failed with code %d", info.ExitCode), a.look.bad
+		}
+		ui.Text(c, text).FontSize(sizeCaption).TextColor(color).SingleLine().MaxWidth(stateWidth)
+		return
+	}
+	// A running task's time counts on, once a second.
+	c.After(time.Second)
+	ui.Text(c, seconds(a.cfg.Now().Sub(info.StartedAt))).FontSize(sizeCaption).TextColor(a.look.muted).
+		SingleLine().FontFeatures("tnum")
+	if a.textButton(c, "stop-"+info.ID, "Stop", nil, nil).Height(cardRow).Clicked() {
+		a.stopTask(info.ID)
+	}
+}
+
+// task finds a background task the Daemon listed.
+func (a *App) task(id string) (contract.TaskInfo, bool) {
+	for _, t := range a.tasks {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return contract.TaskInfo{}, false
+}
+
+// reloadTasks asks the Daemon for its background tasks.
+func (a *App) reloadTasks() {
+	if a.cfg.Backend == nil {
+		return
+	}
+	go func() {
+		tasks, err := a.cfg.Backend.Tasks(a.ctx)
+		if err != nil {
+			return
+		}
+		a.cfg.Post(func() { a.tasks = tasks })
+	}()
+}
+
+// stopTask stops a background task and reads the tasks again.
+func (a *App) stopTask(id string) {
+	if a.cfg.Backend == nil {
+		return
+	}
+	go func() {
+		err := a.cfg.Backend.StopTask(a.ctx, id)
+		a.cfg.Post(func() {
+			if err != nil {
+				a.problem = err.Error()
+			}
+			a.reloadTasks()
+		})
+	}()
 }

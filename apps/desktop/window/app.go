@@ -99,6 +99,12 @@ type App struct {
 	contextUsed float32
 	// prefs are how the person likes the window to look.
 	prefs Prefs
+	// contextShown says the Context view shows in place of the
+	// conversation, and ringOpen that the context ring's panel shows.
+	contextShown bool
+	ringOpen     bool
+	// tasks are the Daemon's background tasks, newest first.
+	tasks []contract.TaskInfo
 }
 
 // linkState is how the connection to the Daemon stands.
@@ -139,13 +145,17 @@ func (a *App) View(c *ui.Context) {
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
 			a.header(c, bar)
-			if a.settingsShown {
+			a.contextKeys(c)
+			switch {
+			case a.settingsShown:
 				a.settings(c)
-			} else {
+			case a.showsContext():
+				a.contextView(c, a.conv())
+			default:
 				a.body(c)
 			}
 		})
-		if a.overviewShown && !a.settingsShown {
+		if a.overviewShown && !a.settingsShown && !a.showsContext() {
 			a.divider(c)
 			a.overview(c, a.conv())
 		}
@@ -172,7 +182,7 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 			a.ToggleSidebar()
 		}
 		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
-		if !a.settingsShown && a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
+		if !a.settingsShown && !a.showsContext() && a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
 			a.ToggleOverview()
 		}
 	})
@@ -186,6 +196,9 @@ const headerPad = 10
 func (a *App) title() string {
 	if a.settingsShown {
 		return "Settings"
+	}
+	if a.showsContext() {
+		return "Context"
 	}
 	if s, ok := a.session(a.selected); ok {
 		return s.Title

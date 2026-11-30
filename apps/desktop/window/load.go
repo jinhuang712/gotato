@@ -39,6 +39,7 @@ func (a *App) reload() {
 		})
 	}()
 	a.reloadSessions()
+	a.reloadTasks()
 }
 
 // reloadSessions asks the Daemon for its list of Sessions.
@@ -88,6 +89,8 @@ func (a *App) noticed(n contract.Notice) {
 		a.reloadSessions()
 	case contract.NoticeCatalog:
 		a.reload()
+	case contract.NoticeTasks:
+		a.reloadTasks()
 	}
 }
 

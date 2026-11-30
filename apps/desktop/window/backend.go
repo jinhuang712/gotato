@@ -27,6 +27,12 @@ type Backend interface {
 	Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error)
 	// Abort stops the Run in flight.
 	Abort(ctx context.Context, session string) error
+	// Compact compacts a conversation's history now.
+	Compact(ctx context.Context, session string) error
+	// Tasks lists the background tasks, newest first.
+	Tasks(ctx context.Context) ([]contract.TaskInfo, error)
+	// StopTask stops a background task.
+	StopTask(ctx context.Context, id string) error
 	// Watch follows a conversation until ctx ends: it calls Apply for every
 	// Event in order from the start of the Record, Reset when the Record was
 	// replaced and the Events start over, and Link each time the connection

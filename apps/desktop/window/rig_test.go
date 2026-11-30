@@ -31,6 +31,9 @@ type fakeDaemon struct {
 	messages []contract.Message
 	aborts   int
 	deleted  int
+	compacts int
+	stopped  []string
+	tasks    []contract.TaskInfo
 	refuse   error
 	keySet   bool
 	events   chan gotato.Event
@@ -81,6 +84,26 @@ func (d *fakeDaemon) Abort(context.Context, string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.aborts++
+	return nil
+}
+
+func (d *fakeDaemon) Compact(context.Context, string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.compacts++
+	return nil
+}
+
+func (d *fakeDaemon) Tasks(context.Context) ([]contract.TaskInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]contract.TaskInfo(nil), d.tasks...), nil
+}
+
+func (d *fakeDaemon) StopTask(_ context.Context, id string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.stopped = append(d.stopped, id)
 	return nil
 }
 

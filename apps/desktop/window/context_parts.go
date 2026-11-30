@@ -1,0 +1,186 @@
+package window
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+)
+
+// partNames name the 5 parts of a request as the person reads them, in the
+// order of partShades.
+var partNames = [...]string{"Instruction and rules", "Tool definitions", "Summaries of earlier work", "Conversation", "Tool results"}
+
+// partTokens are the tokens of the 5 parts of the last request.
+func partTokens(ctx timeline.Context) [len(partNames)]int {
+	return [...]int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
+}
+
+// partsBar builds one bar of the 5 parts of the last request, each as wide
+// as its share, in shades of one ink.
+func (a *App) partsBar(c *ui.Context, ctx timeline.Context, height float32) ui.Element {
+	return ui.Row(c).Height(height).Gap(1).Radius(height / 2).Clip().Children(func() {
+		for i, tokens := range partTokens(ctx) {
+			if tokens > 0 {
+				ui.Box(c).FillHeight().Grow(float32(tokens)).Background(a.partShade(i))
+			}
+		}
+	})
+}
+
+// partShade is the color of part i of a request.
+func (a *App) partShade(i int) ui.Color { return a.look.text.Alpha(partShades[i]) }
+
+// ratesOf finds the rates of a model: the catalog's entry of that ID, or of
+// the ID the model's own name starts with, as a provider may add a date.
+func (a *App) ratesOf(model string) (contract.Rates, bool) {
+	for _, exact := range []bool{true, false} {
+		for _, m := range a.catalog.Models {
+			matches := m.ID == model
+			if !exact {
+				matches = model != "" && strings.HasPrefix(model, m.ID)
+			}
+			if matches && m.Rates != nil {
+				return *m.Rates, true
+			}
+		}
+	}
+	return contract.Rates{}, false
+}
+
+// turnCost is what one Turn cost, when its model has rates.
+func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
+	rates, ok := a.ratesOf(t.Model)
+	if !ok {
+		return 0, false
+	}
+	return timeline.Cost(t.Usage, rates), true
+}
+
+// spent is what the conversation cost so far. It is known only when every
+// Turn that used tokens has rates.
+func (a *App) spent(turns []timeline.TurnUsage) (float64, bool) {
+	total, known := 0.0, false
+	for _, t := range turns {
+		if t.Usage == (gotato.Usage{}) {
+			continue
+		}
+		cost, ok := a.turnCost(t)
+		if !ok {
+			return 0, false
+		}
+		total, known = total+cost, true
+	}
+	return total, known
+}
+
+// shareText writes a share between 0 and 1 as a percentage, and one above
+// nothing but under 1% as "<1%", so a share in use never reads as none.
+func shareText(v float64) string {
+	if v > 0 && v*percent < half {
+		return "<1%"
+	}
+	return fmt.Sprintf("%.0f%%", v*percent)
+}
+
+// The amounts below which a cost is written with more digits, or as less
+// than the smallest it writes.
+const (
+	moneyCents = 1.0
+	moneyTiny  = 0.001
+)
+
+// money writes a cost in US dollars: $1.24, $0.042, or <$0.001.
+func money(v float64) string {
+	switch {
+	case v >= moneyCents:
+		return fmt.Sprintf("$%.2f", v)
+	case v > 0 && v < moneyTiny:
+		return "<$0.001"
+	default:
+		return fmt.Sprintf("$%.3f", v)
+	}
+}
+
+// cacheLine says how much of the input was read from the prompt cache, or
+// nothing when no input was sent yet.
+func cacheLine(u gotato.Usage) string {
+	if u.InputTokens == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%.0f%% of the input read from the cache", timeline.CacheRate(u)*percent)
+}
+
+// prefixLine says whether the prompt's prefix stayed the same since the
+// request before, once there was one.
+func prefixLine(ctx timeline.Context, turns int) string {
+	switch {
+	case turns < 2:
+		return ""
+	case ctx.PrefixStable:
+		return "Prompt cache: prefix unchanged"
+	default:
+		return "Prompt cache: prefix changed"
+	}
+}
+
+// contextReport is what Copy as JSON writes: the ledger and the context of a
+// conversation.
+type contextReport struct {
+	Context struct {
+		timeline.Context
+		WindowTokens int `json:"window_tokens,omitempty"`
+	} `json:"context"`
+	Turns       []timeline.TurnUsage `json:"turns"`
+	Totals      gotato.Usage         `json:"totals"`
+	CacheRate   float64              `json:"cache_rate"`
+	CostUSD     *float64             `json:"cost_usd,omitempty"`
+	Compactions []gotato.Compaction  `json:"compactions,omitempty"`
+}
+
+// contextJSON writes the ledger and the context of a conversation as JSON.
+func (a *App) contextJSON(cv *conversation) string {
+	var r contextReport
+	r.Context.Context = cv.state.Context()
+	r.Context.WindowTokens = a.windowTokens()
+	r.Turns = cv.state.Turns()
+	r.Totals = timeline.Sum(r.Turns)
+	r.CacheRate = timeline.CacheRate(r.Totals)
+	if cost, ok := a.spent(r.Turns); ok {
+		r.CostUSD = &cost
+	}
+	r.Compactions = compactionsOf(cv)
+	raw, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err.Error()
+	}
+	return string(raw)
+}
+
+// compactionsOf lists what each compaction of the conversation replaced.
+func compactionsOf(cv *conversation) []gotato.Compaction {
+	var out []gotato.Compaction
+	for _, it := range cv.state.Items() {
+		if it.Kind == timeline.ItemCompaction && it.Compaction != nil {
+			out = append(out, *it.Compaction)
+		}
+	}
+	return out
+}
+
+// compact compacts the conversation's history now.
+func (a *App) compact(cv *conversation) {
+	if a.cfg.Backend == nil || cv == nil {
+		return
+	}
+	go func() {
+		if err := a.cfg.Backend.Compact(a.ctx, cv.id); err != nil {
+			a.cfg.Post(func() { cv.problem = err.Error() })
+		}
+	}()
+}

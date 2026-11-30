@@ -47,7 +47,7 @@ func runWindow() error {
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
 		OpenPath:   func(path string) { openPath(home, path) },
-		Reveal:     func(path string) { start("open", "-R", path) },
+		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
 	}
 	daemon, err := connect(home, "")
 	if err != nil {
@@ -131,6 +131,7 @@ func menu(app *window.App, win **mygo.Window) *mygo.Menu {
 		{Label: "View", Submenu: []*mygo.MenuItem{
 			{Label: "Toggle Sidebar", Accelerator: "CmdOrCtrl+\\", Click: act(app.ToggleSidebar)},
 			{Label: "Toggle Overview", Accelerator: "CmdOrCtrl+I", Click: act(app.ToggleOverview)},
+			{Label: "Context", Accelerator: "CmdOrCtrl+Shift+I", Click: act(app.ToggleContext)},
 		}},
 		{Role: mygo.RoleWindowMenu},
 	})
