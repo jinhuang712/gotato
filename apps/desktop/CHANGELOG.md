@@ -28,7 +28,7 @@ A conversation works in the folder picked for it before its first message.
 
 ### Tools
 
-An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `bash`. A command can run in the background. `write` and `edit` change files inside the folder only. No tool asks for approval.
+An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `bash`. A command can run in the background. `write` and `edit` change files inside the folder only. No tool asks for approval. The Agent reports its progress beside its other tool calls, so a report costs no request of its own.
 
 ---
 

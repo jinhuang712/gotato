@@ -36,7 +36,7 @@ func (a *App) dock(c *ui.Context, cv *conversation) {
 			a.dockBlocks(c, cv)
 			a.composerCard(c, cv)
 			ui.Row(c).PaddingX(composerPadSide - padControl).Children(func() {
-				folder := a.textButton(c, "workspace", a.short(a.workspaceOf(cv)), iconFolder, nil).TextColor(a.look.muted).
+				folder := a.textButton(c, "workspace", brief(a.short(a.workspaceOf(cv))), iconFolder, nil).TextColor(a.look.muted).
 					FontSize(sizeCaption).Tooltip("The folder this conversation works in")
 				if folder.Clicked() {
 					a.pickWorkspace()

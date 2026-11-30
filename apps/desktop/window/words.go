@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -94,4 +95,24 @@ func seconds(d time.Duration) string {
 	default:
 		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%secondsPerMinute)
 	}
+}
+
+// briefPath is the longest a path is written in full, in characters, and
+// briefKeep how many of its last names a longer one keeps.
+const (
+	briefPath = 48
+	briefKeep = 2
+)
+
+// brief writes a path in a few words: a short one whole, and of a long one
+// only its last names after an ellipsis.
+func brief(path string) string {
+	if len(path) <= briefPath {
+		return path
+	}
+	names := strings.Split(path, "/")
+	if len(names) <= briefKeep {
+		return path
+	}
+	return "\u2026/" + strings.Join(names[len(names)-briefKeep:], "/")
 }
