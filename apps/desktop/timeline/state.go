@@ -36,6 +36,9 @@ type State struct {
 
 	context Context
 	usage   gotato.Usage
+
+	turns []TurnUsage
+	clock turnClock
 }
 
 // New returns an empty State.
@@ -50,6 +53,7 @@ func New() *State {
 		changed:  map[string]int{},
 		seen:     map[string]bool{},
 		run:      Run{Activity: ActivityIdle},
+		clock:    turnClock{open: -1},
 	}
 }
 
@@ -66,9 +70,10 @@ func (s *State) Apply(e gotato.Event) bool {
 		s.head = h.Number
 	}
 	before := s.run.Activity
+	turned := s.applyTurns(e)
 	changed := s.applyConversation(e) || s.applySession(e)
 	s.run.Activity = s.activity()
-	return changed || s.run.Activity != before
+	return turned || changed || s.run.Activity != before
 }
 
 // applyConversation folds the Events of replies and tool calls.

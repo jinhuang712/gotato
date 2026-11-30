@@ -54,10 +54,11 @@ func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
 // catalog answers GET RouteCatalog.
 func (h *Harness) catalog(w http.ResponseWriter, r *http.Request) {
 	workspace := r.URL.Query().Get("workspace")
+	models, problem := h.pricedModels()
 	catalog := contract.Catalog{
 		KeySet:        h.keySet(),
 		Endpoint:      orDefault(h.provider().Endpoint, provider.DefaultEndpoint),
-		Models:        h.models,
+		Models:        models,
 		Efforts:       Efforts,
 		DefaultModel:  h.defaultModel,
 		DefaultEffort: h.defaultEffort,
@@ -65,6 +66,9 @@ func (h *Harness) catalog(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.cfg.Describe != nil {
 		catalog.Rules, catalog.Skills, catalog.Problems = h.cfg.Describe(workspace)
+	}
+	if problem != "" {
+		catalog.Problems = append(catalog.Problems, problem)
 	}
 	writeJSON(w, http.StatusOK, catalog)
 }

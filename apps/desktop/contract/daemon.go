@@ -148,6 +148,23 @@ type ModelInfo struct {
 	Name string `json:"name,omitempty"`
 	// WindowTokens is the size of the model's context window.
 	WindowTokens int `json:"window_tokens"`
+	// Rates are the prices the person stated for the model. Nil is none, and
+	// then no cost is shown for it.
+	Rates *Rates `json:"rates,omitempty"`
+}
+
+// PricingFile is the name of the file in the configuration directory that
+// states the Rates of each model, by model ID.
+const PricingFile = "pricing.json"
+
+// Rates are the prices of a model, in US dollars per million tokens: input
+// sent fresh, input read from the prompt cache, input written to it, and
+// output.
+type Rates struct {
+	Input      float64 `json:"input"`
+	CacheRead  float64 `json:"cache_read"`
+	CacheWrite float64 `json:"cache_write"`
+	Output     float64 `json:"output"`
 }
 
 // RuleInfo is one rule file of the configuration.
