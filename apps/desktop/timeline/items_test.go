@@ -220,3 +220,35 @@ func TestToolSummaries(t *testing.T) {
 		}
 	}
 }
+
+func TestAToolCallOfARunThatEndedIsNotRunning(t *testing.T) {
+	cases := []struct {
+		status gotato.RunStatus
+		want   timeline.ToolState
+	}{
+		{gotato.RunStatusFailed, timeline.ToolFailed},
+		{gotato.RunStatusCanceled, timeline.ToolCanceled},
+	}
+	for _, c := range cases {
+		q := newSeq()
+		s := fold([]gotato.Event{
+			gotato.RunStarted{Header: q.stored()},
+			gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "",
+				call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"}),
+				call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "true"}))},
+			gotato.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolBash},
+			gotato.RunEnded{Header: q.stored(), Status: c.status},
+		})
+		started, waiting := s.Items()[0].Tool, s.Items()[1].Tool
+		if started.State != c.want || waiting.State != c.want {
+			t.Fatalf("after a Run ended %s its calls are %s and %s, want %s", c.status, started.State, waiting.State, c.want)
+		}
+		// A result stored after the Run's end still says how the call ended.
+		meta := map[string]string{contract.MetaInterrupted: "true"}
+		s.Apply(gotato.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusFailed,
+			Message: resultMsg("r1", "c1", gotato.ToolResultStatusFailed, "stopped", meta)})
+		if started.State != timeline.ToolFailed || started.Metadata[contract.MetaInterrupted] != "true" {
+			t.Fatalf("after its late result the call is %s with %v", started.State, started.Metadata)
+		}
+	}
+}

@@ -21,6 +21,8 @@ type State struct {
 	tools    map[gotato.ToolCallID]*Item
 	protocol map[gotato.ToolCallID]bool
 	running  map[gotato.ToolCallID]bool
+	// unended holds the calls that have neither ended nor got a result.
+	unended map[gotato.ToolCallID]bool
 
 	run        Run
 	compacting bool
@@ -49,6 +51,7 @@ func New() *State {
 		tools:    map[gotato.ToolCallID]*Item{},
 		protocol: map[gotato.ToolCallID]bool{},
 		running:  map[gotato.ToolCallID]bool{},
+		unended:  map[gotato.ToolCallID]bool{},
 		notes:    map[gotato.MessageID]string{},
 		changed:  map[string]int{},
 		seen:     map[string]bool{},
@@ -203,6 +206,7 @@ func (s *State) runStarted(e gotato.RunStarted) bool {
 func (s *State) runEnded(e gotato.RunEnded) bool {
 	s.closeOpen(e.Time)
 	clear(s.running)
+	s.endOpen(e.Status)
 	s.compacting = false
 	s.run.ID = e.RunID
 	s.run.Running = false

@@ -28,6 +28,23 @@ func (s *State) toolCalled(c gotato.ToolCall, at time.Time) {
 		State:   ToolPending,
 	}}
 	s.tools[c.ID] = s.add(item, "tool:"+string(c.ID))
+	s.unended[c.ID] = true
+}
+
+// endOpen ends the calls that have neither ended nor got a result when
+// their Run ends: no call of a Run that ended is still running. A result
+// stored after the Run's end still says how its call ended.
+func (s *State) endOpen(status gotato.RunStatus) {
+	state := ToolFailed
+	if status == gotato.RunStatusCanceled {
+		state = ToolCanceled
+	}
+	for id := range s.unended {
+		if item := s.tools[id]; item != nil {
+			item.Tool.State, item.Tool.endedByRun = state, true
+		}
+	}
+	clear(s.unended)
 }
 
 func (s *State) toolStarted(e gotato.ToolStarted) bool {
@@ -53,6 +70,7 @@ func (s *State) toolProgress(e gotato.ToolProgress) bool {
 
 func (s *State) toolEnded(e gotato.ToolEnded) bool {
 	delete(s.running, e.CallID)
+	delete(s.unended, e.CallID)
 	item := s.tools[e.CallID]
 	if item == nil {
 		return false
@@ -64,6 +82,7 @@ func (s *State) toolEnded(e gotato.ToolEnded) bool {
 
 func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 	delete(s.running, e.CallID)
+	delete(s.unended, e.CallID)
 	item := s.tools[e.CallID]
 	if item == nil {
 		return false
@@ -74,8 +93,9 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 	}
 	item.Text = resultText(result)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
-	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning {
+	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
+		item.Tool.endedByRun = false
 	}
 	if e.Status == gotato.ToolResultStatusOK {
 		s.note(item.Tool)

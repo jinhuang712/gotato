@@ -105,7 +105,10 @@ type ToolCall struct {
 	Elapsed  time.Duration
 	// Spilled is set when the result was cut and is read in pages.
 	Spilled bool
-	Started time.Time
+	// endedByRun is set while the State is the end of the call's Run and
+	// not a result of its own.
+	endedByRun bool
+	Started    time.Time
 }
 
 // Activity says what a Run does at the moment.
