@@ -94,17 +94,26 @@ func listen(runDir string) (net.Listener, string, error) {
 	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "", fmt.Errorf("daemon: remove the old socket: %w", err)
 	}
-	listener, err := net.Listen("unix", socket)
+	// [SECURITY] only the user who runs the Daemon can talk to it. The socket
+	// is bound under a name no Client looks for, restricted, and only then
+	// given its name, so it is never there with a wider mode.
+	hidden := strings.TrimSuffix(socket, socketSuffix) + bindingSuffix
+	_ = os.Remove(hidden)
+	listener, err := net.Listen("unix", hidden)
 	if err != nil {
 		return nil, "", fmt.Errorf("daemon: listen on %s: %w", socket, err)
 	}
-	// [SECURITY] only the user who runs the Daemon can talk to it.
-	if err := os.Chmod(socket, socketMode); err != nil {
+	if err := errors.Join(os.Chmod(hidden, socketMode), os.Rename(hidden, socket)); err != nil {
 		_ = listener.Close()
+		_ = os.Remove(hidden)
 		return nil, "", fmt.Errorf("daemon: restrict the socket: %w", err)
 	}
 	return listener, socket, nil
 }
+
+// bindingSuffix ends the name a socket is bound under before it is private.
+// It is no longer than socketSuffix, so the name fits where the socket's does.
+const bindingSuffix = ".new"
 
 // waitForEnd waits for a reason to end and names it; failed is the server's
 // error when it stopped by itself.
