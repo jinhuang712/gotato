@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -44,14 +43,12 @@ func New(cfg Config) *Client {
 	if cfg.Socket == "" {
 		return &Client{base: strings.TrimRight(cfg.BaseURL, "/"), http: &http.Client{}}
 	}
-	socket := cfg.Socket
-	var dialer net.Dialer
-	transport := &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return dialer.DialContext(ctx, "unix", socket)
-		},
-	}
-	return &Client{base: socketBaseURL, http: &http.Client{Transport: transport}}
+	return newSocketClient(newSocketDialer(cfg.Socket, nil))
+}
+
+// newSocketClient returns a Client whose requests go through d.
+func newSocketClient(d *socketDialer) *Client {
+	return &Client{base: socketBaseURL, http: &http.Client{Transport: &http.Transport{DialContext: d.dial}}}
 }
 
 // pathOf fills the {id} of a route pattern with an escaped id.

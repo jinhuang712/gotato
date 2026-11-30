@@ -154,24 +154,38 @@ type ConnectConfig struct {
 	Executable string
 	// LogFile receives a started Daemon's output.
 	LogFile string
+	// Redial makes the Client find or start a Daemon again, as Connect does,
+	// when its Daemon is gone: its socket refuses or is missing. A request
+	// that finds no Daemon and starts none fails with ErrStart, and the next
+	// attempt waits a pause that grows from 0.5 s to 4 s.
+	Redial bool
 }
 
 // Connect finds a Daemon or starts one, and returns its Client.
 func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
-	if socket, ok := Find(ctx, cfg.RunDir, cfg.Version); ok {
+	socket, err := findOrStart(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.Redial {
 		return New(Config{Socket: socket}), nil
+	}
+	redial := func(ctx context.Context) (string, error) { return findOrStart(ctx, cfg) }
+	return newSocketClient(newSocketDialer(socket, redial)), nil
+}
+
+// findOrStart returns the socket of a Daemon it finds, or of one it starts.
+func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
+	if socket, ok := Find(ctx, cfg.RunDir, cfg.Version); ok {
+		return socket, nil
 	}
 	executable := cfg.Executable
 	if executable == "" {
 		self, err := os.Executable()
 		if err != nil {
-			return nil, fmt.Errorf("client: find this program to start the Daemon: %w", err)
+			return "", fmt.Errorf("client: find this program to start the Daemon: %w", err)
 		}
 		executable = self
 	}
-	socket, err := Start(ctx, executable, cfg.RunDir, cfg.LogFile)
-	if err != nil {
-		return nil, err
-	}
-	return New(Config{Socket: socket}), nil
+	return Start(ctx, executable, cfg.RunDir, cfg.LogFile)
 }
