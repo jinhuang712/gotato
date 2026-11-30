@@ -125,6 +125,7 @@ func (a *App) View(c *ui.Context) {
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		if !a.sidebarHidden {
 			a.sidebar(c, bar)
+			a.divider(c)
 		}
 		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
 			a.header(c, bar)
@@ -135,8 +136,17 @@ func (a *App) View(c *ui.Context) {
 			}
 		})
 		if a.overviewShown && !a.settingsShown {
+			a.divider(c)
 			a.overview(c, a.conv())
 		}
+	})
+}
+
+// divider builds the hairline between two panes. The panes share one
+// ground, so the line alone parts them.
+func (a *App) divider(c *ui.Context) {
+	ui.Box(c).Width(1).Shrink(0).Background(a.look.canvas).Children(func() {
+		ui.Box(c).Fill().Background(a.look.line)
 	})
 }
 
@@ -151,7 +161,7 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
 			a.ToggleSidebar()
 		}
-		ui.Text(c, a.title()).FontSize(sizeUI).TextColor(a.look.text2).SingleLine().Grow(1).MinWidth(0)
+		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
 		if !a.settingsShown && a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
 			a.ToggleOverview()
 		}
@@ -203,7 +213,7 @@ func (a *App) body(c *ui.Context) {
 func (a *App) start(c *ui.Context) {
 	ui.Box(c).Grow(1)
 	ui.Row(c).Shrink(0).Justify(ui.Center).Padding(0, dockPad, startGap, dockPad).Children(func() {
-		ui.Text(c, "What needs doing?").FontSize(greetingSize).SingleLine()
+		ui.Text(c, "What needs doing?").FontSize(greetingSize).FontWeight(greetingWeight).LetterSpacing(greetingTracking).SingleLine()
 	})
 	a.dock(c, nil)
 	ui.Box(c).Grow(startBelow)
@@ -213,8 +223,15 @@ func (a *App) start(c *ui.Context) {
 // the composer, and startBelow how much more of the pane's free room is
 // under the composer than over the line.
 const (
-	startGap   = 20
+	startGap   = 22
 	startBelow = 1.5
+)
+
+// The line a new conversation opens with is the one large text of the
+// window: heavy, and set tight.
+const (
+	greetingWeight   = 600
+	greetingTracking = -0.6
 )
 
 // shortcuts takes the keys that act on the Run in flight: Escape stops it.
@@ -228,7 +245,7 @@ func (a *App) shortcuts(c *ui.Context, cv *conversation) {
 }
 
 // greetingSize is the size of the line a new conversation opens with.
-const greetingSize = 22
+const greetingSize = 28
 
 // NewConversation opens an empty conversation. It is what the menu's New
 // Conversation does.

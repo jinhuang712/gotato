@@ -55,19 +55,21 @@ func (a *App) block(c *ui.Context) ui.Element {
 }
 
 // floating shapes a panel that floats over the window: the raised ground, a
-// hairline around it and a soft shadow under it.
+// hairline around it, a light on its upper edge and a soft shadow far under
+// it.
 func (a *App) floating(panel ui.Element, radius float32) ui.Element {
 	return panel.Background(a.look.raised).Radius(radius).
 		Shadow(0, 0, 0, hairline, a.look.line2).
+		InsetShadow(0, 1, 0, 0, a.look.glint).
 		Shadow(0, shadowDrop, shadowBlur, shadowSpread, a.look.shadow)
 }
 
-// The shadow under a floating panel: a hairline ring and one soft drop.
+// The shadow of a floating panel: a hairline ring and one long, soft drop.
 const (
 	hairline     = 0.5
-	shadowDrop   = 4
-	shadowBlur   = 12
-	shadowSpread = -2
+	shadowDrop   = 12
+	shadowBlur   = 30
+	shadowSpread = -12
 )
 
 // label builds one line of secondary text in the size of a caption.

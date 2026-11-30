@@ -16,7 +16,7 @@ const (
 	sidePad = 8
 	// rowHeight is the height of one conversation's row, and rowPad the room
 	// left and right of its title.
-	rowHeight = 32
+	rowHeight = 30
 	rowPad    = 10
 	// dotSize is the size of the mark of a running conversation.
 	dotSize = 6

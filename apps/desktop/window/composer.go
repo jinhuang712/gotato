@@ -22,7 +22,7 @@ const (
 	composerPadSide = 16
 	composerPadFoot = 10
 	// sendSize is the size of the round Send and Stop buttons.
-	sendSize = 28
+	sendSize = 30
 	// sendMenuWidth is the width of the menu of ways to send.
 	sendMenuWidth = 240
 )

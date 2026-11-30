@@ -2,7 +2,6 @@ package window
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -14,46 +13,39 @@ import (
 
 // The sizes of the conversation's stream, in points.
 const (
-	// streamPad is the room over the first item and under the last,
-	// streamGap the room between two items, and streamGapTight the room
-	// between two lines of work that follow each other.
-	streamPad      = 20
-	streamGap      = 16
-	streamGapTight = 2
+	// streamPad is the room over the first row and under the last, and
+	// streamGap the room between two rows.
+	streamPad = 20
+	streamGap = 18
 	// bubblePadY and bubblePadX are the room inside the person's message.
 	bubblePadY = 8
 	bubblePadX = 14
 	// lineHeight is the line height of the conversation's text, as a
 	// multiple of its size.
-	lineHeight = 1.55
+	lineHeight = 1.66
 )
 
-// stream builds the conversation: its items from the top down, in the
-// reading column, drawn only where they are in view, and under them a line
-// that says a Run is going. It follows its end while a reply streams, until
-// the person scrolls up.
+// stream builds the conversation from the top down, in the reading column,
+// drawn only where it is in view: what the person and the model said, and
+// between them the work, which folds to one line once it is over. It follows
+// its end while a reply streams, until the person scrolls up.
 func (a *App) stream(c *ui.Context, cv *conversation) {
-	items, run := cv.state.Items(), cv.state.Run()
-	rows := len(items)
-	if run.Running {
-		rows++
-	}
-	cv.list.Key = func(i int) any {
-		if i == len(items) {
-			return "working"
-		}
-		return items[i].ID
-	}
+	rows := streamRows(cv.state.Items(), cv.state.Run())
+	cv.list.Key = func(i int) any { return rows[i].key() }
 	cv.list.FollowEnd = true
 	cv.md.Theme = a.markdownTheme()
-	ui.List(c, &cv.list, rows, func(i int) {
-		ui.Row(c).Justify(ui.Center).Padding(gapOver(items, i), dockPad, 0, dockPad).Children(func() {
+	ui.List(c, &cv.list, len(rows), func(i int) {
+		over := float32(streamGap)
+		if i == 0 {
+			over = 0
+		}
+		ui.Row(c).Justify(ui.Center).Padding(over, dockPad, 0, dockPad).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth).Children(func() {
-				if i == len(items) {
-					a.working(c, run)
+				if rows[i].item != nil {
+					a.item(c, cv, rows[i].item)
 					return
 				}
-				a.item(c, cv, items[i])
+				a.work(c, cv, rows[i])
 			})
 		})
 	}).Grow(1).MinHeight(0).Padding(streamPad, 0)
@@ -61,47 +53,6 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 		a.jumpToEnd(c, cv)
 	}
 }
-
-// gapOver is the room over the row at i: none over the first, little
-// between two lines of work, and more around what the person and the model
-// said.
-func gapOver(items []*timeline.Item, i int) float32 {
-	switch {
-	case i == 0:
-		return 0
-	case quiet(items[i-1]) && (i == len(items) || quiet(items[i])):
-		return streamGapTight
-	default:
-		return streamGap
-	}
-}
-
-// quiet reports whether an item is a line of work: a tool call or the
-// model's reasoning.
-func quiet(it *timeline.Item) bool {
-	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking
-}
-
-// working builds the line under the conversation while a Run goes: a
-// spinner, a word, and how long the Run has taken.
-func (a *App) working(c *ui.Context, run timeline.Run) {
-	c.After(time.Second)
-	word := "Working"
-	if run.Activity == timeline.ActivityCompacting {
-		word = "Compacting"
-	}
-	ui.Row(c).Height(toolRow).Gap(gapLoose).Children(func() {
-		ui.Spinner(c).Size(workingMark, workingMark)
-		ui.Text(c, word).FontSize(sizeUI).TextColor(a.look.muted).SingleLine()
-		if !run.StartedAt.IsZero() {
-			ui.Text(c, seconds(a.cfg.Now().Sub(run.StartedAt))).FontSize(sizeCaption).TextColor(a.look.muted).
-				SingleLine().FontFeatures("tnum")
-		}
-	})
-}
-
-// workingMark is the size of the spinner of the line that says a Run goes.
-const workingMark = 12
 
 // jumpToEnd builds the pill that shows once the person scrolled up: the
 // view stopped following the reply, and one click goes back to its end.
@@ -146,7 +97,7 @@ func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
 	ui.Row(c).Children(func() {
 		ui.Spacer(c)
 		ui.Text(c, it.Text).Selectable().FontSize(sizeBody).LineHeight(lineHeight).
-			Padding(bubblePadY, bubblePadX).Radius(radiusBubble).Background(a.look.fill).MaxWidth(bubbleWidth)
+			Padding(bubblePadY, bubblePadX).Radius(radiusBubble).Background(a.look.fill2).MaxWidth(bubbleWidth)
 	})
 }
 

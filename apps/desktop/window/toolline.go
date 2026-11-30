@@ -29,21 +29,29 @@ func (a *App) toolLine(c *ui.Context, cv *conversation, it *timeline.Item) {
 	ui.Column(c).Gap(gapTight).Children(func() {
 		line := ui.ButtonBase(c.Key("tool-" + it.ID)).Height(toolRow)
 		ink, soft := a.toolInks(t, open || line.Hovered())
-		line.Children(func() {
-			ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
-				ui.Text(c, toolVerb(t)).FontSize(sizeUI).TextColor(ink).SingleLine().Shrink(0)
-				ui.Text(c, t.Summary).Font("monospace").FontSize(sizeCode).TextColor(soft).SingleLine().Shrink(1).MinWidth(0)
-				if meta := toolMeta(t); meta != "" {
-					ui.Text(c, meta).FontSize(sizeCaption).TextColor(soft).SingleLine().Shrink(0).FontFeatures("tnum")
-				}
-			})
-		})
+		line.Children(func() { a.toolWords(c, t, ink, soft) })
 		if line.Clicked() {
 			cv.open[it.ID] = !open
 			cv.list.HoldPlace()
 		}
 		if open {
 			a.toolBody(c, it)
+		}
+	})
+}
+
+// toolWords builds the words of a tool call's line: the verb, which pulses
+// while the call runs, the target in the code font, and the fact at the end
+// when there is one.
+func (a *App) toolWords(c *ui.Context, t *timeline.ToolCall, ink, soft ui.Color) {
+	ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
+		verb := ui.Text(c, toolVerb(t)).FontSize(sizeUI).TextColor(ink).SingleLine().Shrink(0)
+		if t.State == timeline.ToolRunning {
+			verb.Opacity(a.pulse())
+		}
+		ui.Text(c, t.Summary).Font("monospace").FontSize(sizeCode).TextColor(soft).SingleLine().Shrink(1).MinWidth(0)
+		if meta := a.toolMeta(t); meta != "" {
+			ui.Text(c, meta).FontSize(sizeCaption).TextColor(soft).SingleLine().Shrink(0).FontFeatures("tnum")
 		}
 	})
 }
@@ -88,10 +96,15 @@ func toolVerb(t *timeline.ToolCall) string {
 // complete ended, the lines a change added and removed, a command's exit
 // code, or how long a slow call took. A call that went well and fast says
 // nothing.
-func toolMeta(t *timeline.ToolCall) string {
+func (a *App) toolMeta(t *timeline.ToolCall) string {
 	switch t.State {
-	case timeline.ToolPending, timeline.ToolRunning:
+	case timeline.ToolPending:
 		return ""
+	case timeline.ToolRunning:
+		if t.Started.IsZero() {
+			return ""
+		}
+		return seconds(a.cfg.Now().Sub(t.Started))
 	case timeline.ToolCanceled:
 		return "stopped"
 	case timeline.ToolFailed:

@@ -107,7 +107,8 @@ func TestNoKeyShowsABanner(t *testing.T) {
 }
 
 // The Events of a Run show in the window as they arrive: the person's
-// message, the tool calls, the progress and the reply.
+// message, the progress and the reply. The work folds to one line once the
+// reply follows it, and a click unfolds its tool calls.
 func TestARunShowsInTheWindow(t *testing.T) {
 	r := newRig(t)
 	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
@@ -118,6 +119,13 @@ func TestARunShowsInTheWindow(t *testing.T) {
 	}
 	cv := r.app.convs["s1"]
 	r.until("the reply shows", func() bool { return !cv.state.Run().Running && r.shows("The window now only draws") })
+	if r.shows("apps/desktop/window/chat.go") {
+		t.Errorf("the work is not folded once the reply follows: %q", r.tt.Texts())
+	}
+	if err := r.tt.Click("Worked"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Frame()
 	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 \u2212118", "Progress", "3 of 3", "The window now only draws"} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
