@@ -2,6 +2,7 @@ package harness
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -87,5 +88,25 @@ func TestARenameIsChecked(t *testing.T) {
 	}
 	if status := r.rename("missing", "A title"); status != http.StatusNotFound {
 		t.Errorf("missing session = %d, want 404", status)
+	}
+}
+
+// A first title is the prompt's first line, cut between words to fit
+// titleRunes, with "…" when something was left out.
+func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
+	long := strings.Repeat("x", titleRunes+5)
+	cases := []struct{ text, want string }{
+		{"  Fix the login page \nand more", "Fix the login page"},
+		{"In work/demo, read list.txt, then write sorted.md with the ten lines sorted",
+			"In work/demo, read list.txt, then write sorted.md with the…"},
+		{long, long[:titleRunes] + "…"},
+		{strings.Repeat("y", titleRunes-1) + " z", strings.Repeat("y", titleRunes-1) + "…"},
+		{strings.Repeat("w", titleRunes), strings.Repeat("w", titleRunes)},
+		{strings.Repeat("é", titleRunes+1), strings.Repeat("é", titleRunes) + "…"},
+	}
+	for _, c := range cases {
+		if got := firstLine(c.text); got != c.want {
+			t.Errorf("firstLine(%q) = %q, want %q", c.text, got, c.want)
+		}
 	}
 }

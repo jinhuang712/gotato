@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/gotato"
@@ -251,14 +252,27 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	return nil
 }
 
-// firstLine is the first line of text that holds anything, cut to titleRunes.
+// titleMore follows a first title that left part of its line out.
+const titleMore = "…"
+
+// firstLine is the first line of text that holds anything, cut between two
+// words to fit titleRunes, or at titleRunes when no space fits, with
+// titleMore after it when anything was left out.
 func firstLine(text string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
 	line = strings.TrimSpace(line)
-	if runes := []rune(line); len(runes) > titleRunes {
-		return string(runes[:titleRunes])
+	runes := []rune(line)
+	if len(runes) <= titleRunes {
+		return line
 	}
-	return line
+	kept := string(runes[:titleRunes])
+	if unicode.IsSpace(runes[titleRunes]) {
+		return kept + titleMore
+	}
+	if i := strings.LastIndexFunc(kept, unicode.IsSpace); i > 0 {
+		kept = strings.TrimRightFunc(kept[:i], unicode.IsSpace)
+	}
+	return kept + titleMore
 }
 
 // admitted remembers what an admitted Run changed, and tells the Clients.

@@ -79,7 +79,7 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 		t.Fatalf("prompt = %d", status)
 	}
 	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
-	if got, want := r.metadata(s.ID)[contract.SessionTitle], string([]rune(long)[:titleRunes]); got != want {
+	if got, want := r.metadata(s.ID)[contract.SessionTitle], "The login page fails for every user who has a long password…"; got != want {
 		t.Errorf("stored title = %q, want %q", got, want)
 	}
 	eventually(t, "the reported title", func() bool { return r.session(s.ID).Title == "Fix login" })
