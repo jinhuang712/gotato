@@ -86,3 +86,49 @@ func TestAModelWithNoKeyIsNotBuilt(t *testing.T) {
 		t.Errorf("New with no key = %v, want ErrNotConnected", err)
 	}
 }
+
+// A reply may be as long as the catalog says the model's replies go, on
+// each wire; a model with no stated length keeps each wire's own default.
+func TestTheReplyLengthFollowsTheModel(t *testing.T) {
+	cases := []struct {
+		wire, path, field string
+		output            string
+		want              any
+	}{
+		{"anthropic-messages", "/v1/messages", "max_tokens", `, "output": 64000`, float64(64000)},
+		{"anthropic-messages", "/v1/messages", "max_tokens", "", float64(8192)},
+		{"openai-responses", "/v1/responses", "max_output_tokens", `, "output": 64000`, float64(64000)},
+		{"openai-responses", "/v1/responses", "max_output_tokens", "", nil},
+		{"openai-chat-completions", "/v1/chat/completions", "max_tokens", `, "output": 64000`, float64(64000)},
+		{"openai-chat-completions", "/v1/chat/completions", "max_tokens", "", nil},
+	}
+	for _, c := range cases {
+		t.Run(c.wire+c.output, func(t *testing.T) {
+			s := &seen{}
+			server := httptest.NewServer(http.HandlerFunc(s.serve))
+			defer server.Close()
+			dir := t.TempDir()
+			write(t, dir, contract.KeyFile, "WIRE_KEY=k\n")
+			write(t, dir, contract.ModelsFile, `{"providers": {"p": {"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
+				`", "key": "WIRE_KEY", "models": {"m-1": {"window": 100000`+c.output+`}}}}}`)
+			m, err := Read(testCatalog(), dir, env{}.get).New("p/m-1", "")
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			ctx := context.Background()
+			session, err := gotato.NewSession(ctx, gotato.WithModel(m))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = session.Close(ctx) }()
+			if _, err := session.Prompt(ctx, gotato.UserMessage("hi")); err == nil {
+				t.Fatal("the refused request is no error")
+			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if got := s.body[c.field]; got != c.want {
+				t.Errorf("%s = %v, want %v", c.field, got, c.want)
+			}
+		})
+	}
+}

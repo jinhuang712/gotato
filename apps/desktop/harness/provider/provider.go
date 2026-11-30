@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
@@ -76,16 +77,22 @@ func (f Found) build(effort string) (gotato.Model, error) {
 }
 
 // Describe is what the Model of f at an effort says of itself: the name its
-// provider knows it by, its window and how hard it works.
+// provider knows it by, its window, how hard it works and, when the catalog
+// knows it, the longest reply it may write; a model the catalog states no
+// length for keeps its wire's default.
 func (f Found) Describe(effort string) gotato.ModelConfig {
 	window := gotato.WindowUnknown()
 	if f.Window > 0 {
 		window = gotato.WindowTokens(f.Window)
 	}
+	sampling := gotato.Sampling{ReasoningEffort: effort}
+	if f.Output > 0 {
+		sampling.MaxTokens = uint32(min(f.Output, math.MaxUint32))
+	}
 	return gotato.ModelConfig{
 		Name:     f.Name,
 		Facts:    gotato.ModelFacts{Window: window, CacheRetention: cacheRetention},
-		Sampling: gotato.Sampling{ReasoningEffort: effort},
+		Sampling: sampling,
 	}
 }
 
