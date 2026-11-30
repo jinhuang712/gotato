@@ -40,7 +40,7 @@ Features
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   └── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
-│   ├── 🚧 F4.1: Model and provider — one provider, set by environment variables; model and effort switch in the composer
+│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`; model and effort switch in the composer; no provider is connected from the Settings view yet, and only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open
@@ -49,7 +49,7 @@ Features
 ├── 🚧 F5: Inspection — see what the model sees and what it costs
 │   ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and whether the prompt's prefix held; no preview of the messages the model sees
 │   ├── 🚧 F5.2: Compactions — a line in the conversation and a list in the Context view, each with its tokens before and after; what it kept is not shown
-│   ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with rates in `pricing.json`, money for each request and in total; a compaction's own usage is not counted
+│   ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total; a compaction's own usage is not counted
 │   └── 🚧 F5.4: Session overview and progress — Overview shows context with cache rate and cost, changed files, files, skills and background tasks with Stop; no MCP servers and no sub-agents
 ├── 🚧 F6: Headless command — the harness with no window
 │   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet

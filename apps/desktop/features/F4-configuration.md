@@ -16,7 +16,7 @@ The configuration is plain files on disk plus environment defaults: which models
 
 ## F4.1: Model and provider
 
-The person names endpoints, keys, and models via configuration or environment variables (`ANTHROPIC_API_KEY`, `GOTATO_MODEL`, `GOTATO_EFFORT`, `GOTATO_ENDPOINT`, and `~/.config/gotato/env`), and switches model or reasoning effort directly from the inline `ModelSelector` inside the floating Composer footer (`S1`–`S4`, `S5`) for the next Run.
+A catalog supplies the facts of each provider and model, and two plain files hold the person's choices ([decision 010](../plan/decisions/010-a-catalog-supplies-the-models-and-plain-files-hold-the-choices.md)). The catalog (a copy of the open one at models.dev, built into the app and refreshed on demand) names each model's wire, endpoint, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env` or in the environment, under the provider's own variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`). `~/.config/gotato/models.json` names the default model and effort, the models the selector shows, and any provider the catalog lacks. A person, the Settings view or an agent writes these files, and the Daemon reads them again each time it needs them. The person switches model or reasoning effort from the inline `ModelSelector` inside the floating Composer footer (`S1`–`S4`, `S5`) for the next Run.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

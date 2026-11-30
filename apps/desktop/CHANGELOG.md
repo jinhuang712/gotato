@@ -46,7 +46,7 @@ Settings has an Appearance page: the theme (the system's, light or dark), the te
 
 A ring in the composer shows how full the model's context is, and a click on it opens a panel with the parts of the last request and the cache rate. The Overview pane shows the same, the cost so far, the files changed with their line counts, the files read, the skills loaded and the background tasks, each running one with Stop.
 
-The Context view (Shift+Command+I) lists every request of the conversation: input, cache read, cache write and output tokens, the time to the first token and the cost, with totals and the share of the input read from the cache. It lists the compactions, copies everything as JSON, and compacts on demand. Cost shows for a model whose rates are in `~/.config/gotato/pricing.json`, in dollars per million tokens.
+The Context view (Shift+Command+I) lists every request of the conversation: input, cache read, cache write and output tokens, the time to the first token and the cost, with totals and the share of the input read from the cache. It lists the compactions, copies everything as JSON, and compacts on demand. Cost shows for a model whose rates the catalog or `models.json` gives.
 
 ---
 
@@ -58,4 +58,8 @@ The Context view (Shift+Command+I) lists every request of the conversation: inpu
 
 ### Model
 
-The model is set by 4 environment variables: `ANTHROPIC_API_KEY` · `GOTATO_MODEL` · `GOTATO_EFFORT` · `GOTATO_ENDPOINT`. One that is not in the environment is read from `~/.config/gotato/env`, a file of `NAME=value` lines, and the Daemon reads it again for each prompt, so a key written while it runs serves the next one. The composer switches model and effort for the next Run.
+A built-in catalog names the providers and their models: each model's name, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
+
+`~/.config/gotato/models.json` is optional: it names the default model and effort, the models the composer offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier.
+
+`gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`.

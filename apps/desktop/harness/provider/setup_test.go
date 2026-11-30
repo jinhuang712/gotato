@@ -170,3 +170,20 @@ func TestEffortsAreTheModelsOwn(t *testing.T) {
 		}
 	}
 }
+
+// With no default named, the default is the cheapest model offered, so a
+// person who only wrote a key never pays for the dearest model by accident.
+func TestTheDefaultIsTheCheapestModelOffered(t *testing.T) {
+	c := catalog.Catalog{Providers: map[string]catalog.Provider{"p": {
+		Name: "P", Env: []string{"P_KEY"}, Wire: catalog.WireAnthropicMessages, Endpoint: "https://p.test/v1/messages",
+		Models: map[string]catalog.Model{
+			"dear":   {Name: "Dear", Released: "2026-03-01", Rates: &contract.Rates{Input: 8, Output: 40}},
+			"cheap":  {Name: "Cheap", Released: "2026-02-01", Rates: &contract.Rates{Input: 0.1, Output: 0.5}},
+			"middle": {Name: "Middle", Released: "2026-01-01", Rates: &contract.Rates{Input: 2, Output: 10}},
+		},
+	}}}
+	s := Read(c, t.TempDir(), env{"P_KEY": "k"}.get)
+	if s.Default.Model != "p/cheap" {
+		t.Errorf("default = %+v, want p/cheap", s.Default)
+	}
+}

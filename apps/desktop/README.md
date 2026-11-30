@@ -13,7 +13,7 @@ Gotato Desktop (`apps/desktop`) is the native desktop Client and local Daemon ag
 
 ## Run
 
-Save the key as a line `ANTHROPIC_API_KEY=...` in `~/.config/gotato/env` (an app opened from the Finder does not see a shell's variables). The same file may name `GOTATO_MODEL`, `GOTATO_EFFORT` and `GOTATO_ENDPOINT`, a variable of the environment wins over its line in the file, and the file is read again for each prompt, so nothing restarts after an edit.
+Save a provider's key as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...` or `DEEPSEEK_API_KEY=...` (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [features/F4-configuration.md](features/F4-configuration.md) describes it.
 
 ```sh
 scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app

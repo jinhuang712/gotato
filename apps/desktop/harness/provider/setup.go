@@ -50,7 +50,7 @@ type Setup struct {
 	// Accounts are every provider, by ID.
 	Accounts []Account
 	// Default is the model and effort a new conversation uses: the person's,
-	// else the first model offered. Its Model is empty when no provider is
+	// else the cheapest model offered. Its Model is empty when no provider is
 	// connected.
 	Default  Choice
 	show     []string
@@ -106,7 +106,7 @@ func keyOf(names []string, getenv func(string) string, file map[string]string) s
 	return ""
 }
 
-// defaultOf is the default of the person's choice, else the first model
+// defaultOf is the default of the person's choice, else the cheapest model
 // offered, with an effort the model takes.
 func (s *Setup) defaultOf(chosen Choice) Choice {
 	id := ""
@@ -118,9 +118,7 @@ func (s *Setup) defaultOf(chosen Choice) Choice {
 		}
 	}
 	if id == "" {
-		if offered := s.Offered(); len(offered) > 0 {
-			id = offered[0].ID
-		}
+		id = cheapest(s.Offered())
 	}
 	if id == "" {
 		return Choice{}
@@ -242,4 +240,24 @@ func (s Setup) Providers() []contract.ProviderInfo {
 		out[i] = contract.ProviderInfo{ID: a.ID, Name: cmp.Or(a.Name, a.ID), Connected: a.Connected(), KeyVariable: a.KeyVariable()}
 	}
 	return out
+}
+
+// cheapest is the ID of the offered model with the lowest input rate, so
+// that a person who only wrote a key never pays for the dearest model
+// without choosing it. With no rates known it is the first model offered,
+// and "" when none is.
+func cheapest(offered []contract.ModelInfo) string {
+	id, low := "", 0.0
+	for _, m := range offered {
+		if m.Rates == nil {
+			continue
+		}
+		if id == "" || m.Rates.Input < low {
+			id, low = m.ID, m.Rates.Input
+		}
+	}
+	if id == "" && len(offered) > 0 {
+		return offered[0].ID
+	}
+	return id
 }

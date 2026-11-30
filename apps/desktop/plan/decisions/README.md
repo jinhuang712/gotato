@@ -15,3 +15,4 @@ Architecture decisions specific to `apps/desktop` (Gotato Desktop and its harnes
 | [007](007-tiered-evaluation-pipeline-at-repo-root.md) | 2026-11-29 | Tiered evaluation pipeline at the repository root |
 | [008](008-a-client-derives-a-sessions-state-from-its-stream.md) | 2026-11-30 | A Client derives a Session's state from its stream |
 | [009](009-the-window-is-one-neutral-ground-and-a-narrow-column.md) | 2026-11-30 | The window is one neutral ground and a narrow column |
+| [010](010-a-catalog-supplies-the-models-and-plain-files-hold-the-choices.md) | 2026-11-30 | A catalog supplies the models, and plain files hold the choices |
