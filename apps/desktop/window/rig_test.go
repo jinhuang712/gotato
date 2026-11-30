@@ -33,6 +33,7 @@ type fakeDaemon struct {
 	aborts   int
 	deleted  int
 	renamed  []string
+	listed   []contract.SessionInfo
 	compacts int
 	stopped  []string
 	tasks    []contract.TaskInfo
@@ -54,7 +55,11 @@ func (d *fakeDaemon) Catalog(context.Context, string) (contract.Catalog, error) 
 	}, nil
 }
 
-func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) { return nil, nil }
+func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]contract.SessionInfo(nil), d.listed...), nil
+}
 
 func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contract.SessionInfo, error) {
 	d.mu.Lock()
@@ -159,7 +164,14 @@ type rig struct {
 // newRig starts an App on a fake Daemon that has a key set.
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 64)}, posts: make(chan func(), 256)}
+	return newRigListing(t, nil)
+}
+
+// newRigListing starts an App on a fake Daemon that has a key set and
+// lists the Sessions given, and waits for the list.
+func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
+	t.Helper()
+	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 64), listed: listed}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(func(c *ui.Context) {
@@ -168,7 +180,7 @@ func newRig(t *testing.T) *rig {
 		r.typing = r.app.composer.Focused(c)
 	}, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded })
+	r.until("the catalog loads", func() bool { return r.app.loaded && len(r.app.sessions) == len(listed) })
 	return r
 }
 

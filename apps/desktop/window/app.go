@@ -41,6 +41,9 @@ type Config struct {
 	// and Reveal shows it in Finder. Nil hides the actions that call them.
 	OpenPath func(path string)
 	Reveal   func(path string)
+	// SaveFile asks the person where to save a file named name, and writes
+	// data there. It may block. Nil hides Export as Markdown.
+	SaveFile func(name string, data []byte)
 }
 
 // App is the window's state: the Sessions the Daemon lists, the one that is
@@ -108,6 +111,11 @@ type App struct {
 	ringOpen     bool
 	// tasks are the Daemon's background tasks, newest first.
 	tasks []contract.TaskInfo
+	// rename is the title the person edits, moreOpen says whether the
+	// header's menu shows, and find is the find field of the conversation.
+	rename   renaming
+	moreOpen bool
+	find     finder
 }
 
 // linkState is how the connection to the Daemon stands.
@@ -183,11 +191,27 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
 			a.ToggleSidebar()
 		}
-		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
-		if !a.settingsShown && !a.showsContext() && a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
+		a.headerTitle(c)
+		if a.settingsShown || a.showsContext() {
+			return
+		}
+		if cv := a.conv(); cv != nil {
+			a.headerMenu(c, cv)
+		}
+		if a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
 			a.ToggleOverview()
 		}
 	})
+}
+
+// headerTitle builds the title in the header, or the field it is renamed
+// in.
+func (a *App) headerTitle(c *ui.Context) {
+	if a.renaming(a.selected, true) && !a.settingsShown {
+		a.renameField(c).FontWeight(weightMedium).Grow(1)
+		return
+	}
+	ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
 }
 
 // headerPad is the room at each end of the header.
@@ -282,6 +306,9 @@ const (
 func (a *App) shortcuts(c *ui.Context, cv *conversation) {
 	if cv != nil && c.Shortcut(ui.Cmd, ui.KeyDown) {
 		cv.list.ScrollToEnd()
+	}
+	if cv != nil && c.Shortcut(ui.Cmd, ui.KeyF) {
+		a.openFind()
 	}
 	if cv == nil || !cv.state.Run().Running || a.modelOpen || a.sendOpen {
 		return

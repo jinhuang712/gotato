@@ -30,6 +30,7 @@ func (a *App) toolLine(c *ui.Context, cv *conversation, it *timeline.Item) {
 		line := ui.ButtonBase(c.Key("tool-" + it.ID)).Height(toolRow)
 		ink, soft := a.toolInks(t, open || line.Hovered())
 		line.Children(func() { a.toolWords(c, t, ink, soft) })
+		a.toolMenu(c, line, it)
 		if line.Clicked() {
 			cv.toggle(it.ID)
 		}
@@ -118,14 +119,41 @@ func (a *App) toolMeta(c *ui.Context, t *timeline.ToolCall) string {
 	return seconds(t.Elapsed)
 }
 
-// toolBody builds what a tool call wrote or returned, in a block under its
-// line: its live output while it runs, and its result after.
-func (a *App) toolBody(c *ui.Context, it *timeline.Item) {
+// toolOutput is what a tool call wrote or returned, as its block shows it:
+// its live output while it runs, and its result after. Of a result cut for
+// being too long it is the part kept.
+func toolOutput(it *timeline.Item) string {
 	text := it.Text
 	if it.Tool.State == timeline.ToolRunning || text == "" {
 		text = it.Tool.Output
 	}
-	text = strings.TrimRight(text, "\n")
+	if it.Tool.Spilled {
+		text, _ = spillCut(text)
+	}
+	return strings.TrimRight(text, "\n")
+}
+
+// spillMark starts the line the runtime ends the kept part of a cut result
+// with, for the model: it names the whole size, and how to read the rest.
+const spillMark = "[Result cut: "
+
+// spillCut splits a cut result into the part kept and the size of the whole,
+// as the runtime writes it ("48 KiB"). A result with no such line is kept
+// whole, with no size.
+func spillCut(text string) (kept, size string) {
+	kept, after, found := strings.CutLast(text, spillMark)
+	if !found {
+		return text, ""
+	}
+	size, _, _ = strings.Cut(after, ",")
+	return kept, size
+}
+
+// toolBody builds what a tool call wrote or returned, in a block under its
+// line: its live output while it runs, and its result after. A result too
+// long to keep whole ends with a quiet line that says how much it was.
+func (a *App) toolBody(c *ui.Context, it *timeline.Item) {
+	text := toolOutput(it)
 	if text == "" {
 		text = "No output"
 	}
@@ -133,4 +161,12 @@ func (a *App) toolBody(c *ui.Context, it *timeline.Item) {
 		ui.Text(c, text).Selectable().Font("monospace").FontSize(sizeCode).LineHeight(lineHeight).TextColor(a.look.text2).
 			Padding(gapLoose+2, toolPad)
 	})
+	if !it.Tool.Spilled {
+		return
+	}
+	note := "Showing the start of the result"
+	if _, size := spillCut(it.Text); size != "" {
+		note = "Showing the start of " + size
+	}
+	a.label(c, note).Padding(gapTight, toolPad, 0, toolPad)
 }

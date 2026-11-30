@@ -37,13 +37,23 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 	cv.md.Theme = a.markdownTheme()
 	cv.md.WrapCode = a.prefs.WrapCode
 	cv.md.Reveal = &shownAsItComes
+	cv.md.ShareSelection = true
+	var hits []findHit
+	if a.find.open {
+		hits = findHits(rows, a.find.query)
+	}
+	mark := a.findRow(cv, hits)
 	list := ui.List(c, &cv.list, len(rows), func(i int) {
 		over := float32(streamGap)
 		if i == 0 {
 			over = 0
 		}
 		ui.Row(c).Justify(ui.Center).Padding(over, dockPad, 0, dockPad).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth).Children(func() {
+			col := ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth)
+			if i == mark {
+				a.findMark(col)
+			}
+			col.Children(func() {
 				if rows[i].item != nil {
 					a.item(c, cv, rows[i].item)
 					return
@@ -54,6 +64,7 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 	}).Grow(1).MinHeight(0).Padding(streamPad, 0)
 	fadeEdges(list)
 	a.jumpToEnd(c, cv)
+	a.findBar(c, len(hits))
 }
 
 // shownAsItComes shows a reply's text the moment it arrives, with no pace
@@ -139,8 +150,9 @@ func (a *App) item(c *ui.Context, cv *conversation, it *timeline.Item) {
 func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
 	ui.Row(c).Children(func() {
 		ui.Spacer(c)
-		ui.Text(c, it.Text).Selectable().FontSize(a.bodySize()).LineHeight(lineHeight).
+		bubble := ui.Text(c, it.Text).Selectable().FontSize(a.bodySize()).LineHeight(lineHeight).
 			Padding(bubblePadY, bubblePadX).Radius(radiusBubble).Background(a.look.fill2).MaxWidth(bubbleWidth)
+		a.userMenu(c, bubble, it)
 	})
 }
 
@@ -175,9 +187,12 @@ func thoughtLabel(it *timeline.Item) string {
 }
 
 // reply builds the model's reply as Markdown, which streams while the reply
-// arrives. A reply cut off by an Interrupt is muted and says so.
+// arrives. A reply cut off by an Interrupt is muted and says so. Its text
+// is selected as one, and its menu copies and quotes it.
 func (a *App) reply(c *ui.Context, cv *conversation, it *timeline.Item) {
-	ui.Column(c).Gap(gapLoose).Children(func() {
+	col := ui.Column(c).Gap(gapLoose).Selectable()
+	a.replyMenu(c, col, it)
+	col.Children(func() {
 		if it.Streaming {
 			markdown.Stream(c, it.Text, &cv.md)
 		} else {

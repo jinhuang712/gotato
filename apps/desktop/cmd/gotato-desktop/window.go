@@ -48,6 +48,7 @@ func runWindow() error {
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
 		OpenPath:   func(path string) { openPath(home, path) },
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
+		SaveFile:   func(name string, data []byte) { saveFile(win, home, name, data) },
 	}
 	daemon, err := connect(home, "")
 	if err != nil {
@@ -89,6 +90,23 @@ func pickFolder(win *mygo.Window, from string) (string, bool) {
 		return "", false
 	}
 	return picked[0], true
+}
+
+// exportMode is the mode an exported file is written with.
+const exportMode = 0o644
+
+// saveFile asks the person where to save a file with the system's dialog,
+// starting in their Documents folder, and writes data there. It blocks until
+// the dialog closes.
+func saveFile(win *mygo.Window, home, name string, data []byte) {
+	to, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+		Parent: win, Title: "Export the conversation", DefaultPath: filepath.Join(home, "Documents", name), CreateDirectories: true,
+	})
+	if err != nil || to == "" {
+		return
+	}
+	// [LIMITATION] a file that cannot be written shows nothing in the window.
+	_ = os.WriteFile(to, data, exportMode)
 }
 
 // openPath opens a file or a folder in the app the system picks for it. The
