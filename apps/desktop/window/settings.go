@@ -13,36 +13,39 @@ const (
 	// room around a page.
 	settingsNav = 220
 	settingsPad = 28
-	// settingsWidth is the widest a page gets.
-	settingsWidth = 680
-	// factName is the width of a fact's name, and factRow the height of a
-	// fact with one line.
-	factName = 170
-	factRow  = 34
+	// settingsGroupGap is the room between two groups of rows, and
+	// settingsTitleGap that under a page's title.
+	settingsGroupGap = 20
+	settingsTitleGap = 18
+	// settingRowName is the width of a row's name, settingRowHeight the
+	// least height of a row, and settingRowPad the room over and under its
+	// content.
+	settingRowName   = 168
+	settingRowHeight = 44
+	settingRowPad    = 8
 	// pageTitle is the size of a page's title.
-	pageTitle = 18
+	pageTitle = 20
 )
 
-// settingsPages are the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Rules", "Skills", "Daemon", "Shortcuts"}
+// The pages of the Settings view, in order.
+const (
+	pageModels = iota
+	pageRules
+	pageSkills
+	pageAppearance
+	pageShortcuts
+	pageDaemon
+)
 
-// shortcuts are what the window's keys do, each with its keys.
-var shortcuts = [][2]string{
-	{"Send", "\u21a9"},
-	{"New line", "\u21e7\u21a9"},
-	{"Send when the task ends", "\u2318\u21a9"},
-	{"Interrupt and send", "\u2325."},
-	{"Stop, or close a panel", "esc"},
-	{"New conversation", "\u2318N"},
-	{"Sidebar", "\u2318\\"},
-	{"Overview", "\u2318I"},
-	{"Settings", "\u2318,"},
-}
+// settingsPages are the names of the pages of the Settings view, in order.
+var settingsPages = []string{"Models", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
 
 // settings builds the Settings view: the list of pages and the page that is
-// open. Every page shows what the Daemon reads from disk; the files are
-// edited on disk, and a change counts at the next Run.
+// open, in a column. Escape goes back to the conversation.
 func (a *App) settings(c *ui.Context) {
+	if c.Shortcut(0, ui.KeyEscape) {
+		a.settingsShown = false
+	}
 	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		ui.Column(c).Width(settingsNav).Shrink(0).Padding(sidePad).Gap(1).Children(func() {
 			for i, name := range settingsPages {
@@ -50,13 +53,19 @@ func (a *App) settings(c *ui.Context) {
 			}
 		})
 		ui.Scroll(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Column(c).MaxWidth(settingsWidth).Padding(sidePad, settingsPad, settingsPad, settingsPad).Gap(gapLoose * 2).Children(func() {
-				ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle)
-				a.settingsPageBody(c)
+			ui.Column(c).MaxWidth(columnWidth+2*settingsPad).Padding(sidePad, settingsPad, settingsPad, settingsPad).Children(func() {
+				ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle).FontWeight(weightMedium).
+					Padding(0, 0, settingsTitleGap-settingsRowInset, 0)
+				ui.Column(c).Gap(settingsGroupGap).Children(func() { a.settingsPageBody(c) })
 			})
 		})
 	})
 }
+
+// settingsRowInset is how far a row's text sits under its top edge, which
+// the room under a page's title takes off so the title and the first row
+// keep settingsTitleGap between them.
+const settingsRowInset = settingRowPad
 
 // settingsTab builds one entry of the list of pages.
 func (a *App) settingsTab(c *ui.Context, i int, name string) {
@@ -73,92 +82,105 @@ func (a *App) settingsTab(c *ui.Context, i int, name string) {
 	}
 }
 
-// settingsPageBody builds the facts of the page that is open.
+// settingsPageBody builds the groups of the page that is open.
 func (a *App) settingsPageBody(c *ui.Context) {
 	switch a.settingsPage {
-	case 0:
-		a.facts(c, a.modelFacts())
-	case 1:
-		a.facts(c, a.ruleFacts())
-	case 2:
-		a.facts(c, a.skillFacts())
-	case 3:
-		a.facts(c, a.daemonFacts())
+	case pageModels:
+		a.modelsPage(c)
+	case pageRules:
+		a.rulesPage(c)
+	case pageSkills:
+		a.skillsPage(c)
+	case pageAppearance:
+		a.appearancePage(c)
+	case pageShortcuts:
+		a.shortcutsPage(c)
 	default:
-		a.facts(c, shortcuts)
+		a.daemonPage(c)
 	}
 }
 
-// facts builds a list of named facts, one to a row, with a line between
-// rows.
-func (a *App) facts(c *ui.Context, rows [][2]string) {
-	ui.Column(c).Children(func() {
-		for _, row := range rows {
-			ui.Box(c).Height(1).Background(a.look.line)
-			ui.Row(c).MinHeight(factRow).PaddingY(gapLoose).Gap(gapLoose).AlignItems(ui.Start).Children(func() {
-				ui.Text(c, row[0]).FontSize(sizeUI).TextColor(a.look.muted).Width(factName).Shrink(0)
-				ui.Text(c, row[1]).Selectable().FontSize(sizeUI).LineHeight(lineHeight).Grow(1).MinWidth(0)
-			})
-		}
-		ui.Box(c).Height(1).Background(a.look.line)
+// rowAction is a quiet button at the end of a row.
+type rowAction struct {
+	label string
+	do    func()
+}
+
+// openAction and revealAction open a path, and show it in Finder. Each is
+// absent when the window was given no way to do it.
+func (a *App) openAction(label, path string) []rowAction {
+	if a.cfg.OpenPath == nil || path == "" {
+		return nil
+	}
+	return []rowAction{{label, func() { a.cfg.OpenPath(path) }}}
+}
+
+func (a *App) revealAction(path string) []rowAction {
+	if a.cfg.Reveal == nil || path == "" {
+		return nil
+	}
+	return []rowAction{{"Reveal in Finder", func() { a.cfg.Reveal(path) }}}
+}
+
+// group builds rows that belong together, parted by hairlines.
+func (a *App) group(c *ui.Context, key string, rows func()) {
+	ui.Column(c.Key(key)).Dividers(1, a.look.line).Children(rows)
+}
+
+// settingRow builds one row of a group: its name on the left, what body
+// builds on the right, and its actions at the end, muted until the pointer
+// is on the row. The name and the first line of the value share a baseline.
+func (a *App) settingRow(c *ui.Context, key, name string, body func(), actions ...rowAction) ui.Element {
+	row := ui.Row(c.Key(key))
+	quiet := a.look.muted
+	if row.Hovered() {
+		quiet = a.look.text2
+	}
+	return row.MinHeight(settingRowHeight).PaddingY(settingRowPad).Gap(gapLoose * 2).AlignItems(ui.Baseline).Children(func() {
+		ui.Text(c, name).FontSize(sizeUI).TextColor(a.look.text2).Width(settingRowName).Shrink(0).MaxLines(2)
+		ui.Row(c).Grow(1).MinWidth(0).Gap(gapLoose).Children(body)
+		a.rowActions(c, key, quiet, actions)
 	})
 }
 
-// modelFacts says which models answer and how they are reached.
-func (a *App) modelFacts() [][2]string {
-	key := "Set"
-	if !a.catalog.KeySet {
-		key = "Not set. Add ANTHROPIC_API_KEY=... to ~/.config/gotato/env"
+// rowActions builds the actions at the end of a row as quiet text buttons,
+// drawn in quiet until the pointer is on one.
+func (a *App) rowActions(c *ui.Context, key string, quiet ui.Color, actions []rowAction) {
+	if len(actions) == 0 {
+		return
 	}
-	models := make([]string, len(a.catalog.Models))
-	for i, m := range a.catalog.Models {
-		models[i] = a.modelName(m.ID)
-	}
-	return [][2]string{
-		{"API key", key},
-		{"Endpoint", a.catalog.Endpoint},
-		{"Default", a.modelName(a.catalog.DefaultModel) + ", " + effortName(a.catalog.DefaultEffort)},
-		{"Models", strings.Join(models, "\n")},
-	}
+	ui.Row(c).Shrink(0).Gap(2).Margin(0, -padControl, 0, 0).Children(func() {
+		for _, act := range actions {
+			b := a.textButton(c, key+"/"+act.label, act.label, nil, nil)
+			if !b.Hovered() {
+				b.TextColor(quiet)
+			}
+			if b.Clicked() {
+				act.do()
+			}
+		}
+	})
 }
 
-// ruleFacts lists the rule files every request of this folder carries.
-func (a *App) ruleFacts() [][2]string {
-	rows := [][2]string{{"Folder", a.short(a.catalog.Workspace)}}
-	for _, r := range a.catalog.Rules {
-		rows = append(rows, [2]string{title(r.Layer), fmt.Sprintf("%s\n%s", a.short(r.Path), bytesOf(r.Bytes))})
-	}
-	if len(a.catalog.Rules) == 0 {
-		rows = append(rows, [2]string{"Rules", "None. Add AGENTS.md to the folder, or to ~/.config/gotato for every folder"})
-	}
-	for _, p := range a.catalog.Problems {
-		rows = append(rows, [2]string{"Problem", p})
-	}
-	return rows
+// controlRow builds a row whose value is a control, which is centered on
+// the row's name.
+func (a *App) controlRow(c *ui.Context, key, name string, control func()) {
+	a.settingRow(c, key, name, func() {
+		ui.Spacer(c)
+		control()
+	}).AlignItems(ui.Center)
 }
 
-// skillFacts lists the skills the model can load in this folder.
-func (a *App) skillFacts() [][2]string {
-	if len(a.catalog.Skills) == 0 {
-		return [][2]string{{"Skills", "None. Add <name>/SKILL.md under .gotato/skills in the folder, or under ~/.config/gotato/skills"}}
-	}
-	rows := make([][2]string, len(a.catalog.Skills))
-	for i, s := range a.catalog.Skills {
-		rows[i] = [2]string{s.Name, fmt.Sprintf("%s\n%s, %s", s.Description, title(s.Layer), a.short(s.Path))}
-	}
-	return rows
+// value builds a row's value as plain text, which wraps.
+func (a *App) value(c *ui.Context, text string) ui.Element {
+	return ui.Text(c, text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).Grow(1).MinWidth(0)
 }
 
-// daemonFacts says how the Daemon stands and where it keeps its files.
-func (a *App) daemonFacts() [][2]string {
-	leases := a.status.Leases
-	return [][2]string{
-		{"Process", fmt.Sprintf("%d, version %s", a.status.PID, a.status.Version)},
-		{"Socket", a.short(a.status.Socket)},
-		{"Sessions", a.short(a.status.DataDir)},
-		{"Configuration", a.short(a.status.GlobalDir)},
-		{"Kept alive by", fmt.Sprintf("%d windows, %d Runs, %d background tasks", leases.Clients, leases.Runs, leases.Tasks)},
-	}
+// pathValue builds a path in the code face, on one line, cut in its middle
+// when it is too long.
+func (a *App) pathValue(c *ui.Context, path string) ui.Element {
+	return ui.Text(c, a.short(path)).Font("monospace").FontSize(sizeCode).SingleLine().TruncateMiddle().
+		Grow(1).MinWidth(0)
 }
 
 // title writes a layer's name with a capital.

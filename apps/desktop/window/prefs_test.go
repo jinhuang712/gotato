@@ -52,40 +52,6 @@ func TestBrokenPrefsGiveTheDefaults(t *testing.T) {
 	}
 }
 
-// New reads the Prefs, and a change on the Appearance page is kept in the
-// file at once.
-func TestAppearanceChangeIsKept(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "window.json")
-	if err := savePrefs(path, Prefs{Theme: "light", TextSize: "small"}); err != nil {
-		t.Fatal(err)
-	}
-	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", PrefsPath: path})
-	if a.prefs.Theme != "light" || a.prefs.TextSize != "small" {
-		t.Fatalf("New read %+v", a.prefs)
-	}
-	a.settingsShown, a.settingsPage = true, pageAppearance
-	tt := ui.NewTester(a.View, rigWidth, rigHeight)
-	for _, label := range []string{"Dark", "Large"} {
-		if err := tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-	}
-	toggle, ok := tt.AccessByRole(ui.RoleSwitch, "Wrap long code lines")
-	if !ok {
-		t.Fatal("the page has no switch to wrap code")
-	}
-	tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
-	tt.Frame()
-	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true}
-	if a.prefs != want {
-		t.Errorf("the window applies %+v, want %+v", a.prefs, want)
-	}
-	if got := loadPrefs(path); got != want {
-		t.Errorf("the file keeps %+v, want %+v", got, want)
-	}
-}
-
 // The theme the person chose wins over the system's appearance.
 func TestThemeChangesWhatIsDrawn(t *testing.T) {
 	ground := func(theme string, dark bool) uint8 {

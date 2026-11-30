@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/egoist/mygo"
@@ -21,8 +22,15 @@ const (
 	windowHeight    = 780
 	windowMinWidth  = 640
 	windowMinHeight = 480
-	// logFile is the name of the Daemon's log.
-	logFile = "daemon.log"
+	// logFile is the name of the Daemon's log, and prefsFile that of the
+	// window's preferences in the data folder.
+	logFile   = "daemon.log"
+	prefsFile = "window.json"
+	// keyFile is the name of the key file in the configuration folder, and
+	// keyDirMode and keyFileMode the modes it and its folder are made with.
+	keyFile     = "env"
+	keyDirMode  = 0o700
+	keyFileMode = 0o600
 )
 
 // runWindow opens the window on the Daemon, which it finds or starts, and
@@ -37,6 +45,9 @@ func runWindow() error {
 		Home:       home,
 		Post:       func(fn func()) { win.Update(fn) },
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
+		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
+		OpenPath:   func(path string) { openPath(home, path) },
+		Reveal:     func(path string) { start("open", "-R", path) },
 	}
 	daemon, err := connect(home, "")
 	if err != nil {
@@ -78,6 +89,30 @@ func pickFolder(win *mygo.Window, from string) (string, bool) {
 		return "", false
 	}
 	return picked[0], true
+}
+
+// openPath opens a file or a folder in the app the system picks for it. The
+// key file is made, empty, when it is missing, so the person can write the
+// key in it.
+func openPath(home, path string) {
+	if key := filepath.Join(local.DirsOf(home).Global, keyFile); path == key {
+		// [LIMITATION] a key file that cannot be made is left to open's own failure.
+		_ = os.MkdirAll(filepath.Dir(key), keyDirMode)
+		if f, err := os.OpenFile(key, os.O_CREATE|os.O_WRONLY, keyFileMode); err == nil {
+			_ = f.Close()
+		}
+	}
+	start("open", path)
+}
+
+// start runs a command and does not wait for it.
+func start(name string, args ...string) {
+	cmd := exec.Command(name, args...)
+	// [LIMITATION] a path the system cannot open shows nothing in the window.
+	if err := cmd.Start(); err != nil {
+		return
+	}
+	go func() { _ = cmd.Wait() }()
 }
 
 // menu is the app's menu bar. Each item acts on the window's own thread.
