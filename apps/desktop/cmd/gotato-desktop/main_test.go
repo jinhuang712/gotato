@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,4 +152,30 @@ func reply(ctx context.Context, t *testing.T, daemon *client.Client, session str
 		}
 	}
 	return text
+}
+
+// usageLines is how many lines the usage has.
+const usageLines = 2
+
+// No argument opens the window, "daemon" runs the Daemon, and any other
+// argument is refused with the usage.
+func TestAnUnknownArgumentIsRefused(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want command
+		ok   bool
+	}{
+		{nil, commandWindow, true},
+		{[]string{"daemon"}, commandDaemon, true},
+		{[]string{"help"}, "", false},
+		{[]string{"--daemon"}, "", false},
+	} {
+		got, err := commandOf(c.args)
+		if got != c.want || (err == nil) != c.ok {
+			t.Errorf("commandOf(%q) = %q, %v", c.args, got, err)
+		}
+	}
+	if lines := strings.Split(strings.TrimSuffix(usage, "\n"), "\n"); len(lines) != usageLines {
+		t.Errorf("the usage is %d lines, want %d", len(lines), usageLines)
+	}
 }
