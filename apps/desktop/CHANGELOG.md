@@ -32,7 +32,9 @@ An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `ba
 
 ### Configuration
 
-Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. The Settings view shows what was read.
+Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. The Settings view shows what was read, and opens a rule, a skill, the key file or the logs folder, or shows it in the Finder.
+
+Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap. The choices are kept across launches. A Shortcuts page lists every key.
 
 ---
 

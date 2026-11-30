@@ -45,7 +45,7 @@ Features
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open
 │   ├── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
-│   └── 🚧 F4.6: Settings view — 5 pages that show what is on disk; no MCP page and nothing is edited in the window
+│   └── 🚧 F4.6: Settings view — 6 pages: what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page, and no key or model is set in the window
 ├── 🚧 F5: Inspection — see what the model sees and what it costs
 │   ├── 🚧 F5.1: What a request holds — the context ring and the 5 parts in Overview; no Context Profile (S7)
 │   ├── 🚧 F5.2: Compactions — a line in the conversation says one happened; what it kept is not shown
