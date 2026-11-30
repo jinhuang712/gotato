@@ -40,6 +40,9 @@ const (
 	// measureRefresh the refresh of the display it is watched at.
 	measureIdle    = 10 * time.Second
 	measureRefresh = time.Second / 60
+	// measureRunStart is how long a started Run is left to animate before
+	// its frames are counted.
+	measureRunStart = 2 * time.Second
 	// p95 is the percentile reported beside the median.
 	p95 = 0.95
 )
@@ -138,7 +141,8 @@ type longWindow struct {
 	starts []time.Time
 }
 
-// newLongWindow opens the long conversation in an App drawn offscreen.
+// newLongWindow opens the long conversation in an App drawn offscreen, on
+// the tester's clock.
 func newLongWindow(history []gotato.Event) *longWindow {
 	w := &longWindow{app: sampleApp()}
 	w.cv = &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
@@ -147,6 +151,14 @@ func newLongWindow(history []gotato.Event) *longWindow {
 	}
 	w.app.convs["s1"], w.app.selected = w.cv, "s1"
 	w.app.sessions[0].Running = false
+	// The App's clock is the tester's, which moves only as the measure moves
+	// it, as a window's moves with the time.
+	w.app.cfg.Now = func() time.Time {
+		if w.tt == nil {
+			return time.Now()
+		}
+		return w.tt.Now()
+	}
 	w.tt = ui.NewTesterWith(func(c *ui.Context) {
 		w.builds++
 		w.starts = append(w.starts, time.Now())
@@ -276,11 +288,14 @@ func TestMeasureFramesOfAnIdleWindow(t *testing.T) {
 		t.Fatalf("the last Run starts with %T", last[0])
 	}
 	w.tt.Frame()
+	// The window animates for a moment as the Run starts; what is counted
+	// is the Run going on after it.
+	w.tt.Advance(measureRunStart)
 	runFrames, runBuilds := w.idleFrames()
 	how := fmt.Sprintf("the %d-message conversation, no input; the tester's clock advanced %v in steps of one 60 Hz refresh, "+
 		"counting the refreshes that drew a frame (the view had asked for one, or it built) and the builds of the view", 2*measureRuns, measureIdle)
 	away := how + "; the window without the keyboard (SetFocused(false)), so the composer's caret does not blink"
-	running := how + "; a RunStarted applied and nothing after it"
+	running := how + "; a RunStarted applied and nothing after it, counted from 2 s after it, once the start's animation ended"
 	writeMeasures(t, "idle", []measure{
 		{ID: "idle_frames", Name: "Frames of an idle window in 10 s", Value: float64(idleFrames), Unit: "frames", How: how},
 		{ID: "idle_builds", Name: "Builds of an idle window in 10 s", Value: float64(idleBuilds), Unit: "builds", How: how},
