@@ -17,7 +17,7 @@ type Prefs struct {
 	// conversation's text and code, not of the controls.
 	TextSize string `json:"text_size"`
 	// WrapCode wraps the long lines of a code block rather than scrolling
-	// them sideways.
+	// them sideways. It is on until the person turns it off.
 	WrapCode bool `json:"wrap_code"`
 }
 
@@ -35,7 +35,7 @@ const (
 )
 
 // defaultPrefs are the Prefs of a person who chose nothing.
-func defaultPrefs() Prefs { return Prefs{Theme: themes[0], TextSize: textSizes[1]} }
+func defaultPrefs() Prefs { return Prefs{Theme: themes[0], TextSize: textSizes[1], WrapCode: true} }
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
 // unreadable or not JSON gives the defaults, and a value it does not know
@@ -50,7 +50,12 @@ func loadPrefs(path string) Prefs {
 	if err != nil {
 		return p
 	}
-	var read Prefs
+	var read struct {
+		Theme    string `json:"theme"`
+		TextSize string `json:"text_size"`
+		// WrapCode is nil in a file that does not name it.
+		WrapCode *bool `json:"wrap_code"`
+	}
 	// [FAILURE-CLASS] a broken file is the defaults, never an error on screen.
 	if err := json.Unmarshal(data, &read); err != nil {
 		return p
@@ -61,7 +66,9 @@ func loadPrefs(path string) Prefs {
 	if slices.Contains(textSizes, read.TextSize) {
 		p.TextSize = read.TextSize
 	}
-	p.WrapCode = read.WrapCode
+	if read.WrapCode != nil {
+		p.WrapCode = *read.WrapCode
+	}
 	return p
 }
 
