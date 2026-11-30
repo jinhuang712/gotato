@@ -188,19 +188,27 @@ func thoughtLabel(it *timeline.Item) string {
 
 // reply builds the model's reply as Markdown, which streams while the reply
 // arrives. A reply cut off by an Interrupt is muted and says so. Its text
-// is selected as one, and its menu copies and quotes it.
+// is selected as one, and its menu copies and quotes it. Its tables fit the
+// column, their cells wrapped: the Markdown is keyed by the widest a column
+// may grow, since the toolkit lays a table out again only as a new view.
 func (a *App) reply(c *ui.Context, cv *conversation, it *timeline.Item) {
 	col := ui.Column(c).Gap(gapLoose).Selectable()
 	a.replyMenu(c, col, it)
+	shared := cv.md.Theme
+	fitted := *shared
+	widest := a.fitTables(c, col, it.Text, &fitted)
+	cv.md.Theme = &fitted
+	defer func() { cv.md.Theme = shared }()
 	col.Children(func() {
-		if it.Streaming {
-			markdown.Stream(c, it.Text, &cv.md)
-		} else {
-			md := markdown.View(c, it.Text, &cv.md)
-			if it.CutOff {
+		ui.Column(c).Key(widest).Children(func() {
+			if it.Streaming {
+				markdown.Stream(c, it.Text, &cv.md)
+				return
+			}
+			if md := markdown.View(c, it.Text, &cv.md); it.CutOff {
 				md.Opacity(alphaMuted)
 			}
-		}
+		})
 		if it.CutOff {
 			a.rule(c, "Interrupted")
 		}
