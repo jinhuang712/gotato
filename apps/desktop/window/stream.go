@@ -33,9 +33,11 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 	rows := streamRows(cv.state.Items(), cv.state.Run())
 	cv.list.Key = func(i int) any { return rows[i].key() }
 	cv.list.FollowEnd = true
+	cv.list.FollowAnimation = &ui.Smooth
 	cv.md.Theme = a.markdownTheme()
 	cv.md.WrapCode = a.prefs.WrapCode
-	ui.List(c, &cv.list, len(rows), func(i int) {
+	cv.md.Reveal = &shownAsItComes
+	list := ui.List(c, &cv.list, len(rows), func(i int) {
 		over := float32(streamGap)
 		if i == 0 {
 			over = 0
@@ -50,16 +52,45 @@ func (a *App) stream(c *ui.Context, cv *conversation) {
 			})
 		})
 	}).Grow(1).MinHeight(0).Padding(streamPad, 0)
-	if !cv.list.AtEnd() {
-		a.jumpToEnd(c, cv)
-	}
+	fadeEdges(list)
+	a.jumpToEnd(c, cv)
 }
+
+// shownAsItComes shows a reply's text the moment it arrives, with no pace
+// and no fade that would lag behind the stream.
+var shownAsItComes = markdown.Reveal{Unit: markdown.AtOnce, Fade: -1}
+
+// edgeFade is how far, in points, the text fades as it scrolls under the
+// header and behind the dock.
+const edgeFade = 16
+
+// fadeEdges fades a list's text out over edgeFade at its top and bottom
+// edges, so that nothing is cut by a hard line.
+func fadeEdges(list ui.Element) {
+	h := list.Bounds().H
+	if h <= 2*edgeFade {
+		return
+	}
+	solid := ui.RGB(0, 0, 0)
+	at := float32(edgeFade) / h
+	list.MaskLinearGradient(ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
+		{Color: ui.Transparent}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: ui.Transparent, At: 1},
+	}})
+}
+
+// straightDown is the angle of a gradient from top to bottom, in degrees.
+const straightDown = 180
 
 // jumpToEnd builds the pill that shows once the person scrolled up: the
 // view stopped following the reply, and one click goes back to its end.
 func (a *App) jumpToEnd(c *ui.Context, cv *conversation) {
-	ui.Row(c).Shrink(0).Justify(ui.Center).Height(0).Children(func() {
-		pill := ui.ButtonBase(c.Key("jump")).Height(controlHeight).PaddingX(padControl+3).Radius(controlHeight/2).
+	ui.Row(c.Key("jump-row")).Shrink(0).Justify(ui.Center).Height(0).Children(func() {
+		// [IMPORTANT] a list not yet laid out is not at its end either; the
+		// pill would flash as a conversation opens.
+		if first, last := cv.list.Visible(); last < first || cv.list.AtEnd() {
+			return
+		}
+		pill := ui.ButtonBase(c.Key("jump")).Transition(pillMotion).Height(controlHeight).PaddingX(padControl+3).Radius(controlHeight/2).
 			Margin(-(controlHeight + gapLoose), 0, 0, 0).FontSize(sizeCaption).TextColor(a.look.text2).Gap(gapTight)
 		a.floating(pill, controlHeight/2)
 		pill.Children(func() {
@@ -71,6 +102,17 @@ func (a *App) jumpToEnd(c *ui.Context, cv *conversation) {
 		}
 	})
 }
+
+// pillMotion is how the "Jump to latest" pill comes and goes: it fades,
+// rising a little as it comes.
+var pillMotion = ui.ElementTransition{
+	Duration: foldTime,
+	Enter:    &ui.Motion{Y: pillRise},
+	Exit:     &ui.Motion{Y: pillRise},
+}
+
+// pillRise is how far the pill rises as it comes, in points.
+const pillRise = 6
 
 // item builds one item of the conversation by its kind.
 func (a *App) item(c *ui.Context, cv *conversation, it *timeline.Item) {
@@ -106,20 +148,18 @@ func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
 // "Thinking" while it arrives, and how long it took once the reply follows.
 func (a *App) thinking(c *ui.Context, cv *conversation, it *timeline.Item) {
 	open := cv.open[it.ID]
-	ui.Column(c).Gap(gapTight).Children(func() {
+	a.fold(c, folding{key: it.ID, open: open, cv: cv}, func(float32) {
 		line := ui.ButtonBase(c.Key("fold-" + it.ID)).AlignSelf(ui.Start).Height(toolRow).FontSize(sizeUI).TextColor(a.look.text2)
 		if open || line.Hovered() {
 			line.TextColor(a.look.text)
 		}
 		line.Children(func() { ui.Text(c, thoughtLabel(it)).SingleLine() })
 		if line.Clicked() {
-			cv.open[it.ID] = !open
-			cv.list.HoldPlace()
+			cv.toggle(it.ID)
 		}
-		if open {
-			ui.Text(c, it.Text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).TextColor(a.look.text2).
-				Padding(gapLoose, toolPad).Radius(radiusControl).Background(a.look.fill)
-		}
+	}, func() {
+		ui.Text(c, it.Text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).TextColor(a.look.text2).
+			Padding(gapLoose, toolPad).Radius(radiusControl).Background(a.look.fill)
 	})
 }
 

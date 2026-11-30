@@ -13,11 +13,11 @@ import (
 const (
 	// workGap is the room between two lines of work.
 	workGap = 2
-	// pulseEvery is how long one pulse of the live line takes, pulseFrame
-	// how often the window is drawn again while it pulses, and pulseLow the
-	// least the line fades to.
+	// pulseEvery is how long one pulse of the live line takes, pulseRate
+	// how many times a second the line is painted again while it pulses,
+	// and pulseLow the least the line fades to.
 	pulseEvery = 1600 * time.Millisecond
-	pulseFrame = 60 * time.Millisecond
+	pulseRate  = 30
 	pulseLow   = 0.45
 )
 
@@ -93,44 +93,47 @@ func quiet(it *timeline.Item) bool {
 	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking
 }
 
-// work builds a run of work. While it goes, every line shows and the last
-// one pulses. Once it is over it folds to one line that says how long it
-// took, and a click unfolds its lines; work of one line shows as that line.
+// work builds a run of work. While it goes, every line shows and a line
+// under them says the Run goes on. Once it is over it folds to one line that
+// says how long it took, and a click unfolds its lines; work of one line
+// shows as that line. The lines fold away as the work ends, rather than
+// vanish.
 func (a *App) work(c *ui.Context, cv *conversation, r streamRow) {
-	ui.Column(c).Gap(workGap).Children(func() {
-		if r.live {
-			a.workLines(c, cv, r.work)
-			a.working(c, cv, r.work)
-			return
+	if len(r.work) == 1 && !r.live {
+		a.workLines(c, cv, r.work)
+		return
+	}
+	key := r.key()
+	open := r.live || cv.open[key]
+	a.fold(c, folding{key: key, open: open, cv: cv}, func(turn float32) {
+		if !r.live {
+			a.workedLine(c, cv, r, turn)
 		}
-		if len(r.work) == 1 || a.unfolded(c, cv, r) {
-			a.workLines(c, cv, r.work)
-		}
+	}, func() {
+		ui.Column(c).Gap(workGap).Children(func() { a.workLines(c, cv, r.work) })
 	})
+	if r.live {
+		a.working(c, cv, r.work)
+	}
 }
 
-// unfolded builds the one line that work which is over folds to, and
-// reports whether the person unfolded it. A click turns that around.
-func (a *App) unfolded(c *ui.Context, cv *conversation, r streamRow) bool {
+// workedLine builds the one line that work which is over folds to, with a
+// chevron that turns as far as turn says the lines are open. A click opens
+// or closes them.
+func (a *App) workedLine(c *ui.Context, cv *conversation, r streamRow, turn float32) {
 	key := r.key()
 	open := cv.open[key]
-	line := ui.ButtonBase(c.Key(key)).AlignSelf(ui.Start).Height(toolRow).Gap(gapTight).FontSize(sizeUI).TextColor(a.look.muted)
-	chevron := iconRight
-	if open {
-		chevron = iconDown
-	}
+	line := ui.ButtonBase(c.Key("worked")).AlignSelf(ui.Start).Height(toolRow).Gap(gapTight).FontSize(sizeUI).TextColor(a.look.muted)
 	if open || line.Hovered() {
 		line.TextColor(a.look.text2)
 	}
 	line.Children(func() {
 		ui.Text(c, workedLabel(r)).SingleLine()
-		ui.Icon(c, chevron).Size(iconSize-4, iconSize-4)
+		ui.Icon(c, iconRight).Size(iconSize-4, iconSize-4).Rotate(quarterTurn * turn)
 	})
 	if line.Clicked() {
-		cv.open[key] = !open
-		cv.list.HoldPlace()
+		cv.toggle(key)
 	}
-	return open
 }
 
 // workLines builds the lines of a run of work, one for each tool call and
@@ -155,7 +158,6 @@ func workedLabel(r streamRow) string {
 // Run goes on, and the line says for how long. A running tool call says so
 // itself.
 func (a *App) working(c *ui.Context, cv *conversation, work []*timeline.Item) {
-	c.After(pulseFrame)
 	if n := len(work); n > 0 && work[n-1].Kind == timeline.ItemTool && work[n-1].Tool.State == timeline.ToolRunning {
 		return
 	}
@@ -165,18 +167,44 @@ func (a *App) working(c *ui.Context, cv *conversation, work []*timeline.Item) {
 		word = "Compacting"
 	}
 	ui.Row(c).Height(toolRow).Gap(gapLoose).Children(func() {
-		ui.Text(c, word).FontSize(sizeUI).TextColor(a.look.text2).SingleLine().Opacity(a.pulse())
+		a.liveWord(c, word, sizeUI, a.look.text2)
 		if !run.StartedAt.IsZero() {
-			ui.Text(c, seconds(a.cfg.Now().Sub(run.StartedAt))).FontSize(sizeCaption).TextColor(a.look.muted).
+			ui.Text(c, a.ticking(c, run.StartedAt)).FontSize(sizeCaption).TextColor(a.look.muted).
 				SingleLine().FontFeatures("tnum")
 		}
 	})
 }
 
-// pulse is how strong the live line is drawn at this moment: it fades and
-// comes back, once every pulseEvery.
-func (a *App) pulse() float32 {
-	phase := float64(a.cfg.Now().UnixMilli()%pulseEvery.Milliseconds()) / float64(pulseEvery.Milliseconds())
-	wave := (1 - math.Cos(2*math.Pi*phase)) / 2
+// ticking is how long ago since was, as seconds writes it, and asks for the
+// view to be built again when the next second is written.
+func (a *App) ticking(c *ui.Context, since time.Time) string {
+	took := a.cfg.Now().Sub(since)
+	c.After(time.Second - took%time.Second)
+	return seconds(took)
+}
+
+// liveWord builds a word of live work that pulses: it fades and comes back,
+// once every pulseEvery. The word paints itself at each step, so a pulse
+// draws only the word again and builds nothing.
+func (a *App) liveWord(c *ui.Context, word string, size float32, ink ui.Color) ui.Element {
+	span := ui.Span{Text: word, Size: size, Color: ink}
+	w, h := c.MeasureText(0, span)
+	return ui.Box(c).Size(w, h).Shrink(0).Label(word).Draw(func(p *ui.Painter, r ui.Rect) {
+		s := span
+		s.Color = ink.Alpha(pulseAt(p.Now()))
+		p.RichText(r.X, r.Y, r.W+1, s)
+		p.AnimationFrameRate(pulseRate)
+	})
+}
+
+// pulseAt is how strong live work is drawn at a moment: it fades and comes
+// back, once every pulseEvery.
+func pulseAt(now time.Time) float32 {
+	phase := float64(now.UnixMilli()%pulseEvery.Milliseconds()) / float64(pulseEvery.Milliseconds())
+	wave := (1 + math.Cos(2*math.Pi*phase)) / 2
 	return float32(pulseLow + (1-pulseLow)*wave)
 }
+
+// quarterTurn is how far a chevron turns as what it folds opens, in
+// degrees.
+const quarterTurn = 90

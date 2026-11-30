@@ -1,6 +1,8 @@
 package window
 
 import (
+	"time"
+
 	"github.com/egoist/mygo/ui"
 )
 
@@ -21,7 +23,7 @@ const (
 func (a *App) modelButton(c *ui.Context) {
 	b := ui.ButtonBase(c.Key("model")).Height(controlHeight).PaddingX(padControl).Radius(radiusControl).
 		FontSize(sizeUI).Tooltip("Model and effort")
-	if b.Hovered() {
+	if !a.ground(b) && a.modelOpen {
 		b.Background(a.look.fill)
 	}
 	b.Children(func() {
@@ -34,22 +36,49 @@ func (a *App) modelButton(c *ui.Context) {
 	})
 	if b.Clicked() {
 		a.modelOpen = !a.modelOpen
+		a.panelFresh = a.modelOpen
 	}
 	ui.PopoverBase(c, b, &a.modelOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Margin(panelGap, 0).Padding(panelPad).Width(selectorWidth)
+		a.floating(panel, radiusBlock).Margin(panelGap, 0).Padding(panelPad).Width(selectorWidth).
+			Transition(panelMotion).FocusGroup(ui.Vertical)
 		a.modelPanel(c)
 	})
 }
 
+// panelMotion is how a panel opens from its button and closes back into
+// it: it fades in as it comes a little way out of the button, and fades
+// out the way it came, a little faster.
+var panelMotion = ui.ElementTransition{
+	Duration:     panelTime,
+	ExitDuration: panelExitTime,
+	Enter:        &ui.Motion{Y: -panelRise, Scale: panelScale, Flip: true},
+	Exit:         &ui.Motion{Y: -panelRise, Scale: panelScale, Flip: true},
+}
+
+// How a panel opens: over panelTime, from panelRise points nearer its
+// button and at panelScale of its size; it closes over panelExitTime.
+const (
+	panelTime     = 160 * time.Millisecond
+	panelExitTime = 110 * time.Millisecond
+	panelRise     = 6
+	panelScale    = 0.98
+)
+
 // modelPanel builds the selector's content: the models, then the efforts.
+// Picking a model closes the panel; the effort is changed in place.
 func (a *App) modelPanel(c *ui.Context) {
 	for _, m := range a.catalog.Models {
 		var mark *ui.SVG
 		if m.ID == a.model() {
 			mark = iconCheck
 		}
-		if a.menuRow(c, "model-"+m.ID, a.modelName(m.ID), mark).Clicked() {
-			a.pickedModel = m.ID
+		row := a.menuRow(c, "model-"+m.ID, a.modelName(m.ID), mark)
+		if mark != nil && a.panelFresh {
+			row.Focus()
+			a.panelFresh = false
+		}
+		if row.Clicked() {
+			a.pickedModel, a.modelOpen = m.ID, false
 		}
 	}
 	ui.Box(c).Height(1).Margin(panelPad, 0).Background(a.look.line)
@@ -64,10 +93,8 @@ const menuPad = 10
 // one is given.
 func (a *App) menuRow(c *ui.Context, key, label string, mark *ui.SVG) ui.Element {
 	row := ui.ButtonBase(c.Key(key)).Height(menuRow).PaddingX(menuPad).Radius(radiusControl - 2).
-		FontSize(sizeUI).TextColor(a.look.text)
-	if row.Hovered() {
-		row.Background(a.look.fill)
-	}
+		FontSize(sizeUI).TextColor(a.look.text).FocusRing(false)
+	a.rowGround(row)
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
 			ui.Text(c, label).SingleLine().Grow(1).MinWidth(0)
@@ -79,7 +106,8 @@ func (a *App) menuRow(c *ui.Context, key, label string, mark *ui.SVG) ui.Element
 	return row
 }
 
-// efforts builds the row of efforts as one segmented control.
+// efforts builds the row of efforts as one segmented control, whose thumb
+// slides to the effort chosen.
 func (a *App) efforts(c *ui.Context) {
 	chosen := 0
 	for i, e := range a.catalog.Efforts {
@@ -91,11 +119,7 @@ func (a *App) efforts(c *ui.Context) {
 	seg := ui.SegmentedBase(c, &chosen, len(a.catalog.Efforts))
 	seg.Track.Padding(2).Radius(radiusControl).Background(a.look.fill).Label("Effort").Children(func() {
 		for i, e := range a.catalog.Efforts {
-			s := seg.Segment(i).Height(menuRow - 4).Radius(radiusControl - 2).Center().FontSize(sizeCaption).TextColor(a.look.text2)
-			if i == chosen {
-				s.Background(a.look.raised).TextColor(a.look.text).Shadow(0, 0, 0, hairline, a.look.line2)
-			}
-			s.Children(func() { ui.Text(c, effortName(e)).SingleLine() })
+			a.effortSegment(c, seg.Segment(i), effortName(e), i, chosen)
 		}
 	})
 	seg.Track.FillEqually()
@@ -103,6 +127,30 @@ func (a *App) efforts(c *ui.Context) {
 		a.pickedEffort = a.catalog.Efforts[chosen]
 	}
 }
+
+// effortSegment builds the effort at index at of the segmented control,
+// of which chosen is the one chosen. The chosen one holds the thumb, which
+// slides to it from the one chosen before.
+func (a *App) effortSegment(c *ui.Context, s ui.Element, name string, at, chosen int) {
+	s.Height(menuRow - 4).Radius(radiusControl - 2).Center().FontSize(sizeCaption).TextColor(a.look.text2)
+	if at == chosen {
+		s.TextColor(a.look.text)
+	}
+	s.Children(func() {
+		if at == chosen {
+			ui.Box(c.Key("thumb")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(radiusControl-2).
+				Background(a.look.raised).Shadow(0, 0, 0, hairline, a.look.line2).ZIndex(-1).Transition(thumbMotion)
+		}
+		ui.Text(c, name).SingleLine()
+	})
+}
+
+// thumbMotion slides the effort's thumb from the effort it left to the
+// one chosen.
+var thumbMotion = ui.ElementTransition{Match: effortThumb{}, Duration: foldTime}
+
+// effortThumb is the identity the effort's thumb keeps as it slides.
+type effortThumb struct{}
 
 // model is the model the next Run uses: the one picked here, else the one
 // the conversation used last, else the Daemon's default.

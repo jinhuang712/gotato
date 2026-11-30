@@ -86,21 +86,22 @@ func (a *App) progress(c *ui.Context, cv *conversation) {
 		return
 	}
 	a.block(c).Children(func() {
-		a.progressHead(c, cv)
-		if cv.progressFolded() {
-			return
-		}
-		ui.Column(c).Padding(0, blockPad, blockFoot, blockPad).Children(func() {
-			for _, step := range sem.Steps {
-				a.step(c, step)
-			}
+		a.fold(c, folding{key: "progress", open: !cv.progressFolded()}, func(turn float32) {
+			a.progressHead(c, cv, turn)
+		}, func() {
+			ui.Column(c).Padding(0, blockPad, blockFoot, blockPad).Children(func() {
+				for _, step := range sem.Steps {
+					a.step(c, step)
+				}
+			})
 		})
 	})
 }
 
 // progressHead builds the first line of the progress: its name, or the step
-// under way when it is folded, then the steps done and the fold.
-func (a *App) progressHead(c *ui.Context, cv *conversation) {
+// under way when it is folded, then the steps done and the fold, whose
+// chevron turns as far as turn says the steps are open.
+func (a *App) progressHead(c *ui.Context, cv *conversation, turn float32) {
 	sem, folded := cv.state.Semantic(), cv.progressFolded()
 	head := ui.ButtonBase(c.Key("progress-head")).Height(blockHead).PaddingX(blockPad).Label("Progress")
 	head.Children(func() {
@@ -112,17 +113,17 @@ func (a *App) progressHead(c *ui.Context, cv *conversation) {
 			ui.Text(c, title).FontSize(sizeUI).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
 			ui.Text(c, fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))).FontSize(sizeCaption).TextColor(a.look.muted).
 				SingleLine().FontFeatures("tnum")
-			chevron := iconFold
-			if folded {
-				chevron = iconDown
-			}
-			ui.Icon(c, chevron).Size(iconSize-3, iconSize-3).TextColor(a.look.muted)
+			ui.Icon(c, iconFold).Size(iconSize-3, iconSize-3).TextColor(a.look.muted).Rotate(halfTurn * (1 - turn))
 		})
 	})
 	if head.Clicked() {
 		cv.folded = !cv.folded
 	}
 }
+
+// halfTurn is how far the progress's chevron turns as its steps open, in
+// degrees: down while folded, up while open.
+const halfTurn = 180
 
 // progressFolded reports whether the progress shows as one line: it is
 // unfolded while a Run goes and folded once it settled, unless the person

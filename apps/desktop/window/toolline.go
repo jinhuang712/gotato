@@ -26,18 +26,14 @@ const (
 func (a *App) toolLine(c *ui.Context, cv *conversation, it *timeline.Item) {
 	t := it.Tool
 	open := cv.open[it.ID]
-	ui.Column(c).Gap(gapTight).Children(func() {
+	a.fold(c, folding{key: it.ID, open: open, cv: cv}, func(float32) {
 		line := ui.ButtonBase(c.Key("tool-" + it.ID)).Height(toolRow)
 		ink, soft := a.toolInks(t, open || line.Hovered())
 		line.Children(func() { a.toolWords(c, t, ink, soft) })
 		if line.Clicked() {
-			cv.open[it.ID] = !open
-			cv.list.HoldPlace()
+			cv.toggle(it.ID)
 		}
-		if open {
-			a.toolBody(c, it)
-		}
-	})
+	}, func() { a.toolBody(c, it) })
 }
 
 // toolWords builds the words of a tool call's line: the verb, which pulses
@@ -45,12 +41,13 @@ func (a *App) toolLine(c *ui.Context, cv *conversation, it *timeline.Item) {
 // when there is one.
 func (a *App) toolWords(c *ui.Context, t *timeline.ToolCall, ink, soft ui.Color) {
 	ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
-		verb := ui.Text(c, toolVerb(t)).FontSize(sizeUI).TextColor(ink).SingleLine().Shrink(0)
 		if t.State == timeline.ToolRunning {
-			verb.Opacity(a.pulse())
+			a.liveWord(c, toolVerb(t), sizeUI, ink)
+		} else {
+			ui.Text(c, toolVerb(t)).FontSize(sizeUI).TextColor(ink).SingleLine().Shrink(0)
 		}
 		ui.Text(c, t.Summary).Font("monospace").FontSize(sizeCode).TextColor(soft).SingleLine().Shrink(1).MinWidth(0)
-		if meta := a.toolMeta(t); meta != "" {
+		if meta := a.toolMeta(c, t); meta != "" {
 			ui.Text(c, meta).FontSize(sizeCaption).TextColor(soft).SingleLine().Shrink(0).FontFeatures("tnum")
 		}
 	})
@@ -96,7 +93,7 @@ func toolVerb(t *timeline.ToolCall) string {
 // complete ended, the lines a change added and removed, a command's exit
 // code, or how long a slow call took. A call that went well and fast says
 // nothing.
-func (a *App) toolMeta(t *timeline.ToolCall) string {
+func (a *App) toolMeta(c *ui.Context, t *timeline.ToolCall) string {
 	switch t.State {
 	case timeline.ToolPending:
 		return ""
@@ -104,7 +101,7 @@ func (a *App) toolMeta(t *timeline.ToolCall) string {
 		if t.Started.IsZero() {
 			return ""
 		}
-		return seconds(a.cfg.Now().Sub(t.Started))
+		return a.ticking(c, t.Started)
 	case timeline.ToolCanceled:
 		return "stopped"
 	case timeline.ToolFailed:

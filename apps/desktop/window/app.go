@@ -91,6 +91,9 @@ type App struct {
 	modelOpen    bool
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen bool
+	// panelFresh says a panel opened and its first row is yet to take the
+	// focus, and panelWas that a panel showed in the last frame.
+	panelFresh, panelWas bool
 	// settingsShown says the Settings view shows in place of the
 	// conversation, and settingsPage which of its pages is open.
 	settingsShown bool
@@ -139,10 +142,7 @@ func (a *App) View(c *ui.Context) {
 	a.look = useLook(c, a.prefs.Theme)
 	bar := c.TitleBar()
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		if !a.sidebarHidden {
-			a.sidebar(c, bar)
-			a.divider(c)
-		}
+		a.sidePane(c, bar)
 		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
 			a.header(c, bar)
 			a.contextKeys(c)
@@ -173,11 +173,13 @@ func (a *App) divider(c *ui.Context) {
 // header builds the bar over the conversation: the sidebar's toggle, the
 // title, and the Overview's toggle. The window is dragged by it.
 func (a *App) header(c *ui.Context, bar ui.TitleBar) {
-	left := float32(headerPad)
+	clear := float32(0)
 	if a.sidebarHidden {
-		left += bar.Left
+		clear = bar.Left
 	}
-	ui.Row(c).Height(headerHeight).Shrink(0).Padding(0, headerPad, 0, left).Gap(gapTight).DragWindow().Children(func() {
+	head := ui.Row(c.Key("header"))
+	left := headerPad + head.AnimateWith("clear", clear, foldTime, ui.EaseOut)
+	head.Height(headerHeight).Shrink(0).Padding(0, headerPad, 0, left).Gap(gapTight).DragWindow().Children(func() {
 		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
 			a.ToggleSidebar()
 		}
@@ -217,29 +219,46 @@ func (a *App) session(id string) (contract.SessionInfo, bool) {
 }
 
 // body builds what is under the header: the conversation with the dock
-// under it, or the start of a new one.
+// under it, or the start of a new one. Both are the same three parts, so
+// that the dock is one element that moves from the middle of a new
+// conversation to the foot as the first message is sent.
 func (a *App) body(c *ui.Context) {
 	cv := a.conv()
 	a.shortcuts(c, cv)
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		if cv == nil {
-			a.start(c)
-			return
-		}
-		a.stream(c, cv)
+		over := ui.Column(c.Key("over-dock"))
+		over.Grow(1).MinHeight(0).Basis(over.AnimateWith("basis", a.startHeight(c, cv), foldTime, ui.EaseOut)).Children(func() {
+			if cv == nil {
+				a.start(c)
+				return
+			}
+			a.stream(c, cv)
+		})
 		a.dock(c, cv)
+		a.underDock(c, cv)
 	})
 }
 
-// start builds a new conversation: one line and, right under it, the
+// start builds the top of a new conversation: one line, right over the
 // composer, a little over the middle of the pane. Nothing else is on it.
 func (a *App) start(c *ui.Context) {
 	ui.Box(c).Grow(1)
 	ui.Row(c).Shrink(0).Justify(ui.Center).Padding(0, dockPad, startGap, dockPad).Children(func() {
-		ui.Text(c, "What needs doing?").FontSize(greetingSize).FontWeight(greetingWeight).LetterSpacing(greetingTracking).SingleLine()
+		ui.Text(c, greeting).FontSize(greetingSize).FontWeight(greetingWeight).LetterSpacing(greetingTracking).SingleLine()
 	})
-	a.dock(c, nil)
-	ui.Box(c).Grow(startBelow)
+}
+
+// greeting is the line a new conversation opens with.
+const greeting = "What needs doing?"
+
+// startHeight is the height the top of a new conversation takes before the
+// free room is shared out, and 0 in a conversation.
+func (a *App) startHeight(c *ui.Context, cv *conversation) float32 {
+	if cv != nil {
+		return 0
+	}
+	_, h := c.MeasureText(0, ui.Span{Text: greeting, Size: greetingSize, Weight: greetingWeight, LetterSpacing: greetingTracking})
+	return h + startGap
 }
 
 // startGap is the room between the line a new conversation opens with and
@@ -257,8 +276,13 @@ const (
 	greetingTracking = -0.6
 )
 
-// shortcuts takes the keys that act on the Run in flight: Escape stops it.
+// shortcuts takes the keys that act on the conversation: Command+Down
+// jumps to its end, and Escape stops the Run in flight once no panel is
+// open to close first.
 func (a *App) shortcuts(c *ui.Context, cv *conversation) {
+	if cv != nil && c.Shortcut(ui.Cmd, ui.KeyDown) {
+		cv.list.ScrollToEnd()
+	}
 	if cv == nil || !cv.state.Run().Running || a.modelOpen || a.sendOpen {
 		return
 	}

@@ -125,7 +125,7 @@ func TestARunShowsInTheWindow(t *testing.T) {
 	if err := r.tt.Click("Worked"); err != nil {
 		t.Fatal(err)
 	}
-	r.tt.Frame()
+	r.tt.Advance(snapSettle)
 	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 \u2212118", "Progress", "3 of 3", "The window now only draws"} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())

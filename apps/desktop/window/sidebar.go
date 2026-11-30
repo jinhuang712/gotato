@@ -26,7 +26,7 @@ const (
 // and at its foot Settings. It holds conversations only.
 func (a *App) sidebar(c *ui.Context, bar ui.TitleBar) {
 	top := max(bar.Height, headerHeight)
-	ui.Column(c).Width(sidebarWidth).Shrink(0).Background(a.look.chrome).Children(func() {
+	ui.Column(c).Width(sidebarWidth).Shrink(0).FillHeight().Background(a.look.chrome).Children(func() {
 		ui.Box(c).Height(top).Shrink(0).DragWindow()
 		ui.Column(c).Padding(0, sidePad, sidePad, sidePad).Shrink(0).Children(func() {
 			if a.sideAction(c, "new", iconCompose, "New conversation").Clicked() {
@@ -38,13 +38,32 @@ func (a *App) sidebar(c *ui.Context, bar ui.TitleBar) {
 	})
 }
 
+// sidePane builds the sidebar and the hairline after it in a pane whose
+// width opens and closes as the sidebar shows and hides. The sidebar keeps
+// its width inside, so nothing in it wraps anew as it moves.
+func (a *App) sidePane(c *ui.Context, bar ui.TitleBar) {
+	target := float32(sidebarWidth + 1)
+	if a.sidebarHidden {
+		target = 0
+	}
+	pane := ui.Row(c.Key("side-pane")).Shrink(0).AlignItems(ui.Stretch).Justify(ui.End).ClipX()
+	w := pane.AnimateWith("width", target, foldTime, ui.EaseOut)
+	pane.Width(w)
+	if w == 0 {
+		pane.Hidden(true)
+		return
+	}
+	pane.Children(func() {
+		a.sidebar(c, bar)
+		a.divider(c)
+	})
+}
+
 // sideAction builds one action row of the sidebar: an icon and a label.
 func (a *App) sideAction(c *ui.Context, key string, svg *ui.SVG, label string) ui.Element {
 	b := ui.ButtonBase(c.Key("side-" + key)).Height(rowHeight).PaddingX(rowPad).Radius(radiusControl).
 		TextColor(a.look.text2).FontSize(sizeUI)
-	if b.Hovered() {
-		b.Background(a.look.fill)
-	}
+	a.ground(b)
 	b.Children(func() {
 		ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
 			ui.Icon(c, svg).Size(iconSize, iconSize)
@@ -67,18 +86,19 @@ func (a *App) conversations(c *ui.Context) {
 func (a *App) conversationRow(c *ui.Context, s contract.SessionInfo) {
 	row := ui.ButtonBase(c.Key(s.ID)).Height(rowHeight).PaddingX(rowPad).Radius(radiusControl).FontSize(sizeUI)
 	switch {
+	case s.ID == a.selected && row.Pressed():
+		row.Background(a.look.line2).TextColor(a.look.text)
 	case s.ID == a.selected:
 		row.Background(a.look.fill2).TextColor(a.look.text)
-	case row.Hovered():
-		row.Background(a.look.fill).TextColor(a.look.text2)
 	default:
+		a.ground(row)
 		row.TextColor(a.look.text2)
 	}
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
 			ui.Text(c, titleOf(s)).SingleLine().Grow(1).MinWidth(0)
 			if s.Running {
-				ui.Box(c).Size(dotSize, dotSize).Radius(dotSize / 2).Background(a.look.text2).Label("Running")
+				a.liveDot(c)
 				return
 			}
 			ui.Text(c, age(a.cfg.Now().Sub(s.UpdatedAt))).FontSize(sizeCaption).TextColor(a.look.muted)
@@ -96,6 +116,16 @@ func (a *App) conversationRow(c *ui.Context, s contract.SessionInfo) {
 	if row.Clicked() {
 		a.open(s.ID)
 	}
+}
+
+// liveDot builds the mark of a running conversation: a dot that pulses as
+// the live line of a Run does, painting itself so that it builds nothing.
+func (a *App) liveDot(c *ui.Context) {
+	ink := a.look.text2
+	ui.Box(c).Size(dotSize, dotSize).Shrink(0).Label("Running").Draw(func(p *ui.Painter, r ui.Rect) {
+		p.Fill(r, ink.Alpha(pulseAt(p.Now())), dotSize/2)
+		p.AnimationFrameRate(pulseRate)
+	})
 }
 
 // remove deletes a conversation that has no Run in flight, and closes it

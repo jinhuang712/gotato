@@ -23,8 +23,9 @@ type conversation struct {
 
 	list ui.ListState
 	md   markdown.Options
-	// open holds the items the person unfolded, by their ID.
-	open map[string]bool
+	// open holds the items the person unfolded, by their ID, and held those
+	// whose fold the person turned and that still move.
+	open, held map[string]bool
 	// folded says the person folded the progress.
 	folded bool
 	// down says the connection to the Daemon dropped.
@@ -37,6 +38,17 @@ type conversation struct {
 	waiting bool
 }
 
+// toggle opens or closes the fold of an item, as the person clicked it,
+// and keeps the reader's place while it moves.
+func (cv *conversation) toggle(key string) {
+	cv.open[key] = !cv.open[key]
+	if cv.held == nil {
+		cv.held = map[string]bool{}
+	}
+	cv.held[key] = true
+	cv.list.HoldPlace()
+}
+
 // conv returns the open conversation, or nil for a new one with no Session
 // yet.
 func (a *App) conv() *conversation {
@@ -47,6 +59,7 @@ func (a *App) conv() *conversation {
 func (a *App) open(id string) {
 	a.selected, a.settingsShown = id, false
 	a.pickedModel, a.pickedEffort = "", ""
+	a.composer.Focus()
 	if _, ok := a.convs[id]; ok || a.cfg.Backend == nil {
 		return
 	}
@@ -97,6 +110,7 @@ func (cv *conversation) drain() {
 func (a *App) send(kind string) {
 	text := a.draft
 	a.draft = ""
+	a.composer.Focus()
 	a.submit(kind, text)
 }
 

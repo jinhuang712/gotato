@@ -1,6 +1,10 @@
 package window
 
-import "github.com/egoist/mygo/ui"
+import (
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // The sizes of the small parts every view is built from, in points.
 const (
@@ -19,9 +23,7 @@ const (
 func (a *App) iconButton(c *ui.Context, key string, svg *ui.SVG, label string) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Size(controlHeight, controlHeight).Radius(radiusControl).Center().
 		TextColor(a.look.text2).Label(label).Tooltip(label)
-	if b.Hovered() {
-		b.Background(a.look.fill)
-	}
+	a.ground(b)
 	b.Children(func() { ui.Icon(c, svg).Size(iconSize, iconSize) })
 	return b
 }
@@ -31,9 +33,7 @@ func (a *App) iconButton(c *ui.Context, key string, svg *ui.SVG, label string) u
 func (a *App) textButton(c *ui.Context, key, label string, before, after *ui.SVG) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).PaddingX(padControl).Radius(radiusControl).
 		TextColor(a.look.text2).FontSize(sizeUI)
-	if b.Hovered() {
-		b.Background(a.look.fill)
-	}
+	a.ground(b)
 	b.Children(func() {
 		ui.Row(c).Gap(gapTight).Children(func() {
 			if before != nil {
@@ -75,4 +75,79 @@ const (
 // label builds one line of secondary text in the size of a caption.
 func (a *App) label(c *ui.Context, text string) ui.Element {
 	return ui.Text(c, text).FontSize(sizeCaption).TextColor(a.look.muted).SingleLine()
+}
+
+// ground gives a button with no ground of its own the ground of where the
+// pointer is: a fill under the pointer, and one step stronger while it
+// presses. It reports whether it gave one.
+func (a *App) ground(b ui.Element) bool {
+	switch {
+	case b.Pressed():
+		b.Background(a.look.fill2)
+	case b.Hovered():
+		b.Background(a.look.fill)
+	default:
+		return false
+	}
+	return true
+}
+
+// rowGround gives a row of a panel its ground: a fill under the pointer or
+// the keyboard's focus, and one step stronger while it presses. The fill
+// shows where the keyboard is, so the row draws no ring.
+func (a *App) rowGround(row ui.Element) {
+	if !a.ground(row) && row.Focused() {
+		row.Background(a.look.fill)
+	}
+}
+
+// foldTime is how long a fold takes to open or to close.
+const foldTime = 200 * time.Millisecond
+
+// folding is one fold: key names it among its siblings and in cv.open,
+// open says whether it is open, and cv, when not nil, is the conversation
+// whose place holds while a fold the person turned moves.
+type folding struct {
+	key  string
+	open bool
+	cv   *conversation
+}
+
+// fold builds what opens and closes under a line: head builds the line,
+// told how far the fold is open, from 0 to 1, to turn its chevron; body
+// builds what the fold holds, which grows into view as it opens and
+// shrinks away as it closes.
+func (a *App) fold(c *ui.Context, f folding, head func(turn float32), body func()) {
+	key, cv := f.key, f.cv
+	target := float32(0)
+	if f.open {
+		target = 1
+	}
+	col := ui.Column(c.Key("unfold-" + key))
+	shown := col.AnimateWith("open", target, foldTime, ui.EaseOut)
+	col.Children(func() {
+		head(shown)
+		if shown == 0 {
+			return
+		}
+		clip := ui.Column(c).Shrink(0)
+		var inner ui.Element
+		clip.Children(func() {
+			inner = ui.Column(c).Shrink(0).Padding(gapTight, 0, 0, 0).Children(body)
+		})
+		if shown < 1 {
+			clip.ClipY().Height(shown * inner.Bounds().H)
+		}
+	})
+	if cv == nil || !cv.held[key] {
+		return
+	}
+	if shown == target {
+		delete(cv.held, key)
+		return
+	}
+	// [IMPORTANT] a fold the person turned keeps the line they clicked
+	// under the pointer: without it a list that follows its end slides as
+	// the fold grows.
+	cv.list.HoldPlace()
 }
