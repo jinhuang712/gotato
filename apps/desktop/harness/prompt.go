@@ -242,7 +242,7 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	case f == nil:
 		return nil
 	case f.reported != "" && f.reported != f.title:
-		return map[string]string{contract.SessionTitle: f.reported}
+		return f.titleMetadata(f.reported)
 	case f.title == "" && f.reported == "":
 		return map[string]string{contract.SessionTitle: firstLine(text)}
 	}

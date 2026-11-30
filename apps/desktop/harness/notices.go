@@ -220,10 +220,12 @@ func reportedTitle(message gotato.Message) string {
 	return title
 }
 
-// report remembers a title the Agent reported, for the list and the next Run.
+// report remembers a title the Agent reported, for the list and the next
+// Run, unless the person gave the title.
 func (h *Harness) report(id, title string) {
 	h.mu.Lock()
 	f, ok := h.sessions[id]
+	ok = ok && !f.byPerson
 	if ok {
 		f.reported = title
 	}

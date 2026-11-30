@@ -32,6 +32,7 @@ type fakeDaemon struct {
 	messages []contract.Message
 	aborts   int
 	deleted  int
+	renamed  []string
 	compacts int
 	stopped  []string
 	tasks    []contract.TaskInfo
@@ -60,6 +61,13 @@ func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contr
 	defer d.mu.Unlock()
 	d.created = append(d.created, s)
 	return contract.SessionInfo{ID: "s1", Workspace: s.Workspace}, nil
+}
+
+func (d *fakeDaemon) Rename(_ context.Context, session, title string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.renamed = append(d.renamed, session+": "+title)
+	return nil
 }
 
 func (d *fakeDaemon) Delete(context.Context, string) error {

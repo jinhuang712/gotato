@@ -31,6 +31,7 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
 	mux.HandleFunc("POST "+contract.RoutePrompt, h.prompt)
 	mux.HandleFunc("POST "+contract.RouteMessages, h.message)
+	mux.HandleFunc("POST "+contract.RouteTitle, h.rename)
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)

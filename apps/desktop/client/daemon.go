@@ -70,3 +70,9 @@ func (c *Client) StopTask(ctx context.Context, id string) error {
 func (c *Client) Shutdown(ctx context.Context) error {
 	return c.call(ctx, http.MethodPost, contract.RouteShutdown, nil, nil)
 }
+
+// Rename gives the Session the title the person chose. The Agent's later
+// reports do not replace it.
+func (c *Client) Rename(ctx context.Context, session, title string) error {
+	return c.call(ctx, http.MethodPost, pathOf(contract.RouteTitle, session), contract.Rename{Title: title}, nil)
+}

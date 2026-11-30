@@ -22,6 +22,9 @@ const (
 	RoutePrompt = "/daemon/v1/sessions/{id}/prompt"
 	// RouteMessages answers POST (Message) with a Sent.
 	RouteMessages = "/daemon/v1/sessions/{id}/messages"
+	// RouteTitle answers POST (Rename) with 204 once the title the person
+	// gave is kept. The Agent's later reports do not replace it.
+	RouteTitle = "/daemon/v1/sessions/{id}/title"
 	// RouteTasks answers GET with a TaskList.
 	RouteTasks = "/daemon/v1/tasks"
 	// RouteStopTask answers POST by stopping the background task {id}.
@@ -109,6 +112,19 @@ const (
 	// MessageInterrupt cuts the model call under way and is taken at once.
 	MessageInterrupt = "interrupt"
 )
+
+// Rename is the body of POST RouteTitle.
+type Rename struct {
+	Title string `json:"title"`
+}
+
+// SessionTitleBy is the key of a Session's metadata that says who set its
+// title: TitleByPerson for a title the person gave, which the Agent's
+// reports then leave as it is.
+const SessionTitleBy = "title_by"
+
+// TitleByPerson is the SessionTitleBy of a title the person gave.
+const TitleByPerson = "person"
 
 // Message is the body of POST RouteMessages.
 type Message struct {
