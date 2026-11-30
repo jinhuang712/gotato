@@ -48,4 +48,4 @@ A ring in the composer shows how full the model's context is. The Overview pane 
 
 ### Model
 
-The model is set by 4 environment variables: `ANTHROPIC_API_KEY` · `GOTATO_MODEL` · `GOTATO_EFFORT` · `GOTATO_ENDPOINT`. A key that is not in the environment is read from `~/.config/gotato/env`. The composer switches model and effort for the next Run.
+The model is set by 4 environment variables: `ANTHROPIC_API_KEY` · `GOTATO_MODEL` · `GOTATO_EFFORT` · `GOTATO_ENDPOINT`. One that is not in the environment is read from `~/.config/gotato/env`, a file of `NAME=value` lines, and the Daemon reads it again for each prompt, so a key written while it runs serves the next one. The composer switches model and effort for the next Run.

@@ -73,7 +73,10 @@ func serve(cfg provider.Config) (*client.Client, func() error, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("find the home directory: %w", err)
 	}
-	harness, err := local.New(local.Config{GlobalDir: local.DirsOf(home).Global, Provider: cfg})
+	harness, err := local.New(local.Config{
+		GlobalDir: local.DirsOf(home).Global,
+		Provider:  func() provider.Config { return cfg },
+	})
 	if err != nil {
 		return nil, nil, err
 	}

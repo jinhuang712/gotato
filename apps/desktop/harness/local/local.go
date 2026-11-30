@@ -37,8 +37,9 @@ type Config struct {
 	Version string
 	// Socket is the Daemon's socket, reported in its Status.
 	Socket string
-	// Provider names the endpoint, the key, and the default model and effort.
-	Provider provider.Config
+	// Provider reads the endpoint, the key, and the default model and effort,
+	// each time one is needed.
+	Provider func() provider.Config
 	// NewModel builds the model of a model and effort. Nil is provider.New
 	// on Provider.
 	NewModel func(model, effort string) (gotato.Model, error)

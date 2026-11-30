@@ -31,9 +31,11 @@ type Config struct {
 	GlobalDir string
 	// Version is the Daemon's version, reported in Status.
 	Version string
-	// Provider names the endpoint, the key, and the default model and effort.
-	// The key may be empty.
-	Provider provider.Config
+	// Provider reads the endpoint, the key, and the default model and effort.
+	// It is called for each Prompt and each model call, so a key written
+	// while the Daemon runs serves the next Run. The key may be empty, and
+	// nil is an empty Config.
+	Provider func() provider.Config
 	// Models are the models offered. Empty is DefaultModels.
 	Models []contract.ModelInfo
 	// NewModel builds the model of a model and effort. Nil is provider.New on
@@ -75,7 +77,6 @@ const setAsideAfter = 30 * time.Minute
 type Harness struct {
 	cfg           Config
 	models        []contract.ModelInfo
-	keySet        bool
 	defaultModel  string
 	defaultEffort string
 	started       time.Time
@@ -93,6 +94,7 @@ type Harness struct {
 	running    map[string]bool
 	ended      map[string]chan struct{}
 	registered map[string]bool
+	keySeen    bool
 	draining   bool
 	runs       sync.WaitGroup
 	watched    chan struct{}
@@ -108,9 +110,9 @@ func New(cfg Config) (*Harness, error) {
 	h := &Harness{
 		cfg:           cfg,
 		models:        cfg.Models,
-		keySet:        cfg.NewModel != nil || cfg.Provider.APIKey != "",
-		defaultModel:  orDefault(cfg.Provider.Model, provider.DefaultModel),
-		defaultEffort: orDefault(cfg.Provider.Effort, provider.DefaultEffort),
+		keySeen:       cfg.NewModel != nil || provided(cfg).APIKey != "",
+		defaultModel:  orDefault(provided(cfg).Model, provider.DefaultModel),
+		defaultEffort: orDefault(provided(cfg).Effort, provider.DefaultEffort),
 		started:       time.Now(),
 		profiles:      profile.NewRegistry(nil),
 		sessions:      map[string]*facts{},

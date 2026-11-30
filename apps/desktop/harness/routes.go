@@ -55,8 +55,8 @@ func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
 func (h *Harness) catalog(w http.ResponseWriter, r *http.Request) {
 	workspace := r.URL.Query().Get("workspace")
 	catalog := contract.Catalog{
-		KeySet:        h.keySet,
-		Endpoint:      orDefault(h.cfg.Provider.Endpoint, provider.DefaultEndpoint),
+		KeySet:        h.keySet(),
+		Endpoint:      orDefault(h.provider().Endpoint, provider.DefaultEndpoint),
 		Models:        h.models,
 		Efforts:       Efforts,
 		DefaultModel:  h.defaultModel,

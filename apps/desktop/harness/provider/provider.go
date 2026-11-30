@@ -51,10 +51,15 @@ func New(cfg Config) (gotato.Model, error) {
 	}
 	wire := model.AnthropicMessages{Version: DefaultVersion}
 	conn := model.Connection{Endpoint: endpoint, APIKey: cfg.APIKey}
-	described := gotato.ModelConfig{
-		Name:     cfg.Model,
+	return model.New(wire, conn, Describe(cfg.Model, cfg.Effort))
+}
+
+// Describe is what the Model of a model id and an effort says of itself: its
+// name, its window and how hard it works. New's Model reports the same.
+func Describe(name, effort string) gotato.ModelConfig {
+	return gotato.ModelConfig{
+		Name:     name,
 		Facts:    gotato.ModelFacts{Window: gotato.WindowTokens(windowTokens), CacheRetention: cacheRetention},
-		Sampling: gotato.Sampling{ReasoningEffort: cfg.Effort},
+		Sampling: gotato.Sampling{ReasoningEffort: effort},
 	}
-	return model.New(wire, conn, described)
 }

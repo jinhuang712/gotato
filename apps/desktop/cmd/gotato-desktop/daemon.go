@@ -50,11 +50,15 @@ func runDaemon() error {
 	// PATH is in place long before an Agent runs its first command.
 	go adoptLoginPath()
 	// A missing key is no reason to stop: the Daemon serves everything but a
-	// Prompt, and the window says what is missing.
-	cfg, _ := provider.FromEnv()
+	// Prompt, the window says what is missing, and the key file is read again
+	// for each Prompt.
+	read := func() provider.Config {
+		cfg, _ := provider.FromEnv()
+		return cfg
+	}
 	harness, err := local.New(local.Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: version(),
-		Socket: daemon.SocketPath(dirs.Run, os.Getpid()), Provider: cfg,
+		Socket: daemon.SocketPath(dirs.Run, os.Getpid()), Provider: read,
 	})
 	if err != nil {
 		return err

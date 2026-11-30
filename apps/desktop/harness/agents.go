@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -95,32 +96,84 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	return name, nil
 }
 
-// buildModel is the model of a model and effort: Config.NewModel's, the
-// provider's, or with no key one that refuses every call.
+// buildModel is the model of a model and effort: Config.NewModel's, or one
+// on the provider.
 func (h *Harness) buildModel(model, effort string) (gotato.Model, error) {
-	switch {
-	case h.cfg.NewModel != nil:
+	if h.cfg.NewModel != nil {
 		return h.cfg.NewModel(model, effort)
-	case h.cfg.Provider.APIKey != "":
-		cfg := h.cfg.Provider
-		cfg.Model, cfg.Effort = model, effort
-		return provider.New(cfg)
-	default:
-		// [CONTRACT] with no key a Session can still be created and listed; its
-		// profile needs a model, and a Prompt is refused before it reaches it.
-		return noKeyModel{name: model}, nil
 	}
+	return &providerModel{read: h.provider, name: model, effort: effort}, nil
 }
 
-// noKeyModel stands for a model when no API key is set: every call fails.
-type noKeyModel struct{ name string }
+// provided is the provider's Config as it stands, empty with no Provider.
+func provided(cfg Config) provider.Config {
+	if cfg.Provider == nil {
+		return provider.Config{}
+	}
+	return cfg.Provider()
+}
+
+// provider is the provider's Config as it stands.
+func (h *Harness) provider() provider.Config { return provided(h.cfg) }
+
+// keySet reports whether a Prompt has a model to reach: Config.NewModel, or
+// a key at the provider. The first time it finds a key that was missing, or
+// misses one that was there, it tells every Client the catalog changed.
+func (h *Harness) keySet() bool {
+	set := h.cfg.NewModel != nil || h.provider().APIKey != ""
+	h.mu.Lock()
+	changed := set != h.keySeen
+	h.keySeen = set
+	h.mu.Unlock()
+	if changed {
+		h.hub.send(contract.NoticeCatalog)
+	}
+	return set
+}
+
+// providerModel is a profile's model on the provider. It reads the
+// provider's Config on each call, so a key written while the Daemon runs
+// serves the next Run.
+type providerModel struct {
+	read         func() provider.Config
+	name, effort string
+
+	mu    sync.Mutex
+	built gotato.Model
+	from  provider.Config
+}
 
 // Stream implements gotato.Model.
-func (m noKeyModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
-	return nil, errNoKey
+func (m *providerModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+	current, err := m.current()
+	if err != nil {
+		return nil, err
+	}
+	return current.Stream(ctx, request)
+}
+
+// current is the Model of the provider's Config as it stands. It is built
+// again only when the Config changed, so its connections are kept.
+func (m *providerModel) current() (gotato.Model, error) {
+	cfg := m.read()
+	if cfg.APIKey == "" {
+		// [CONTRACT] with no key a Session can still be created and listed; its
+		// profile needs a model, and a Prompt is refused before it reaches it.
+		return nil, errNoKey
+	}
+	cfg.Model, cfg.Effort = m.name, m.effort
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.built != nil && cfg == m.from {
+		return m.built, nil
+	}
+	built, err := provider.New(cfg)
+	if err != nil {
+		return nil, err
+	}
+	m.built, m.from = built, cfg
+	return built, nil
 }
 
 // Config implements gotato.Model.
-func (m noKeyModel) Config() gotato.ModelConfig {
-	return gotato.ModelConfig{Name: m.name, Facts: gotato.ModelFacts{Window: gotato.WindowTokens(modelWindowTokens)}}
-}
+func (m *providerModel) Config() gotato.ModelConfig { return provider.Describe(m.name, m.effort) }
