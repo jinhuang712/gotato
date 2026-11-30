@@ -1,7 +1,10 @@
 package window
 
 import (
+	"errors"
 	"time"
+
+	"github.com/jinhuang712/gotato/apps/desktop/client"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -27,12 +30,12 @@ func (a *App) reload() {
 	go func() {
 		status, err := a.cfg.Backend.Status(a.ctx)
 		if err != nil {
-			a.cfg.Post(func() { a.link = linkRetrying })
+			a.cfg.Post(func() { a.lost(err) })
 			return
 		}
 		catalog, err := a.cfg.Backend.Catalog(a.ctx, workspace)
 		a.cfg.Post(func() {
-			a.status, a.link = status, linkUp
+			a.status, a.link, a.startFailed = status, linkUp, false
 			if err == nil {
 				a.catalog, a.loaded = catalog, true
 			}
@@ -48,10 +51,10 @@ func (a *App) reloadSessions() {
 		list, err := a.cfg.Backend.Sessions(a.ctx)
 		a.cfg.Post(func() {
 			if err != nil {
-				a.link = linkRetrying
+				a.lost(err)
 				return
 			}
-			a.sessions, a.link = list, linkUp
+			a.sessions, a.link, a.startFailed = list, linkUp, false
 		})
 	}()
 }
@@ -67,7 +70,7 @@ func (a *App) listen() {
 			return
 		}
 		a.cfg.Post(func() {
-			a.link = linkRetrying
+			a.lost(err)
 			if err != nil {
 				a.status.PID = 0
 			}
@@ -79,6 +82,14 @@ func (a *App) listen() {
 		}
 		a.cfg.Post(a.reload)
 	}
+}
+
+// lost notes a call to the Daemon that failed with err: the connection is
+// made again, and when no Daemon answers and none started, the window says
+// so.
+func (a *App) lost(err error) {
+	a.link = linkRetrying
+	a.startFailed = errors.Is(err, client.ErrStart)
 }
 
 // noticed takes one notice of the Daemon: it loads again what the notice

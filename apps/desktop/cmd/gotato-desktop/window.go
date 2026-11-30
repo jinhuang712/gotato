@@ -50,7 +50,7 @@ func runWindow() error {
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
 		SaveFile:   func(name string, data []byte) { saveFile(win, home, name, data) },
 	}
-	daemon, err := connect(home, "")
+	daemon, err := connectWindow(home, "")
 	if err != nil {
 		cfg.Problem = "The Daemon did not start: " + err.Error()
 	} else {
@@ -74,10 +74,24 @@ func runWindow() error {
 // connect finds the Daemon of this build under a home directory, or starts
 // executable as one. An empty executable is this program.
 func connect(home, executable string) (*client.Client, error) {
+	return client.Connect(context.Background(), connectConfig(home, executable))
+}
+
+// connectWindow connects as connect does, with a Client that finds or starts
+// a Daemon again the same way when its Daemon is gone.
+func connectWindow(home, executable string) (*client.Client, error) {
+	cfg := connectConfig(home, executable)
+	cfg.Redial = true
+	return client.Connect(context.Background(), cfg)
+}
+
+// connectConfig says where the Daemon of this build under a home directory
+// listens and how to start executable as one.
+func connectConfig(home, executable string) client.ConnectConfig {
 	dirs := local.DirsOf(home)
-	return client.Connect(context.Background(), client.ConnectConfig{
+	return client.ConnectConfig{
 		RunDir: dirs.Run, Version: version(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
-	})
+	}
 }
 
 // pickFolder asks the person for a folder with the system's dialog. It

@@ -39,6 +39,10 @@ func (a *App) dockBlocks(c *ui.Context, cv *conversation) {
 	a.queueBlock(c, cv)
 }
 
+// lineStartFailed is the line over the composer while the Daemon is gone
+// and a new one did not start.
+const lineStartFailed = "The Daemon stopped and a new one did not start. Trying again."
+
 // bannerText is the one line over the composer that says what is wrong, and
 // its colors: what the last message could not do, in red; or a Daemon that
 // does not answer or a missing key, in gray. It blocks nothing.
@@ -48,6 +52,8 @@ func (a *App) bannerText(cv *conversation) (text string, ground, ink ui.Color) {
 		return cv.problem, a.look.badSoft, a.look.bad
 	case a.problem != "":
 		return a.problem, a.look.badSoft, a.look.bad
+	case a.link != linkUp && a.startFailed:
+		return lineStartFailed, a.look.fill, a.look.text2
 	case a.link != linkUp || (cv != nil && cv.down):
 		return "Reconnecting. Your draft is kept.", a.look.fill, a.look.text2
 	case a.loaded && !a.catalog.KeySet:

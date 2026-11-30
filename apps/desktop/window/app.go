@@ -76,6 +76,9 @@ type App struct {
 	// connection to it stands.
 	status contract.Status
 	link   linkState
+	// startFailed says the Daemon is gone and the last attempt to start
+	// another failed.
+	startFailed bool
 
 	// sidebarHidden and overviewShown say which side panes show.
 	sidebarHidden bool
