@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -26,12 +27,16 @@ func version() string {
 	if err != nil {
 		return "unknown"
 	}
-	content, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return "unknown"
 	}
-	sum := sha256.Sum256(content)
-	return hex.EncodeToString(sum[:versionBytes])
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "unknown"
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:versionBytes])
 }
 
 // runDaemon serves the harness on the Daemon's socket until a signal, a
