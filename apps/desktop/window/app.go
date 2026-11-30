@@ -165,6 +165,9 @@ func (a *App) View(c *ui.Context) {
 				a.body(c)
 			}
 		})
+		if !a.settingsShown {
+			a.models.forget()
+		}
 		if a.overviewShown && !a.settingsShown && !a.showsContext() {
 			a.divider(c)
 			a.overview(c, a.conv())

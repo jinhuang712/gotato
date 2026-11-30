@@ -52,6 +52,16 @@ type modelsView struct {
 	problem string
 }
 
+// forget lets the open provider's models and their rows go while the page
+// does not show: the provider stays chosen, and its models are asked for
+// again as the page opens.
+func (m *modelsView) forget() {
+	if len(m.detail.Models) == 0 {
+		return
+	}
+	m.detail, m.list = contract.ProviderModels{}, ui.ListState{}
+}
+
 // keyFile is the file the providers' keys are set in.
 func (a *App) keyFile() string { return filepath.Join(a.globalDir(), contract.KeyFile) }
 

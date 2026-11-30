@@ -183,3 +183,17 @@ func TestModelFacts(t *testing.T) {
 		}
 	}
 }
+
+// Closing Settings lets the open provider's models go, and opening it again
+// asks for them anew.
+func TestClosingSettingsLetsTheModelsGo(t *testing.T) {
+	r, _ := newModelsRig(t)
+	r.app.ToggleSettings()
+	r.tt.Frame()
+	if n := len(r.app.models.detail.Models); n != 0 {
+		t.Fatalf("with Settings closed the window keeps %d models", n)
+	}
+	r.app.ToggleSettings()
+	r.tt.Frame()
+	r.until("the provider loads again", func() bool { return len(r.app.models.detail.Models) > 0 })
+}
