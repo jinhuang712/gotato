@@ -15,6 +15,20 @@ type Backend interface {
 	Status(ctx context.Context) (contract.Status, error)
 	// Catalog says what a new Run in a workspace would be built from.
 	Catalog(ctx context.Context, workspace string) (contract.Catalog, error)
+	// RefreshCatalog fetches the catalog of providers and models again.
+	RefreshCatalog(ctx context.Context, workspace string) (contract.Catalog, error)
+	// Provider says what a provider has: its models, and which are shown.
+	Provider(ctx context.Context, id string) (contract.ProviderModels, error)
+	// AddProvider names a provider in the person's models file.
+	AddProvider(ctx context.Context, p contract.NewProvider) (contract.ProviderInfo, error)
+	// SetKey writes a provider's key to the person's key file, and RemoveKey
+	// removes it.
+	SetKey(ctx context.Context, provider, value string) error
+	RemoveKey(ctx context.Context, provider string) error
+	// ShowModel shows a model in the composer, or stops showing it.
+	ShowModel(ctx context.Context, m contract.ShowModel) error
+	// SetDefault makes a model the default of a new conversation.
+	SetDefault(ctx context.Context, model string) error
 	// Sessions lists the conversations, most recently updated first.
 	Sessions(ctx context.Context) ([]contract.SessionInfo, error)
 	// NewSession creates a conversation.

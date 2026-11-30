@@ -52,14 +52,32 @@ func (a *App) settings(c *ui.Context) {
 				a.settingsTab(c, i, name)
 			}
 		})
+		if a.settingsPage == pageModels {
+			// The Models page scrolls its own lists, so it fills the height.
+			a.settingsColumn(c, ui.Column(c).Grow(1).MinWidth(0).MinHeight(0)).Children(func() {
+				a.pageTitle(c)
+				a.modelsPage(c)
+			})
+			return
+		}
 		ui.Scroll(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Column(c).MaxWidth(columnWidth+2*settingsPad).Padding(sidePad, settingsPad, settingsPad, settingsPad).Children(func() {
-				ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle).FontWeight(weightMedium).
-					Padding(0, 0, settingsTitleGap-settingsRowInset, 0)
+			a.settingsColumn(c, ui.Column(c)).Children(func() {
+				a.pageTitle(c)
 				ui.Column(c).Gap(settingsGroupGap).Children(func() { a.settingsPageBody(c) })
 			})
 		})
 	})
+}
+
+// settingsColumn shapes the column a page is drawn in.
+func (a *App) settingsColumn(_ *ui.Context, col ui.Element) ui.Element {
+	return col.MaxWidth(columnWidth+2*settingsPad).Padding(sidePad, settingsPad, settingsPad, settingsPad)
+}
+
+// pageTitle builds the title of the page that is open.
+func (a *App) pageTitle(c *ui.Context) {
+	ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle).FontWeight(weightMedium).
+		Padding(0, 0, settingsTitleGap-settingsRowInset, 0)
 }
 
 // settingsRowInset is how far a row's text sits under its top edge, which
@@ -85,8 +103,6 @@ func (a *App) settingsTab(c *ui.Context, i int, name string) {
 // settingsPageBody builds the groups of the page that is open.
 func (a *App) settingsPageBody(c *ui.Context) {
 	switch a.settingsPage {
-	case pageModels:
-		a.modelsPage(c)
 	case pageRules:
 		a.rulesPage(c)
 	case pageSkills:

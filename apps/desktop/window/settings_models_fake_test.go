@@ -1,0 +1,188 @@
+package window
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/gotato"
+
+	"github.com/jinhuang712/gotato/apps/desktop/contract"
+)
+
+// The fake Daemon answers the Models page's calls with nothing; the
+// modelsDaemon below records them.
+
+func (d *fakeDaemon) RefreshCatalog(ctx context.Context, workspace string) (contract.Catalog, error) {
+	return d.Catalog(ctx, workspace)
+}
+
+func (d *fakeDaemon) Provider(_ context.Context, id string) (contract.ProviderModels, error) {
+	return contract.ProviderModels{Provider: contract.ProviderInfo{ID: id, Name: id}}, nil
+}
+
+func (d *fakeDaemon) AddProvider(_ context.Context, p contract.NewProvider) (contract.ProviderInfo, error) {
+	return contract.ProviderInfo{ID: p.ID, Name: p.ID, Added: true}, nil
+}
+
+func (d *fakeDaemon) SetKey(context.Context, string, string) error        { return nil }
+func (d *fakeDaemon) RemoveKey(context.Context, string) error             { return nil }
+func (d *fakeDaemon) ShowModel(context.Context, contract.ShowModel) error { return nil }
+func (d *fakeDaemon) SetDefault(context.Context, string) error            { return nil }
+
+// modelsDaemon is a fake Daemon with providers, which records what the
+// Models page asks of it.
+type modelsDaemon struct {
+	*fakeDaemon
+	mu       sync.Mutex
+	catalog  contract.Catalog
+	models   map[string][]contract.ShownModel
+	calls    []string
+	keys     []string
+	added    []contract.NewProvider
+	shown    []contract.ShowModel
+	refused  error
+	refreshN int
+}
+
+// errNoSource is what a refresh fails with when the test says so.
+var errNoSource = errors.New("catalog: fetch: the source answered 503")
+
+func (d *modelsDaemon) Catalog(context.Context, string) (contract.Catalog, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	c := d.catalog
+	c.Providers = slices.Clone(c.Providers)
+	return c, nil
+}
+
+func (d *modelsDaemon) RefreshCatalog(ctx context.Context, workspace string) (contract.Catalog, error) {
+	d.mu.Lock()
+	d.refreshN++
+	refused := d.refused
+	d.mu.Unlock()
+	if refused != nil {
+		return contract.Catalog{}, refused
+	}
+	return d.Catalog(ctx, workspace)
+}
+
+func (d *modelsDaemon) Provider(_ context.Context, id string) (contract.ProviderModels, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := contract.ProviderModels{DefaultModel: d.catalog.DefaultModel, Models: d.models[id]}
+	for _, p := range d.catalog.Providers {
+		if p.ID == id {
+			out.Provider = p
+		}
+	}
+	return out, nil
+}
+
+func (d *modelsDaemon) AddProvider(_ context.Context, p contract.NewProvider) (contract.ProviderInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.added = append(d.added, p)
+	id := p.ID
+	if id == "" {
+		id = "own"
+	}
+	for i := range d.catalog.Providers {
+		if d.catalog.Providers[i].ID == id {
+			d.catalog.Providers[i].Added = true
+			return d.catalog.Providers[i], nil
+		}
+	}
+	info := contract.ProviderInfo{ID: id, Name: p.Name, Added: true}
+	d.catalog.Providers = append(d.catalog.Providers, info)
+	return info, nil
+}
+
+func (d *modelsDaemon) SetKey(_ context.Context, provider, value string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.keys = append(d.keys, provider+"="+value)
+	return nil
+}
+
+func (d *modelsDaemon) RemoveKey(_ context.Context, provider string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.calls = append(d.calls, "remove "+provider)
+	return nil
+}
+
+func (d *modelsDaemon) ShowModel(_ context.Context, m contract.ShowModel) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.shown = append(d.shown, m)
+	return nil
+}
+
+func (d *modelsDaemon) SetDefault(_ context.Context, model string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.calls = append(d.calls, "default "+model)
+	return nil
+}
+
+// locked runs fn under the fake's lock.
+func (d *modelsDaemon) locked(fn func()) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	fn()
+}
+
+// sampleProviders are the providers the Models page's tests and snapshots
+// show: two connected, one added with no key, and the rest of the catalog.
+func sampleProviders() []contract.ProviderInfo {
+	return []contract.ProviderInfo{
+		{ID: "anthropic", Name: "Anthropic", Connected: true, KeyVariable: "ANTHROPIC_API_KEY", Added: true},
+		{ID: "deepseek", Name: "DeepSeek", Connected: true, KeyVariable: "DEEPSEEK_API_KEY"},
+		{ID: "openrouter", Name: "OpenRouter", KeyVariable: "OPENROUTER_API_KEY", Added: true},
+		{ID: "openai", Name: "OpenAI", KeyVariable: "OPENAI_API_KEY"},
+		{ID: "mistral", Name: "Mistral", KeyVariable: "MISTRAL_API_KEY"},
+		{ID: "groq", Name: "Groq", KeyVariable: "GROQ_API_KEY"},
+		{ID: "moonshot", Name: "Moonshot AI", KeyVariable: "MOONSHOT_API_KEY"},
+	}
+}
+
+// sampleProviderModels are the models of the sample's Anthropic.
+func sampleProviderModels() []contract.ShownModel {
+	rates := func(in, out float64) *contract.Rates { return &contract.Rates{Input: in, Output: out} }
+	return []contract.ShownModel{
+		{ID: "anthropic/claude-haiku-5-5", Name: "Haiku 5.5", WindowTokens: 1_000_000, Rates: rates(0.10, 0.50), Shown: true},
+		{ID: "anthropic/claude-sonnet-5-5", Name: "Sonnet 5.5", WindowTokens: 1_000_000, Rates: rates(2, 10), Shown: true},
+		{ID: "anthropic/claude-opus-5-5", Name: "Opus 5.5", WindowTokens: 1_000_000, Rates: rates(4, 20)},
+		{ID: "anthropic/claude-fable-5-2", Name: "Fable 5.2", WindowTokens: 1_000_000, Rates: rates(8, 40)},
+		{ID: "anthropic/claude-sonnet-5", Name: "Sonnet 5", WindowTokens: 200_000, Rates: rates(2, 10)},
+		{ID: "anthropic/claude-opus-5", Name: "Opus 5", WindowTokens: 200_000, Rates: rates(4, 20)},
+		{ID: "anthropic/claude-haiku-4-5", Name: "Haiku 4.5", WindowTokens: 200_000, Rates: rates(1, 5)},
+		{ID: "anthropic/claude-test", Name: "Test model"},
+	}
+}
+
+// newModelsRig starts an App on a modelsDaemon, with Settings open on the
+// Models page.
+func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
+	t.Helper()
+	d := &modelsDaemon{
+		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 1)},
+		catalog:    contract.Catalog{KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", Providers: sampleProviders()},
+		models:     map[string][]contract.ShownModel{"anthropic": sampleProviderModels()},
+	}
+	r := &rig{t: t, daemon: d.fakeDaemon, posts: make(chan func(), 256)}
+	r.app = New(Config{Backend: d, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam",
+		OpenPath: func(string) {}})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
+	r.app.Start()
+	r.until("the catalog loads", func() bool { return r.app.loaded })
+	r.app.settingsShown, r.app.settingsPage = true, pageModels
+	r.tt.Frame()
+	r.until("the provider loads", func() bool { return len(r.app.models.detail.Models) > 0 })
+	return r, d
+}

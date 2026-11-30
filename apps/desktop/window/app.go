@@ -109,6 +109,8 @@ type App struct {
 	// conversation, and ringOpen that the context ring's panel shows.
 	contextShown bool
 	ringOpen     bool
+	// models is the state of the Models page of Settings.
+	models modelsView
 	// tasks are the Daemon's background tasks, newest first.
 	tasks []contract.TaskInfo
 	// rename is the title the person edits, moreOpen says whether the
