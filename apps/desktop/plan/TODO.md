@@ -105,7 +105,7 @@ Ordered by the checkpoint they block or inform.
 ### [P2][DISCUSSION] Where Gotato Desktop keeps its files
 
 - checkpoint: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry)
-- description: Two roots are in use, and the maintainer has not confirmed the split. What the person writes is in `~/.config/gotato`: the key file `env`, the Global `AGENTS.md` and `skills/`. The window keeps the person's preferences (theme, text size, code wrap) in `~/.gotato/window.json`. What the Daemon writes is in `~/.gotato`: `sessions/`, `run/` for the sockets ([005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), `tasks/` for the output of background tasks, and `logs/`.
+- description: Two roots are in use, and the maintainer has not confirmed the split. What the person writes is in `~/.config/gotato`: the key file `env`, the Global `AGENTS.md` and `skills/`. The window keeps the person's preferences (theme, text size, code wrap) in `~/.gotato/window.json`. The rates of a model are read from `~/.config/gotato/pricing.json`, which the person writes; a catalog of models that carries them is under discussion. What the Daemon writes is in `~/.gotato`: `sessions/`, `run/` for the sockets ([005](decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), `tasks/` for the output of background tasks, and `logs/`.
 - created: 2026-11-30
 - status: OPEN
 - found: in the review of 2026-11-30
