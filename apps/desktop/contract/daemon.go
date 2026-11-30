@@ -34,6 +34,21 @@ const (
 	RouteStopTask = "/daemon/v1/tasks/{id}/stop"
 	// RouteShutdown answers POST by draining the Daemon and ending it.
 	RouteShutdown = "/daemon/v1/shutdown"
+	// RouteProviders answers POST (NewProvider) with the ProviderInfo of the
+	// provider it named in ModelsFile.
+	RouteProviders = "/daemon/v1/providers"
+	// RouteProvider answers GET with the ProviderModels of the provider {id}.
+	RouteProvider = "/daemon/v1/providers/{id}"
+	// RouteProviderKey answers POST (SetKey) with 204 once the key of the
+	// provider {id} is written to KeyFile, and DELETE with 204 once it is
+	// removed from it. No route ever answers with a key.
+	RouteProviderKey = "/daemon/v1/providers/{id}/key"
+	// RouteShowModel answers POST (ShowModel) with 204 once the model is
+	// shown in the composer, or no longer is.
+	RouteShowModel = "/daemon/v1/models/shown"
+	// RouteDefaultModel answers POST (SetDefault) with 204 once the model is
+	// the default of a new conversation.
+	RouteDefaultModel = "/daemon/v1/models/default"
 )
 
 // The kinds of a Notice on RouteEvents.
@@ -173,6 +188,55 @@ type ProviderInfo struct {
 	Connected bool `json:"connected"`
 	// KeyVariable is the variable to set its key in.
 	KeyVariable string `json:"key_variable,omitempty"`
+	// Added is true when the person names it in ModelsFile: one they added
+	// from the catalog, or one of their own.
+	Added bool `json:"added,omitempty"`
+}
+
+// ProviderModels is the answer of GET RouteProvider: the provider, every
+// model it has, newest first, and the default model.
+type ProviderModels struct {
+	Provider     ProviderInfo `json:"provider"`
+	Models       []ShownModel `json:"models"`
+	DefaultModel string       `json:"default_model"`
+}
+
+// ShownModel is one model of a provider, and whether the composer offers
+// it.
+type ShownModel struct {
+	ModelInfo
+	Shown bool `json:"shown"`
+}
+
+// NewProvider is the body of POST RouteProviders. With ID alone it adds the
+// catalog's provider of that ID. With Name, Wire, Endpoint and KeyVariable
+// it adds a provider of the person's own, whose ID is made from its name.
+type NewProvider struct {
+	ID          string `json:"id,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Wire        string `json:"wire,omitempty"`
+	Endpoint    string `json:"endpoint,omitempty"`
+	KeyVariable string `json:"key_variable,omitempty"`
+	// Models are the names of the provider's models, as it knows them.
+	Models []string `json:"models,omitempty"`
+}
+
+// SetKey is the body of POST RouteProviderKey.
+type SetKey struct {
+	Value string `json:"value"`
+}
+
+// ShowModel is the body of POST RouteShowModel. Model is
+// "<provider>/<model>".
+type ShowModel struct {
+	Model string `json:"model"`
+	Shown bool   `json:"shown"`
+}
+
+// SetDefault is the body of POST RouteDefaultModel. Model is
+// "<provider>/<model>"; the effort stays when the model takes it.
+type SetDefault struct {
+	Model string `json:"model"`
 }
 
 // ModelInfo is one model a Run can use.

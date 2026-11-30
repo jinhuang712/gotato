@@ -28,6 +28,8 @@ const preferredEffort = "high"
 type Account struct {
 	ID string
 	catalog.Provider
+	// Added is true when the person names the provider in the models file.
+	Added bool
 	// key is the provider's key; empty is not connected. It is never
 	// written out.
 	key string
@@ -89,7 +91,8 @@ func Read(c catalog.Catalog, dir string, getenv func(string) string) Setup {
 			s.problems = append(s.problems, fmt.Sprintf("%s: the provider %s names no known wire and endpoint", contract.ModelsFile, id))
 			continue
 		}
-		s.Accounts = append(s.Accounts, Account{ID: id, Provider: p, key: keyOf(p.Env, getenv, keys)})
+		_, added := settings.Providers[id]
+		s.Accounts = append(s.Accounts, Account{ID: id, Provider: p, Added: added, key: keyOf(p.Env, getenv, keys)})
 	}
 	s.show = settings.Show
 	s.Default = s.defaultOf(settings.Default)
@@ -215,11 +218,17 @@ func (s Setup) shown() []contract.ModelInfo {
 
 // newest are the provider's newest models, newest first.
 func (a Account) newest() []contract.ModelInfo {
+	all := a.All()
+	return all[:min(newestShown, len(all))]
+}
+
+// All are every model of the provider, newest first.
+func (a Account) All() []contract.ModelInfo {
 	names := slices.SortedFunc(maps.Keys(a.Models), func(x, y string) int {
 		return cmp.Or(cmp.Compare(a.Models[y].Released, a.Models[x].Released), cmp.Compare(x, y))
 	})
-	out := make([]contract.ModelInfo, 0, newestShown)
-	for _, name := range names[:min(newestShown, len(names))] {
+	out := make([]contract.ModelInfo, 0, len(names))
+	for _, name := range names {
 		out = append(out, Found{ID: a.ID + idSeparator + name, Name: name, Account: a, Model: a.Models[name]}.Info())
 	}
 	return out
@@ -237,9 +246,29 @@ func (f Found) Info() contract.ModelInfo {
 func (s Setup) Providers() []contract.ProviderInfo {
 	out := make([]contract.ProviderInfo, len(s.Accounts))
 	for i, a := range s.Accounts {
-		out[i] = contract.ProviderInfo{ID: a.ID, Name: cmp.Or(a.Name, a.ID), Connected: a.Connected(), KeyVariable: a.KeyVariable()}
+		out[i] = a.Info()
 	}
 	return out
+}
+
+// Info is the provider as the catalog route lists it.
+func (a Account) Info() contract.ProviderInfo {
+	return contract.ProviderInfo{ID: a.ID, Name: cmp.Or(a.Name, a.ID), Connected: a.Connected(), KeyVariable: a.KeyVariable(), Added: a.Added}
+}
+
+// Account is the provider of an ID.
+func (s Setup) Account(id string) (Account, bool) {
+	for _, a := range s.Accounts {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return Account{}, false
+}
+
+// Shows reports whether the composer offers the model of a whole ID.
+func (s Setup) Shows(id string) bool {
+	return slices.ContainsFunc(s.Offered(), func(m contract.ModelInfo) bool { return m.ID == id })
 }
 
 // cheapest is the ID of the offered model with the lowest input rate, so

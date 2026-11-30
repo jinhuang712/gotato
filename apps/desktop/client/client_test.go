@@ -116,6 +116,23 @@ func TestCallsSendTheirMethodPathAndBody(t *testing.T) {
 			"GET", "/daemon/v1/tasks", "", []contract.TaskInfo{{ID: "t1", PID: 9}}},
 		{"stop task", ``, func(c *Client) (any, error) { return nil, c.StopTask(ctx, "t1") },
 			"POST", "/daemon/v1/tasks/t1/stop", "", nil},
+		{"refresh", `{"key_set":true}`, func(c *Client) (any, error) { return c.RefreshCatalog(ctx, "/w") },
+			"POST", "/daemon/v1/catalog/refresh?workspace=%2Fw", "", contract.Catalog{KeySet: true}},
+		{"provider", `{"provider":{"id":"p","name":"P"},"models":[{"id":"p/m","window_tokens":0,"shown":true}]}`,
+			func(c *Client) (any, error) { return c.Provider(ctx, "p") }, "GET", "/daemon/v1/providers/p", "",
+			contract.ProviderModels{Provider: contract.ProviderInfo{ID: "p", Name: "P"}, Models: []contract.ShownModel{{ID: "p/m", Shown: true}}}},
+		{"add provider", `{"id":"p","name":"P","added":true}`, func(c *Client) (any, error) {
+			return c.AddProvider(ctx, contract.NewProvider{ID: "p"})
+		}, "POST", "/daemon/v1/providers", `{"id":"p"}`, contract.ProviderInfo{ID: "p", Name: "P", Added: true}},
+		{"set key", ``, func(c *Client) (any, error) { return nil, c.SetKey(ctx, "p", "v") },
+			"POST", "/daemon/v1/providers/p/key", `{"value":"v"}`, nil},
+		{"remove key", ``, func(c *Client) (any, error) { return nil, c.RemoveKey(ctx, "p") },
+			"DELETE", "/daemon/v1/providers/p/key", "", nil},
+		{"show model", ``, func(c *Client) (any, error) {
+			return nil, c.ShowModel(ctx, contract.ShowModel{Model: "p/m", Shown: true})
+		}, "POST", "/daemon/v1/models/shown", `{"model":"p/m","shown":true}`, nil},
+		{"set default", ``, func(c *Client) (any, error) { return nil, c.SetDefault(ctx, "p/m") },
+			"POST", "/daemon/v1/models/default", `{"model":"p/m"}`, nil},
 		{"shutdown", ``, func(c *Client) (any, error) { return nil, c.Shutdown(ctx) },
 			"POST", "/daemon/v1/shutdown", "", nil},
 		{"abort", `{"status":"abort_requested"}`, func(c *Client) (any, error) { return nil, c.Abort(ctx, "s") },
