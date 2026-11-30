@@ -108,10 +108,16 @@ func (h *Harness) settleLater(id string) {
 // settleNow settles the Session if it needs it. It reports false, with no
 // error, when the holder of a Session in use still counts as alive.
 func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
-	rec, calls, needed, err := h.unsettled(ctx, id)
-	if err != nil || !needed {
-		return err == nil, err
+	rec, err := store.Open(ctx, h.records, id)
+	if err != nil {
+		return false, fmt.Errorf("harness: read session %s to settle it: %w", id, err)
 	}
+	running, suspect := unsettled(rec)
+	if !suspect {
+		return true, nil
+	}
+	// The holder is asked before the log is read, so a Session another
+	// Daemon runs costs one small read a look.
 	holder, busy := rec.Holder()
 	if busy && holder.Instance == h.runner.Instance() {
 		return true, nil
@@ -121,32 +127,28 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 			return false, err
 		}
 	}
+	events, err := store.StoredEvents(ctx, h.records, id, 0, 0)
+	if err != nil {
+		return false, fmt.Errorf("harness: read the log of session %s: %w", id, err)
+	}
+	calls := openCalls(events)
+	if !running && len(calls) == 0 {
+		return true, nil
+	}
 	return true, h.writeResults(ctx, id, calls)
 }
 
-// unsettled reads the Session and reports whether a stopped Daemon left it
-// unsettled: its last Run never ended, or a call of a Run that ended as
-// interrupted has no result. Only such a Session's whole log is read.
-func (h *Harness) unsettled(ctx context.Context, id string) (*record.Record, []openCall, bool, error) {
-	rec, err := store.Open(ctx, h.records, id)
-	if err != nil {
-		return nil, nil, false, fmt.Errorf("harness: read session %s to settle it: %w", id, err)
-	}
+// unsettled reports whether the Session's last Run never ended, and whether
+// a stopped Daemon may have left the Session unsettled: that, or a last Run
+// that ended as interrupted, whose calls may have no result.
+func unsettled(rec *record.Record) (running, suspect bool) {
 	runs := rec.Runs()
 	if len(runs) == 0 {
-		return rec, nil, false, nil
+		return false, false
 	}
 	last := runs[len(runs)-1]
-	running := last.EndedAt.IsZero()
-	if !running && last.Error != causeInterrupted {
-		return rec, nil, false, nil
-	}
-	events, err := store.StoredEvents(ctx, h.records, id, 0, 0)
-	if err != nil {
-		return nil, nil, false, fmt.Errorf("harness: read the log of session %s: %w", id, err)
-	}
-	calls := openCalls(events)
-	return rec, calls, running || len(calls) > 0, nil
+	running = last.EndedAt.IsZero()
+	return running, running || last.Error == causeInterrupted
 }
 
 // holderAlive reports whether the holder of a Session in use counts as
