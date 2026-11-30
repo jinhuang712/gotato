@@ -23,10 +23,11 @@ Issues
     ├── ⬜ I11: A first run on screen with a real model
     ├── ⬜ I13: The prototype pages are behind the window
     ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
-    └── ⬜ I15: The window keeps every conversation it opened
+    ├── ⬜ I15: The window keeps every conversation it opened
+    └── ⬜ I16: A model sometimes writes the list of an edit as broken text
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 4 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -200,3 +201,15 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
   - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
 - next: Let a conversation go when it is neither shown nor running, and read the window's memory before and after opening 50 conversations.
 
+---
+
+## I16: A model sometimes writes the list of an edit as broken text
+
+- status: ⬜ open
+- checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
+- type: bug
+- why: On a task that fixes three bugs, `claude-haiku-5-5` sent `edit` three calls at once whose `edits` was a text that began like a list and broke off, in 1 run of 3; the runtime refused each for its shape, and the model sent them again a request later. Since 2026-12-01 `edit` also takes one replacement as two strings, which the model then used in 4 runs of 6, and the broken list still came in 1 of those 6.
+- found: by a comparison run with a real model, 2026-12-01
+- touches:
+  - [F3.2: Write and edit a file](../features/F3-tools.md#f32-write-and-edit-a-file)
+- next: Count the refused calls over the task set once [I5](#i5-the-task-set-and-root-eval-pipeline) exists (`D4.B1`), and decide whether the list stays in the tool at all.

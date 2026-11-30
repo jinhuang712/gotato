@@ -283,7 +283,7 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
 | Claude Code, without the person's settings | 60,044 | 51,572 | 374 | $0.0024 as it reports |
 | Claude Code, as configured on the machine | 105,188 | 80,632 | 1,259 | $0.0064 as it reports |
 
-On 2026-11-30 two larger tasks through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests)
+A second task, run 3 times by hand the same day, has the Agent find and fix 3 bugs in a small Go package and run its tests; both tools passed every run. Median run: Gotato Desktop sent 13,552 prompt tokens in 4 requests for about $0.0009, and Claude Code without the person's settings 84,106 in 9 requests for $0.0023. On 2026-11-30 two tasks through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests)
 
 ---
 
@@ -303,7 +303,7 @@ On 2026-11-30 two larger tasks through the live smoke test cost $0.0013 and $0.0
 M2 = wall seconds from task start to final Run settle (with 5-part D2.L2 attribution)
 ```
 
-**Last value**: 2026-12-01, loose, not from `/eval/`: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), median wall time of 3 runs, the process's start and end included: 2.7 s for Gotato Desktop's headless command, 5.3 s for Claude Code without the person's settings and 10.8 s with them, all three on `claude-haiku-5-5` in 3 requests. On their own models, so not comparable in time: Codex CLI 13.9 s, pi 10.7 s, agy 18.2 s. No attribution. On 2026-11-30 the two tasks of the live smoke test took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply
+**Last value**: 2026-12-01, loose, not from `/eval/`: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), median wall time of 3 runs, the process's start and end included: 2.7 s for Gotato Desktop's headless command, 5.3 s for Claude Code without the person's settings and 10.8 s with them, all three on `claude-haiku-5-5` in 3 requests. On their own models, so not comparable in time: Codex CLI 13.9 s, pi 10.7 s, agy 18.2 s. On the second task of M1 (fix 3 bugs, run the tests), Gotato Desktop took 6.2, 7.0 and 10.6 s and Claude Code without the person's settings 10.3, 10.5 and 17.7 s. No attribution. On 2026-11-30 the two tasks of the live smoke test took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply
 
 ---
 

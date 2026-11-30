@@ -62,8 +62,10 @@ one_cli() { # name run command...
 	dir="$work/$name-$run"
 	mkdir -p "$dir"
 	printf 'alpha\nbeta\ngamma\n' >"$dir/list.txt"
+	# The tool's output stays out of the folder it works in, where it would read it.
+	local log="$out/compare-cli-$name-$run"
 	start=$(now)
-	(cd "$dir" && exec "$@" >"$dir/.out" 2>"$dir/.err" </dev/null) &
+	(cd "$dir" && exec "$@" >"$log.out" 2>"$log.err" </dev/null) &
 	pid=$!
 	while kill -0 "$pid" 2>/dev/null; do
 		line=$(tree_of "$pid")
@@ -80,8 +82,6 @@ one_cli() { # name run command...
 		--argjson exit "$status" --argjson task_done "$done_ok" \
 		'{tool: $tool, run: $run, seconds: $seconds, peak_rss_mb: $peak_mb, peak_processes: $processes, exit: $exit, task_done: $task_done}' \
 		| tee -a "$out/compare-cli.jsonl"
-	cp "$dir/.out" "$out/compare-cli-$name-$run.out" 2>/dev/null || true
-	cp "$dir/.err" "$out/compare-cli-$name-$run.err" 2>/dev/null || true
 }
 
 cli() {
@@ -174,7 +174,7 @@ dozen_claude() {
 			mkdir -p "$work/c$i"
 			printf 'alpha\nbeta\ngamma\n' >"$work/c$i/list.txt"
 			(cd "$work/c$i" && exec claude -p "$task" --model claude-haiku-5-5 --permission-mode acceptEdits --output-format json \
-				--setting-sources project --strict-mcp-config >.out 2>.err </dev/null) &
+				--setting-sources project --strict-mcp-config >"$work/c$i.out" 2>"$work/c$i.err" </dev/null) &
 		done
 		wait
 		touch "$work/dozen.done"
