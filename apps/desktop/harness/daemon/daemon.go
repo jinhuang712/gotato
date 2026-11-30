@@ -90,6 +90,10 @@ func listen(runDir string) (net.Listener, string, error) {
 		return nil, "", fmt.Errorf("daemon: create %s: %w", runDir, err)
 	}
 	socket := SocketPath(runDir, os.Getpid())
+	// [FAILURE-CLASS] the system refuses a long path with a bare "invalid argument"; the error names the cause.
+	if len(socket) > maxSocketPath {
+		return nil, "", fmt.Errorf("daemon: the socket path %s is too long: %d bytes, and the system allows %d", socket, len(socket), maxSocketPath)
+	}
 	// [LIVENESS] a socket left by an earlier process of this pid would block Listen.
 	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, "", fmt.Errorf("daemon: remove the old socket: %w", err)
@@ -110,6 +114,9 @@ func listen(runDir string) (net.Listener, string, error) {
 	}
 	return listener, socket, nil
 }
+
+// maxSocketPath is the longest path of a Unix socket the system allows.
+const maxSocketPath = len(syscall.RawSockaddrUnix{}.Path)
 
 // bindingSuffix ends the name a socket is bound under before it is private.
 // It is no longer than socketSuffix, so the name fits where the socket's does.

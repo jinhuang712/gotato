@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,5 +193,20 @@ func TestSocketsRemovesStaleFiles(t *testing.T) {
 		if _, err := os.Stat(file); !os.IsNotExist(err) {
 			t.Errorf("%s is still there", file)
 		}
+	}
+}
+
+// A socket path longer than the system allows is refused with its length,
+// not with the system's bare "invalid argument".
+func TestATooLongSocketPathSaysSo(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), strings.Repeat("d", maxSocketPath))
+	listener, _, err := listen(dir)
+	if err == nil {
+		_ = listener.Close()
+		t.Fatal("a socket path too long was listened on")
+	}
+	socket := SocketPath(dir, os.Getpid())
+	if !strings.Contains(err.Error(), "too long") || !strings.Contains(err.Error(), strconv.Itoa(len(socket))) {
+		t.Errorf("the error is %q, want it to name the length %d", err, len(socket))
 	}
 }
