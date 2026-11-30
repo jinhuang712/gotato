@@ -22,7 +22,7 @@ var errNoTask = gotato.ErrorOf(gotato.CodeNotFound, "harness: no such task")
 // Handler serves the runtime's HTTP contract and the Daemon's routes.
 func (h *Harness) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/", h.api)
+	mux.Handle("/", h.recovering(h.api))
 	mux.HandleFunc("GET "+contract.RouteStatus, h.status)
 	mux.HandleFunc("GET "+contract.RouteEvents, h.events)
 	mux.HandleFunc("GET "+contract.RouteCatalog, h.answerCatalog)

@@ -44,6 +44,9 @@ const (
 	MetaLog = "log"
 	// MetaSkill is the name of the skill a call loaded.
 	MetaSkill = "skill"
+	// MetaInterrupted is "true" on the result a Daemon wrote for a call that
+	// was running, or waiting to run, when the Daemon before it stopped.
+	MetaInterrupted = "interrupted"
 )
 
 // The keys of a Session's metadata that the harness writes.

@@ -82,6 +82,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 	if !h.keySet(setup) {
 		return errNoKey
 	}
+	h.settle(ctx, id)
 	f, err := h.facts(ctx, id)
 	if err != nil {
 		return err

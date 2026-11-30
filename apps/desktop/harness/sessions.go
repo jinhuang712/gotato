@@ -252,6 +252,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 		writeError(w, gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the title is blank"))
 		return
 	}
+	h.settle(r.Context(), id)
 	f, err := h.facts(r.Context(), id)
 	if err != nil {
 		writeError(w, err)

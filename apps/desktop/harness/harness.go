@@ -98,6 +98,14 @@ type Harness struct {
 	runs       sync.WaitGroup
 	watched    chan struct{}
 
+	// settleMu guards settled, the Sessions settled after a stopped Daemon,
+	// and waiting, those whose last holder still counts as alive; settles
+	// are the goroutines that wait for those holders.
+	settleMu sync.Mutex
+	settled  map[string]bool
+	waiting  map[string]bool
+	settles  sync.WaitGroup
+
 	shutdownOnce sync.Once
 	shutdown     chan struct{}
 	closeOnce    sync.Once
@@ -115,6 +123,8 @@ func New(cfg Config) (*Harness, error) {
 		running:    map[string]bool{},
 		ended:      map[string]chan struct{}{},
 		registered: map[string]bool{},
+		settled:    map[string]bool{},
+		waiting:    map[string]bool{},
 		watched:    make(chan struct{}),
 		shutdown:   make(chan struct{}),
 	}
@@ -218,6 +228,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		h.cancel()
 		h.hub.close()
 		<-h.watched
+		h.settles.Wait()
 		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx))
 	})
 	return h.closeErr
