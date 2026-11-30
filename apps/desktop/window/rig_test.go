@@ -138,6 +138,10 @@ type rig struct {
 	tt     *ui.Tester
 	daemon *fakeDaemon
 	posts  chan func()
+	// builds counts the times the view was built, and typing says the
+	// composer had the focus when it was built last.
+	builds int
+	typing bool
 }
 
 // newRig starts an App on a fake Daemon that has a key set.
@@ -146,7 +150,11 @@ func newRig(t *testing.T) *rig {
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 64)}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
-	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)
+	r.tt = ui.NewTesterWith(func(c *ui.Context) {
+		r.builds++
+		r.app.View(c)
+		r.typing = r.app.composer.Focused(c)
+	}, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
 	r.until("the catalog loads", func() bool { return r.app.loaded })
 	return r
@@ -155,6 +163,14 @@ func newRig(t *testing.T) *rig {
 // until runs what the App posted, as the window would on its own thread,
 // until done reports true.
 func (r *rig) until(what string, done func() bool) {
+	r.t.Helper()
+	r.pump(what, done)
+	r.tt.Advance(snapSettle)
+}
+
+// pump runs what the App posted until done reports true, without moving
+// the clock, so that a film strip sees what follows from the first frame.
+func (r *rig) pump(what string, done func() bool) {
 	r.t.Helper()
 	timeout := time.After(rigWait)
 	for !done() {
@@ -166,7 +182,20 @@ func (r *rig) until(what string, done func() bool) {
 			r.t.Fatalf("waited for %s; the window shows %q", what, r.tt.Texts())
 		}
 	}
-	r.tt.Advance(snapSettle)
+}
+
+// feed sends one Event as the Daemon would and runs what the App posts for
+// it, without moving the clock.
+func (r *rig) feed(e gotato.Event) {
+	r.t.Helper()
+	r.daemon.events <- e
+	select {
+	case fn := <-r.posts:
+		fn()
+		r.tt.Frame()
+	case <-time.After(rigWait):
+		r.t.Fatalf("waited for %T to reach the window", e)
+	}
 }
 
 // shows reports whether any text on screen holds want.
