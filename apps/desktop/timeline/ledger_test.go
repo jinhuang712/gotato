@@ -121,3 +121,38 @@ func TestCostUsesTheTierOfThePrompt(t *testing.T) {
 		}
 	}
 }
+
+// A reply that is only a tool call streams no delta: its first piece is the
+// whole call, which comes with reply_ended, live and on a replay alike. A
+// reasoning delta times the first piece too.
+func TestLedgerTimesEveryKindOfFirstPiece(t *testing.T) {
+	q := newSeq()
+	turn := func(n gotato.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
+	call := gotato.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
+	events := []gotato.Event{
+		gotato.RunStarted{Header: q.stored()},
+		gotato.TurnStarted{Header: turn(1, q.stored())},
+		gotato.ReplyStarted{Header: turn(1, q.stored()), MessageID: "a1"},
+		gotato.ReplyEnded{Header: turn(1, q.stored()), Model: "model-a", Message: replyMsg("a1", "", "", call)},
+		gotato.TurnEnded{Header: turn(1, q.stored())},
+		gotato.TurnStarted{Header: turn(2, q.stored())},
+		gotato.ReplyStarted{Header: turn(2, q.stored()), MessageID: "a2"},
+		gotato.ReasoningDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "hm"},
+		gotato.TextDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "ok"},
+		gotato.ReplyEnded{Header: turn(2, q.stored()), Model: "model-a", Message: replyMsg("a2", "ok", "hm")},
+		gotato.TurnEnded{Header: turn(2, q.stored())},
+	}
+	turns := fold(events).Turns()
+	if len(turns) != 2 || turns[0].FirstToken != tick || turns[1].FirstToken != tick {
+		t.Errorf("turns = %+v, want a first token of one tick each", turns)
+	}
+	var stored []gotato.Event
+	for _, e := range events {
+		if e.Class() == gotato.EventClassStored {
+			stored = append(stored, e)
+		}
+	}
+	if replayed := fold(stored).Turns(); replayed[0].FirstToken != tick || replayed[1].FirstToken != 0 {
+		t.Errorf("replayed turns = %+v, want the tool call timed and the streamed reply unknown", replayed)
+	}
+}

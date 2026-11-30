@@ -2,6 +2,7 @@ package window
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -29,5 +30,32 @@ func TestCostOnlyWithRates(t *testing.T) {
 	}
 	if want := timeline.Cost(timeline.Sum(cv.state.Turns()), sonnetRates); money(want) != money(total) {
 		t.Errorf("the sum of the requests %s is not the cost of the sum %s", money(total), money(want))
+	}
+}
+
+// The first token of a request is written even under one second, which is
+// how long it takes when the prompt is read from the cache.
+func TestFirstTokenShowsUnderASecond(t *testing.T) {
+	for _, c := range []struct {
+		d    time.Duration
+		want string
+	}{
+		{0, ""},
+		{340 * time.Millisecond, "340 ms"},
+		{1640 * time.Millisecond, "1.6s"},
+		{75 * time.Second, "1m 15s"},
+	} {
+		if got := firstToken(c.d); got != c.want {
+			t.Errorf("firstToken(%v) = %q, want %q", c.d, got, c.want)
+		}
+	}
+	r := newRig(t)
+	cv := r.openPriced()
+	r.app.ToggleContext()
+	r.tt.Frame()
+	for _, turn := range cv.state.Turns() {
+		if turn.FirstToken <= 0 || !r.shows(firstToken(turn.FirstToken)) {
+			t.Errorf("request %d: first token %v does not show: %q", turn.Number, turn.FirstToken, r.tt.Texts())
+		}
 	}
 }

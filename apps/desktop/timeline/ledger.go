@@ -16,7 +16,8 @@ type TurnUsage struct {
 	Model  string            `json:"model,omitempty"`
 	Usage  gotato.Usage      `json:"usage"`
 	// FirstToken is the time from the start of the model call (reply_started)
-	// to the first output: a delta, or the first kept part on a replay. Zero
+	// to the first output: a delta, the first kept part on a replay, or the
+	// end of a reply that is only tool calls, which streams no delta. Zero
 	// is not known.
 	FirstToken time.Duration `json:"first_token_ns,omitempty"`
 	// Elapsed is how long the whole Turn took, tools included.
@@ -55,6 +56,9 @@ func (s *State) applyTurns(e gotato.Event) bool {
 		if t := s.openTurn(); t != nil && e.Model != "" {
 			t.Model = e.Model
 		}
+		if onlyCalls(e.Message) {
+			s.heard(e.Time)
+		}
 	case gotato.TurnEnded:
 		if t := s.openTurn(); t != nil {
 			t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
@@ -76,6 +80,12 @@ func (s *State) heard(at time.Time) {
 	}
 	s.clock.heard = true
 	t.FirstToken = at.Sub(s.clock.replyAt)
+}
+
+// onlyCalls reports whether a reply is tool calls with no text or
+// reasoning: the calls come whole when the reply ends.
+func onlyCalls(m gotato.Message) bool {
+	return len(m.Parts) == 0 && len(m.ToolCalls) > 0
 }
 
 // openTurn is the Turn in flight, or nil.

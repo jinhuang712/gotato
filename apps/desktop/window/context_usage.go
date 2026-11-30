@@ -3,6 +3,7 @@ package window
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/gotato"
@@ -42,7 +43,7 @@ func (a *App) usageSection(c *ui.Context, cv *conversation) {
 		ui.Column(c).Margin(gapTight, 0, 0, 0).Dividers(1, a.look.line).Children(func() {
 			a.usageLine(c, "usage-head", heads, a.look.muted, weightRegular)
 			for i, t := range turns {
-				cells := append(rowCells(strconv.Itoa(t.Number), t.Usage, seconds(t.FirstToken)), costs[i]...)
+				cells := append(rowCells(strconv.Itoa(t.Number), t.Usage, firstToken(t.FirstToken)), costs[i]...)
 				a.usageLine(c, "turn-"+strconv.Itoa(t.Number), cells, a.look.text, weightRegular)
 			}
 			a.usageLine(c, "usage-total", append(rowCells("Total", total, ""), totalCost...), a.look.text, weightMedium)
@@ -82,6 +83,21 @@ func (a *App) costCells(turns []timeline.TurnUsage) (rows [][]string, total []st
 // of tokens and the first token.
 func rowCells(name string, u gotato.Usage, firstToken string) []string {
 	return append(append([]string{name}, usageNumbers(u)...), firstToken)
+}
+
+// firstToken writes the time to the first piece of a reply. Unlike
+// seconds it writes a time under one second, in milliseconds, since a
+// request whose prompt was read from the cache answers that fast.
+func firstToken(d time.Duration) string {
+	switch {
+	case d <= 0:
+		return ""
+	case d < time.Second:
+		return fmt.Sprintf("%d ms", d.Milliseconds())
+	case d < time.Minute:
+		return fmt.Sprintf("%.1fs", d.Seconds())
+	}
+	return seconds(d)
 }
 
 // usageNumbers are the 4 counts of tokens of a row. Input is what was sent
