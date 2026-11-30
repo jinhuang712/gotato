@@ -151,3 +151,33 @@ func (a *App) fold(c *ui.Context, f folding, head func(turn float32), body func(
 	// the fold grows.
 	cv.list.HoldPlace()
 }
+
+// The sizes of a switch, in points.
+const (
+	switchWidth  = 30
+	switchHeight = 18
+	switchInset  = 2
+)
+
+// onOff builds a switch in the window's ink: off is a quiet track with a
+// muted thumb, and on a solid track with a thumb in the color of text on
+// it, so that both states read in the light and in the dark appearance.
+// label names it for a screen reader.
+func (a *App) onOff(c *ui.Context, key string, on *bool, label string) ui.Element {
+	track, thumb := a.look.fill2, a.look.muted
+	if *on {
+		track, thumb = a.look.solid, a.look.onSolid
+	}
+	side := float32(switchHeight - 2*switchInset)
+	s := ui.SwitchBase(c.Key(key), on).Label(label).Shrink(0).Size(switchWidth, switchHeight).
+		Radius(switchHeight / 2).Padding(switchInset).Background(track)
+	s.Children(func() {
+		ui.Row(c).Fill().Children(func() {
+			if *on {
+				ui.Spacer(c)
+			}
+			ui.Box(c).Size(side, side).Radius(side / 2).Background(thumb)
+		})
+	})
+	return s
+}

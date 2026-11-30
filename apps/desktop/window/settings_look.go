@@ -67,7 +67,7 @@ func (a *App) appearancePage(c *ui.Context) {
 		})
 		a.controlRow(c, "wrap", "Wrap long code lines", func() {
 			on := a.prefs.WrapCode
-			ui.Switch(c.Key("wrap-switch"), &on).Label("Wrap long code lines")
+			a.onOff(c, "wrap-switch", &on, "Wrap long code lines")
 			if on != a.prefs.WrapCode {
 				p := a.prefs
 				p.WrapCode = on

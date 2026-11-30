@@ -38,7 +38,7 @@ An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `ba
 
 Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. The Settings view shows what was read, and opens a rule, a skill, the key file or the logs folder, or shows it in the Finder.
 
-Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap. The choices are kept across launches. A Shortcuts page lists every key.
+Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap, which they do unless it is turned off. The choices are kept across launches. A Shortcuts page lists every key.
 
 ---
 
@@ -61,5 +61,7 @@ The Context view (Shift+Command+I) lists every request of the conversation: inpu
 A built-in catalog names the providers and their models: each model's name, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
 
 `~/.config/gotato/models.json` is optional: it names the default model and effort, the models the composer offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier.
+
+Settings has a Models page in two columns: the providers on the left, and on the right the selected provider's key and its models. A key is pasted into a masked field and saved to `env`; a switch on each model shows it in the composer or hides it, and one model is the default. A provider is added from the catalog by a search, or as one's own with its name, wire, endpoint, key variable and models. The catalog refreshes on demand. Every change is written to the same two plain files.
 
 `gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`.

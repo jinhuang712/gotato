@@ -148,7 +148,7 @@ func (a *App) modelNameAndFacts(c *ui.Context, m contract.ShownModel, name strin
 // showSwitch builds the switch that shows a model in the composer.
 func (a *App) showSwitch(c *ui.Context, m contract.ShownModel, name string) {
 	on := m.Shown
-	ui.Switch(c.Key("show-"+m.ID), &on).Label("Show " + name).Shrink(0)
+	a.onOff(c, "show-"+m.ID, &on, "Show "+name)
 	if on == m.Shown {
 		return
 	}
