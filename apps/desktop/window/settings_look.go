@@ -40,6 +40,9 @@ var shortcutGroups = [][]shortcut{
 		{"New conversation", []string{"⌘", "N"}},
 		{"Sidebar", []string{"⌘", "\\"}},
 		{"Overview", []string{"⌘", "I"}},
+		{"Context", []string{"⇧", "⌘", "I"}},
+		{"Find in the conversation", []string{"⌘", "F"}},
+		{"Jump to the end", []string{"⌘", "↓"}},
 		{"Settings", []string{"⌘", ","}},
 	},
 }

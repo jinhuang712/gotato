@@ -14,13 +14,15 @@ Each tool call shows where it happened as one line of text, such as `Edited wind
 
 Motion answers what the person does: a fold opens and closes over a fifth of a second, a panel comes out of its button, the sidebar slides, the composer glides from the middle of a new conversation to the foot, and the view glides to the end of a reply. A reply's words show the moment they arrive. Text fades at the upper and lower edge of the conversation instead of being cut. Every button has a pressed state, the composer keeps the focus after a send, and Command+Down jumps to the end.
 
+Command+F finds text in the conversation: a field at the upper right counts the matches, Enter and Shift+Enter move between them, and work that holds a match unfolds. A right click on a message copies it; on a reply it copies the text or the Markdown, or quotes it into the composer; on a tool call it copies the command, the path or the output. A tool result too long to keep says how much of it is shown.
+
 The window names things as the person does: a model by its name and an effort as a word, never a model ID, a process ID or a code of the runtime. A new conversation opens on one line and the composer under it. The sidebar, the conversation and the Overview share one neutral ground parted by hairlines, and the conversation is a narrow column.
 
 ---
 
 ### Sessions and the Daemon
 
-The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar deletes it. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
+The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar renames or deletes it, and a title the person gave is kept over the Agent's later ones. The header's menu also renames, copies the conversation as Markdown, exports it to a file, opens Context, compacts and deletes. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
 
 A conversation works in the folder picked for it before its first message.
 

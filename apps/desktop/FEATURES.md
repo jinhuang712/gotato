@@ -10,7 +10,7 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 Features
 ├── 🚧 F1: Conversation — a window to work in all day
 │   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; opened on screen with a real model once, with no check of that run kept
-│   ├── 🚧 F1.2: Selection and copy — any text in the conversation; each block selects alone, a selection across messages is not built
+│   ├── 🚧 F1.2: Selection and copy — any text in the conversation; a right click copies a message, a reply as text or Markdown, a tool call's command, path or output, and quotes into the composer; the conversation copies and exports as Markdown; a selection across messages is not built
 │   ├── 🚧 F1.3: Composer — floating card with inline model/effort and context ring; attachments are not built
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
@@ -25,7 +25,7 @@ Features
 │   └── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
 ├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
 │   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it; multi-Workspace sidebar trees deferred past v0.1
-│   ├── 🚧 F2.2: Session list — conversation-only sidebar list with a mark on a running one, and delete from a row's menu; no rename
+│   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built; the upgrade beside a running Daemon is not
 │   ├── 🚧 F2.4: Local storage and crash recording — every Event is stored as it happens; a hard kill in the middle of a tool call is not recorded yet
 │   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
