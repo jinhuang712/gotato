@@ -190,3 +190,19 @@ func TestNoConfigDirWritesNothing(t *testing.T) {
 		t.Errorf("set key with no directory = %d, want 400", status)
 	}
 }
+
+// The page of a provider with no key lists every model of it, and one of
+// them can be shown, though the Daemon holds the models of only the
+// providers in use.
+func TestAProviderNotInUseListsItsModels(t *testing.T) {
+	dir := t.TempDir()
+	r := newRig(t, nil, func(cfg *Config) { cfg.GlobalDir = dir })
+	p := r.providerOf("openai")
+	if p.Provider.Connected || len(p.Models) == 0 {
+		t.Fatalf("openai = %+v with %d models, want models and no key", p.Provider, len(p.Models))
+	}
+	show := contract.ShowModel{Model: p.Models[0].ID, Shown: true}
+	if status, answer := r.raw(http.MethodPost, contract.RouteShowModel, show); status != http.StatusNoContent {
+		t.Errorf("showing %s = %d %s", show.Model, status, answer)
+	}
+}

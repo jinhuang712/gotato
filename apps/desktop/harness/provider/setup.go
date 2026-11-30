@@ -60,9 +60,10 @@ type Setup struct {
 }
 
 // Read reads the person's files in dir, the key file and the models file,
-// over the catalog c. getenv reads the environment; nil is os.Getenv. A file
+// over the catalog of src, whose models it asks for only of the providers
+// connected or added. getenv reads the environment; nil is os.Getenv. A file
 // that cannot be read is a problem, and the rest still works.
-func Read(c catalog.Catalog, dir string, getenv func(string) string) Setup {
+func Read(src catalog.Source, dir string, getenv func(string) string) Setup {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
@@ -75,15 +76,9 @@ func Read(c catalog.Catalog, dir string, getenv func(string) string) Setup {
 	if err != nil {
 		s.problems = append(s.problems, err.Error())
 	}
-	providers := maps.Clone(c.Providers)
-	if providers == nil {
-		providers = map[string]catalog.Provider{}
-	}
-	for id, p := range settings.Providers {
-		if p.Key != "" {
-			p.Env = append([]string{p.Key}, p.Env...)
-		}
-		providers[id] = providers[id].Over(p.Provider)
+	providers, err := providersOf(src, settings, keys, getenv)
+	if err != nil {
+		s.problems = append(s.problems, err.Error())
 	}
 	for _, id := range slices.Sorted(maps.Keys(providers)) {
 		p := providers[id]
@@ -97,6 +92,27 @@ func Read(c catalog.Catalog, dir string, getenv func(string) string) Setup {
 	s.show = settings.Show
 	s.Default = s.defaultOf(settings.Default)
 	return s
+}
+
+// providersOf is every provider of src with the person's facts of the
+// models file put over it. It asks src for the models of only the providers
+// connected or added.
+func providersOf(src catalog.Source, settings Settings, keys map[string]string, getenv func(string) string) (map[string]catalog.Provider, error) {
+	c, err := src.Lean(func(id string, p catalog.Provider) bool {
+		_, added := settings.Providers[id]
+		return added || keyOf(p.Env, getenv, keys) != ""
+	})
+	providers := maps.Clone(c.Providers)
+	if providers == nil {
+		providers = map[string]catalog.Provider{}
+	}
+	for id, p := range settings.Providers {
+		if p.Key != "" {
+			p.Env = append([]string{p.Key}, p.Env...)
+		}
+		providers[id] = providers[id].Over(p.Provider)
+	}
+	return providers, err
 }
 
 // keyOf is the first key of names set in the environment or in the file.

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -185,5 +186,37 @@ func TestTheDefaultIsTheCheapestModelOffered(t *testing.T) {
 	s := Read(c, t.TempDir(), env{"P_KEY": "k"}.get)
 	if s.Default.Model != "p/cheap" {
 		t.Errorf("default = %+v, want p/cheap", s.Default)
+	}
+}
+
+// askedSource is a catalog that records which providers' models are asked
+// for.
+type askedSource struct {
+	c    catalog.Catalog
+	kept []string
+}
+
+func (s *askedSource) Lean(keep func(string, catalog.Provider) bool) (catalog.Catalog, error) {
+	for _, id := range slices.Sorted(maps.Keys(s.c.Providers)) {
+		if keep(id, s.c.Providers[id]) {
+			s.kept = append(s.kept, id)
+		}
+	}
+	return s.c, nil
+}
+
+// Read asks for the models of only the providers connected or added.
+func TestReadAsksForTheModelsInUse(t *testing.T) {
+	dir := t.TempDir()
+	src := &askedSource{c: testCatalog()}
+	Read(src, dir, env{}.get)
+	if len(src.kept) != 0 {
+		t.Errorf("with no key and no provider added, the models of %v are asked for", src.kept)
+	}
+	write(t, dir, contract.ModelsFile, `{"providers": {"deepseek": {}}}`)
+	src.kept = nil
+	Read(src, dir, env{"ANTHROPIC_API_KEY": "k"}.get)
+	if !slices.Equal(src.kept, []string{"anthropic", "deepseek"}) {
+		t.Errorf("the models of %v are asked for, want anthropic, connected, and deepseek, added", src.kept)
 	}
 }

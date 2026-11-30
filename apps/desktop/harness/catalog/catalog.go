@@ -161,6 +161,29 @@ var embedded = sync.OnceValues(func() (Catalog, error) {
 	return Parse(raw)
 })
 
+// scanEmbedded is the catalog the program carries, with the models of only
+// the providers want names.
+func scanEmbedded(want map[string]bool) Catalog {
+	reader, err := gzip.NewReader(bytes.NewReader(snapshot))
+	if err == nil {
+		var c Catalog
+		if c, err = scan(reader, want); err == nil {
+			return c
+		}
+	}
+	// [IMPORTANT] the snapshot is written by our own program and checked by a test; a broken one is a build mistake.
+	panic(fmt.Errorf("catalog: read the snapshot: %w", err))
+}
+
+// Source gives a catalog with the models of the providers keep accepts. It
+// may give the models of others too.
+type Source interface {
+	Lean(keep func(id string, p Provider) bool) (Catalog, error)
+}
+
+// Lean is c itself: a catalog in memory holds every model already.
+func (c Catalog) Lean(func(id string, p Provider) bool) (Catalog, error) { return c, nil }
+
 // Embedded is the catalog the program carries. Its maps are shared: a caller
 // copies what it changes.
 func Embedded() Catalog {

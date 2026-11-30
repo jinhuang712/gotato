@@ -25,7 +25,7 @@ var errNoConfigDir = gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the Da
 
 // providerModels answers GET RouteProvider.
 func (h *Harness) providerModels(w http.ResponseWriter, r *http.Request) {
-	s := h.setup()
+	s := h.setup(r.PathValue("id"))
 	a, ok := s.Account(r.PathValue("id"))
 	if !ok {
 		writeError(w, errNoProvider)
@@ -74,7 +74,7 @@ func (h *Harness) showModel(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	h.changed(w, h.setup().ShowModel(h.cfg.GlobalDir, body))
+	h.changed(w, h.setup(providerOf(body.Model)).ShowModel(h.cfg.GlobalDir, body))
 }
 
 // setDefault answers POST RouteDefaultModel.
@@ -83,7 +83,7 @@ func (h *Harness) setDefault(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	h.changed(w, h.setup().SetDefault(h.cfg.GlobalDir, body.Model))
+	h.changed(w, h.setup(providerOf(body.Model)).SetDefault(h.cfg.GlobalDir, body.Model))
 }
 
 // addProvider answers POST RouteProviders.
@@ -109,7 +109,7 @@ func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 // catalog's, or one of the person's own.
 func (h *Harness) entryOf(p contract.NewProvider) (string, provider.Entry, error) {
 	if p.Name == "" {
-		c, _ := h.catalog.Catalog()
+		c, _ := h.catalog.Lean(nil)
 		if _, ok := c.Providers[p.ID]; !ok {
 			return "", provider.Entry{}, errNoProvider
 		}

@@ -77,7 +77,6 @@ func (h *Harness) refreshCatalog(w http.ResponseWriter, r *http.Request) {
 
 // describe is the Catalog of a workspace.
 func (h *Harness) describe(workspace string) contract.Catalog {
-	_, problem := h.catalog.Catalog()
 	setup := h.setup()
 	catalog := contract.Catalog{
 		KeySet:        h.keySet(setup),
@@ -89,9 +88,6 @@ func (h *Harness) describe(workspace string) contract.Catalog {
 	}
 	if h.cfg.Describe != nil {
 		catalog.Rules, catalog.Skills, catalog.Problems = h.cfg.Describe(workspace)
-	}
-	if problem != nil {
-		catalog.Problems = append(catalog.Problems, problem.Error())
 	}
 	catalog.Problems = append(catalog.Problems, setup.Problems()...)
 	return catalog

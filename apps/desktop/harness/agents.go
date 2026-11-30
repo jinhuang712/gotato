@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
@@ -39,10 +41,32 @@ func parseProfile(name string) (model, effort string) {
 	return model, effort
 }
 
-// setup is the providers and the person's choices as their files stand.
-func (h *Harness) setup() provider.Setup {
-	c, _ := h.catalog.Catalog()
-	return provider.Read(c, h.cfg.GlobalDir, h.cfg.Getenv)
+// setup is the providers and the person's choices as their files stand,
+// with the models of the providers in use and of the providers of also.
+func (h *Harness) setup(also ...string) provider.Setup {
+	return provider.Read(asking{store: h.catalog, also: also}, h.cfg.GlobalDir, h.cfg.Getenv)
+}
+
+// asking is the catalog in use, which also gives the models of the
+// providers of the IDs also names.
+type asking struct {
+	store *catalog.Store
+	also  []string
+}
+
+// Lean is the catalog with the models of the providers keep accepts and of
+// the providers of a.also.
+func (a asking) Lean(keep func(id string, p catalog.Provider) bool) (catalog.Catalog, error) {
+	return a.store.Lean(func(id string, p catalog.Provider) bool {
+		return slices.Contains(a.also, id) || keep(id, p)
+	})
+}
+
+// providerOf is the provider of a whole model ID, "" for an ID that names
+// none.
+func providerOf(model string) string {
+	id, _, _ := strings.Cut(model, "/")
+	return id
 }
 
 // choose picks the model and effort of a Run: the Prompt's, else what the
@@ -111,7 +135,7 @@ func (h *Harness) buildModel(model, effort string) (gotato.Model, error) {
 	if h.cfg.NewModel != nil {
 		return h.cfg.NewModel(model, effort)
 	}
-	return &providerModel{read: h.setup, id: model, effort: effort}, nil
+	return &providerModel{read: func() provider.Setup { return h.setup() }, id: model, effort: effort}, nil
 }
 
 // keySet reports whether a Prompt has a model to reach: Config.NewModel, or

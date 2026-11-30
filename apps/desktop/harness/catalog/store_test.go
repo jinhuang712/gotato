@@ -29,7 +29,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 	defer server.Close()
 	dir := t.TempDir()
 	s := NewStore(StoreConfig{Dir: dir, Source: server.URL})
-	before, err := s.Catalog()
+	before, err := s.Lean(nil)
 	if err != nil || len(before.Providers) < 100 {
 		t.Fatalf("before a refresh: %d providers (%v), want the embedded ones", len(before.Providers), err)
 	}
@@ -37,7 +37,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 		t.Fatalf("Refresh: %v", err)
 	}
 	for _, store := range []*Store{s, NewStore(StoreConfig{Dir: dir})} {
-		if got, err := store.Catalog(); err != nil || len(got.Providers) != 5 {
+		if got, err := store.Lean(nil); err != nil || len(got.Providers) != 5 {
 			t.Errorf("after a refresh: %d providers (%v), want the source's 5", len(got.Providers), err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 	if _, err := s.Refresh(context.Background()); err == nil {
 		t.Error("a failed fetch is no error")
 	}
-	if got, _ := s.Catalog(); len(got.Providers) != 5 {
+	if got, _ := s.Lean(nil); len(got.Providers) != 5 {
 		t.Errorf("a failed fetch left %d providers", len(got.Providers))
 	}
 }
@@ -56,7 +56,7 @@ func TestABrokenKeptCopyIsAProblem(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c, err := NewStore(StoreConfig{Dir: dir}).Catalog()
+	c, err := NewStore(StoreConfig{Dir: dir}).Lean(nil)
 	if err == nil || len(c.Providers) < 100 {
 		t.Errorf("a broken copy = %d providers, %v", len(c.Providers), err)
 	}

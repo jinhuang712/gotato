@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -43,14 +45,19 @@ type StoreConfig struct {
 }
 
 // Store is the catalog in use: the copy fetched last, which wins, else the
-// embedded one.
+// embedded one. It holds every provider but the models of only the
+// providers last asked for, and reads the catalog again when they change.
 type Store struct {
 	cfg StoreConfig
 
 	mu      sync.Mutex
 	loaded  bool
 	current Catalog
+	// kept are the IDs of the providers whose models current holds.
+	kept    []string
 	problem error
+	// fetched is the catalog of a Refresh of a Store with no directory.
+	fetched *Catalog
 }
 
 // NewStore returns the Store of cfg. It reads nothing yet.
@@ -64,34 +71,54 @@ func NewStore(cfg StoreConfig) *Store {
 	return &Store{cfg: cfg}
 }
 
-// Catalog is the catalog in use. A kept copy that cannot be read gives the
+// Lean is the catalog in use with the models of only the providers keep
+// accepts; nil keep accepts none. A kept copy that cannot be read gives the
 // embedded catalog and the error that says why.
-func (s *Store) Catalog() (Catalog, error) {
+func (s *Store) Lean(keep func(id string, p Provider) bool) (Catalog, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.loaded {
-		s.current, s.problem = s.load()
+		s.current, s.problem = s.read(nil)
 		s.loaded = true
+	}
+	var kept []string
+	for _, id := range slices.Sorted(maps.Keys(s.current.Providers)) {
+		if keep != nil && keep(id, s.current.Providers[id]) {
+			kept = append(kept, id)
+		}
+	}
+	if !slices.Equal(kept, s.kept) {
+		s.current, s.problem = s.read(kept)
+		s.kept = kept
 	}
 	return s.current, s.problem
 }
 
-// load reads the kept copy, or the embedded catalog when there is none.
-func (s *Store) load() (Catalog, error) {
+// read reads the catalog in use with the models of the providers of ids:
+// the kept copy, or the embedded catalog when there is none.
+func (s *Store) read(ids []string) (Catalog, error) {
+	want := map[string]bool{}
+	for _, id := range ids {
+		want[id] = true
+	}
+	if s.fetched != nil {
+		return *s.fetched, nil
+	}
 	if s.cfg.Dir == "" {
-		return Embedded(), nil
+		return scanEmbedded(want), nil
 	}
 	path := filepath.Join(s.cfg.Dir, FileName)
-	raw, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Embedded(), nil
+		return scanEmbedded(want), nil
 	}
 	if err != nil {
-		return Embedded(), fmt.Errorf("catalog: read %s: %w", path, err)
+		return scanEmbedded(want), fmt.Errorf("catalog: read %s: %w", path, err)
 	}
-	c, err := Parse(raw)
+	defer func() { _ = file.Close() }()
+	c, err := scan(file, want)
 	if err != nil {
-		return Embedded(), fmt.Errorf("catalog: read %s: %w", path, err)
+		return scanEmbedded(want), fmt.Errorf("catalog: read %s: %w", path, err)
 	}
 	return c, nil
 }
@@ -107,8 +134,11 @@ func (s *Store) Refresh(ctx context.Context) (Catalog, error) {
 		return Catalog{}, err
 	}
 	s.mu.Lock()
-	s.current, s.problem, s.loaded = c, nil, true
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	if s.cfg.Dir == "" {
+		s.fetched = &c
+	}
+	s.loaded, s.kept = false, nil
 	return c, nil
 }
 
