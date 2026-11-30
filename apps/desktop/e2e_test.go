@@ -180,10 +180,10 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	d := newDesk(t)
 	c, stop := startDaemon(t, d, scriptedModel(t))
 	v := openWindow(t, c, d)
-	v.until("claude-haiku-5-5")
+	v.until("Haiku 5.5")
 	v.tt.Type("Greet the world in notes.txt")
 	v.tt.Key(0, ui.KeyEnter)
-	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "notes.txt", "+1 -1", "cat notes.txt", "2 of 2")
+	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "notes.txt", "+1 \u22121", "cat notes.txt", "2 of 2")
 
 	content, err := os.ReadFile(filepath.Join(d.workspace, "notes.txt"))
 	if err != nil || string(content) != "hello, world\n" {
@@ -196,7 +196,7 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	if err := again.tt.Click("Fix the note"); err != nil {
 		t.Fatal(err)
 	}
-	again.until("Done. The note greets the world.", "+1 -1")
+	again.until("Done. The note greets the world.", "+1 \u22121")
 	again.app.Close()
 	stop()
 

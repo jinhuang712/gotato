@@ -9,7 +9,7 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 ```text
 Features
 ├── 🚧 F1: Conversation — a window to work in all day
-│   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; offscreen-tested only, never run in a real window
+│   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; opened on screen with a real model once, with no check of that run kept
 │   ├── 🚧 F1.2: Selection and copy — any text in the conversation; each block selects alone, a selection across messages is not built
 │   ├── 🚧 F1.3: Composer — floating card with inline model/effort and context ring; attachments are not built
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only

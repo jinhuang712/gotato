@@ -3,10 +3,8 @@ package window
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -51,9 +49,9 @@ func (a *App) bannerText(cv *conversation) (text string, ground, ink ui.Color) {
 	case a.problem != "":
 		return a.problem, a.look.badSoft, a.look.bad
 	case a.link != linkUp || (cv != nil && cv.down):
-		return "The Daemon does not answer. Reconnecting, and your draft is kept.", a.look.fill, a.look.text2
+		return "Reconnecting. Your draft is kept.", a.look.fill, a.look.text2
 	case a.loaded && !a.catalog.KeySet:
-		return "No API key is set. Put ANTHROPIC_API_KEY=... in ~/.config/gotato/env and send again.", a.look.fill, a.look.text2
+		return "No API key. Add ANTHROPIC_API_KEY=... to ~/.config/gotato/env, then send again.", a.look.fill, a.look.text2
 	}
 	return "", ui.Color{}, ui.Color{}
 }
@@ -67,7 +65,7 @@ func (a *App) dropped(c *ui.Context, cv *conversation) {
 	}
 	last := lost[len(lost)-1]
 	ui.Row(c).Gap(gapLoose).Padding(gapTight, gapTight, gapTight, blockPad).Radius(radiusControl).Background(a.look.fill).Children(func() {
-		ui.Text(c, "A queued message was dropped: "+strings.ReplaceAll(last.Why, "_", " ")).
+		ui.Text(c, "A queued message was not sent: "+strings.ReplaceAll(last.Why, "_", " ")).
 			FontSize(sizeCaption).TextColor(a.look.text2).SingleLine().Grow(1).MinWidth(0)
 		if last.Text != "" && a.textButton(c, "restore", "Restore draft", nil, nil).Clicked() {
 			a.draft = last.Text
@@ -80,16 +78,12 @@ func (a *App) dropped(c *ui.Context, cv *conversation) {
 }
 
 // progress builds the Agent's progress: the steps it reported, one to a
-// line, under a line with the Activity, the time and the count. It shows
-// only when steps were reported, unfolds while a Run goes and folds to one
-// line once it settled.
+// line, under a line with how many are done. It shows only when steps were
+// reported, unfolds while a Run goes and folds to one line once it settled.
 func (a *App) progress(c *ui.Context, cv *conversation) {
-	sem, run := cv.state.Semantic(), cv.state.Run()
+	sem := cv.state.Semantic()
 	if len(sem.Steps) == 0 {
 		return
-	}
-	if run.Running {
-		c.After(time.Second)
 	}
 	a.block(c).Children(func() {
 		a.progressHead(c, cv)
@@ -105,10 +99,9 @@ func (a *App) progress(c *ui.Context, cv *conversation) {
 }
 
 // progressHead builds the first line of the progress: its name, or the step
-// under way when it is folded, then the facts code counted, the steps done,
-// and the fold.
+// under way when it is folded, then the steps done and the fold.
 func (a *App) progressHead(c *ui.Context, cv *conversation) {
-	sem, run, folded := cv.state.Semantic(), cv.state.Run(), cv.progressFolded()
+	sem, folded := cv.state.Semantic(), cv.progressFolded()
 	head := ui.ButtonBase(c.Key("progress-head")).Height(blockHead).PaddingX(blockPad).Label("Progress")
 	head.Children(func() {
 		ui.Row(c).FillWidth().Gap(gapLoose + 2).Children(func() {
@@ -116,10 +109,8 @@ func (a *App) progressHead(c *ui.Context, cv *conversation) {
 			if now, ok := current(sem); ok && folded {
 				title, ink = now, a.look.text
 			}
-			ui.Text(c, title).FontSize(sizeUI).TextColor(ink).SingleLine()
-			ui.Text(c, a.runFacts(run)).Font("monospace").FontSize(sizeCaption).TextColor(a.look.muted).
-				SingleLine().Grow(1).MinWidth(0).FontFeatures("tnum")
-			ui.Text(c, fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))).FontSize(sizeUI).TextColor(a.look.muted).
+			ui.Text(c, title).FontSize(sizeUI).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))).FontSize(sizeCaption).TextColor(a.look.muted).
 				SingleLine().FontFeatures("tnum")
 			chevron := iconFold
 			if folded {
@@ -148,26 +139,6 @@ func current(sem timeline.Semantic) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// runFacts writes what code knows about the Run: its Activity while it
-// goes, how long it has taken, and its tool calls.
-func (a *App) runFacts(run timeline.Run) string {
-	var parts []string
-	end := run.EndedAt
-	if run.Running {
-		parts = append(parts, string(run.Activity))
-		end = a.cfg.Now()
-	}
-	if !run.StartedAt.IsZero() && end.After(run.StartedAt) {
-		parts = append(parts, seconds(end.Sub(run.StartedAt).Truncate(time.Second)))
-	}
-	if run.ToolCalls == 1 {
-		parts = append(parts, "1 tool call")
-	} else if run.ToolCalls > 1 {
-		parts = append(parts, fmt.Sprintf("%d tool calls", run.ToolCalls))
-	}
-	return strings.Join(parts, ", ")
 }
 
 // step builds one step: a mark of its state and its label. A done step is
@@ -203,8 +174,7 @@ func (a *App) queueBlock(c *ui.Context, cv *conversation) {
 	}
 	a.block(c).Padding(0, blockPad, blockFoot-4, blockPad).Children(func() {
 		ui.Row(c).Height(blockHead - 4).Children(func() {
-			ui.Text(c, "Queued").FontSize(sizeUI).TextColor(a.look.muted).Grow(1)
-			ui.Text(c, fmt.Sprintf("%d", len(waiting))).FontSize(sizeUI).TextColor(a.look.muted).FontFeatures("tnum")
+			ui.Text(c, "Queued").FontSize(sizeUI).TextColor(a.look.text2)
 		})
 		for _, m := range waiting {
 			a.queueLine(c, m)
@@ -212,31 +182,17 @@ func (a *App) queueBlock(c *ui.Context, cv *conversation) {
 	})
 }
 
-// queueLine builds one queued message: how it is taken, then its text.
+// queueLine builds one queued message: its text, and when it is taken if
+// that is not the next step.
 func (a *App) queueLine(c *ui.Context, m timeline.Queued) {
 	text := m.Text
 	if text == "" {
-		text = "A message queued before this window opened"
+		text = "A message sent from another window"
 	}
 	ui.Row(c).Height(queueRow).Gap(gapLoose + 2).Children(func() {
-		kind, soon := queueKind(m.Source)
-		label := ui.Text(c, kind).FontSize(sizeUI).TextColor(a.look.muted).SingleLine()
-		if soon {
-			label.FontWeight(weightMedium).TextColor(a.look.text)
+		ui.Text(c, text).FontSize(sizeUI).TextColor(a.look.text).SingleLine().Grow(1).MinWidth(0)
+		if note := queueNote(string(m.Source)); note != "" {
+			ui.Text(c, note).FontSize(sizeCaption).TextColor(a.look.muted).SingleLine()
 		}
-		ui.Text(c, text).FontSize(sizeUI).TextColor(a.look.text2).SingleLine().Grow(1).MinWidth(0)
 	})
-}
-
-// queueKind names how a queued message is taken, and whether it is taken
-// before the Run would settle.
-func queueKind(source gotato.MessageSource) (label string, soon bool) {
-	switch string(source) {
-	case contract.MessageFollowUp:
-		return "FollowUp", false
-	case contract.MessageInterrupt:
-		return "Interrupt", true
-	default:
-		return "Steer", true
-	}
 }

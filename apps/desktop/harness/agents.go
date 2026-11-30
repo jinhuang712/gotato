@@ -32,10 +32,10 @@ const profileSeparator = "@"
 
 // DefaultModels are the models offered when Config.Models is empty.
 var DefaultModels = []contract.ModelInfo{
-	{ID: "claude-fable-5-2", WindowTokens: modelWindowTokens},
-	{ID: "claude-opus-5-5", WindowTokens: modelWindowTokens},
-	{ID: "claude-sonnet-5-5", WindowTokens: modelWindowTokens},
-	{ID: "claude-haiku-5-5", WindowTokens: modelWindowTokens},
+	{ID: "claude-fable-5-2", Name: "Fable 5.2", WindowTokens: modelWindowTokens},
+	{ID: "claude-opus-5-5", Name: "Opus 5.5", WindowTokens: modelWindowTokens},
+	{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", WindowTokens: modelWindowTokens},
+	{ID: "claude-haiku-5-5", Name: "Haiku 5.5", WindowTokens: modelWindowTokens},
 }
 
 // Efforts are the efforts a Run can use, least first.

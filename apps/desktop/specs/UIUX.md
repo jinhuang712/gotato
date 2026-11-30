@@ -1,6 +1,6 @@
 # Gotato Desktop — UI/UX Specification
 
-> **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4` and `S6`, drawn offscreen and never on screen yet; `S5` and `S7` are not built. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, 6 Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and `CP2`–`CP4` implementation.
+> **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4` and `S6`, opened on screen with a real model on 2026-11-30; `S5` and `S7` are not built. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, the Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and `CP2`–`CP4` implementation.
 
 Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`) — zero cgo and zero webview ([DESIGNS.md → 8](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)). All agent execution lives in the background Daemon cluster over HTTP/SSE ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
@@ -19,22 +19,24 @@ Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`)
 
 ## Design stance
 
-- **Airy and text-first:** Generous whitespace, centered `~760pt` reading column, filled blocks in place of borders, tabular monospace metrics.
-- **Conversation-only navigation (`CP2`–`CP4`):** Left sidebar holds `+ New conversation`, a flat `Conversations` list, bottom-left `DaemonStatusBadge` and `⚙ Settings`. Multi-Workspace sidebar trees and manual `Done`/`Archived` groups stay deferred.
+- **Airy and text-first:** Generous whitespace, centered `~760pt` reading column, filled blocks in place of borders, tabular figures.
+- **The person's words:** The window names things as the person does and never as the runtime does. A model shows under its name (`Sonnet 5.5`) and an effort as a word (`High`), a tool call as what was done (`Read`, `Edited`, `Ran`), a queued message by when it is taken (`when the task ends`). A process ID, a model ID, `Steer`, `FollowUp` and an `Activity` code stay out of the conversation; `Settings` may show them.
+- **Nothing without a reason:** A ground, a mark, a number or a line of words is drawn only when it tells the person something. What went well says nothing: a finished tool call has no mark, a time under one second is not written, an empty ring has no number, and a control whose feature is not built is not drawn.
+- **Conversation-only navigation (`CP2`–`CP4`):** Left sidebar holds `New conversation`, a flat `Conversations` list, and `Settings` at its foot. Multi-Workspace sidebar trees and manual `Done`/`Archived` groups stay deferred.
 - **Controls stay where you type:** `+` attachment, inline `ModelSelector`, clickable `ContextRing`, and dynamic Send/Queue/Interrupt/Stop actions live in the floating Composer footer.
-- **Never block the person:** Zero tool-approval modals ([FEATURES.md → Not planned](../FEATURES.md#not-planned)). Live `ProgressView` and inline tool cards keep supervision immediate.
+- **Never block the person:** Zero tool-approval modals ([FEATURES.md → Not planned](../FEATURES.md#not-planned)). Live `ProgressView` and inline tool call lines keep supervision immediate.
 - **OS theme native:** Palettes derive from `x.Theme()` (Light & Dark); prototypes explore options in [prototype/](../prototype/README.md).
 
 ## Screens inventory
 
 | ID | Screen / view | Coverage & trigger | Checkpoint | Status | Prototype |
 |---|---|---|---|---|---|
-| `S1` | **Empty session** | Zero-message view: header, starter prompt hints, floating Composer (`+`, `ModelSelector`, Send) | `CP2` | 🚧 | [s1-empty-session.html](../prototype/screens/s1-empty-session.html) |
+| `S1` | **Empty session** | A new conversation: one line (`What needs doing?`) and the floating Composer right under it, a little over the middle of the pane, with the folder under the Composer. The Composer moves to the foot with the first message | `CP2` | 🚧 | [s1-empty-session.html](../prototype/screens/s1-empty-session.html) |
 | `S2` | **Conversation shell** | Centered `ui.List` stream (`F1.4`), Markdown + syntax highlight (`F1.1`), `ThinkingBlock`, selection/copy (`F1.2`), floating Composer (`F1.3`, `O1`) | `CP2` | 🚧 | [s2-conversation.html](../prototype/screens/s2-conversation.html) |
-| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallCard` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP4.3` | ⬜ | [s3-active-run.html](../prototype/screens/s3-active-run.html) |
-| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + `DaemonStatusBadge` + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP4.2`, `CP4.4` | ⬜ | [s4-workbench.html](../prototype/screens/s4-workbench.html) |
+| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallLine` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP4.3` | ⬜ | [s3-active-run.html](../prototype/screens/s3-active-run.html) |
+| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP4.2`, `CP4.4` | ⬜ | [s4-workbench.html](../prototype/screens/s4-workbench.html) |
 | `S5` | **Quick Session launcher** | `⌘K` lightweight overlay starting an isolated small-context Session (`F2.7`) with inline `ModelSelector` | `CP4.2` | ⬜ | [s5-quick-session.html](../prototype/screens/s5-quick-session.html) |
-| `S6` | **Settings / Config Pages** | `⌘,` or `⚙ Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon & Storage`, `Appearance`) | `CP4.2`, `CP4` | ⬜ | [models](../prototype/screens/s6-settings-models.html) · [rules](../prototype/screens/s6-settings-rules.html) · [skills](../prototype/screens/s6-settings-skills.html) · [mcp](../prototype/screens/s6-settings-mcp.html) · [daemon](../prototype/screens/s6-settings-daemon.html) · [appearance](../prototype/screens/s6-settings-appearance.html) |
+| `S6` | **Settings / Config Pages** | `⌘,` or `Settings`: 2-column 6-page view (`Models`, `Rules`, `Skills`, `MCP`, `Daemon`, `Shortcuts`) | `CP4.2`, `CP4` | ⬜ | [models](../prototype/screens/s6-settings-models.html) · [rules](../prototype/screens/s6-settings-rules.html) · [skills](../prototype/screens/s6-settings-skills.html) · [mcp](../prototype/screens/s6-settings-mcp.html) · [daemon](../prototype/screens/s6-settings-daemon.html) · [appearance](../prototype/screens/s6-settings-appearance.html) |
 | `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP4.4` | ⬜ | [s7-context-profile.html](../prototype/screens/s7-context-profile.html) |
 
 ## Component inventory
@@ -45,29 +47,28 @@ The table lists every component. Their wireframes, in every state, are the pages
 |---|---|---|---|---|
 | `AppShell` | Shell | 3-pane responsive container (`Wide` ≥1280pt / `Standard` 960–1279pt / `Compact` <960pt) | `CP2` / `CP4` | 🚧 |
 | `SessionHeader` | Shell | Left sidebar toggle, title (or `SubAgentBreadcrumb`: `← Parent / Sub-agent`), `Overview ⌘I`, `⋯` menu | `CP4.2` | ⬜ |
-| `InlineBanner` | Shell | Non-blocking bar for SSE reconnect (`after_seq`), `NotWriter` upgrade drain, RCU config change, missing API env | `CP2` / `CP4` | ⬜ |
-| `ConversationList` | Left | `+ New conversation` button + flat `ui.List` of Sessions (`SessionRow`), pinned bottom footer | `CP4.2` | ⬜ |
+| `InlineBanner` | Shell | Non-blocking line over the Composer, the one place that says how the Daemon stands when something is wrong: SSE reconnect (`after_seq`), `NotWriter` upgrade drain, RCU config change, missing API key | `CP2` / `CP4` | 🚧 |
+| `ConversationList` | Left | `New conversation` button + flat `ui.List` of Sessions (`SessionRow`), `Settings` pinned at the foot | `CP4.2` | 🚧 |
 | `SessionRow` | Left | Agent `Title`, relative age, objective badge (`●` running, `◐` draining, dimmed if `set_aside`), right-click menu | `CP4.2` | ⬜ |
-| `DaemonStatusBadge` | Left | Footer badge beside `⚙ Settings`: live Daemon green/amber/red dot, PID, active leases, click popover | `CP4.2` | ⬜ |
 | `QuickSessionLauncher` | Overlay | `⌘K` centered card for 1-step isolated small-context Session (`F2.7`) | `CP4.2` | ⬜ |
 | `SettingsPanel` | Modal/View | `S6` config viewer in the conversation's place, opened from `⚙ Settings` or `⌘,`; 5 pages built, the MCP page waits for the MCP pool | `CP4.2` / `CP4` | 🚧 |
 | `ContextProfileView` | Modal/View | `S7` deep inspector modal/tab anchored from `ContextRing` or `Overview → Context` | `CP4.4` | ⬜ |
-| `MessageList` | Stream | Virtualized `ui.List` (`FollowEnd` auto-scroll; pauses on scroll-up with `↓ Jump to latest` pill) | `CP2` | 🚧 |
+| `MessageList` | Stream | Virtualized `ui.List` that starts at the top of the pane (`FollowEnd` auto-scroll; pauses on scroll-up with `↓ Jump to latest` pill). While a Run goes its last row is a `Working` line: a spinner and the time the Run has taken | `CP2` | 🚧 |
 | `UserBubble` | Stream | Right-aligned `theme.Surface` card, attachment chips, selectable text, right-click actions | `CP2` | 🚧 |
-| `ThinkingBlock` | Stream | Collapsible reasoning block fed by `reasoning_delta`; auto-collapses to 1-line summary when Turn settles | `CP2` / `CP4.3` | ⬜ |
+| `ThinkingBlock` | Stream | One line of text fed by `reasoning_delta`: `Thinking` while it arrives, `Thought for 4s` once the Turn settles; a click unfolds the reasoning in a filled block | `CP2` / `CP4.3` | 🚧 |
 | `AssistantMarkdown` | Stream | Full-width prose (`markdown.Stream` → `markdown.View` on settle), syntax-highlighted code + `Copy` button | `CP2` | 🚧 |
-| `ToolCallCard` | Stream | Inline 1-line collapsed card (status dot, tool, target summary, elapsed) → expanded args, output/error, spilled `result:<call_id>` page reader; 0 approval buttons | `CP4.3` | ⬜ |
+| `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`; `Reading`, `Running` while it goes), the target in the code font, and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP4.3` | 🚧 |
 | `CutOffReplyNotice` | Stream | Muted divider beside an interrupted reply noting it stays in history for humans but leaves model Context | `CP4.3` | ⬜ |
 | `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices | `CP4.3` | ⬜ |
 | `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; click opens `S7 → Compactions` | `CP4.4` | ⬜ |
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP2` / `CP4.2` | 🚧 |
-| `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Activity`, elapsed, tool count, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar and no percentage; code reconciles stale steps | `CP4.3` | ⬜ |
-| `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header with the count, then one line per pending **`Steer`** or **`FollowUp`** message; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP4.3` | 🚧 |
+| `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Progress`, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar, no percentage and no `Activity` code; code reconciles stale steps | `CP4.3` | 🚧 |
+| `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header, then one line per pending message with its text, and when it is taken (`when the task ends`, `interrupts`) if that is not the next step; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP4.3` | 🚧 |
 | `ComposerInput` | Composer | Floating card: 1–8 line IME-safe `ui.TextArea`, `AttachmentStrip`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu` | `CP2` / `CP4` | 🚧 |
-| `ModelSelector` | Composer | Footer dropdown (`model · effort ▾`) applying from next Run (`DESIGNS.md → 2`) | `CP2` / `CP4` | ⬜ |
-| `ContextRing` | Composer | Footer ring (`◯ 63.8%`) beside `ModelSelector`: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP4.4` | ⬜ |
+| `ModelSelector` | Composer | Footer dropdown that shows the model's name and, muted beside it, the effort as a word (`Sonnet 5.5` `High` `▾`), applying from next Run (`DESIGNS.md → 2`) | `CP2` / `CP4` | 🚧 |
+| `ContextRing` | Composer | Footer ring beside `ModelSelector`, with the share beside it once it is at least `1%` (`◯ 63%`), and not drawn before the first message: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP4.4` | 🚧 |
 | `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP4.3` | 🚧 |
-| `OverviewSidebar` | Right | Collapsible `~300pt` panel (`⌘I`, off by default) with 7 sections: `Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks` | `CP4.4` | ⬜ |
+| `OverviewSidebar` | Right | Collapsible `~300pt` panel (`⌘I`, off by default) with 7 sections: `Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks`. A section has no ground and no edge, whitespace parts it from the next, and it shows once it has something to say | `CP4.4` | 🚧 |
 | `ContextMenu` | Global | Native right-click menu renderer supporting icons, disabled states, shortcuts, and separators across all 9 surfaces | `CP4` | ⬜ |
 
 ## Window shell and layout
@@ -75,37 +76,37 @@ The table lists every component. Their wireframes, in every state, are the pages
 ```text
 ┌─────────────────────┬────────────────────────────────────────────────┬─────────────────────────────┐
 │  Sidebar (~236pt)   │  SessionHeader                                 │  Overview (~300pt, off def) │
-│  [+ New conv.]      │  [◧] Title (or ← Parent / Sub) [⌘I Overview][⋯]│  ▸ Context 63.8% · $0.041   │
+│  [New conversation] │  [◧] Title (or ← Parent / Sub) [⌘I Overview][⋯]│  ▸ Context 63.8% · $0.041   │
 ├─────────────────────┼────────────────────────────────────────────────┤    [5-part bar] [Profile ↗] │
 │  Conversations      │  Centered Reading Column (~760pt max)          │  ▾ Changed files (5) +52 -4 │
 │   ● Refactor   now  │    UserBubble                                  │    UIUX.md · FEATURES.md    │
-│     Fix IME    12m  │    ▸ Thought (2.1s)  ← ThinkingBlock           │  ▸ Files (8 referenced)     │
-│     Bench RSS  2h   │    ✓ read  specs/UIUX.md  14ms  ← ToolCallCard │  ▸ Skills (2 loaded)        │
+│     Fix IME    12m  │    Thought for 2s    ← ThinkingBlock           │  ▸ Files (8 referenced)     │
+│     Bench RSS  2h   │    Read  specs/UIUX.md       ← ToolCallLine    │  ▸ Skills (2 loaded)        │
 │   ◌ Old task   3d   │    AssistantMarkdown                           │  ▸ MCP servers (3 connected)│
 │                     │    ─── Segment #1 compacted (32k → 4k) ───     │  ▸ Sub-agents (2)           │
-│                     │  ┌─ Progress · running_tool · 14s ── 2 of 3 ─┐ │  ▸ Background tasks (1)     │
+│                     │  ┌─ Progress ──────────────────────── 2 of 3 ─┐ │  ▸ Background tasks (1)     │
 │                     │  │ ✓ Read docs                               │ │                             │
 │                     │  │ ● Draw pages                              │ │                             │
 │                     │  │ ○ Check links                             │ │                             │
 │                     │  └───────────────────────────────────────────┘ │                             │
-│                     │  ┌─ Queued ────────────────────────────── 2 ─┐ │                             │
-│                     │  │ Steer 1/8     check mobile                │ │                             │
-│                     │  │ FollowUp 1/4  test                        │ │                             │
+│                     │  ┌─ Queued ──────────────────────────────────┐ │                             │
+│                     │  │ check mobile                              │ │                             │
+│                     │  │ test                   when the task ends │ │                             │
 │                     │  └───────────────────────────────────────────┘ │                             │
 │                     │  ┌───────────────────────────────────────────┐ │                             │
 │                     │  │ Composer (1–8 lines, IME-safe)            │ │                             │
-│  ● Daemon:14  [⚙]   │  │ [+] [Model · high ▾] [◯ 63.8%] [Steer▾ ■] │ │                             │
+│  [Settings]         │  │ [Sonnet 5.5 High ▾] [◯ 63%]       [■ ▾ ↑] │ │                             │
 └─────────────────────┴────────────────────────────────────────────────┴─────────────────────────────┘
 ```
 
 ### 1. Left sidebar (`CP4.2` · [F2](../features/F2-sessions-and-workspaces.md))
 
-- Strictly conversation-only: `+ New conversation`, flat list sorted by recent activity, footer holding `DaemonStatusBadge` + `⚙ Settings` (`S6`).
+- Strictly conversation-only: `New conversation`, flat list sorted by recent activity, and `Settings` (`S6`) at the foot. The sidebar says nothing about the Daemon: `InlineBanner` does when something is wrong, and `Settings → Daemon` holds its facts.
 - Clicking a dimmed `set_aside` row triggers lazy disk reload with a brief inline skeleton while restoring the full `Record`.
 
 ### 2. Center conversation pane (`CP1`–`CP2`, `CP4.3` · [F1](../features/F1-conversation.md))
 
-- **Rich Turn blocks:** User bubble → collapsible `ThinkingBlock` (`reasoning_delta`) → inline `ToolCallCard`s (with spilled `result:<call_id>` paged viewer `"Read next page"`) → `AssistantMarkdown` (`FinalMessage` replaces streamed draft cleanly). Interruptions show `CutOffReplyNotice` under partial output; asynchronous `time_away` / sub-agent / `continue` injections render as `NoticeCard`; crashes show `RunStatusNotice` (`interrupted_crash`).
+- **Rich Turn blocks:** User bubble → collapsible `ThinkingBlock` (`reasoning_delta`) → inline `ToolCallLine`s (with spilled `result:<call_id>` paged viewer `"Read next page"`) → `AssistantMarkdown` (`FinalMessage` replaces streamed draft cleanly). Interruptions show `CutOffReplyNotice` under partial output; asynchronous `time_away` / sub-agent / `continue` injections render as `NoticeCard`; crashes show `RunStatusNotice` (`interrupted_crash`).
 - **In-flight Run Controls & Queues (`Steer` / `FollowUp` / `Interrupt` / `Stop`):**
 
 | Action | Shortcut | Max Queue | When it takes effect | Model Context effect | Drop / Overflow behavior |
@@ -116,8 +117,8 @@ The table lists every component. Their wireframes, in every state, are the pages
 | **Interrupt** | `Alt+.` or button | Immediate | Cuts in-flight **model call** immediately; active **tool finishes first** | Partial reply kept in Record as `CutOffReplyNotice` (excluded from future Context); queued input enters next Turn | Active tool write never torn in half |
 | **Stop (`Abort`)** | `Esc` or `■ Stop` | Immediate | Cancels `ctx` across model, tool, and store | Commits prior Steps + `abort_requested`; Run settles `canceled` | Remaining `Steer`/`FollowUp` items drop with reason `run_ended` |
 
-- **`QueueBar` UI:** One block between `ProgressView` and the Composer, never joined to either: a `Queued` header, then one line per message, cut to one line of text. A `Steer` line carries its label (`Steer 1/8`) in the text color and a `FollowUp` line (`FollowUp 1/4`) in the muted color. Hovering a line reveals `↑ Promote FollowUp to Steer`, `Edit` (pulls text back into Composer), and `× Remove` (if allowed before commitment).
-- **`ProgressView`:** Anchored inside the center column above `QueueBar`, expanded by default as a checklist: the Agent-reported steps, one per line, a done step struck through. Its header holds the code objective `Activity` (`waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), the elapsed timer, the tool count and `done of total`. It draws no bar and no percentage. Collapses to one line once settled.
+- **`QueueBar` UI:** One block between `ProgressView` and the Composer, never joined to either: a `Queued` header, then one line per message, cut to one line of text. A message taken at the next step shows its text alone; one taken later says when at the end of its line, in the muted color (`when the task ends`, `interrupts`). Hovering a line reveals `↑ Send at the next step`, `Edit` (pulls text back into Composer), and `× Remove` (if allowed before commitment).
+- **`ProgressView`:** Anchored inside the center column above `QueueBar`, expanded by default as a checklist: the Agent-reported steps, one per line, a done step struck through. Its header holds its name and `done of total`. It draws no bar and no percentage. Collapses to one line once settled. The time a Run has taken shows in the `Working` line under the stream.
 
 ### 3. Right Inspector drawer (`CP4.4` · [F5](../features/F5-inspection.md))
 
@@ -167,16 +168,16 @@ Opened via `⇧⌘I`, `Overview → Context → Open Context Profile ↗`, click
 
 ## Settings and Config Pages (`S6`)
 
-Opened via `⚙ Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail page`). Top banner states active RCU mode: *"Configs live on disk; edits apply automatically to the next Run without breaking active prefixes."*
+Opened via `Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail page`). A page is its title and a table of facts, with no banner over it.
 
 | Page | Displays & edits | Direct actions |
 |---|---|---|
-| **1. Models & Providers** | Default model & effort, configured endpoints, masked API key source (`env` / `~/.config/gotato/env`), pinned `ModelSelector` quick-list, `pricing.yaml` rate preview | `Test connection`, toggle quick-list models, `Edit env/pricing` |
-| **2. Rules & Instructions** | Cascade tree: `Global` → `Workspace` → `Folder`; file paths, byte/token estimates, active override status | `Preview effective rules`, `Open file`, `Reveal in Finder` |
+| **1. Models** | Default model & effort, configured endpoints, masked API key source (`env` / `~/.config/gotato/env`), pinned `ModelSelector` quick-list, `pricing.yaml` rate preview | `Test connection`, toggle quick-list models, `Edit env/pricing` |
+| **2. Rules** | Cascade tree: `Global` → `Workspace` → `Folder`; file paths, byte/token estimates, active override status | `Preview effective rules`, `Open file`, `Reveal in Finder` |
 | **3. Skills (`SKILL.md`)** | Discovered skills by layer, trigger description tokens vs full body tokens, loaded indicator in current Session | Enable/disable for next Run, `Preview SKILL.md`, `Open skills folder` |
-| **4. MCP Servers & Resources** | Pooled servers from shared `MCP Pool`, status (`connected`/`connecting`/`draining`/`error`), active RCU snapshot refCount, tool & resource count, error log | `Expand tools & resource URIs`, `Reconnect server`, `Open MCP config` |
-| **5. Daemon & Storage** | Daemon `PID`, per-PID Unix socket path (`0600`), version, uptime, live **Leases** breakdown (Clients / Runs / Sub-agents / BG tasks / Warm Sessions), `Set Aside` idle threshold (`30m` + cold cache), Store path & disk size, Remote endpoints (`CP5`) | `Graceful Restart (drain to Safe Point)`, `Open store/logs folder` |
-| **6. Appearance & Shortcuts** | Theme (`System` / `Light` / `Dark` via `x.Theme()`), prose/code font size, wrap lines in code blocks, complete shortcut cheatsheet | Reset appearance defaults |
+| **4. MCP** | Pooled servers from shared `MCP Pool`, status (`connected`/`connecting`/`draining`/`error`), active RCU snapshot refCount, tool & resource count, error log | `Expand tools & resource URIs`, `Reconnect server`, `Open MCP config` |
+| **5. Daemon** | Daemon `PID`, per-PID Unix socket path (`0600`), version, uptime, live **Leases** breakdown (Clients / Runs / Sub-agents / BG tasks / Warm Sessions), `Set Aside` idle threshold (`30m` + cold cache), Store path & disk size, Remote endpoints (`CP5`) | `Graceful Restart (drain to Safe Point)`, `Open store/logs folder` |
+| **6. Shortcuts** | Complete shortcut cheatsheet, each action with its keys. The theme follows the system and has no setting | — |
 
 ## Menus and Context Menus
 
@@ -187,19 +188,18 @@ Opened via `⚙ Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail
 | **Gotato** | About Gotato Desktop · Settings… (`⌘,`) · Context Profile (`⇧⌘I`) · Check Updates · **Detach & Quit Window (`⌘Q`)** · **Quit & Drain Daemon (`⌥⌘Q`)** |
 | **File** | New Conversation (`⌘N`) · Quick Session (`⌘K`) · Attach File/Image (`⌘O`) · Open Config Folder · Export Conversation (Markdown / JSONL) · Close Window (`⌘W`) |
 | **Edit** | Undo / Redo · Cut / Copy / Paste · Copy as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
-| **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Cards · Zoom In/Out |
+| **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Calls · Zoom In/Out |
 | **Session** | Rename Title · Fork Session · Queue FollowUp (`⌘↩`) · Interrupt Turn (`⌥.`) · Stop Run (`Esc` / `⌘.`) · Compact Context Now (when idle) · Navigate to Parent (`⌘[`) |
 | **Window** | Minimize · Zoom · Bring All to Front |
 | **Help** | Keyboard Shortcuts (`⌘/`) · Open Daemon Diagnostics / Store Logs · Report Issue |
 
-### Inline Popover & Dropdown Menus (6)
+### Inline Popover & Dropdown Menus (5)
 
-1. **`ModelSelector` popover:** Grouped by configured providers + `Effort` segmented pills (`low` / `medium` / `high` / `xhigh`) + `"Applies from next Run"` footer note when mid-Run.
+1. **`ModelSelector` popover:** Models by name, grouped by configured providers + `Effort` segmented pills (`Low` / `Medium` / `High` / `Extra high` / `Max`) + `"Applies from next Run"` footer note when mid-Run.
 2. **`+` Attachment menu:** Attach Files… · Attach Folder Reference · Paste Clipboard Image · Insert Workspace File (`@` fuzzy search).
 3. **`ContextRing` popover:** Click opens compact summary (`tokens / ceiling`, 5-part bar, cache hit %) + `Open Overview (⌘I)` + `Open Context Profile (⇧⌘I)` + `Compact Now` (disabled while busy).
-4. **`SendModeMenu` (active Run split button):** `Queue Steer (next Turn · ↩)` · `Queue FollowUp (after Run · ⌘↩)` · `Interrupt (cut model call · ⌥.)` · `Stop Run (Abort · Esc)`.
+4. **`SendModeMenu` (active Run split button):** `Send at the next step ↩` (a `Steer`) · `Send when the task ends ⌘↩` (a `FollowUp`) · `Interrupt and send ⌥.`.
 5. **`SessionHeader ⋯` menu:** Context Profile (`⇧⌘I`) · Fork Session · Export Transcript · Compact Now · Reveal Session Record File · Copy Session ID.
-6. **`DaemonStatusBadge` menu:** Daemon PID & Uptime · Active Leases breakdown · Reconnect (`after_seq`) · Open Logs · Graceful Drain & Restart.
 
 ### Right-Click Context Menus (9 Surfaces)
 
@@ -208,7 +208,7 @@ Opened via `⚙ Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail
 | **1. `SessionRow` (Left)** | Rename Title · Fork Session · Copy Session ID · Reload from Disk (if `set_aside`) · *(separator)* · Delete Session (blocked while active Run without confirm) |
 | **2. `UserBubble`** | Copy Text · Edit & Branch (Fork before this Turn) · Resend as New Run (idle) / Queue as Steer (running) |
 | **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Fork from After Message · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block · Save Snippet…)* |
-| **4. `ToolCallCard`** | Expand / Collapse · Copy Tool Input Args · Copy Output / Error · Open Spilled `result:<call_id>` Viewer (when spilled) · Reveal File in Finder (if file tool) |
+| **4. `ToolCallLine`** | Expand / Collapse · Copy Tool Input Args · Copy Output / Error · Open Spilled `result:<call_id>` Viewer (when spilled) · Reveal File in Finder (if file tool) |
 | **5. `QueueBar` line** | Edit in Composer · Promote FollowUp → Steer (when FollowUp) · Move to Top · Remove from Queue (until committed) |
 | **6. `CompactionDivider`** | View Segment Recap in `Context Profile` · View Covered Message Range · Copy Recap |
 | **7. `ProgressView`** | Collapse / Expand Steps · Copy Summary Checklist · Jump to Active Sub-agent |
@@ -221,9 +221,9 @@ Every UI state derives strictly from Daemon HTTP + SSE telemetry (`Lifecycle`, `
 
 | State Machine | States & Key Transitions | Visible UI Representation |
 |---|---|---|
-| **1. Client ↔ Daemon** | `Booting` (self-spawn) → `Connected` → `Reconnecting` (SSE drop; retries w/ `after_seq`) → `Connected`; On binary update: `Upgrading / Draining` (new Daemon for new Sessions, old Daemon via `NotWriter` until Safe Point); `Unreachable` | `DaemonStatusBadge` dot (green / amber pulse / updating / red); non-blocking `InlineBanner` with Retry & Diagnostics; **window never closes active Runs** |
+| **1. Client ↔ Daemon** | `Booting` (self-spawn) → `Connected` → `Reconnecting` (SSE drop; retries w/ `after_seq`) → `Connected`; On binary update: `Upgrading / Draining` (new Daemon for new Sessions, old Daemon via `NotWriter` until Safe Point); `Unreachable` | Non-blocking `InlineBanner` with Retry & Diagnostics, and nothing while the Daemon answers; **window never closes active Runs** |
 | **2. Session Lifecycle & Crash** | `created` → `idle` ↔ `running` → (`draining` on upgrade) → `idle` → (cold prompt cache & idle ≥ 30m) → `set_aside` (0 RAM, on disk) → (open/prompt) → `idle` / `deleted`. `last_run_outcome`: `completed` / `canceled` / `deadline_exceeded` / `failed` / **`interrupted_crash`** | `SessionRow` active `●` vs dimmed `◌` (`set_aside`, click shows brief load skeleton). `interrupted_crash` shows honest `RunStatusNotice` on dangling tool calls + single-click `Resume & Inspect` |
-| **3. Live Activity** | `idle` → `compacting` → `waiting_model` → `streaming_reply` ↔ `running_tool` ↔ `waiting_subagents` → `idle`. On `Interrupt`: `Cut-off reply` emitted | Inline `ThinkingBlock` shimmer → settled; `ToolCallCard` spinner → duration; `ProgressView` header mirrors exact code `Activity` |
+| **3. Live Activity** | `idle` → `compacting` → `waiting_model` → `streaming_reply` ↔ `running_tool` ↔ `waiting_subagents` → `idle`. On `Interrupt`: `Cut-off reply` emitted | `ThinkingBlock` line `Thinking` → `Thought`; `ToolCallLine` verb `Running` → `Ran`; a `Working` line with the elapsed time under the stream while the Run goes |
 | **4. Steer & FollowUp Queues** | `Idle (0/8, 0/4)` → `Queued` → `QueueFull` (9th Steer / 5th FollowUp blocked inline) → `Committed` (Turn/Settlement boundary) or `Dropped` (`queue_full`, `commit_failed`, `session_closed`, `run_ended`, `draining`, `writer_failed`) | `QueueBar` lines update monotonically from `message_queued` / committed / `message_dropped` Events; dropped items notify inline and can restore draft to Composer |
 | **5. Progress Reconciliation** | `Hidden` (trivial prompt) → `Active` (`update_session` steps) → `Collapsed` / `Settled`. When Run settles, stops, or crashes, code reconciles any remaining `in_progress` step automatically | Checklist steps show `✓` done, `●` active, `○` pending, `!` interrupted/canceled — never frozen on stale spinner after Run stops |
 | **6. RCU Config Reload** | `Synced` → (disk edit diff) → `New Snapshot Published` (`InlineBanner`: *"Config updated for next Run"*) + optional `Draining Old MCP (refCount > 0)` → `Synced` | In-flight Run shows unchanged prefix badge; Settings → MCP shows live `draining` count until active Runs finish |

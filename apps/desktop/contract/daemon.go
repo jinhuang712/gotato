@@ -144,6 +144,8 @@ type Catalog struct {
 // ModelInfo is one model a Run can use.
 type ModelInfo struct {
 	ID string `json:"id"`
+	// Name is the name the person reads. Empty is the ID.
+	Name string `json:"name,omitempty"`
 	// WindowTokens is the size of the model's context window.
 	WindowTokens int `json:"window_tokens"`
 }

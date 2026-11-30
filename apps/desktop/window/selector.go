@@ -11,7 +11,7 @@ import (
 const (
 	// selectorWidth is the width of the selector's panel, and panelPad the
 	// room inside a floating panel.
-	selectorWidth = 264
+	selectorWidth = 340
 	panelPad      = 6
 	// panelGap keeps a panel apart from the control it opens from.
 	panelGap = 8
@@ -32,12 +32,24 @@ const (
 // modelButton builds the control that names the model and effort of the next
 // Run, and the panel that changes them.
 func (a *App) modelButton(c *ui.Context) {
-	b := a.textButton(c, "model", a.modelLabel(), nil, iconDown).Tooltip("Model and effort of the next Run")
+	b := ui.ButtonBase(c.Key("model")).Height(controlHeight).PaddingX(padControl).Radius(radiusControl).
+		FontSize(sizeUI).Tooltip("Model and effort")
+	if b.Hovered() {
+		b.Background(a.look.fill)
+	}
+	b.Children(func() {
+		ui.Row(c).Gap(gapTight).Children(func() {
+			name, effort := a.modelLabel()
+			ui.Text(c, name).TextColor(a.look.text2).SingleLine()
+			ui.Text(c, effort).TextColor(a.look.muted).SingleLine()
+			ui.Icon(c, iconDown).Size(iconSize-3, iconSize-3).TextColor(a.look.muted)
+		})
+	})
 	if b.Clicked() {
 		a.modelOpen = !a.modelOpen
 	}
 	ui.PopoverBase(c, b, &a.modelOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Margin(0, 0, panelGap, 0).Padding(panelPad).Width(selectorWidth)
+		a.floating(panel, radiusBlock).Margin(panelGap, 0).Padding(panelPad).Width(selectorWidth)
 		a.modelPanel(c)
 	})
 }
@@ -49,7 +61,7 @@ func (a *App) modelPanel(c *ui.Context) {
 		if m.ID == a.model() {
 			mark = iconCheck
 		}
-		if a.menuRow(c, "model-"+m.ID, m.ID, mark).Clicked() {
+		if a.menuRow(c, "model-"+m.ID, a.modelName(m.ID), mark).Clicked() {
 			a.pickedModel = m.ID
 		}
 	}
@@ -96,7 +108,7 @@ func (a *App) efforts(c *ui.Context) {
 			if i == chosen {
 				s.Background(a.look.raised).TextColor(a.look.text).Shadow(0, 0, 0, hairline, a.look.line2)
 			}
-			s.Children(func() { ui.Text(c, e).SingleLine() })
+			s.Children(func() { ui.Text(c, effortName(e)).SingleLine() })
 		}
 	})
 	seg.Track.FillEqually()
@@ -128,16 +140,18 @@ func (a *App) effort() string {
 	return a.catalog.DefaultEffort
 }
 
-// modelLabel names the model and effort of the next Run.
-func (a *App) modelLabel() string {
+// modelLabel names the model and the effort of the next Run, as the person
+// reads them.
+func (a *App) modelLabel() (name, effort string) {
 	if a.model() == "" {
-		return "No model"
+		return "No model", ""
 	}
-	return a.model() + " · " + a.effort()
+	return a.modelName(a.model()), effortName(a.effort())
 }
 
 // contextRing builds the ring that shows how full the model's context window
-// is, with the share beside it. used is a share between 0 and 1.
+// is, with the share beside it once it is at least 1%. used is a share
+// between 0 and 1.
 func (a *App) contextRing(c *ui.Context, used float32) ui.Element {
 	b := ui.ButtonBase(c.Key("context")).Height(controlHeight).PaddingX(padControl).Radius(radiusControl).
 		FontSize(sizeUI).TextColor(a.look.text2).Tooltip("How full the model's context is")
@@ -148,7 +162,9 @@ func (a *App) contextRing(c *ui.Context, used float32) ui.Element {
 	b.Children(func() {
 		ui.Row(c).Gap(gapTight).Children(func() {
 			ui.Box(c).Size(ringSize, ringSize).Draw(func(p *ui.Painter, r ui.Rect) { drawRing(p, r, used, a.look.line2, ink) })
-			ui.Text(c, fmt.Sprintf("%.0f%%", used*percent)).SingleLine().FontFeatures("tnum")
+			if share := int(used*percent + half); share > 0 {
+				ui.Text(c, fmt.Sprintf("%d%%", share)).SingleLine().FontFeatures("tnum")
+			}
 		})
 	})
 	return b

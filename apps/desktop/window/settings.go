@@ -24,19 +24,19 @@ const (
 )
 
 // settingsPages are the pages of the Settings view, in order.
-var settingsPages = []string{"Models & Providers", "Rules & Instructions", "Skills", "Daemon & Storage", "Appearance & Shortcuts"}
+var settingsPages = []string{"Models", "Rules", "Skills", "Daemon", "Shortcuts"}
 
-// shortcuts are the keys the window takes, with what each does.
+// shortcuts are what the window's keys do, each with its keys.
 var shortcuts = [][2]string{
-	{"Enter", "Send, or queue a Steer while a Run goes"},
-	{"Shift Enter", "New line"},
-	{"Command Enter", "Queue a FollowUp"},
-	{"Option .", "Interrupt with the message"},
-	{"Escape", "Close a panel, else stop the Run"},
-	{"Command N", "New conversation"},
-	{"Command \\", "Toggle the sidebar"},
-	{"Command I", "Toggle Overview"},
-	{"Command ,", "Settings"},
+	{"Send", "\u21a9"},
+	{"New line", "\u21e7\u21a9"},
+	{"Send when the task ends", "\u2318\u21a9"},
+	{"Interrupt and send", "\u2325."},
+	{"Stop, or close a panel", "esc"},
+	{"New conversation", "\u2318N"},
+	{"Sidebar", "\u2318\\"},
+	{"Overview", "\u2318I"},
+	{"Settings", "\u2318,"},
 }
 
 // settings builds the Settings view: the list of pages and the page that is
@@ -51,9 +51,7 @@ func (a *App) settings(c *ui.Context) {
 		})
 		ui.Scroll(c).Grow(1).MinWidth(0).Children(func() {
 			ui.Column(c).MaxWidth(settingsWidth).Padding(sidePad, settingsPad, settingsPad, settingsPad).Gap(gapLoose * 2).Children(func() {
-				ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle).FontWeight(weightMedium)
-				ui.Text(c, "Configuration lives in files. An edit counts at the next Run and never changes a Run in flight.").
-					FontSize(sizeCaption).TextColor(a.look.text2).Padding(gapLoose, blockPad).Radius(radiusControl).Background(a.look.fill)
+				ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle)
 				a.settingsPageBody(c)
 			})
 		})
@@ -87,7 +85,7 @@ func (a *App) settingsPageBody(c *ui.Context) {
 	case 3:
 		a.facts(c, a.daemonFacts())
 	default:
-		a.facts(c, append([][2]string{{"Theme", "Follows the system's light or dark appearance"}}, shortcuts...))
+		a.facts(c, shortcuts)
 	}
 }
 
@@ -110,18 +108,17 @@ func (a *App) facts(c *ui.Context, rows [][2]string) {
 func (a *App) modelFacts() [][2]string {
 	key := "Set"
 	if !a.catalog.KeySet {
-		key = "Not set. Put ANTHROPIC_API_KEY=... in ~/.config/gotato/env"
+		key = "Not set. Add ANTHROPIC_API_KEY=... to ~/.config/gotato/env"
 	}
 	models := make([]string, len(a.catalog.Models))
 	for i, m := range a.catalog.Models {
-		models[i] = fmt.Sprintf("%s, %s tokens", m.ID, thousands(m.WindowTokens))
+		models[i] = a.modelName(m.ID)
 	}
 	return [][2]string{
 		{"API key", key},
 		{"Endpoint", a.catalog.Endpoint},
-		{"Default model", a.catalog.DefaultModel + " · " + a.catalog.DefaultEffort},
+		{"Default", a.modelName(a.catalog.DefaultModel) + ", " + effortName(a.catalog.DefaultEffort)},
 		{"Models", strings.Join(models, "\n")},
-		{"Efforts", strings.Join(a.catalog.Efforts, ", ")},
 	}
 }
 
@@ -132,7 +129,7 @@ func (a *App) ruleFacts() [][2]string {
 		rows = append(rows, [2]string{title(r.Layer), fmt.Sprintf("%s\n%s", a.short(r.Path), bytesOf(r.Bytes))})
 	}
 	if len(a.catalog.Rules) == 0 {
-		rows = append(rows, [2]string{"Rules", "None. Add AGENTS.md to the folder, or to ~/.config/gotato for every folder."})
+		rows = append(rows, [2]string{"Rules", "None. Add AGENTS.md to the folder, or to ~/.config/gotato for every folder"})
 	}
 	for _, p := range a.catalog.Problems {
 		rows = append(rows, [2]string{"Problem", p})
@@ -143,7 +140,7 @@ func (a *App) ruleFacts() [][2]string {
 // skillFacts lists the skills the model can load in this folder.
 func (a *App) skillFacts() [][2]string {
 	if len(a.catalog.Skills) == 0 {
-		return [][2]string{{"Skills", "None. Add <name>/SKILL.md under .gotato/skills in the folder, or under ~/.config/gotato/skills."}}
+		return [][2]string{{"Skills", "None. Add <name>/SKILL.md under .gotato/skills in the folder, or under ~/.config/gotato/skills"}}
 	}
 	rows := make([][2]string, len(a.catalog.Skills))
 	for i, s := range a.catalog.Skills {
@@ -160,8 +157,7 @@ func (a *App) daemonFacts() [][2]string {
 		{"Socket", a.short(a.status.Socket)},
 		{"Sessions", a.short(a.status.DataDir)},
 		{"Configuration", a.short(a.status.GlobalDir)},
-		{"Leases", fmt.Sprintf("%d windows, %d Runs, %d background tasks", leases.Clients, leases.Runs, leases.Tasks)},
-		{"Ends", "By itself, once no window, Run or background task holds it"},
+		{"Kept alive by", fmt.Sprintf("%d windows, %d Runs, %d background tasks", leases.Clients, leases.Runs, leases.Tasks)},
 	}
 }
 

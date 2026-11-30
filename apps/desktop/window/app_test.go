@@ -101,7 +101,7 @@ func TestNoKeyShowsABanner(t *testing.T) {
 	r := newRig(t)
 	r.app.catalog.KeySet = false
 	r.tt.Frame()
-	if !r.shows("No API key is set") {
+	if !r.shows("No API key") {
 		t.Errorf("the window shows %q", r.tt.Texts())
 	}
 }
@@ -118,7 +118,7 @@ func TestARunShowsInTheWindow(t *testing.T) {
 	}
 	cv := r.app.convs["s1"]
 	r.until("the reply shows", func() bool { return !cv.state.Run().Running && r.shows("The window now only draws") })
-	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 -118", "Progress", "3 of 3", "The window now only draws"} {
+	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 \u2212118", "Progress", "3 of 3", "The window now only draws"} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}

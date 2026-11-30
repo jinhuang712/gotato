@@ -14,10 +14,12 @@ import (
 
 // The sizes of the conversation's stream, in points.
 const (
-	// streamPad is the room over the first item and under the last, and
-	// streamGap the room between two items.
-	streamPad = 16
-	streamGap = 14
+	// streamPad is the room over the first item and under the last,
+	// streamGap the room between two items, and streamGapTight the room
+	// between two lines of work that follow each other.
+	streamPad      = 20
+	streamGap      = 16
+	streamGapTight = 2
 	// bubblePadY and bubblePadX are the room inside the person's message.
 	bubblePadY = 8
 	bubblePadX = 14
@@ -26,23 +28,80 @@ const (
 	lineHeight = 1.55
 )
 
-// stream builds the conversation: its items from top to bottom, in the
-// reading column, drawn only where they are in view. It follows its end
-// while a reply streams, until the person scrolls up.
+// stream builds the conversation: its items from the top down, in the
+// reading column, drawn only where they are in view, and under them a line
+// that says a Run is going. It follows its end while a reply streams, until
+// the person scrolls up.
 func (a *App) stream(c *ui.Context, cv *conversation) {
-	items := cv.state.Items()
-	cv.list.Key = func(i int) any { return items[i].ID }
+	items, run := cv.state.Items(), cv.state.Run()
+	rows := len(items)
+	if run.Running {
+		rows++
+	}
+	cv.list.Key = func(i int) any {
+		if i == len(items) {
+			return "working"
+		}
+		return items[i].ID
+	}
 	cv.list.FollowEnd = true
 	cv.md.Theme = a.markdownTheme()
-	ui.List(c, &cv.list, len(items), func(i int) {
-		ui.Row(c).Justify(ui.Center).PaddingX(dockPad).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth).Children(func() { a.item(c, cv, items[i]) })
+	ui.List(c, &cv.list, rows, func(i int) {
+		ui.Row(c).Justify(ui.Center).Padding(gapOver(items, i), dockPad, 0, dockPad).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth).Children(func() {
+				if i == len(items) {
+					a.working(c, run)
+					return
+				}
+				a.item(c, cv, items[i])
+			})
 		})
-	}).Grow(1).MinHeight(0).Padding(streamPad, 0).Gap(streamGap).Justify(ui.End)
+	}).Grow(1).MinHeight(0).Padding(streamPad, 0)
 	if !cv.list.AtEnd() {
 		a.jumpToEnd(c, cv)
 	}
 }
+
+// gapOver is the room over the row at i: none over the first, little
+// between two lines of work, and more around what the person and the model
+// said.
+func gapOver(items []*timeline.Item, i int) float32 {
+	switch {
+	case i == 0:
+		return 0
+	case quiet(items[i-1]) && (i == len(items) || quiet(items[i])):
+		return streamGapTight
+	default:
+		return streamGap
+	}
+}
+
+// quiet reports whether an item is a line of work: a tool call or the
+// model's reasoning.
+func quiet(it *timeline.Item) bool {
+	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking
+}
+
+// working builds the line under the conversation while a Run goes: a
+// spinner, a word, and how long the Run has taken.
+func (a *App) working(c *ui.Context, run timeline.Run) {
+	c.After(time.Second)
+	word := "Working"
+	if run.Activity == timeline.ActivityCompacting {
+		word = "Compacting"
+	}
+	ui.Row(c).Height(toolRow).Gap(gapLoose).Children(func() {
+		ui.Spinner(c).Size(workingMark, workingMark)
+		ui.Text(c, word).FontSize(sizeUI).TextColor(a.look.muted).SingleLine()
+		if !run.StartedAt.IsZero() {
+			ui.Text(c, seconds(a.cfg.Now().Sub(run.StartedAt))).FontSize(sizeCaption).TextColor(a.look.muted).
+				SingleLine().FontFeatures("tnum")
+		}
+	})
+}
+
+// workingMark is the size of the spinner of the line that says a Run goes.
+const workingMark = 12
 
 // jumpToEnd builds the pill that shows once the person scrolled up: the
 // view stopped following the reply, and one click goes back to its end.
@@ -71,7 +130,7 @@ func (a *App) item(c *ui.Context, cv *conversation, it *timeline.Item) {
 	case timeline.ItemReply:
 		a.reply(c, cv, it)
 	case timeline.ItemTool:
-		a.toolCard(c, cv, it)
+		a.toolLine(c, cv, it)
 	case timeline.ItemNotice:
 		a.notice(c, it.Text)
 	case timeline.ItemCompaction:
@@ -91,39 +150,36 @@ func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
 	})
 }
 
-// thinking builds the model's reasoning as one line that unfolds: "Thinking..."
-// while it arrives, and how long it took once the reply follows.
+// thinking builds the model's reasoning as one line that unfolds:
+// "Thinking" while it arrives, and how long it took once the reply follows.
 func (a *App) thinking(c *ui.Context, cv *conversation, it *timeline.Item) {
-	label := "Thinking..."
-	if !it.Streaming {
-		label = "Thought for " + seconds(it.Elapsed)
-	}
 	open := cv.open[it.ID]
 	ui.Column(c).Gap(gapTight).Children(func() {
-		chevron := iconRight
-		if open {
-			chevron = iconDown
+		line := ui.ButtonBase(c.Key("fold-" + it.ID)).AlignSelf(ui.Start).Height(toolRow).FontSize(sizeUI).TextColor(a.look.text2)
+		if open || line.Hovered() {
+			line.TextColor(a.look.text)
 		}
-		if a.foldLine(c, it.ID, label, chevron).Clicked() {
+		line.Children(func() { ui.Text(c, thoughtLabel(it)).SingleLine() })
+		if line.Clicked() {
 			cv.open[it.ID] = !open
 			cv.list.HoldPlace()
 		}
 		if open {
-			ui.Text(c, it.Text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).TextColor(a.look.muted).
-				Padding(gapLoose, bubblePadX).Radius(radiusControl).Background(a.look.fill)
+			ui.Text(c, it.Text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).TextColor(a.look.text2).
+				Padding(gapLoose, toolPad).Radius(radiusControl).Background(a.look.fill)
 		}
 	})
 }
 
-// foldLine builds the one muted line a folded item shows: a chevron and a
-// label.
-func (a *App) foldLine(c *ui.Context, key, label string, chevron *ui.SVG) ui.Element {
-	b := ui.ButtonBase(c.Key("fold-" + key)).AlignSelf(ui.Start).Gap(gapTight).TextColor(a.look.muted).FontSize(sizeUI)
-	b.Children(func() {
-		ui.Icon(c, chevron).Size(iconSize-3, iconSize-3)
-		ui.Text(c, label).SingleLine()
-	})
-	return b
+// thoughtLabel is the line of the model's reasoning.
+func thoughtLabel(it *timeline.Item) string {
+	if it.Streaming {
+		return "Thinking"
+	}
+	if took := seconds(it.Elapsed); took != "" {
+		return "Thought for " + took
+	}
+	return "Thought"
 }
 
 // reply builds the model's reply as Markdown, which streams while the reply
@@ -139,7 +195,7 @@ func (a *App) reply(c *ui.Context, cv *conversation, it *timeline.Item) {
 			}
 		}
 		if it.CutOff {
-			a.rule(c, "Cut off by Interrupt. It stays here and leaves the model's Context.")
+			a.rule(c, "Interrupted")
 		}
 	})
 }
@@ -169,9 +225,9 @@ func (a *App) runEnd(c *ui.Context, it *timeline.Item) {
 		a.rule(c, "Stopped")
 		return
 	}
-	text := "The Run failed"
+	text := "Failed"
 	if it.Status == gotato.RunStatusDeadlineExceeded {
-		text = "The Run ran out of time"
+		text = "Ran out of time"
 	}
 	if it.Cause != "" {
 		text += ": " + string(it.Cause)
@@ -185,40 +241,8 @@ func compactionText(k *gotato.Compaction) string {
 	if k == nil {
 		return "Context compacted"
 	}
-	return fmt.Sprintf("Context compacted: %s to %s tokens", thousands(k.TokensBefore), thousands(k.TokensAfter))
+	return fmt.Sprintf("Context compacted, %s to %s tokens", thousands(k.TokensBefore), thousands(k.TokensAfter))
 }
-
-// thousand is the count past which a number is written in thousands.
-const thousand = 1000
-
-// thousands writes a count of tokens in a few characters: 820, 4.1k, 38k.
-func thousands(n int) string {
-	switch {
-	case n < thousand:
-		return fmt.Sprintf("%d", n)
-	case n < 10*thousand:
-		return fmt.Sprintf("%.1fk", float64(n)/thousand)
-	default:
-		return fmt.Sprintf("%dk", n/thousand)
-	}
-}
-
-// seconds writes a duration as the person reads it: 0.4s, 12s, 2m 05s.
-func seconds(d time.Duration) string {
-	switch {
-	case d < time.Second:
-		return fmt.Sprintf("%dms", d.Milliseconds())
-	case d < 10*time.Second:
-		return fmt.Sprintf("%.1fs", d.Seconds())
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", int(d.Seconds()))
-	default:
-		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%secondsPerMinute)
-	}
-}
-
-// secondsPerMinute splits a duration into minutes and seconds.
-const secondsPerMinute = 60
 
 // noBorder is a border that draws nothing. It is not the zero color, which
 // the Markdown theme reads as "use the default border".

@@ -73,7 +73,7 @@ func sampleScripts(t *testing.T) []testkit.Script {
 			call(t, "c4", contract.ToolEdit, contract.EditArgs{Path: "apps/desktop/window/chat.go"})),
 		testkit.ToolCalls(
 			call(t, "c5", contract.ToolUpdateSession, steps(contract.StepDone, contract.StepDone, contract.StepInProgress)),
-			call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "go test ./window/... ./"})),
+			call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "cd apps/desktop && go test -race ./window/... ./client/... ./timeline/... ./harness/... && golangci-lint run ./... && echo checked"})),
 		testkit.Text(sampleReply),
 	}
 }

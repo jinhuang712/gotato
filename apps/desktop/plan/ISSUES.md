@@ -21,10 +21,11 @@ Issues
     ├── ⬜ I9: A set of daily failures
     ├── ⬜ I10: A measurement of a long stay
     ├── ⬜ I11: A first run on screen with a real model
-    └── ⬜ I12: A hard kill in the middle of a tool call is not recorded
+    ├── ⬜ I12: A hard kill in the middle of a tool call is not recorded
+    └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 2 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 3 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -153,11 +154,11 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - status: ⬜ open
 - checkpoint: [CP1](ROADMAP.md#cp1-a-proof-of-concept)
 - type: test
-- why: The app was built with no API key on the machine and with no window on screen. Every check so far uses a fake model and an offscreen window, so the real model's stream, the window's look on screen, the system's menus, a real input method and the folder dialog are unproven.
+- why: The app was built with no API key on the machine and with no window on screen. Every check uses a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. The system's menus, a real input method, the folder dialog and a whole task with changed files are still unproven on screen.
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: Put a key in `~/.config/gotato/env`, build the app with `scripts/desktop-app.sh`, open it, and work one task through it. Each thing that breaks becomes an issue here.
+- next: Work one task that changes files through the app on screen, and try the menus, an input method and the folder dialog. Each thing that breaks becomes an issue here.
 
 ---
 
@@ -170,3 +171,16 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [3. Failures stop honestly](../DESIGNS.md#3-failures-stop-honestly)
+
+---
+
+## I13: The prototype pages are behind the window
+
+- status: ⬜ open
+- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- type: task
+- why: The window was polished on 2026-11-30 and [specs/UIUX.md](../specs/UIUX.md) follows it, but the pages of [prototype/](../prototype/README.md) still draw tool calls as cards with a status dot, a Daemon badge in the sidebar, model IDs in the selector and the `Activity` code in the progress header.
+- found: while the window was polished, 2026-11-30
+- touches:
+  - [F1: Conversation](../features/F1-conversation.md)
+- next: Redraw the pages from the window, or state in the prototype's README that the window and the spec are ahead of them.

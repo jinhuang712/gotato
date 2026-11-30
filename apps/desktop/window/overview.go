@@ -11,16 +11,16 @@ import (
 
 // The sizes of the Overview pane, in points.
 const (
-	// overviewPad is the room around the pane's cards, and cardPad the room
-	// inside one.
-	overviewPad = 12
-	cardPad     = 12
-	// cardRow is the height of one line of a card.
+	// overviewPad is the room around the pane's sections, and sectionGap the
+	// room between two of them.
+	overviewPad = 20
+	sectionGap  = 22
+	// cardRow is the height of one line of a section.
 	cardRow = 22
 	// partsHeight is the height of the bar that shows what a request holds.
 	partsHeight = 6
-	// listMax is the most lines a card lists before it says how many more
-	// there are.
+	// listMax is the most lines a section lists before it says how many
+	// more there are.
 	listMax = 6
 )
 
@@ -29,13 +29,13 @@ const (
 var partShades = [...]float32{0.85, 0.65, 0.48, 0.32, 0.18}
 
 // overview builds the right pane: what code knows about the open
-// conversation, with no token spent on it. A card shows once it has
-// something to say.
+// conversation, with no token spent on it. A section shows once it has
+// something to say, and whitespace alone parts one from the next.
 func (a *App) overview(c *ui.Context, cv *conversation) {
 	ui.Scroll(c).Width(overviewWidth).Shrink(0).Background(a.look.chrome).Children(func() {
-		ui.Column(c).Padding(headerHeight, overviewPad, overviewPad, overviewPad).Gap(gapLoose).Children(func() {
+		ui.Column(c).Padding(headerHeight, overviewPad, overviewPad, overviewPad).Gap(sectionGap).Children(func() {
 			if cv == nil {
-				a.label(c, "Nothing to show before the first message.").Padding(0, cardPad)
+				a.label(c, "Nothing yet")
 				return
 			}
 			ledger := cv.state.Ledger()
@@ -48,12 +48,12 @@ func (a *App) overview(c *ui.Context, cv *conversation) {
 	})
 }
 
-// card builds one card of the pane: a title, a fact at its end, and its
-// lines under them.
+// card builds one section of the pane: a title, a fact at its end, and its
+// lines under them. It has no ground and no edge.
 func (a *App) card(c *ui.Context, title, fact string, lines func()) {
-	ui.Column(c).Padding(cardPad-4, cardPad, cardPad-2, cardPad).Radius(radiusControl).Background(a.look.fill).Children(func() {
-		ui.Row(c).Height(cardRow + 2).Gap(gapLoose).Children(func() {
-			ui.Text(c, title).FontSize(sizeCaption).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
+	ui.Column(c).Children(func() {
+		ui.Row(c).Height(cardRow + 4).Gap(gapLoose).Children(func() {
+			ui.Text(c, title).FontSize(sizeUI).SingleLine().Grow(1).MinWidth(0)
 			ui.Text(c, fact).FontSize(sizeCaption).TextColor(a.look.muted).SingleLine().FontFeatures("tnum")
 		})
 		lines()
@@ -64,7 +64,7 @@ func (a *App) card(c *ui.Context, title, fact string, lines func()) {
 // the 5 parts the last request held.
 func (a *App) contextCard(c *ui.Context, cv *conversation) {
 	ctx := cv.state.Context()
-	fact := fmt.Sprintf("%.0f%%, %s tokens", a.contextShare(cv)*percent, thousands(ctx.TotalTokens))
+	fact := fmt.Sprintf("%.0f%%", a.contextShare(cv)*percent)
 	a.card(c, "Context", fact, func() {
 		parts := []int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
 		ui.Row(c).Height(partsHeight).Margin(2, 0, gapTight, 0).Gap(1).Radius(partsHeight / 2).Clip().Children(func() {
@@ -74,19 +74,24 @@ func (a *App) contextCard(c *ui.Context, cv *conversation) {
 				}
 			}
 		})
-		a.label(c, compactions(ctx.Compactions))
+		a.label(c, a.contextLine(ctx))
 	})
 }
 
-// compactions says how often the Context was compacted.
-func compactions(n int) string {
-	switch n {
+// contextLine says how many tokens the last request held, of how many the
+// model takes, and how often the Context was compacted once it was.
+func (a *App) contextLine(ctx timeline.Context) string {
+	line := thousands(ctx.TotalTokens) + " tokens"
+	if window := a.windowTokens(); window > 0 {
+		line = thousands(ctx.TotalTokens) + " of " + thousands(window) + " tokens"
+	}
+	switch ctx.Compactions {
 	case 0:
-		return "Not compacted yet"
+		return line
 	case 1:
-		return "Compacted once"
+		return line + ", compacted once"
 	default:
-		return fmt.Sprintf("Compacted %d times", n)
+		return fmt.Sprintf("%s, compacted %d times", line, ctx.Compactions)
 	}
 }
 
@@ -100,7 +105,11 @@ func (a *App) changedCard(c *ui.Context, cv *conversation, changed []timeline.Fi
 	for _, f := range changed {
 		added, removed = added+f.Added, removed+f.Removed
 	}
-	a.card(c, "Changed files", fmt.Sprintf("+%d -%d", added, removed), func() {
+	total := ""
+	if len(changed) > 1 {
+		total = fmt.Sprintf("+%d \u2212%d", added, removed)
+	}
+	a.card(c, "Changed files", total, func() {
 		for i, f := range changed {
 			if i == listMax {
 				a.label(c, fmt.Sprintf("%d more", len(changed)-listMax))
@@ -108,7 +117,7 @@ func (a *App) changedCard(c *ui.Context, cv *conversation, changed []timeline.Fi
 			}
 			ui.Row(c).Height(cardRow).Gap(gapLoose).Children(func() {
 				a.pathLine(c, a.relative(cv, []string{f.Path})[0])
-				ui.Text(c, fmt.Sprintf("+%d -%d", f.Added, f.Removed)).Font("monospace").FontSize(sizeCaption).
+				ui.Text(c, fmt.Sprintf("+%d \u2212%d", f.Added, f.Removed)).FontSize(sizeCaption).
 					TextColor(a.look.muted).SingleLine().FontFeatures("tnum")
 			})
 		}

@@ -18,14 +18,12 @@ const (
 	// left and right of its title.
 	rowHeight = 32
 	rowPad    = 10
-	// dotSize is the size of the mark of a running conversation and of the
-	// Daemon's state.
+	// dotSize is the size of the mark of a running conversation.
 	dotSize = 6
 )
 
 // sidebar builds the left pane: New conversation, the list of conversations,
-// and at its foot the Daemon's state and Settings. It holds conversations
-// only.
+// and at its foot Settings. It holds conversations only.
 func (a *App) sidebar(c *ui.Context, bar ui.TitleBar) {
 	top := max(bar.Height, headerHeight)
 	ui.Column(c).Width(sidebarWidth).Shrink(0).Background(a.look.chrome).Children(func() {
@@ -133,41 +131,18 @@ func titleOf(s contract.SessionInfo) string {
 	return "New conversation"
 }
 
-// sideFoot builds the foot of the sidebar: the Daemon's state and Settings.
+// sideFoot builds the foot of the sidebar: Settings. How the Daemon stands
+// is said over the composer when something is wrong, and in Settings.
 func (a *App) sideFoot(c *ui.Context) {
-	ui.Row(c).Shrink(0).Padding(sidePad, sidePad, sidePad, sidePad+rowPad).Gap(gapLoose).Children(func() {
-		ui.Box(c).Size(dotSize, dotSize).Radius(dotSize / 2).Background(a.linkColor())
-		a.label(c, a.linkText()).Grow(1).MinWidth(0)
-		if a.iconButton(c, "settings", iconSettings, "Settings").Clicked() {
+	ui.Column(c).Shrink(0).Padding(sidePad).Children(func() {
+		settings := a.sideAction(c, "settings", iconSettings, "Settings")
+		if a.settingsShown {
+			settings.Background(a.look.fill2).TextColor(a.look.text)
+		}
+		if settings.Clicked() {
 			a.ToggleSettings()
 		}
 	})
-}
-
-// linkColor is the color of the Daemon's mark.
-func (a *App) linkColor() ui.Color {
-	switch a.link {
-	case linkRetrying:
-		return a.look.warn
-	case linkDown:
-		return a.look.bad
-	default:
-		return a.look.ok
-	}
-}
-
-// linkText says how the Daemon stands, in a few words.
-func (a *App) linkText() string {
-	switch a.link {
-	case linkRetrying:
-		return "Reconnecting"
-	case linkDown:
-		return "Daemon unreachable"
-	}
-	if a.status.PID == 0 {
-		return "Daemon"
-	}
-	return fmt.Sprintf("Daemon %d", a.status.PID)
 }
 
 // The lengths an age is counted in.

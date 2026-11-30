@@ -69,7 +69,8 @@ func sampleApp() *App {
 		KeySet: true, DefaultModel: "claude-sonnet-5-5", DefaultEffort: "high",
 		Efforts: []string{"low", "medium", "high", "xhigh", "max"},
 		Models: []contract.ModelInfo{
-			{ID: "claude-fable-5-2"}, {ID: "claude-opus-5-5"}, {ID: "claude-sonnet-5-5", WindowTokens: 2000}, {ID: "claude-haiku-5-5"},
+			{ID: "claude-fable-5-2", Name: "Fable 5.2"}, {ID: "claude-opus-5-5", Name: "Opus 5.5"},
+			{ID: "claude-sonnet-5-5", Name: "Sonnet 5.5", WindowTokens: 2000}, {ID: "claude-haiku-5-5", Name: "Haiku 5.5"},
 		},
 	}
 	a.contextUsed = 0.42

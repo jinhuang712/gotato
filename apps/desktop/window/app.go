@@ -100,8 +100,6 @@ const (
 	linkUp linkState = iota
 	// linkRetrying is a connection that dropped and is being made again.
 	linkRetrying
-	// linkDown is a Daemon that cannot be reached.
-	linkDown
 )
 
 // New returns an App with nothing loaded yet.
@@ -153,8 +151,8 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
 			a.ToggleSidebar()
 		}
-		ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
-		if a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
+		ui.Text(c, a.title()).FontSize(sizeUI).TextColor(a.look.text2).SingleLine().Grow(1).MinWidth(0)
+		if !a.settingsShown && a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
 			a.ToggleOverview()
 		}
 	})
@@ -163,15 +161,16 @@ func (a *App) header(c *ui.Context, bar ui.TitleBar) {
 // headerPad is the room at each end of the header.
 const headerPad = 10
 
-// title is the title of the open conversation, or of the Settings view.
+// title is the title of the open conversation, or of the Settings view. A
+// conversation with no message yet has none.
 func (a *App) title() string {
 	if a.settingsShown {
 		return "Settings"
 	}
-	if s, ok := a.session(a.selected); ok && s.Title != "" {
+	if s, ok := a.session(a.selected); ok {
 		return s.Title
 	}
-	return "New conversation"
+	return ""
 }
 
 // session finds a Session of the list by its ID.
@@ -184,29 +183,39 @@ func (a *App) session(id string) (contract.SessionInfo, bool) {
 	return contract.SessionInfo{}, false
 }
 
-// body builds what is under the header: the conversation, or the greeting of
-// a new one, and the dock with the composer.
+// body builds what is under the header: the conversation with the dock
+// under it, or the start of a new one.
 func (a *App) body(c *ui.Context) {
 	cv := a.conv()
 	a.shortcuts(c, cv)
 	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		if cv != nil && len(cv.state.Items()) > 0 {
-			a.stream(c, cv)
-		} else {
-			a.greeting(c)
+		if cv == nil {
+			a.start(c)
+			return
 		}
+		a.stream(c, cv)
 		a.dock(c, cv)
 	})
 }
 
-// greeting builds what a conversation with no message shows.
-func (a *App) greeting(c *ui.Context) {
-	ui.Column(c).Grow(1).Center().Gap(gapTight).Children(func() {
-		ui.Text(c, "What are we working on?").FontSize(greetingSize).FontWeight(weightMedium)
-		ui.Text(c, "Gotato reads and changes files in the folder below, and runs commands there.").
-			FontSize(sizeUI).TextColor(a.look.muted)
+// start builds a new conversation: one line and, right under it, the
+// composer, a little over the middle of the pane. Nothing else is on it.
+func (a *App) start(c *ui.Context) {
+	ui.Box(c).Grow(1)
+	ui.Row(c).Shrink(0).Justify(ui.Center).Padding(0, dockPad, startGap, dockPad).Children(func() {
+		ui.Text(c, "What needs doing?").FontSize(greetingSize).SingleLine()
 	})
+	a.dock(c, nil)
+	ui.Box(c).Grow(startBelow)
 }
+
+// startGap is the room between the line a new conversation opens with and
+// the composer, and startBelow how much more of the pane's free room is
+// under the composer than over the line.
+const (
+	startGap   = 20
+	startBelow = 1.5
+)
 
 // shortcuts takes the keys that act on the Run in flight: Escape stops it.
 func (a *App) shortcuts(c *ui.Context, cv *conversation) {

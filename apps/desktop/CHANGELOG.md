@@ -10,7 +10,9 @@
 
 A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line, and Enter sends nothing while an input method is composing.
 
-Each tool call shows where it happened as one line that unfolds to what came back. While a Run goes, Enter queues a Steer, Command+Enter queues a FollowUp, Option+period interrupts, and Escape or the Stop button ends the Run. The Agent's steps show over the composer as a checklist, and queued messages in a block of their own.
+Each tool call shows where it happened as one line of text, such as `Edited window/chat.go +42 −118`, that unfolds to what came back. While a Run goes, a `Working` line under the conversation counts its time, Enter sends a message at the next step, Command+Enter when the task ends, Option+period interrupts, and Escape or the Stop button ends the Run. The Agent's steps show over the composer as a checklist, and queued messages in a block of their own.
+
+The window names things as the person does: a model by its name and an effort as a word, never a model ID, a process ID or a code of the runtime. A new conversation opens on one line and the composer under it.
 
 ---
 

@@ -24,7 +24,7 @@ const (
 	// sendSize is the size of the round Send and Stop buttons.
 	sendSize = 28
 	// sendMenuWidth is the width of the menu of ways to send.
-	sendMenuWidth = 250
+	sendMenuWidth = 240
 )
 
 // dock builds what stays under the conversation, in the reading column: the
@@ -61,10 +61,10 @@ func (a *App) workspaceOf(cv *conversation) string {
 // it, the controls of a message.
 func (a *App) composerCard(c *ui.Context, cv *conversation) {
 	running := cv != nil && cv.state.Run().Running
-	hint := "Ask for anything"
+	hint := "Describe a task"
 	switch {
 	case running:
-		hint = "Add to the Run: Enter queues a Steer"
+		hint = "Add a message"
 	case cv != nil:
 		hint = "Reply"
 	}
@@ -74,9 +74,10 @@ func (a *App) composerCard(c *ui.Context, cv *conversation) {
 		ui.TextAreaBase(c.Key("composer"), &a.draft).Bind(&a.composer).Lines(1, composerLines).
 			Placeholder(hint).FontSize(sizeBody).PaddingX(padControl).AutoFocus().OnTextKey(a.composerKey)
 		ui.Row(c).Gap(gapTight / 2).Children(func() {
-			a.iconButton(c, "attach", iconPlus, "Attach a file").Disabled(true).Opacity(alphaMuted)
 			a.modelButton(c)
-			a.contextRing(c, a.contextShare(cv))
+			if cv != nil {
+				a.contextRing(c, a.contextShare(cv))
+			}
 			ui.Spacer(c)
 			a.runControls(c, cv)
 		})
@@ -89,16 +90,22 @@ func (a *App) contextShare(cv *conversation) float32 {
 	if cv == nil {
 		return 0
 	}
-	window := 0
-	for _, m := range a.catalog.Models {
-		if m.ID == a.model() {
-			window = m.WindowTokens
-		}
-	}
+	window := a.windowTokens()
 	if window == 0 {
 		return 0
 	}
 	return min(1, float32(cv.state.Context().TotalTokens)/float32(window))
+}
+
+// windowTokens is the size of the context window of the model in use, or 0
+// when the catalog does not say.
+func (a *App) windowTokens() int {
+	for _, m := range a.catalog.Models {
+		if m.ID == a.model() {
+			return m.WindowTokens
+		}
+	}
+	return 0
 }
 
 // runControls builds the buttons at the composer's end. With no Run going
@@ -116,7 +123,7 @@ func (a *App) runControls(c *ui.Context, cv *conversation) {
 		}
 		return
 	}
-	stop := a.round(c, "stop", iconStop, "Stop the Run")
+	stop := a.round(c, "stop", iconStop, "Stop")
 	if stop.Clicked() {
 		a.abort()
 	}
@@ -125,7 +132,7 @@ func (a *App) runControls(c *ui.Context, cv *conversation) {
 		return
 	}
 	a.sendMenu(c)
-	if a.solid(a.round(c, "send", iconUp, "Queue a Steer")).Clicked() {
+	if a.solid(a.round(c, "send", iconUp, "Send at the next step")).Clicked() {
 		a.send(contract.MessageSteer)
 	}
 }
@@ -151,9 +158,9 @@ func (a *App) sendMenu(c *ui.Context) {
 		a.sendOpen = !a.sendOpen
 	}
 	ui.PopoverBase(c, b, &a.sendOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Margin(0, 0, panelGap, 0).Padding(panelPad).Width(sendMenuWidth)
+		a.floating(panel, radiusBlock).Margin(panelGap, 0).Padding(panelPad).Width(sendMenuWidth)
 		for _, way := range sendWays {
-			if a.menuLine(c, "way-"+way.kind, way.label, way.note).Clicked() {
+			if a.menuLine(c, "way-"+way.kind, way.label, way.keys).Clicked() {
 				a.sendOpen = false
 				a.send(way.kind)
 			}
@@ -161,15 +168,7 @@ func (a *App) sendMenu(c *ui.Context) {
 	})
 }
 
-// sendWays are the ways to send a message while a Run goes, with when each
-// is taken.
-var sendWays = []struct{ kind, label, note string }{
-	{contract.MessageSteer, "Queue a Steer", "at the next Turn"},
-	{contract.MessageFollowUp, "Queue a FollowUp", "after the Run"},
-	{contract.MessageInterrupt, "Interrupt", "cut the model call"},
-}
-
-// menuLine builds one row of a menu: a label and a muted note after it.
+// menuLine builds one row of a menu: a label, and a muted note at its end.
 func (a *App) menuLine(c *ui.Context, key, label, note string) ui.Element {
 	row := ui.ButtonBase(c.Key(key)).Height(menuRow).PaddingX(menuPad).Radius(radiusControl - 2).
 		FontSize(sizeUI).TextColor(a.look.text)
@@ -178,8 +177,8 @@ func (a *App) menuLine(c *ui.Context, key, label, note string) ui.Element {
 	}
 	row.Children(func() {
 		ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
-			ui.Text(c, label).SingleLine()
-			ui.Text(c, note).SingleLine().TextColor(a.look.muted).FontSize(sizeCaption).Grow(1).MinWidth(0)
+			ui.Text(c, label).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, note).SingleLine().TextColor(a.look.muted).FontSize(sizeCaption)
 		})
 	})
 	return row
