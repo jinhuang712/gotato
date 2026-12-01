@@ -19,10 +19,22 @@ const maxBody = 1 << 20
 // errNoTask answers a stop of a task that does not exist.
 var errNoTask = gotato.ErrorOf(gotato.CodeNotFound, "harness: no such task")
 
-// Handler serves the runtime's HTTP contract and the Daemon's routes.
+// errNoRoute answers a path no route of the Daemon serves.
+var errNoRoute = gotato.ErrorOf(gotato.CodeNotFound, "harness: no such route")
+
+// Handler serves the Daemon's routes and the routes of the runtime's HTTP
+// contract that a Client calls, listed in the contract package; every other
+// path answers 404.
 func (h *Harness) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/", h.recovering(h.api))
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
+	runtime := h.recovering(h.api)
+	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
+	mux.Handle("DELETE "+contract.RuntimeRouteSession, runtime)
+	mux.Handle("POST "+contract.RuntimeRouteAbort, runtime)
+	mux.Handle("POST "+contract.RuntimeRouteCompact, runtime)
+	mux.Handle("GET "+contract.RuntimeRouteContext, runtime)
+	mux.Handle("GET "+contract.RuntimeRouteStream, runtime)
 	mux.HandleFunc("GET "+contract.RouteStatus, h.status)
 	mux.HandleFunc("GET "+contract.RouteEvents, h.events)
 	mux.HandleFunc("GET "+contract.RouteCatalog, h.answerCatalog)

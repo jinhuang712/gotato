@@ -77,8 +77,8 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
 	cleanBefore := len(r.storedOf("clean"))
 	for range 2 {
-		r.do(http.MethodGet, "/v1/sessions/crashed", nil, nil)
-		r.do(http.MethodGet, "/v1/sessions/clean", nil, nil)
+		r.do(http.MethodGet, path(contract.RuntimeRouteContext, "crashed"), nil, nil)
+		r.do(http.MethodGet, path(contract.RuntimeRouteContext, "clean"), nil, nil)
 	}
 	settled := r.storedOf("crashed")
 	results := resultsOf(settled)
@@ -97,7 +97,7 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	}
 
 	again := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
-	again.do(http.MethodGet, "/v1/sessions/crashed", nil, nil)
+	again.do(http.MethodGet, path(contract.RuntimeRouteContext, "crashed"), nil, nil)
 	if n := len(again.storedOf("crashed")); n != len(settled) {
 		t.Errorf("a new Daemon wrote %d more Events into the settled Session", n-len(settled))
 	}

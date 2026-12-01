@@ -51,6 +51,28 @@ const (
 	RouteDefaultModel = "/daemon/v1/models/default"
 )
 
+// The routes of the runtime's HTTP contract that the Daemon serves, because
+// a Client calls them. Every other route of the runtime's handler answers 404
+// through the Daemon.
+const (
+	// RuntimeRouteHealth answers GET with {"ok": true} while the Daemon runs.
+	RuntimeRouteHealth = "/healthz"
+	// RuntimeRouteSession answers DELETE by deleting the Session {id} and its
+	// Record.
+	RuntimeRouteSession = "/v1/sessions/{id}"
+	// RuntimeRouteAbort answers POST by stopping the Run of the Session {id}.
+	RuntimeRouteAbort = "/v1/sessions/{id}/abort"
+	// RuntimeRouteCompact answers POST by compacting the history of the
+	// Session {id} now.
+	RuntimeRouteCompact = "/v1/sessions/{id}/compact"
+	// RuntimeRouteContext answers GET with the Report of what the model would
+	// receive on the next Turn of the Session {id}.
+	RuntimeRouteContext = "/v1/sessions/{id}/context"
+	// RuntimeRouteStream answers GET with the server-sent stream of the
+	// Events of the Session {id}.
+	RuntimeRouteStream = "/v1/sessions/{id}/stream"
+)
+
 // The kinds of a Notice on RouteEvents.
 const (
 	// NoticeSessions says the list of Sessions, or a title or a running mark

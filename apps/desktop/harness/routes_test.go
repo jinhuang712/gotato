@@ -110,3 +110,70 @@ func TestLargeResultsSpill(t *testing.T) {
 		t.Error("no tool_result_spilled in the Record")
 	}
 }
+
+// The Daemon serves the runtime's routes that a Client calls, and answers
+// every other route of the runtime's handler with 404.
+func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create(t.TempDir())
+	id := s.ID
+
+	for _, tc := range []struct{ method, route string }{
+		{http.MethodGet, contract.RuntimeRouteContext},
+		{http.MethodPost, contract.RuntimeRouteCompact},
+		{http.MethodPost, contract.RuntimeRouteAbort},
+		{http.MethodGet, contract.RuntimeRouteHealth},
+	} {
+		if code := r.do(tc.method, path(tc.route, id), nil, nil); code == http.StatusNotFound && !r.noSuchSession(tc.method, path(tc.route, id)) {
+			t.Errorf("%s %s answered 404 as an unserved route", tc.method, tc.route)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+path(contract.RuntimeRouteStream, id), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := r.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("GET stream = %d", response.StatusCode)
+	}
+
+	for _, tc := range []struct{ method, route string }{
+		{http.MethodGet, "/readyz"},
+		{http.MethodGet, "/v1/agents"},
+		{http.MethodGet, "/v1/tasks"},
+		{http.MethodPost, "/v1/sessions"},
+		{http.MethodGet, "/v1/sessions"},
+		{http.MethodGet, path(contract.RuntimeRouteSession, id)},
+		{http.MethodPost, path("/v1/sessions/{id}/fork", id)},
+		{http.MethodGet, path("/v1/sessions/{id}/events", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/runs", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/runs/stream", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/messages", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/notices", id)},
+		{http.MethodPost, contract.RuntimeRouteHealth},
+		{http.MethodGet, "/nowhere"},
+	} {
+		var body errorBody
+		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != string(gotato.CodeNotFound) || body.Message != errNoRoute.Error() {
+			t.Errorf("%s %s = %d %+v, want the 404 of an unserved route", tc.method, tc.route, code, body)
+		}
+	}
+	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil, nil); code >= http.StatusBadRequest {
+		t.Errorf("DELETE session = %d", code)
+	}
+}
+
+// noSuchSession reports whether the answer of the request is the runtime's
+// 404 for a missing Session and not the Daemon's 404 for an unserved route.
+func (r *rig) noSuchSession(method, route string) bool {
+	r.t.Helper()
+	var body errorBody
+	r.do(method, route, nil, &body)
+	return body.Message != errNoRoute.Error()
+}

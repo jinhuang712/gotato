@@ -181,27 +181,16 @@ func eventually(t *testing.T, what string, ok func() bool) {
 }
 
 // runsEnded counts the run_ended Events of a Session with status, read from
-// the runtime's events route.
+// its stored Events.
 func (r *rig) runsEnded(id string, status gotato.RunStatus) int {
 	r.t.Helper()
-	response, err := r.server.Client().Get(r.server.URL + "/v1/sessions/" + id + "/events?kind=run_ended")
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	defer func() { _ = response.Body.Close() }()
 	count := 0
-	decoder := json.NewDecoder(response.Body)
-	for {
-		var event struct {
-			Status gotato.RunStatus `json:"status"`
-		}
-		if err := decoder.Decode(&event); err != nil {
-			return count
-		}
-		if event.Status == status {
+	for _, event := range r.storedOf(id) {
+		if ended, ok := event.(gotato.RunEnded); ok && ended.Status == status {
 			count++
 		}
 	}
+	return count
 }
 
 // metadata reads a Session's stored metadata.
