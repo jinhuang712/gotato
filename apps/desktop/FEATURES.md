@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 40 of the tree's 48 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. No check covers what a person sees on a lit screen.
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 41 of the tree's 48 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. No check covers what a person sees on a lit screen.
 
 ---
 
