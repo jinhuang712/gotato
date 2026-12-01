@@ -3,6 +3,8 @@ package gotato
 import (
 	"slices"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Segment is one stretch of a Session's history that a compaction closed (see
@@ -68,18 +70,7 @@ func (s Segment) Numbers() []int {
 // RecordRef names the Record that holds some Entries, and the epoch the
 // reference was made in. It is the "which Record" of a SegmentSource and of a
 // SpilledResult, and it is flat in JSON.
-type RecordRef struct {
-	// SessionID names the Session whose Record holds the Entries, or is
-	// empty when it is the Record the reference is in. What a fork inherits
-	// names its parent here.
-	SessionID SessionID `json:"session_id,omitempty"`
-	// RecordEpoch is the epoch of that Record when SessionID is set. A read
-	// treats the Entries as removed when the Record under SessionID has another
-	// epoch, since it was deleted and created again, so a fork never reads
-	// another Session's Entry as its own history.
-	// [DATA-LOSS] a Session ID can be reused after Delete, so without the epoch a fork would read another Session's Entries as its parent's history.
-	RecordEpoch string `json:"record_epoch,omitempty"`
-}
+type RecordRef = core.RecordRef
 
 // SegmentSource says which part of which Record a Segment covers. The Record is
 // the RecordRef: a Segment a fork inherits names its parent.

@@ -13,15 +13,9 @@ func cloneMessages(messages []Message) []Message {
 	return out
 }
 
+// cloneParts copies content as ToolResult.Clone copies a result's Content.
 func cloneParts(content []ContentPart) []ContentPart {
-	out := make([]ContentPart, len(content))
-	for i, part := range content {
-		out[i] = part
-		out[i].Data = slices.Clone(part.Data)
-		out[i].Signature = slices.Clone(part.Signature)
-		out[i].Metadata = maps.Clone(part.Metadata)
-	}
-	return out
+	return ToolResult{Content: content}.Clone().Content
 }
 
 func cloneToolResultPtr(result ToolResult) *ToolResult { clone := result.Clone(); return &clone }
@@ -42,15 +36,7 @@ func cloneToolSpecs(specs []ToolSpec) []ToolSpec {
 	return out
 }
 
+// cloneToolCalls copies calls as Message.Clone copies a message's ToolCalls.
 func cloneToolCalls(calls []ToolCall) []ToolCall {
-	if calls == nil {
-		return nil
-	}
-	out := make([]ToolCall, len(calls))
-	for i, call := range calls {
-		out[i] = call
-		out[i].Arguments = append([]byte(nil), call.Arguments...)
-		out[i].Signature = slices.Clone(call.Signature)
-	}
-	return out
+	return Message{ToolCalls: calls}.Clone().ToolCalls
 }
