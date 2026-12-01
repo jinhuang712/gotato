@@ -9,14 +9,12 @@ The handler is a standard `http.Handler`. A service mounts it on its own mux, be
 ```text
  client ─▶ your middleware ─▶ handler ─▶ one host call ─▶ host ─▶ store
                                   │
-                                  ├─ body: JSON, unknown fields refused, 1 MiB at most
+                                  ├─ body: JSON, unknown fields refused, a size cap
                                   ├─ an error: status + body + Gotato-Not-Run / Gotato-Retryable
                                   └─ a stream: Events as server-sent events
 ```
 
-A request names its Session in the path. The `session-id` header, when present and not blank, must name the same Session, so a load balancer that hashes on the header and a handler that reads the path never disagree; a create carries no header and answers with the new ID in it. Every host call has a route, listed in [F12.1: Routes](../FEATURES.md#f121-routes).
-
-A run request carries a prompt or `continue`, may set a timeout and may name an Agent, which binds the Session to it from then on and repairs a Session whose stored Agent is no longer registered. Who may choose the Agent is the middleware's to decide.
+A request names its Session in the path. The `session-id` header, when present, must name the same Session, so a load balancer that hashes on the header and a handler that reads the path never disagree. Every host call has a route, listed in [F12.1: Routes](../FEATURES.md#f121-routes). A run request may name an Agent, and who may choose the Agent is the middleware's to decide.
 
 ## From an error to a status
 
@@ -29,7 +27,7 @@ The host's error already says what happened, whether it ran and whether a retry 
             ── body ─────────────▶ {"code", "message", "not_run", "retryable"}
 ```
 
-A Run that settles failed, canceled or past its deadline is not a failed request: it answers 200 with the outcome in the body. Only problems with the request itself use other statuses, such as 404 for a Session that does not exist, 409 for `busy` or `not_writer`, 429 at a limit and 503 for `draining` or `overloaded`. A client or a load balancer sends a request to another instance only when both headers are set; `not_writer` goes to the address in `Gotato-Writer` instead. A 404 or a 400 is not run too, and fails the same on every instance, which is why not run alone is not a reason to resend. The message is the host's, which is written to be read; a provider's words stay on the error's cause.
+A Run that settles failed, canceled or past its deadline is not a failed request: it answers 200 with the outcome in the body. Only problems with the request itself use other statuses. A client or a load balancer sends a request to another instance only when both headers are set, and `not_writer` goes to the address in `Gotato-Writer` instead.
 
 ## A Run lives as long as its request
 
@@ -45,11 +43,11 @@ A client that starts a Run holds the request open until the Run settles, and dro
  GET …/stream (watch only) ─── may drop and resume at any time, never touches a Run
 ```
 
-A request refused before the Run holds its Session, such as `busy`, an unknown Agent, a drain or a limit, gets its status and headers on both run routes, and no stream starts. Once the stream starts, a failure arrives as an error event. A message with no Run going starts one, and its response is held until that Run settles, like a run request. The handler reads a subscription to stream, so a slow client never slows the Run; an idle stream sends a comment every 15 seconds.
+A request refused before the Run holds its Session gets its status and headers, and no stream starts. Once the stream starts, a failure arrives as an error event. The handler reads a subscription to stream, so a slow client never slows the Run.
 
 ## Watching a Session, and resuming
 
-The Session's stream sends the stored Events after a number, from the Record, then the live ones across Runs, on any instance. Its first frame carries the Record's identity, its epoch, and so does the `Record-Epoch` header.
+The Session's stream sends the stored Events after a number, from the Record, then the live ones across Runs, on any instance. Its first frame carries the Record's epoch, and so does the `Record-Epoch` header.
 
 ```text
  GET …/stream?after=40&record_epoch=E1          or   Last-Event-ID: 40
@@ -57,7 +55,7 @@ The Session's stream sends the stored Events after a number, from the Record, th
    epoch is not E1, or 40 > head ─▶ 409 cannot_resume, with the current epoch and head
 ```
 
-Each stored Event's number is its position in the Record and its SSE `id`, so a browser resumes on its own. Partial text is sent live and never stored, so it has no `id`, and its number repeats that of the stored Event it follows, to say where it falls; a client replaces its partial text with the stored reply when it arrives. Partial text is sent only on the writer, so a stream on another instance sees stored Events only, at its next look in the store. A drain ends a stream with a reconnect event and a wait spread between half a second and a second and a half, so clients do not return at once; any other end is an error with no reconnect.
+Each stored Event's number is its position in the Record and its SSE `id`, so a browser resumes on its own. Partial text is sent live and never stored, so it has no `id`, and a client replaces its partial text with the stored reply when it arrives. Partial text is sent only on the writer, so a stream on another instance sees stored Events only. A drain ends a stream with a reconnect event and a spread wait, so clients do not return at once.
 
 ## Forwarding to the writer
 
@@ -70,12 +68,7 @@ A Steer, Follow up, Interrupt, notice or Stop takes effect in the writer's proce
                                           A forwarded request is never forwarded again
 ```
 
-The address comes from the store, and anyone who can write that row can name it, so a forward goes only to an address the service's rule accepts, and a rule that accepts nothing forwards nowhere. The forward carries the caller's headers, so the service's own authentication applies at the writer. The client never follows a redirect, and has a 30-second timeout by default, which also bounds a forwarded message that starts a Run. A forward that fails answers 502, since the message may have reached the writer.
-
-## What this buys you
-- Any caller that speaks HTTP reaches a Session, and the service's middleware decides who may.
-- A client tells a safe retry from a risky one by two headers, whatever the status.
-- A dropped stream resumes on any instance, by one number.
+The address comes from the store, and anyone who can write that row can name it, so a forward goes only to an address the service's rule accepts. The forward carries the caller's headers, so the service's own authentication applies at the writer. The client never follows a redirect. A forward that fails answers 502, since the message may have reached the writer.
 
 ## See also
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [stay inside the boundary](../DESIGNS.md#6-stay-inside-the-boundary), [no instance is special](../DESIGNS.md#8-no-instance-is-special) and [the contract is versioned, and a break is written down](../DESIGNS.md#12-the-contract-is-versioned-and-a-break-is-written-down), [FEATURES.md](../FEATURES.md) ([F12: HTTP API](../FEATURES.md#f12-http-api)), decisions [025: Callers, credentials, quotas](../plan/decisions/025-callers-credentials-and-quotas-belong-to-the-service.md), [030: Every Entry is an Event](../plan/decisions/030-every-entry-is-an-event.md), [035: Ran, and retry](../plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md) and [037: The answer names the writer](../plan/decisions/037-when-the-hash-missed-the-answer-names-the-writer.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [stay inside the boundary](../DESIGNS.md#6-stay-inside-the-boundary), [no instance is special](../DESIGNS.md#8-no-instance-is-special) and [the contract is versioned, and a break is written down](../DESIGNS.md#12-the-contract-is-versioned-and-a-break-is-written-down), [F12: HTTP API](../FEATURES.md#f12-http-api), and decisions [025: Callers, credentials, quotas](../plan/decisions/025-callers-credentials-and-quotas-belong-to-the-service.md), [030: Every Entry is an Event](../plan/decisions/030-every-entry-is-an-event.md), [035: Ran, and retry](../plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md) and [037: The answer names the writer](../plan/decisions/037-when-the-hash-missed-the-answer-names-the-writer.md).
