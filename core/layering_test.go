@@ -48,8 +48,8 @@ var allowedImports = map[string][]string{
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"profile": {"core", "internal/hostlink", "models", "runtime/record", "runtime/store"},
-	"host":    {"core", "internal/hostlink", "models", "profile", "runtime/record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "runtime/store"},
+	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/record", "runtime/store"},
+	"host":            {"core", "internal/hostlink", "models", "runtime/profile", "runtime/record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "runtime/store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"host/internal/clock":           {},
@@ -67,7 +67,7 @@ var allowedImports = map[string][]string{
 // cannot import any of them, nor models import core. A sub-package (host/internal/warm,
 // store/storetest) is in the layer of the longest entry that is its path or a
 // prefix of it, so core/ref is a layer of its own below core.
-var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "profile", "host"}
+var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "runtime/profile", "host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
@@ -285,8 +285,8 @@ func TestOrderProblems(t *testing.T) {
 		imported []string
 		want     int
 	}{
-		{"host", []string{p("profile"), p("runtime/store"), p("runtime/record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
-		{"profile", []string{p("runtime/store"), p("runtime/record"), p("core")}, 0},
+		{"host", []string{p("runtime/profile"), p("runtime/store"), p("runtime/record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
+		{"runtime/profile", []string{p("runtime/store"), p("runtime/record"), p("core")}, 0},
 		{"runtime/store", []string{p("runtime/record"), p("core")}, 0},
 		{"runtime/store/storetest", []string{p("runtime/store"), p("runtime/record")}, 0},
 		{"runtime/record", []string{p("core"), p("core/ref"), p("internal/text")}, 0},
@@ -295,17 +295,17 @@ func TestOrderProblems(t *testing.T) {
 		{"models/wire", []string{p("models")}, 0},
 		{"adapter/http", []string{p("host"), p("runtime/store")}, 0},
 		{"runtime/store", []string{p("host")}, 1},
-		{"runtime/store", []string{p("profile")}, 1},
+		{"runtime/store", []string{p("runtime/profile")}, 1},
 		{"runtime/record", []string{p("runtime/store")}, 1},
 		{"core", []string{p("runtime/record")}, 1},
-		{"core", []string{p("runtime/store"), p("profile"), p("host")}, 3},
+		{"core", []string{p("runtime/store"), p("runtime/profile"), p("host")}, 3},
 		{"core/ref", []string{p("core")}, 1},
 		{"core/ref", []string{p("models")}, 1},
 		{"models", []string{p("core")}, 1},
 		{"models", []string{p("runtime/record"), p("host")}, 2},
 		{"host/internal/warm", []string{p("host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
 		{"host", []string{p("models/wire")}, 1},
-		{"profile", []string{p("adapter/http")}, 1},
+		{"runtime/profile", []string{p("adapter/http")}, 1},
 		{"runtime/record", []string{p("testkit")}, 1},
 	}
 	for _, tc := range cases {

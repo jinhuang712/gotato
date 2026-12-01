@@ -49,7 +49,7 @@ import (
 	"github.com/jinhuang712/gotato/host/internal/heartbeat"
 	"github.com/jinhuang712/gotato/host/internal/runs"
 	"github.com/jinhuang712/gotato/host/internal/warm"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 

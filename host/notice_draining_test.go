@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/testkit"
 )
 

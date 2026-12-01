@@ -9,7 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // play runs a task on a plain live Session and returns its Record and each Run's

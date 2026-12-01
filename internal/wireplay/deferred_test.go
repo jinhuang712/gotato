@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // toolsField returns the bytes of the tools array of a request body.

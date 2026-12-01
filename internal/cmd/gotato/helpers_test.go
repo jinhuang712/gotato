@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // harness runs the CLI in-process against a temporary store.

@@ -15,7 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/testkit"
 
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // The tool_search task (GOALS.md O3 and O2 on a Session whose Tools load

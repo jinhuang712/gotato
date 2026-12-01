@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 	"github.com/jinhuang712/gotato/testkit"
 )

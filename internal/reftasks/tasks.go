@@ -3,7 +3,7 @@ package reftasks
 import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // Task is one task of the reference workload that GOALS.md measures: the

@@ -16,7 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	itext "github.com/jinhuang712/gotato/internal/text"
-	"github.com/jinhuang712/gotato/profile"
+	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
