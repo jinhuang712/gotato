@@ -242,6 +242,18 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] What a Workspace is, and how a person works with one
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: A Workspace is the folder a conversation works in: it is picked once, before the first message, and it scopes the rules, the skills and what the tools may write. The window shows it nowhere else: no list of Workspaces, no way to see the conversations of one, none to move a conversation or give it a second folder. The maintainer wants the Workspace designed. Open: whether it is a thing a person names and returns to or only a folder, what belongs to it (conversations, settings, a model of its own), how it shows in the window, and what it means once a Session runs on a server, where a path on this machine names nothing.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F2.1: Workspaces](../features/F2-sessions-and-workspaces.md#f21-workspaces)
+- next: Settle what a Workspace is before how it looks; [How the left sidebar is designed again](#p2discussion-how-the-left-sidebar-is-designed-again) waits for that answer where it shows groups.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
