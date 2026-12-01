@@ -21,44 +21,13 @@ type Model = core.Model
 // the caller always calls Close.
 type ModelStream = core.ModelStream
 
-// Tool is one capability a Session can call. Spec describes it; Execute runs it.
-//
-// Spec is read when the Tool is resolved; return a stable value. The Session
-// reads it once and keeps it: a root Tool's at NewSession, a ToolSource's Tools'
-// at every Turn, a ToolSet's Tools' at every resolution. A host whose Tools
-// change supplies them through a ToolSource or a ToolSet. A Tool that is nil,
-// whose Spec panics or is invalid, or whose ID repeats another of its source
-// fails its whole source: NewSession for a Tool of WithTools, the ToolSource or
-// the ToolSet otherwise.
-//
-// Execute must honor ctx: the Session cancels it when the Run is aborted or the
-// call passes its ToolCallDeadline. At the deadline the Run stops waiting: the
-// call fails with deadline_exceeded, its outcome unknown, and the Run goes on.
-// A Tool that ignores ctx runs on in its goroutine until Execute returns, and
-// its late result is dropped. progress may be called from Execute to report text while the call
-// runs; the Session bounds how much it keeps. An error from Execute, or a panic,
-// becomes a failed ToolResult; a Tool reports a failure it wants the Model to
-// read by returning a ToolResult with a failed Status.
-//
-// An error's text is not sent on: it may carry a host, a query or a secret. The
-// failed ToolResult says "tool failed" with a code, unless the error implements
-// PublicError, whose text the Model and every subscriber may read.
-type Tool interface {
-	Spec() ToolSpec
-	Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error)
-}
+// Tool is one capability a Session can call. Spec describes it; Execute runs
+// it, and must honor its ctx.
+type Tool = core.Tool
 
-// ToolSet is a named group of Tools from one source, such as an MCP server. It
-// is a grouping, not the unit of loading: the Model loads its Tools one by one
-// with search_tools, unless the ToolSet is installed active. Resolution must
-// be deterministic, and a failure must not partially register the returned
-// collection: a ToolSet whose Tools fails, or that returns one bad Tool (see
-// Tool), is unavailable as a whole. A Tool's ID in the Session is
-// "<set>.<tool>".
-type ToolSet interface {
-	Spec() ToolSetSpec
-	Tools(context.Context) ([]Tool, error)
-}
+// ToolSet is a named group of Tools from one source, such as an MCP server. A
+// Tool's ID in the Session is "<set>.<tool>".
+type ToolSet = core.ToolSet
 
 // ToolSource supplies Tools whose set may change between Turns. The Session
 // asks every installed ToolSource for its Tools at the start of each Turn and
@@ -219,11 +188,7 @@ type ContextSnapshot struct {
 }
 
 // ToolSetSpec identifies a ToolSet. The name must be stable and unique.
-type ToolSetSpec struct {
-	Name        string            `json:"name"`
-	Description string            `json:"description,omitempty"`
-	Metadata    map[string]string `json:"metadata,omitempty"`
-}
+type ToolSetSpec = core.ToolSetSpec
 
 // Capabilities is what a Transcript declares it can do. The zero value is a
 // Transcript that stores nothing: a Session over it numbers its Events in

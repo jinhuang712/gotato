@@ -25,19 +25,39 @@ var hostInterfaces = []string{
 var hostFuncFields = []string{"filter", "labeled", "until", "verify", "toolFilter", "onRunStart"}
 
 // hostCallAllowed lists the calls that may stand outside callHost, as
-// "file.go:function" with the reason. The list may only shrink: an entry that
-// no longer matches a call fails the test.
+// "package/file.go:function" with the reason. The list may only shrink: an
+// entry that no longer matches a call fails the test.
 var hostCallAllowed = map[string]string{
-	"toolfunc.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
+	"core/toolfunc.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
 }
+
+// hostCallPackages are the packages whose calls into host code the test
+// holds, by directory: gotato, and core, whose Tool decorators call a Tool.
+var hostCallPackages = map[string]string{"gotato": ".", "core": "../core"}
 
 // TestEveryHostCallIsGuarded holds each call into host code to the panic
 // boundary: a call whose receiver is one of hostInterfaces, or of a function
 // field of hostFuncFields, is inside a function literal given to callHost,
 // guard or transcriptCall, or in a function that defers recoverPanic, or is in hostCallAllowed.
 func TestEveryHostCallIsGuarded(t *testing.T) {
+	used := map[string]bool{}
+	for pkg, dir := range hostCallPackages {
+		checkHostCalls(t, pkg, dir, used)
+	}
+	for key := range hostCallAllowed {
+		if !used[key] {
+			t.Errorf("hostCallAllowed lists %q, which has no unguarded host call; remove it", key)
+		}
+	}
+}
+
+// checkHostCalls type-checks the non-test files of the package pkg in dir and
+// fails t for each unguarded host call that hostCallAllowed does not list,
+// marking in used the entries it matched.
+func checkHostCalls(t *testing.T, pkg, dir string, used map[string]bool) {
+	t.Helper()
 	fset := token.NewFileSet()
-	paths, err := filepath.Glob("*.go")
+	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,11 +75,11 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 	std := importer.ForCompiler(fset, "source", nil)
 	var imp importerFunc
 	imp = func(path string) (*types.Package, error) {
-		if path == modulePath+"/internal/text" {
-			return checkDir(fset, "../internal/text", imp)
-		}
 		if path == modulePath+"/core" {
 			return checkDir(fset, "../core", imp)
+		}
+		if path == modulePath+"/internal/text" {
+			return checkDir(fset, "../internal/text", imp)
 		}
 		if path == modulePath+"/internal/hostlink" {
 			return checkDir(fset, "../internal/hostlink", imp)
@@ -67,11 +87,13 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 		return std.Import(path)
 	}
 	info := &types.Info{Selections: map[*ast.SelectorExpr]*types.Selection{}}
-	if _, err := (&types.Config{Importer: imp}).Check("gotato", fset, files, info); err != nil {
+	if _, err := (&types.Config{Importer: imp}).Check(pkg, fset, files, info); err != nil {
 		t.Fatal(err)
 	}
+	if len(files) == 0 {
+		t.Fatalf("no Go files in %s: the check reads nothing", dir)
+	}
 
-	used := map[string]bool{}
 	for _, file := range files {
 		name := filepath.Base(fset.Position(file.Pos()).Filename)
 		for _, decl := range file.Decls {
@@ -79,7 +101,7 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 			if !ok || fn.Body == nil {
 				continue
 			}
-			key := name + ":" + fn.Name.Name
+			key := pkg + "/" + name + ":" + fn.Name.Name
 			var stack []ast.Node
 			ast.Inspect(fn, func(n ast.Node) bool {
 				if n == nil {
@@ -99,11 +121,6 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 					fset.Position(call.Pos()), fn.Name.Name, key)
 				return true
 			})
-		}
-	}
-	for key := range hostCallAllowed {
-		if !used[key] {
-			t.Errorf("hostCallAllowed lists %q, which has no unguarded host call; remove it", key)
 		}
 	}
 }

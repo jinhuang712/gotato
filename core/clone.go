@@ -28,3 +28,11 @@ func cloneToolCalls(calls []ToolCall) []ToolCall {
 	}
 	return out
 }
+
+func cloneToolSpec(spec ToolSpec) ToolSpec {
+	out := spec
+	out.InputSchema = slices.Clone(spec.InputSchema)
+	out.OutputSchema = slices.Clone(spec.OutputSchema)
+	out.Metadata = maps.Clone(spec.Metadata)
+	return out
+}
