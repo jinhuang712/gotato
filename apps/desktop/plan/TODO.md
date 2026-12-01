@@ -206,6 +206,30 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] What a global search finds
+
+- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- description: Command+F finds text in the conversation that is open, and nothing searches across conversations. The maintainer wants a global search. Open: what it searches (titles, the text of every conversation, files a conversation changed, the app's own commands and settings), where the search runs (the Daemon holds the Records, and an idle Session is not in memory), and how it opens and shows what it found.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
+- next: Settle what it searches first, since that decides whether the Daemon needs an index.
+
+---
+
+### [P2][DISCUSSION] How the left sidebar is designed again
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: The left sidebar is a flat list of conversations, newest first, with a mark on a running one. The maintainer wants it designed again after the left sidebar of Calm, a terminal app (its `Calm/Sessions/SidebarView*.swift` and its `specs/UIUX.md`), which by its file names has cards, groups with headers, pinned entries, reordering by drag, ages and a peek; it has not been studied yet. A sidebar with groups would reopen two things this app left out of its first release: Workspaces as a tree, and states a person sets by hand.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F2.1: Workspaces](../features/F2-sessions-and-workspaces.md#f21-workspaces), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
+- next: Study Calm's sidebar and write down what it does; the maintainer then picks what carries over, on one sheet, one open point at a time.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
