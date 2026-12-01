@@ -17,7 +17,7 @@ import (
 // as the type it was.
 func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
 	ended := RunEnded{
-		Header: Header{Time: time.Date(2026, 10, 18, 1, 2, 3, 0, time.UTC), SessionID: "s1", Number: 7, RunID: "r1", Turn: 2},
+		Time: time.Date(2026, 10, 18, 1, 2, 3, 0, time.UTC), SessionID: "s1", Number: 7, RunID: "r1", Turn: 2,
 		Status: RunStatusFailed, Cause: CodeModelFailure, Turns: 2, Usage: Usage{InputTokens: 5},
 	}
 	data, err := MarshalEvent(ended)

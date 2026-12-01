@@ -127,7 +127,7 @@ func TestTheNextMergeTakesTheMergedSegmentWithTheOldestAfterIt(t *testing.T) {
 		run := fmt.Sprintf("r%d", i)
 		f.user(run, fmt.Sprintf("question %d: %s", i, strings.Repeat("x", 800)), i*10)
 		f.reply(run, fmt.Sprintf("answer %d: %s", i, strings.Repeat("y", 800)), i*10+1)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+		mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
 	}
 	_, total = sizes(f.rec.Segments())
 	second := mustMerge(t, f.rec, mergeConfig{BudgetTokens: total - 10})
@@ -167,10 +167,10 @@ func TestAMergeWithoutAModelWritesADigestByCode(t *testing.T) {
 	for _, writer := range []record.RecapWriter{nil, record.TruncateRecap{}} {
 		f := newFixture(t)
 		threeRuns(f)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
+		mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
 		f.user("r4", "one more question about O-2", 90)
 		f.reply("r4", "an answer", 91)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
+		mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
 		result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 1, Recap: writer})
 		if !result.Merged || result.Recap != "digest" || result.RecapUsage != nil {
 			t.Fatalf("%T: result = %+v", writer, result)
@@ -287,7 +287,7 @@ func TestACompactionThatPassesTheBudgetMergesTheOldest(t *testing.T) {
 	_, total := sizes(f.rec.Segments())
 	f.user("r5", "question 5: "+strings.Repeat("x", 800), 90)
 	f.reply("r5", "answer 5: "+strings.Repeat("y", 800), 91)
-	result := mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: total}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
+	result := mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: total, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
 	if !result.Replaced || result.Merge == nil || !result.Merge.Merged || result.Merge.Replaced[0] != 1 {
 		t.Fatalf("result = %+v, merge %+v", result, result.Merge)
 	}
@@ -355,7 +355,7 @@ func TestTheModelWritesTheMergedRecapFromTheRecapsAlone(t *testing.T) {
 	for i := 7; i <= 8; i++ {
 		f.user(fmt.Sprintf("r%d", i), "question "+strings.Repeat("x", 800), i*10)
 		f.reply(fmt.Sprintf("r%d", i), "answer "+strings.Repeat("y", 800), i*10+1)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+		mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}, Recap: numberedRecap{}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
 	}
 	_, total = sizes(f.rec.Segments())
 	model = testkit.NewFakeModel(testkit.Text(goodRecap))
@@ -517,7 +517,7 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 		f.commit(gotato.Message{Role: gotato.RoleToolResult, RunID: gotato.RunID(run), ToolResult: &gotato.ToolResult{CallID: "c1b", Status: gotato.ToolResultStatusOK,
 			Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "the tool says " + imitation}}, SafeError: "failed: " + imitation}}, i*10+2)
 		f.reply(run, "the reply says "+imitation, i*10+3)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}, Recap: taggedRecap{}}, record.CompactConfig{})
+		mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}, Recap: taggedRecap{}}, record.CompactConfig{})
 	}
 	// The tail keeps one more exchange as it was: a user Message, a tool call
 	// with its result, and the reply.

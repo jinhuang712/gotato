@@ -130,8 +130,8 @@ func structSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]
 }
 
 func collectFields(typ reflect.Type, visiting map[reflect.Type]bool, properties map[string]any, required *[]any) error {
-	for i := 0; i < typ.NumField(); i++ {
-		if err := collectField(typ.Field(i), visiting, properties, required); err != nil {
+	for field := range typ.Fields() {
+		if err := collectField(field, visiting, properties, required); err != nil {
 			return err
 		}
 	}

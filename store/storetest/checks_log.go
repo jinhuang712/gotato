@@ -189,11 +189,9 @@ func checkLoadRacingAppends(ctx context.Context, open Open) error {
 		}
 	}
 	for range 3 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			readLoads(ctx, open(), done, fail)
-		}()
+		})
 	}
 	writer := open()
 	var writeErr error

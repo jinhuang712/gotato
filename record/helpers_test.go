@@ -99,7 +99,7 @@ func (f *fixture) calls(run, text string, minute int, statuses map[string]gotato
 
 func (f *fixture) load(id string) {
 	f.t.Helper()
-	if _, err := f.writer.Write(f.ctx, []gotato.Event{gotato.ToolLoaded{Header: gotato.Header{Time: f.base}, ToolID: id, Why: gotato.ToolLoadedWhyNames}}); err != nil {
+	if _, err := f.writer.Write(f.ctx, []gotato.Event{gotato.ToolLoaded{Time: f.base, ToolID: id, Why: gotato.ToolLoadedWhyNames}}); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -307,7 +307,7 @@ type mergeConfig struct {
 }
 
 func mergeOldest(ctx context.Context, store record.SegmentStore, cfg mergeConfig) (record.MergeResult, error) {
-	compactor := record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: cfg.CeilingTokens, Location: cfg.Location}, Recap: cfg.Recap}
+	compactor := record.Compactor{CeilingTokens: cfg.CeilingTokens, Location: cfg.Location, Recap: cfg.Recap}
 	return record.MergeOldest(ctx, store, compactor, cfg.BudgetTokens, cfg.Why)
 }
 
@@ -339,7 +339,7 @@ func segmentsFixture(t *testing.T, n int, recap record.RecapWriter) *fixture {
 		run := fmt.Sprintf("r%d", i)
 		f.user(run, fmt.Sprintf("question %d: %s", i, strings.Repeat("x", 800)), i*10)
 		f.reply(run, fmt.Sprintf("answer %d: %s", i, strings.Repeat("y", 800)), i*10+1)
-		if result := mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}, Recap: recap}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil))); !result.Replaced {
+		if result := mustCompact(t, f.rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}, Recap: recap}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil))); !result.Replaced {
 			t.Fatalf("Segment %d was not closed: %+v", i, result)
 		}
 	}

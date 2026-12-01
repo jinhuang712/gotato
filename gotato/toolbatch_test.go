@@ -85,13 +85,11 @@ func (t *concurrentProgressTool) Spec() ToolSpec {
 func (t *concurrentProgressTool) Execute(_ context.Context, _ ToolUse, progress ToolProgressFunc) (ToolResult, error) {
 	var wg sync.WaitGroup
 	for i := 0; i < t.workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for j := 0; j < t.updates; j++ {
 				progress("x")
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return ToolResult{Status: ToolResultStatusOK}, nil

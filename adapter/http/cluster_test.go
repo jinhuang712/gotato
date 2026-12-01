@@ -163,7 +163,7 @@ func newCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64, adjust 
 	}
 	c.proxy = newHashProxy(backends, seed)
 	c.front = httptest.NewServer(&httputil.ReverseProxy{
-		Director:      func(r *http.Request) { r.URL.Scheme, r.URL.Host = "http", "backend" },
+		Rewrite:       func(r *httputil.ProxyRequest) { r.Out.URL.Scheme, r.Out.URL.Host = "http", "backend" },
 		Transport:     c.proxy,
 		FlushInterval: -1,
 	})

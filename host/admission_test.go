@@ -23,11 +23,9 @@ func TestSessionIsSingleFlightRejectPolicy(t *testing.T) {
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		_, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"})
-	}()
+	})
 	waitFor(t, func() bool { return model.Calls() == 1 })
 	// The Run holds the Session lock; a second Run is rejected, not queued.
 	_, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})

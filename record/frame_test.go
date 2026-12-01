@@ -293,7 +293,7 @@ func TestTheFrameKeepsARunsLastTurnWhateverTheCutterSays(t *testing.T) {
 	closeAll := cutFunc(func(stretch []gotato.Message, _ record.CutInfo) int { return len(stretch) })
 	model := testkit.NewFakeModel(reportingCall(), testkit.Text("all done"))
 	result, rec, err := midRun(t, func(r *record.Record) *record.AutoCompactor {
-		return record.AutoCompact(r, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 500}, Cut: closeAll})
+		return record.AutoCompact(r, record.Compactor{CeilingTokens: 500, Cut: closeAll})
 	}, model)
 	if err != nil || result.Status != gotato.RunStatusCompleted || model.Calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.Calls())

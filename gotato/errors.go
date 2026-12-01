@@ -187,8 +187,7 @@ func asRuntimeError(err error) *RuntimeError {
 	if err == nil {
 		return nil
 	}
-	var runtimeErr *RuntimeError
-	if errors.As(err, &runtimeErr) {
+	if runtimeErr, ok := errors.AsType[*RuntimeError](err); ok {
 		return runtimeErr
 	}
 	return runtimeError(CodeInternalInvariant, "Core", PublicText(err, "internal error"), err)

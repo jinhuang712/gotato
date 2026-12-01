@@ -86,8 +86,8 @@ func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 	var violations, calls atomic.Int64
 	var dead atomic.Bool
 	hold := &holdingOwner{
-		ownerModel: ownerModel{instance: "instance-0", store: st, dead: &dead, violations: &violations, calls: &calls},
-		gate:       make(chan struct{}), started: make(chan struct{}),
+		instance: "instance-0", store: st, dead: &dead, violations: &violations, calls: &calls,
+		gate: make(chan struct{}), started: make(chan struct{}),
 	}
 	runners := []*host.Runner{
 		addressedRunner(t, st, "instance-0", hold),
@@ -117,13 +117,11 @@ func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 	results := make([]sent, senders)
 	var wg sync.WaitGroup
 	for k := range senders {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			text := fmt.Sprintf("%s/m-%d", id, k)
 			result, err := runners[k%3].Send(ctx, host.MessageRequest{SessionID: id, Kind: kinds[k/3%3], Text: text})
 			results[k] = sent{text: text, result: result, err: err, runner: k % 3}
-		}()
+		})
 	}
 	wg.Wait()
 	close(hold.gate)
@@ -226,9 +224,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 			var wg sync.WaitGroup
 			kinds := []host.MessageKind{host.MessageKindSteer, host.MessageKindFollowUp, host.MessageKindInterrupt}
 			for worker := range 6 {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
+				wg.Go(func() {
 					random := rand.New(rand.NewPCG(uint64(worker), 11))
 					for k := range 8 {
 						id := ids[random.IntN(len(ids))]
@@ -241,7 +237,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 							stores[instances-1].dead.Store(true)
 						}
 					}
-				}()
+				})
 			}
 			wg.Wait()
 			close(outcomes)

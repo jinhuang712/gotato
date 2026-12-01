@@ -53,8 +53,7 @@ func (c *cli) writeErrorObject(code int, message string, err error) {
 		enc.SetIndent("", "  ")
 	}
 	object := errorObject{Error: message, ExitCode: code, NotRun: gotato.NotRun(err), Retryable: gotato.Retryable(err)}
-	var runtimeErr *gotato.RuntimeError
-	if errors.As(err, &runtimeErr) {
+	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		object.Code = runtimeErr.Code
 		if runtimeErr.Code == host.CodeNotWriter {
 			object.Writer = runtimeErr.Details["writer"]

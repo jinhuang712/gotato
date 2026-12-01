@@ -186,9 +186,7 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 			play := func(from, to func(task reftasks.Task) int) {
 				var wg sync.WaitGroup
 				for _, p := range plans {
-					wg.Add(1)
-					go func() {
-						defer wg.Done()
+					wg.Go(func() {
 						for i := from(p.task); i < to(p.task) && i < len(p.task.Prompts); i++ {
 							r := c.prompt(p.id, p.task.Prompts[i])
 							if r.status != http.StatusOK {
@@ -196,7 +194,7 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 								return
 							}
 						}
-					}()
+					})
 				}
 				wg.Wait()
 			}
@@ -365,9 +363,7 @@ func TestConcurrentMessagesToOneSessionAreNeverInterleaved(t *testing.T) {
 	answered := map[string]bool{}
 	statuses := map[int]int{}
 	for worker := range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for k := range 4 {
 				text := fmt.Sprintf("w%d-%d", worker, k)
 				r := c.prompt(id, text)
@@ -378,7 +374,7 @@ func TestConcurrentMessagesToOneSessionAreNeverInterleaved(t *testing.T) {
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	t.Logf("statuses: %v", statuses)
@@ -446,9 +442,7 @@ func TestKilledInstanceMidTrafficLosesOnlyTheStepInFlight(t *testing.T) {
 		answered[id] = map[string]bool{}
 	}
 	for worker := range 6 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			random := rand.New(rand.NewPCG(uint64(worker), 1))
 			for k := range 8 {
 				id := ids[random.IntN(len(ids))]
@@ -462,7 +456,7 @@ func TestKilledInstanceMidTrafficLosesOnlyTheStepInFlight(t *testing.T) {
 					mu.Unlock()
 				}
 			}
-		}()
+		})
 	}
 	// The victim runs a prompt on the target Session and holds its Claim; the
 	// kill comes when that Run has started, and not before.

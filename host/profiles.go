@@ -104,8 +104,7 @@ func profileError(err error) error {
 	if errors.Is(err, profile.ErrNotRegistered) {
 		return ErrUnknownAgent
 	}
-	var typed *gotato.RuntimeError
-	if errors.As(err, &typed) {
+	if typed, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		marked := *typed
 		marked.NotRun, marked.Cause = true, err
 		return &marked

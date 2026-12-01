@@ -111,8 +111,7 @@ func storeFailureOf(ctx context.Context, err error) error {
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
-	var typed *gotato.RuntimeError
-	if errors.As(err, &typed) {
+	if typed, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		if typed.Code != gotato.CodeStoreFailure || typed.NotRun {
 			return err
 		}

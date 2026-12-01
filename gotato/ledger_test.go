@@ -71,11 +71,9 @@ func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	waitForCall(t, model.started, 0)
 	var wg sync.WaitGroup
 	for range 32 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_ = session.Steer(context.Background(), UserMessage("x"))
-		}()
+		})
 	}
 	wg.Wait()
 	model.gate <- struct{}{}

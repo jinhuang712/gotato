@@ -15,8 +15,7 @@ func (c *Catalog) Model(name string) (gotato.Model, error) { return c.model(name
 // UnknownKind is the kind of the unknown name err reports: "model", "tool" or
 // "toolset", and "" when err is no such error.
 func UnknownKind(err error) string {
-	var unknown *unknownNameError
-	if errors.As(err, &unknown) {
+	if unknown, ok := errors.AsType[*unknownNameError](err); ok {
 		return unknown.Kind
 	}
 	return ""
@@ -25,8 +24,7 @@ func UnknownKind(err error) string {
 // WidenBound is the bound the TaskSpec widens as err reports, and "" when err
 // is no such error.
 func WidenBound(err error) string {
-	var widen *widenError
-	if errors.As(err, &widen) {
+	if widen, ok := errors.AsType[*widenError](err); ok {
 		return widen.Bound
 	}
 	return ""

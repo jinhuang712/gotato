@@ -107,7 +107,7 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 	if err := rec.Append(reported); err != nil {
 		t.Fatal(err)
 	}
-	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 500}})
+	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CeilingTokens: 500})
 	result, model, err := runOnce(t, rec, auto)
 	if err != nil {
 		t.Fatalf("the Run failed with its compaction: %v", err)
@@ -136,7 +136,7 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 // the compaction failed.
 func TestARunEndsWhenItsCompactionIsDroppedAndTheContextIsStillPastTheCeiling(t *testing.T) {
 	rec := conversation(t)
-	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 1}})
+	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CeilingTokens: 1})
 	result, model, err := runOnce(t, rec, auto)
 	if !gotato.IsCode(err, gotato.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || !strings.Contains(err.Error(), "compaction failed") {
 		t.Fatalf("result = %+v, err = %v; want limit_exceeded naming the failed compaction", result, err)
@@ -172,7 +172,7 @@ func reportingCall() testkit.Script {
 func TestARunGoesOnWhenItsMidRunCompactionIsDropped(t *testing.T) {
 	model := testkit.NewFakeModel(reportingCall(), testkit.Text("all done"))
 	result, rec, err := midRun(t, func(r *record.Record) *record.AutoCompactor {
-		return record.AutoCompact(faultyStore{SegmentStore: r, closeFails: true}, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 500}})
+		return record.AutoCompact(faultyStore{SegmentStore: r, closeFails: true}, record.Compactor{CeilingTokens: 500})
 	}, model)
 	if err != nil || result.Status != gotato.RunStatusCompleted || model.Calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.Calls())
@@ -203,7 +203,7 @@ func threeSegments(t *testing.T) *record.Record {
 				}
 			}
 		}
-		if _, err := record.Compact(context.Background(), rec, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{}); err != nil {
+		if _, err := record.Compact(context.Background(), rec, record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -240,7 +240,7 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 	if err := rec.Append(more); err != nil {
 		t.Fatal(err)
 	}
-	compacted, err := record.Compact(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
+	compacted, err := record.Compact(context.Background(), faultyStore{SegmentStore: rec, mergeFails: true}, record.Compactor{SegmentBudgetTokens: 1, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
 	if err != nil || !compacted.Replaced || compacted.Merge == nil || compacted.Merge.Reason != record.MergeReasonWriteFailed || len(rec.Segments()) != 4 {
 		t.Fatalf("compact = %+v, %d Segments; the closed Segment must stay", compacted, len(rec.Segments()))
 	}
@@ -267,7 +267,7 @@ func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
 	model := testkit.NewFakeModel(reportingCall(), testkit.Text("never"))
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(rec),
 		gotato.WithTools(testkit.NewFakeTool("demo.read", "ok")),
-		gotato.WithExtension(record.AutoCompact(rec, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 500}, Recap: stopper{cancel}})))
+		gotato.WithExtension(record.AutoCompact(rec, record.Compactor{CeilingTokens: 500, Recap: stopper{cancel}})))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -185,9 +185,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 	outcomes := make(chan outcome, runs)
 	var wg sync.WaitGroup
 	for i := range runs {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			result, _ := a.Run(ctx, host.RunRequest{SessionID: ids[i], Prompt: fmt.Sprintf("p%d", i)})
 			// A stopped Run returns once every Session of the drain is
 			// released.
@@ -198,7 +196,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 				}
 			}
 			outcomes <- outcome{result: result, busyLeft: busy}
-		}()
+		})
 	}
 	for range runs {
 		<-model.started

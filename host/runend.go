@@ -143,8 +143,7 @@ func (st *runState) respond(spec profile.AgentProfile, auto *record.AutoCompacto
 		out.FinalText = gotato.TextOf(*result.FinalMessage)
 	}
 	if runErr != nil && out.Result.Error == nil {
-		var runtimeErr *gotato.RuntimeError
-		if errors.As(runErr, &runtimeErr) {
+		if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](runErr); ok {
 			out.Result.Error = runtimeErr
 		} else {
 			out.Result.Error = foreignError(gotato.CodeInternalInvariant, "host: the Run failed", runErr)

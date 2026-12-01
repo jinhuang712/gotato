@@ -254,12 +254,10 @@ func TestActivationLimitHoldsForABurstOfCreatingRuns(t *testing.T) {
 	errs := make(chan error, 5)
 	var wg sync.WaitGroup
 	for range 5 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "hi"})
 			errs <- err
-		}()
+		})
 	}
 	refused := 0
 	deadline := time.After(5 * time.Second)

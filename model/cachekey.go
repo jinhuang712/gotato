@@ -26,8 +26,8 @@ func checkCacheKeyField(field string, request reflect.Type, reserved []string) e
 	if field == "" || field == cacheKeyFieldNone {
 		return nil
 	}
-	for i := range request.NumField() {
-		tag, _, _ := strings.Cut(request.Field(i).Tag.Get("json"), ",")
+	for field0 := range request.Fields() {
+		tag, _, _ := strings.Cut(field0.Tag.Get("json"), ",")
 		if strings.EqualFold(tag, field) {
 			return fmt.Errorf("model: CacheKeyField %q is a field the request already sends", field)
 		}

@@ -26,7 +26,7 @@ func calling(n string, input, output uint64) testkit.Script {
 // goes on: the Segment holds what came before, the latest Turn stays with its
 // tool call and result, and another instance builds the same request.
 func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
+	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
@@ -136,7 +136,7 @@ func TestASecondRefusalEndsTheRunWithContextOverflow(t *testing.T) {
 // A Turn compacts at most once: a refusal after the Turn compacted past the
 // ceiling is not compacted again.
 func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *testing.T) {
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
+	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 9000, 1000), refusal{}, answering("never")}}
 	result, err := l.run(model, "investigate", "ok")
@@ -152,7 +152,7 @@ func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *test
 // limit_exceeded and no further call is made. One prompt too large for the
 // ceiling is the cause here: a large tool result is spilled, so it is not.
 func TestARunStillPastTheCeilingAfterItsCompactionEndsWithLimitExceeded(t *testing.T) {
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
+	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), answering("never")}}
 	result, err := l.run(model, strings.Repeat("a very large prompt ", 2000), "ok")
@@ -208,7 +208,7 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 // Without a Run in flight the Record is below the ceiling by its size, and
 // PendingFor says so by the same count the Loop uses.
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
+	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
 	if l.auto.PendingFor(gotato.ModelRequest{}) {
 		t.Fatal("a short Session is pending")
@@ -224,7 +224,7 @@ func TestPendingFollowsTheReportedUsage(t *testing.T) {
 // The instruction and the tools count toward the size before a model call, so
 // a request whose Messages fit the ceiling can still be past it.
 func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 500}})
+	l := newLive(t, record.Compactor{CeilingTokens: 500})
 	l.must(testkit.NewFakeModel(testkit.Text("short")), "hi")
 	if l.auto.PendingFor(gotato.ModelRequest{}) {
 		t.Fatal("a short Session is pending")
@@ -251,7 +251,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 		f.reply(run, "answer "+run, i*3+2)
 	}
 	before := record.EstimateTokens(f.rec.Messages())
-	auto := record.AutoCompact(f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: before / 2}})
+	auto := record.AutoCompact(f.rec, record.Compactor{CeilingTokens: before / 2})
 	model := testkit.NewFakeModel(testkit.Text("ok"))
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer), gotato.WithExtension(auto))
 	if err != nil {
@@ -308,7 +308,7 @@ func segmented(t *testing.T, n int, policy func(segments int) record.Compactor) 
 	l := newLive(t, record.Compactor{})
 	for i := 1; i <= n; i++ {
 		l.must(testkit.NewFakeModel(answering(strings.Repeat("y", 800))), fmt.Sprintf("question %d: %s", i, strings.Repeat("x", 800)))
-		if result, err := record.Compact(context.Background(), l.writer.Record(), record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1 << 30}, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{}); err != nil || !result.Replaced {
+		if result, err := record.Compact(context.Background(), l.writer.Record(), record.Compactor{SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{}); err != nil || !result.Replaced {
 			t.Fatalf("Segment %d: %+v, %v", i, result, err)
 		}
 	}
@@ -321,7 +321,7 @@ func segmented(t *testing.T, n int, policy func(segments int) record.Compactor) 
 // Segment. A Run under the budget merges nothing.
 func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
 	l := segmented(t, 4, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: tokens - 100}}
+		return record.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
 	model := &stepModel{steps: []any{answering("hello again"), answering("and again")}}
 	result, err := l.run(model, "a new question", "ok")
@@ -352,7 +352,7 @@ func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
 func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 	broken := record.ModelRecap{Model: errModel{errors.New("gateway down")}}
 	l := segmented(t, 4, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: tokens - 100}, Recap: broken}
+		return record.Compactor{SegmentBudgetTokens: tokens - 100, Recap: broken}
 	})
 	result, err := l.run(testkit.NewFakeModel(answering("fine")), "go on", "ok")
 	if err != nil || result.Status != gotato.RunStatusCompleted {
@@ -381,7 +381,7 @@ func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 // budget, merges the oldest, in the same Turn, and goes on.
 func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 	l := segmented(t, 3, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000, SegmentBudgetTokens: tokens + 30}}
+		return record.Compactor{CeilingTokens: 5000, SegmentBudgetTokens: tokens + 30}
 	})
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
@@ -408,7 +408,7 @@ func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 func overflowFixture(t *testing.T, recap record.RecapWriter) *live {
 	t.Helper()
 	l := segmented(t, 3, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: tokens + 60}, Recap: recap}
+		return record.Compactor{SegmentBudgetTokens: tokens + 60, Recap: recap}
 	})
 	l.must(testkit.NewFakeModel(answering("reply")), "question 4: "+strings.Repeat("x", 800))
 	l.must(testkit.NewFakeModel(answering("reply")), "question 5: "+strings.Repeat("x", 800))
@@ -511,7 +511,7 @@ func TestAnOverflowWithNothingToCloseStillMergesTheSegments(t *testing.T) {
 // compacted again by an overflow after it.
 func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
 	l := segmented(t, 4, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: tokens - 100}}
+		return record.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "five", "ok")
@@ -528,7 +528,7 @@ func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
 // after it still compacts and the call is sent again.
 func TestAnOverflowAfterANoOpMergeStillCompacts(t *testing.T) {
 	l := segmented(t, 1, func(tokens int) record.Compactor {
-		return record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: tokens - 100}}
+		return record.Compactor{SegmentBudgetTokens: tokens - 100}
 	})
 	for i := range 3 {
 		l.must(testkit.NewFakeModel(answering(strings.Repeat("y", 800))), fmt.Sprintf("later %d %s", i, strings.Repeat("x", 800)))
@@ -597,7 +597,7 @@ func TestCompactLeavesTheReasoningOutOfTheKeptMessagesWhenAsked(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := record.Compact(ctx, writer.Record(), record.Compactor{CompactPolicy: record.CompactPolicy{DropReasoning: drop}}, record.CompactConfig{KeepMessages: 4})
+		result, err := record.Compact(ctx, writer.Record(), record.Compactor{DropReasoning: drop}, record.CompactConfig{KeepMessages: 4})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -631,7 +631,7 @@ func TestCompactLeavesTheReasoningOutOfTheKeptMessagesWhenAsked(t *testing.T) {
 
 func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
 	s := reasoningSession(t)
-	auto := record.AutoCompact(s, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 1, DropReasoning: true}})
+	auto := record.AutoCompact(s, record.Compactor{CeilingTokens: 1, DropReasoning: true})
 	// A ceiling of one token is never met again, so the Run would end; the
 	// compaction itself is what this checks.
 	prepared, err := auto.PrepareTurn(context.Background(), gotato.PendingTurn{RunID: "r", Turn: 2})
@@ -652,7 +652,7 @@ func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
 func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T) {
 	for _, interjection := range []string{"none", "notice", "steer"} {
 		t.Run(interjection, func(t *testing.T) {
-			l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 5000}})
+			l := newLive(t, record.Compactor{CeilingTokens: 5000})
 			l.must(testkit.NewFakeModel(answering(strings.Repeat("earlier answer ", 1000))), "an earlier question")
 			var agent *gotato.Session
 			tool := testkit.NewFakeTool("demo.read", "")

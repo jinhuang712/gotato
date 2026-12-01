@@ -72,14 +72,12 @@ func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) 
 	failures := make([]error, len(r.sources))
 	var wg sync.WaitGroup
 	for i, source := range r.sources {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			failures[i] = callHost("ToolSource", func() (failure error) {
 				supplied[i], failure = source.Tools(ctx)
 				return failure
 			})
-		}()
+		})
 	}
 	wg.Wait()
 	for _, sourceErr := range failures {

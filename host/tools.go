@@ -34,7 +34,7 @@ func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) gotato.
 		return spec.ReadBack
 	}
 	return agentReadBack{
-		ReadBack: record.ReadBack{Originals: record.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location},
+		Originals: record.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location,
 		hasTools: len(spec.Tools) > 0 || len(spec.ToolSources) > 0 || len(spec.ToolSets) > 0,
 	}
 }

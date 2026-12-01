@@ -221,7 +221,7 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 	// A window of 800 tokens caps the tail at 200: only the latest Turns stay,
 	// from a Turn boundary.
 	f = build()
-	mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{WindowTokens: 800}}, record.CompactConfig{})
+	mustCompact(t, f.rec, record.Compactor{WindowTokens: 800}, record.CompactConfig{})
 	tail := f.rec.Tail()
 	if len(tail) == 0 || len(tail) >= 10 || tail[0].Role == gotato.RoleToolResult || gotato.TextOf(tail[len(tail)-1]) != "second answer" {
 		t.Fatalf("capped tail = %d Messages: %+v", len(tail), tail)
@@ -231,7 +231,7 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 	}
 	// With no window, the ceiling caps it the same way.
 	f = build()
-	mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 800}}, record.CompactConfig{})
+	mustCompact(t, f.rec, record.Compactor{CeilingTokens: 800}, record.CompactConfig{})
 	if got := len(f.rec.Tail()); got != len(tail) {
 		t.Errorf("tail under a ceiling = %d Messages, want %d as under the window", got, len(tail))
 	}

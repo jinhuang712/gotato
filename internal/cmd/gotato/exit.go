@@ -91,8 +91,7 @@ var exitOfCode = map[gotato.ErrorCode]int{
 // failErr reports an error and returns the exit code of its code.
 func (c *cli) failErr(err error) int {
 	code := ExitError
-	var runtimeErr *gotato.RuntimeError
-	if errors.As(err, &runtimeErr) {
+	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		if exit, ok := exitOfCode[runtimeErr.Code]; ok {
 			code = exit
 		}

@@ -326,14 +326,12 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		done := startRun(t, runner, s.ID, "hello")
 		var senders sync.WaitGroup
 		for range 4 {
-			senders.Add(1)
-			go func() {
-				defer senders.Done()
+			senders.Go(func() {
 				// A message sent after the Run ended starts a Run of its own.
 				if _, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "steer"}); err != nil && !gotato.IsCode(err, gotato.CodeBusy) {
 					t.Errorf("Send: %v", err)
 				}
-			}()
+			})
 		}
 		senders.Wait()
 		settled(t, done)

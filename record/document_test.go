@@ -23,7 +23,7 @@ func TestLoadRejectsFutureSchema(t *testing.T) {
 func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 	var events []gotato.Event
 	for i := 1; i <= record.DefaultEventLimit+2; i++ {
-		events = append(events, gotato.TurnStarted{Header: gotato.Header{Number: uint64(i), Turn: gotato.TurnNumber(i)}})
+		events = append(events, gotato.TurnStarted{Number: uint64(i), Turn: gotato.TurnNumber(i)})
 	}
 	doc := record.Document{ID: "x", SchemaVersion: record.SchemaVersion, Events: events}
 	s, err := record.FromDocument(doc)

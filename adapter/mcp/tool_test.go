@@ -55,7 +55,7 @@ func TestEffectComesFromAnnotations(t *testing.T) {
 	if gmcp.EffectOf(&sdk.ToolAnnotations{}) != gotato.ToolEffectDestructive {
 		t.Error("annotations that declare nothing must be destructive")
 	}
-	if gmcp.EffectOf(&sdk.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: ptr(true)}) != gotato.ToolEffectRead {
+	if gmcp.EffectOf(&sdk.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(true)}) != gotato.ToolEffectRead {
 		t.Error("readOnlyHint wins")
 	}
 }

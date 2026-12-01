@@ -33,8 +33,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func ptr[T any](v T) *T { return &v }
-
 func textResult(text string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}
 }
@@ -63,9 +61,9 @@ func newServer() *sdk.Server {
 			},
 		}),
 	}, handler(textResult("order 1")))
-	server.AddTool(&sdk.Tool{Name: "update_note", Annotations: &sdk.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)}, InputSchema: object(nil)}, handler(textResult("ok")))
-	server.AddTool(&sdk.Tool{Name: "send_mail", Annotations: &sdk.ToolAnnotations{DestructiveHint: ptr(false)}, InputSchema: object(nil)}, handler(textResult("sent")))
-	server.AddTool(&sdk.Tool{Name: "delete_all", Annotations: &sdk.ToolAnnotations{OpenWorldHint: ptr(false)}, InputSchema: object(nil)}, handler(textResult("deleted")))
+	server.AddTool(&sdk.Tool{Name: "update_note", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: new(false)}, InputSchema: object(nil)}, handler(textResult("ok")))
+	server.AddTool(&sdk.Tool{Name: "send_mail", Annotations: &sdk.ToolAnnotations{DestructiveHint: new(false)}, InputSchema: object(nil)}, handler(textResult("sent")))
+	server.AddTool(&sdk.Tool{Name: "delete_all", Annotations: &sdk.ToolAnnotations{OpenWorldHint: new(false)}, InputSchema: object(nil)}, handler(textResult("deleted")))
 	server.AddTool(&sdk.Tool{Name: "bare", InputSchema: object(nil)}, handler(textResult("bare")))
 	server.AddTool(&sdk.Tool{Name: "fail", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: object(nil)},
 		handler(&sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: "no such order"}}}))

@@ -125,11 +125,9 @@ func checkDefinitionConcurrentSaves(ctx context.Context, open OpenDefinitions) e
 	var wg sync.WaitGroup
 	errs := make([]error, len(docs))
 	for i, doc := range docs {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			errs[i] = open().SaveDefinition(ctx, "kind", "name", doc)
-		}()
+		})
 	}
 	wg.Wait()
 	for _, err := range errs {

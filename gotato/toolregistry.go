@@ -58,13 +58,11 @@ type toolRegistry struct {
 
 func newToolRegistry(ctx context.Context, cfg *sessionConfig, caps Capabilities) (*toolRegistry, error) {
 	registry := &toolRegistry{
-		toolCatalog: toolCatalog{
-			maxEffect: cfg.maxEffect,
-			filter:    cfg.toolFilter,
-			byCatalog: map[string]*catalogTool{},
-		},
-		sources:  cfg.toolSources,
-		searcher: cfg.toolSearcher,
+		maxEffect: cfg.maxEffect,
+		filter:    cfg.toolFilter,
+		byCatalog: map[string]*catalogTool{},
+		sources:   cfg.toolSources,
+		searcher:  cfg.toolSearcher,
 	}
 	if registry.searcher == nil {
 		registry.searcher = bm25Searcher{}
@@ -139,12 +137,10 @@ func (r *toolRegistry) resolveAll(ctx context.Context) ([]setResult, error) {
 	results := make([]setResult, len(r.sets))
 	var wg sync.WaitGroup
 	for i, state := range r.sets {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			tools, err := resolveToolSet(ctx, state)
 			results[i] = setResult{state: state, tools: tools, err: err}
-		}()
+		})
 	}
 	wg.Wait()
 	if ctxErr := ctx.Err(); ctxErr != nil {

@@ -204,9 +204,7 @@ func TestConcurrentAdmitHonoursALimitOfDecide(t *testing.T) {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for i := range askers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, _, err := tb.Admit(&handle{}, "", mem, func(c Counts) (func(), error) {
 				if c.ActiveRuns >= limit {
 					return nil, errors.New("full")
@@ -221,7 +219,7 @@ func TestConcurrentAdmitHonoursALimitOfDecide(t *testing.T) {
 				admitted++
 			}
 			_ = i
-		}()
+		})
 	}
 	wg.Wait()
 	if admitted != limit || refused != askers-limit || tb.ActiveRuns() != limit {

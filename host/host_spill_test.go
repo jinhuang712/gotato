@@ -342,7 +342,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "once more"}); err != nil {
 		t.Fatal(err)
 	}
-	if closed, err = runner.Compact(ctx, id, record.CompactConfig{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1}}); err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
+	if closed, err = runner.Compact(ctx, id, record.CompactConfig{SegmentBudgetTokens: 1}); err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
 		t.Fatalf("compact = %+v, %v", closed, err)
 	}
 	if rec, err = store.View(ctx, st.Records, id); err != nil {

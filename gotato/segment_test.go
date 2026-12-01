@@ -20,7 +20,7 @@ func TestSegmentClosedRoundTrips(t *testing.T) {
 		},
 		Recap: "## What happened\n- x", LoadedTools: []string{"logs.tail"},
 	}
-	event := gotato.SegmentClosed{Header: gotato.Header{Time: at, SessionID: "s1", Number: 9}, Segment: segment}
+	event := gotato.SegmentClosed{Time: at, SessionID: "s1", Number: 9, Segment: segment}
 	data, err := gotato.MarshalEvent(event)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestMergedSegmentNamesWhatItStandsFor(t *testing.T) {
 	if got := (gotato.Segment{Number: 3}).Numbers(); !reflect.DeepEqual(got, []int{3}) {
 		t.Fatalf("Numbers of an ordinary Segment = %v, want [3]", got)
 	}
-	data, err := gotato.MarshalEvent(gotato.SegmentClosed{Header: gotato.Header{SessionID: "s1", Number: 9}, Segment: merged})
+	data, err := gotato.MarshalEvent(gotato.SegmentClosed{SessionID: "s1", Number: 9, Segment: merged})
 	if err != nil {
 		t.Fatal(err)
 	}

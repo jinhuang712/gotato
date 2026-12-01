@@ -106,13 +106,11 @@ func BenchmarkSessionFootprint(b *testing.B) {
 
 		var wg sync.WaitGroup
 		for _, agent := range agents {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				if _, err := agent.Prompt(ctx, gotato.UserMessage("do the task")); err != nil {
 					b.Error(err)
 				}
-			}()
+			})
 		}
 		wg.Wait()
 		active := heapInUse()

@@ -23,8 +23,7 @@ func (h *Handler) readBody(w http.ResponseWriter, r *http.Request) ([]byte, erro
 	// [SECURITY] a client cannot make the handler read a body past the cap.
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, h.maxBody))
 	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return nil, errBodyTooLarge
 		}
 		return nil, err
@@ -59,8 +58,7 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, into any) error
 			err = errors.New("data after the JSON value")
 		}
 	}
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return errBodyTooLarge
 	}
 	return fmt.Errorf("invalid JSON body: %w", err)

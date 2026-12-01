@@ -106,7 +106,7 @@ func TestSegmentTimesAreUTCUnlessTheAgentSetsAZone(t *testing.T) {
 	for _, loc := range []*time.Location{nil, zone} {
 		f := newFixture(t)
 		threeRuns(f)
-		mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{Location: loc}}, record.CompactConfig{})
+		mustCompact(t, f.rec, record.Compactor{Location: loc}, record.CompactConfig{})
 		text := dump(f.rec.Segments()[0].Messages)
 		if loc == nil && (!strings.Contains(text, "10:02 payments.get_batch") || !strings.Contains(text, `from="2026-10-19T10:01:00Z"`)) {
 			t.Errorf("UTC times:\n%s", text)

@@ -240,7 +240,7 @@ func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
 			// A window that holds three exchanges of this size and not four, and no
 			// ceiling: the refusal is the only thing that says the Context is too long.
 			fake := fakemodel.New(fakemodel.WithWindow(33_000))
-			runner := modelRunner(t, wire.config, fake, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: -1}})
+			runner := modelRunner(t, wire.config, fake, record.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie"} {
@@ -276,7 +276,7 @@ func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t
 	for _, wire := range fakeModelWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake := fakemodel.New()
-			runner := modelRunner(t, wire.config, fake, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: -1}})
+			runner := modelRunner(t, wire.config, fake, record.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			// Two Runs of history: the compaction keeps the latest Run before the
 			// one that starts as its tail, and closes the Run before that.
@@ -304,7 +304,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 	for _, wire := range fakeModelWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake := fakemodel.New()
-			runner := modelRunner(t, wire.config, fake, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 12_000}})
+			runner := modelRunner(t, wire.config, fake, record.Compactor{CeilingTokens: 12_000})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie", "delta", "echo"} {
@@ -342,7 +342,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 	for _, wire := range fakeModelWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake := fakemodel.New()
-			runner := modelRunner(t, wire.config, fake, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: -1}})
+			runner := modelRunner(t, wire.config, fake, record.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie"} {

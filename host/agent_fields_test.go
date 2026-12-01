@@ -44,8 +44,7 @@ func (s effectSet) Tools(context.Context) ([]gotato.Tool, error) { return s.tool
 func TestAnAgentHoldsNoSessionOption(t *testing.T) {
 	option := reflect.TypeFor[gotato.SessionOption]()
 	agent := reflect.TypeFor[profile.AgentProfile]()
-	for i := range agent.NumField() {
-		field := agent.Field(i)
+	for field := range agent.Fields() {
 		ft := field.Type
 		if ft == option || (ft.Kind() == reflect.Slice && ft.Elem() == option) {
 			t.Errorf("Agent.%s is a SessionOption: the Runner builds them all", field.Name)

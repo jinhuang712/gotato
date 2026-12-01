@@ -25,8 +25,7 @@ func PublicText(err error, fallback string) string {
 	text := fallback
 	// [LIVENESS] a Public method that panics gives the fallback; this runs on worker and Session goroutines, and a panic there would end the process.
 	_ = callHost("PublicError", func() error {
-		var public PublicError
-		if errors.As(err, &public) {
+		if public, ok := errors.AsType[PublicError](err); ok {
 			text = public.Public()
 		}
 		return nil

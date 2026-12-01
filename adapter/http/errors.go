@@ -152,8 +152,7 @@ func writeFailure(w http.ResponseWriter, err error) {
 		w.Header().Set(RetryableHeader, "true")
 	}
 	// A Session busy on another Instance says when to retry.
-	var runtimeErr *gotato.RuntimeError
-	if errors.As(err, &runtimeErr) {
+	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		if writer := runtimeErr.Details["writer"]; writer != "" && runtimeErr.Code == host.CodeNotWriter {
 			w.Header().Set(WriterHeader, writer)
 		}

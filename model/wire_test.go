@@ -305,8 +305,7 @@ func TestADecoderErrorThatIsNotAFailureEndsTheStreamAsItIs(t *testing.T) {
 	if !errors.Is(err, errTinyProtocol) {
 		t.Fatalf("err = %v", err)
 	}
-	var gerr *Error
-	if errors.As(err, &gerr) {
+	if _, ok := errors.AsType[*Error](err); ok {
 		t.Fatalf("a protocol error was classified: %v", err)
 	}
 	if textOf(events) != "a" || server.calls() != 1 {

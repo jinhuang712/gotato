@@ -86,12 +86,12 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 		if !strings.HasPrefix(head, fmt.Sprintf("Result result:big1, %d bytes.", len(body))) {
 			t.Fatalf("head = %q", head)
 		}
-		more := strings.LastIndex(rest, "\nMore: ")
-		if more < 0 {
+		before, _, ok := strings.CutLast(rest, "\nMore: ")
+		if !ok {
 			got.WriteString(strings.TrimSuffix(rest, "\nEnd of result:big1."))
 			break
 		}
-		got.WriteString(rest[:more] + "\n")
+		got.WriteString(before + "\n")
 	}
 	if strings.TrimRight(got.String(), "\n") != strings.TrimRight(body, "\n") {
 		t.Errorf("the pages hold %d bytes, the result %d", got.Len(), len(body))

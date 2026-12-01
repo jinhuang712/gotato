@@ -13,7 +13,7 @@ import (
 )
 
 func storedEvent(number uint64) Event {
-	return TurnStarted{Header: Header{Time: time.Now(), SessionID: "s", Number: number}}
+	return TurnStarted{Time: time.Now(), SessionID: "s", Number: number}
 }
 
 // next reads one Event, failing the test when none comes.

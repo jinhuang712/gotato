@@ -65,12 +65,10 @@ func TestForkWithExplicitIDIsExclusive(t *testing.T) {
 	var wg sync.WaitGroup
 	results := make(chan error, n)
 	for range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_, err := runner.Fork(ctx, parent.ID, "shared-fork")
 			results <- err
-		}()
+		})
 	}
 	wg.Wait()
 	close(results)

@@ -185,9 +185,7 @@ func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
 	mu.Unlock()
 	var wg sync.WaitGroup
 	for g := range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range 100 {
 				writer.Record().Set("k", string(rune('a'+g))+string(rune('a'+i%26)))
 				if err := writer.Flush(ctx); err != nil {
@@ -195,7 +193,7 @@ func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	mu.Lock()
@@ -596,9 +594,7 @@ func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
 	}
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for i := 0; ; i++ {
 			select {
 			case <-stop:
@@ -611,7 +607,7 @@ func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
 				return
 			}
 		}
-	}()
+	})
 	defer func() {
 		close(stop)
 		wg.Wait()

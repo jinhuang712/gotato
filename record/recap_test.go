@@ -119,7 +119,7 @@ func TestTheAskNamesTheLastSegmentAndTheZone(t *testing.T) {
 	f.reply("r5", "ok", 121)
 	zone := time.FixedZone("UTC+8", 8*3600)
 	model := testkit.NewFakeModel(testkit.Text(goodRecap))
-	mustCompact(t, f.rec, record.Compactor{CompactPolicy: record.CompactPolicy{Location: zone}, Recap: record.ModelRecap{Model: model}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+	mustCompact(t, f.rec, record.Compactor{Location: zone, Recap: record.ModelRecap{Model: model}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
 	sent, _ := model.LastRequest()
 	text := gotato.TextOf(sent.Messages[len(sent.Messages)-1])
 	if !strings.Contains(text, "Write a recap of the messages after the last segment, from 2026-10-19 18:50") || !strings.Contains(text, "as segment 2") {
@@ -460,7 +460,7 @@ func TestAModelRecapWithoutAModelIsRefused(t *testing.T) {
 	if len(f.rec.Events()) != before || len(f.rec.Segments()) != 0 {
 		t.Error("a refused compaction left Events or a Segment behind")
 	}
-	l := newLive(t, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 100}, Recap: record.ModelRecap{}})
+	l := newLive(t, record.Compactor{CeilingTokens: 100, Recap: record.ModelRecap{}})
 	result, err := l.run(testkit.NewFakeModel(answering("hi")), "a prompt long enough to pass the ceiling "+string(make([]byte, 600)), "ok")
 	if !errors.Is(err, record.ErrNoRecapModel) || result.Status != gotato.RunStatusFailed {
 		t.Fatalf("a Run with an unusable Recap: %+v, %v", result, err)

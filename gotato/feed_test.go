@@ -13,7 +13,7 @@ import (
 )
 
 func delta(number uint64, text string) Event {
-	return TextDelta{Header: Header{Time: time.Now(), SessionID: "s", Number: number}, Text: text}
+	return TextDelta{Time: time.Now(), SessionID: "s", Number: number, Text: text}
 }
 
 func numbers(t *testing.T, sub Subscription, count int) []uint64 {
@@ -189,12 +189,12 @@ func TestRunStreamEndsWithTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = sub.Close() }()
-	feed.publish(TurnStarted{Header: Header{Number: 1}}) // before the Run: not in its stream
-	feed.publish(RunStarted{Header: Header{Number: 2, RunID: "r1"}})
-	feed.publish(TurnStarted{Header: Header{Number: 3, RunID: "r1"}})
-	feed.publish(TurnStarted{Header: Header{Number: 4, RunID: "other"}})
-	feed.publish(RunEnded{Header: Header{Number: 5, RunID: "r1"}})
-	feed.publish(RunStarted{Header: Header{Number: 6, RunID: "r2"}})
+	feed.publish(TurnStarted{Number: 1}) // before the Run: not in its stream
+	feed.publish(RunStarted{Number: 2, RunID: "r1"})
+	feed.publish(TurnStarted{Number: 3, RunID: "r1"})
+	feed.publish(TurnStarted{Number: 4, RunID: "other"})
+	feed.publish(RunEnded{Number: 5, RunID: "r1"})
+	feed.publish(RunStarted{Number: 6, RunID: "r2"})
 	if got := numbers(t, sub, 3); !reflect.DeepEqual(got, []uint64{2, 3, 5}) {
 		t.Fatalf("the Run's stream = %v, want 2 3 5", got)
 	}
@@ -361,13 +361,11 @@ func TestSubscribeFilterIsNotCalledConcurrently(t *testing.T) {
 		source.add(storedEvent(n))
 	}
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for n := uint64(1); n <= total; n++ {
 			feed.publish(storedEvent(n))
 		}
-	}()
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for range total {
@@ -480,7 +478,7 @@ func TestTailDoesNotDropDeltasWhileItReads(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the tail never looked in the source")
 	}
-	feed.publish(TextDelta{Header: Header{Number: 1}, Text: "hello"})
+	feed.publish(TextDelta{Number: 1, Text: "hello"})
 	close(source.release)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

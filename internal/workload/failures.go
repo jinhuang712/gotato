@@ -77,8 +77,7 @@ func runFailure(result host.RunResponse, err error) (failure, bool) {
 	if result.Result.Error != nil {
 		code, message = result.Result.Error.Code, result.Result.Error.Message
 	} else if err != nil {
-		var runtimeErr *gotato.RuntimeError
-		if errors.As(err, &runtimeErr) {
+		if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 			code = runtimeErr.Code
 		}
 		message = err.Error()

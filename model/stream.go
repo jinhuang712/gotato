@@ -97,8 +97,7 @@ func (s *stream) decode(event SSEEvent) {
 	}
 	// An error is not an interruption: it is not sent again as a cut stream
 	// is. A Failure is classified, so an overflow is reported as one.
-	var failure Failure
-	if errors.As(err, &failure) {
+	if failure, ok := errors.AsType[Failure](err); ok {
 		err = s.client.fail(failure)
 	}
 	s.err = err

@@ -148,8 +148,7 @@ func (r *Runner) endAdmission(release func()) func() {
 // answered as limit_exceeded. The Admitter's own error stays in the chain, for
 // errors.Is.
 func refusedByAdmitter(err error) error {
-	var typed *gotato.RuntimeError
-	if errors.As(err, &typed) {
+	if typed, ok := errors.AsType[*gotato.RuntimeError](err); ok {
 		if typed.NotRun {
 			return err
 		}

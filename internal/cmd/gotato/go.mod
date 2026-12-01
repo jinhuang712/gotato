@@ -1,6 +1,6 @@
 module github.com/jinhuang712/gotato/internal/cmd/gotato
 
-go 1.24
+go 1.27.4
 
 require (
 	github.com/jinhuang712/gotato v0.3.0

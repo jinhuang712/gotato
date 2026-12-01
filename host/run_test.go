@@ -464,7 +464,7 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 		}
 
 		// "b" is "a" with a ceiling of one token, which can never be met.
-		policy := record.Compactor{CompactPolicy: record.CompactPolicy{WindowTokens: 4000}, Cut: record.TailBudget{TailTokens: 70}}
+		policy := record.Compactor{WindowTokens: 4000, Cut: record.TailBudget{TailTokens: 70}}
 		tight := policy
 		tight.CeilingTokens = 1
 		sharedModel := model()

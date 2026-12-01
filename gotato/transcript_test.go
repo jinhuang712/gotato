@@ -51,9 +51,7 @@ func TestSessionTranscriptIsSafeToReadDuringARun(t *testing.T) {
 	defer func() { _ = session.Close(context.Background()) }()
 	stop := make(chan struct{})
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		for {
 			select {
 			case <-stop:
@@ -63,7 +61,7 @@ func TestSessionTranscriptIsSafeToReadDuringARun(t *testing.T) {
 				_ = session.Transcript().Messages()
 			}
 		}
-	}()
+	})
 	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
