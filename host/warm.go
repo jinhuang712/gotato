@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/warm"

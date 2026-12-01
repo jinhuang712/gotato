@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/internal/text"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // FileStore keeps each Record in a directory of its own epoch, one file per

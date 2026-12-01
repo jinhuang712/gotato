@@ -5,7 +5,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // MemoryDefinitions is a Definitions store that keeps its documents in

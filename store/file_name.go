@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // maxNameBytes is the longest file name, in bytes, the FileStore gives an ID

@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
 )

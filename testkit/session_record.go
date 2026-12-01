@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // NewRecord creates a Session Record pre-populated with alternating user and

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // appendEntries appends entries to the Store after the position before the

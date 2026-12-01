@@ -8,7 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/testkit"
 )
 

@@ -3,7 +3,7 @@ package storetest
 import (
 	"fmt"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // The rules a failure names, so that an adapter author reads what to fix and

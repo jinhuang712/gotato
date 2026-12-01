@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // ErrNotFound is one of the runtime's errors: it carries the code not_found

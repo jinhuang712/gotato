@@ -1,7 +1,7 @@
 package store
 
 import (
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // InstanceRow is one Instance's Liveness row.

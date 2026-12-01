@@ -7,7 +7,7 @@ import (
 	"net/url"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // health is the answer of contract.RuntimeRouteHealth.

@@ -15,7 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
 )
@@ -331,7 +331,7 @@ func TestEntryOfAnOldKindIsRefused(t *testing.T) {
 // load would leave out. The kinds are read from the core's list of constants.
 func TestEveryStoredKindHasALayer(t *testing.T) {
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "../core/eventkinds.go", nil, 0)
+	file, err := parser.ParseFile(fset, "../../core/eventkinds.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

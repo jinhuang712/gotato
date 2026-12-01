@@ -154,7 +154,7 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"cmd/gotato-run/main.go", []string{desktopModule + "/window"}, 1},
 		{"cmd/gotato-run/main.go", []string{"github.com/egoist/mygo"}, 1},
 		{"contract/daemon.go", []string{"time", "encoding/json"}, 0},
-		{"contract/daemon.go", []string{rootModule + "/record"}, 1},
+		{"contract/daemon.go", []string{rootModule + "/runtime/record"}, 1},
 		{"timeline/timeline.go", []string{rootModule + "/core", desktopModule + "/contract"}, 0},
 		{"timeline/timeline.go", []string{desktopModule + "/client"}, 1},
 		{"timeline/timeline.go", []string{desktopModule + "/window"}, 1},

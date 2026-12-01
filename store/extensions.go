@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // This file holds the package's Extensions: the interfaces and function types a

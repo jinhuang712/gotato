@@ -3,7 +3,7 @@ package host
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // loadForStream loads the Record a client's stream opens on and checks that the

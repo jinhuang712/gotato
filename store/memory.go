@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // MemoryStore keeps Records and Liveness rows in memory. It is the store for
