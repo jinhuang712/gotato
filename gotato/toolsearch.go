@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // SearchToolName is the local name of the built-in Tool the Model loads Tools
-// with. Its description is the catalog. It is visible while any ToolSet is
-// installed with WithToolSet or WithFoldedToolSet, even when that ToolSet is
-// unavailable now or holds no Tool the Session may load.
-const SearchToolName = "search_tools"
+// with. Its description is the catalog.
+const SearchToolName = core.SearchToolName
 
 // Fixed counts of one search: the top matches of a query are loaded, and the
 // next ones are listed unloaded. They are not settings.

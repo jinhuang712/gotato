@@ -1,28 +1,28 @@
-package gotato_test
+package core_test
 
 import (
 	"encoding/json"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestWindowIsTextThatRoundTrips(t *testing.T) {
 	for _, tc := range []struct {
-		window gotato.Window
+		window core.Window
 		text   string
 		tokens int
 		stated bool
 	}{
-		{gotato.WindowTokens(200000), "200000", 200000, true},
-		{gotato.WindowUnknown(), "unknown", 0, true},
-		{gotato.Window{}, "", 0, false},
+		{core.WindowTokens(200000), "200000", 200000, true},
+		{core.WindowUnknown(), "unknown", 0, true},
+		{core.Window{}, "", 0, false},
 	} {
 		text, err := tc.window.MarshalText()
 		if err != nil || string(text) != tc.text {
 			t.Errorf("MarshalText = %q, %v, want %q", text, err, tc.text)
 		}
-		var back gotato.Window
+		var back core.Window
 		if err := back.UnmarshalText(text); err != nil || back != tc.window {
 			t.Errorf("UnmarshalText(%q) = %+v, %v, want %+v", text, back, err, tc.window)
 		}
@@ -30,40 +30,40 @@ func TestWindowIsTextThatRoundTrips(t *testing.T) {
 			t.Errorf("%q: tokens %d stated %v, want %d %v", tc.text, back.Tokens(), back.Stated(), tc.tokens, tc.stated)
 		}
 	}
-	var w gotato.Window
+	var w core.Window
 	if err := w.UnmarshalText([]byte(" Unknown ")); err != nil || !w.Stated() || w.Tokens() != 0 {
 		t.Errorf("Unknown in any case: %+v, %v", w, err)
 	}
 	for _, bad := range []string{"0", "-5", "12k", "none", "1.5"} {
-		if err := new(gotato.Window).UnmarshalText([]byte(bad)); err == nil {
+		if err := new(core.Window).UnmarshalText([]byte(bad)); err == nil {
 			t.Errorf("UnmarshalText(%q) accepted", bad)
 		}
 	}
 }
 
 func TestWindowChecksItsOwnNumber(t *testing.T) {
-	if err := gotato.WindowTokens(0).Valid(); err == nil {
+	if err := core.WindowTokens(0).Valid(); err == nil {
 		t.Error("a window of 0 tokens is valid")
 	}
-	if err := gotato.WindowTokens(-3).Valid(); err == nil {
+	if err := core.WindowTokens(-3).Valid(); err == nil {
 		t.Error("a window of -3 tokens is valid")
 	}
-	for _, w := range []gotato.Window{gotato.WindowTokens(1), gotato.WindowUnknown(), {}} {
+	for _, w := range []core.Window{core.WindowTokens(1), core.WindowUnknown(), {}} {
 		if err := w.Valid(); err != nil {
 			t.Errorf("%+v: %v", w, err)
 		}
 	}
-	if gotato.WindowTokens(-3).Tokens() != 0 {
+	if core.WindowTokens(-3).Tokens() != 0 {
 		t.Error("a negative window reads as tokens")
 	}
 }
 
 func TestModelConfigWritesAsJSON(t *testing.T) {
 	temperature := 0.5
-	config := gotato.ModelConfig{
+	config := core.ModelConfig{
 		Name:     "m",
-		Facts:    gotato.ModelFacts{Window: gotato.WindowTokens(8192), RoundReasoning: true},
-		Sampling: gotato.Sampling{Temperature: &temperature},
+		Facts:    core.ModelFacts{Window: core.WindowTokens(8192), RoundReasoning: true},
+		Sampling: core.Sampling{Temperature: &temperature},
 	}
 	data, err := json.Marshal(config)
 	if err != nil {
@@ -73,11 +73,11 @@ func TestModelConfigWritesAsJSON(t *testing.T) {
 	if string(data) != want {
 		t.Fatalf("JSON = %s, want %s", data, want)
 	}
-	var back gotato.ModelConfig
+	var back core.ModelConfig
 	if err := json.Unmarshal(data, &back); err != nil || back.Facts.Window.Tokens() != 8192 || !back.Facts.RoundReasoning || *back.Sampling.Temperature != 0.5 {
 		t.Fatalf("back = %+v, %v", back, err)
 	}
-	if empty, _ := json.Marshal(gotato.ModelConfig{}); string(empty) != `{}` {
+	if empty, _ := json.Marshal(core.ModelConfig{}); string(empty) != `{}` {
 		t.Fatalf("the zero ModelConfig is %s", empty)
 	}
 }

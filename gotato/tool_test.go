@@ -10,30 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/testkit"
 )
 
-func TestToolEffectOrdering(t *testing.T) {
-	order := []gotato.ToolEffect{gotato.ToolEffectRead, gotato.ToolEffectWriteLocal, gotato.ToolEffectWriteExternal, gotato.ToolEffectDestructive}
-	for i, e := range order {
-		if e.Rank() != i+1 {
-			t.Errorf("%s.Rank() = %d, want %d", e, e.Rank(), i+1)
-		}
-		if !e.Valid() {
-			t.Errorf("%s is not Valid", e)
-		}
-	}
-	if gotato.ToolEffectUnspecified.Rank() != gotato.ToolEffectDestructive.Rank() {
-		t.Error("an unspecified effect must rank as destructive")
-	}
-	if gotato.ToolEffectUnspecified.Within(gotato.ToolEffectWriteExternal) {
-		t.Error("an unspecified effect passed a write_external ceiling")
-	}
-	if !gotato.ToolEffectRead.Within(gotato.ToolEffectWriteLocal) || gotato.ToolEffectWriteExternal.Within(gotato.ToolEffectWriteLocal) {
-		t.Error("Within does not follow the ordering")
-	}
-	if gotato.ToolEffect("mutate").Valid() {
-		t.Error("an unknown effect is Valid")
-	}
-}
-
 func TestToolWithEffectSetsSpecAndKeepsBehavior(t *testing.T) {
 	inner := testkit.NewFakeTool("fs.read", "contents")
 	tool := gotato.ToolWithEffect(inner, gotato.ToolEffectRead)

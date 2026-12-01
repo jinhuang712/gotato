@@ -115,7 +115,7 @@ func (c *sessionConfig) overModelSampling() error {
 	if err := callHost("Model.Config", func() error { modelSampling = c.model.Config().Sampling; return nil }); err != nil {
 		return runtimeError(CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
 	}
-	c.sampling = c.sampling.over(modelSampling)
+	c.sampling = samplingOver(c.sampling, modelSampling)
 	return nil
 }
 

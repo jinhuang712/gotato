@@ -1,4 +1,4 @@
-package gotato
+package core
 
 import (
 	"context"
@@ -10,7 +10,7 @@ func TestReportModelRetryTellsWhetherASessionHeardIt(t *testing.T) {
 		t.Fatal("a context from no Session was reported as heard")
 	}
 	var heard ModelRetry
-	ctx := withRetryReporter(context.Background(), func(retry ModelRetry) { heard = retry })
+	ctx := WithModelRetryReporter(context.Background(), func(retry ModelRetry) { heard = retry })
 	if !ReportModelRetry(ctx, ModelRetry{Attempt: 2}) || heard.Attempt != 2 {
 		t.Fatalf("heard = %+v", heard)
 	}

@@ -30,7 +30,7 @@ var notExtensions = map[string]string{
 	"gotato.PublicError":        "an error a Tool returns to say why it failed, not a default a team replaces",
 	"gotato.Subscription":       "the queue a subscriber reads, not a default a team replaces",
 	"gotato.ContextBuilderFunc": "adapts a function to the ContextBuilder Extension",
-	"gotato.ToolProgressFunc":   "a callback the Session hands a Tool",
+	"core.ToolProgressFunc":     "a callback the Session hands a Tool",
 }
 
 // Every Extension is declared in its package's extensions.go, so what a team
@@ -114,10 +114,18 @@ func pluggable(spec ast.Spec) (string, bool) {
 // The check sees an interface outside extensions.go, and leaves an Option out.
 func TestPluggableTypes(t *testing.T) {
 	found := pluggableTypes(t, filepath.Join(moduleRoot(t), "gotato"))
-	for name, file := range map[string]string{"Model": extensionsFile, "TurnStopper": extensionsFile, "Event": "events.go", "ContextBuilderFunc": "context.go"} {
+	for name, file := range map[string]string{"ContextBuilder": extensionsFile, "TurnStopper": extensionsFile, "Event": "events.go", "ContextBuilderFunc": "context.go"} {
 		if found[name] != file {
 			t.Errorf("%s is declared in %q, want %q", name, found[name], file)
 		}
+	}
+	// An alias names a declaration of another package, and is not one.
+	if file, ok := found["Model"]; ok {
+		t.Errorf("the alias Model is found in %s", file)
+	}
+	inCore := pluggableTypes(t, filepath.Join(moduleRoot(t), "core"))
+	if inCore["Model"] != extensionsFile || inCore["ToolProgressFunc"] != "tool.go" {
+		t.Errorf("core: Model in %q, ToolProgressFunc in %q", inCore["Model"], inCore["ToolProgressFunc"])
 	}
 	if _, ok := found["SessionOption"]; ok {
 		t.Error("an Option is a setting, and must not be found")
