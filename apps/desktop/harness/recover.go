@@ -108,6 +108,7 @@ func (h *Harness) settleLater(id string) {
 // settleNow settles the Session if it needs it. It reports false, with no
 // error, when the holder of a Session in use still counts as alive.
 func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
+	// [WORKAROUND] the runtime answers a call a stopped writer left open only in memory, and a Client shows what is stored; the detour goes when the runtime stores that answer itself.
 	rec, err := store.Open(ctx, h.records, id)
 	if err != nil {
 		return false, fmt.Errorf("harness: read session %s to settle it: %w", id, err)

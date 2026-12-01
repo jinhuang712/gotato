@@ -199,6 +199,7 @@ func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 // lastRunEnded reports whether the store says the last Run of the Session
 // ended.
 func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
+	// [WORKAROUND] the runtime cannot say whether the last Run of a Session has stored its end, so this opens the Record to wait for that Run to let go; the detour goes when the runtime answers that or admits the next Run once that end is stored.
 	rec, err := store.Open(ctx, h.records, id)
 	if err != nil {
 		return false

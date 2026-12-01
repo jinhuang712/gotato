@@ -217,6 +217,7 @@ func (h *Harness) storeTitle(id string) {
 // writeMetadata writes metadata into a Session that no Run holds.
 func (h *Harness) writeMetadata(id string, update map[string]string) error {
 	ctx := context.WithoutCancel(h.ctx)
+	// [WORKAROUND] the runtime has no way to write a Session's metadata outside a Run; the detour goes when it has one.
 	writer, err := store.OpenWriter(ctx, h.records, id, titleWriter)
 	if err != nil {
 		return fmt.Errorf("harness: open session %s to write its title: %w", id, err)

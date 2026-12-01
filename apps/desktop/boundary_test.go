@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -17,11 +18,29 @@ const (
 	rootModule    = "github.com/jinhuang712/gotato"
 	desktopModule = rootModule + "/apps/desktop"
 	llmModule     = rootModule + "/llm"
+	storeModule   = rootModule + "/store"
+	mygoModule    = "github.com/egoist/mygo"
 )
+
+// storeImporters are the files of apps/desktop that may import the runtime's
+// store package, apart from test files. The harness reaches the runtime through
+// host.Runner; the first file builds the stores and the other three are
+// detours that open a Record or a Writer themselves. The list is meant to
+// shrink, never to grow.
+var storeImporters = []string{
+	"harness/harness.go",  // builds the stores the runtime and the harness share
+	"harness/prompt.go",   // reads whether the last Run of a Session stored its end
+	"harness/recover.go",  // settles the calls a stopped Daemon left open
+	"harness/sessions.go", // reads a Session's metadata and writes its title outside a Run
+}
 
 // boundaryProblems reports any forbidden import found in a file of apps/desktop:
 // - no package under apps/desktop may import gotato's internal/ packages;
 // - no package under harness/ or cmd/gotato-run/ may import the window package or mygo;
+// - contract imports no package of this repository;
+// - timeline imports no client, window, harness/... or mygo; client imports no window,
+// harness/... or mygo; window imports no harness/...;
+// - the runtime's store package is imported only by the files of storeImporters and by tests;
 // - the package harness itself, apart from its tests, may import neither llm/... nor
 // harness/accounts: it reaches models through the interface it declares.
 func boundaryProblems(rel string, imports []string) []string {
@@ -30,6 +49,22 @@ func boundaryProblems(rel string, imports []string) []string {
 	headless := strings.HasPrefix(slash, "harness/") || strings.HasPrefix(slash, "cmd/gotato-run/")
 	harnessRoot := path.Dir(slash) == "harness" && !strings.HasSuffix(slash, "_test.go")
 	for _, path := range imports {
+		if strings.HasPrefix(slash, "contract/") && hasPrefixOrEq(path, rootModule) {
+			problems = append(problems, rel+" imports "+path+"; contract imports no package of this repository")
+		}
+		inTimeline, inClient, inWindow := strings.HasPrefix(slash, "timeline/"), strings.HasPrefix(slash, "client/"), strings.HasPrefix(slash, "window/")
+		if (inTimeline || inClient || inWindow) && hasPrefixOrEq(path, desktopModule+"/harness") {
+			problems = append(problems, rel+" imports "+path+"; a UI package reaches the harness through the Daemon's routes only")
+		}
+		if (inTimeline || inClient) && (hasPrefixOrEq(path, desktopModule+"/window") || hasPrefixOrEq(path, mygoModule)) {
+			problems = append(problems, rel+" imports "+path+"; timeline and client stay free of the window and UI toolkit")
+		}
+		if inTimeline && hasPrefixOrEq(path, desktopModule+"/client") {
+			problems = append(problems, rel+" imports "+path+"; timeline stays free of the client")
+		}
+		if hasPrefixOrEq(path, storeModule) && !strings.HasSuffix(slash, "_test.go") && !slices.Contains(storeImporters, slash) {
+			problems = append(problems, rel+" imports "+path+"; the harness reaches the runtime through host.Runner, and storeImporters is meant to shrink")
+		}
 		if hasPrefixOrEq(path, rootModule+"/internal") {
 			problems = append(problems, rel+" imports "+path+"; apps/desktop may use Gotato through its public API only")
 		}
@@ -117,6 +152,26 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"harness/accounts/setup.go", []string{"github.com/egoist/mygo/ui"}, 1},
 		{"cmd/gotato-run/main.go", []string{desktopModule + "/window"}, 1},
 		{"cmd/gotato-run/main.go", []string{"github.com/egoist/mygo"}, 1},
+		{"contract/daemon.go", []string{"time", "encoding/json"}, 0},
+		{"contract/daemon.go", []string{rootModule + "/record"}, 1},
+		{"timeline/timeline.go", []string{rootModule + "/gotato", desktopModule + "/contract"}, 0},
+		{"timeline/timeline.go", []string{desktopModule + "/client"}, 1},
+		{"timeline/timeline.go", []string{desktopModule + "/window"}, 1},
+		{"timeline/timeline.go", []string{desktopModule + "/harness/accounts"}, 1},
+		{"timeline/timeline.go", []string{"github.com/egoist/mygo/ui"}, 1},
+		{"client/client.go", []string{desktopModule + "/contract", desktopModule + "/timeline"}, 0},
+		{"client/client.go", []string{desktopModule + "/window"}, 1},
+		{"client/client.go", []string{desktopModule + "/harness"}, 1},
+		{"client/client.go", []string{"github.com/egoist/mygo"}, 1},
+		{"window/chat.go", []string{desktopModule + "/client", desktopModule + "/timeline", "github.com/egoist/mygo/ui"}, 0},
+		{"window/chat.go", []string{desktopModule + "/harness"}, 1},
+		{"window/chat.go", []string{desktopModule + "/harness/accounts"}, 1},
+		{"harness/prompt.go", []string{storeModule}, 0},
+		{"harness/accounts/setup.go", []string{storeModule}, 1},
+		{"window/chat.go", []string{storeModule}, 1},
+		{"harness/newfile.go", []string{storeModule}, 1},
+		{"harness/recover_test.go", []string{storeModule}, 0},
+		{"cmd/gotato-desktop/crash_test.go", []string{storeModule}, 0},
 	}
 	for _, tc := range cases {
 		got := boundaryProblems(tc.rel, tc.imports)
@@ -126,5 +181,27 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 	}
 	if !slices.Equal(boundaryProblems("cmd/gotato-desktop/main.go", nil), nil) {
 		t.Error("expected empty problems for empty imports")
+	}
+}
+
+// TestHarnessTierCarriesNoUI checks the whole dependency closure of the
+// harness and of the headless command, which is what a deployment carries: no
+// package of the window or of the UI toolkit is in it.
+func TestHarnessTierCarriesNoUI(t *testing.T) {
+	if testing.Short() {
+		t.Skip("lists the dependencies with the go command")
+	}
+	out, err := exec.Command("go", "list", "-deps", "./cmd/gotato-run", "./harness/...").Output()
+	if err != nil {
+		t.Fatalf("go list -deps: %v", err)
+	}
+	deps := strings.Fields(string(out))
+	if !slices.Contains(deps, desktopModule+"/harness") {
+		t.Fatalf("the closure of ./harness/... lacks the package harness: %v", deps)
+	}
+	for _, dep := range deps {
+		if hasPrefixOrEq(dep, mygoModule) || hasPrefixOrEq(dep, desktopModule+"/window") {
+			t.Errorf("the harness tier depends on %s; it carries no UI package", dep)
+		}
 	}
 }
