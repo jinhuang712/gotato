@@ -74,7 +74,7 @@ func keyRig(t *testing.T, seen *keys) (*rig, string) {
 	t.Cleanup(server.Close)
 	dir := t.TempDir()
 	writeFile(t, dir, contract.ModelsFile, `{"providers": {"anthropic": {"endpoint": "`+server.URL+`/v1/messages"}}}`)
-	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Getenv, cfg.GlobalDir = nil, testEnv{}.get, dir })
+	r := newRig(t, nil, func(cfg *testConfig) { cfg.NewModel, cfg.Getenv, cfg.GlobalDir = nil, testEnv{}.get, dir })
 	return r, dir
 }
 

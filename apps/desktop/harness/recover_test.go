@@ -74,7 +74,7 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	cleanHead := gotato.NewHeader("clean", "run-2", 1)
 	seed(t, dir, "clean", gotato.RunStarted{Header: cleanHead}, gotato.RunEnded{Header: cleanHead, Status: gotato.RunStatusCompleted})
 
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *Config) { c.DataDir = dir })
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
 	cleanBefore := len(r.storedOf("clean"))
 	for range 2 {
 		r.do(http.MethodGet, "/v1/sessions/crashed", nil, nil)
@@ -96,7 +96,7 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 		t.Errorf("the clean Session went from %d to %d Events", cleanBefore, n)
 	}
 
-	again := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *Config) { c.DataDir = dir })
+	again := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
 	again.do(http.MethodGet, "/v1/sessions/crashed", nil, nil)
 	if n := len(again.storedOf("crashed")); n != len(settled) {
 		t.Errorf("a new Daemon wrote %d more Events into the settled Session", n-len(settled))

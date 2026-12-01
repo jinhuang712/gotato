@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -33,12 +34,21 @@ type rig struct {
 	chosen []string
 }
 
-// newRig builds a Harness on a fake model and a directory of its own. edit
-// changes the Config before New.
-func newRig(t *testing.T, model *testkit.FakeModel, edit func(*Config)) *rig {
+// testConfig is the Config of a rig, and what its Models are built from:
+// the environment its keys are read from and the URL its catalog is fetched
+// from.
+type testConfig struct {
+	Config
+	Getenv        func(string) string
+	CatalogSource string
+}
+
+// newRig builds a Harness on a fake model and a directory of its own, with
+// the person's models of its GlobalDir. edit changes the Config before New.
+func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig {
 	t.Helper()
 	r := &rig{t: t, model: model}
-	cfg := Config{
+	cfg := testConfig{
 		DataDir: t.TempDir(),
 		Version: "test",
 		Getenv:  testEnv{"ANTHROPIC_API_KEY": "test-key"}.get,
@@ -52,7 +62,8 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*Config)) *rig {
 	if edit != nil {
 		edit(&cfg)
 	}
-	h, err := New(cfg)
+	cfg.Models = accounts.New(accounts.Config{Dir: cfg.GlobalDir, Getenv: cfg.Getenv, CatalogDir: cfg.DataDir, CatalogSource: cfg.CatalogSource})
+	h, err := New(cfg.Config)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

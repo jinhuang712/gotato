@@ -16,7 +16,7 @@ import (
 // Status, Catalog and the task routes answer from the Config.
 func TestStatusCatalogAndTasks(t *testing.T) {
 	tasks := &fakeTasks{}
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *Config) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
 		cfg.Tasks = tasks
 		cfg.Socket = "/run/x.sock"
 		cfg.Describe = func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
@@ -62,7 +62,7 @@ func TestShutdownRoute(t *testing.T) {
 // RouteEvents sends tasks when the count of running tasks changes.
 func TestEventsNoticeTasks(t *testing.T) {
 	tasks := &fakeTasks{}
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *Config) { cfg.Tasks = tasks })
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestDrainRefusesPrompts(t *testing.T) {
 func TestLargeResultsSpill(t *testing.T) {
 	call := gotato.ToolCall{ID: "c1", ToolID: "big", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
-	r := newRig(t, model, func(cfg *Config) {
+	r := newRig(t, model, func(cfg *testConfig) {
 		cfg.Tools = []gotato.Tool{testkit.NewFakeTool("big", strings.Repeat("x", 100_000))}
 	})
 	s := r.create(t.TempDir())

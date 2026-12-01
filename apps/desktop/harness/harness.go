@@ -17,7 +17,6 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/llm/catalog"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -28,19 +27,15 @@ type Config struct {
 	// memory.
 	DataDir string
 	// GlobalDir is the person's configuration directory, reported in Status.
-	// Its key file and models file are read each time a model is needed.
-	// Empty reads no file.
+	// Empty refuses the routes that change the person's files.
 	GlobalDir string
 	// Version is the Daemon's version, reported in Status.
 	Version string
-	// Getenv reads the environment for the providers' keys. Nil is
-	// os.Getenv.
-	Getenv func(string) string
-	// CatalogSource is the URL RouteRefreshCatalog fetches. Empty is
-	// catalog.SourceURL.
-	CatalogSource string
-	// NewModel builds the model of a model ID and an effort. Nil builds it on
-	// its provider.
+	// Models are the models a Run can use and the person's choices of them.
+	// Nil is none, and then NewModel builds every model.
+	Models Models
+	// NewModel builds the model of a model ID and an effort. Nil builds it
+	// with Models.
 	NewModel func(model, effort string) (gotato.Model, error)
 	// Tools are every tool of an Agent.
 	Tools []gotato.Tool
@@ -77,7 +72,7 @@ const setAsideAfter = 30 * time.Minute
 // Harness is the service of a Daemon.
 type Harness struct {
 	cfg      Config
-	catalog  *catalog.Store
+	models   Models
 	started  time.Time
 	records  store.Records
 	profiles *profile.Registry
@@ -116,7 +111,7 @@ type Harness struct {
 func New(cfg Config) (*Harness, error) {
 	h := &Harness{
 		cfg:        cfg,
-		catalog:    catalog.NewStore(catalog.StoreConfig{Dir: cfg.DataDir, Source: cfg.CatalogSource}),
+		models:     cfg.Models,
 		started:    time.Now(),
 		profiles:   profile.NewRegistry(nil),
 		sessions:   map[string]*facts{},
@@ -128,8 +123,15 @@ func New(cfg Config) (*Harness, error) {
 		watched:    make(chan struct{}),
 		shutdown:   make(chan struct{}),
 	}
+	if h.models == nil {
+		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.
+		if cfg.NewModel == nil {
+			return nil, errors.New("harness: neither Models nor NewModel is given")
+		}
+		h.models = noModels{}
+	}
 	setup := h.setup()
-	h.keySeen = cfg.NewModel != nil || setup.Connected()
+	h.keySeen = cfg.NewModel != nil || setup.KeySet
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}

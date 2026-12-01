@@ -29,7 +29,7 @@ func (r *rig) catalogOf() contract.Catalog {
 // models file names the default, and one that does not parse is a problem.
 func TestTheCatalogComesFromTheProvidersAndTheFiles(t *testing.T) {
 	dir := t.TempDir()
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *Config) { cfg.GlobalDir = dir })
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.GlobalDir = dir })
 	c := r.catalogOf()
 	connected := 0
 	for _, p := range c.Providers {
@@ -60,7 +60,7 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 	  "models": {"claude-new": {"name": "Claude New", "tool_call": true, "limit": {"context": 5000, "output": 100}}}}}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(source)) }))
 	defer server.Close()
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *Config) { cfg.CatalogSource = server.URL })
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.CatalogSource = server.URL })
 	var c contract.Catalog
 	if status := r.do(http.MethodPost, contract.RouteRefreshCatalog, nil, &c); status != http.StatusOK {
 		t.Fatalf("refresh = %d", status)
@@ -105,7 +105,7 @@ func TestAnEffortIsTheModelsOwn(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, contract.ModelsFile, `{"providers": {"gw": {"wire": "openai-chat-completions", "endpoint": "https://gw.test/v1/chat/completions",
 	  "key": "GW_KEY", "models": {"plain": {"window": 1000}}}}}`)
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *Config) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
 		cfg.GlobalDir, cfg.Getenv = dir, testEnv{"ANTHROPIC_API_KEY": "k", "GW_KEY": "k"}.get
 	})
 	s := r.create(t.TempDir())

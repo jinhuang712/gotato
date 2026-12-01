@@ -76,12 +76,12 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 func TestSessionsAreKeptAcrossRestarts(t *testing.T) {
 	dir := t.TempDir()
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	first := newRig(t, model, func(cfg *Config) { cfg.DataDir = dir })
+	first := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
 	s := first.create(t.TempDir())
 	if err := first.h.Close(context.Background()); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	second := newRig(t, model, func(cfg *Config) { cfg.DataDir = dir })
+	second := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
 	got := second.session(s.ID)
 	if got.Workspace != s.Workspace {
 		t.Errorf("workspace after restart = %q, want %q", got.Workspace, s.Workspace)

@@ -51,7 +51,7 @@ func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
 
 // With no key and no NewModel a Prompt is refused, and the rest still works.
 func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
-	r := newRig(t, nil, func(cfg *Config) { cfg.NewModel, cfg.Getenv = nil, testEnv{}.get })
+	r := newRig(t, nil, func(cfg *testConfig) { cfg.NewModel, cfg.Getenv = nil, testEnv{}.get })
 	s := r.create(t.TempDir())
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusBadRequest || code != contract.CodeNoKey {
 		t.Errorf("prompt = %d %s, want 400 %s", status, code, contract.CodeNoKey)
@@ -70,7 +70,7 @@ func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
 func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 	call := gotato.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
-	r := newRig(t, model, func(cfg *Config) {
+	r := newRig(t, model, func(cfg *testConfig) {
 		cfg.Tools = []gotato.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
 	})
 	s := r.create(t.TempDir())
@@ -97,7 +97,7 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 func TestRunningAndLeases(t *testing.T) {
 	model, release := blocked(testkit.Text("done"))
 	tasks := &fakeTasks{}
-	r := newRig(t, model, func(cfg *Config) { cfg.Tasks = tasks })
+	r := newRig(t, model, func(cfg *testConfig) { cfg.Tasks = tasks })
 	defer release()
 	s := r.create(t.TempDir())
 	if r.session(s.ID).Running || r.h.Leases().Runs != 0 {
@@ -151,7 +151,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	var mu sync.Mutex
 	var log []string
-	r := newRig(t, model, func(cfg *Config) {
+	r := newRig(t, model, func(cfg *testConfig) {
 		cfg.Pin = func(_ gotato.SessionID, workspace string) (func(), error) {
 			mu.Lock()
 			defer mu.Unlock()

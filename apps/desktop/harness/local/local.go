@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/protocol"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/registry"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/sandbox"
@@ -67,6 +68,7 @@ func New(cfg Config) (*Local, error) {
 	tools := append(l.sandbox.Tools(), protocol.UpdateSession(), protocol.LoadSkill(reg.Held))
 	l.Harness, err = harness.New(harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket,
+		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir}),
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
 		Pin:      pinWith(reg),

@@ -23,7 +23,7 @@ func reportsTitle() *testkit.FakeModel {
 }
 
 // withUpdateSession gives the Agent the tool it reports its title with.
-func withUpdateSession(cfg *Config) {
+func withUpdateSession(cfg *testConfig) {
 	cfg.Tools = []gotato.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
 }
 

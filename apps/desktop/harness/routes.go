@@ -66,7 +66,7 @@ func (h *Harness) answerCatalog(w http.ResponseWriter, r *http.Request) {
 // refreshCatalog answers POST RouteRefreshCatalog: it fetches the catalog
 // again, tells the Clients, and answers with the Catalog.
 func (h *Harness) refreshCatalog(w http.ResponseWriter, r *http.Request) {
-	if _, err := h.catalog.Refresh(r.Context()); err != nil {
+	if err := h.models.Refresh(r.Context()); err != nil {
 		// [FAILURE-CLASS] a failed fetch changed nothing, and its words name only the public source.
 		writeError(w, &gotato.RuntimeError{Code: gotato.CodeModelFailure, Message: err.Error(), NotRun: true, Retryable: true})
 		return
@@ -80,8 +80,8 @@ func (h *Harness) describe(workspace string) contract.Catalog {
 	setup := h.setup()
 	catalog := contract.Catalog{
 		KeySet:        h.keySet(setup),
-		Providers:     setup.Providers(),
-		Models:        setup.Offered(),
+		Providers:     setup.Providers,
+		Models:        setup.Models,
 		DefaultModel:  setup.Default.Model,
 		DefaultEffort: setup.Default.Effort,
 		Workspace:     workspace,
@@ -89,7 +89,7 @@ func (h *Harness) describe(workspace string) contract.Catalog {
 	if h.cfg.Describe != nil {
 		catalog.Rules, catalog.Skills, catalog.Problems = h.cfg.Describe(workspace)
 	}
-	catalog.Problems = append(catalog.Problems, setup.Problems()...)
+	catalog.Problems = append(catalog.Problems, setup.Problems...)
 	return catalog
 }
 
