@@ -2109,27 +2109,27 @@ Every error answers three questions where it is made: its code says what happene
 
 ## Not planned
 
-Each belongs to the application, an MCP server, or the tools themselves. Look here before proposing a feature.
+These are what the runtime does not plan, and "Gotato" in this list means the runtime. Each belongs to the application, an MCP server, or the tools themselves. For seven of them the application is Gotato's own harness and its desktop app, and the line says so. Look here before proposing a feature.
 
 - **Agent organization (roles, teams, hierarchies):** Gotato provides peer agents, and applications compose roles.
 - **Task graphs, scheduling and pipelines:** they live in the application.
 - **Global resource scheduling and quotas:** Runs are cancelable and light, and the host only bounds Runs at once and keeps one per Session.
-- **A product UI:** Gotato has no human-facing surface.
+- **A product UI:** the runtime has no human-facing surface, and the desktop app is one, above the harness.
 - **A required service:** the library stands on its own, and the core never depends on the host.
 - **A memory architecture:** applications choose long-term memory.
 - **A workflow language:** ordinary Go decides when to call an agent.
 - **Storage engines:** Gotato defines the store contract and ships two stores, and your adapter owns the schema.
-- **Tool catalogs:** file, Git and HTTP tools and skill formats come from MCP servers or the application.
+- **Tool catalogs:** file, Git and HTTP tools and skill formats come from MCP servers or the application, as the harness's tools of a machine do.
 - **Context organization beyond full history:** retrieval, windows and summaries are your own Context builder ([F4.5: Your own Context](#f45-your-own-context)).
 - **Telemetry backends:** Events have a stable shape, and mapping them is a subscriber in the application.
 - **Tool approval:** tools are allowed by name, the cap hides what is above it, a risky tool refuses its own arguments, and an extension can add a check ([F11.3: Before a tool](#f113-before-a-tool)).
-- **A cloud coding agent:** coding stays on developers' machines ([PHILOSOPHY.md, question 2](PHILOSOPHY.md#2-what-belongs-in-a-cloud-session)).
-- **A remote dev environment, shell or sandbox:** work that needs a machine runs on a laptop, in CI or in a coding product, and a large result is read in pages.
-- **A general-purpose assistant:** Gotato is for purpose-built agents ([PHILOSOPHY.md, question 3](PHILOSOPHY.md#3-how-is-a-cloud-session-different-from-a-local-one)).
+- **A cloud coding agent:** a Session inside a service investigates and decides ([PHILOSOPHY.md, question 2](PHILOSOPHY.md#2-what-belongs-in-a-cloud-session)), and an agent that writes code on a machine is built on the harness.
+- **A remote dev environment, shell or sandbox:** the runtime has none, so work that needs a machine runs under the harness, in CI or in a coding product, and a large result is read in pages.
+- **A general-purpose assistant:** the runtime is for purpose-built agents ([PHILOSOPHY.md, question 3](PHILOSOPHY.md#3-how-is-a-cloud-session-different-from-a-local-one)), and a general agent for a person is the harness with its desktop app.
 - **An agent that changes production on its own:** it investigates and hands the decision back, and Gotato ships no tool that changes a system ([PHILOSOPHY.md, question 3](PHILOSOPHY.md#3-how-is-a-cloud-session-different-from-a-local-one)). A team that writes one owns the choice and bounds it with the Effect cap ([F6.2: Effect and the cap](#f62-effect-and-the-cap)).
 - **A separate platform:** a platform beside your services is a second system to run.
 - **Infrastructure:** discovery, routing, autoscaling and deployment already exist where you run.
-- **Ready-made clients:** bots, schedulers and front ends are the callers' code.
+- **Ready-made clients:** bots, schedulers and front ends are the callers' code, and the one client Gotato ships, the desktop app, is a client of the harness.
 - **Structured output:** give the Agent a tool whose arguments are the shape; its arguments are checked, and a wrong shape goes back to the model to correct.
 - **MCP code mode:** each step would be a program that cannot be replayed, and a tool that runs code is a bound nobody can read.
 - **MCP resources:** a Session reads data through tools the team chooses, and a resource has no Effect and no check.
@@ -2145,4 +2145,4 @@ Each belongs to the application, an MCP server, or the tools themselves. Look he
 - **A native form for a notice:** tagged text in a user turn works on every wire API with no list of models, and a team that wants another form writes its own model client.
 - **A load signal in the liveness row:** routing is the load balancer's, and an instance at its limit refuses as not run.
 - **A gRPC adapter:** HTTP is the one wire transport, and a service that wants gRPC maps the host itself.
-- **A shipped CLI:** it would be a third contract to version; the test CLI promises nothing.
+- **A shipped CLI:** it would be a third contract to version; the test CLI promises nothing, and the headless command `gotato-run` is the harness's.
