@@ -3,7 +3,7 @@ package record
 import "fmt"
 
 // readError is the failure of a read Tool (read_result, read_segment). Its text
-// is written for the model, so it is public (gotato.PublicError); the error of
+// is written for the model, so it is public (core.PublicError); the error of
 // a store behind it is not kept, because it may name what the model must not
 // read.
 type readError string

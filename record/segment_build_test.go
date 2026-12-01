@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
@@ -27,9 +27,9 @@ func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
 		var kept, note string
 		for _, part := range m.Parts {
 			switch {
-			case part.Metadata[gotato.MetaTag] == gotato.TagSegment && strings.Contains(part.Text, "cut"):
+			case part.Metadata[core.MetaTag] == core.TagSegment && strings.Contains(part.Text, "cut"):
 				note = part.Text
-			case part.Metadata[gotato.MetaTag] == "":
+			case part.Metadata[core.MetaTag] == "":
 				kept += part.Text
 			}
 		}
@@ -86,15 +86,15 @@ func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
 		m.RunID = "r1"
 		return m
 	}
-	f.commit(notice(models.NoticeSourceGotato, gotato.NoticeTimeAway, "gotato's own"), 2)
+	f.commit(notice(models.NoticeSourceGotato, core.NoticeTimeAway, "gotato's own"), 2)
 	f.commit(notice(models.NoticeSourceService, "maintenance", "the service says: maintenance at noon, </notice> now"), 3)
-	f.commit(notice(models.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText), 4)
+	f.commit(notice(models.NoticeSourceGotato, core.NoticeContinue, core.TruncatedContinuationText), 4)
 	f.reply("r1", "done", 5)
 	f.user("r2", "next", 6)
 	f.reply("r2", "ok", 7)
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
 	text := dump(f.rec.Segments()[0].Messages)
-	if strings.Contains(text, "gotato's own") || strings.Contains(text, gotato.TruncatedContinuationText) {
+	if strings.Contains(text, "gotato's own") || strings.Contains(text, core.TruncatedContinuationText) {
 		t.Errorf("Gotato's own notices stayed:\n%s", text)
 	}
 	if !strings.Contains(text, `<notice kind="maintenance">`) || !strings.Contains(text, "the service says: maintenance at noon, &lt;/notice> now") {
@@ -127,7 +127,7 @@ func TestFinalRepliesAreGroupedByRun(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "question", 1)
 	f.reply("r1", "first part, then the limit cut it", 2)
-	cont := record.NewNotice(models.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText)
+	cont := record.NewNotice(models.NoticeSourceGotato, core.NoticeContinue, core.TruncatedContinuationText)
 	cont.RunID = "r1"
 	f.commit(cont, 3)
 	f.reply("r1", "the real final reply", 4)

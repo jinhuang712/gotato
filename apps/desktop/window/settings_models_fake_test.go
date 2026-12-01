@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -170,7 +170,7 @@ func sampleProviderModels() []contract.ShownModel {
 func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	t.Helper()
 	d := &modelsDaemon{
-		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 1)},
+		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1)},
 		catalog:    contract.Catalog{KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", Providers: sampleProviders()},
 		models:     map[string][]contract.ShownModel{"anthropic": sampleProviderModels()},
 	}

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
@@ -27,7 +27,7 @@ func TestRunDisposesOfTheLiveSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Result.Status != gotato.RunStatusCompleted || first.FinalText != "echo: hello" || first.Messages != 2 || first.Agent != "echo" {
+	if first.Result.Status != core.RunStatusCompleted || first.FinalText != "echo: hello" || first.Messages != 2 || first.Agent != "echo" {
 		t.Fatalf("first = %+v", first)
 	}
 	// No agent survives the run; the session does.
@@ -109,9 +109,9 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 func TestStreamRunInspectCompactFork(t *testing.T) {
 	runner, st := newRunner(t)
 	ctx := context.Background()
-	var kinds []gotato.EventKind
-	var classes []gotato.EventClass
-	result, err := runner.StreamRun(ctx, host.RunRequest{Prompt: "hi"}, func(event gotato.Event) error {
+	var kinds []core.EventKind
+	var classes []core.EventClass
+	result, err := runner.StreamRun(ctx, host.RunRequest{Prompt: "hi"}, func(event core.Event) error {
 		kinds = append(kinds, event.Kind())
 		classes = append(classes, event.Class())
 		return nil
@@ -123,11 +123,11 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 	// run_ended; the store's timings are Instance Events and are not in it.
 	// A new Session's stream opens with the Events that made it.
 	last := len(kinds) - 1
-	if kinds[0] != gotato.EventKindSessionCreated || !slices.Contains(kinds, gotato.EventKindRunStarted) || kinds[last] != gotato.EventKindRunEnded {
+	if kinds[0] != core.EventKindSessionCreated || !slices.Contains(kinds, core.EventKindRunStarted) || kinds[last] != core.EventKindRunEnded {
 		t.Fatalf("kinds = %v", kinds)
 	}
 	for i, class := range classes {
-		if class == gotato.EventClassInstance {
+		if class == core.EventClassInstance {
 			t.Fatalf("the Run's stream carries %s: %v", kinds[i], kinds)
 		}
 	}
@@ -198,7 +198,7 @@ func TestCallerCancelReportsCanceled(t *testing.T) {
 	waitFor(t, func() bool { return model.Calls() == 1 })
 	cancel()
 	result := <-done
-	if result.Result.Status != gotato.RunStatusCanceled {
+	if result.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("caller cancel status = %q err=%v, want canceled", result.Result.Status, result.Result.Error)
 	}
 	stored, err := store.View(context.Background(), st.Records, result.SessionID)
@@ -206,7 +206,7 @@ func TestCallerCancelReportsCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := stored.Runs()
-	if len(runs) != 1 || runs[0].Status != gotato.RunStatusCanceled {
+	if len(runs) != 1 || runs[0].Status != core.RunStatusCanceled {
 		t.Fatalf("session run record = %+v, want canceled", runs)
 	}
 	close(block)
@@ -263,8 +263,8 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 	started := make(chan models.RunID, 1)
 	done := make(chan host.RunResponse, 1)
 	go func() {
-		result, _ := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}, func(event gotato.Event) error {
-			if event.Kind() == gotato.EventKindRunStarted {
+		result, _ := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}, func(event core.Event) error {
+			if event.Kind() == core.EventKindRunStarted {
 				started <- event.Head().RunID
 			}
 			return nil
@@ -277,7 +277,7 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := <-done
-	if result.Result.Status != gotato.RunStatusCanceled || result.Result.RunID != runID || result.Result.Metrics.Turns != 1 {
+	if result.Result.Status != core.RunStatusCanceled || result.Result.RunID != runID || result.Result.Metrics.Turns != 1 {
 		t.Fatalf("canceled result = %+v, want status canceled, RunID %s, one Turn", result.Result, runID)
 	}
 	saved, err := store.View(ctx, st.Records, s.ID)
@@ -285,7 +285,7 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := saved.Runs()
-	if len(runs) != 1 || runs[0].RunID != runID || runs[0].Status != gotato.RunStatusCanceled {
+	if len(runs) != 1 || runs[0].RunID != runID || runs[0].Status != core.RunStatusCanceled {
 		t.Fatalf("stored Runs = %+v", runs)
 	}
 }
@@ -623,8 +623,8 @@ func TestSkipSaveRunReportsItsEvents(t *testing.T) {
 			}
 			request.SessionID = first.SessionID
 		}
-		var streamed []gotato.Event
-		out, err := runner.StreamRun(ctx, request, func(e gotato.Event) error {
+		var streamed []core.Event
+		out, err := runner.StreamRun(ctx, request, func(e core.Event) error {
 			streamed = append(streamed, e)
 			return nil
 		})
@@ -654,8 +654,8 @@ func TestSkipSaveRunDoesNotUseRecordNumbers(t *testing.T) {
 	}
 	head := before[len(before)-1].Head().Number
 
-	var skipped []gotato.Event
-	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "two", SkipSave: true}, func(e gotato.Event) error {
+	var skipped []core.Event
+	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "two", SkipSave: true}, func(e core.Event) error {
 		skipped = append(skipped, e)
 		return nil
 	}); err != nil {
@@ -669,8 +669,8 @@ func TestSkipSaveRunDoesNotUseRecordNumbers(t *testing.T) {
 		t.Fatalf("the unsaved Run wrote %d Events (%v)", len(after), err)
 	}
 
-	var saved []gotato.Event
-	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "three"}, func(e gotato.Event) error {
+	var saved []core.Event
+	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "three"}, func(e core.Event) error {
 		saved = append(saved, e)
 		return nil
 	}); err != nil {

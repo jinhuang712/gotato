@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -18,11 +18,11 @@ const (
 	minPageBytes = 256
 )
 
-// ReadBack is the default gotato.ReadBack: it offers the two tools that read
+// ReadBack is the default core.ReadBack: it offers the two tools that read
 // back what compaction and the spill moved out of the Context, and owns the
-// page size they and the spill share. Install it with gotato.WithReadBack.
+// page size they and the spill share. Install it with core.WithReadBack.
 //
-//	gotato.WithReadBack(record.ReadBack{Originals: record.OriginalsOf(rec, st)})
+//	core.WithReadBack(record.ReadBack{Originals: record.OriginalsOf(rec, st)})
 //
 // The tools are fixed, since a Segment already written names them: read_result
 // (ref.ReadResult) returns the original of a ref, a Tool Result or a Message,
@@ -41,7 +41,7 @@ type ReadBack struct {
 	Location *time.Location
 }
 
-// PageBytes implements gotato.ReadBack: PageSize, the one page size of the
+// PageBytes implements core.ReadBack: PageSize, the one page size of the
 // spill and the read tools.
 func (r ReadBack) PageBytes() int {
 	if r.PageSize <= 0 {
@@ -50,10 +50,10 @@ func (r ReadBack) PageBytes() int {
 	return max(r.PageSize, minPageBytes)
 }
 
-// Tools implements gotato.ToolSource. It always offers read_result, so the
+// Tools implements core.ToolSource. It always offers read_result, so the
 // tool list does not change on the Turn a Tool Result is first spilled, and
 // read_segment once the Context holds a Segment, which Originals says by also
-// listing them (Segments() []gotato.Segment, as OriginalsOf does). An
+// listing them (Segments() []core.Segment, as OriginalsOf does). An
 // Originals that does not list them gets read_segment from the start.
 func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 	if r.Originals == nil {
@@ -67,8 +67,8 @@ func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 }
 
 // segments lists the Segments of the Context when Originals can.
-func (r ReadBack) segments() (segments []gotato.Segment, listed bool) {
-	lister, ok := r.Originals.(interface{ Segments() []gotato.Segment })
+func (r ReadBack) segments() (segments []core.Segment, listed bool) {
+	lister, ok := r.Originals.(interface{ Segments() []core.Segment })
 	if !ok {
 		return nil, false
 	}
@@ -76,4 +76,4 @@ func (r ReadBack) segments() (segments []gotato.Segment, listed bool) {
 }
 
 // ReadBack implements this Extension, which the compiler checks here.
-var _ gotato.ReadBack = ReadBack{}
+var _ core.ReadBack = ReadBack{}

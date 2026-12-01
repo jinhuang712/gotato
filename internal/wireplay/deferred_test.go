@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
@@ -61,17 +61,17 @@ func TestFakeNativeDeferredToolsEndToEnd(t *testing.T) {
 
 // newDeferredSession opens a Session with the tool_search task's tools over
 // the client.
-func newDeferredSession(t *testing.T, client *wire.Client) *gotato.Session {
+func newDeferredSession(t *testing.T, client *wire.Client) *core.Session {
 	t.Helper()
-	options := []gotato.SessionOption{gotato.WithModel(client), gotato.WithTools(reftasks.OrdersLookup())}
+	options := []core.SessionOption{core.WithModel(client), core.WithTools(reftasks.OrdersLookup())}
 	for _, set := range reftasks.ToolSearchToolSets() {
 		if set.Mode == profile.ToolSetFolded {
-			options = append(options, gotato.WithFoldedToolSet(set.Set))
+			options = append(options, core.WithFoldedToolSet(set.Set))
 		} else {
-			options = append(options, gotato.WithToolSet(set.Set))
+			options = append(options, core.WithToolSet(set.Set))
 		}
 	}
-	session, err := gotato.NewSession(context.Background(), options...)
+	session, err := core.NewSession(context.Background(), options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func newDeferredSession(t *testing.T, client *wire.Client) *gotato.Session {
 
 // playDeferredRuns plays the three Runs and checks that both tools loaded,
 // with two searches.
-func playDeferredRuns(t *testing.T, session *gotato.Session) {
+func playDeferredRuns(t *testing.T, session *core.Session) {
 	t.Helper()
 	prompts := []struct{ text, tool string }{
 		{"invoice [quirk:load=shop.invoice]", "shop.invoice"},
@@ -90,7 +90,7 @@ func playDeferredRuns(t *testing.T, session *gotato.Session) {
 	}
 	for _, prompt := range prompts {
 		result, err := session.Prompt(context.Background(), models.UserMessage(prompt.text))
-		if err != nil || result.Status != gotato.RunStatusCompleted {
+		if err != nil || result.Status != core.RunStatusCompleted {
 			t.Fatalf("%q: %+v, %v", prompt.text, result, err)
 		}
 		if answer := models.TextOf(*result.FinalMessage); !strings.HasPrefix(answer, "tool said: ") || !strings.Contains(answer, prompt.tool+" done") {

@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/profile"
@@ -103,7 +103,7 @@ func newRunnerWith(t *testing.T, mutate func(*host.Config), specs ...profile.Age
 }
 
 // instanceRecorder records the Runner's Instance stream from now on.
-func instanceRecorder(t *testing.T, runner *host.Runner, options ...gotato.SubscribeOption) *testkit.EventRecorder {
+func instanceRecorder(t *testing.T, runner *host.Runner, options ...core.SubscribeOption) *testkit.EventRecorder {
 	t.Helper()
 	sub, err := runner.SubscribeInstance(context.Background(), options...)
 	if err != nil {
@@ -114,8 +114,8 @@ func instanceRecorder(t *testing.T, runner *host.Runner, options ...gotato.Subsc
 	return rec
 }
 
-func kindsOf(events []gotato.Event) []gotato.EventKind {
-	kinds := make([]gotato.EventKind, len(events))
+func kindsOf(events []core.Event) []core.EventKind {
+	kinds := make([]core.EventKind, len(events))
 	for i, event := range events {
 		kinds[i] = event.Kind()
 	}
@@ -300,13 +300,13 @@ func waitChan(t *testing.T, what string, ch <-chan struct{}) {
 type kindGate struct {
 	parts
 	mu    sync.Mutex
-	holds map[gotato.EventKind]*hold
+	holds map[core.EventKind]*hold
 }
 
 type hold struct{ entered, proceed chan struct{} }
 
-func newKindGate(st store.Store, kinds ...gotato.EventKind) *kindGate {
-	g := &kindGate{parts: partsOf(st), holds: map[gotato.EventKind]*hold{}}
+func newKindGate(st store.Store, kinds ...core.EventKind) *kindGate {
+	g := &kindGate{parts: partsOf(st), holds: map[core.EventKind]*hold{}}
 	for _, k := range kinds {
 		g.holds[k] = &hold{entered: make(chan struct{}), proceed: make(chan struct{})}
 	}
@@ -421,13 +421,13 @@ func (s *tallyStore) Appends() int {
 func runOn(t *testing.T, runner *host.Runner, id, prompt string) host.RunResponse {
 	t.Helper()
 	result, err := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: prompt})
-	if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run %q = %+v, %v", prompt, result.Result, err)
 	}
 	return result
 }
 
-func storedKinds(t *testing.T, st store.Store, id string) []gotato.EventKind {
+func storedKinds(t *testing.T, st store.Store, id string) []core.EventKind {
 	t.Helper()
 	events, err := store.StoredEvents(context.Background(), st.Records, id, 0, 0)
 	if err != nil {
@@ -436,7 +436,7 @@ func storedKinds(t *testing.T, st store.Store, id string) []gotato.EventKind {
 	return kindsOf(events)
 }
 
-func count(kinds []gotato.EventKind, kind gotato.EventKind) int {
+func count(kinds []core.EventKind, kind core.EventKind) int {
 	n := 0
 	for _, k := range kinds {
 		if k == kind {
@@ -458,7 +458,7 @@ func awaitUnloads(t *testing.T, rec *testkit.EventRecorder, n int) []string {
 func unloads(rec *testkit.EventRecorder) []string {
 	var out []string
 	for _, event := range rec.Events() {
-		if unloaded, ok := event.(gotato.SessionUnloaded); ok {
+		if unloaded, ok := event.(core.SessionUnloaded); ok {
 			out = append(out, unloaded.Why)
 		}
 	}
@@ -536,9 +536,9 @@ func checkReleased(t *testing.T, st store.Store, id, instance string) {
 	var runEnd, release record.Entry
 	for _, entry := range entries {
 		switch entry.Kind {
-		case gotato.EventKindRunEnded:
+		case core.EventKindRunEnded:
 			runEnd = entry
-		case gotato.EventKindSessionReleased:
+		case core.EventKindSessionReleased:
 			release = entry
 		}
 	}
@@ -658,15 +658,15 @@ func (m ownerModel) Stream(ctx context.Context, request models.ModelRequest) (mo
 func (m ownerModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // claimsOf returns the session_claimed Events of the Record.
-func claimsOf(t *testing.T, runner *host.Runner, sessionID string) []gotato.SessionClaimed {
+func claimsOf(t *testing.T, runner *host.Runner, sessionID string) []core.SessionClaimed {
 	t.Helper()
 	rcd, err := runner.Record(context.Background(), sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var claims []gotato.SessionClaimed
+	var claims []core.SessionClaimed
 	for _, event := range rcd.Events {
-		if claimed, ok := event.(gotato.SessionClaimed); ok {
+		if claimed, ok := event.(core.SessionClaimed); ok {
 			claims = append(claims, claimed)
 		}
 	}
@@ -865,7 +865,7 @@ func readNumbers(t *testing.T, stream *host.SessionStream, count int) []uint64 {
 		if err != nil {
 			t.Fatalf("after %v: %v", out, err)
 		}
-		if event.Class() == gotato.EventClassStored {
+		if event.Class() == core.EventClassStored {
 			out = append(out, event.Head().Number)
 		}
 	}
@@ -884,7 +884,7 @@ func recreatedRunner(t *testing.T, name string, st store.Store, poll time.Durati
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store: st, Instance: name, StreamPoll: poll,
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ToolSources: []gotato.ToolSource{toolList{testkit.NewFakeTool("probe", "ok")}}}), DefaultAgent: "echo",
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ToolSources: []core.ToolSource{toolList{testkit.NewFakeTool("probe", "ok")}}}), DefaultAgent: "echo",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -895,7 +895,7 @@ func recreatedRunner(t *testing.T, name string, st store.Store, poll time.Durati
 
 // endsWithoutNewEvents reads sub until it fails, and fails the test if a
 // stored Event comes first or the error is not cannot_resume or not found.
-func endsWithoutNewEvents(t *testing.T, sub gotato.Subscription) {
+func endsWithoutNewEvents(t *testing.T, sub core.Subscription) {
 	t.Helper()
 	read, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -907,17 +907,17 @@ func endsWithoutNewEvents(t *testing.T, sub gotato.Subscription) {
 			}
 			return
 		}
-		if event.Class() == gotato.EventClassStored {
+		if event.Class() == core.EventClassStored {
 			t.Fatalf("the stream delivered Event %d (%s) of the Record created again", event.Head().Number, event.Kind())
 		}
 	}
 }
 
 // storedOnly keeps the Events that have a number in the Record.
-func storedOnly(events []gotato.Event) []gotato.Event {
-	var out []gotato.Event
+func storedOnly(events []core.Event) []core.Event {
+	var out []core.Event
 	for _, event := range events {
-		if event.Class() == gotato.EventClassStored {
+		if event.Class() == core.EventClassStored {
 			out = append(out, event)
 		}
 	}
@@ -925,7 +925,7 @@ func storedOnly(events []gotato.Event) []gotato.Event {
 }
 
 // numbered renders Events as "kind#number", to compare two lists of them.
-func numbered(events []gotato.Event) []string {
+func numbered(events []core.Event) []string {
 	out := make([]string, len(events))
 	for i, event := range events {
 		out[i] = fmt.Sprintf("%s#%d", event.Kind(), event.Head().Number)
@@ -949,10 +949,10 @@ func (s *failingSaveStore) fail(entries []record.Entry) bool {
 	defer s.mu.Unlock()
 	s.saves++
 	for _, entry := range entries {
-		if s.failFinal && entry.Kind == gotato.EventKindRunEnded {
+		if s.failFinal && entry.Kind == core.EventKindRunEnded {
 			return true
 		}
-		if s.failRelease && entry.Kind == gotato.EventKindSessionReleased {
+		if s.failRelease && entry.Kind == core.EventKindSessionReleased {
 			return true
 		}
 	}

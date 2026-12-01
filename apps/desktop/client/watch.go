@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -36,7 +36,7 @@ const (
 // Watcher receives what a Watch sees. A nil func is skipped.
 type Watcher struct {
 	// Apply is called for every Event in order.
-	Apply func(gotato.Event)
+	Apply func(core.Event)
 	// Reset is called when the Record was replaced; Events from its start
 	// follow.
 	Reset func()
@@ -104,9 +104,9 @@ func (wt *watch) attempt(ctx context.Context) error {
 }
 
 // apply delivers an Event and moves the position past a stored one.
-func (wt *watch) apply(event gotato.Event) {
+func (wt *watch) apply(event core.Event) {
 	number := event.Head().Number
-	if event.Class() == gotato.EventClassStored && number > 0 {
+	if event.Class() == core.EventClassStored && number > 0 {
 		// [DATA-LOSS] a stored Event at or before the position was applied already.
 		if number <= wt.pos.After {
 			return

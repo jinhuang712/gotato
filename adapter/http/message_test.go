@@ -15,7 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -112,7 +112,7 @@ func TestMessageForARunElsewhereAnswersNotWriter(t *testing.T) {
 	}
 	// The Run was not touched.
 	close(g.release)
-	if result := wait(); result.Result.Status != gotato.RunStatusCompleted {
+	if result := wait(); result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("the Run = %+v, want completed", result.Result)
 	}
 	if got := transcript(t, a, id); got != "user:hello|assistant:reply to hello" {
@@ -178,7 +178,7 @@ func TestForwardingStopsTheRunOnTheWriter(t *testing.T) {
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("forwarded cancel = %d %s, want 202", resp.StatusCode, body)
 	}
-	if result := wait(); result.Result.Status != gotato.RunStatusCanceled {
+	if result := wait(); result.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("the Run = %+v, want canceled", result.Result)
 	}
 }

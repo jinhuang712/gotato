@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -101,7 +101,7 @@ func (ra runArgs) jsonl() bool { return ra.events == "jsonl" }
 func (c *cli) startRun(ctx context.Context, rt *cliRuntime, ra runArgs, agent string) (host.RunResponse, error) {
 	request := host.RunRequest{SessionID: ra.sessionID, Agent: agent, Prompt: ra.prompt, Continue: ra.continueRun, Timeout: c.timeout, SkipSave: ra.noSave}
 	if ra.jsonl() {
-		return rt.runner.StreamRun(ctx, request, func(event gotato.Event) error { return c.writeJSONL(event) })
+		return rt.runner.StreamRun(ctx, request, func(event core.Event) error { return c.writeJSONL(event) })
 	}
 	return rt.runner.Run(ctx, request)
 }
@@ -112,7 +112,7 @@ func runExitCode(outcome runOutcome, err error) int {
 	case errors.Is(err, host.ErrNotPersisted):
 		// A write of the Run failed, so the Record does not hold it: exit 1, not 4.
 		return ExitError
-	case outcome.Status != gotato.RunStatusCompleted:
+	case outcome.Status != core.RunStatusCompleted:
 		return ExitRunIncomplete
 	}
 	return ExitOK

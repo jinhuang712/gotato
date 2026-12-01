@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Claim names the Instance that writes a Record, and its Epoch, which grows
@@ -26,7 +26,7 @@ func (s *Record) Claim() Claim {
 
 // claimFor makes instance the Record's writer, as a fact. A new Claim takes
 // the next Epoch; an Instance that holds the Record already keeps its own.
-func (s *Record) claimFor(instance string, why gotato.ClaimWhy) {
+func (s *Record) claimFor(instance string, why core.ClaimWhy) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	from := s.claim.Instance
@@ -35,7 +35,7 @@ func (s *Record) claimFor(instance string, why gotato.ClaimWhy) {
 	}
 	s.instance = instance
 	s.touch()
-	s.emit(gotato.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.claim.Epoch, Why: why, From: from})
+	s.emit(core.SessionClaimed{Header: s.header(), Instance: instance, Epoch: s.claim.Epoch, Why: why, From: from})
 }
 
 // Holder reports who holds the Record: the Claim it was last written under,

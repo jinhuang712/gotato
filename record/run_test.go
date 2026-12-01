@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -20,7 +20,7 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := first.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
+	if _, err := first.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
 	journaltest.Commit(t, first, models.UserMessage("hi"))
@@ -34,7 +34,7 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := view.Runs()
-	if len(runs) != 1 || runs[0].Status != gotato.RunStatusFailed || runs[0].Error != "interrupted" {
+	if len(runs) != 1 || runs[0].Status != core.RunStatusFailed || runs[0].Error != "interrupted" {
 		t.Fatalf("runs = %+v, want run-1 ended as interrupted", runs)
 	}
 	page, err := st.List(ctx, store.ListQuery{})
@@ -46,7 +46,7 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runs := opened.Runs(); len(runs) != 1 || runs[0].Status != gotato.RunStatusFailed || opened.Info().Runs != 1 {
+	if runs := opened.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusFailed || opened.Info().Runs != 1 {
 		t.Fatalf("a load holds the Runs %+v and counts %d, want run-1 ended as interrupted, counted once", runs, opened.Info().Runs)
 	}
 }
@@ -69,7 +69,7 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 	journaltest.Commit(t, writer, models.UserMessage("go"))
 	journaltest.Commit(t, writer, toolCallReply())
 	// call-1 started, then the instance stopped: call-2 never started.
-	if _, err := writer.Write(ctx, []gotato.Event{gotato.ToolStarted{Header: journaltest.Header(), MessageID: "reply-1", CallID: "call-1", ToolID: "demo.echo"}}); err != nil {
+	if _, err := writer.Write(ctx, []core.Event{core.ToolStarted{Header: journaltest.Header(), MessageID: "reply-1", CallID: "call-1", ToolID: "demo.echo"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, open := range []func() (*record.Record, error){
@@ -98,7 +98,7 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range loaded.Entries {
-		if entry.Kind == gotato.EventKindToolResultCommitted && strings.Contains(string(entry.Data), "repair-") {
+		if entry.Kind == core.EventKindToolResultCommitted && strings.Contains(string(entry.Data), "repair-") {
 			t.Fatalf("a repair was written: %s", entry.Data)
 		}
 	}

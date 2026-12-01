@@ -13,7 +13,7 @@ import (
 // A type says which Extensions it implements with a declaration the compiler
 // checks:
 //
-//	var _ gotato.Transcript = (*Record)(nil)
+//	var _ core.Transcript = (*Record)(nil)
 //
 // The methods a type has for such an Extension are not names of their own:
 // they are exported because the interface is, and a user who knows the

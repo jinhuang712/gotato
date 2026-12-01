@@ -1,6 +1,6 @@
 // Package layercheck holds a package's files to the layers the package states
 // for them: a file may use a declaration of its own layer or of a lower one,
-// never of a higher one. The packages that layer their files (gotato, record,
+// never of a higher one. The packages that layer their files (core, record,
 // store) each state their layers in a layers_test.go and run this one check,
 // so the rule is written once. The module models, which imports nothing of
 // this module, holds a copy of its own in models/internal/layercheck.

@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -23,15 +23,15 @@ func (f *spillFixture) callPaged(id, body string, page int) []models.ModelReques
 		}
 		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
 	})
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
-		gotato.WithTools(testkit.NewFakeTool("demo.read", body)),
-		gotato.WithReadBack(readBackOf(f.writer.Record(), f.store, page)))
+	session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer),
+		core.WithTools(testkit.NewFakeTool("demo.read", body)),
+		core.WithReadBack(readBackOf(f.writer.Record(), f.store, page)))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	result, err := session.Prompt(context.Background(), models.UserMessage("go "+id))
-	if err != nil || result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Status != core.RunStatusCompleted {
 		f.t.Fatalf("Run = %+v, err = %v", result, err)
 	}
 	return model.Requests()

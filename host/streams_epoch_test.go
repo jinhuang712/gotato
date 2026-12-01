@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -20,7 +20,7 @@ import (
 // readUntilEnd reads a stream on its own goroutine, as an HTTP handler does,
 // and reports the numbers of the stored Events it delivered and the error it
 // ended with.
-func readUntilEnd(stream gotato.Subscription) <-chan streamEnd {
+func readUntilEnd(stream core.Subscription) <-chan streamEnd {
 	ended := make(chan streamEnd, 1)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -33,7 +33,7 @@ func readUntilEnd(stream gotato.Subscription) <-chan streamEnd {
 				ended <- end
 				return
 			}
-			if event.Class() == gotato.EventClassStored {
+			if event.Class() == core.EventClassStored {
 				end.numbers = append(end.numbers, event.Head().Number)
 			}
 		}

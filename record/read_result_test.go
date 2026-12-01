@@ -13,13 +13,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 // spillPreviewBytes is the preview a spilled result keeps by default.
-var spillPreviewBytes = int(gotato.DefaultLimits().SpillPreviewBytes)
+var spillPreviewBytes = int(core.DefaultLimits().SpillPreviewBytes)
 
 // countingStore counts the reads of the log, to tell a body read from the
 // store from one served by the live Record.
@@ -60,15 +60,15 @@ func (f *spillFixture) call(id, body string) []models.ModelRequest {
 		}
 		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
 	})
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
-		gotato.WithTools(testkit.NewFakeTool("demo.read", body)),
-		gotato.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
+	session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer),
+		core.WithTools(testkit.NewFakeTool("demo.read", body)),
+		core.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	result, err := session.Prompt(context.Background(), models.UserMessage("go "+id))
-	if err != nil || result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Status != core.RunStatusCompleted {
 		f.t.Fatalf("Run = %+v, err = %v", result, err)
 	}
 	return model.Requests()
@@ -149,7 +149,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range loaded.Entries {
-		if entry.Kind == gotato.EventKindToolResultSpilled || len(entry.Data) > 64<<10 {
+		if entry.Kind == core.EventKindToolResultSpilled || len(entry.Data) > 64<<10 {
 			t.Fatalf("a load read entry %d (%s, %d bytes)", entry.Seq, entry.Kind, len(entry.Data))
 		}
 	}
@@ -162,7 +162,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	encode := func(r *record.Record) string {
-		out, err := json.Marshal(gotato.ForModel(r.Messages()))
+		out, err := json.Marshal(core.ForModel(r.Messages()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,13 +261,13 @@ func (imageTool) Execute(context.Context, models.ToolUse, models.ToolProgressFun
 func TestSpillKeepsThePartsThatAreNotText(t *testing.T) {
 	f := newSpillFixture(t, "image")
 	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)}), testkit.Text("done"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer), gotato.WithTools(imageTool{}),
-		gotato.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer), core.WithTools(imageTool{}),
+		core.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if result, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil || result.Status != gotato.RunStatusCompleted {
+	if result, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result, err)
 	}
 	r := resultOf(t, f.writer.Record(), "c1")
@@ -292,14 +292,14 @@ func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
 			}
 			return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "read_result", Arguments: fmt.Appendf(nil, `{"ref":%q}`, ref)}), nil
 		})
-		agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
-			gotato.WithTools(resultToolOf(f.writer.Record(), f.store, 0)))
+		agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer),
+			core.WithTools(resultToolOf(f.writer.Record(), f.store, 0)))
 		if err != nil {
 			t.Fatal(err)
 		}
 		result, err := agent.Prompt(context.Background(), models.UserMessage("read "+ref))
 		_ = agent.Close(context.Background())
-		if err != nil || result.Status != gotato.RunStatusCompleted {
+		if err != nil || result.Status != core.RunStatusCompleted {
 			t.Fatalf("%s: Run = %+v, err = %v", ref, result, err)
 		}
 		failed := resultOf(t, f.writer.Record(), id)

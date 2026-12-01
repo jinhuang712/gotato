@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -26,25 +26,25 @@ func TestFileStoreRefusesAPositionAnotherRecordHolds(t *testing.T) {
 		return st
 	}
 	a, b := open(), open()
-	entry := func(seq uint64, kind gotato.EventKind, layer record.Layer) record.Entry {
+	entry := func(seq uint64, kind core.EventKind, layer record.Layer) record.Entry {
 		return record.Entry{Seq: seq, Kind: kind, Layer: layer, Data: []byte(`{}`)}
 	}
 	summary := func(epoch string, seq uint64) record.Header {
 		at := time.Date(2026, 10, 17, 0, 0, 0, 0, time.UTC)
 		return record.Header{Epoch: epoch, Info: record.Info{ID: "r", CreatedAt: at, UpdatedAt: at, Messages: int(seq)}}
 	}
-	first := []record.Entry{entry(1, gotato.EventKindSessionCreated, record.LayerFact), entry(2, gotato.EventKindMessageCommitted, record.LayerFact), entry(3, gotato.EventKindMessageCommitted, record.LayerFact)}
+	first := []record.Entry{entry(1, core.EventKindSessionCreated, record.LayerFact), entry(2, core.EventKindMessageCommitted, record.LayerFact), entry(3, core.EventKindMessageCommitted, record.LayerFact)}
 	if err := a.Create(ctx, "r", first, summary("e1", 3)); err != nil {
 		t.Fatal(err)
 	}
 	if err := b.Delete(ctx, "r"); err != nil {
 		t.Fatal(err)
 	}
-	second := append(append([]record.Entry(nil), first...), entry(4, gotato.EventKindMessageCommitted, record.LayerFact))
+	second := append(append([]record.Entry(nil), first...), entry(4, core.EventKindMessageCommitted, record.LayerFact))
 	if err := b.Create(ctx, "r", second, summary("e2", 4)); err != nil {
 		t.Fatal(err)
 	}
-	err := a.Append(ctx, "r", 3, []record.Entry{entry(4, gotato.EventKindMessageCommitted, record.LayerFact)}, summary("e1", 4))
+	err := a.Append(ctx, "r", 3, []record.Entry{entry(4, core.EventKindMessageCommitted, record.LayerFact)}, summary("e1", 4))
 	if !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("an Append of the deleted Record = %v, want ErrNotFound", err)
 	}
@@ -70,9 +70,9 @@ func TestFileStoreWriterHeldAfterItsCheckCannotWriteARecordCreatedAgain(t *testi
 	}
 	a, b := open(), open()
 	entry := func(seq uint64) record.Entry {
-		kind := gotato.EventKindMessageCommitted
+		kind := core.EventKindMessageCommitted
 		if seq == 1 {
-			kind = gotato.EventKindSessionCreated
+			kind = core.EventKindSessionCreated
 		}
 		return record.Entry{Seq: seq, Kind: kind, Layer: record.LayerFact, Data: []byte(`{}`)}
 	}

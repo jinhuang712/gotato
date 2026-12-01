@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
@@ -72,7 +72,7 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 				t.Fatalf("New: %v", err)
 			}
 			ctx := context.Background()
-			session, err := gotato.NewSession(ctx, gotato.WithModel(m))
+			session, err := core.NewSession(ctx, core.WithModel(m))
 			if err != nil {
 				t.Fatal(err)
 			}

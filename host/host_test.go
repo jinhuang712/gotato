@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
@@ -207,15 +207,15 @@ func modelRunner(t *testing.T, setup wireSetup, fake *wiretest.Server, policy re
 }
 
 // compactions returns why each compaction of a Session ran.
-func compactions(t *testing.T, runner *host.Runner, id string) []gotato.CompactionWhy {
+func compactions(t *testing.T, runner *host.Runner, id string) []core.CompactionWhy {
 	t.Helper()
 	events, err := runner.Events(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []gotato.CompactionWhy
+	var out []core.CompactionWhy
 	for _, event := range events {
-		if ended, ok := event.(gotato.CompactionEnded); ok {
+		if ended, ok := event.(core.CompactionEnded); ok {
 			out = append(out, ended.Why)
 		}
 	}
@@ -246,14 +246,14 @@ func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie"} {
 				result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: prompt(word)})
-				if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+				if err != nil || result.Result.Status != core.RunStatusCompleted {
 					t.Fatalf("%s: %+v, %v", word, result, err)
 				}
 				id = result.SessionID
 			}
 			before := len(fake.Requests())
 			result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: prompt("delta")})
-			if err != nil || result.Result.Status != gotato.RunStatusCompleted || !strings.HasPrefix(result.FinalText, "fake: delta") {
+			if err != nil || result.Result.Status != core.RunStatusCompleted || !strings.HasPrefix(result.FinalText, "fake: delta") {
 				t.Fatalf("delta: %+v, %v", result, err)
 			}
 			requests := fake.Requests()[before:]
@@ -263,7 +263,7 @@ func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
 			if len(requests[1].Body) >= len(requests[0].Body) {
 				t.Errorf("the request sent again is not smaller: %d bytes after %d", len(requests[1].Body), len(requests[0].Body))
 			}
-			if got := compactions(t, runner, id); len(got) != 1 || got[0] != gotato.CompactionWhyOverflow {
+			if got := compactions(t, runner, id); len(got) != 1 || got[0] != core.CompactionWhyOverflow {
 				t.Fatalf("compactions = %v, want one overflow", got)
 			}
 			if !strings.Contains(string(requests[1].Body), "delta") {
@@ -291,7 +291,7 @@ func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t
 			// The directive makes the fake refuse every time, as a window the history
 			// cannot get under would.
 			result, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "charlie [quirk:overflow]"})
-			if !models.IsCode(err, models.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
+			if !models.IsCode(err, models.CodeContextOverflow) || result.Result.Status != core.RunStatusFailed {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
 			if n := len(fake.Requests()); n != 4 {
@@ -310,7 +310,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie", "delta", "echo"} {
 				result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: prompt(word)})
-				if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+				if err != nil || result.Result.Status != core.RunStatusCompleted {
 					t.Fatalf("%s: %+v, %v", word, result, err)
 				}
 				id = result.SessionID
@@ -320,7 +320,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 				t.Fatal("the Session never compacted")
 			}
 			for _, why := range got {
-				if why != gotato.CompactionWhyPastCeiling {
+				if why != core.CompactionWhyPastCeiling {
 					t.Errorf("compactions = %v, want only past_ceiling", got)
 				}
 			}
@@ -355,7 +355,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 			}
 			before := len(fake.Requests())
 			result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "delta [quirk:overflow-midstream]"})
-			if !models.IsCode(err, models.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
+			if !models.IsCode(err, models.CodeContextOverflow) || result.Result.Status != core.RunStatusFailed {
 				t.Fatalf("delta: %+v, %v", result, err)
 			}
 			if requests := fake.Requests()[before:]; len(requests) != 1 || requests[0].Outcome != "overflow-midstream" {
@@ -367,7 +367,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 			}
 			cut := 0
 			for _, event := range events {
-				if _, ok := event.(gotato.ReplyCutOff); ok {
+				if _, ok := event.(core.ReplyCutOff); ok {
 					cut++
 				}
 			}
@@ -455,11 +455,11 @@ type deadlineProbe struct {
 	has      bool
 }
 
-func (p *deadlineProbe) Before(ctx context.Context, _ models.ToolUse) (gotato.PreToolDecision, error) {
+func (p *deadlineProbe) Before(ctx context.Context, _ models.ToolUse) (core.PreToolDecision, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.deadline, p.has = ctx.Deadline()
-	return gotato.PreToolDecision{}, nil
+	return core.PreToolDecision{}, nil
 }
 
 // runDeadline runs one Run of an Agent with the given RunTimeout under the
@@ -477,7 +477,7 @@ func runDeadline(t *testing.T, ctx context.Context, runTimeout, requestTimeout t
 	})
 	start := time.Now()
 	result, err := runner.Run(ctx, host.RunRequest{Prompt: "go", Timeout: requestTimeout})
-	if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result.Result, err)
 	}
 	probe.mu.Lock()
@@ -529,12 +529,12 @@ type askerProbe struct {
 	exec   []string
 }
 
-func (p *askerProbe) Before(ctx context.Context, _ models.ToolUse) (gotato.PreToolDecision, error) {
+func (p *askerProbe) Before(ctx context.Context, _ models.ToolUse) (core.PreToolDecision, error) {
 	who, _ := ctx.Value(askerKey{}).(string)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.before = append(p.before, who)
-	return gotato.PreToolDecision{}, nil
+	return core.PreToolDecision{}, nil
 }
 
 // A value a caller puts into the ctx of Run reaches a PreToolUse extension and
@@ -561,11 +561,11 @@ func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
 		Extensions: []any{probe},
 	})
 	first, err := runner.Run(context.WithValue(context.Background(), askerKey{}, "ann"), host.RunRequest{Prompt: "go"})
-	if err != nil || first.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || first.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("first Run = %+v, %v", first.Result, err)
 	}
 	second, err := runner.Run(context.WithValue(context.Background(), askerKey{}, "bob"), host.RunRequest{SessionID: first.SessionID, Prompt: "again"})
-	if err != nil || second.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || second.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("second Run = %+v, %v", second.Result, err)
 	}
 	probe.mu.Lock()
@@ -586,7 +586,7 @@ func TestARunPastItsRunTimeoutSettlesAsDeadlineExceeded(t *testing.T) {
 	})
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "slow", Model: model, RunTimeout: 50 * time.Millisecond})
 	result, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go"})
-	if err == nil || result.Result.Status != gotato.RunStatusDeadlineExceeded {
+	if err == nil || result.Result.Status != core.RunStatusDeadlineExceeded {
 		t.Fatalf("Run = %+v, %v; want deadline_exceeded", result.Result, err)
 	}
 }
@@ -681,7 +681,7 @@ func (s *crashingStore) Append(ctx context.Context, id string, after uint64, ent
 	s.mu.Lock()
 	crashed := s.crashed
 	for _, entry := range entries {
-		if entry.Kind == gotato.EventKindToolStarted {
+		if entry.Kind == core.EventKindToolStarted {
 			s.crashed = true
 		}
 	}
@@ -737,7 +737,7 @@ func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := view.Runs
-	if len(runs) != 2 || runs[0].Error != "interrupted" || runs[1].Status != gotato.RunStatusCompleted {
+	if len(runs) != 2 || runs[0].Error != "interrupted" || runs[1].Status != core.RunStatusCompleted {
 		t.Fatalf("runs = %+v, want the crashed Run ended as interrupted", runs)
 	}
 }

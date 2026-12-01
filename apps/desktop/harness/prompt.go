@@ -10,7 +10,7 @@ import (
 	"unicode"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -133,8 +133,8 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 		_, err := h.runner.StreamRunAdmitted(h.ctx, request, func() {
 			called = true
 			close(admitted)
-		}, func(event gotato.Event) error {
-			if _, ok := event.(gotato.RunEnded); ok {
+		}, func(event core.Event) error {
+			if _, ok := event.(core.RunEnded); ok {
 				end()
 			}
 			return nil

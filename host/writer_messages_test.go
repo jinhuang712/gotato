@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -55,22 +55,22 @@ func addressedRunner(t *testing.T, st store.Store, instance string, model models
 
 // messageEvents returns, per source, the message IDs in the order they were
 // queued, and the order they were committed, and the IDs that were dropped.
-func messageEvents(t *testing.T, st store.Store, id string) (queued, committed map[gotato.MessageSource][]models.MessageID, dropped map[models.MessageID]bool) {
+func messageEvents(t *testing.T, st store.Store, id string) (queued, committed map[core.MessageSource][]models.MessageID, dropped map[models.MessageID]bool) {
 	t.Helper()
 	events, err := store.StoredEvents(context.Background(), st.Records, id, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued = map[gotato.MessageSource][]models.MessageID{}
-	committed = map[gotato.MessageSource][]models.MessageID{}
+	queued = map[core.MessageSource][]models.MessageID{}
+	committed = map[core.MessageSource][]models.MessageID{}
 	dropped = map[models.MessageID]bool{}
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.MessageQueued:
+		case core.MessageQueued:
 			queued[e.Source] = append(queued[e.Source], e.MessageID)
-		case gotato.MessageCommitted:
+		case core.MessageCommitted:
 			committed[e.Source] = append(committed[e.Source], e.Message.ID)
-		case gotato.MessageDropped:
+		case core.MessageDropped:
 			dropped[e.MessageID] = true
 		}
 	}
@@ -277,7 +277,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 					if !killed && !ended[o.session][models.MessageID(o.result.MessageID)] {
 						t.Fatalf("message %s was accepted and neither committed nor dropped", o.result.MessageID)
 					}
-				case o.result.Run != nil && o.result.Run.Result.Status == gotato.RunStatusCompleted:
+				case o.result.Run != nil && o.result.Run.Result.Status == core.RunStatusCompleted:
 					ranCount++
 					if seen[o.text] != 1 || !strings.Contains(replies[o.text], ": "+o.session) {
 						t.Fatalf("the Run that message %q started landed %d times, answered by %q", o.text, seen[o.text], replies[o.text])

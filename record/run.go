@@ -4,32 +4,32 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // RunInfo is the per-Run record kept in a Record: what its RunStarted and
 // RunEnded Events say.
 type RunInfo struct {
-	RunID      models.RunID     `json:"run_id"`
-	Status     gotato.RunStatus `json:"status"`
-	Error      string           `json:"error,omitempty"`
-	StartedAt  time.Time        `json:"started_at"`
-	EndedAt    time.Time        `json:"ended_at,omitzero"`
-	Turns      uint32           `json:"turns"`
-	ToolCalls  uint32           `json:"tool_calls"`
-	Usage      models.Usage     `json:"usage"`
-	StopReason string           `json:"stop_reason,omitempty"`
+	RunID      models.RunID   `json:"run_id"`
+	Status     core.RunStatus `json:"status"`
+	Error      string         `json:"error,omitempty"`
+	StartedAt  time.Time      `json:"started_at"`
+	EndedAt    time.Time      `json:"ended_at,omitzero"`
+	Turns      uint32         `json:"turns"`
+	ToolCalls  uint32         `json:"tool_calls"`
+	Usage      models.Usage   `json:"usage"`
+	StopReason string         `json:"stop_reason,omitempty"`
 	// RequestID is the caller's identifier of the request that started the
 	// Run (RunStarted.RequestID).
 	RequestID string `json:"request_id,omitempty"`
 }
 
-func runStarted(e gotato.RunStarted) RunInfo {
-	return RunInfo{RunID: e.RunID, Status: gotato.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}
+func runStarted(e core.RunStarted) RunInfo {
+	return RunInfo{RunID: e.RunID, Status: core.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}
 }
 
-func runEnded(e gotato.RunEnded) RunInfo {
+func runEnded(e core.RunEnded) RunInfo {
 	return RunInfo{
 		RunID: e.RunID, Status: e.Status, Error: string(e.Cause), StopReason: e.StopReason,
 		EndedAt: e.Time.UTC(), Turns: e.Turns, ToolCalls: e.ToolCalls, Usage: e.Usage,
@@ -92,7 +92,7 @@ func (s *Record) interruptRun(runID models.RunID) {
 	defer s.mu.Unlock()
 	header := s.header()
 	header.RunID = runID
-	ended := gotato.RunEnded{Header: header, Status: gotato.RunStatusFailed, Cause: "interrupted"}
+	ended := core.RunEnded{Header: header, Status: core.RunStatusFailed, Cause: "interrupted"}
 	s.endRun(runEnded(ended))
 	s.touch()
 	s.emit(ended)

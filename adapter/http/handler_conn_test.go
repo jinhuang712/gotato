@@ -20,7 +20,7 @@ import (
 	"github.com/jinhuang712/gotato/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
@@ -89,8 +89,8 @@ func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		runs := view.Runs
-		if len(runs) == 1 && runs[0].Status != gotato.RunStatusRunning && runner.ActiveRuns() == 0 {
-			if runs[0].Status != gotato.RunStatusCanceled {
+		if len(runs) == 1 && runs[0].Status != core.RunStatusRunning && runner.ActiveRuns() == 0 {
+			if runs[0].Status != core.RunStatusCanceled {
 				t.Fatalf("run = %+v, want canceled", runs[0])
 			}
 			if messages := view.Messages; len(messages) != 1 || models.TextOf(messages[0]) != "hello?" {
@@ -191,8 +191,8 @@ func (w *stalledWriter) text() string {
 	return w.body.String()
 }
 
-func endedIn(events []gotato.Event) bool {
-	return slices.ContainsFunc(events, func(event gotato.Event) bool { return event.Kind() == gotato.EventKindRunEnded })
+func endedIn(events []core.Event) bool {
+	return slices.ContainsFunc(events, func(event core.Event) bool { return event.Kind() == core.EventKindRunEnded })
 }
 
 // An SSE client that stopped reading does not slow the Run: the Run completes
@@ -220,11 +220,11 @@ func TestSSEClientThatStopsReadingDoesNotSlowTheRun(t *testing.T) {
 		t.Fatal("the handler returned while its client was not reading")
 	default:
 	}
-	counts := map[gotato.EventKind]int{}
+	counts := map[core.EventKind]int{}
 	for _, event := range stored {
 		counts[event.Kind()]++
 	}
-	if counts[gotato.EventKindToolStarted] != calls || counts[gotato.EventKindToolEnded] != calls || counts[gotato.EventKindToolResultCommitted] != calls {
+	if counts[core.EventKindToolStarted] != calls || counts[core.EventKindToolEnded] != calls || counts[core.EventKindToolResultCommitted] != calls {
 		t.Fatalf("the Record is incomplete: %v", counts)
 	}
 
@@ -251,7 +251,7 @@ func TestSSEClientThatStopsReadingDoesNotSlowTheRun(t *testing.T) {
 			want = append(want, fmt.Sprintf("%s#%d", event.Kind(), event.Head().Number))
 		}
 		// The stream ends at the Run's run_ended.
-		if event.Kind() == gotato.EventKindRunEnded {
+		if event.Kind() == core.EventKindRunEnded {
 			break
 		}
 	}
@@ -291,9 +291,9 @@ func bulkRunSession(t *testing.T, calls int) (*host.Runner, record.Info) {
 
 // settledEvents waits for the Run of session id to end and returns its stored
 // Events. w is the stalled client, for the failure message.
-func settledEvents(t *testing.T, runner *host.Runner, id string, w *stalledWriter) []gotato.Event {
+func settledEvents(t *testing.T, runner *host.Runner, id string, w *stalledWriter) []core.Event {
 	t.Helper()
-	var stored []gotato.Event
+	var stored []core.Event
 	var err error
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
@@ -328,11 +328,11 @@ func storedFramesOf(t *testing.T, body string) (got []string, last string) {
 		if !ok || last == "result" || last == "error" || last == "reconnect" {
 			continue
 		}
-		event, err := gotato.UnmarshalEvent([]byte(data))
+		event, err := core.UnmarshalEvent([]byte(data))
 		if err != nil {
 			t.Fatalf("bad event %q: %v", data, err)
 		}
-		if event.Class() == gotato.EventClassStored {
+		if event.Class() == core.EventClassStored {
 			got = append(got, fmt.Sprintf("%s#%d", event.Kind(), event.Head().Number))
 		}
 	}

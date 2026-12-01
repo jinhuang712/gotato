@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -60,7 +60,7 @@ type compactCall struct {
 	// why says why the compaction runs, for its Events: on demand (the
 	// default), past the ceiling, on an overflow, or before the Session
 	// leaves memory.
-	why gotato.CompactionWhy
+	why core.CompactionWhy
 }
 
 // CompactOption sets something about a Compact call that the CompactConfig
@@ -79,7 +79,7 @@ func WithRecapContext(build func(context.Context) (models.ModelRequest, error)) 
 // WithCompactionWhy says why the compaction runs, for its Events: on demand
 // (the default), past the ceiling, on an overflow, or before the Session
 // leaves memory.
-func WithCompactionWhy(why gotato.CompactionWhy) CompactOption {
+func WithCompactionWhy(why core.CompactionWhy) CompactOption {
 	return func(c *compactCall) { c.why = why }
 }
 
@@ -97,14 +97,14 @@ const (
 // Result reports a Compact call. Compaction is present only when a Segment
 // was closed (Replaced is true); Reason says why not otherwise.
 type Result struct {
-	SessionID      string             `json:"session_id"`
-	Replaced       bool               `json:"replaced"`
-	Reason         CompactReason      `json:"reason,omitempty"`
-	MessagesBefore int                `json:"messages_before"`
-	MessagesAfter  int                `json:"messages_after"`
-	TokensBefore   int                `json:"tokens_before"`
-	TokensAfter    int                `json:"tokens_after"`
-	Compaction     *gotato.Compaction `json:"compaction,omitempty"`
+	SessionID      string           `json:"session_id"`
+	Replaced       bool             `json:"replaced"`
+	Reason         CompactReason    `json:"reason,omitempty"`
+	MessagesBefore int              `json:"messages_before"`
+	MessagesAfter  int              `json:"messages_after"`
+	TokensBefore   int              `json:"tokens_before"`
+	TokensAfter    int              `json:"tokens_after"`
+	Compaction     *core.Compaction `json:"compaction,omitempty"`
 	// Merge reports the merge of the oldest Segments that followed the Segment's
 	// closing, when the Segments passed their budget: merged, or why not
 	// (MergeReasonRecapFailed, MergeReasonWriteFailed). It is absent when the
@@ -159,14 +159,14 @@ func cloneAll(messages []models.Message) []models.Message {
 }
 
 // contextOf returns the Messages the Context holds: the Segments' and the tail.
-func contextOf(store SegmentStore, segments []gotato.Segment) []models.Message {
+func contextOf(store SegmentStore, segments []core.Segment) []models.Message {
 	return slices.Concat(flatten(segments), store.Tail())
 }
 
 // failCompaction publishes the compaction_failed Event of a compaction that was
 // dropped, and returns err.
-func failCompaction(store SegmentStore, why gotato.CompactionWhy, err error) error {
-	store.Emit(gotato.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err)})
+func failCompaction(store SegmentStore, why core.CompactionWhy, err error) error {
+	store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(err)})
 	return err
 }
 
@@ -194,18 +194,18 @@ func (c compactCall) cutOf(stretch []models.Message) (int, error) {
 // it checks what the Builder returned (checkSegment), appends the Recap
 // escaped, and stamps the number, the times, the source, the Message IDs and the
 // loaded Tools the Segment called.
-func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded []string) (gotato.Segment, error) {
+func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded []string) (core.Segment, error) {
 	builder := c.builder()
-	built, err := callPart("Builder", func() (gotato.Segment, error) { return builder.Build(cloneAll(closed), info) })
+	built, err := callPart("Builder", func() (core.Segment, error) { return builder.Build(cloneAll(closed), info) })
 	if err != nil {
-		return gotato.Segment{}, err
+		return core.Segment{}, err
 	}
 	if err := checkSegment(built, closed); err != nil {
-		return gotato.Segment{}, err
+		return core.Segment{}, err
 	}
 	messages := cloneAll(built.Messages)
 	if info.Recap != "" {
-		recap := taggedPart(gotato.TagRecap, numberAttr(info.Number), text.EscapeTags(info.Recap))
+		recap := taggedPart(core.TagRecap, numberAttr(info.Number), text.EscapeTags(info.Recap))
 		if n := len(messages); n > 0 && messages[n-1].Role == models.RoleUser {
 			messages[n-1].Parts = append(messages[n-1].Parts, recap)
 		} else {
@@ -216,7 +216,7 @@ func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded
 		messages[i].ID = models.MessageID(fmt.Sprintf("segment-%d-%d", info.Number, i+1))
 	}
 	_, _, source := stamps(closed, info.Position)
-	return gotato.Segment{
+	return core.Segment{
 		Number: info.Number, From: info.From, To: info.To, Source: source,
 		Messages: messages, ToolCalls: slices.Clone(built.ToolCalls), Recap: info.Recap,
 		LoadedTools: toolsCalled(closed, loaded),
@@ -238,17 +238,17 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 		return skippedResult(store, all, CompactReasonBelowMinTokens), nil
 	}
 	if call.why == "" {
-		call.why = gotato.CompactionWhyOnDemand
+		call.why = core.CompactionWhyOnDemand
 	}
 	cut, err := call.cutOf(stretch)
 	if err != nil {
-		store.Emit(gotato.CompactionStarted{Header: sessionHeader(store), Why: call.why})
+		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
 		return Result{}, failCompaction(store, call.why, err)
 	}
 	if cut <= 0 {
 		return skippedResult(store, all, CompactReasonNothingToClose), nil
 	}
-	store.Emit(gotato.CompactionStarted{Header: sessionHeader(store), Why: call.why})
+	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
 	return call.closeStretch(ctx, store, all, stretch, cut)
 }
 
@@ -276,7 +276,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 	// What the Record holds after: the Segments before, the new one, the tail.
 	after := slices.Concat(all[:len(all)-len(stretch)], segment.Messages, tail)
 	encoded, _ := json.Marshal(after)
-	rec := gotato.Compaction{
+	rec := core.Compaction{
 		At:               time.Now().UTC(),
 		ReplacedMessages: cut,
 		FromMessageID:    closed[0].ID,
@@ -292,7 +292,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		CeilingTokens:    call.EffectiveCeilingTokens(),
 		LoadedTools:      kept,
 	}
-	if _, err := callStore("SegmentStore.CloseSegment", func() (gotato.Segment, error) {
+	if _, err := callStore("SegmentStore.CloseSegment", func() (core.Segment, error) {
 		return store.CloseSegment(why, segment, tail, &rec)
 	}); err != nil {
 		return Result{}, failCompaction(store, why, err)
@@ -310,7 +310,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 func emitUnloaded(store SegmentStore, loaded, kept []string) {
 	for _, id := range loaded {
 		if !slices.Contains(kept, id) {
-			store.Emit(gotato.ToolUnloaded{Header: sessionHeader(store), ToolID: id, Why: gotato.ToolUnloadedWhyCompaction})
+			store.Emit(core.ToolUnloaded{Header: sessionHeader(store), ToolID: id, Why: core.ToolUnloadedWhyCompaction})
 		}
 	}
 }
@@ -318,7 +318,7 @@ func emitUnloaded(store SegmentStore, loaded, kept []string) {
 // mergeAfterClose merges the oldest Segments, in a Checkpoint of their own,
 // if the Segment just closed took them past their budget. A merge that fails
 // leaves the Segment just closed in place, and the Segments unmerged.
-func mergeAfterClose(ctx context.Context, store SegmentStore, c Compactor, why gotato.CompactionWhy, result Result) (Result, error) {
+func mergeAfterClose(ctx context.Context, store SegmentStore, c Compactor, why core.CompactionWhy, result Result) (Result, error) {
 	merge, err := mergeOldest(ctx, store, c, c.effectiveBudget(), why)
 	if err != nil {
 		return result, err
@@ -373,7 +373,7 @@ func recapCause(err error) string {
 // Recap that fails costs the Segment its Recap, not the compaction, and the
 // outcome says why; only a canceled ctx is an error, after a
 // compaction_failed Event.
-func writeRecap(ctx context.Context, store SegmentStore, call compactCall, closed []models.Message, why gotato.CompactionWhy) (recapOutcome, error) {
+func writeRecap(ctx context.Context, store SegmentStore, call compactCall, closed []models.Message, why core.CompactionWhy) (recapOutcome, error) {
 	out := recapOutcome{name: "none"}
 	if call.Recap == nil {
 		return out, nil
@@ -392,7 +392,7 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		message, writeErr = guardedCall2(ctx, call.Recap.WriteRecap, request)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		store.Emit(gotato.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
+		store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
 		return recapOutcome{}, ctxErr
 	}
 	if message.Usage != (models.Usage{}) {
@@ -403,7 +403,7 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	switch {
 	case contextErr != nil:
 		out.failure = recapCause(contextErr)
-	case errors.Is(writeErr, ErrNoRecapContext) && why == gotato.CompactionWhyOverflow:
+	case errors.Is(writeErr, ErrNoRecapContext) && why == core.CompactionWhyOverflow:
 		out.failure = recapSkippedOverflow
 	case writeErr != nil:
 		out.failure = recapCause(writeErr)

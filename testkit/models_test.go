@@ -7,14 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestFakeModelRepeatsLastScriptAndRecordsRequests(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("a"), testkit.Text("b"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestFakeModelRepeatsLastScriptAndRecordsRequests(t *testing.T) {
 
 func TestReplayModelFailsWhenExhausted(t *testing.T) {
 	model := testkit.NewReplayModel(testkit.Text("only"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestReplayModelFailsWhenExhausted(t *testing.T) {
 		t.Fatalf("remaining = %d", model.Remaining())
 	}
 	result, err := agent.Prompt(context.Background(), models.UserMessage("2"))
-	if result.Status != gotato.RunStatusFailed || !errors.Is(err, io.ErrUnexpectedEOF) && !models.IsCode(err, models.CodeModelFailure) {
+	if result.Status != core.RunStatusFailed || !errors.Is(err, io.ErrUnexpectedEOF) && !models.IsCode(err, models.CodeModelFailure) {
 		t.Fatalf("exhausted replay: %+v %v", result, err)
 	}
 }
@@ -84,7 +84,7 @@ func TestFakeModelWithoutScriptsFails(t *testing.T) {
 
 func TestFakeModelRequestsAreIsolated(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("a"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}

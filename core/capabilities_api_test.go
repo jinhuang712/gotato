@@ -1,0 +1,153 @@
+package core_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/record"
+	"github.com/jinhuang712/gotato/testkit"
+)
+
+// declaredTranscript is a Transcript whose declaration a test chooses.
+type declaredTranscript struct {
+	messages []models.Message
+	caps     core.Capabilities
+}
+
+func (t *declaredTranscript) Len() int                        { return len(t.messages) }
+func (t *declaredTranscript) Messages() []models.Message      { return t.messages }
+func (t *declaredTranscript) Capabilities() core.Capabilities { return t.caps }
+func (t *declaredTranscript) Append(m models.Message) error {
+	t.messages = append(t.messages, m)
+	return nil
+}
+
+// A wrapper over a Transcript that is not a Journal in its own right.
+type hidingWrapper struct{ core.Transcript }
+
+// A Transcript that declares Durable must declare the Journal, the Events and the
+// Loaded Tools a store needs; one that does not is refused at NewSession, naming
+// what it lacks, not found out weeks later as a Session that stores less.
+func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
+	rec := record.New()
+	cases := []struct {
+		name    string
+		caps    core.Capabilities
+		missing string
+	}{
+		{"nothing", core.Capabilities{Durable: true}, "Journal, Events, Loaded"},
+		{"no Journal", core.Capabilities{Durable: true, Events: rec, Loaded: rec}, "Journal"},
+		{"no Events", core.Capabilities{Durable: true, Journal: rec, Loaded: rec}, "Events"},
+		{"no Loaded", core.Capabilities{Durable: true, Journal: rec, Events: rec}, "Loaded"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(&declaredTranscript{caps: c.caps}))
+			if !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), "without "+c.missing) {
+				t.Fatalf("err = %v, want invalid_argument naming %q", err, c.missing)
+			}
+		})
+	}
+}
+
+// A wrapper that hides the Journal of a durable Transcript while it still says
+// Durable (it forwards the declaration of the Transcript it wraps, as one that
+// embeds the interface does, but changes it) is refused.
+func TestNewSessionRefusesAWrapperThatHidesTheJournalWhileDurable(t *testing.T) {
+	inner := &declaredTranscript{caps: core.Capabilities{Durable: true}}
+	_, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(hidingWrapper{inner}))
+	if !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Fatalf("err = %v, want invalid_argument", err)
+	}
+
+	// A wrapper that embeds the concrete type forwards every part, and is accepted.
+	forwarding := struct{ *record.Record }{record.New()}
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(forwarding))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close(context.Background())
+}
+
+// A Transcript that declares nothing is a Session that stores nothing, and says
+// so: it is accepted, and its Events are numbered in memory.
+func TestNewSessionAcceptsATranscriptThatStoresNothing(t *testing.T) {
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(&declaredTranscript{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close(context.Background()) }()
+	if _, err := s.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A Transcript's declared ID is the Session's.
+func TestSessionTakesTheDeclaredID(t *testing.T) {
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(&declaredTranscript{caps: core.Capabilities{ID: "declared-id"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close(context.Background()) }()
+	if s.ID() != "declared-id" {
+		t.Fatalf("ID = %q", s.ID())
+	}
+}
+
+// A single-valued option given twice is refused, naming it, and builds nothing:
+// the later one would otherwise replace the earlier one in silence.
+func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
+	cases := []struct {
+		name   string
+		option func() core.SessionOption
+	}{
+		{"WithModel", func() core.SessionOption { return core.WithModel(testkit.EchoModel{}) }},
+		{"WithInstruction", func() core.SessionOption { return core.WithInstruction("x") }},
+		{"WithSampling", func() core.SessionOption { return core.WithSampling(models.Sampling{}) }},
+		{"WithCacheKey", func() core.SessionOption { return core.WithCacheKey("k") }},
+		{"WithMaxEffect", func() core.SessionOption { return core.WithMaxEffect(models.ToolEffectRead) }},
+		{"WithLimits", func() core.SessionOption { return core.WithLimits(core.CoreLimits{}) }},
+		{"WithContextBuilder", func() core.SessionOption { return core.WithContextBuilder(core.FullHistoryContext()) }},
+		{"WithToolFilter", func() core.SessionOption { return core.WithToolFilter(func(string) bool { return true }) }},
+		{"WithTranscript", func() core.SessionOption { return core.WithTranscript(&declaredTranscript{}) }},
+		{"WithFeed", func() core.SessionOption { return withFeed(newFeed(nil)) }},
+		{"WithRequestID", func() core.SessionOption { return withRequestID("r") }},
+		{"WithRunStart", func() core.SessionOption { return withRunStart(func(models.RunID) {}) }},
+		{"WithQueueHandoff", func() core.SessionOption { return withQueueHandoff() }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			options := []core.SessionOption{c.option(), c.option()}
+			if c.name != "WithModel" {
+				options = append(options, core.WithModel(testkit.EchoModel{}))
+			}
+			s, err := core.NewSession(context.Background(), options...)
+			if err == nil {
+				_ = s.Close(context.Background())
+				t.Fatal("NewSession built a Session with the option given twice")
+			}
+			if !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), c.name+" was given twice") {
+				t.Fatalf("err = %v, want invalid_argument naming %s", err, c.name)
+			}
+		})
+	}
+}
+
+// The options that add, rather than set, may be given again.
+func TestNewSessionTakesTheOptionsThatAddMoreThanOnce(t *testing.T) {
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}),
+		core.WithTools(), core.WithTools(), core.WithExtension(sampleStopper{}), core.WithExtension(sampleStopper{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close(context.Background())
+}
+
+type sampleStopper struct{}
+
+func (sampleStopper) Stop(context.Context, core.TurnSnapshot) (core.StopDecision, error) {
+	return core.StopDecision{}, nil
+}

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
@@ -96,7 +96,7 @@ func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
 	// With no Run going, the message starts a new Run on the CLI's own instance.
 	var outcome runOutcome
 	h.mustJSON(h.ok("session", "message", created.ID, "--json", "next"), &outcome)
-	if outcome.Status != gotato.RunStatusCompleted || outcome.FinalText != "echo: next" || outcome.Messages != 4 {
+	if outcome.Status != core.RunStatusCompleted || outcome.FinalText != "echo: next" || outcome.Messages != 4 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 }
@@ -161,7 +161,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 
 	var outcome runOutcome
 	h.mustJSON(h.ok("run", "--session", created.ID, "--json", "hello"), &outcome)
-	if outcome.Status != gotato.RunStatusCompleted || outcome.Messages != 3 {
+	if outcome.Status != core.RunStatusCompleted || outcome.Messages != 3 {
 		t.Fatalf("outcome = %+v, want user, notice and reply", outcome)
 	}
 	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)

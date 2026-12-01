@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -29,7 +29,7 @@ func readSegment(t *testing.T, tool models.Tool, arguments string) (string, erro
 }
 
 // offered returns the Tools a source offers now.
-func offered(source gotato.ToolSource) []models.Tool {
+func offered(source core.ToolSource) []models.Tool {
 	tools, _ := source.Tools(context.Background())
 	return tools
 }
@@ -315,7 +315,7 @@ func TestReadSegmentSaysWhenTheEntriesWerePruned(t *testing.T) {
 	}
 	// A Segment that never recorded where its Messages are reads the same.
 	bare := record.New(record.WithID("bare"))
-	closed, err := bare.CloseSegment(gotato.CompactionWhyOnDemand, gotato.Segment{Messages: []models.Message{models.UserMessage("x")}}, nil, nil)
+	closed, err := bare.CloseSegment(core.CompactionWhyOnDemand, core.Segment{Messages: []models.Message{models.UserMessage("x")}}, nil, nil)
 	if err != nil || closed.Number != 1 {
 		t.Fatal(err)
 	}
@@ -339,8 +339,8 @@ func commitTexts(t *testing.T, w *store.Writer, run string, texts ...string) {
 		if err := w.Append(m); err != nil {
 			t.Fatal(err)
 		}
-		h := gotato.Header{Time: time.Date(2026, 10, 19, 10, i, 0, 0, time.UTC), RunID: m.RunID}
-		if _, err := w.Write(ctx, []gotato.Event{gotato.MessageCommitted{Header: h, Message: m, Source: gotato.MessageSourcePrompt}}); err != nil {
+		h := core.Header{Time: time.Date(2026, 10, 19, 10, i, 0, 0, time.UTC), RunID: m.RunID}
+		if _, err := w.Write(ctx, []core.Event{core.MessageCommitted{Header: h, Message: m, Source: core.MessageSourcePrompt}}); err != nil {
 			t.Fatal(err)
 		}
 	}

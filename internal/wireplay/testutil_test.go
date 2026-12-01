@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
@@ -20,7 +20,7 @@ import (
 // The calls of the core that a Session makes and the tests here make as it
 // does: the layout of a request, and a notice Message.
 var (
-	assembleRequest = hostlink.AssembleRequest.(func(gotato.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
+	assembleRequest = hostlink.AssembleRequest.(func(core.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
 	newNotice       = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
 )
 
@@ -119,9 +119,9 @@ func newFake(t *testing.T, wireAPI fakeWire, opts ...wiretest.Option) (*wiretest
 	return fake, newClientFor(t, wireAPI.wire, server.URL+wireAPI.path, wireAPI.model)
 }
 
-func newFakeSession(t *testing.T, client *wire.Client, opts ...gotato.SessionOption) (*gotato.Session, *testkit.EventRecorder) {
+func newFakeSession(t *testing.T, client *wire.Client, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
 	t.Helper()
-	session, err := gotato.NewSession(context.Background(), append([]gotato.SessionOption{gotato.WithModel(client), gotato.WithTools(testkit.DemoEchoTool())}, opts...)...)
+	session, err := core.NewSession(context.Background(), append([]core.SessionOption{core.WithModel(client), core.WithTools(testkit.DemoEchoTool())}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func twoRounds(api API) []models.Message {
 // markers and the tool a Session would send.
 func encodeWith(t *testing.T, api API, facts models.ModelFacts, messages []models.Message) string {
 	t.Helper()
-	request, _ := assembleRequest(gotato.ModelContext{SystemInstructions: "sys", Messages: messages},
+	request, _ := assembleRequest(core.ModelContext{SystemInstructions: "sys", Messages: messages},
 		[]models.ToolSpec{{ID: "echo", Name: "echo", InputSchema: []byte(`{"type":"object"}`)}})
 	encoded, err := wireOf(api).Encode(wire.Call{Model: modelOf(facts), Request: request})
 	if err != nil {

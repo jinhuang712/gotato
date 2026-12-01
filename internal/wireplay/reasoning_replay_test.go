@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
@@ -117,11 +117,11 @@ func thinkingToolCall(signature string) []string {
 // Run stops after one Turn with the Steer of that Turn already committed.
 type failAfterOneTurn struct{}
 
-func (failAfterOneTurn) PrepareTurn(_ context.Context, pending gotato.PendingTurn) (gotato.TurnPrepared, error) {
+func (failAfterOneTurn) PrepareTurn(_ context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	if pending.Turn > 1 {
-		return gotato.TurnPrepared{}, errors.New("stop after one Turn")
+		return core.TurnPrepared{}, errors.New("stop after one Turn")
 	}
-	return gotato.TurnPrepared{}, nil
+	return core.TurnPrepared{}, nil
 }
 
 // A Steer is the user speaking, so it starts a new Round: the request after
@@ -134,7 +134,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 		var (
 			mu     sync.Mutex
 			bodies []string
-			live   *gotato.Session
+			live   *core.Session
 		)
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			data, _ := io.ReadAll(r.Body)
@@ -162,7 +162,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		created, err := gotato.NewSession(context.Background(), gotato.WithModel(client), gotato.WithExtension(failAfterOneTurn{}), gotato.WithTools(testkit.NewFakeTool("echo", "echoed")))
+		created, err := core.NewSession(context.Background(), core.WithModel(client), core.WithExtension(failAfterOneTurn{}), core.WithTools(testkit.NewFakeTool("echo", "echoed")))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +171,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 		mu.Unlock()
 		ctx := context.Background()
 		first, _ := created.Prompt(ctx, models.UserMessage("check a"))
-		if first.Status != gotato.RunStatusFailed {
+		if first.Status != core.RunStatusFailed {
 			t.Fatalf("steer=%v: the first Run settled %q, want failed at its second Turn", steer, first.Status)
 		}
 		if _, err := created.Continue(ctx); err != nil {
@@ -494,7 +494,7 @@ func TestFakeRequestOnlyGrowsAtItsEndWithReasoning(t *testing.T) {
 					newRound[len(fake.Requests())] = true
 				}
 				result, err := session.Prompt(context.Background(), models.UserMessage(prompt))
-				if err != nil || result.Status != gotato.RunStatusCompleted {
+				if err != nil || result.Status != core.RunStatusCompleted {
 					t.Fatalf("%q: %+v, %v", prompt, result, err)
 				}
 			}

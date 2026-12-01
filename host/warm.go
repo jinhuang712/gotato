@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/warm"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -89,15 +89,15 @@ func (p WarmPolicy) minTokens() int {
 // later would pay to write a new prefix instead of reading a warm one. The
 // compaction then runs before the Session leaves memory. The lead is at most
 // half the TTL, so a short TTL does not compact right after a Run.
-func (p WarmPolicy) idleSchedule(retention time.Duration) (after time.Duration, why gotato.CompactionWhy, on bool) {
+func (p WarmPolicy) idleSchedule(retention time.Duration) (after time.Duration, why core.CompactionWhy, on bool) {
 	if p.NoIdleCompaction {
 		return 0, "", false
 	}
 	ttl := p.ttl()
 	lead := min(p.lead(), ttl/leadMargin)
-	after, why = ttl-lead, gotato.CompactionWhyBeforeUnload
+	after, why = ttl-lead, core.CompactionWhyBeforeUnload
 	if retention >= leadMargin*p.lead() && retention-lead < after {
-		after, why = retention-lead, gotato.CompactionWhyBeforeCacheExpires
+		after, why = retention-lead, core.CompactionWhyBeforeCacheExpires
 	}
 	return after, why, true
 }
@@ -149,7 +149,7 @@ func (r *Runner) trimWarm() {
 
 // unloaded tells the Instance's subscribers that a Session left memory.
 func (r *Runner) unloaded(id, agent, why string) {
-	r.notice(gotato.SessionUnloaded{Header: gotato.NewHeader(models.SessionID(id), "", 0), Why: why}, agent)
+	r.notice(core.SessionUnloaded{Header: core.NewHeader(models.SessionID(id), "", 0), Why: why}, agent)
 }
 
 // dropAllWarm lets go of every warm copy, with why, canceling any idle
@@ -197,7 +197,7 @@ func (r *Runner) holdWarm(ctx context.Context, id string) (func(), error) {
 // stretch is below the minimum is left alone, with no write. A compaction
 // that cannot be written leaves the copy ahead of the store, so the copy is
 // dropped and the next Run loads the Session again.
-func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why gotato.CompactionWhy) {
+func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why core.CompactionWhy) {
 	ctx, end, ok := entry.BeginIdle()
 	if !ok {
 		return
@@ -213,7 +213,7 @@ func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why gotato.Compaction
 
 // compactIdleLocked is idleCompact once it holds the Session's lock: check
 // that the copy is still the Session's, resume its Writer, compact, release.
-func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmCopy], why gotato.CompactionWhy) {
+func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmCopy], why core.CompactionWhy) {
 	if r.warm.Get(entry.ID) != entry || ctx.Err() != nil {
 		return
 	}
@@ -273,7 +273,7 @@ func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry[*warmCopy], w
 }
 
 // compactIdle compacts the Record of a warm entry, with the recap of its Agent.
-func (r *Runner) compactIdle(ctx context.Context, rec *record.Record, spec profile.AgentProfile, minTokens int, why gotato.CompactionWhy) {
+func (r *Runner) compactIdle(ctx context.Context, rec *record.Record, spec profile.AgentProfile, minTokens int, why core.CompactionWhy) {
 	compactOpts := []record.CompactOption{record.WithCompactionWhy(why), record.WithRecapContext(r.recapContext(spec, rec))}
 	// The result needs no report: the compaction's Events say what it did.
 	_, _ = record.Compact(ctx, rec, compactorFor(spec), record.CompactConfig{MinTokens: minTokens}, compactOpts...)

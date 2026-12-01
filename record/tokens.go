@@ -3,7 +3,7 @@ package record
 import (
 	"encoding/json"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -18,7 +18,7 @@ func requestOverhead(request models.ModelRequest) int {
 // Messages a provider would receive. Provider-reported usage lives in the
 // Session's Run records; this estimate exists for budgets and inspection.
 func estimateTokens(messages []models.Message) int {
-	encoded, _ := json.Marshal(gotato.ForModel(messages))
+	encoded, _ := json.Marshal(core.ForModel(messages))
 	return tokensOf(len(encoded))
 }
 

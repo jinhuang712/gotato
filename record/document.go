@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -20,20 +20,20 @@ type Document struct {
 	ID            string `json:"id"`
 	ParentID      string `json:"parent_id,omitempty"`
 	// RecordEpoch is the Record's identity as a log (Record.RecordEpoch).
-	RecordEpoch string              `json:"record_epoch,omitempty"`
-	CreatedAt   time.Time           `json:"created_at"`
-	UpdatedAt   time.Time           `json:"updated_at"`
-	Messages    []models.Message    `json:"messages"`
-	Runs        []RunInfo           `json:"runs,omitempty"`
-	Events      []gotato.Event      `json:"events,omitempty"`
-	Usage       models.Usage        `json:"usage"`
-	Compactions []gotato.Compaction `json:"compactions,omitempty"`
-	Metadata    map[string]string   `json:"metadata,omitempty"`
+	RecordEpoch string            `json:"record_epoch,omitempty"`
+	CreatedAt   time.Time         `json:"created_at"`
+	UpdatedAt   time.Time         `json:"updated_at"`
+	Messages    []models.Message  `json:"messages"`
+	Runs        []RunInfo         `json:"runs,omitempty"`
+	Events      []core.Event      `json:"events,omitempty"`
+	Usage       models.Usage      `json:"usage"`
+	Compactions []core.Compaction `json:"compactions,omitempty"`
+	Metadata    map[string]string `json:"metadata,omitempty"`
 	// LoadedTools are the Tools the model loaded (Record.LoadedTools).
 	LoadedTools []string `json:"loaded_tools,omitempty"`
 	// Segments are the Segments the Messages start with (Record.Segments);
 	// their rendered Messages are the first of Messages.
-	Segments []gotato.Segment `json:"segments,omitempty"`
+	Segments []core.Segment `json:"segments,omitempty"`
 	// Seq is the position of the last Entry the store held when this
 	// Document was read; 0 for a Record never stored.
 	Seq uint64 `json:"seq,omitempty"`
@@ -52,11 +52,11 @@ func (d *Document) UnmarshalJSON(data []byte) error {
 	}
 	d.Events = nil
 	for _, raw := range aux.Events {
-		event, err := gotato.UnmarshalEvent(raw)
+		event, err := core.UnmarshalEvent(raw)
 		if err != nil {
 			continue
 		}
-		if _, unknown := event.(gotato.UnknownEvent); unknown {
+		if _, unknown := event.(core.UnknownEvent); unknown {
 			continue
 		}
 		d.Events = append(d.Events, event)
@@ -114,8 +114,8 @@ func FromDocument(doc Document) (*Record, error) {
 		metadata:    maps.Clone(doc.Metadata),
 		loaded:      slices.Clone(doc.LoadedTools),
 		eventLimit:  defaultEventLimit,
-		closed:      map[int]gotato.Segment{},
-		positions:   map[models.MessageID]gotato.MessagePosition{},
+		closed:      map[int]core.Segment{},
+		positions:   map[models.MessageID]core.MessagePosition{},
 		now:         time.Now,
 		retainRead:  true,
 	}

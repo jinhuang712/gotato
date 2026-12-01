@@ -15,7 +15,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -41,7 +41,7 @@ type Config struct {
 	// Tools are every tool of an Agent.
 	Tools []models.Tool
 	// ContextBuilder builds the Context. Nil is the runtime's default.
-	ContextBuilder gotato.ContextBuilder
+	ContextBuilder core.ContextBuilder
 	// Pin is called when a Run is admitted, before it starts, and its release
 	// when the Run ends.
 	Pin func(session models.SessionID, workspace string) (release func(), err error)

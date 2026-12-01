@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 )
@@ -64,7 +64,7 @@ type ToolSet struct {
 
 // AgentProfile is a named, reusable definition of an Agent: the model,
 // instruction, tools, cap and limits its Sessions run. The Runner builds a live
-// Session from it for each Run, and builds every gotato.SessionOption itself:
+// Session from it for each Run, and builds every core.SessionOption itself:
 // nothing a profile holds is a function that runs after the Runner's own
 // options, so a profile cannot replace the Writer, the cap or a Tool a Session
 // switched off. A Session has no instruction or ceiling of its own; another one
@@ -97,32 +97,32 @@ type AgentProfile struct {
 	// ToolSets are the ToolSets the profile installs, each with a Mode. A Tool of
 	// one is under MaxEffect like any other.
 	ToolSets []ToolSet
-	// ToolSources supply Tools that change between Turns (gotato.ToolSource).
+	// ToolSources supply Tools that change between Turns (core.ToolSource).
 	// Tools, ToolSources, read_result and read_segment are one ToolSource to
 	// the Session: a Tool ID that two of them supply fails it whole, as any
 	// bad Tool does (models.Tool). A ToolSet goes in ToolSets instead.
-	ToolSources []gotato.ToolSource
+	ToolSources []core.ToolSource
 	// ToolSearcher replaces the built-in search of search_tools
-	// (gotato.ToolSearcher). Nil keeps the built-in one.
-	ToolSearcher gotato.ToolSearcher
+	// (core.ToolSearcher). Nil keeps the built-in one.
+	ToolSearcher core.ToolSearcher
 	// MaxEffect is the highest Effect a Tool of this profile may have. A Tool
 	// above it is hidden from the model and from Runner.Tools, and no Session
-	// can switch it on. Empty means no cap (gotato.WithMaxEffect).
+	// can switch it on. Empty means no cap (core.WithMaxEffect).
 	MaxEffect models.ToolEffect
 	// Sampling is the sampling and reasoning hints sent on every model call
 	// of the profile's Sessions, over the Model's own defaults
-	// (gotato.WithSampling). It sets hints only, never a model's Facts.
+	// (core.WithSampling). It sets hints only, never a model's Facts.
 	Sampling models.Sampling
 	// Extensions are installed after the Runner's own, in this order
-	// (gotato.WithExtension).
+	// (core.WithExtension).
 	Extensions []any
-	// ContextBuilder defaults to gotato.FullHistoryContext().
-	ContextBuilder gotato.ContextBuilder
-	Limits         *gotato.CoreLimits
+	// ContextBuilder defaults to core.FullHistoryContext().
+	ContextBuilder core.ContextBuilder
+	Limits         *core.CoreLimits
 	// ReadBack replaces the Tools that read back a Segment's Messages and a
-	// spilled Tool Result, and the page size of that read (gotato.ReadBack).
+	// spilled Tool Result, and the page size of that read (core.ReadBack).
 	// Nil keeps the Runner's own, record.ReadBack over its store.
-	ReadBack gotato.ReadBack
+	ReadBack core.ReadBack
 	// RunTimeout bounds one Run of this profile; the Run settles as
 	// deadline_exceeded. Zero means DefaultRunTimeout, negative means no
 	// deadline. A RunRequest's Timeout replaces it, and a deadline on the

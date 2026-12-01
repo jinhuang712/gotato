@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// AutoCompactor is a gotato.TurnPreparer that runs a Compactor over one
-// SegmentStore. Install it with gotato.WithExtension next to WithTranscript(s).
+// AutoCompactor is a core.TurnPreparer that runs a Compactor over one
+// SegmentStore. Install it with core.WithExtension next to WithTranscript(s).
 //
 // Before every model call it asks the Compactor's Trigger whether a compaction
 // is due: by default past the ceiling (why: past_ceiling), when the provider
@@ -49,32 +49,32 @@ func AutoCompact(store SegmentStore, c Compactor) *AutoCompactor {
 	return &AutoCompactor{store: store, compactor: c}
 }
 
-// PrepareTurn implements gotato.TurnPreparer. A compaction helps a Run but is
+// PrepareTurn implements core.TurnPreparer. A compaction helps a Run but is
 // not a step it needs, so one that cannot be written, or whose part fails or
 // panics, is dropped (its Events say so) and the Run goes on, unless the
 // Context is still past the ceiling. A Record the compaction refuses, or a Run
 // stopped during the compaction, ends the Run.
-func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending gotato.PendingTurn) (gotato.TurnPrepared, error) {
+func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	if isNilStore(a.store) {
-		return gotato.TurnPrepared{}, nil
+		return core.TurnPrepared{}, nil
 	}
 	if err := a.compactor.Validate(); err != nil {
-		return gotato.TurnPrepared{}, err
+		return core.TurnPrepared{}, err
 	}
 	if key := (turnKey{pending.RunID, pending.Turn}); key != a.turn {
 		a.turn, a.started = key, false
 	}
 	if a.started {
 		// [CONTRACT] a Turn compacts at most once (specs/compaction.md): the refusal stands.
-		return gotato.TurnPrepared{}, nil
+		return core.TurnPrepared{}, nil
 	}
 	ceiling := a.CeilingTokens()
 	overhead := requestOverhead(pending.Request)
 	why, due := a.due(ctx, a.turnState(pending, ceiling, overhead))
 	if !due {
-		return gotato.TurnPrepared{}, nil
+		return core.TurnPrepared{}, nil
 	}
-	if why == gotato.CompactionWhyPastBudget {
+	if why == core.CompactionWhyPastBudget {
 		// Not past the ceiling, but the Segments are past their budget: a
 		// merge that failed before is tried again here.
 		return a.mergeOnly(ctx, pending, why)
@@ -88,7 +88,7 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending gotato.PendingT
 
 // turnState is the TurnState the Trigger is asked about before pending's model
 // call.
-func (a *AutoCompactor) turnState(pending gotato.PendingTurn, ceiling, overhead int) TurnState {
+func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling, overhead int) TurnState {
 	segments := a.store.Segments()
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
@@ -110,7 +110,7 @@ func (a *AutoCompactor) turnState(pending gotato.PendingTurn, ceiling, overhead 
 
 // checkCeiling returns an error of CodeLimitExceeded when the Context is still
 // past the ceiling after the Turn's compaction.
-func (a *AutoCompactor) checkCeiling(prepared gotato.TurnPrepared, dropped bool, overhead, ceiling int) error {
+func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, overhead, ceiling int) error {
 	// After a compaction the old usage no longer counts: the size is
 	// estimated afresh from what the Context is now.
 	fresh := estimateTokens(slices.Concat(flatten(a.store.Segments()), a.store.Tail())) + overhead
@@ -130,7 +130,7 @@ func (a *AutoCompactor) checkCeiling(prepared gotato.TurnPrepared, dropped bool,
 // due asks the Trigger. One that panics, or says a compaction is due without
 // saying why, drops the Turn's compaction: an extension_failed Event says so and
 // the Run goes on.
-func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why gotato.CompactionWhy, due bool) {
+func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool) {
 	trigger := a.compactor.trigger()
 	err := guardPanic("Trigger", func() { why, due = trigger.Due(ctx, state) })
 	if err == nil && due && why == "" {
@@ -140,13 +140,13 @@ func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why gotato.Co
 		return why, due
 	}
 	a.started = true
-	a.store.Emit(gotato.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err)})
+	a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err)})
 	return "", false
 }
 
 // compact closes a Segment before the model call, once per Turn. dropped says
 // the compaction was attempted and could not be written.
-func (a *AutoCompactor) compact(ctx context.Context, pending gotato.PendingTurn, why gotato.CompactionWhy) (prepared gotato.TurnPrepared, dropped bool, err error) {
+func (a *AutoCompactor) compact(ctx context.Context, pending core.PendingTurn, why core.CompactionWhy) (prepared core.TurnPrepared, dropped bool, err error) {
 	// What the Run has staged is written first, so the compaction's Events
 	// follow it.
 	if err := flushPending(ctx, pending); err != nil {
@@ -183,13 +183,13 @@ func (a *AutoCompactor) compact(ctx context.Context, pending gotato.PendingTurn,
 }
 
 // compactCall is the compactCall of the compaction before pending's model call.
-func (a *AutoCompactor) compactCall(pending gotato.PendingTurn, why gotato.CompactionWhy) compactCall {
+func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.CompactionWhy) compactCall {
 	call := compactCall{Compactor: a.compactor, why: why, keepLastTurn: true, run: pending.RunID}
 	// A Recap read from the request the Run is about to send is read from
 	// the provider's cache. On an overflow that request is the one just
 	// refused, and the ask would only make it longer: the writer gets no
 	// Context, and a Recap that needs one is skipped (Compaction.RecapError).
-	if !pending.Overflow && why != gotato.CompactionWhyOverflow {
+	if !pending.Overflow && why != core.CompactionWhyOverflow {
 		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
 	}
 	if pending.Turn == 1 {
@@ -207,7 +207,7 @@ func (a *AutoCompactor) compactCall(pending gotato.PendingTurn, why gotato.Compa
 
 // overflowMergeError returns an error of CodeContextOverflow when pending was
 // refused as too long and merge could not be written.
-func overflowMergeError(pending gotato.PendingTurn, merge *MergeResult) error {
+func overflowMergeError(pending core.PendingTurn, merge *MergeResult) error {
 	if pending.Overflow && merge != nil && merge.Error != "" {
 		// A merge that could not be written leaves the far past as it was:
 		// the caller is told, not left with a request that is refused again.
@@ -219,7 +219,7 @@ func overflowMergeError(pending gotato.PendingTurn, merge *MergeResult) error {
 }
 
 // flushPending writes what the Run has staged, if it can.
-func flushPending(ctx context.Context, pending gotato.PendingTurn) error {
+func flushPending(ctx context.Context, pending core.PendingTurn) error {
 	if pending.Flush != nil {
 		return pending.Flush(ctx)
 	}
@@ -229,14 +229,14 @@ func flushPending(ctx context.Context, pending gotato.PendingTurn) error {
 // mergeOnly merges the oldest Segments when they pass their budget, with no
 // Segment to close. A merge that fails leaves them as they are and the Run goes
 // on.
-func (a *AutoCompactor) mergeOnly(ctx context.Context, pending gotato.PendingTurn, why gotato.CompactionWhy) (gotato.TurnPrepared, error) {
+func (a *AutoCompactor) mergeOnly(ctx context.Context, pending core.PendingTurn, why core.CompactionWhy) (core.TurnPrepared, error) {
 	if err := flushPending(ctx, pending); err != nil {
-		return gotato.TurnPrepared{}, err
+		return core.TurnPrepared{}, err
 	}
 	merge, err := mergeOldest(ctx, a.store, a.compactor, a.compactor.effectiveBudget(), why)
 	// A merge that found nothing to merge did not start one.
 	a.started = merge.Merged || merge.Error != ""
-	return gotato.TurnPrepared{Changed: merge.Merged}, err
+	return core.TurnPrepared{Changed: merge.Merged}, err
 }
 
 // refusalLimit returns the limit in tokens that the error refusing a request
@@ -269,12 +269,12 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) bool {
 		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), a.store.Tail()), requestOverhead(request)),
 	}
 	trigger := a.compactor.trigger()
-	var why gotato.CompactionWhy
+	var why core.CompactionWhy
 	var due bool
 	if err := guardPanic("Trigger", func() { why, due = trigger.Due(context.Background(), state) }); err != nil {
 		return false
 	}
-	return due && why != gotato.CompactionWhyPastBudget
+	return due && why != core.CompactionWhyPastBudget
 }
 
 // CeilingTokens returns the estimated-token size past which a Session compacts
@@ -297,4 +297,4 @@ func (a *AutoCompactor) size(messages []models.Message, overhead int) int {
 }
 
 // AutoCompactor implements this Extension, which the compiler checks here.
-var _ gotato.TurnPreparer = (*AutoCompactor)(nil)
+var _ core.TurnPreparer = (*AutoCompactor)(nil)

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -22,7 +22,7 @@ const defaultTimeAway = 30 * time.Minute
 type NoticeRequest struct {
 	SessionID string
 	// Kind is your own short label, for your own counting. Gotato keeps it and
-	// does not read it; its own kinds (gotato.NoticeContinue and the others)
+	// does not read it; its own kinds (core.NoticeContinue and the others)
 	// are reserved.
 	Kind string
 	Text string
@@ -66,7 +66,7 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: session ID is required"))
 	case strings.TrimSpace(request.Kind) == "":
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind is required"))
-	case gotato.ReservedNoticeKind(request.Kind):
+	case core.ReservedNoticeKind(request.Kind):
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind "+request.Kind+" is reserved"))
 	case strings.TrimSpace(request.Text) == "":
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice text is required"))
@@ -148,7 +148,7 @@ func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, i
 		_ = r.releaseWriter(ctx, writer)
 		return 0, err
 	}
-	limit := int(gotato.DefaultLimits().MaxNotices)
+	limit := int(core.DefaultLimits().MaxNotices)
 	if known && spec.Limits != nil && spec.Limits.MaxNotices > 0 {
 		limit = int(spec.Limits.MaxNotices)
 	}
@@ -166,21 +166,21 @@ func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, i
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
 // Session already holds limit notices, and returns the Event's number.
 func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id models.MessageID, limit int) (uint64, error) {
-	var written []gotato.Event
+	var written []core.Event
 	var err error
 	switch {
 	case len(writer.Record().PendingNotices()) >= limit:
 		err = notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
 	default:
-		written, err = writer.Write(ctx, []gotato.Event{gotato.NoticeQueued{
-			Header:    gotato.NewHeader(models.SessionID(request.SessionID), "", 0),
+		written, err = writer.Write(ctx, []core.Event{core.NoticeQueued{
+			Header:    core.NewHeader(models.SessionID(request.SessionID), "", 0),
 			MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
 		}})
 	}
 	// The Writer has sent what it wrote, to the publisher publishOpened set.
 	var number uint64
 	for _, event := range written {
-		if queued, ok := event.(gotato.NoticeQueued); ok {
+		if queued, ok := event.(core.NoticeQueued); ok {
 			number = queued.Number
 		}
 	}
@@ -188,9 +188,9 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 }
 
 // splitNotices separates the notices from the other messages a Run left.
-func splitNotices(left []gotato.Queued) (notices, rest []gotato.Queued) {
+func splitNotices(left []core.Queued) (notices, rest []core.Queued) {
 	for _, queued := range left {
-		if queued.Source == gotato.MessageSourceNotice {
+		if queued.Source == core.MessageSourceNotice {
 			notices = append(notices, queued)
 		} else {
 			rest = append(rest, queued)
@@ -204,7 +204,7 @@ func splitNotices(left []gotato.Queued) (notices, rest []gotato.Queued) {
 // idle time is read from the Record: from the end of its last Run to now, so a
 // Session that was evicted, or loaded by another Instance, gets the notice the
 // same. A Session that has never finished a Run has none.
-func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, rec *record.Record, live *gotato.Session) {
+func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, rec *record.Record, live *core.Session) {
 	threshold := r.timeAway
 	switch {
 	case threshold < 0:
@@ -223,7 +223,7 @@ func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, r
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
 	// [LIMITATION] a time_away notice that is refused is dropped: it is not worth failing the Run for.
-	_, _ = queueNotice(ctx, live, newNotice(models.NoticeSourceGotato, gotato.NoticeTimeAway, text))
+	_, _ = queueNotice(ctx, live, newNotice(models.NoticeSourceGotato, core.NoticeTimeAway, text))
 }
 
 // day is the length of a day, the largest unit away names.

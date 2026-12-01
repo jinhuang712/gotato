@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -99,7 +99,7 @@ func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond)
 // longEvents runs a real Session with a fake model through measureRuns
 // prompts and one more whose reply streams in measureDeltas pieces, and
 // returns the Events of the long conversation and those of the last Run.
-func longEvents(t *testing.T) (history, last []gotato.Event) {
+func longEvents(t *testing.T) (history, last []core.Event) {
 	t.Helper()
 	ctx := context.Background()
 	scripts := make([]testkit.Script, 0, measureRuns+1)
@@ -111,7 +111,7 @@ func longEvents(t *testing.T) (history, last []gotato.Event) {
 		stream = append(stream, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: fmt.Sprintf("word %d of the reply, ", i)})
 	}
 	scripts = append(scripts, append(stream, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}))
-	session, err := gotato.NewSession(ctx, gotato.WithModel(testkit.NewFakeModel(scripts...)))
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(scripts...)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ type longWindow struct {
 
 // newLongWindow opens the long conversation in an App drawn offscreen, on
 // the tester's clock.
-func newLongWindow(history []gotato.Event) *longWindow {
+func newLongWindow(history []core.Event) *longWindow {
 	w := &longWindow{app: sampleApp()}
 	w.cv = &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
 	for _, e := range history {
@@ -221,7 +221,7 @@ func TestMeasureFramesWhileAReplyStreams(t *testing.T) {
 	var s samples
 	for _, e := range last {
 		w.cv.state.Apply(e)
-		if d, ok := e.(gotato.TextDelta); ok && d.Text != "" {
+		if d, ok := e.(core.TextDelta); ok && d.Text != "" {
 			w.timed(&s, w.tt.Frame)
 		}
 	}
@@ -288,7 +288,7 @@ func TestMeasureFramesOfAnIdleWindow(t *testing.T) {
 	w.tt.SetFocused(true)
 	w.app.sessions[0].Running = true
 	w.cv.state.Apply(last[0])
-	if _, ok := last[0].(gotato.RunStarted); !ok || !w.cv.state.Run().Running {
+	if _, ok := last[0].(core.RunStarted); !ok || !w.cv.state.Run().Running {
 		t.Fatalf("the last Run starts with %T", last[0])
 	}
 	w.tt.Frame()

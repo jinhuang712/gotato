@@ -6,14 +6,14 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
-func storedOnly(events []gotato.Event) []gotato.Event {
-	var out []gotato.Event
+func storedOnly(events []core.Event) []core.Event {
+	var out []core.Event
 	for _, e := range events {
-		if e.Class() == gotato.EventClassStored {
+		if e.Class() == core.EventClassStored {
 			out = append(out, e)
 		}
 	}
@@ -32,8 +32,8 @@ func snapshot(s *timeline.State) []timeline.Item {
 func TestReplayIsHarmless(t *testing.T) {
 	q := newSeq()
 	events := plainRun(q)
-	events = append(events, gotato.RunStarted{Header: q.stored()})
-	events = append(events, gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "x"}))})
+	events = append(events, core.RunStarted{Header: q.stored()})
+	events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "x"}))})
 	events = append(events, toolRun(q, "c1", contract.ToolRead, models.ToolResultStatusOK, "x", nil)...)
 	live := fold(events)
 	before := snapshot(live)
@@ -65,16 +65,16 @@ func itemEqual(a, b timeline.Item) bool {
 
 func TestReattachMidReply(t *testing.T) {
 	q := newSeq()
-	events := []gotato.Event{
-		gotato.RunStarted{Header: q.stored()},
-		gotato.TurnStarted{Header: q.stored()},
-		gotato.ReplyStarted{Header: q.stored(), MessageID: "a1"},
-		gotato.ReasoningDelta{Header: q.delta(), MessageID: "a1", Text: "hmm"},
-		gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "one "},
-		gotato.ReplyPartKept{Header: q.stored(), MessageID: "a1", Text: "one ", Reasoning: "hmm"},
-		gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "two "},
-		gotato.ReplyPartKept{Header: q.stored(), MessageID: "a1", Text: "two "},
-		gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "three"},
+	events := []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.ReasoningDelta{Header: q.delta(), MessageID: "a1", Text: "hmm"},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "one "},
+		core.ReplyPartKept{Header: q.stored(), MessageID: "a1", Text: "one ", Reasoning: "hmm"},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "two "},
+		core.ReplyPartKept{Header: q.stored(), MessageID: "a1", Text: "two "},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "three"},
 	}
 	live := fold(events)
 	if live.Items()[1].Text != "one two three" {
@@ -91,10 +91,10 @@ func TestReattachMidReply(t *testing.T) {
 		t.Fatalf("activity = %s", re.Run().Activity)
 	}
 	// It goes on with live deltas, then the reply's end makes it whole.
-	re.Apply(gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "four"})
-	end := gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "one two three four", "hmm")}
+	re.Apply(core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "four"})
+	end := core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "one two three four", "hmm")}
 	re.Apply(end)
-	live.Apply(gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: " four"})
+	live.Apply(core.TextDelta{Header: q.delta(), MessageID: "a1", Text: " four"})
 	live.Apply(end)
 	if !slices.EqualFunc(snapshot(re), snapshot(live), itemEqual) {
 		t.Fatalf("after end:\n%+v\n%+v", snapshot(re), snapshot(live))
@@ -106,9 +106,9 @@ func TestReattachMidReply(t *testing.T) {
 
 func TestReplyEndedWithoutDeltasMakesItems(t *testing.T) {
 	q := newSeq()
-	s := fold([]gotato.Event{
-		gotato.ReplyStarted{Header: q.stored(), MessageID: "a1"},
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "only thinking")},
+	s := fold([]core.Event{
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "only thinking")},
 	})
 	wantKinds(t, s, timeline.ItemThinking)
 	if s.Items()[0].Elapsed != tick {
@@ -119,7 +119,7 @@ func TestReplyEndedWithoutDeltasMakesItems(t *testing.T) {
 func TestActivity(t *testing.T) {
 	q := newSeq()
 	s := timeline.New()
-	step := func(e gotato.Event, want timeline.Activity) {
+	step := func(e core.Event, want timeline.Activity) {
 		t.Helper()
 		s.Apply(e)
 		if got := s.Run().Activity; got != want {
@@ -127,19 +127,19 @@ func TestActivity(t *testing.T) {
 		}
 	}
 	c := call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "ls"})
-	step(gotato.SessionClaimed{Header: q.stored()}, timeline.ActivityIdle)
-	step(gotato.RunStarted{Header: q.stored()}, timeline.ActivityWaitingModel)
-	step(gotato.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
-	step(gotato.CompactionFailed{Header: q.stored()}, timeline.ActivityWaitingModel)
-	step(gotato.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
-	step(gotato.CompactionEnded{Header: q.stored()}, timeline.ActivityWaitingModel)
-	step(gotato.TurnStarted{Header: q.stored()}, timeline.ActivityWaitingModel)
-	step(gotato.ReplyStarted{Header: q.stored(), MessageID: "a1"}, timeline.ActivityWaitingModel)
-	step(gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "x"}, timeline.ActivityStreamingReply)
-	step(gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "x", "", c)}, timeline.ActivityWaitingModel)
-	step(gotato.ToolStarted{Header: q.stored(), CallID: "c1"}, timeline.ActivityRunningTool)
-	step(gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK}, timeline.ActivityWaitingModel)
-	step(gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusCompleted}, timeline.ActivityIdle)
+	step(core.SessionClaimed{Header: q.stored()}, timeline.ActivityIdle)
+	step(core.RunStarted{Header: q.stored()}, timeline.ActivityWaitingModel)
+	step(core.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
+	step(core.CompactionFailed{Header: q.stored()}, timeline.ActivityWaitingModel)
+	step(core.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
+	step(core.CompactionEnded{Header: q.stored()}, timeline.ActivityWaitingModel)
+	step(core.TurnStarted{Header: q.stored()}, timeline.ActivityWaitingModel)
+	step(core.ReplyStarted{Header: q.stored(), MessageID: "a1"}, timeline.ActivityWaitingModel)
+	step(core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "x"}, timeline.ActivityStreamingReply)
+	step(core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "x", "", c)}, timeline.ActivityWaitingModel)
+	step(core.ToolStarted{Header: q.stored(), CallID: "c1"}, timeline.ActivityRunningTool)
+	step(core.ToolEnded{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK}, timeline.ActivityWaitingModel)
+	step(core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted}, timeline.ActivityIdle)
 	if timeline.ActivityWaitingSubagents == "" {
 		t.Fatal("waiting_subagents constant missing")
 	}

@@ -3,7 +3,7 @@ package timeline
 import (
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -30,7 +30,7 @@ func (s *State) replyFor(id models.MessageID) *reply {
 	return r
 }
 
-func (s *State) replyStarted(e gotato.ReplyStarted) bool {
+func (s *State) replyStarted(e core.ReplyStarted) bool {
 	s.closeOpen(e.Time)
 	r := s.replyFor(e.MessageID)
 	r.started = e.Time
@@ -38,7 +38,7 @@ func (s *State) replyStarted(e gotato.ReplyStarted) bool {
 	return false
 }
 
-func (s *State) reasoningDelta(e gotato.ReasoningDelta) bool {
+func (s *State) reasoningDelta(e core.ReasoningDelta) bool {
 	r := s.replyFor(e.MessageID)
 	if r.done {
 		return false
@@ -51,7 +51,7 @@ func (s *State) reasoningDelta(e gotato.ReasoningDelta) bool {
 	return true
 }
 
-func (s *State) textDelta(e gotato.TextDelta) bool {
+func (s *State) textDelta(e core.TextDelta) bool {
 	r := s.replyFor(e.MessageID)
 	if r.done {
 		return false
@@ -67,7 +67,7 @@ func (s *State) textDelta(e gotato.TextDelta) bool {
 
 // replyPartKept takes the text the kept parts add up to when it is longer than
 // what the Items hold, which restores a reply after a reattach.
-func (s *State) replyPartKept(e gotato.ReplyPartKept) bool {
+func (s *State) replyPartKept(e core.ReplyPartKept) bool {
 	r := s.replyFor(e.MessageID)
 	if r.done {
 		return false

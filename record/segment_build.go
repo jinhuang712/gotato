@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
@@ -62,17 +62,17 @@ type CodeSegments struct {
 // Build implements Builder. It renders the closed Messages as Segment
 // info.Number. The Record freezes the rendered Messages when it closes the
 // Segment, so every instance sends the same bytes.
-func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (gotato.Segment, error) {
+func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Segment, error) {
 	loc := info.Location
 	if loc == nil {
 		loc = time.UTC
 	}
 	number := info.Number
-	segment := gotato.Segment{Number: number, From: info.From, To: info.To}
+	segment := core.Segment{Number: number, From: info.From, To: info.To}
 
 	position := info.Position
 	if position == nil {
-		position = func(models.MessageID) (gotato.MessagePosition, bool) { return gotato.MessagePosition{}, false }
+		position = func(models.MessageID) (core.MessagePosition, bool) { return core.MessagePosition{}, false }
 	}
 	items := collect(closed, c.SegmentSettings, number, position)
 	limitLines(items, orDefault(c.ToolLines, defaultToolLines))
@@ -83,7 +83,7 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (gotato.S
 	}
 
 	var out messageList
-	out.add(models.RoleUser, taggedPart(gotato.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
+	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
 	for _, it := range items {
 		if !it.isCalls {
 			out.add(it.role, it.parts...)
@@ -92,7 +92,7 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (gotato.S
 		if len(it.lines) == 0 && it.overflow == "" {
 			continue
 		}
-		out.add(models.RoleAssistant, taggedPart(gotato.TagToolCalls, nil, callsText(it, loc)))
+		out.add(models.RoleAssistant, taggedPart(core.TagToolCalls, nil, callsText(it, loc)))
 	}
 	segment.Messages = out.messages
 	return segment, nil
@@ -114,8 +114,8 @@ func callsText(it item, loc *time.Location) string {
 // stamps reads from the positions of the closed Messages when the stretch
 // began and ended, and the range of Entries it covers: what the frame stamps
 // on a Segment, so every Segment is readable back by its number.
-func stamps(closed []models.Message, position func(models.MessageID) (gotato.MessagePosition, bool)) (from, to time.Time, source gotato.SegmentSource) {
-	var first, last gotato.MessagePosition
+func stamps(closed []models.Message, position func(models.MessageID) (core.MessagePosition, bool)) (from, to time.Time, source core.SegmentSource) {
+	var first, last core.MessagePosition
 	for _, message := range closed {
 		p, ok := position(message.ID)
 		if !ok {
@@ -124,7 +124,7 @@ func stamps(closed []models.Message, position func(models.MessageID) (gotato.Mes
 		from, to = widenTimes(from, to, p.Time)
 		first, last = widenEntries(first, last, p)
 	}
-	return from, to, gotato.SegmentSource{FromNumber: first.Number, ToNumber: last.Number}
+	return from, to, core.SegmentSource{FromNumber: first.Number, ToNumber: last.Number}
 }
 
 // widenTimes widens the stretch from..to to take in at, when at is set.
@@ -143,7 +143,7 @@ func widenTimes(from, to, at time.Time) (time.Time, time.Time) {
 
 // widenEntries widens the range of Entries first..last to take in p, when p
 // has an Entry number.
-func widenEntries(first, last, p gotato.MessagePosition) (gotato.MessagePosition, gotato.MessagePosition) {
+func widenEntries(first, last, p core.MessagePosition) (core.MessagePosition, core.MessagePosition) {
 	if p.Number <= 0 {
 		return first, last
 	}
@@ -170,7 +170,7 @@ func (l *messageList) add(role models.Role, parts ...models.ContentPart) {
 	l.messages = append(l.messages, models.Message{Role: role, Parts: slices.Clone(parts)})
 }
 
-func headerAttrs(number int, segment gotato.Segment, loc *time.Location) [][2]string {
+func headerAttrs(number int, segment core.Segment, loc *time.Location) [][2]string {
 	attrs := numberAttr(number)
 	if !segment.From.IsZero() {
 		attrs = append(attrs, [2]string{"from", segment.From.In(loc).Format(time.RFC3339)})
@@ -194,7 +194,7 @@ func headerText(info SegmentInfo) string {
 
 // collect walks the closed Messages in order and returns what a Segment keeps
 // of them.
-func collect(closed []models.Message, settings SegmentSettings, number int, position func(models.MessageID) (gotato.MessagePosition, bool)) []item {
+func collect(closed []models.Message, settings SegmentSettings, number int, position func(models.MessageID) (core.MessagePosition, bool)) []item {
 	c := collector{
 		results:  resultsByCall(closed),
 		argChars: orDefault(settings.ArgChars, defaultArgChars),
@@ -229,7 +229,7 @@ type collector struct {
 	argChars int
 	limit    int
 	number   int
-	position func(models.MessageID) (gotato.MessagePosition, bool)
+	position func(models.MessageID) (core.MessagePosition, bool)
 	items    []item
 	pending  []callLine
 }
@@ -298,8 +298,8 @@ func (c *collector) calls(message models.Message) {
 }
 
 // callLine is the line of one tool call, with the status of its result.
-func (c *collector) callLine(call models.ToolCall, at time.Time) gotato.ToolCallLine {
-	line := gotato.ToolCallLine{At: at, ToolID: call.ToolID, Args: cutArgs(call.Arguments, c.argChars), Status: statusUnanswered}
+func (c *collector) callLine(call models.ToolCall, at time.Time) core.ToolCallLine {
+	line := core.ToolCallLine{At: at, ToolID: call.ToolID, Args: cutArgs(call.Arguments, c.argChars), Status: statusUnanswered}
 	if r := c.results[call.ID]; r != nil {
 		line.Status = r.Status
 		if r.Status != models.ToolResultStatusOK {
@@ -309,7 +309,7 @@ func (c *collector) callLine(call models.ToolCall, at time.Time) gotato.ToolCall
 	return line
 }
 
-func sameCall(a, b gotato.ToolCallLine) bool {
+func sameCall(a, b core.ToolCallLine) bool {
 	return a.ToolID == b.ToolID && a.Args == b.Args && a.Status == b.Status && a.Code == b.Code
 }
 
@@ -322,7 +322,7 @@ func noticePart(kind string, parts []models.ContentPart) models.ContentPart {
 			body.WriteString(part.Text)
 		}
 	}
-	return taggedPart(gotato.TagNotice, [][2]string{{"kind", text.EscapeTags(kind)}}, text.EscapeTags(body.String()))
+	return taggedPart(core.TagNotice, [][2]string{{"kind", text.EscapeTags(kind)}}, text.EscapeTags(body.String()))
 }
 
 // finalReplies marks each Run's final reply: its last assistant Message
@@ -368,7 +368,7 @@ func keptParts(parts []models.ContentPart, limit, number int) []models.ContentPa
 	budget := limit * bytesPerToken
 	out, cut := cutParts(parts, budget)
 	if cut {
-		out = append(out, taggedPart(gotato.TagSegment, numberAttr(number),
+		out = append(out, taggedPart(core.TagSegment, numberAttr(number),
 			fmt.Sprintf("This message was cut after %d of %d bytes (%d tokens). read_segment(%d) returns the rest.", budget, textBytes(parts), limit, number)))
 	}
 	return out

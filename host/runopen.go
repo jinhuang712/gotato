@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -46,7 +46,7 @@ type openedSession struct {
 	loadTime time.Duration
 	// early are the Events the open wrote, a claim among them. They go to
 	// that Record's Feed and carry the Agent's name.
-	early []gotato.Event
+	early []core.Event
 	// reused says a warm copy served the Run: the Session was not loaded.
 	reused bool
 }
@@ -128,7 +128,7 @@ func (st *runState) applyUpdate(spec profile.AgentProfile) {
 // openWriter opens the Writer of an existing, saved Session: a warm copy of it
 // when the head still matches, else a load from the Store. It reports the time
 // the open took and whether a warm copy served.
-func (st *runState) openWriter(runCtx context.Context, began time.Time) (loadTime time.Duration, early []gotato.Event, reused bool, err error) {
+func (st *runState) openWriter(runCtx context.Context, began time.Time) (loadTime time.Duration, early []core.Event, reused bool, err error) {
 	var before *store.WriteStats
 	st.writer, early, before, err = st.r.acquire(runCtx, st.sessionID)
 	if before != nil {

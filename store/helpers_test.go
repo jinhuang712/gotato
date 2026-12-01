@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -48,7 +48,7 @@ func heldOf(t *testing.T, loaded record.Loaded) bool {
 	return held
 }
 
-func fileEntry(seq uint64, kind gotato.EventKind) record.Entry {
+func fileEntry(seq uint64, kind core.EventKind) record.Entry {
 	return record.Entry{Seq: seq, Kind: kind, Layer: record.LayerFact, Data: []byte(`{}`)}
 }
 

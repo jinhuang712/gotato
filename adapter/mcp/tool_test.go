@@ -16,7 +16,7 @@ import (
 	"unicode/utf8"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -141,18 +141,18 @@ func TestContentMapsToParts(t *testing.T) {
 func TestMetaIsCopiedWithoutTheTagKey(t *testing.T) {
 	set := newSet(t, inMemory(t, newServer()))
 	result := execute(t, set, "mixed", `{}`)
-	if _, ok := result.Metadata[gotato.MetaTag]; ok {
-		t.Fatalf("the result's metadata carries %s: %v", gotato.MetaTag, result.Metadata)
+	if _, ok := result.Metadata[core.MetaTag]; ok {
+		t.Fatalf("the result's metadata carries %s: %v", core.MetaTag, result.Metadata)
 	}
 	if result.Metadata["trace"] != "t-1" || result.Metadata["count"] != "3" {
 		t.Fatalf("metadata = %v", result.Metadata)
 	}
-	if part := result.Content[0]; part.Metadata[gotato.MetaTag] != "" || part.Metadata["lang"] != "en" {
+	if part := result.Content[0]; part.Metadata[core.MetaTag] != "" || part.Metadata["lang"] != "en" {
 		t.Fatalf("part metadata = %v", part.Metadata)
 	}
 	for _, part := range result.Content {
-		if _, ok := part.Metadata[gotato.MetaTag]; ok {
-			t.Fatalf("a Part carries %s", gotato.MetaTag)
+		if _, ok := part.Metadata[core.MetaTag]; ok {
+			t.Fatalf("a Part carries %s", core.MetaTag)
 		}
 	}
 }
@@ -377,7 +377,7 @@ func TestAFailedCallHasFixedPublicText(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
-		var public gotato.PublicError
+		var public core.PublicError
 		if !errors.As(err, &public) {
 			t.Fatalf("err = %v, want a PublicError", err)
 		}

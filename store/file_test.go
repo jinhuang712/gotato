@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/store/storetest"
 	"github.com/jinhuang712/gotato/testkit"
@@ -28,10 +28,10 @@ func TestFileStoreListReadsOnlyTheLastWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
-	kinds := []gotato.EventKind{gotato.EventKindMessageCommitted, gotato.EventKindCompactionEnded, gotato.EventKindMessageCommitted}
+	kinds := []core.EventKind{core.EventKindMessageCommitted, core.EventKindCompactionEnded, core.EventKindMessageCommitted}
 	for i, kind := range kinds {
 		seq := uint64(i + 2)
 		if err := st.Append(ctx, "r", seq-1, []record.Entry{fileEntry(seq, kind)}, fileSummary(seq)); err != nil {
@@ -68,7 +68,7 @@ func TestFileStoreDeleteForgetsARecordWhoseFilesStay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
 	epochs, _ := filepath.Glob(filepath.Join(dir, "r", "*"))
@@ -107,7 +107,7 @@ func TestFileStoreBeatDoesNotBlockAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
 	inBeat, release := make(chan struct{}), make(chan struct{})
@@ -120,7 +120,7 @@ func TestFileStoreBeatDoesNotBlockAppend(t *testing.T) {
 	<-inBeat
 	appended := make(chan error, 1)
 	go func() {
-		appended <- st.Append(ctx, "r", 1, []record.Entry{fileEntry(2, gotato.EventKindMessageCommitted)}, fileSummary(2))
+		appended <- st.Append(ctx, "r", 1, []record.Entry{fileEntry(2, core.EventKindMessageCommitted)}, fileSummary(2))
 	}()
 	select {
 	case err := <-appended:
@@ -235,7 +235,7 @@ func TestFileStoreListDoesNotDecodeTheEntriesOfTheLastWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
 	matches, _ := filepath.Glob(filepath.Join(dir, "r", "*", "00000000000000000001.json"))

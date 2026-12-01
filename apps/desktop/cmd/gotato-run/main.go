@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -102,7 +102,7 @@ func serve() (*client.Client, func() error, error) {
 // and prints each Event until the Run ends.
 func follow(ctx context.Context, daemon *client.Client, session string, prompt contract.Prompt, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
-	p := &printer{out: out, attached: make(chan struct{}, 1), ended: make(chan gotato.RunEnded, 1)}
+	p := &printer{out: out, attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, 1)}
 	watched, stopped := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -126,7 +126,7 @@ func follow(ctx context.Context, daemon *client.Client, session string, prompt c
 		if err := p.failure(); err != nil {
 			return err
 		}
-		if end.Status != gotato.RunStatusCompleted {
+		if end.Status != core.RunStatusCompleted {
 			return fmt.Errorf("the Run ended as %s: %s", end.Status, end.Cause)
 		}
 		return nil
@@ -140,7 +140,7 @@ func follow(ctx context.Context, daemon *client.Client, session string, prompt c
 type printer struct {
 	out      io.Writer
 	attached chan struct{}
-	ended    chan gotato.RunEnded
+	ended    chan core.RunEnded
 
 	mu     sync.Mutex
 	done   bool
@@ -148,14 +148,14 @@ type printer struct {
 }
 
 // apply prints one Event, and nothing after the Run's end.
-func (p *printer) apply(e gotato.Event) {
+func (p *printer) apply(e core.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.done {
 		return
 	}
 	p.failed = errors.Join(p.failed, printEvent(p.out, e))
-	if end, ok := e.(gotato.RunEnded); ok {
+	if end, ok := e.(core.RunEnded); ok {
 		p.done = true
 		p.ended <- end
 	}
@@ -180,8 +180,8 @@ func (p *printer) failure() error {
 }
 
 // printEvent writes one Event as a line of JSON.
-func printEvent(out io.Writer, event gotato.Event) error {
-	line, err := gotato.MarshalEvent(event)
+func printEvent(out io.Writer, event core.Event) error {
+	line, err := core.MarshalEvent(event)
 	if err != nil {
 		return err
 	}

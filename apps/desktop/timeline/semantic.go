@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // StepState is where one step of the Agent's Progress stands: the four states
@@ -69,9 +69,9 @@ func (m *Semantic) update(args []byte) {
 
 // reconcile overrides stale steps when a Run ends: a step still in progress is
 // done when the Run completed, and interrupted otherwise.
-func (m *Semantic) reconcile(status gotato.RunStatus) {
+func (m *Semantic) reconcile(status core.RunStatus) {
 	to := StepInterrupted
-	if status == gotato.RunStatusCompleted {
+	if status == core.RunStatusCompleted {
 		to = StepDone
 	}
 	for i := range m.Steps {

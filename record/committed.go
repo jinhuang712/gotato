@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -59,17 +59,17 @@ func committedIn(entries []Entry, id string, to uint64) (messages []models.Messa
 }
 
 // messageOf returns the Message a commit Event carries.
-func messageOf(event gotato.Event) (models.Message, bool) {
+func messageOf(event core.Event) (models.Message, bool) {
 	switch e := event.(type) {
-	case gotato.MessageCommitted:
+	case core.MessageCommitted:
 		return e.Message, true
-	case gotato.NoticeCommitted:
+	case core.NoticeCommitted:
 		return e.Message, true
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		return e.Message, true
-	case gotato.ReplyCutOff:
+	case core.ReplyCutOff:
 		return e.Message, true
-	case gotato.ToolResultCommitted:
+	case core.ToolResultCommitted:
 		return e.Message, true
 	}
 	return models.Message{}, false

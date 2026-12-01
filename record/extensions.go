@@ -4,14 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
 // This file holds the package's Extensions: the interfaces and function types a
 // team implements to extend Gotato, with the values they are given (decision
-// 058). gotato/extensions_test.go fails when an exported interface or function
+// 058). core/extensions_test.go fails when an exported interface or function
 // type is declared in another file and is not listed there with a reason.
 
 // The parts of a compaction. A Compactor is a frame that runs them in order
@@ -36,27 +36,27 @@ type SegmentStore interface {
 	// the last Checkpoint and what that Checkpoint kept.
 	Tail() []models.Message
 	// Segments returns the Segments the Context starts with, oldest first.
-	Segments() []gotato.Segment
+	Segments() []core.Segment
 	// NextSegment is the number the next closed Segment gets.
 	NextSegment() int
 	// Position says where and when a Message was committed since the last
 	// Checkpoint; ok is false for one it has no position for.
-	Position(models.MessageID) (gotato.MessagePosition, bool)
+	Position(models.MessageID) (core.MessagePosition, bool)
 	// LoadedTools returns the qualified IDs of the Tools the model loaded.
 	LoadedTools() []string
 	// Emit publishes an Event about the Session (compaction_started and the
 	// rest).
-	Emit(gotato.Event)
+	Emit(core.Event)
 	// CloseSegment closes segment and, in the same batch, writes the
 	// Checkpoint whose Context is every Segment the Context holds, then
 	// segment, then tail. The loaded Tools it keeps are compaction.LoadedTools.
-	CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []models.Message, compaction *gotato.Compaction) (gotato.Segment, error)
+	CloseSegment(why core.CompactionWhy, segment core.Segment, tail []models.Message, compaction *core.Compaction) (core.Segment, error)
 	// MergeSegments closes merged, which stands for the Segments it names in
 	// Merged, and in the same batch writes the Checkpoint whose Context is
 	// merged, then the Segments after the replaced ones, then tail. replaces
 	// are the numbers of the Context's first Segments that merged takes the
 	// place of.
-	MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []models.Message, compaction *gotato.Compaction) (gotato.Segment, error)
+	MergeSegments(why core.CompactionWhy, merged core.Segment, replaces []int, tail []models.Message, compaction *core.Compaction) (core.Segment, error)
 }
 
 // TurnState is what a Trigger sees before a model call.
@@ -80,14 +80,14 @@ type TurnState struct {
 }
 
 // Trigger says when a compaction is due. Due is asked once before each model
-// call, and answers why: gotato.CompactionWhyPastBudget means only the oldest
+// call, and answers why: core.CompactionWhyPastBudget means only the oldest
 // Segments are due to merge, any other reason that a Segment closes (and the
 // Segments merge after it, if they pass their budget). The frame compacts at
 // most once per Turn, whatever the answer, and ends a Run that is still past
 // the ceiling after its compaction. CeilingTrigger is the default.
 // [EXTENSION] a host decides when a Session compacts.
 type Trigger interface {
-	Due(ctx context.Context, state TurnState) (why gotato.CompactionWhy, due bool)
+	Due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool)
 }
 
 // CutInfo is what a Cutter knows besides the Messages.
@@ -126,7 +126,7 @@ type SegmentInfo struct {
 	// Builder only words its header by it.
 	Recap string
 	// Position says when a Message was committed.
-	Position func(models.MessageID) (gotato.MessagePosition, bool)
+	Position func(models.MessageID) (core.MessagePosition, bool)
 }
 
 // Builder renders the closed Messages as a Segment: the Messages the Context
@@ -142,7 +142,7 @@ type SegmentInfo struct {
 // a line `ref msg:<message_id>` inside <segment>.
 // [EXTENSION] a host decides what a closed stretch keeps.
 type Builder interface {
-	Build(closed []models.Message, info SegmentInfo) (gotato.Segment, error)
+	Build(closed []models.Message, info SegmentInfo) (core.Segment, error)
 }
 
 // Picker says how many of the oldest Segments a merge replaces. Pick is asked
@@ -153,7 +153,7 @@ type Builder interface {
 // OldestToHalf is the default.
 // [EXTENSION] a host decides how much of the far past is folded at once.
 type Picker interface {
-	Pick(segments []gotato.Segment, budgetTokens int) int
+	Pick(segments []core.Segment, budgetTokens int) int
 }
 
 // RecapWriter writes the Recap that ends a Segment. A writer that fails, or
@@ -244,7 +244,7 @@ type MergeRequest struct {
 	// Segments are the Segments the merge replaces, oldest first. The first
 	// may itself be a merged Segment, and then its Recap comes before the
 	// others.
-	Segments []gotato.Segment
+	Segments []core.Segment
 	// Location is the time zone of the times the ask shows; nil means UTC.
 	Location *time.Location
 }

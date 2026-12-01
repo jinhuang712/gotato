@@ -9,16 +9,16 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
-func snapshot(messages []models.Message) gotato.ContextSnapshot {
-	return gotato.ContextSnapshot{SystemInstructions: "sys", Messages: messages}
+func snapshot(messages []models.Message) core.ContextSnapshot {
+	return core.ContextSnapshot{SystemInstructions: "sys", Messages: messages}
 }
 
 func TestPrefixHashStableAcrossAppendOnlyTurns(t *testing.T) {
 	messages := toolConversation()
-	builder := gotato.FullHistoryContext()
+	builder := core.FullHistoryContext()
 	tools := []models.ToolSpec{{ID: "t", InputSchema: []byte(`{"type":"object"}`)}}
 	first, _ := record.Inspect(context.Background(), builder, snapshot(messages), tools)
 	// Next Turn: the tail Message changed (a new assistant answer appended and
@@ -75,11 +75,11 @@ func TestReportAlwaysCarriesTheCeiling(t *testing.T) {
 func TestReportPartsAddUpToTheWhole(t *testing.T) {
 	segment := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{
 		Kind: models.ContentKindText, Text: "<segment n=\"1\">\nearlier work\n</segment>",
-		Metadata: map[string]string{gotato.MetaTag: gotato.TagSegment},
+		Metadata: map[string]string{core.MetaTag: core.TagSegment},
 	}}}
 	messages := append([]models.Message{segment}, toolConversation()...)
 	tools := []models.ToolSpec{{ID: "t", Description: "a tool", InputSchema: []byte(`{"type":"object"}`)}}
-	report, err := record.Inspect(context.Background(), gotato.FullHistoryContext(), snapshot(messages), tools)
+	report, err := record.Inspect(context.Background(), core.FullHistoryContext(), snapshot(messages), tools)
 	if err != nil {
 		t.Fatal(err)
 	}

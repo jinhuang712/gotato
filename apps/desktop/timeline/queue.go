@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -30,7 +30,7 @@ func (s *State) Dropped() []Queued { return slices.Clone(s.dropped) }
 // ClearDropped forgets the messages dropped, once a view has shown them.
 func (s *State) ClearDropped() { s.dropped = nil }
 
-func (s *State) messageQueued(e gotato.MessageQueued) bool {
+func (s *State) messageQueued(e core.MessageQueued) bool {
 	if indexOf(s.queue, e.MessageID) >= 0 {
 		return false
 	}
@@ -38,7 +38,7 @@ func (s *State) messageQueued(e gotato.MessageQueued) bool {
 	return true
 }
 
-func (s *State) messageCommitted(e gotato.MessageCommitted) bool {
+func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	if i := indexOf(s.queue, e.Message.ID); i >= 0 {
 		s.queue = slices.Delete(s.queue, i, i+1)
 	}
@@ -53,13 +53,13 @@ func (s *State) messageCommitted(e gotato.MessageCommitted) bool {
 
 // messageDropped moves a waiting message to the dropped ones. A dropped
 // notice is not the Client's message, so it is not listed.
-func (s *State) messageDropped(id models.MessageID, source gotato.MessageSource, why string, at time.Time) bool {
+func (s *State) messageDropped(id models.MessageID, source core.MessageSource, why string, at time.Time) bool {
 	q := Queued{ID: id, Source: source, At: at, Why: why, Text: s.takeNote(id)}
 	if i := indexOf(s.queue, id); i >= 0 {
 		q.Text = s.queue[i].Text
 		q.At = s.queue[i].At
 		s.queue = slices.Delete(s.queue, i, i+1)
-	} else if source == gotato.MessageSourceNotice {
+	} else if source == core.MessageSourceNotice {
 		return false
 	}
 	s.dropped = append(s.dropped, q)

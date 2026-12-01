@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -15,9 +15,9 @@ import (
 // object whose kind comes first, and the core reads it back as an UnknownEvent
 // that writes the same bytes.
 func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
-	h := gotato.NewHeader("s-1", "", 0)
+	h := core.NewHeader("s-1", "", 0)
 	cases := []struct {
-		event gotato.Event
+		event core.Event
 		kind  string
 		keys  []string
 	}{
@@ -33,10 +33,10 @@ func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
-			if string(tc.event.Kind()) != tc.kind || tc.event.Class() != gotato.EventClassInstance {
+			if string(tc.event.Kind()) != tc.kind || tc.event.Class() != core.EventClassInstance {
 				t.Fatalf("kind %q class %q, want %q and an Instance Event", tc.event.Kind(), tc.event.Class(), tc.kind)
 			}
-			data, err := gotato.MarshalEvent(tc.event)
+			data, err := core.MarshalEvent(tc.event)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,15 +52,15 @@ func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
 					t.Errorf("%s has no %q: %s", tc.kind, key, data)
 				}
 			}
-			back, err := gotato.UnmarshalEvent(data)
+			back, err := core.UnmarshalEvent(data)
 			if err != nil {
 				t.Fatal(err)
 			}
-			unknown, ok := back.(gotato.UnknownEvent)
+			unknown, ok := back.(core.UnknownEvent)
 			if !ok || unknown.Kind() != tc.event.Kind() || unknown.Head().SessionID != "s-1" {
 				t.Fatalf("the core read %#v, want an UnknownEvent of kind %s", back, tc.kind)
 			}
-			again, err := gotato.MarshalEvent(back)
+			again, err := core.MarshalEvent(back)
 			if err != nil || string(again) != string(data) {
 				t.Fatalf("round trip = %s (%v), want %s", again, err, data)
 			}

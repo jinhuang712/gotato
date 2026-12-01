@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -26,7 +26,7 @@ func (s *Record) startLog() {
 	// The Segments the Context starts with are stored once, each as its own
 	// Entry after this Checkpoint, so session_created holds the tail alone.
 	tail := cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
-	created := gotato.SessionCreated{
+	created := core.SessionCreated{
 		Header:      s.header(),
 		CreatedAt:   s.createdAt,
 		RecordEpoch: s.epoch,
@@ -42,11 +42,11 @@ func (s *Record) startLog() {
 	}
 	created.Time = s.createdAt
 	if s.parentID != "" {
-		created.ForkedFrom = &gotato.ForkedFrom{SessionID: models.SessionID(s.parentID), Number: s.parentSeq}
+		created.ForkedFrom = &core.ForkedFrom{SessionID: models.SessionID(s.parentID), Number: s.parentSeq}
 	}
 	s.number(created)
 	for _, number := range s.used {
-		s.number(gotato.SegmentClosed{Header: s.header(), Segment: s.closed[number].Clone()})
+		s.number(core.SegmentClosed{Header: s.header(), Segment: s.closed[number].Clone()})
 	}
 }
 
@@ -54,7 +54,7 @@ func (s *Record) startLog() {
 // head+1, the Events themselves, and the Header the store keeps once they are
 // written, and clears them. The Record's head moves only when stored confirms
 // the write.
-func (s *Record) takePending() ([]Entry, []gotato.Event, Header, error) {
+func (s *Record) takePending() ([]Entry, []core.Event, Header, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.pending) == 0 {
@@ -100,7 +100,7 @@ func (s *Record) Head() uint64 {
 // Nothing written before is rewritten: the Messages it replaces stay in the
 // store, and a load starts after them. It must not run while a Run is using
 // the Record.
-func (s *Record) checkpoint(why gotato.CompactionWhy, messages []models.Message, compaction *gotato.Compaction) {
+func (s *Record) checkpoint(why core.CompactionWhy, messages []models.Message, compaction *core.Compaction) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.messages = cloneMessages(messages)
@@ -124,7 +124,7 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 	if len(entries) == 0 || !entries[0].IsCheckpoint() {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: a log must start at a checkpoint")
 	}
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]gotato.Segment{}, positions: map[models.MessageID]gotato.MessagePosition{}}
+	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]core.Segment{}, positions: map[models.MessageID]core.MessagePosition{}}
 	if err := applySegments(s, segments); err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 // into s.
 func applySegments(s *Record, segments []Entry) error {
 	for _, entry := range segments {
-		if entry.Kind != gotato.EventKindSegmentClosed {
+		if entry.Kind != core.EventKindSegmentClosed {
 			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind))
 		}
 		if err := s.apply(entry); err != nil {
@@ -179,11 +179,11 @@ func applyLog(s *Record, entries []Entry) error {
 // apply folds one Entry into the Record's state, as a rebuild does. The
 // caller has the Record to itself.
 func (s *Record) apply(entry Entry) error {
-	event, err := gotato.UnmarshalEvent(entry.Data)
+	event, err := core.UnmarshalEvent(entry.Data)
 	if err != nil {
 		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s): %v", entry.Seq, entry.Kind, err))
 	}
-	if _, unknown := event.(gotato.UnknownEvent); unknown {
+	if _, unknown := event.(core.UnknownEvent); unknown {
 		return models.ErrorOf(models.CodeNotSupported, fmt.Sprintf("record: entry %d has unknown kind %q", entry.Seq, entry.Kind))
 	}
 	event = withNumber(event, entry.Seq)
@@ -203,9 +203,9 @@ func (s *Record) apply(entry Entry) error {
 
 // foldCheckpoint folds a Checkpoint Event into the Record's state, and says
 // whether event was one.
-func (s *Record) foldCheckpoint(event gotato.Event) bool {
+func (s *Record) foldCheckpoint(event core.Event) bool {
 	switch e := event.(type) {
-	case gotato.SessionCreated:
+	case core.SessionCreated:
 		s.id = string(e.SessionID)
 		s.createdAt = e.CreatedAt
 		s.epoch = e.RecordEpoch
@@ -215,7 +215,7 @@ func (s *Record) foldCheckpoint(event gotato.Event) bool {
 		}
 		s.restore(checkpointState{messages: e.Messages, metadata: e.Metadata, compactions: e.Compactions, loaded: e.LoadedTools, segments: e.Segments, tail: e.Tail})
 		s.restoreTotals(e.Runs, e.Usage, e.LastRunEnd)
-	case gotato.CompactionEnded:
+	case core.CompactionEnded:
 		if s.id == "" {
 			// A load that starts at this Checkpoint has not read session_created.
 			s.id = string(e.SessionID)
@@ -238,26 +238,26 @@ func (s *Record) foldCheckpoint(event gotato.Event) bool {
 
 // foldMessage folds an Event that commits or queues a Message, or keeps a
 // part of a reply, into the Record's state, and says whether event was one.
-func (s *Record) foldMessage(event gotato.Event) bool {
+func (s *Record) foldMessage(event core.Event) bool {
 	switch e := event.(type) {
-	case gotato.MessageQueued:
+	case core.MessageQueued:
 		s.foldQueued(e)
-	case gotato.MessageCommitted:
+	case core.MessageCommitted:
 		s.addMessage(e.Message)
 		s.foldQueued(e)
-	case gotato.NoticeCommitted:
+	case core.NoticeCommitted:
 		s.addMessage(e.Message)
 		s.foldNotice(e)
-	case gotato.NoticeQueued, gotato.MessageDropped:
+	case core.NoticeQueued, core.MessageDropped:
 		s.foldNotice(e)
 		s.foldQueued(e)
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		s.addMessage(e.Message)
-	case gotato.ReplyCutOff:
+	case core.ReplyCutOff:
 		s.addMessage(e.Message)
-	case gotato.ToolResultCommitted:
+	case core.ToolResultCommitted:
 		s.addMessage(e.Message)
-	case gotato.ReplyPartKept:
+	case core.ReplyPartKept:
 		s.addPart(replyPart{RunID: e.RunID, MessageID: e.MessageID, Text: e.Text, Reasoning: e.Reasoning})
 	default:
 		return false
@@ -267,21 +267,21 @@ func (s *Record) foldMessage(event gotato.Event) bool {
 
 // foldRun folds an Event of a Run or of its Tools into the Record's state, and
 // says whether event was one.
-func (s *Record) foldRun(event gotato.Event) bool {
+func (s *Record) foldRun(event core.Event) bool {
 	switch e := event.(type) {
-	case gotato.ToolStarted:
+	case core.ToolStarted:
 		if s.started == nil {
 			s.started = map[models.ToolCallID]bool{}
 		}
 		s.started[e.CallID] = true
-	case gotato.ToolLoaded:
+	case core.ToolLoaded:
 		s.load(e.ToolID)
-	case gotato.ToolUnloaded:
+	case core.ToolUnloaded:
 		s.unload(e.ToolID)
-	case gotato.RunStarted:
+	case core.RunStarted:
 		s.runs = append(s.runs, runStarted(e))
 		s.running = e.RunID
-	case gotato.RunEnded:
+	case core.RunEnded:
 		s.endRun(runEnded(e))
 		// A reply of a Run that ended and left parts but no Message was
 		// refused, by a limit for one: it is not part of the history.
@@ -294,20 +294,20 @@ func (s *Record) foldRun(event gotato.Event) bool {
 
 // foldSession folds an Event of the Session itself, its Segments, Metadata or
 // Claim, into the Record's state.
-func (s *Record) foldSession(event gotato.Event) {
+func (s *Record) foldSession(event core.Event) {
 	switch e := event.(type) {
-	case gotato.SegmentClosed:
+	case core.SegmentClosed:
 		s.closeLocked(e.Segment)
-	case gotato.MetadataChanged:
+	case core.MetadataChanged:
 		if e.Value == "" {
 			delete(s.metadata, e.Key)
 		} else {
 			s.metadata[e.Key] = e.Value
 		}
-	case gotato.SessionClaimed:
+	case core.SessionClaimed:
 		s.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
 		s.busy = true
-	case gotato.SessionReleased:
+	case core.SessionReleased:
 		s.busy = false
 	}
 }
@@ -317,10 +317,10 @@ func (s *Record) foldSession(event gotato.Event) {
 type checkpointState struct {
 	messages    []models.Message
 	metadata    map[string]string
-	compactions []gotato.Compaction
+	compactions []core.Compaction
 	loaded      []string
 	segments    []int
-	tail        []gotato.MessagePosition
+	tail        []core.MessagePosition
 }
 
 // restore sets the state a Checkpoint (session_created or compaction_ended)
@@ -350,9 +350,9 @@ func (s *Record) restoreTotals(runs int, usage models.Usage, lastRunEnd time.Tim
 // startContext begins the Context a Checkpoint holds: the Segments it lists,
 // whose Messages resolveSegments puts in front once the load has read them,
 // and the positions of the Messages it keeps.
-func (s *Record) startContext(segments []int, tail []gotato.MessagePosition) {
+func (s *Record) startContext(segments []int, tail []core.MessagePosition) {
 	s.used = slices.Clone(segments)
-	s.positions = map[models.MessageID]gotato.MessagePosition{}
+	s.positions = map[models.MessageID]core.MessagePosition{}
 	for _, position := range tail {
 		s.positions[position.ID] = position
 	}

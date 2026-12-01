@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 )
@@ -69,15 +69,15 @@ type RunRequest struct {
 // RunResponse is the outcome of one Run plus the Session state it left.
 type RunResponse struct {
 	// RequestID echoes RunRequest.RequestID, set when the Run was admitted.
-	RequestID string           `json:"request_id,omitempty"`
-	SessionID string           `json:"session_id"`
-	Agent     string           `json:"agent"`
-	Model     string           `json:"model,omitempty"`
-	Result    gotato.RunResult `json:"result"`
-	FinalText string           `json:"final_text,omitempty"`
-	Compacted bool             `json:"compacted"`
-	Messages  int              `json:"messages"`
-	Events    int              `json:"events"`
+	RequestID string         `json:"request_id,omitempty"`
+	SessionID string         `json:"session_id"`
+	Agent     string         `json:"agent"`
+	Model     string         `json:"model,omitempty"`
+	Result    core.RunResult `json:"result"`
+	FinalText string         `json:"final_text,omitempty"`
+	Compacted bool           `json:"compacted"`
+	Messages  int            `json:"messages"`
+	Events    int            `json:"events"`
 	// RecordEpoch is the epoch of the Session's Record, for a client that
 	// loses the Run's stream to resume the Session's stream with. Empty for a
 	// Run that is not saved.
@@ -117,7 +117,7 @@ func (r *Runner) Run(ctx context.Context, request RunRequest) (RunResponse, erro
 // the sink falls behind on is read again from the Record. A sink error is
 // advisory: it stops delivery, not the Run. StreamRun returns after the Run
 // settles and its last Event has been delivered.
-func (r *Runner) StreamRun(ctx context.Context, request RunRequest, sink func(gotato.Event) error) (RunResponse, error) {
+func (r *Runner) StreamRun(ctx context.Context, request RunRequest, sink func(core.Event) error) (RunResponse, error) {
 	return r.StreamRunAdmitted(ctx, request, nil, sink)
 }
 
@@ -130,22 +130,22 @@ func (r *Runner) StreamRun(ctx context.Context, request RunRequest, sink func(go
 // call, so an endpoint can still answer the request with a status of its own
 // before it starts to stream. A nil sink still gets the call, and its Events
 // are not delivered.
-func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admitted func(), sink func(gotato.Event) error) (RunResponse, error) {
+func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admitted func(), sink func(core.Event) error) (RunResponse, error) {
 	if sink == nil {
 		if admitted == nil {
 			return r.run(ctx, request, nil)
 		}
 		// The call still fires on admission: the Events go nowhere.
-		sink = func(gotato.Event) error { return nil }
+		sink = func(core.Event) error { return nil }
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	subs := make(chan gotato.Subscription, 1)
+	subs := make(chan core.Subscription, 1)
 	admit := make(chan struct{}, 1)
 	done := make(chan streamOutcome, 1)
 	go func() {
-		result, err := r.run(ctx, request, &runStream{ready: func(sub gotato.Subscription) { subs <- sub }, admitted: admit})
+		result, err := r.run(ctx, request, &runStream{ready: func(sub core.Subscription) { subs <- sub }, admitted: admit})
 		done <- streamOutcome{result, err}
 	}()
 	finished, ended, called := awaitAdmission(admit, done, admitted)
@@ -196,7 +196,7 @@ func callAdmitted(admitted func()) {
 }
 
 // deliverHanded delivers the stream the Run handed over, if it did.
-func deliverHanded(ctx context.Context, subs <-chan gotato.Subscription, sink func(gotato.Event) error) {
+func deliverHanded(ctx context.Context, subs <-chan core.Subscription, sink func(core.Event) error) {
 	select {
 	case sub := <-subs:
 		deliver(ctx, sub, sink)
@@ -205,7 +205,7 @@ func deliverHanded(ctx context.Context, subs <-chan gotato.Subscription, sink fu
 }
 
 // closeHanded closes the stream the Run handed over, if it did.
-func closeHanded(subs <-chan gotato.Subscription) {
+func closeHanded(subs <-chan core.Subscription) {
 	select {
 	case sub := <-subs:
 		_ = sub.Close()
@@ -215,7 +215,7 @@ func closeHanded(subs <-chan gotato.Subscription) {
 
 // deliverLive delivers the stream of an admitted Run as it is produced, and
 // returns the Run's outcome once it settles.
-func deliverLive(ctx context.Context, subs <-chan gotato.Subscription, done <-chan streamOutcome, sink func(gotato.Event) error) (RunResponse, error) {
+func deliverLive(ctx context.Context, subs <-chan core.Subscription, done <-chan streamOutcome, sink func(core.Event) error) (RunResponse, error) {
 	select {
 	case sub := <-subs:
 		deliver(ctx, sub, sink)
@@ -331,17 +331,17 @@ func (r *Runner) admitRun(ctx context.Context, handle *runHandle, request RunReq
 		case errors.Is(err, ErrOverloaded):
 			why = "activation_limit"
 		}
-		r.notice(RunRejected{Header: gotato.NewHeader(models.SessionID(request.SessionID), "", 0), Why: why}, agent)
+		r.notice(RunRejected{Header: core.NewHeader(models.SessionID(request.SessionID), "", 0), Why: why}, agent)
 		return nil, err
 	}
-	r.notice(RunRequested{Header: gotato.NewHeader(models.SessionID(request.SessionID), "", 0), Agent: agent}, agent)
+	r.notice(RunRequested{Header: core.NewHeader(models.SessionID(request.SessionID), "", 0), Agent: agent}, agent)
 	return release, nil
 }
 
 // reconnectAfterDrain returns out, with Reconnect set when the drain stopped
 // the Run before it completed.
 func (r *Runner) reconnectAfterDrain(ctx context.Context, handle *runHandle, out RunResponse, release func()) RunResponse {
-	if handle.stoppedByDrain() && out.Result.Status != gotato.RunStatusCompleted {
+	if handle.stoppedByDrain() && out.Result.Status != core.RunStatusCompleted {
 		// The drain stopped this Run, and it is saved and released. It
 		// returns once every Run of the drain is, so the caller reconnects to
 		// a Session that no Instance is still using.

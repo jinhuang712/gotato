@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The frames of a Session's stream that carry no Event.
@@ -75,7 +75,7 @@ func (s *Stream) Epoch() string {
 // cleanly (the server closed it, or advised a reconnect), an *Error for an
 // error frame, and ctx's error when ctx ends first; the Stream stays usable
 // after a ctx error.
-func (s *Stream) Next(ctx context.Context) (gotato.Event, error) {
+func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 	for {
 		fr, err := s.frames.next(ctx)
 		if err != nil {
@@ -95,7 +95,7 @@ func (s *Stream) Next(ctx context.Context) (gotato.Event, error) {
 			}
 			return nil, e
 		}
-		event, err := gotato.UnmarshalEvent([]byte(fr.data))
+		event, err := core.UnmarshalEvent([]byte(fr.data))
 		if err != nil {
 			return nil, fmt.Errorf("client: decode the %q frame: %w", fr.event, err)
 		}

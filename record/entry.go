@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -28,47 +28,47 @@ const (
 // stored kind that is forgotten here fails its first write (layerOf) and the
 // test that ranges over the stored kinds, and is never quietly a log Entry that
 // a load would leave out.
-var storedLayers = map[gotato.EventKind]Layer{
+var storedLayers = map[core.EventKind]Layer{
 	// facts: the Messages and the Context
-	gotato.EventKindSessionCreated:      LayerFact,
-	gotato.EventKindCompactionEnded:     LayerFact,
-	gotato.EventKindSegmentClosed:       LayerFact,
-	gotato.EventKindMessageCommitted:    LayerFact,
-	gotato.EventKindNoticeCommitted:     LayerFact,
-	gotato.EventKindReplyEnded:          LayerFact,
-	gotato.EventKindReplyCutOff:         LayerFact,
-	gotato.EventKindReplyPartKept:       LayerFact,
-	gotato.EventKindToolResultCommitted: LayerFact,
-	gotato.EventKindToolStarted:         LayerFact,
-	gotato.EventKindMetadataChanged:     LayerFact,
-	gotato.EventKindToolLoaded:          LayerFact,
-	gotato.EventKindToolUnloaded:        LayerFact,
+	core.EventKindSessionCreated:      LayerFact,
+	core.EventKindCompactionEnded:     LayerFact,
+	core.EventKindSegmentClosed:       LayerFact,
+	core.EventKindMessageCommitted:    LayerFact,
+	core.EventKindNoticeCommitted:     LayerFact,
+	core.EventKindReplyEnded:          LayerFact,
+	core.EventKindReplyCutOff:         LayerFact,
+	core.EventKindReplyPartKept:       LayerFact,
+	core.EventKindToolResultCommitted: LayerFact,
+	core.EventKindToolStarted:         LayerFact,
+	core.EventKindMetadataChanged:     LayerFact,
+	core.EventKindToolLoaded:          LayerFact,
+	core.EventKindToolUnloaded:        LayerFact,
 	// facts: the Runs, the queue and the writer
-	gotato.EventKindRunStarted:      LayerFact,
-	gotato.EventKindRunEnded:        LayerFact,
-	gotato.EventKindMessageQueued:   LayerFact,
-	gotato.EventKindMessageDropped:  LayerFact,
-	gotato.EventKindNoticeQueued:    LayerFact,
-	gotato.EventKindSessionClaimed:  LayerFact,
-	gotato.EventKindSessionReleased: LayerFact,
+	core.EventKindRunStarted:      LayerFact,
+	core.EventKindRunEnded:        LayerFact,
+	core.EventKindMessageQueued:   LayerFact,
+	core.EventKindMessageDropped:  LayerFact,
+	core.EventKindNoticeQueued:    LayerFact,
+	core.EventKindSessionClaimed:  LayerFact,
+	core.EventKindSessionReleased: LayerFact,
 	// log entries
-	gotato.EventKindTurnStarted:       LayerLog,
-	gotato.EventKindTurnEnded:         LayerLog,
-	gotato.EventKindContextBuilt:      LayerLog,
-	gotato.EventKindReplyStarted:      LayerLog,
-	gotato.EventKindModelRetried:      LayerLog,
-	gotato.EventKindToolEnded:         LayerLog,
-	gotato.EventKindToolResultSpilled: LayerLog,
-	gotato.EventKindMessageRejected:   LayerLog,
-	gotato.EventKindAbortRequested:    LayerLog,
-	gotato.EventKindCompactionStarted: LayerLog,
-	gotato.EventKindCompactionFailed:  LayerLog,
-	gotato.EventKindExtensionFailed:   LayerLog,
+	core.EventKindTurnStarted:       LayerLog,
+	core.EventKindTurnEnded:         LayerLog,
+	core.EventKindContextBuilt:      LayerLog,
+	core.EventKindReplyStarted:      LayerLog,
+	core.EventKindModelRetried:      LayerLog,
+	core.EventKindToolEnded:         LayerLog,
+	core.EventKindToolResultSpilled: LayerLog,
+	core.EventKindMessageRejected:   LayerLog,
+	core.EventKindAbortRequested:    LayerLog,
+	core.EventKindCompactionStarted: LayerLog,
+	core.EventKindCompactionFailed:  LayerLog,
+	core.EventKindExtensionFailed:   LayerLog,
 }
 
 // layerOf returns the Layer of Entries of a kind, and an error for a kind that
 // storedLayers does not list: a Layer is never guessed.
-func layerOf(kind gotato.EventKind) (Layer, error) {
+func layerOf(kind core.EventKind) (Layer, error) {
 	layer, ok := storedLayers[kind]
 	if !ok {
 		return "", models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: the Event kind %q has no Layer; list it in storedLayers", kind))
@@ -81,12 +81,12 @@ func layerOf(kind gotato.EventKind) (Layer, error) {
 // keeps an Entry as it is and reads nothing in it but Seq, Kind and Layer, and
 // IsCheckpoint to find where a load starts.
 type Entry struct {
-	Seq      uint64           `json:"seq"`
-	Kind     gotato.EventKind `json:"kind"`
-	Layer    Layer            `json:"layer"`
-	At       time.Time        `json:"at"`
-	Instance string           `json:"instance,omitempty"`
-	Data     json.RawMessage  `json:"data,omitempty"`
+	Seq      uint64          `json:"seq"`
+	Kind     core.EventKind  `json:"kind"`
+	Layer    Layer           `json:"layer"`
+	At       time.Time       `json:"at"`
+	Instance string          `json:"instance,omitempty"`
+	Data     json.RawMessage `json:"data,omitempty"`
 }
 
 // IsCheckpoint reports whether the Entry holds the whole state of the
@@ -95,15 +95,15 @@ type Entry struct {
 // starts at the last one.
 func (e Entry) IsCheckpoint() bool {
 	switch e.Kind {
-	case gotato.EventKindSessionCreated, gotato.EventKindCompactionEnded:
+	case core.EventKindSessionCreated, core.EventKindCompactionEnded:
 		return true
 	}
 	return false
 }
 
 // entryOf encodes a numbered stored Event as the Entry at its number.
-func entryOf(event gotato.Event, instance string) (Entry, error) {
-	data, err := gotato.MarshalEvent(event)
+func entryOf(event core.Event, instance string) (Entry, error) {
+	data, err := core.MarshalEvent(event)
 	if err != nil {
 		return Entry{}, fmt.Errorf("record: encode %s entry: %w", event.Kind(), err)
 	}
@@ -117,8 +117,8 @@ func entryOf(event gotato.Event, instance string) (Entry, error) {
 
 // Event decodes the Entry back into the Event it holds, with the Entry's
 // position as its number and sessionID as its Session.
-func (e Entry) Event(sessionID models.SessionID) (gotato.Event, error) {
-	event, err := gotato.UnmarshalEvent(e.Data)
+func (e Entry) Event(sessionID models.SessionID) (core.Event, error) {
+	event, err := core.UnmarshalEvent(e.Data)
 	if err != nil {
 		return nil, fmt.Errorf("record: entry %d (%s): %w", e.Seq, e.Kind, err)
 	}

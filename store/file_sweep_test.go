@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -56,7 +56,7 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := first.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
 	old := 48 * time.Hour
@@ -97,7 +97,7 @@ func TestFileStoreSweepsOldLeftoversAtOpen(t *testing.T) {
 			t.Fatalf("Load after the sweep: %v", err)
 		}
 	}
-	if err := second.Append(ctx, "r", 1, []record.Entry{fileEntry(2, gotato.EventKindMessageCommitted)}, fileSummary(2)); err != nil {
+	if err := second.Append(ctx, "r", 1, []record.Entry{fileEntry(2, core.EventKindMessageCommitted)}, fileSummary(2)); err != nil {
 		t.Fatal(err)
 	}
 	if err := first.Delete(ctx, "r"); err != nil {
@@ -114,7 +114,7 @@ func TestFileStoreSweepsOldTempFilesOfARecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, fileSummary(1)); err != nil {
+	if err := st.Create(ctx, "r", []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, fileSummary(1)); err != nil {
 		t.Fatal(err)
 	}
 	epochs, err := os.ReadDir(filepath.Join(dir, "r"))

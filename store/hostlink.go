@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 )
 
@@ -11,7 +11,7 @@ import (
 // core keeps for the layers that store its Events (decision 048). The core hands
 // it over through internal/hostlink as an untyped value; its type is asserted
 // here, once, when the package is loaded.
-var withoutBody = hostlink.WithoutBody.(func(gotato.Event) gotato.Event)
+var withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 
 // The calls of a Writer that only the host makes are not part of this
 // package's API, for the reason the core keeps its own (decision 048): the
@@ -24,7 +24,7 @@ func init() {
 	hostlink.WithHolderCheck = withHolderCheck
 	hostlink.WithPublisher = withPublisher
 	hostlink.WithWaited = withWaited
-	hostlink.SetPublisher = func(w *Writer, publish func(gotato.Event)) { w.setPublisher(publish) }
+	hostlink.SetPublisher = func(w *Writer, publish func(core.Event)) { w.setPublisher(publish) }
 	hostlink.Resume = func(ctx context.Context, w *Writer) error { return w.resume(ctx) }
 	hostlink.WriteTimeout = writeTimeout
 }

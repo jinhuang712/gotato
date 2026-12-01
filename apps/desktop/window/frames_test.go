@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -73,8 +73,8 @@ func markFrames(fn func()) {
 // of the view.
 func waitingRun(t *testing.T, builds *int) *ui.Tester {
 	t.Helper()
-	a, cv := sampleConversation(t, func(e gotato.Event) bool {
-		_, ok := e.(gotato.RunStarted)
+	a, cv := sampleConversation(t, func(e core.Event) bool {
+		_, ok := e.(core.RunStarted)
 		return ok
 	})
 	if !cv.state.Run().Running {

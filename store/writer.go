@@ -9,14 +9,14 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Writer writes one Record's Entries to a Store, as the Instance that holds
 // the Record's Claim. Every change to the Record queues an Entry, and Flush
 // writes what is queued in one write.
 //
-// A Writer is also a gotato.Transcript and a gotato.Journal: given to a live
+// A Writer is also a core.Transcript and a core.Journal: given to a live
 // Session as its Transcript, it writes the Events of every step of a Run as
 // they happen, so a crash loses at most the step in flight, and returns them
 // numbered. Every Event it writes, a live Session's and the ones the Record
@@ -31,7 +31,7 @@ type Writer struct {
 	store   Records
 	rec     *record.Record
 	guard   func() error
-	publish func(gotato.Event)
+	publish func(core.Event)
 
 	mu     sync.Mutex
 	failed error
@@ -44,7 +44,7 @@ type WriterOption func(*writerConfig)
 type writerConfig struct {
 	guard   func() error
 	holder  func(ctx context.Context, holder record.Claim, busy bool) error
-	publish func(gotato.Event)
+	publish func(core.Event)
 	waited  bool
 	idle    bool
 }
@@ -68,7 +68,7 @@ func WithIdle() WriterOption {
 // returns the Writer. publish must not block, or call back into the Writer.
 //
 // It is for hosts that run Sessions on many Instances.
-func withPublisher(publish func(gotato.Event)) WriterOption {
+func withPublisher(publish func(core.Event)) WriterOption {
 	return func(c *writerConfig) { c.publish = publish }
 }
 
@@ -190,12 +190,12 @@ func OpenWriter(ctx context.Context, store Records, id, instance string, options
 			return nil, err
 		}
 	}
-	why := gotato.ClaimWhyIdle
+	why := core.ClaimWhyIdle
 	switch {
 	case config.waited:
-		why = gotato.ClaimWhyWaited
+		why = core.ClaimWhyWaited
 	case busy:
-		why = gotato.ClaimWhyWriterGone
+		why = core.ClaimWhyWriterGone
 	}
 	takeOver(r, instance, why, running)
 	w := &Writer{store: store, rec: r, guard: config.guard, publish: config.publish}
@@ -261,17 +261,17 @@ func View(ctx context.Context, store Records, id string) (*record.Record, error)
 // setPublisher sets the publisher, once the host knows where the Session's
 // Events go. It may be called at any time: it waits for a write in progress,
 // and the new publisher gets the Events of the writes after it.
-func (w *Writer) setPublisher(publish func(gotato.Event)) {
+func (w *Writer) setPublisher(publish func(core.Event)) {
 	w.mu.Lock()
 	w.publish = publish
 	w.mu.Unlock()
 }
 
-// Capabilities implements gotato.Transcript: a Writer is a durable Journal over
+// Capabilities implements core.Transcript: a Writer is a durable Journal over
 // its Record, stores every Entry (so the body of a spilled result can be read
 // back), catches a subscriber up from the store and restores the loaded Tools.
-func (w *Writer) Capabilities() gotato.Capabilities {
-	return gotato.Capabilities{ID: w.rec.ID(), Journal: w, Durable: true, Spill: true, Events: w, Loaded: w}
+func (w *Writer) Capabilities() core.Capabilities {
+	return core.Capabilities{ID: w.rec.ID(), Journal: w, Durable: true, Spill: true, Events: w, Loaded: w}
 }
 
 // Record returns the Record the Writer writes.
@@ -280,24 +280,24 @@ func (w *Writer) Record() *record.Record { return w.rec }
 // ID returns the Record's ID, so a live Session takes it as its own.
 func (w *Writer) ID() string { return w.rec.ID() }
 
-// Len implements gotato.Transcript.
+// Len implements core.Transcript.
 func (w *Writer) Len() int { return w.rec.Len() }
 
-// LoadedTools implements gotato.LoadedToolSource over the Record.
+// LoadedTools implements core.LoadedToolSource over the Record.
 func (w *Writer) LoadedTools() []string { return w.rec.LoadedTools() }
 
-// Messages implements gotato.Transcript.
+// Messages implements core.Transcript.
 func (w *Writer) Messages() []models.Message { return w.rec.Messages() }
 
-// Append implements gotato.Transcript. The Message is stored by the Event that
+// Append implements core.Transcript. The Message is stored by the Event that
 // carries it, which the Session writes next.
 func (w *Writer) Append(message models.Message) error { return w.rec.Append(message) }
 
-// Write implements gotato.Journal: it numbers events as the next Events of the
+// Write implements core.Journal: it numbers events as the next Events of the
 // Record, writes them with everything the Record had queued, hands them to the
 // publisher, and returns every Event written, so the step is durable, and
 // sent, when Write returns.
-func (w *Writer) Write(ctx context.Context, events []gotato.Event) ([]gotato.Event, error) {
+func (w *Writer) Write(ctx context.Context, events []core.Event) ([]core.Event, error) {
 	// [CONCURRENCY] numbering and writing are one step under w.mu, so a Flush from another goroutine cannot take these events in between; the lock order is w.mu, then record.mu.
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -307,10 +307,10 @@ func (w *Writer) Write(ctx context.Context, events []gotato.Event) ([]gotato.Eve
 	return w.flushLocked(ctx)
 }
 
-// EventsAfter implements gotato.EventSource: the stored Events after number
+// EventsAfter implements core.EventSource: the stored Events after number
 // after, read again from the store, at most limit of them. A subscriber that
 // fell behind catches up from it.
-func (w *Writer) EventsAfter(ctx context.Context, after uint64, limit int) ([]gotato.Event, error) {
+func (w *Writer) EventsAfter(ctx context.Context, after uint64, limit int) ([]core.Event, error) {
 	return StoredEvents(ctx, w.store, w.rec.ID(), after, limit)
 }
 
@@ -318,12 +318,12 @@ func (w *Writer) EventsAfter(ctx context.Context, after uint64, limit int) ([]go
 // in order, as typed Events: at most limit of them, or all when limit is 0 or
 // less. A tool_result_spilled Event comes without its body, as a subscriber
 // sees it: read_result reads the body.
-func StoredEvents(ctx context.Context, store Records, id string, after uint64, limit int) ([]gotato.Event, error) {
+func StoredEvents(ctx context.Context, store Records, id string, after uint64, limit int) ([]core.Event, error) {
 	entries, err := store.Log(ctx, id, after, limit)
 	if err != nil {
 		return nil, err
 	}
-	events := make([]gotato.Event, 0, len(entries))
+	events := make([]core.Event, 0, len(entries))
 	for _, entry := range entries {
 		event, err := entry.Event(models.SessionID(id))
 		if err != nil {
@@ -348,7 +348,7 @@ func (w *Writer) Flush(ctx context.Context) error {
 	return err
 }
 
-func (w *Writer) send(events []gotato.Event) {
+func (w *Writer) send(events []core.Event) {
 	w.mu.Lock()
 	publish := w.publish
 	w.mu.Unlock()
@@ -364,7 +364,7 @@ func (w *Writer) send(events []gotato.Event) {
 // them. It hands them to the publisher before the caller lets go of w.mu, the
 // lock that orders writes, so Events are published in the order they were
 // written.
-func (w *Writer) flushLocked(ctx context.Context) ([]gotato.Event, error) {
+func (w *Writer) flushLocked(ctx context.Context) ([]core.Event, error) {
 	// [DATA-LOSS] a write the caller canceled still lands whole, and a stalled Store cannot hold it for good.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
@@ -465,7 +465,7 @@ func classifyStore(err error, notRun bool) error {
 }
 
 // Writer implements these Extensions, which the compiler checks here.
-var _ gotato.EventSource = (*Writer)(nil)
-var _ gotato.Journal = (*Writer)(nil)
-var _ gotato.LoadedToolSource = (*Writer)(nil)
-var _ gotato.Transcript = (*Writer)(nil)
+var _ core.EventSource = (*Writer)(nil)
+var _ core.Journal = (*Writer)(nil)
+var _ core.LoadedToolSource = (*Writer)(nil)
+var _ core.Transcript = (*Writer)(nil)

@@ -15,7 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -135,9 +135,9 @@ func reply(ctx context.Context, t *testing.T, daemon *client.Client, session str
 	defer cancel()
 	state := timeline.New()
 	ended := false
-	err := daemon.Watch(ctx, session, client.Watcher{Apply: func(e gotato.Event) {
+	err := daemon.Watch(ctx, session, client.Watcher{Apply: func(e core.Event) {
 		state.Apply(e)
-		if _, ok := e.(gotato.RunEnded); ok {
+		if _, ok := e.(core.RunEnded); ok {
 			ended = true
 			cancel()
 		}

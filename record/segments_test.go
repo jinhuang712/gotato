@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -28,7 +28,7 @@ func TestLoadedContextDoesNotAliasClosedSegments(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	segment := gotato.Segment{
+	segment := core.Segment{
 		From: time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 10, 24, 10, 0, 0, 0, time.UTC),
 		Messages: []models.Message{models.UserMessage("rendered")}, Recap: "recap",
 	}
@@ -36,7 +36,7 @@ func TestLoadedContextDoesNotAliasClosedSegments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyPastCeiling, []int{closed.Number}, nil, nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyPastCeiling, []int{closed.Number}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Flush(ctx); err != nil {

@@ -13,7 +13,7 @@
 // a drift between the two fails the first program that imports both instead of
 // a call in the middle of a Run:
 //
-//	var withFeed = hostlink.WithFeed.(func(*gotato.Feed) gotato.SessionOption)
+//	var withFeed = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
 //
 // The types are the core's, and this package may not import the core (the core
 // imports it), so each value is an any and its type is stated here, in the
@@ -32,67 +32,67 @@ package hostlink
 
 // The host calls. Each is nil until the core is loaded, and set by its init.
 var (
-	// WithFeed is func(*gotato.Feed) gotato.SessionOption: the Session
+	// WithFeed is func(*core.Feed) core.SessionOption: the Session
 	// publishes its Events to a Feed the host owns instead of one of its own.
 	// When the Transcript is a Journal, that Journal (a store.Writer) is the
 	// Feed's one sender of stored Events, and the Session sends its deltas.
 	WithFeed any
-	// WithRunStart is func(func(models.RunID)) gotato.SessionOption: the
+	// WithRunStart is func(func(models.RunID)) core.SessionOption: the
 	// Session calls it with each Run's ID as the Run starts.
 	WithRunStart any
-	// WithQueueHandoff is func() gotato.SessionOption: a Session keeps the
+	// WithQueueHandoff is func() core.SessionOption: a Session keeps the
 	// messages still queued when a Run completes or fails, for the host to
 	// take.
 	WithQueueHandoff any
-	// WithRequestID is func(string) gotato.SessionOption: the caller's
+	// WithRequestID is func(string) core.SessionOption: the caller's
 	// identifier of the request that makes the Session run.
 	WithRequestID any
 
-	// TakeQueued is func(*gotato.Session) []gotato.Queued: it removes and
+	// TakeQueued is func(*core.Session) []core.Queued: it removes and
 	// returns the messages that wait in a Session's queues, without an Event.
 	TakeQueued any
-	// Requeue is func(*gotato.Session, []gotato.Queued) []gotato.Queued: it
+	// Requeue is func(*core.Session, []core.Queued) []core.Queued: it
 	// puts messages taken from another Session into this one's queues and
 	// returns those that did not fit.
 	Requeue any
-	// DropQueued is func(*gotato.Session, []gotato.Queued, string): it reports
+	// DropQueued is func(*core.Session, []core.Queued, string): it reports
 	// messages that will not run, with why.
 	DropQueued any
-	// Published is func(*gotato.Session) uint64: how many Events the Session
+	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any
-	// FeedLast is func(*gotato.Feed) uint64: the Number of the last stored
+	// FeedLast is func(*core.Feed) uint64: the Number of the last stored
 	// Event a Feed was given, which counts a Run that stored nothing.
 	FeedLast any
 
-	// NewFeed is func(gotato.EventSource) *gotato.Feed: the Feed of one Record.
+	// NewFeed is func(core.EventSource) *core.Feed: the Feed of one Record.
 	NewFeed any
-	// NewInstanceFeed is func() *gotato.Feed: the Feed of an Instance, which
+	// NewInstanceFeed is func() *core.Feed: the Feed of an Instance, which
 	// mixes every Session's Events with its own.
 	NewInstanceFeed any
-	// MirrorTo is func(*gotato.Feed, *gotato.Feed): every Event published to
+	// MirrorTo is func(*core.Feed, *core.Feed): every Event published to
 	// the first is also published to the second.
 	MirrorTo any
-	// SetLabel is func(*gotato.Feed, string): the label that goes with every
+	// SetLabel is func(*core.Feed, string): the label that goes with every
 	// Event of a Feed when it is mirrored.
 	SetLabel any
-	// Publish is func(*gotato.Feed, gotato.Event): puts an Event in every
+	// Publish is func(*core.Feed, core.Event): puts an Event in every
 	// subscriber's queue.
 	Publish any
-	// PublishLabeled is func(*gotato.Feed, gotato.Event, string): Publish with
+	// PublishLabeled is func(*core.Feed, core.Event, string): Publish with
 	// the label a subscriber's filter sees.
 	PublishLabeled any
 
-	// QueueNotice is func(context.Context, *gotato.Session, models.Message)
+	// QueueNotice is func(context.Context, *core.Session, models.Message)
 	// (uint64, error): it queues a notice Message of any source and kind, as
 	// Session.Notice does, for the host that speaks for Gotato (time_away).
 	QueueNotice any
 	// SubscribeVerify is func(func(context.Context) error)
-	// gotato.SubscribeOption: a Session's stream runs the check after every
+	// core.SubscribeOption: a Session's stream runs the check after every
 	// read from the source that returned Events, and ends with its error.
 	SubscribeVerify any
-	// SubscribeLabelFilter is func(func(gotato.Event, string) bool)
-	// gotato.SubscribeOption: it keeps only the Events for which keep returns
+	// SubscribeLabelFilter is func(func(core.Event, string) bool)
+	// core.SubscribeOption: it keeps only the Events for which keep returns
 	// true, given the label of the Feed the Event was mirrored from.
 	SubscribeLabelFilter any
 )
@@ -101,13 +101,13 @@ var (
 // writer number, name and store Events. Each is nil until the core is loaded,
 // and set by its init.
 var (
-	// WithNumber is func(gotato.Event, uint64) gotato.Event: a copy of the
+	// WithNumber is func(core.Event, uint64) core.Event: a copy of the
 	// Event whose Number is the given one.
 	WithNumber any
-	// WithSession is func(gotato.Event, models.SessionID) gotato.Event: a copy
+	// WithSession is func(core.Event, models.SessionID) core.Event: a copy
 	// of the Event whose SessionID is the given one, when it has none.
 	WithSession any
-	// WithoutBody is func(gotato.Event) gotato.Event: the Event as subscribers
+	// WithoutBody is func(core.Event) core.Event: the Event as subscribers
 	// and the retained window see it, a ToolResultSpilled without its Body.
 	WithoutBody any
 )
@@ -124,13 +124,13 @@ var (
 	// store.WriterOption: OpenWriter asks the check before it claims a Record
 	// that another Instance holds, with that Claim and whether it is busy.
 	WithHolderCheck any
-	// WithPublisher is func(func(gotato.Event)) store.WriterOption: the
+	// WithPublisher is func(func(core.Event)) store.WriterOption: the
 	// Writer hands every Event it writes to the publisher.
 	WithPublisher any
 	// WithWaited is func() store.WriterOption: the caller waited for the
 	// Record's Writer to finish before it opened the Record.
 	WithWaited any
-	// SetPublisher is func(*store.Writer, func(gotato.Event)): the publisher
+	// SetPublisher is func(*store.Writer, func(core.Event)): the publisher
 	// of a Writer, set once the host knows where the Session's Events go.
 	SetPublisher any
 	// Resume is func(context.Context, *store.Writer) error: it claims the
@@ -161,7 +161,7 @@ var (
 	// EstimateTokens is func([]models.Message) int: the bytes/4 estimate of
 	// the JSON encoding of the Messages a provider would receive.
 	EstimateTokens any
-	// ReportOf is func(gotato.ContextInspection) record.Report: the Report of
+	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
 	ReportOf any
 )
@@ -169,12 +169,12 @@ var (
 // The calls of the core that the inspection of a Record and the host's own
 // notices make. Each is nil until the core is loaded, and set by its init.
 var (
-	// AssembleRequest is func(gotato.ModelContext, []models.ToolSpec)
+	// AssembleRequest is func(core.ModelContext, []models.ToolSpec)
 	// (models.ModelRequest, string): the request a Session sends for a built
 	// Context and the visible Tools, with its prefix hash.
 	AssembleRequest any
-	// EstimateContext is func(gotato.ModelContext, models.ModelRequest)
-	// gotato.ContextEstimate: the estimate, in tokens, of each part of the
+	// EstimateContext is func(core.ModelContext, models.ModelRequest)
+	// core.ContextEstimate: the estimate, in tokens, of each part of the
 	// request built from a Context.
 	EstimateContext any
 	// NewNotice is func(models.NoticeSource, string, string) models.Message: a

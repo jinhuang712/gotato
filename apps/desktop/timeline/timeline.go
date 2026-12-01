@@ -11,7 +11,7 @@ package timeline
 import (
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -60,10 +60,10 @@ type Item struct {
 	// NoticeKind is the kind of a notice Item.
 	NoticeKind string
 	// Compaction is what a compaction Item replaced.
-	Compaction *gotato.Compaction
+	Compaction *core.Compaction
 	// Status and Cause say how a run_end Item's Run ended. Only a Run that did
 	// not complete makes one.
-	Status gotato.RunStatus
+	Status core.RunStatus
 	Cause  models.ErrorCode
 }
 
@@ -134,14 +134,14 @@ type Run struct {
 	StartedAt, EndedAt time.Time
 	Turns, ToolCalls   int
 	// Status is how the last Run that ended ended.
-	Status gotato.RunStatus
+	Status core.RunStatus
 }
 
 // Queued is a message a Client sent that waits for its point in the Run, or
 // was dropped before it got there.
 type Queued struct {
 	ID     models.MessageID
-	Source gotato.MessageSource
+	Source core.MessageSource
 	// Text is the text NoteQueued gave, or empty.
 	Text string
 	At   time.Time

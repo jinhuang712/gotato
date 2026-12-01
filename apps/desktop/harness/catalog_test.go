@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -93,7 +93,7 @@ func TestAnOldModelIDResolves(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(info.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
 	if agent := r.metadata(info.ID)["gotato.agent"]; agent != "anthropic/claude-opus-5-5@low" {
 		t.Errorf("gotato.agent = %q, want the whole ID", agent)
 	}
@@ -115,7 +115,7 @@ func TestAnEffortIsTheModelsOwn(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "gw/plain"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := r.session(s.ID); got.Model != "gw/plain" || got.Effort != "" {
 		t.Errorf("session = %s@%s, want gw/plain with no effort", got.Model, got.Effort)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -52,8 +52,8 @@ func (f *fixture) commit(m models.Message, minute int) models.Message {
 	if err := f.writer.Append(m); err != nil {
 		f.t.Fatal(err)
 	}
-	header := gotato.Header{Time: f.base.Add(time.Duration(minute) * time.Minute), RunID: m.RunID}
-	if _, err := f.writer.Write(f.ctx, []gotato.Event{gotato.MessageCommitted{Header: header, Message: m, Source: gotato.MessageSourcePrompt}}); err != nil {
+	header := core.Header{Time: f.base.Add(time.Duration(minute) * time.Minute), RunID: m.RunID}
+	if _, err := f.writer.Write(f.ctx, []core.Event{core.MessageCommitted{Header: header, Message: m, Source: core.MessageSourcePrompt}}); err != nil {
 		f.t.Fatal(err)
 	}
 	return m
@@ -100,7 +100,7 @@ func (f *fixture) calls(run, text string, minute int, statuses map[string]models
 
 func (f *fixture) load(id string) {
 	f.t.Helper()
-	if _, err := f.writer.Write(f.ctx, []gotato.Event{gotato.ToolLoaded{Time: f.base, ToolID: id, Why: gotato.ToolLoadedWhyNames}}); err != nil {
+	if _, err := f.writer.Write(f.ctx, []core.Event{core.ToolLoaded{Time: f.base, ToolID: id, Why: core.ToolLoadedWhyNames}}); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -179,10 +179,10 @@ func encode(t *testing.T, messages []models.Message) string {
 }
 
 // whyOf lists why each compaction of the Record ran, in order.
-func whyOf(rcd *record.Record) []gotato.CompactionWhy {
-	var out []gotato.CompactionWhy
+func whyOf(rcd *record.Record) []core.CompactionWhy {
+	var out []core.CompactionWhy
 	for _, event := range rcd.Events() {
-		if ended, ok := event.(gotato.CompactionEnded); ok {
+		if ended, ok := event.(core.CompactionEnded); ok {
 			out = append(out, ended.Why)
 		}
 	}
@@ -191,16 +191,16 @@ func whyOf(rcd *record.Record) []gotato.CompactionWhy {
 
 func (l *live) must(model models.Model, prompt string) {
 	l.t.Helper()
-	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != gotato.RunStatusCompleted {
+	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != core.RunStatusCompleted {
 		l.t.Fatalf("%q: %+v, %v", prompt, result, err)
 	}
 }
 
 // run plays one prompt with model and a tool that returns result.
-func (l *live) run(model models.Model, prompt, result string) (gotato.RunResult, error) {
+func (l *live) run(model models.Model, prompt, result string) (core.RunResult, error) {
 	l.t.Helper()
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(l.writer),
-		gotato.WithTools(testkit.NewFakeTool("demo.read", result)), gotato.WithExtension(l.auto))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(l.writer),
+		core.WithTools(testkit.NewFakeTool("demo.read", result)), core.WithExtension(l.auto))
 	if err != nil {
 		l.t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ type mergeConfig struct {
 	BudgetTokens  int
 	CeilingTokens int
 	Recap         record.RecapWriter
-	Why           gotato.CompactionWhy
+	Why           core.CompactionWhy
 	Location      *time.Location
 }
 
@@ -321,7 +321,7 @@ func mustMerge(t *testing.T, rec *record.Record, cfg mergeConfig) record.MergeRe
 	return result
 }
 
-func sizes(segments []gotato.Segment) (out []int, total int) {
+func sizes(segments []core.Segment) (out []int, total int) {
 	for _, segment := range segments {
 		n := record.EstimateTokens(segment.Messages)
 		out = append(out, n)
@@ -374,8 +374,8 @@ func idMessage(id, role, text string) models.Message {
 	return message
 }
 
-func rendered(number int, texts ...string) gotato.Segment {
-	segment := gotato.Segment{Number: number, From: time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 10, 24, 10, 0, 0, 0, time.UTC)}
+func rendered(number int, texts ...string) core.Segment {
+	segment := core.Segment{Number: number, From: time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 10, 24, 10, 0, 0, 0, time.UTC)}
 	for i, text := range texts {
 		role := "user"
 		if i%2 == 1 {

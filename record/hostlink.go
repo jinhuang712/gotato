@@ -1,7 +1,7 @@
 package record
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -13,10 +13,10 @@ import (
 // drift between the core and the Record fails the first program that imports
 // both and not a write in the middle of a Run.
 var (
-	withNumber  = hostlink.WithNumber.(func(gotato.Event, uint64) gotato.Event)
-	withSession = hostlink.WithSession.(func(gotato.Event, models.SessionID) gotato.Event)
-	withoutBody = hostlink.WithoutBody.(func(gotato.Event) gotato.Event)
+	withNumber  = hostlink.WithNumber.(func(core.Event, uint64) core.Event)
+	withSession = hostlink.WithSession.(func(core.Event, models.SessionID) core.Event)
+	withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 
-	assembleRequest = hostlink.AssembleRequest.(func(gotato.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
-	estimateContext = hostlink.EstimateContext.(func(gotato.ModelContext, models.ModelRequest) gotato.ContextEstimate)
+	assembleRequest = hostlink.AssembleRequest.(func(core.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
+	estimateContext = hostlink.EstimateContext.(func(core.ModelContext, models.ModelRequest) core.ContextEstimate)
 )

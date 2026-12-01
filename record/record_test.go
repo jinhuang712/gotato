@@ -9,15 +9,15 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 var (
-	_ gotato.Transcript = (*record.Record)(nil)
-	_ gotato.Journal    = (*record.Record)(nil)
-	_ gotato.Journal    = (*store.Writer)(nil)
+	_ core.Transcript = (*record.Record)(nil)
+	_ core.Journal    = (*record.Record)(nil)
+	_ core.Journal    = (*store.Writer)(nil)
 )
 
 // A Record is a Journal in memory: a live Session over record.New() writes
@@ -33,18 +33,18 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 		append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: models.Usage{InputTokens: 4, OutputTokens: 3, TotalTokens: 7}}}, testkit.Text("one")...),
 		append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: models.Usage{InputTokens: 5, OutputTokens: 4, TotalTokens: 9}}}, testkit.Text("two")...),
 	)
-	live, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(r))
+	live, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(r))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = live.Close(ctx) }()
 
 	first, err := live.Prompt(ctx, models.UserMessage("q1"))
-	if err != nil || first.Status != gotato.RunStatusCompleted {
+	if err != nil || first.Status != core.RunStatusCompleted {
 		t.Fatalf("Prompt = %+v, %v", first, err)
 	}
 	runs := r.Runs()
-	if len(runs) != 1 || runs[0].RunID != first.RunID || runs[0].Status != gotato.RunStatusCompleted || runs[0].Turns != 1 || runs[0].StartedAt.IsZero() || runs[0].EndedAt.IsZero() {
+	if len(runs) != 1 || runs[0].RunID != first.RunID || runs[0].Status != core.RunStatusCompleted || runs[0].Turns != 1 || runs[0].StartedAt.IsZero() || runs[0].EndedAt.IsZero() {
 		t.Fatalf("Runs = %+v", runs)
 	}
 	if usage := r.Usage(); usage.TotalTokens != 7 || usage.InputTokens != 4 {
@@ -57,18 +57,18 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 			t.Fatalf("event %d = %s numbered %d for %q", i, event.Kind(), event.Head().Number, event.Head().SessionID)
 		}
 		switch e := event.(type) {
-		case gotato.RunStarted:
+		case core.RunStarted:
 			started++
 			if e.RunID != first.RunID {
 				t.Fatalf("run_started for %s, want %s", e.RunID, first.RunID)
 			}
-		case gotato.RunEnded:
+		case core.RunEnded:
 			ended++
-			if e.RunID != first.RunID || e.Status != gotato.RunStatusCompleted || e.Usage.TotalTokens != 7 {
+			if e.RunID != first.RunID || e.Status != core.RunStatusCompleted || e.Usage.TotalTokens != 7 {
 				t.Fatalf("run_ended = %+v", e)
 			}
 		}
-		if event.Class() != gotato.EventClassStored {
+		if event.Class() != core.EventClassStored {
 			t.Fatalf("the Record keeps a %s Event: %s", event.Class(), event.Kind())
 		}
 	}
@@ -84,7 +84,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 	if runs := r.Runs(); len(runs) != 2 || r.Usage().TotalTokens != 16 {
 		t.Fatalf("after two Runs: %+v usage %+v", runs, r.Usage())
 	}
-	if all := r.Events(); all[len(all)-1].Head().Number <= last || all[len(all)-1].Kind() != gotato.EventKindRunEnded {
+	if all := r.Events(); all[len(all)-1].Head().Number <= last || all[len(all)-1].Kind() != core.EventKindRunEnded {
 		t.Fatalf("after two Runs the last Event is %s numbered %d (was %d)", all[len(all)-1].Kind(), all[len(all)-1].Head().Number, last)
 	}
 	if r.Len() != 4 {
@@ -108,9 +108,9 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	for _, text := range []string{"one", "two", "three"} {
 		journaltest.Commit(t, writer, models.UserMessage(text))
 	}
-	writer.Record().Checkpoint(gotato.CompactionWhyBeforeUnload,
+	writer.Record().Checkpoint(core.CompactionWhyBeforeUnload,
 		[]models.Message{models.AssistantMessage("summary"), models.UserMessage("three")},
-		&gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
+		&core.Compaction{ReplacedMessages: 2, Recap: "test"})
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	}
 	var checkpoint record.Entry
 	for _, entry := range entries {
-		if entry.Kind == gotato.EventKindCompactionEnded {
+		if entry.Kind == core.EventKindCompactionEnded {
 			checkpoint = entry
 		}
 	}
@@ -133,11 +133,11 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ended, ok := event.(gotato.CompactionEnded)
+	ended, ok := event.(core.CompactionEnded)
 	if !ok {
-		t.Fatalf("event = %T, want gotato.CompactionEnded", event)
+		t.Fatalf("event = %T, want core.CompactionEnded", event)
 	}
-	if ended.Why != gotato.CompactionWhyBeforeUnload || ended.Compaction == nil || ended.Compaction.ReplacedMessages != 2 || len(ended.Messages) != 2 || len(ended.History) != 1 {
+	if ended.Why != core.CompactionWhyBeforeUnload || ended.Compaction == nil || ended.Compaction.ReplacedMessages != 2 || len(ended.Messages) != 2 || len(ended.History) != 1 {
 		t.Fatalf("compaction_ended = %+v", ended)
 	}
 	loaded, err := st.Load(ctx, "cp-1")
@@ -163,7 +163,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	if err != nil || view.Len() != 3 || view.Head() != 7 {
 		t.Fatalf("View = %v, %v", view, err)
 	}
-	if kinds := journaltest.StoredKinds(t, st, "cp-1", 0); len(kinds) != 7 || kinds[2] != gotato.EventKindMessageCommitted {
+	if kinds := journaltest.StoredKinds(t, st, "cp-1", 0); len(kinds) != 7 || kinds[2] != core.EventKindMessageCommitted {
 		t.Fatalf("stored kinds = %v", kinds)
 	}
 }
@@ -195,10 +195,10 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 		t.Fatalf("a failed compaction changed the Messages: %d", writer.Record().Len())
 	}
 	got := journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)))
-	if len(got) != 2 || got[0] != gotato.EventKindCompactionStarted || got[1] != gotato.EventKindCompactionFailed {
+	if len(got) != 2 || got[0] != core.EventKindCompactionStarted || got[1] != core.EventKindCompactionFailed {
 		t.Fatalf("after a failed compaction: %v", got)
 	}
-	result, err := record.Compact(ctx, writer.Record(), record.Compactor{}, record.CompactConfig{KeepMessages: 2}, record.WithCompactionWhy(gotato.CompactionWhyPastCeiling))
+	result, err := record.Compact(ctx, writer.Record(), record.Compactor{}, record.CompactConfig{KeepMessages: 2}, record.WithCompactionWhy(core.CompactionWhyPastCeiling))
 	if err != nil || !result.Replaced {
 		t.Fatalf("Compact = %+v, %v", result, err)
 	}
@@ -206,18 +206,18 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)+2))
-	if len(got) != 3 || got[0] != gotato.EventKindCompactionStarted || got[1] != gotato.EventKindSegmentClosed || got[2] != gotato.EventKindCompactionEnded {
+	if len(got) != 3 || got[0] != core.EventKindCompactionStarted || got[1] != core.EventKindSegmentClosed || got[2] != core.EventKindCompactionEnded {
 		t.Fatalf("after a compaction: %v", got)
 	}
 	events, err := store.StoredEvents(ctx, st, "cmp-1", uint64(len(before)+2), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if events[0].(gotato.CompactionStarted).Why != gotato.CompactionWhyPastCeiling || events[2].(gotato.CompactionEnded).Why != gotato.CompactionWhyPastCeiling {
+	if events[0].(core.CompactionStarted).Why != core.CompactionWhyPastCeiling || events[2].(core.CompactionEnded).Why != core.CompactionWhyPastCeiling {
 		t.Fatalf("events = %+v", events)
 	}
 	loaded, err := st.Load(ctx, "cmp-1")
-	if err != nil || loaded.Entries[0].Kind != gotato.EventKindCompactionEnded {
+	if err != nil || loaded.Entries[0].Kind != core.EventKindCompactionEnded {
 		t.Fatalf("a load starts at %v, %v; want the compaction_ended Checkpoint", loaded.Entries[0].Kind, err)
 	}
 }
@@ -236,7 +236,7 @@ func TestLiveSessionTakesItsRecordID(t *testing.T) {
 			t.Fatalf("%s carries session_id %q, want order-42", event.Kind(), event.Head().SessionID)
 		}
 	}
-	live, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}))
+	live, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,14 +253,14 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 		append(testkit.Script{{Kind: models.ModelEventKindUsage, Usage: models.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2}}}, testkit.Text("done")...),
 	)
 	result := journaltest.RunSession(t, s, model, "use-tool")
-	if result.Status != gotato.RunStatusCompleted {
+	if result.Status != core.RunStatusCompleted {
 		t.Fatalf("status = %s", result.Status)
 	}
 	if s.Len() != 4 {
 		t.Fatalf("messages = %d, want user, assistant(tool call), tool_result, assistant", s.Len())
 	}
 	runs := s.Runs()
-	if len(runs) != 1 || runs[0].Status != gotato.RunStatusCompleted || runs[0].Turns != 2 || runs[0].ToolCalls != 1 {
+	if len(runs) != 1 || runs[0].Status != core.RunStatusCompleted || runs[0].Turns != 2 || runs[0].ToolCalls != 1 {
 		t.Fatalf("runs = %+v", runs)
 	}
 	if usage := s.Usage(); usage.TotalTokens != 15 || usage.CacheReadTokens != 6 || usage.CacheWriteTokens != 2 {
@@ -274,12 +274,12 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 		t.Fatal("no events recorded")
 	}
 	kinds := journaltest.KindsOf(events)
-	if kinds[0] != gotato.EventKindRunStarted || kinds[len(kinds)-1] != gotato.EventKindRunEnded {
+	if kinds[0] != core.EventKindRunStarted || kinds[len(kinds)-1] != core.EventKindRunEnded {
 		t.Fatalf("events = %v", kinds)
 	}
 	var built int
 	for _, event := range events {
-		if event.Kind() == gotato.EventKindContextBuilt {
+		if event.Kind() == core.EventKindContextBuilt {
 			built++
 		}
 	}
@@ -323,16 +323,16 @@ func TestSummaryMetadataIsIsolated(t *testing.T) {
 	}
 }
 
-func loaded(id string) gotato.Event {
-	return gotato.ToolLoaded{Header: journaltest.Header(), ToolID: id, Why: gotato.ToolLoadedWhyNames}
+func loaded(id string) core.Event {
+	return core.ToolLoaded{Header: journaltest.Header(), ToolID: id, Why: core.ToolLoadedWhyNames}
 }
 
-func unloaded(id string) gotato.Event {
-	return gotato.ToolUnloaded{Header: journaltest.Header(), ToolID: id, Why: gotato.ToolUnloadedWhyCompaction}
+func unloaded(id string) core.Event {
+	return core.ToolUnloaded{Header: journaltest.Header(), ToolID: id, Why: core.ToolUnloadedWhyCompaction}
 }
 
 func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
-	if layer, err := record.LayerOf(gotato.EventKindToolLoaded); err != nil || layer != record.LayerFact {
+	if layer, err := record.LayerOf(core.EventKindToolLoaded); err != nil || layer != record.LayerFact {
 		t.Fatal("tool_loaded is not a fact")
 	}
 	ctx := context.Background()
@@ -341,7 +341,7 @@ func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Write(ctx, []gotato.Event{loaded("files.read"), loaded("mail.send"), loaded("files.read")}); err != nil {
+	if _, err := w.Write(ctx, []core.Event{loaded("files.read"), loaded("mail.send"), loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Record().LoadedTools(); !reflect.DeepEqual(got, []string{"files.read", "mail.send"}) {
@@ -360,7 +360,7 @@ func TestLoadedToolsAreFactsOfTheRecord(t *testing.T) {
 }
 
 func TestAnUnloadIsAFactAndRemovesTheTool(t *testing.T) {
-	if layer, err := record.LayerOf(gotato.EventKindToolUnloaded); err != nil || layer != record.LayerFact {
+	if layer, err := record.LayerOf(core.EventKindToolUnloaded); err != nil || layer != record.LayerFact {
 		t.Fatal("tool_unloaded is not a fact")
 	}
 	ctx := context.Background()
@@ -369,7 +369,7 @@ func TestAnUnloadIsAFactAndRemovesTheTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Write(ctx, []gotato.Event{loaded("files.read"), loaded("mail.send"), unloaded("files.read")}); err != nil {
+	if _, err := w.Write(ctx, []core.Event{loaded("files.read"), loaded("mail.send"), unloaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Release(ctx); err != nil {
@@ -392,11 +392,11 @@ func TestCheckpointKeepsLoadedTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	journaltest.Commit(t, w, models.UserMessage("one"))
-	if _, err := w.Write(ctx, []gotato.Event{loaded("files.read")}); err != nil {
+	if _, err := w.Write(ctx, []core.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
-	w.Record().Checkpoint(gotato.CompactionWhyOnDemand, []models.Message{models.AssistantMessage("summary")}, nil)
-	if _, err := w.Write(ctx, []gotato.Event{loaded("mail.send")}); err != nil {
+	w.Record().Checkpoint(core.CompactionWhyOnDemand, []models.Message{models.AssistantMessage("summary")}, nil)
+	if _, err := w.Write(ctx, []core.Event{loaded("mail.send")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.Release(ctx); err != nil {
@@ -422,7 +422,7 @@ func TestCheckpointKeepsLoadedTools(t *testing.T) {
 
 func TestForkCopiesLoadedTools(t *testing.T) {
 	parent := record.New()
-	if _, err := parent.Write(context.Background(), []gotato.Event{loaded("files.read")}); err != nil {
+	if _, err := parent.Write(context.Background(), []core.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
 	child := record.Fork(parent)
@@ -439,7 +439,7 @@ func TestForkCopiesLoadedTools(t *testing.T) {
 		t.Fatalf("rebuilt fork LoadedTools = %v", got)
 	}
 	// And the two are independent.
-	if _, err := child.Write(context.Background(), []gotato.Event{loaded("mail.send")}); err != nil {
+	if _, err := child.Write(context.Background(), []core.Event{loaded("mail.send")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := parent.LoadedTools(); !reflect.DeepEqual(got, []string{"files.read"}) {
@@ -449,7 +449,7 @@ func TestForkCopiesLoadedTools(t *testing.T) {
 
 func TestDocumentRoundTripKeepsLoadedTools(t *testing.T) {
 	r := record.New()
-	if _, err := r.Write(context.Background(), []gotato.Event{loaded("files.read")}); err != nil {
+	if _, err := r.Write(context.Background(), []core.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := record.FromDocument(r.Snapshot())
@@ -481,6 +481,6 @@ func TestARecordWithoutLoadsRestoresNone(t *testing.T) {
 }
 
 var (
-	_ gotato.LoadedToolSource = (*record.Record)(nil)
-	_ gotato.LoadedToolSource = (*store.Writer)(nil)
+	_ core.LoadedToolSource = (*record.Record)(nil)
+	_ core.LoadedToolSource = (*store.Writer)(nil)
 )

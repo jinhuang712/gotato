@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -88,7 +88,7 @@ func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		}
 	}
-	sink := func(event gotato.Event) error { return writeEvent(w, flusher, event) }
+	sink := func(event core.Event) error { return writeEvent(w, flusher, event) }
 	// The stream answers 200 once the Run is starting, holding its Session. A
 	// request refused before that (draining, at capacity, busy here or on
 	// another Instance, a Session that does not exist, an unknown Agent) never

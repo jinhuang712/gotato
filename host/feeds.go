@@ -4,14 +4,14 @@ import (
 	"context"
 	"sync"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
 // feedSet is the Runner's Feeds: the Instance's own stream, and the Feeds of
 // the Records in use, one per Session ID and epoch, each mirrored to it.
 type feedSet struct {
-	instance *gotato.Feed
+	instance *core.Feed
 	mu       sync.Mutex
 	byKey    map[feedKey]*sessionFeed
 }
@@ -20,7 +20,7 @@ type feedSet struct {
 // Run, every subscriber and every write that concerns the Record while any of
 // them is active. It is mirrored to the Instance's Feed.
 type sessionFeed struct {
-	feed *gotato.Feed
+	feed *core.Feed
 	refs int
 }
 
@@ -36,7 +36,7 @@ type feedKey struct {
 
 // acquireFeed returns the Record's Feed, creating it on first use, and counts
 // one more user of it. A Feed catches a slow subscriber up from the store.
-func (r *Runner) acquireFeed(key feedKey, agent string) *gotato.Feed {
+func (r *Runner) acquireFeed(key feedKey, agent string) *core.Feed {
 	r.feeds.mu.Lock()
 	defer r.feeds.mu.Unlock()
 	entry := r.feeds.byKey[key]
@@ -75,8 +75,8 @@ func (r *Runner) releaseFeed(key feedKey) {
 // publisher returns the function that hands Events a Writer wrote outside a
 // live Session, such as a claim or a release, to the Record's Feed when this
 // Instance has one, and to the Instance's otherwise.
-func (r *Runner) publisher(key feedKey, agent string) func(gotato.Event) {
-	return func(event gotato.Event) {
+func (r *Runner) publisher(key feedKey, agent string) func(core.Event) {
+	return func(event core.Event) {
 		r.feeds.mu.Lock()
 		entry := r.feeds.byKey[key]
 		r.feeds.mu.Unlock()
@@ -93,7 +93,7 @@ func (r *Runner) publisher(key feedKey, agent string) func(gotato.Event) {
 // the load told the Record's epoch, and sets it as the Writer's publisher, so
 // the Writer sends every later write there itself, a live Session's among
 // them.
-func (r *Runner) publishOpened(writer *store.Writer, early []gotato.Event, agent string) {
+func (r *Runner) publishOpened(writer *store.Writer, early []core.Event, agent string) {
 	publish := r.publisher(feedKey{writer.ID(), writer.Record().RecordEpoch()}, agent)
 	setPublisher(writer, publish)
 	for _, event := range early {
@@ -103,7 +103,7 @@ func (r *Runner) publishOpened(writer *store.Writer, early []gotato.Event, agent
 
 // notice publishes an Instance Event: one that happens where no Record can take
 // it. It goes to the Instance's subscribers only.
-func (r *Runner) notice(event gotato.Event, agent string) {
+func (r *Runner) notice(event core.Event, agent string) {
 	publishLabeled(r.feeds.instance, event, agent)
 }
 
@@ -114,42 +114,42 @@ type storeSource struct {
 	id    string
 }
 
-func (s storeSource) EventsAfter(ctx context.Context, after uint64, limit int) ([]gotato.Event, error) {
+func (s storeSource) EventsAfter(ctx context.Context, after uint64, limit int) ([]core.Event, error) {
 	return store.StoredEvents(ctx, s.store, s.id, after, limit)
 }
 
 // SubscribeInstance starts a Subscription to the Instance's stream: every
 // Event of every Session this Instance serves, and its own Instance Events,
 // such as session_loaded and liveness_lapsed. Options keep only some of them:
-// ForAgents, or gotato.SubscribeFilter. The stream has no single number: a
+// ForAgents, or core.SubscribeFilter. The stream has no single number: a
 // subscriber that reads too slowly skips Events and is told how many, with an
 // events_skipped Event; each stored Event names its Session and number, so what
 // it missed can be read from the Record. A Run that is not saved, because it
 // sets SkipSave, has no Events here.
-func (r *Runner) SubscribeInstance(ctx context.Context, options ...gotato.SubscribeOption) (gotato.Subscription, error) {
+func (r *Runner) SubscribeInstance(ctx context.Context, options ...core.SubscribeOption) (core.Subscription, error) {
 	return r.feeds.instance.Subscribe(ctx, options...)
 }
 
 // ForAgents keeps only the Events of Sessions of the named Agents. The Instance
 // Events that concern no Session, such as liveness_lapsed, are left out too.
-func ForAgents(agents ...string) gotato.SubscribeOption {
+func ForAgents(agents ...string) core.SubscribeOption {
 	keep := map[string]bool{}
 	for _, agent := range agents {
 		keep[agent] = true
 	}
-	return subscribeLabelFilter(func(_ gotato.Event, label string) bool {
+	return subscribeLabelFilter(func(_ core.Event, label string) bool {
 		return label != "" && keep[label]
 	})
 }
 
 // feedSubscription gives a Session's Feed back when its Subscription ends.
 type feedSubscription struct {
-	gotato.Subscription
+	core.Subscription
 	once    sync.Once
 	release func()
 }
 
-func (s *feedSubscription) Next(ctx context.Context) (gotato.Event, error) {
+func (s *feedSubscription) Next(ctx context.Context) (core.Event, error) {
 	event, err := s.Subscription.Next(ctx)
 	if err != nil && ctx.Err() == nil {
 		s.done()

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
@@ -57,13 +57,13 @@ func (r ReadBack) segmentTool() models.Tool {
 type segmentRef struct {
 	number   int
 	from, to time.Time
-	source   gotato.SegmentSource
+	source   core.SegmentSource
 }
 
 // refsOf lists, oldest first, every Segment the Context stands for, with
 // where its Messages are: the Segments it holds, and those a merged Segment
 // stands for.
-func refsOf(segments []gotato.Segment) (refs []segmentRef, merged map[int][]int) {
+func refsOf(segments []core.Segment) (refs []segmentRef, merged map[int][]int) {
 	merged = map[int][]int{}
 	for _, segment := range segments {
 		if len(segment.Merged) == 0 {
@@ -253,7 +253,7 @@ func (o *originalLines) message(message models.Message) {
 			continue
 		}
 		label := "[" + string(message.Role) + "]"
-		if part.Metadata[gotato.MetaTag] == gotato.TagNotice {
+		if part.Metadata[core.MetaTag] == core.TagNotice {
 			label = "[notice]"
 		}
 		o.emit(label, body)

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -166,7 +166,7 @@ type contextReport struct {
 	Totals      models.Usage         `json:"totals"`
 	CacheRate   float64              `json:"cache_rate"`
 	CostUSD     *float64             `json:"cost_usd,omitempty"`
-	Compactions []gotato.Compaction  `json:"compactions,omitempty"`
+	Compactions []core.Compaction    `json:"compactions,omitempty"`
 }
 
 // contextJSON writes the ledger and the context of a conversation as JSON.
@@ -189,8 +189,8 @@ func (a *App) contextJSON(cv *conversation) string {
 }
 
 // compactionsOf lists what each compaction of the conversation replaced.
-func compactionsOf(cv *conversation) []gotato.Compaction {
-	var out []gotato.Compaction
+func compactionsOf(cv *conversation) []core.Compaction {
+	var out []core.Compaction
 	for _, it := range cv.state.Items() {
 		if it.Kind == timeline.ItemCompaction && it.Compaction != nil {
 			out = append(out, *it.Compaction)

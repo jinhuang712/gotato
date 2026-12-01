@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -167,7 +167,7 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 // watch follows every Session's Events: a title the Agent reports, a Session
 // created or deleted, and a title stored.
 func (h *Harness) watch() error {
-	sub, err := h.runner.SubscribeInstance(h.ctx, gotato.SubscribeBuffer(watchBuffer))
+	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer))
 	if err != nil {
 		close(h.watched)
 		return fmt.Errorf("harness: watch the sessions: %w", err)
@@ -187,16 +187,16 @@ func (h *Harness) watch() error {
 }
 
 // observe acts on one Event of the watch.
-func (h *Harness) observe(event gotato.Event) {
+func (h *Harness) observe(event core.Event) {
 	id := string(event.Head().SessionID)
 	switch e := event.(type) {
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		if title := reportedTitle(e.Message); title != "" {
 			h.report(id, title)
 		}
-	case gotato.SessionCreated:
+	case core.SessionCreated:
 		h.hub.send(contract.NoticeSessions)
-	case gotato.MetadataChanged:
+	case core.MetadataChanged:
 		if e.Key == contract.SessionTitle {
 			h.hub.send(contract.NoticeSessions)
 		}

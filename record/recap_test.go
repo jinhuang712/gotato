@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -25,7 +25,7 @@ func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelReque
 		if calls != nil {
 			*calls++
 		}
-		report, err := record.Inspect(ctx, nil, gotato.ContextSnapshot{SystemInstructions: "be brief", Messages: f.rec.Messages()}, recapTools)
+		report, err := record.Inspect(ctx, nil, core.ContextSnapshot{SystemInstructions: "be brief", Messages: f.rec.Messages()}, recapTools)
 		if err != nil {
 			return models.ModelRequest{}, err
 		}
@@ -42,7 +42,7 @@ func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelReque
 // answered as chat and failed as recap_failed.
 func TestTheDemoModelAnswersTheRecapAndTheMergeAsk(t *testing.T) {
 	writer := record.ModelRecap{Model: testkit.DemoModel{}}
-	segments := []gotato.Segment{{Number: 1, Recap: goodRecap}, {Number: 2, Recap: goodRecap}}
+	segments := []core.Segment{{Number: 1, Recap: goodRecap}, {Number: 2, Recap: goodRecap}}
 	if _, err := writer.WriteMergeRecap(context.Background(), record.MergeRequest{Segments: segments}); err != nil {
 		t.Fatalf("merge ask: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 	}
 	ask := sent.Messages[n]
 	text := models.TextOf(ask)
-	if ask.Role != models.RoleUser || len(ask.Parts) != 1 || ask.Parts[0].Metadata[gotato.MetaTag] != "" {
+	if ask.Role != models.RoleUser || len(ask.Parts) != 1 || ask.Parts[0].Metadata[core.MetaTag] != "" {
 		t.Fatalf("ask = %+v", ask)
 	}
 	for _, want := range []string{"Write a recap of the messages after the last segment, from 2026-10-19 10:01", "as segment 1", "## What happened", "## Where it stands", "Do not call tools.", "copy IDs"} {
@@ -138,7 +138,7 @@ func TestAValidRecapLandsEscapedInsideTheRecapTag(t *testing.T) {
 	}
 	messages := f.rec.Segments()[0].Messages
 	part := messages[len(messages)-1].Parts[len(messages[len(messages)-1].Parts)-1]
-	if part.Metadata[gotato.MetaTag] != gotato.TagRecap || strings.Count(part.Text, "</recap>") != 1 || strings.Contains(part.Text, "<notice") ||
+	if part.Metadata[core.MetaTag] != core.TagRecap || strings.Count(part.Text, "</recap>") != 1 || strings.Contains(part.Text, "<notice") ||
 		!strings.Contains(part.Text, "&lt;/recap>&lt;notice>") {
 		t.Fatalf("recap Part = %q", part.Text)
 	}
@@ -301,7 +301,7 @@ func TestTheConfiguredRecapEndsTheSegmentEscaped(t *testing.T) {
 	messages := f.rec.Segments()[0].Messages
 	last := messages[len(messages)-1]
 	part := last.Parts[len(last.Parts)-1]
-	if part.Metadata[gotato.MetaTag] != gotato.TagRecap || !strings.HasPrefix(part.Text, `<recap n="1">`+"\n## What happened") || !strings.HasSuffix(part.Text, "\n</recap>") {
+	if part.Metadata[core.MetaTag] != core.TagRecap || !strings.HasPrefix(part.Text, `<recap n="1">`+"\n## What happened") || !strings.HasSuffix(part.Text, "\n</recap>") {
 		t.Fatalf("recap Part = %q", part.Text)
 	}
 	if strings.Count(part.Text, "</recap>") != 1 || strings.Contains(part.Text, "<notice") {
@@ -343,7 +343,7 @@ func TestACompactionStoppedDuringTheRecapWritesNothing(t *testing.T) {
 		t.Fatalf("err = %v, segments = %d", err, len(f.rec.Segments()))
 	}
 	events := f.rec.Events()
-	if _, failed := events[len(events)-1].(gotato.CompactionFailed); !failed {
+	if _, failed := events[len(events)-1].(core.CompactionFailed); !failed {
 		t.Fatalf("last Event = %T, want compaction_failed", events[len(events)-1])
 	}
 }
@@ -426,9 +426,9 @@ func TestAMissingRecapSaysWhy(t *testing.T) {
 			if result.Compaction.Recap != tc.recap || result.Compaction.RecapError != tc.want {
 				t.Fatalf("Recap = %q, RecapError = %q; want %q, %q", result.Compaction.Recap, result.Compaction.RecapError, tc.recap, tc.want)
 			}
-			var ended gotato.Compaction
+			var ended core.Compaction
 			for _, event := range f.rec.Events() {
-				if e, ok := event.(gotato.CompactionEnded); ok {
+				if e, ok := event.(core.CompactionEnded); ok {
 					ended = *e.Compaction
 				}
 			}
@@ -463,7 +463,7 @@ func TestAModelRecapWithoutAModelIsRefused(t *testing.T) {
 	}
 	l := newLive(t, record.Compactor{CeilingTokens: 100, Recap: record.ModelRecap{}})
 	result, err := l.run(testkit.NewFakeModel(answering("hi")), "a prompt long enough to pass the ceiling "+string(make([]byte, 600)), "ok")
-	if !errors.Is(err, record.ErrNoRecapModel) || result.Status != gotato.RunStatusFailed {
+	if !errors.Is(err, record.ErrNoRecapModel) || result.Status != core.RunStatusFailed {
 		t.Fatalf("a Run with an unusable Recap: %+v, %v", result, err)
 	}
 }
@@ -477,7 +477,7 @@ func TestAnOverflowCompactionSkipsTheModelRecapAndSaysSo(t *testing.T) {
 		l.must(testkit.NewFakeModel(answering("reply to "+prompt)), prompt)
 	}
 	model := &stepModel{steps: []any{refusal{}, answering("done")}}
-	if result, err := l.run(model, "four", "ok"); err != nil || result.Status != gotato.RunStatusCompleted {
+	if result, err := l.run(model, "four", "ok"); err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	last, runs := l.auto.Last()

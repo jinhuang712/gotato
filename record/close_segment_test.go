@@ -7,18 +7,18 @@ import (
 
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
-func checkpointOf(t *testing.T, rec *record.Record) gotato.CompactionEnded {
+func checkpointOf(t *testing.T, rec *record.Record) core.CompactionEnded {
 	t.Helper()
 	for _, event := range slices.Backward(rec.Events()) {
-		if ended, ok := event.(gotato.CompactionEnded); ok {
+		if ended, ok := event.(core.CompactionEnded); ok {
 			return ended
 		}
 	}
 	t.Fatal("no Checkpoint")
-	return gotato.CompactionEnded{}
+	return core.CompactionEnded{}
 }
 
 // CloseSegment lists the Segments of the Context itself: the caller cannot
@@ -27,7 +27,7 @@ func TestCloseSegmentListsTheContextsSegmentsItself(t *testing.T) {
 	rec := record.New(record.WithID("lists"))
 	record.StartLog(rec)
 	for i, texts := range [][]string{{"one", "r1"}, {"two", "r2"}, {"three", "r3"}} {
-		closed, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, texts...), nil, nil)
+		closed, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, texts...), nil, nil)
 		if err != nil || closed.Number != i+1 {
 			t.Fatalf("CloseSegment %d = %+v, %v", i+1, closed, err)
 		}
@@ -50,7 +50,7 @@ func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
 	record.StartLog(rec)
 	rec.SetLoadedTools([]string{"files.read", "files.write", "crm.find"})
 
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, "one", "r1"), nil, nil); err != nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "r1"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.LoadedTools(); !reflect.DeepEqual(got, []string{"files.read", "files.write", "crm.find"}) {
@@ -58,7 +58,7 @@ func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
 	}
 
 	kept := []string{"crm.find"}
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, "two", "r2"), nil, &gotato.Compaction{LoadedTools: kept}); err != nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "two", "r2"), nil, &core.Compaction{LoadedTools: kept}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.LoadedTools(); !reflect.DeepEqual(got, kept) {
@@ -71,10 +71,10 @@ func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
 	// A refused call leaves the loaded Tools alone.
 	rec.SetLoadedTools([]string{"a", "b"})
 	taken := rendered(1, "again", "r")
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, taken, nil, &gotato.Compaction{LoadedTools: nil}); err == nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, taken, nil, &core.Compaction{LoadedTools: nil}); err == nil {
 		t.Fatal("a Segment number already closed was accepted")
 	}
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, mergedOf(1, 2), nil, &gotato.Compaction{LoadedTools: nil}); err == nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, mergedOf(1, 2), nil, &core.Compaction{LoadedTools: nil}); err == nil {
 		t.Fatal("a merged Segment was accepted")
 	}
 	if got := rec.LoadedTools(); !reflect.DeepEqual(got, []string{"a", "b"}) {
@@ -82,7 +82,7 @@ func TestCloseSegmentSetsTheLoadedToolsFromTheCompaction(t *testing.T) {
 	}
 
 	// A compaction that keeps none unloads them all.
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, "three", "r3"), nil, &gotato.Compaction{}); err != nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "three", "r3"), nil, &core.Compaction{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := rec.LoadedTools(); len(got) != 0 {

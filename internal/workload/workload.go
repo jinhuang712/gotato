@@ -26,7 +26,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
@@ -234,8 +234,8 @@ func playTask(ctx context.Context, runner *host.Runner, st store.Store, task ref
 
 // subscribeStoreEvents subscribes to the Instance's session_loaded and
 // session_saved Events of one Session.
-func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (gotato.Subscription, error) {
-	return runner.SubscribeInstance(ctx, gotato.SubscribeFilter(func(event gotato.Event) bool {
+func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (core.Subscription, error) {
+	return runner.SubscribeInstance(ctx, core.SubscribeFilter(func(event core.Event) bool {
 		switch event.(type) {
 		case host.SessionLoaded, host.SessionSaved:
 			return event.Head().SessionID == models.SessionID(id)
@@ -246,14 +246,14 @@ func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (
 
 // playPrompts runs each prompt on the Session in turn and returns the final
 // texts of the Runs and the play's tool calls.
-func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents gotato.Subscription, id string, prompts []string) ([]string, []toolCall) {
+func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents core.Subscription, id string, prompts []string) ([]string, []toolCall) {
 	var o playObserver
 	toolStarts := map[models.ToolCallID]time.Time{}
 	var answers []string
 	for _, prompt := range prompts {
 		started := time.Now()
 		o.started, o.requested, o.streaming = started, false, false
-		result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: prompt}, func(event gotato.Event) error {
+		result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: prompt}, func(event core.Event) error {
 			o.observe(p, toolStarts, event)
 			return nil
 		})
@@ -314,31 +314,31 @@ type playObserver struct {
 
 // observe reads one Run Event into p; toolStarts holds when each tool call
 // started.
-func (o *playObserver) observe(p *play, toolStarts map[models.ToolCallID]time.Time, event gotato.Event) {
+func (o *playObserver) observe(p *play, toolStarts map[models.ToolCallID]time.Time, event core.Event) {
 	switch e := event.(type) {
-	case gotato.TurnStarted:
+	case core.TurnStarted:
 		p.turns++
-	case gotato.ContextBuilt:
+	case core.ContextBuilt:
 		o.contextBuilt(p, e)
-	case gotato.TextDelta:
+	case core.TextDelta:
 		o.textDelta(p, e)
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		o.modelEnded(p, e.Time)
-	case gotato.ToolStarted:
+	case core.ToolStarted:
 		toolStarts[e.CallID] = e.Time
-	case gotato.ToolEnded:
+	case core.ToolEnded:
 		o.toolEnded(p, toolStarts, e)
-	case gotato.TurnEnded:
+	case core.TurnEnded:
 		o.turnEnded(p, e)
-	case gotato.ReplyCutOff:
+	case core.ReplyCutOff:
 		o.modelEnded(p, e.Time)
-	case gotato.RunEnded:
+	case core.RunEnded:
 		o.modelEnded(p, e.Time)
 	}
 }
 
 // contextBuilt records a Turn's build and starts the model's time.
-func (o *playObserver) contextBuilt(p *play, e gotato.ContextBuilt) {
+func (o *playObserver) contextBuilt(p *play, e core.ContextBuilt) {
 	p.builds = append(p.builds, build{messages: e.SourceMessages, prefix: e.PrefixHash})
 	o.waiting, o.streaming = e.Time, false
 	if !o.requested {
@@ -348,7 +348,7 @@ func (o *playObserver) contextBuilt(p *play, e gotato.ContextBuilt) {
 }
 
 // textDelta adds the model's time to its first token.
-func (o *playObserver) textDelta(p *play, e gotato.TextDelta) {
+func (o *playObserver) textDelta(p *play, e core.TextDelta) {
 	// The first text delta of a Turn: the model's time to its
 	// first token.
 	if !o.streaming && !o.waiting.IsZero() {
@@ -366,7 +366,7 @@ func (o *playObserver) modelEnded(p *play, end time.Time) {
 }
 
 // toolEnded adds a tool's time and records its call.
-func (o *playObserver) toolEnded(p *play, toolStarts map[models.ToolCallID]time.Time, e gotato.ToolEnded) {
+func (o *playObserver) toolEnded(p *play, toolStarts map[models.ToolCallID]time.Time, e core.ToolEnded) {
 	if since, ok := toolStarts[e.CallID]; ok {
 		p.stats.addTool(e.Time.Sub(since))
 	}
@@ -374,7 +374,7 @@ func (o *playObserver) toolEnded(p *play, toolStarts map[models.ToolCallID]time.
 }
 
 // turnEnded adds a later Turn's input and cached tokens.
-func (o *playObserver) turnEnded(p *play, e gotato.TurnEnded) {
+func (o *playObserver) turnEnded(p *play, e core.TurnEnded) {
 	// A play's first Turn has nothing cached yet; B1 counts
 	// from the second on.
 	if o.turn > 0 {
@@ -389,7 +389,7 @@ const storeEventsTimeout = 10 * time.Second
 
 // readStoreTimes adds the store's time for one Run: the Instance's
 // session_loaded, and the session_saved that ends the Run.
-func readStoreTimes(ctx context.Context, events gotato.Subscription, stats *stats) {
+func readStoreTimes(ctx context.Context, events core.Subscription, stats *stats) {
 	ctx, cancel := context.WithTimeout(ctx, storeEventsTimeout)
 	defer cancel()
 	for {

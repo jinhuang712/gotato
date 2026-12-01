@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -69,6 +69,6 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	if !state.Alive {
 		return nil
 	}
-	r.notice(RunRejected{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
+	r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
 	return notWriter(claim.Instance, state.Address)
 }

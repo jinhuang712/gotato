@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/models/catalog"
@@ -61,7 +61,7 @@ func ratesOf(r *catalog.Rates) *contract.Rates {
 func embeddedDaemon() (*modelsDaemon, string, int) {
 	cat := catalog.Embedded()
 	d := &modelsDaemon{
-		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 1)},
+		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1)},
 		models:     map[string][]contract.ShownModel{},
 	}
 	biggest, total := "", 0

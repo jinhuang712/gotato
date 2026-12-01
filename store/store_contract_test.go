@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -49,9 +49,9 @@ func TestCheckID(t *testing.T) {
 }
 
 func TestCheckBatch(t *testing.T) {
-	checkpoint := fileEntry(1, gotato.EventKindSessionCreated)
-	fact := fileEntry(2, gotato.EventKindMessageCommitted)
-	logged := record.Entry{Seq: 1, Kind: gotato.EventKindTurnStarted, Layer: record.LayerLog, Data: []byte(`{}`)}
+	checkpoint := fileEntry(1, core.EventKindSessionCreated)
+	fact := fileEntry(2, core.EventKindMessageCommitted)
+	logged := record.Entry{Seq: 1, Kind: core.EventKindTurnStarted, Layer: record.LayerLog, Data: []byte(`{}`)}
 	h := record.Header{Epoch: "e"}
 	for _, c := range []struct {
 		name    string
@@ -64,9 +64,9 @@ func TestCheckBatch(t *testing.T) {
 		{"a continuation", 1, []record.Entry{fact}, h, true},
 		{"no epoch", 0, []record.Entry{checkpoint}, record.Header{}, false},
 		{"no Entries", 1, nil, h, false},
-		{"a gap", 1, []record.Entry{fileEntry(3, gotato.EventKindMessageCommitted)}, h, false},
-		{"a Seq that repeats", 1, []record.Entry{fileEntry(1, gotato.EventKindMessageCommitted)}, h, false},
-		{"a Record that starts with a fact", 0, []record.Entry{fileEntry(1, gotato.EventKindMessageCommitted)}, h, false},
+		{"a gap", 1, []record.Entry{fileEntry(3, core.EventKindMessageCommitted)}, h, false},
+		{"a Seq that repeats", 1, []record.Entry{fileEntry(1, core.EventKindMessageCommitted)}, h, false},
+		{"a Record that starts with a fact", 0, []record.Entry{fileEntry(1, core.EventKindMessageCommitted)}, h, false},
 		{"a Record that starts with a log Entry", 0, []record.Entry{logged}, h, false},
 	} {
 		err := store.CheckBatch(c.after, c.entries, c.h)
@@ -93,14 +93,14 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 	}
 	usage := models.Usage{InputTokens: 7, OutputTokens: 3, TotalTokens: 10}
 	ended := time.Date(2026, 10, 17, 1, 0, 0, 0, time.UTC)
-	runEnded := gotato.RunEnded{Header: gotato.NewHeader("", "run-0", 0), Status: gotato.RunStatusCompleted, Usage: usage}
+	runEnded := core.RunEnded{Header: core.NewHeader("", "run-0", 0), Status: core.RunStatusCompleted, Usage: usage}
 	runEnded.Time = ended
-	notice := gotato.NoticeQueued{Header: gotato.NewHeader("", "run-0", 0), MessageID: "n1", NoticeKind: "deploy", Source: models.NoticeSourceService, Text: "a deploy is under way"}
-	if _, err := writer.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-0", 0)}, notice, runEnded, gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
+	notice := core.NoticeQueued{Header: core.NewHeader("", "run-0", 0), MessageID: "n1", NoticeKind: "deploy", Source: models.NoticeSourceService, Text: "a deploy is under way"}
+	if _, err := writer.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-0", 0)}, notice, runEnded, core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
 	journaltest.Commit(t, writer, models.UserMessage("hi"))
-	if _, err := writer.Record().CloseSegment(gotato.CompactionWhyOnDemand, gotato.Segment{Messages: []models.Message{models.UserMessage("hi")}}, nil, nil); err != nil {
+	if _, err := writer.Record().CloseSegment(core.CompactionWhyOnDemand, core.Segment{Messages: []models.Message{models.UserMessage("hi")}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Flush(ctx); err != nil {
@@ -111,7 +111,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range loaded.Entries {
-		if entry.Kind == gotato.EventKindRunStarted || entry.Kind == gotato.EventKindNoticeQueued {
+		if entry.Kind == core.EventKindRunStarted || entry.Kind == core.EventKindNoticeQueued {
 			t.Fatalf("the load holds %s at %d, want it to start at the Checkpoint after it", entry.Kind, entry.Seq)
 		}
 	}
@@ -123,7 +123,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := other.Record()
-	if runs := rec.Runs(); len(runs) != 1 || runs[0].RunID != "run-1" || runs[0].Status != gotato.RunStatusFailed || runs[0].Error != "interrupted" {
+	if runs := rec.Runs(); len(runs) != 1 || runs[0].RunID != "run-1" || runs[0].Status != core.RunStatusFailed || runs[0].Error != "interrupted" {
 		t.Fatalf("the Runs after the takeover = %+v, want run-1 ended as interrupted", runs)
 	}
 	if info := rec.Info(); info.Runs != 2 || info.Usage != usage {
@@ -159,7 +159,7 @@ func TestFileStoreListPages(t *testing.T) {
 	for i := range 5 {
 		id := fmt.Sprintf("r%d", i)
 		h := record.Header{Epoch: "e", Info: record.Info{ID: id, UpdatedAt: base.Add(time.Duration(i) * time.Minute)}}
-		if err := st.Create(ctx, id, []record.Entry{fileEntry(1, gotato.EventKindSessionCreated)}, h); err != nil {
+		if err := st.Create(ctx, id, []record.Entry{fileEntry(1, core.EventKindSessionCreated)}, h); err != nil {
 			t.Fatal(err)
 		}
 	}

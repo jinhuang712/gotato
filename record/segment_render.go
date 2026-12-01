@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
@@ -47,9 +47,9 @@ func renderLine(line callLine, loc *time.Location) string {
 
 // callLine is a tool call line with the refs of the Tool Results it stands for,
 // one for each call it counts. The refs are only rendered: a Segment's data
-// (gotato.ToolCallLine) is unchanged.
+// (core.ToolCallLine) is unchanged.
 type callLine struct {
-	gotato.ToolCallLine
+	core.ToolCallLine
 	refs []string
 }
 
@@ -60,7 +60,7 @@ func refPartOf(number int, id models.MessageID) []models.ContentPart {
 	if !ref.Safe(string(id)) {
 		return nil
 	}
-	return []models.ContentPart{taggedPart(gotato.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
+	return []models.ContentPart{taggedPart(core.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
 }
 
 // toolsCalled lists the loaded Tools (qualified IDs) the Messages call, in the
@@ -197,7 +197,7 @@ func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
 	return models.ContentPart{
 		Kind:     models.ContentKindText,
 		Text:     b.String(),
-		Metadata: map[string]string{gotato.MetaTag: tag},
+		Metadata: map[string]string{core.MetaTag: tag},
 	}
 }
 
@@ -218,7 +218,7 @@ type item struct {
 const statusUnanswered models.ToolResultStatus = "unanswered"
 
 // numbersOf lists the numbers the Segments stand for, oldest first.
-func numbersOf(segments []gotato.Segment) []int {
+func numbersOf(segments []core.Segment) []int {
 	var out []int
 	for _, segment := range segments {
 		out = append(out, segment.Numbers()...)

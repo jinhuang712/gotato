@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -109,7 +109,7 @@ func resultOrNeedsInput(result *sdk.CallToolResult) models.ToolResult {
 
 // [SECURITY] the public text is fixed: the SDK error names URLs and hosts and stays the cause.
 // callError is a failed call to the server. The model reads its fixed public
-// text (it is a gotato.PublicError): it says the server did not take the call,
+// text (it is a core.PublicError): it says the server did not take the call,
 // which the model can act on. The SDK's error names URLs and hosts, so it
 // stays the cause and is never public.
 type callError struct {
@@ -242,7 +242,7 @@ func slimList(value any) {
 //     line of text that names the content and its size.
 //   - isError makes the Tool Result failed; its content is what the model reads.
 //   - _meta, on the result and on a content block, is copied as strings, without
-//     the gotato.MetaTag key, so a server cannot write tagged text as the system.
+//     the core.MetaTag key, so a server cannot write tagged text as the system.
 func convertResult(result *sdk.CallToolResult) models.ToolResult {
 	out := models.ToolResult{Status: models.ToolResultStatusOK, Metadata: metaStrings(result.Meta)}
 	if result.IsError {
@@ -350,14 +350,14 @@ func orUnknown(mime string) string {
 }
 
 // metaStrings copies _meta as strings (a value that is not a string is its
-// JSON), and leaves out the gotato.MetaTag key.
+// JSON), and leaves out the core.MetaTag key.
 func metaStrings(meta sdk.Meta) map[string]string {
 	if len(meta) == 0 {
 		return nil
 	}
 	keys := make([]string, 0, len(meta))
 	for key := range meta {
-		if key != gotato.MetaTag {
+		if key != core.MetaTag {
 			keys = append(keys, key)
 		}
 	}

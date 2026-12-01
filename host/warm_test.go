@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -299,13 +299,13 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 		warm      host.WarmPolicy
 		ttl       time.Duration
 		compactAt time.Duration
-		why       gotato.CompactionWhy
+		why       core.CompactionWhy
 	}{
-		{"cache unknown, before the TTL", testkit.EchoModel{}, host.WarmPolicy{}, time.Hour, 55 * time.Minute, gotato.CompactionWhyBeforeUnload},
-		{"cache expires first", retainingModel{testkit.EchoModel{}, time.Hour}, host.WarmPolicy{TTL: 3 * time.Hour}, 3 * time.Hour, 55 * time.Minute, gotato.CompactionWhyBeforeCacheExpires},
-		{"cache outlasts the TTL", retainingModel{testkit.EchoModel{}, 2 * time.Hour}, host.WarmPolicy{TTL: time.Hour}, time.Hour, 55 * time.Minute, gotato.CompactionWhyBeforeUnload},
-		{"a retention of five minutes is not used", retainingModel{testkit.EchoModel{}, 5 * time.Minute}, host.WarmPolicy{}, time.Hour, 55 * time.Minute, gotato.CompactionWhyBeforeUnload},
-		{"a lead of its own", testkit.EchoModel{}, host.WarmPolicy{IdleLead: 10 * time.Minute}, time.Hour, 50 * time.Minute, gotato.CompactionWhyBeforeUnload},
+		{"cache unknown, before the TTL", testkit.EchoModel{}, host.WarmPolicy{}, time.Hour, 55 * time.Minute, core.CompactionWhyBeforeUnload},
+		{"cache expires first", retainingModel{testkit.EchoModel{}, time.Hour}, host.WarmPolicy{TTL: 3 * time.Hour}, 3 * time.Hour, 55 * time.Minute, core.CompactionWhyBeforeCacheExpires},
+		{"cache outlasts the TTL", retainingModel{testkit.EchoModel{}, 2 * time.Hour}, host.WarmPolicy{TTL: time.Hour}, time.Hour, 55 * time.Minute, core.CompactionWhyBeforeUnload},
+		{"a retention of five minutes is not used", retainingModel{testkit.EchoModel{}, 5 * time.Minute}, host.WarmPolicy{}, time.Hour, 55 * time.Minute, core.CompactionWhyBeforeUnload},
+		{"a lead of its own", testkit.EchoModel{}, host.WarmPolicy{IdleLead: 10 * time.Minute}, time.Hour, 50 * time.Minute, core.CompactionWhyBeforeUnload},
 	}
 	for _, kind := range storeKinds {
 		for _, c := range cases {
@@ -325,20 +325,20 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 				}
 				clock.Advance(time.Second)
 				kinds := storedKinds(t, asStore(store), first.SessionID)[len(before):]
-				if count(kinds, gotato.EventKindCompactionEnded) != 1 || count(kinds, gotato.EventKindSegmentClosed) != 1 {
+				if count(kinds, core.EventKindCompactionEnded) != 1 || count(kinds, core.EventKindSegmentClosed) != 1 {
 					t.Fatalf("after its idle lead the Session wrote %v, want one compaction with a Segment", kinds)
 				}
 				rec, err := runner.Record(context.Background(), first.SessionID)
 				if err != nil {
 					t.Fatal(err)
 				}
-				var whys []gotato.CompactionWhy
+				var whys []core.CompactionWhy
 				for _, event := range rec.Events {
-					if started, ok := event.(gotato.CompactionStarted); ok {
+					if started, ok := event.(core.CompactionStarted); ok {
 						whys = append(whys, started.Why)
 					}
 				}
-				if !slices.Equal(whys, []gotato.CompactionWhy{c.why}) {
+				if !slices.Equal(whys, []core.CompactionWhy{c.why}) {
 					t.Fatalf("compaction reasons = %v, want [%s]", whys, c.why)
 				}
 				// The compaction released the Session: it is idle again.
@@ -408,7 +408,7 @@ func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
 	if store.Appends() != writes {
 		t.Fatal("an idle Session was written with idle compaction off")
 	}
-	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, gotato.EventKindCompactionStarted) != 0 {
+	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, core.EventKindCompactionStarted) != 0 {
 		t.Fatalf("an idle compaction ran with the setting off: %v", kinds)
 	}
 	if runner.WarmSessions() != 0 {
@@ -460,7 +460,7 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 		t.Fatalf("the Run ended with %d messages, want 8", result.Messages)
 	}
 	kinds := storedKinds(t, asStore(store), first.SessionID)
-	if count(kinds, gotato.EventKindCompactionStarted) != 1 || count(kinds, gotato.EventKindCompactionFailed) != 1 || count(kinds, gotato.EventKindSegmentClosed) != 0 {
+	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
 		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
 	}
 	// The Run started the TTL again, and the compaction does not run twice.
@@ -491,7 +491,7 @@ func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
 	if runner.WarmSessions() != 0 {
 		t.Fatal("a copy that is ahead of the store stayed warm")
 	}
-	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, gotato.EventKindCompactionEnded) != 0 {
+	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, core.EventKindCompactionEnded) != 0 {
 		t.Fatalf("a failed compaction reached the store: %v", kinds)
 	}
 	result := runOn(t, runner, first.SessionID, "four")

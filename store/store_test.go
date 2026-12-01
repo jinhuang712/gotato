@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -114,7 +114,7 @@ func (s *movingStore) Load(ctx context.Context, id string) (record.Loaded, error
 		return loaded, err
 	}
 	s.moved = true
-	if _, err := s.holder.Write(ctx, []gotato.Event{gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted}}); err != nil {
+	if _, err := s.holder.Write(ctx, []core.Event{core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted}}); err != nil {
 		return record.Loaded{}, err
 	}
 	if err := s.holder.Release(ctx); err != nil {
@@ -130,7 +130,7 @@ func TestOpenWriterOfARecordThatMovedUnderItDoesNotEndARunTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := holder.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
+	if _, err := holder.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
 	st := &movingStore{MemoryStore: mem, holder: holder}
@@ -141,7 +141,7 @@ func TestOpenWriterOfARecordThatMovedUnderItDoesNotEndARunTwice(t *testing.T) {
 	}
 	ended := 0
 	for _, e := range entries {
-		if e.Kind == gotato.EventKindRunEnded {
+		if e.Kind == core.EventKindRunEnded {
 			ended++
 		}
 	}
@@ -193,7 +193,7 @@ func TestOnlyTheFileStoreRefusesAnIDWhoseFileNameIsTooLong(t *testing.T) {
 		t.Fatalf("CheckID(%d bytes of CJK) = %v, want nil", len(id), err)
 	}
 	create := func(st store.Records) error {
-		return st.Create(ctx, id, []record.Entry{{Seq: 1, Kind: gotato.EventKindSessionCreated, Layer: record.LayerFact, Data: []byte(`{}`)}}, record.Header{Epoch: "e", Info: record.Info{ID: id}})
+		return st.Create(ctx, id, []record.Entry{{Seq: 1, Kind: core.EventKindSessionCreated, Layer: record.LayerFact, Data: []byte(`{}`)}}, record.Header{Epoch: "e", Info: record.Info{ID: id}})
 	}
 	if err := create(store.NewMemoryStore()); err != nil {
 		t.Fatalf("MemoryStore Create(%d bytes of CJK) = %v, want nil", len(id), err)

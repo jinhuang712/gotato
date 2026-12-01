@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -43,7 +43,7 @@ func (s effectSet) Tools(context.Context) ([]models.Tool, error) { return s.tool
 // builds, so it cannot replace the Runner's Writer, raise its own cap or put back
 // a Tool a Session switched off. The Runner builds every SessionOption.
 func TestAnAgentHoldsNoSessionOption(t *testing.T) {
-	option := reflect.TypeFor[gotato.SessionOption]()
+	option := reflect.TypeFor[core.SessionOption]()
 	agent := reflect.TypeFor[profile.AgentProfile]()
 	for field := range agent.Fields() {
 		ft := field.Type

@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
@@ -236,12 +236,12 @@ func (a *App) rule(c *ui.Context, text string) {
 // runEnd builds what is said when a Run did not complete: a quiet line for
 // a Run the person stopped, and a red block for one that failed.
 func (a *App) runEnd(c *ui.Context, it *timeline.Item) {
-	if it.Status == gotato.RunStatusCanceled {
+	if it.Status == core.RunStatusCanceled {
 		a.rule(c, "Stopped")
 		return
 	}
 	text := "Failed"
-	if it.Status == gotato.RunStatusDeadlineExceeded {
+	if it.Status == core.RunStatusDeadlineExceeded {
 		text = "Ran out of time"
 	}
 	if it.Cause != "" {
@@ -252,7 +252,7 @@ func (a *App) runEnd(c *ui.Context, it *timeline.Item) {
 }
 
 // compactionText says what a compaction did to the Context.
-func compactionText(k *gotato.Compaction) string {
+func compactionText(k *core.Compaction) string {
 	if k == nil {
 		return "Context compacted"
 	}

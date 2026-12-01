@@ -14,7 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -438,7 +438,7 @@ func commit(t *testing.T, w *store.Writer, message models.Message) {
 	if err := w.Append(message); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Write(context.Background(), []gotato.Event{gotato.MessageCommitted{Header: gotato.NewHeader("", "", 0), Message: message, Source: gotato.MessageSourcePrompt}}); err != nil {
+	if _, err := w.Write(context.Background(), []core.Event{core.MessageCommitted{Header: core.NewHeader("", "", 0), Message: message, Source: core.MessageSourcePrompt}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -454,7 +454,7 @@ func TestRunWritesClaimAndRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if claims := claimsOf(t, a, first.SessionID); len(claims) != 1 || claims[0].Why != gotato.ClaimWhyNewSession ||
+	if claims := claimsOf(t, a, first.SessionID); len(claims) != 1 || claims[0].Why != core.ClaimWhyNewSession ||
 		!isInstance(claims[0].Instance, "instance-a") || claims[0].Epoch != 1 || claims[0].From != "" {
 		t.Fatalf("claims = %+v, want one: instance-a at epoch 1 for a new_session", claims)
 	}
@@ -462,7 +462,7 @@ func TestRunWritesClaimAndRelease(t *testing.T) {
 	// creation until then.
 	if firstRecord, err := a.Record(ctx, first.SessionID); err != nil {
 		t.Fatal(err)
-	} else if events := firstRecord.Events; events[len(events)-1].Kind() != gotato.EventKindSessionReleased {
+	} else if events := firstRecord.Events; events[len(events)-1].Kind() != core.EventKindSessionReleased {
 		t.Fatalf("the first Run left the Record at %v, want session_released last", numbered(events))
 	}
 	result, err := a.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "again"})
@@ -477,29 +477,29 @@ func TestRunWritesClaimAndRelease(t *testing.T) {
 	claimed, started, ended, released := -1, -1, -1, -1
 	for i, event := range events {
 		switch event.Kind() {
-		case gotato.EventKindSessionClaimed:
+		case core.EventKindSessionClaimed:
 			claimed = i
-		case gotato.EventKindRunStarted:
+		case core.EventKindRunStarted:
 			started = i
-		case gotato.EventKindRunEnded:
+		case core.EventKindRunEnded:
 			ended = i
-		case gotato.EventKindSessionReleased:
+		case core.EventKindSessionReleased:
 			released = i
 		}
 	}
 	if claimed < 0 || started < 0 || ended < 0 || released < 0 || claimed >= started || started >= ended || ended >= released {
 		t.Fatalf("Events = %v, want session_claimed, run_started, run_ended, session_released in that order", numbered(events))
 	}
-	claim, ok := events[claimed].(gotato.SessionClaimed)
+	claim, ok := events[claimed].(core.SessionClaimed)
 	if !ok {
-		t.Fatalf("events[claimed].(gotato.SessionClaimed) = %T, want gotato.SessionClaimed", events[claimed])
+		t.Fatalf("events[claimed].(core.SessionClaimed) = %T, want core.SessionClaimed", events[claimed])
 	}
-	if claim.Why != gotato.ClaimWhyIdle || !isInstance(claim.Instance, "instance-a") || claim.Epoch != 1 {
+	if claim.Why != core.ClaimWhyIdle || !isInstance(claim.Instance, "instance-a") || claim.Epoch != 1 {
 		t.Fatalf("claim = %+v, want instance-a at epoch 1, why idle", claim)
 	}
-	release, ok := events[released].(gotato.SessionReleased)
+	release, ok := events[released].(core.SessionReleased)
 	if !ok {
-		t.Fatalf("events[released].(gotato.SessionReleased) = %T, want gotato.SessionReleased", events[released])
+		t.Fatalf("events[released].(core.SessionReleased) = %T, want core.SessionReleased", events[released])
 	}
 	if !isInstance(release.Instance, "instance-a") || release.Epoch != 1 {
 		t.Fatalf("release = %+v, want instance-a at epoch 1", release)
@@ -527,10 +527,10 @@ func TestTakeoverWritesClaimWithNextEpochAndFrom(t *testing.T) {
 	if len(claims) != 2 {
 		t.Fatalf("claims = %+v, want two", claims)
 	}
-	if !isInstance(claims[0].Instance, "instance-a") || claims[0].Epoch != 1 || claims[0].Why != gotato.ClaimWhyNewSession {
+	if !isInstance(claims[0].Instance, "instance-a") || claims[0].Epoch != 1 || claims[0].Why != core.ClaimWhyNewSession {
 		t.Fatalf("first claim = %+v", claims[0])
 	}
-	if got := claims[1]; !isInstance(got.Instance, "instance-b") || got.Epoch != 2 || !isInstance(got.From, "instance-a") || got.Why != gotato.ClaimWhyIdle {
+	if got := claims[1]; !isInstance(got.Instance, "instance-b") || got.Epoch != 2 || !isInstance(got.From, "instance-a") || got.Why != core.ClaimWhyIdle {
 		t.Fatalf("takeover claim = %+v, want instance-b at epoch 2, from instance-a, why idle", got)
 	}
 }
@@ -558,7 +558,7 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	a := instanceRunner(t, backing, "instance-a", held, steadyLiveness)
 	b := instanceRunner(t, asStore(deadHolders{parts: partsOf(backing), self: "instance-b"}), "instance-b", testkit.EchoModel{}, steadyLiveness)
-	fenced := instanceRecorder(t, a, gotato.SubscribeFilter(func(event gotato.Event) bool {
+	fenced := instanceRecorder(t, a, core.SubscribeFilter(func(event core.Event) bool {
 		return event.Kind() == host.EventKindSessionFenced
 	}))
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -578,7 +578,7 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 	if err := <-done; err == nil {
 		t.Fatal("the fenced Run succeeded")
 	}
-	if !fenced.Wait(5*time.Second, func(_ gotato.Event) bool { return true }) {
+	if !fenced.Wait(5*time.Second, func(_ core.Event) bool { return true }) {
 		t.Fatal("no session_fenced was published to instance-a's Instance stream")
 	}
 	event, ok := fenced.Events()[0].(host.SessionFenced)
@@ -605,7 +605,7 @@ func TestLapsedLivenessPublishesOnce(t *testing.T) {
 	backing := memStore()
 	paused := &pausableStore{parts: partsOf(backing)}
 	a := instanceRunner(t, asStore(paused), "instance-a", testkit.EchoModel{}, fastLiveness)
-	lapsed := instanceRecorder(t, a, gotato.SubscribeFilter(func(event gotato.Event) bool {
+	lapsed := instanceRecorder(t, a, core.SubscribeFilter(func(event core.Event) bool {
 		return event.Kind() == host.EventKindLivenessLapsed
 	}))
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -623,7 +623,7 @@ func TestLapsedLivenessPublishesOnce(t *testing.T) {
 	if refused.Load() != 3 {
 		t.Fatalf("%d of 3 late Runs were refused", refused.Load())
 	}
-	if !lapsed.Wait(5*time.Second, func(gotato.Event) bool { return true }) {
+	if !lapsed.Wait(5*time.Second, func(core.Event) bool { return true }) {
 		t.Fatal("no liveness_lapsed was published")
 	}
 	time.Sleep(100 * time.Millisecond)

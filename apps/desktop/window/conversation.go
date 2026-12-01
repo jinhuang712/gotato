@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -35,7 +35,7 @@ type conversation struct {
 	problem string
 
 	mu      sync.Mutex
-	inbox   []gotato.Event
+	inbox   []core.Event
 	waiting bool
 }
 
@@ -74,7 +74,7 @@ func (a *App) open(id string) {
 // the UI thread in batches, so that a burst of deltas redraws once.
 func (a *App) follow(ctx context.Context, cv *conversation) {
 	err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
-		Apply: func(e gotato.Event) { a.deliver(cv, e) },
+		Apply: func(e core.Event) { a.deliver(cv, e) },
 		Reset: func() { a.cfg.Post(func() { cv.state = timeline.New() }) },
 		Link:  func(up bool) { a.cfg.Post(func() { cv.down = !up }) },
 	})
@@ -85,7 +85,7 @@ func (a *App) follow(ctx context.Context, cv *conversation) {
 
 // deliver queues one Event for the UI thread and asks for one drain of the
 // queue, however many Events arrive before it runs.
-func (a *App) deliver(cv *conversation, e gotato.Event) {
+func (a *App) deliver(cv *conversation, e core.Event) {
 	cv.mu.Lock()
 	cv.inbox = append(cv.inbox, e)
 	ask := !cv.waiting

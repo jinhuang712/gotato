@@ -9,37 +9,37 @@ import (
 
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
 // entry builds an Entry whose Data names its position, so a check can tell
 // which writer's Entry a store kept.
-func entry(seq uint64, kind gotato.EventKind, layer record.Layer, writer string) record.Entry {
+func entry(seq uint64, kind core.EventKind, layer record.Layer, writer string) record.Entry {
 	data, _ := json.Marshal(map[string]any{"seq": seq, "writer": writer})
 	return record.Entry{Seq: seq, Kind: kind, Layer: layer, At: time.Date(2026, 10, 17, 0, 0, int(seq), 0, time.UTC), Data: data}
 }
 
 // checkpoint is the first Entry of a Record: a session_created Event.
 func checkpoint(seq uint64, writer string) record.Entry {
-	return entry(seq, gotato.EventKindSessionCreated, record.LayerFact, writer)
+	return entry(seq, core.EventKindSessionCreated, record.LayerFact, writer)
 }
 
 // compaction is a later Checkpoint: a compaction_ended Event.
 func compaction(seq uint64, writer string) record.Entry {
-	return entry(seq, gotato.EventKindCompactionEnded, record.LayerFact, writer)
+	return entry(seq, core.EventKindCompactionEnded, record.LayerFact, writer)
 }
 
 func fact(seq uint64, writer string) record.Entry {
-	return entry(seq, gotato.EventKindMessageCommitted, record.LayerFact, writer)
+	return entry(seq, core.EventKindMessageCommitted, record.LayerFact, writer)
 }
 
 func logEntry(seq uint64, writer string) record.Entry {
-	return entry(seq, gotato.EventKindTurnStarted, record.LayerLog, writer)
+	return entry(seq, core.EventKindTurnStarted, record.LayerLog, writer)
 }
 
 func segment(seq uint64, writer string) record.Entry {
-	return entry(seq, gotato.EventKindSegmentClosed, record.LayerFact, writer)
+	return entry(seq, core.EventKindSegmentClosed, record.LayerFact, writer)
 }
 
 // header is the Header of a write of Record id that leaves it at seq: its

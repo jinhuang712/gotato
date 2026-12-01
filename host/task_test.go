@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -353,7 +353,7 @@ func TestAnAgentProfileReplacesTheReadBack(t *testing.T) {
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	reg := profile.NewRegistry(nil)
-	for name, readBack := range map[string]gotato.ReadBack{"custom": readBackProbe{}, "default": nil} {
+	for name, readBack := range map[string]core.ReadBack{"custom": readBackProbe{}, "default": nil} {
 		if err := reg.RegisterAgentProfileInline(profile.AgentProfile{
 			Name: name, Model: model, Tools: []models.Tool{taskTool{"work", models.ToolEffectRead}}, ReadBack: readBack,
 		}); err != nil {

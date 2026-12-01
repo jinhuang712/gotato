@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -17,7 +17,7 @@ import (
 // follows with them unless something ends the work they were meant for. It
 // then closes the live Session and lets the Run's stream finish before the
 // save.
-func (st *runState) detach(runCtx context.Context, live *gotato.Session) {
+func (st *runState) detach(runCtx context.Context, live *core.Session) {
 	r, handle := st.r, st.handle
 	if r.hooks.beforeDetach != nil {
 		r.hooks.beforeDetach()
@@ -26,7 +26,7 @@ func (st *runState) detach(runCtx context.Context, live *gotato.Session) {
 	// when the Run was stopped, since it asks for no work: its
 	// notice_queued is in the Record, and the next Run queues it again.
 	// Gotato's own notices, such as time_away, mattered only at the time.
-	notices := handle.detachLive(func(left []gotato.Queued) bool {
+	notices := handle.detachLive(func(left []core.Queued) bool {
 		why := st.dropReason(runCtx)
 		if why != "" {
 			dropQueued(live, left, why)
@@ -36,7 +36,7 @@ func (st *runState) detach(runCtx context.Context, live *gotato.Session) {
 	})
 	for _, notice := range notices {
 		if notice.Message.Notice != nil && notice.Message.Notice.Source == models.NoticeSourceGotato {
-			dropQueued(live, []gotato.Queued{notice}, "run_ended")
+			dropQueued(live, []core.Queued{notice}, "run_ended")
 		}
 	}
 	_ = live.Close(context.Background())
@@ -65,7 +65,7 @@ func (st *runState) dropReason(runCtx context.Context) string {
 
 // persist saves the settled Session, even when the Run was canceled, and
 // reports the save. A failed write of the Run is added to its error.
-func (st *runState) persist(runCtx context.Context, spec profile.AgentProfile, result *gotato.RunResult) {
+func (st *runState) persist(runCtx context.Context, spec profile.AgentProfile, result *core.RunResult) {
 	r, s, writer := st.r, st.s, st.writer
 	if writer == nil {
 		return
@@ -95,7 +95,7 @@ func (st *runState) persist(runCtx context.Context, spec profile.AgentProfile, r
 
 // addSaveFailure adds the failed save saveErr of a Run whose earlier write
 // failed too to the Run's error, and to its result.
-func (st *runState) addSaveFailure(result *gotato.RunResult, saveErr error) {
+func (st *runState) addSaveFailure(result *core.RunResult, saveErr error) {
 	// An earlier write of the Run failed, and the Writer refuses
 	// the release too: keep the Run error and add the persistence
 	// failure so callers can observe both (errors.Is still matches
@@ -107,8 +107,8 @@ func (st *runState) addSaveFailure(result *gotato.RunResult, saveErr error) {
 	}
 	// completed never carries an error. The Run's own writes
 	// settle it as failed, so this only guards the rule.
-	if result.Status == gotato.RunStatusCompleted {
-		result.Status = gotato.RunStatusFailed
+	if result.Status == core.RunStatusCompleted {
+		result.Status = core.RunStatusFailed
 		result.Error = saveFailure
 	}
 	persistErr := error(notPersisted{saveErr})
@@ -120,7 +120,7 @@ func (st *runState) addSaveFailure(result *gotato.RunResult, saveErr error) {
 }
 
 // respond builds the Run's response from its settled result.
-func (st *runState) respond(spec profile.AgentProfile, auto *record.AutoCompactor, result gotato.RunResult) {
+func (st *runState) respond(spec profile.AgentProfile, auto *record.AutoCompactor, result core.RunResult) {
 	s, runErr := st.s, st.runErr
 	st.r.noteFailure(runErr, s.ID(), spec.Name)
 	out := RunResponse{
@@ -164,7 +164,7 @@ func (r *Runner) noteFailure(err error, sessionID, agent string) {
 	if err == nil || lapsed(err) {
 		return
 	}
-	header := gotato.NewHeader(models.SessionID(sessionID), "", 0)
+	header := core.NewHeader(models.SessionID(sessionID), "", 0)
 	switch {
 	case errors.Is(err, store.ErrConflict):
 		r.notice(SessionFenced{Header: header, Instance: r.id()}, agent)
@@ -175,11 +175,11 @@ func (r *Runner) noteFailure(err error, sessionID, agent string) {
 
 // foreignError builds the RuntimeError of a failure whose text the host did
 // not write (a Store's error, say). Message reaches HTTP clients, so it is the
-// text of a gotato.PublicError that err is or wraps, else the fixed fallback;
+// text of a core.PublicError that err is or wraps, else the fixed fallback;
 // err itself stays on the Cause for logs.
 // [SECURITY] a Store's or Model's error can carry a DSN, a path or a secret, and Message reaches HTTP clients.
 func foreignError(code models.ErrorCode, fallback string, err error) *models.RuntimeError {
-	e := models.ErrorOf(code, gotato.PublicText(err, fallback))
+	e := models.ErrorOf(code, core.PublicText(err, fallback))
 	e.Cause = err
 	return e
 }
@@ -194,21 +194,21 @@ func canceledRunResult(sessionID, agent string, err error) RunResponse {
 	return RunResponse{
 		SessionID: sessionID,
 		Agent:     agent,
-		Result:    gotato.RunResult{Status: runStatusForError(err), Error: foreignError(code, message, err)},
+		Result:    core.RunResult{Status: runStatusForError(err), Error: foreignError(code, message, err)},
 	}
 }
 
 // runStatusForError classifies a terminal error when the Session itself did not
 // report a status: a caller-canceled context is a canceled Run, not a
 // failure, and the Session's Run record says the same.
-func runStatusForError(err error) gotato.RunStatus {
+func runStatusForError(err error) core.RunStatus {
 	switch {
 	case errors.Is(err, context.Canceled), models.IsCode(err, models.CodeCanceled):
-		return gotato.RunStatusCanceled
+		return core.RunStatusCanceled
 	case errors.Is(err, context.DeadlineExceeded), models.IsCode(err, models.CodeDeadlineExceeded):
-		return gotato.RunStatusDeadlineExceeded
+		return core.RunStatusDeadlineExceeded
 	default:
-		return gotato.RunStatusFailed
+		return core.RunStatusFailed
 	}
 }
 

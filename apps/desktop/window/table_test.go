@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -35,7 +35,7 @@ const manyColumns = "| A | B | C | D | E | F | G | H | I | J |\n" +
 func replyConversation(t *testing.T, text string) *App {
 	t.Helper()
 	ctx := context.Background()
-	session, err := gotato.NewSession(ctx, gotato.WithModel(testkit.NewFakeModel(testkit.Text(text))))
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(testkit.Text(text))))
 	if err != nil {
 		t.Fatal(err)
 	}

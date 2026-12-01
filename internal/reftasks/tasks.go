@@ -1,7 +1,7 @@
 package reftasks
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 )
@@ -28,8 +28,8 @@ type Task struct {
 	// Model plays the task. It keeps no state and no copy of the requests,
 	// so one value serves concurrent plays.
 	Model models.Model
-	// Limits replaces gotato.DefaultLimits when it is not nil.
-	Limits *gotato.CoreLimits
+	// Limits replaces core.DefaultLimits when it is not nil.
+	Limits *core.CoreLimits
 	// Window is the window, in tokens, of the task's fake Model, 0 for a
 	// task that is not about the window. The driver gives the Model that
 	// window, so the Runner takes its default ceiling from it, counts every

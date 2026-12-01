@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -227,7 +227,7 @@ func (r *rig) seed() (string, []models.Message) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	if res, err := r.runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "use-tool one"}); err != nil || res.Result.Status != gotato.RunStatusCompleted {
+	if res, err := r.runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "use-tool one"}); err != nil || res.Result.Status != core.RunStatusCompleted {
 		r.t.Fatalf("the first Run = %+v, %v", res.Result, err)
 	}
 	return s.ID, r.load(s.ID)
@@ -266,19 +266,19 @@ func (r *rig) settled(request host.RunRequest) (host.RunResponse, error) {
 
 // wantSettled checks that a Run that met a fault ended with a status that is
 // not "running", and with a cause unless it completed.
-func wantSettled(t *testing.T, res host.RunResponse, want gotato.RunStatus) {
+func wantSettled(t *testing.T, res host.RunResponse, want core.RunStatus) {
 	t.Helper()
 	got := res.Result.Status
-	if got == "" || got == gotato.RunStatusRunning {
+	if got == "" || got == core.RunStatusRunning {
 		t.Fatalf("the Run did not settle: %+v", res.Result)
 	}
 	if want != "" && got != want {
 		t.Fatalf("the Run settled as %s, want %s (%+v)", got, want, res.Result.Error)
 	}
-	if got != gotato.RunStatusCompleted && (res.Result.Error == nil || res.Result.Error.Code == "") {
+	if got != core.RunStatusCompleted && (res.Result.Error == nil || res.Result.Error.Code == "") {
 		t.Fatalf("the Run settled as %s with no cause", got)
 	}
-	if got == gotato.RunStatusCompleted && res.Result.Error != nil {
+	if got == core.RunStatusCompleted && res.Result.Error != nil {
 		t.Fatalf("the Run completed and carries an error: %v", res.Result.Error)
 	}
 }
@@ -294,7 +294,7 @@ func (r *rig) wantUsable(id string, before []models.Message) {
 		r.t.Fatalf("the Record lost or changed a committed step:\n%s\nwas\n%s", shape(after), shape(before))
 	}
 	res, err := r.settled(host.RunRequest{SessionID: id, Prompt: "use-tool next"})
-	if err != nil || res.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || res.Result.Status != core.RunStatusCompleted {
 		r.t.Fatalf("the next Run = %+v, %v", res.Result, err)
 	}
 	r.mu.Lock()
@@ -309,8 +309,8 @@ func (r *rig) wantUsable(id string, before []models.Message) {
 	r.mu.Unlock()
 	// The model sees the stored history as ForModel reduces it, then the
 	// new prompt.
-	seen := gotato.ForModel(after)
-	if len(first.Messages) != len(seen)+1 || shape(gotato.ForModel(first.Messages[:len(seen)])) != shape(seen) {
+	seen := core.ForModel(after)
+	if len(first.Messages) != len(seen)+1 || shape(core.ForModel(first.Messages[:len(seen)])) != shape(seen) {
 		r.t.Fatalf("the next Run's first request does not hold the stored history:\n%s\nstored\n%s", shape(first.Messages), shape(seen))
 	}
 	final := r.load(id)
@@ -352,7 +352,7 @@ func testProviderError(t *testing.T) {
 			id, before := r.seed()
 			r.arm(tc.fault)
 			res, _ := r.settled(host.RunRequest{SessionID: id, Prompt: "use-tool two"})
-			wantSettled(t, res, gotato.RunStatusFailed)
+			wantSettled(t, res, core.RunStatusFailed)
 			r.wantUsable(id, before)
 		})
 	}
@@ -372,7 +372,7 @@ func testToolPanics(t *testing.T) {
 			failed = true
 		}
 	}
-	if !failed && res.Result.Status == gotato.RunStatusCompleted {
+	if !failed && res.Result.Status == core.RunStatusCompleted {
 		t.Fatal("the panic left no failed tool result in the Record")
 	}
 	r.wantUsable(id, before)
@@ -385,7 +385,7 @@ func testToolHangs(t *testing.T) {
 		id, before := r.seed()
 		r.arm(rigFault{tool: "hang"})
 		res, _ := r.settled(host.RunRequest{SessionID: id, Prompt: "use-tool two", Timeout: 100 * time.Millisecond})
-		wantSettled(t, res, gotato.RunStatusDeadlineExceeded)
+		wantSettled(t, res, core.RunStatusDeadlineExceeded)
 		r.wantUsable(id, before)
 	})
 	t.Run("until the Run is canceled", func(t *testing.T) {
@@ -408,7 +408,7 @@ func testToolHangs(t *testing.T) {
 		}
 		select {
 		case o := <-done:
-			wantSettled(t, o.res, gotato.RunStatusCanceled)
+			wantSettled(t, o.res, core.RunStatusCanceled)
 		case <-time.After(10 * time.Second):
 			t.Fatal("the Run did not settle after it was canceled")
 		}
@@ -424,7 +424,7 @@ func testStoreWriteFailsOnce(t *testing.T) {
 	clean, cleanStore := newRig(t)
 	cleanID, _ := clean.seed()
 	cleanStore.reset(0)
-	if res, err := clean.settled(host.RunRequest{SessionID: cleanID, Prompt: "use-tool two"}); err != nil || res.Result.Status != gotato.RunStatusCompleted {
+	if res, err := clean.settled(host.RunRequest{SessionID: cleanID, Prompt: "use-tool two"}); err != nil || res.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("a clean Run = %+v, %v", res.Result, err)
 	}
 	writes, states := cleanStore.writes, cleanStore.states
@@ -449,15 +449,15 @@ func wantFailedWriteSettled(t *testing.T, n, writes int, res host.RunResponse, e
 	t.Helper()
 	// The last write only releases the Session: every fact of the Run is
 	// stored, so that Run completes. A failure of any earlier write does not.
-	if releaseOnly := n == writes; releaseOnly != (err == nil && res.Result.Status == gotato.RunStatusCompleted) {
+	if releaseOnly := n == writes; releaseOnly != (err == nil && res.Result.Status == core.RunStatusCompleted) {
 		t.Fatalf("write %d failed: the Run settled as %q with %v", n, res.Result.Status, err)
 	}
 	// completed never carries an error: a Run whose reply or end was
 	// not written settles as failed, and says why.
-	if err != nil && res.Result.Status == gotato.RunStatusCompleted {
+	if err != nil && res.Result.Status == core.RunStatusCompleted {
 		t.Fatalf("write %d failed: the Run says completed and returns %v", n, err)
 	}
-	if res.Result.Status == gotato.RunStatusFailed && !errors.Is(err, host.ErrNotPersisted) {
+	if res.Result.Status == core.RunStatusFailed && !errors.Is(err, host.ErrNotPersisted) {
 		t.Fatalf("write %d failed: failed with err = %v, want ErrNotPersisted", n, err)
 	}
 	if res.Result.Status == "" {
@@ -497,7 +497,7 @@ func testSubscriberStops(t *testing.T) {
 	r, _ := newRig(t)
 	ctx := context.Background()
 	id, before := r.seed()
-	instance, err := r.runner.SubscribeInstance(ctx, gotato.SubscribeBuffer(1))
+	instance, err := r.runner.SubscribeInstance(ctx, core.SubscribeBuffer(1))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func testSubscriberStops(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = stream.Close() })
 	res, err := r.settled(host.RunRequest{SessionID: id, Prompt: "use-tool two"})
-	if err != nil || res.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || res.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("a Run with a stalled subscriber = %+v, %v", res.Result, err)
 	}
 	if got := r.load(id); len(got) != len(before)+4 {
@@ -527,7 +527,7 @@ func testSinkStops(t *testing.T) {
 	var once sync.Once
 	finished := make(chan error, 1)
 	go func() {
-		_, err := r.runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: "use-tool two"}, func(gotato.Event) error {
+		_, err := r.runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: "use-tool two"}, func(core.Event) error {
 			once.Do(func() { close(got) })
 			<-release
 			return nil
@@ -546,7 +546,7 @@ func testSinkStops(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if runs := view.Runs; len(runs) == 2 && runs[1].Status == gotato.RunStatusCompleted {
+		if runs := view.Runs; len(runs) == 2 && runs[1].Status == core.RunStatusCompleted {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -715,7 +715,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 					t.Fatalf("crash after write %d: the rebuilt Context has prefix %s, the clean one %s", n, report.PrefixHash, expected.PrefixHash)
 				}
 				result, err := next.Run(ctx, host.RunRequest{SessionID: id, Prompt: task.Prompts[len(task.Prompts)-1]})
-				if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+				if err != nil || result.Result.Status != core.RunStatusCompleted {
 					t.Fatalf("crash after write %d: the next Run = %+v, %v", n, result.Result, err)
 				}
 			}
@@ -776,8 +776,8 @@ func TestEmbeddedCallerSeesALostFinalWrite(t *testing.T) {
 		id, _ := r.seed()
 		store.reset(last - 1)
 		res, err := r.settled(host.RunRequest{SessionID: id, Prompt: "hello"})
-		if res.Result.Status != gotato.RunStatusFailed {
-			t.Fatalf("status = %q (err %v), want %q", res.Result.Status, err, gotato.RunStatusFailed)
+		if res.Result.Status != core.RunStatusFailed {
+			t.Fatalf("status = %q (err %v), want %q", res.Result.Status, err, core.RunStatusFailed)
 		}
 		if res.Result.Error == nil || !models.IsCode(res.Result.Error, models.CodeStoreFailure) {
 			t.Fatalf("result error = %v, want store_failure", res.Result.Error)
@@ -795,7 +795,7 @@ func TestEmbeddedCallerSeesALostFinalWrite(t *testing.T) {
 		id, _ := r.seed()
 		store.reset(last)
 		res, err := r.settled(host.RunRequest{SessionID: id, Prompt: "hello"})
-		if err != nil || res.Result.Status != gotato.RunStatusCompleted || res.Result.Error != nil {
+		if err != nil || res.Result.Status != core.RunStatusCompleted || res.Result.Error != nil {
 			t.Fatalf("a Run whose Events are all stored = %q, %v, %v, want completed without an error", res.Result.Status, res.Result.Error, err)
 		}
 		if res.FinalText == "" {

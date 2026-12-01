@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/testkit"
@@ -32,7 +32,7 @@ func TestTransportRetryWaitIsCappedByMaxWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,13 +43,13 @@ func TestTransportRetryWaitIsCappedByMaxWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	elapsed := time.Since(start)
-	retries := recorder.OfKind(gotato.EventKindModelRetried)
+	retries := recorder.OfKind(core.EventKindModelRetried)
 	if len(retries) != 1 {
 		t.Fatalf("model_retried Events = %d, want 1", len(retries))
 	}
-	retried, ok := retries[0].(gotato.ModelRetried)
+	retried, ok := retries[0].(core.ModelRetried)
 	if !ok {
-		t.Fatalf("retries[0] = %T, want gotato.ModelRetried", retries[0])
+		t.Fatalf("retries[0] = %T, want core.ModelRetried", retries[0])
 	}
 	if retried.WaitMS > 20 || elapsed > time.Second {
 		t.Fatalf("transport retry waited %v ms (elapsed %s), want at most MaxWait 20ms", retried.WaitMS, elapsed)

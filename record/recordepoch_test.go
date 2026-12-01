@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -36,11 +36,11 @@ func TestRecordEpochIsStableAcrossLoadsAndChangesWithANewRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := gotato.UnmarshalEvent(entries[0].Data)
+	first, err := core.UnmarshalEvent(entries[0].Data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := first.(gotato.SessionCreated).RecordEpoch; got != epoch {
+	if got := first.(core.SessionCreated).RecordEpoch; got != epoch {
 		t.Fatalf("session_created holds epoch %q, the Record %q", got, epoch)
 	}
 	if !strings.Contains(string(entries[0].Data), `"record_epoch":"`+epoch+`"`) {
@@ -62,7 +62,7 @@ func TestRecordEpochIsStableAcrossLoadsAndChangesWithANewRecord(t *testing.T) {
 
 	// A compaction makes the load start at a Checkpoint that is not
 	// session_created: the epoch still comes with it.
-	other.Record().Checkpoint(gotato.CompactionWhyOnDemand, []models.Message{models.UserMessage("summary")}, nil)
+	other.Record().Checkpoint(core.CompactionWhyOnDemand, []models.Message{models.UserMessage("summary")}, nil)
 	if err := other.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err := old.Record().Append(models.UserMessage("two")); err != nil {
 				t.Fatal(err)
 			}
-			_, err = old.Write(ctx, []gotato.Event{journaltest.MessageEvent(models.UserMessage("two"))})
+			_, err = old.Write(ctx, []core.Event{journaltest.MessageEvent(models.UserMessage("two"))})
 			if !errors.Is(err, record.ErrNotFound) {
 				t.Fatalf("a write of the deleted Record = %v, want ErrNotFound", err)
 			}

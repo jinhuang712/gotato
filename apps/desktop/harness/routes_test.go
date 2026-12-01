@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -102,12 +102,12 @@ func TestLargeResultsSpill(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	events, err := r.h.Runner().Events(t.Context(), s.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(events, func(e gotato.Event) bool { _, ok := e.(gotato.ToolResultSpilled); return ok }) {
+	if !slices.ContainsFunc(events, func(e core.Event) bool { _, ok := e.(core.ToolResultSpilled); return ok }) {
 		t.Error("no tool_result_spilled in the Record")
 	}
 }

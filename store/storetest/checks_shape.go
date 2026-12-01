@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -64,7 +64,7 @@ func checkFieldsKept(ctx context.Context, open Open) error {
 // filled but Seq, Kind, Layer and Data.
 func filledEntries() ([]record.Entry, error) {
 	data := []byte(`{"filled":true}`)
-	entries := []record.Entry{filledEntry(1, gotato.EventKindSessionCreated, data), filledEntry(2, gotato.EventKindMessageCommitted, data)}
+	entries := []record.Entry{filledEntry(1, core.EventKindSessionCreated, data), filledEntry(2, core.EventKindMessageCommitted, data)}
 	for i := range entries {
 		entry := &entries[i]
 		seq, kind := entry.Seq, entry.Kind
@@ -157,7 +157,7 @@ func differEntries(got, want []record.Entry, path string) string {
 }
 
 // filledEntry is an Entry at seq of kind, a fact.
-func filledEntry(seq uint64, kind gotato.EventKind, data []byte) record.Entry {
+func filledEntry(seq uint64, kind core.EventKind, data []byte) record.Entry {
 	return record.Entry{Seq: seq, Kind: kind, Layer: record.LayerFact, Data: data}
 }
 

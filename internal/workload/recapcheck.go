@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/profile"
@@ -163,7 +163,7 @@ func (r *recapRun) converse(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("workload: %s: the conversation failed: %w", r.check.Name, err)
 		}
-		if result.Result.Status != gotato.RunStatusCompleted {
+		if result.Result.Status != core.RunStatusCompleted {
 			return fmt.Errorf("workload: %s: a Run of the conversation settled as %s", r.check.Name, result.Result.Status)
 		}
 		r.id = result.SessionID

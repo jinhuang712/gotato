@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -31,13 +31,13 @@ func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "all done" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "all done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	if model.calls() != 3 || result.Metrics.Turns != 3 {
 		t.Fatalf("%d model calls in %d Turns, want 3 and 3", model.calls(), result.Metrics.Turns)
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyPastCeiling {
+	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != core.CompactionWhyPastCeiling {
 		t.Fatalf("compactions = %v, want one past_ceiling", got)
 	}
 	// The two requests before the ceiling were not compacted; the third holds
@@ -67,7 +67,7 @@ func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := encode(t, gotato.ForModel(reloaded.Messages()[:len(third)])), encode(t, third); got != want {
+	if got, want := encode(t, core.ForModel(reloaded.Messages()[:len(third)])), encode(t, third); got != want {
 		t.Fatalf("the reloaded Session builds another request\n got: %s\nwant: %s", got, want)
 	}
 }
@@ -85,7 +85,7 @@ func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
 	// Two Runs that read a large result each: a Segment keeps a line per call.
 	for _, prompt := range []string{"four", "five"} {
 		steps := &stepModel{steps: []any{calling(prompt, 300, 10), answering("reply to " + prompt)}}
-		if result, err := l.run(steps, prompt, strings.Repeat("log line ", 350)); err != nil || result.Status != gotato.RunStatusCompleted {
+		if result, err := l.run(steps, prompt, strings.Repeat("log line ", 350)); err != nil || result.Status != core.RunStatusCompleted {
 			t.Fatalf("%q: %+v, %v", prompt, result, err)
 		}
 	}
@@ -93,10 +93,10 @@ func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
 
 	model := &stepModel{steps: []any{refusal{}, answering("fits now")}}
 	result, err := l.run(model, "six", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
+	if err != nil || result.Status != core.RunStatusCompleted || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 2 || got[1] != gotato.CompactionWhyOverflow {
+	if got := whyOf(l.writer.Record()); len(got) != 2 || got[1] != core.CompactionWhyOverflow {
 		t.Fatalf("compactions = %v, want on_demand then overflow", got)
 	}
 	refused, sent := model.requests[0].Messages, model.requests[1].Messages
@@ -108,7 +108,7 @@ func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
 		t.Fatalf("Segment 1 changed, or no Segment 2: %d Segments", len(segments))
 	}
 	// The request starts with Segment 1's bytes, then Segment 2.
-	head, wantHead := encode(t, sent[:len(segments[0].Messages)]), encode(t, gotato.ForModel(segments[0].Messages))
+	head, wantHead := encode(t, sent[:len(segments[0].Messages)]), encode(t, core.ForModel(segments[0].Messages))
 	if head != wantHead {
 		t.Fatalf("the request does not start with Segment 1 as it was\n got: %s\nwant: %s", head, wantHead)
 	}
@@ -126,10 +126,10 @@ func TestASecondRefusalEndsTheRunWithContextOverflow(t *testing.T) {
 	}
 	model := &stepModel{steps: []any{refusal{}, refusal{}, answering("never")}}
 	result, err := l.run(model, "four", "ok")
-	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
+	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != core.RunStatusFailed || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyOverflow {
+	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != core.CompactionWhyOverflow {
 		t.Fatalf("compactions = %v, want one overflow", got)
 	}
 }
@@ -141,10 +141,10 @@ func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *test
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 9000, 1000), refusal{}, answering("never")}}
 	result, err := l.run(model, "investigate", "ok")
-	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
+	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != core.RunStatusFailed || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyPastCeiling {
+	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != core.CompactionWhyPastCeiling {
 		t.Fatalf("compactions = %v, want one past_ceiling", got)
 	}
 }
@@ -157,13 +157,13 @@ func TestARunStillPastTheCeilingAfterItsCompactionEndsWithLimitExceeded(t *testi
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), answering("never")}}
 	result, err := l.run(model, strings.Repeat("a very large prompt ", 2000), "ok")
-	if !models.IsCode(err, models.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || model.calls() != 0 {
+	if !models.IsCode(err, models.CodeLimitExceeded) || result.Status != core.RunStatusFailed || model.calls() != 0 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if !strings.Contains(err.Error(), "past the ceiling") {
 		t.Errorf("the error does not say why: %v", err)
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyPastCeiling {
+	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != core.CompactionWhyPastCeiling {
 		t.Fatalf("compactions = %v, want one past_ceiling", got)
 	}
 }
@@ -254,7 +254,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 	before := record.EstimateTokens(f.rec.Messages())
 	auto := record.AutoCompact(f.rec, record.Compactor{CeilingTokens: before / 2})
 	model := testkit.NewFakeModel(testkit.Text("ok"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer), gotato.WithExtension(auto))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer), core.WithExtension(auto))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 	if !strings.Contains(models.TextOf(request.Messages[0]), `<segment n="1"`) {
 		t.Fatalf("the request does not start with the Segment: %q", models.TextOf(request.Messages[0]))
 	}
-	if !strings.Contains(request.SystemInstructions, gotato.TagsSentence) {
+	if !strings.Contains(request.SystemInstructions, core.TagsSentence) {
 		t.Error("the request lacks the sentence about the tags")
 	}
 	// The latest Run stays as it was, tool call and result together.
@@ -326,10 +326,10 @@ func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
 	})
 	model := &stepModel{steps: []any{answering("hello again"), answering("and again")}}
 	result, err := l.run(model, "a new question", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 5 || got[4] != gotato.CompactionWhyPastBudget {
+	if got := whyOf(l.writer.Record()); len(got) != 5 || got[4] != core.CompactionWhyPastBudget {
 		t.Fatalf("compactions = %v, want four closings and one past_budget", got)
 	}
 	if !l.merged() || l.segmentCount() >= 4 {
@@ -356,7 +356,7 @@ func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 		return record.Compactor{SegmentBudgetTokens: tokens - 100, Recap: broken}
 	})
 	result, err := l.run(testkit.NewFakeModel(answering("fine")), "go on", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	if l.merged() || l.segmentCount() != 4 {
@@ -364,7 +364,7 @@ func TestAFailedMergeAtTheStartOfARunLetsTheRunGoOn(t *testing.T) {
 	}
 	failed := func() (n int) {
 		for _, event := range l.writer.Record().Events() {
-			if _, ok := event.(gotato.CompactionFailed); ok {
+			if _, ok := event.(core.CompactionFailed); ok {
 				n++
 			}
 		}
@@ -386,11 +386,11 @@ func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 	})
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "all done" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "all done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	got := whyOf(l.writer.Record())
-	if len(got) != 5 || got[3] != gotato.CompactionWhyPastCeiling || got[4] != gotato.CompactionWhyPastCeiling {
+	if len(got) != 5 || got[3] != core.CompactionWhyPastCeiling || got[4] != core.CompactionWhyPastCeiling {
 		t.Fatalf("compactions = %v, want three on_demand closings, then a closing and a merge, both past_ceiling", got)
 	}
 	third := model.requests[2].Messages
@@ -423,11 +423,11 @@ func TestARefusalMergesTheOldestSegmentsAndSendsTheCallAgain(t *testing.T) {
 	l := overflowFixture(t, nil)
 	model := &stepModel{steps: []any{refusal{}, answering("fits now")}}
 	result, err := l.run(model, "six", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
+	if err != nil || result.Status != core.RunStatusCompleted || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	got := whyOf(l.writer.Record())
-	if len(got) != 5 || got[3] != gotato.CompactionWhyOverflow || got[4] != gotato.CompactionWhyOverflow {
+	if len(got) != 5 || got[3] != core.CompactionWhyOverflow || got[4] != core.CompactionWhyOverflow {
 		t.Fatalf("compactions = %v, want three closings, then an overflow closing and an overflow merge", got)
 	}
 	refused, sent := model.requests[0].Messages, model.requests[1].Messages
@@ -458,7 +458,7 @@ func TestTheLimitARefusalNamesSizesTheMerge(t *testing.T) {
 			model := &stepModel{steps: []any{tc.refusal, answering("fits now")}}
 			result, err := l.run(model, "four", "ok")
 			if tc.wantMerged {
-				if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
+				if err != nil || result.Status != core.RunStatusCompleted || model.calls() != 2 {
 					t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 				}
 			} else if !models.IsCode(err, models.CodeContextOverflow) || model.calls() != 1 {
@@ -478,7 +478,7 @@ func TestAFailedMergeRecapOnAnOverflowEndsTheRunWithContextOverflow(t *testing.T
 	l := overflowFixture(t, record.ModelRecap{Model: errModel{errors.New("gateway down")}})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "six", "ok")
-	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
+	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != core.RunStatusFailed || model.calls() != 1 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if !strings.Contains(err.Error(), "nothing was merged") || !strings.Contains(err.Error(), "the Recap failed") || strings.Contains(err.Error(), "gateway down") {
@@ -500,10 +500,10 @@ func TestAnOverflowWithNothingToCloseStillMergesTheSegments(t *testing.T) {
 	l := segmented(t, 3, func(int) record.Compactor { return record.Compactor{} })
 	model := &stepModel{steps: []any{limitedRefusal{limit: 600}, answering("fits now")}}
 	result, err := l.run(model, "four", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted || !l.merged() {
+	if err != nil || result.Status != core.RunStatusCompleted || !l.merged() {
 		t.Fatalf("result = %+v, err = %v, merged %v", result, err, l.merged())
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 4 || got[3] != gotato.CompactionWhyOverflow {
+	if got := whyOf(l.writer.Record()); len(got) != 4 || got[3] != core.CompactionWhyOverflow {
 		t.Fatalf("compactions = %v, want three closings and one overflow merge", got)
 	}
 }
@@ -516,10 +516,10 @@ func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
 	})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "five", "ok")
-	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
+	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != core.RunStatusFailed || model.calls() != 1 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
-	if got := whyOf(l.writer.Record()); len(got) != 5 || got[4] != gotato.CompactionWhyPastBudget {
+	if got := whyOf(l.writer.Record()); len(got) != 5 || got[4] != core.CompactionWhyPastBudget {
 		t.Fatalf("compactions = %v, want four closings and one past_budget merge", got)
 	}
 }
@@ -536,10 +536,10 @@ func TestAnOverflowAfterANoOpMergeStillCompacts(t *testing.T) {
 	}
 	model := &stepModel{steps: []any{refusal{}, answering("fits now")}}
 	result, err := l.run(model, "next", "ok")
-	if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
+	if err != nil || result.Status != core.RunStatusCompleted || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
-	if got := whyOf(l.writer.Record()); len(got) < 2 || got[1] != gotato.CompactionWhyOverflow {
+	if got := whyOf(l.writer.Record()); len(got) < 2 || got[1] != core.CompactionWhyOverflow {
 		t.Fatalf("compactions = %v, want the closing and then an overflow", got)
 	}
 }
@@ -635,7 +635,7 @@ func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
 	auto := record.AutoCompact(s, record.Compactor{CeilingTokens: 1, DropReasoning: true})
 	// A ceiling of one token is never met again, so the Run would end; the
 	// compaction itself is what this checks.
-	prepared, err := auto.PrepareTurn(context.Background(), gotato.PendingTurn{RunID: "r", Turn: 2})
+	prepared, err := auto.PrepareTurn(context.Background(), core.PendingTurn{RunID: "r", Turn: 2})
 	if !models.IsCode(err, models.CodeLimitExceeded) || !prepared.Changed {
 		t.Fatalf("prepared = %+v, err = %v", prepared, err)
 	}
@@ -655,7 +655,7 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 		t.Run(interjection, func(t *testing.T) {
 			l := newLive(t, record.Compactor{CeilingTokens: 5000})
 			l.must(testkit.NewFakeModel(answering(strings.Repeat("earlier answer ", 1000))), "an earlier question")
-			var agent *gotato.Session
+			var agent *core.Session
 			tool := testkit.NewFakeTool("demo.read", "")
 			tool.Handler = func(ctx context.Context, use models.ToolUse) (models.ToolResult, error) {
 				if use.CallID == "c0" {
@@ -680,17 +680,17 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 			first[len(first)-1].Usage = models.Usage{InputTokens: 4900, OutputTokens: 50}
 			model := &stepModel{steps: []any{first, answering("done")}}
 			var err error
-			agent, err = gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(l.writer),
-				gotato.WithTools(tool), gotato.WithExtension(l.auto))
+			agent, err = core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(l.writer),
+				core.WithTools(tool), core.WithExtension(l.auto))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = agent.Close(context.Background()) }()
 			result, err := agent.Prompt(context.Background(), models.UserMessage("check the three files"))
-			if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
+			if err != nil || result.Status != core.RunStatusCompleted || model.calls() != 2 {
 				t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 			}
-			if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyPastCeiling {
+			if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != core.CompactionWhyPastCeiling {
 				t.Fatalf("compactions = %v, want one past_ceiling", got)
 			}
 			results := 0

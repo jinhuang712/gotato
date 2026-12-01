@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
@@ -35,7 +35,7 @@ type recordOriginals struct {
 }
 
 // Segments lists the Segments of the Record's Context.
-func (o recordOriginals) Segments() []gotato.Segment { return o.rec.Segments() }
+func (o recordOriginals) Segments() []core.Segment { return o.rec.Segments() }
 
 // Ref implements Originals.
 func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (models.Message, error) {

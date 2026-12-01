@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -26,8 +26,8 @@ func TestRecordInfoTimesSurviveASaveAndLoad(t *testing.T) {
 	updated := created.Add(1500 * time.Millisecond)
 	h := record.Header{Epoch: "e1", Info: record.Info{ID: "r", CreatedAt: created, UpdatedAt: updated}}
 	entries := []record.Entry{
-		{Seq: 1, Kind: gotato.EventKindSessionCreated, Layer: record.LayerFact, Data: []byte(`{}`)},
-		{Seq: 2, Kind: gotato.EventKindMessageCommitted, Layer: record.LayerFact, Data: []byte(`{}`)},
+		{Seq: 1, Kind: core.EventKindSessionCreated, Layer: record.LayerFact, Data: []byte(`{}`)},
+		{Seq: 2, Kind: core.EventKindMessageCommitted, Layer: record.LayerFact, Data: []byte(`{}`)},
 	}
 	if err := st.Create(ctx, "r", entries, h); err != nil {
 		t.Fatal(err)
@@ -63,9 +63,9 @@ func TestRunTotalsSurviveASaveAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.Write(ctx, []gotato.Event{
-		gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)},
-		gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Usage: models.Usage{InputTokens: 7}},
+	if _, err := w.Write(ctx, []core.Event{
+		core.RunStarted{Header: core.NewHeader("", "run-1", 0)},
+		core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted, Usage: models.Usage{InputTokens: 7}},
 	}); err != nil {
 		t.Fatal(err)
 	}

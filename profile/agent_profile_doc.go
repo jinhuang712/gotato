@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // KindAgentProfile is the kind under which a store keeps AgentProfile
@@ -41,10 +41,10 @@ type AgentProfileDoc struct {
 	// RunTimeout is a Go duration, such as "10m". Empty is the default and a
 	// negative one means no deadline.
 	RunTimeout string `json:"run_timeout,omitempty"`
-	// Limits are gotato.CoreLimits, which has no field names of its own: its
+	// Limits are core.CoreLimits, which has no field names of its own: its
 	// Go names are the keys, and a duration is in nanoseconds.
-	Limits  *gotato.CoreLimits `json:"limits,omitempty"`
-	Compact *CompactDoc        `json:"compact,omitempty"`
+	Limits  *core.CoreLimits `json:"limits,omitempty"`
+	Compact *CompactDoc      `json:"compact,omitempty"`
 }
 
 // ToolSetRef names a ToolSet of the Catalog and how the Model sees it.

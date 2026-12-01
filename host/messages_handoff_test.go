@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -89,7 +89,7 @@ func (r *handoffRig) release(t *testing.T) host.RunResponse {
 func (r *handoffRig) waitRuns(t *testing.T, n int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
-	for len(r.ended.OfKind(gotato.EventKindRunEnded)) < n {
+	for len(r.ended.OfKind(core.EventKindRunEnded)) < n {
 		if time.Now().After(deadline) {
 			t.Fatalf("fewer than %d Runs ended; got %v", n, r.ended.Kinds())
 		}
@@ -115,11 +115,11 @@ func (r *handoffRig) events(t *testing.T) (committed []models.MessageID, dropped
 	dropped = map[models.MessageID]string{}
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.MessageCommitted:
+		case core.MessageCommitted:
 			committed = append(committed, e.Message.ID)
-		case gotato.MessageDropped:
+		case core.MessageDropped:
 			dropped[e.MessageID] = e.Why
-		case gotato.RunStarted:
+		case core.RunStarted:
 			runs++
 		}
 	}
@@ -306,16 +306,16 @@ func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 	<-done
 
 	deadline := time.Now().Add(5 * time.Second)
-	for len(recorded.OfKind(gotato.EventKindMessageDropped)) < len(ids) {
+	for len(recorded.OfKind(core.EventKindMessageDropped)) < len(ids) {
 		if time.Now().After(deadline) {
 			t.Fatalf("got %v; want a message_dropped for each of %v", recorded.Kinds(), ids)
 		}
 		runtime.Gosched()
 	}
-	for i, event := range recorded.OfKind(gotato.EventKindMessageDropped) {
-		dropped, ok := event.(gotato.MessageDropped)
+	for i, event := range recorded.OfKind(core.EventKindMessageDropped) {
+		dropped, ok := event.(core.MessageDropped)
 		if !ok {
-			t.Fatalf("event = %T, want gotato.MessageDropped", event)
+			t.Fatalf("event = %T, want core.MessageDropped", event)
 		}
 		if dropped.MessageID != ids[i] || dropped.Why != "run_failed" {
 			t.Fatalf("dropped %+v; want message %s with why run_failed", dropped, ids[i])
@@ -365,11 +365,11 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 	for {
 		_, dropped, _ := rig.events(t)
 		// The Record has the drop before the Instance's stream delivers it.
-		if dropped[id] == "run_failed" && len(rig.ended.OfKind(gotato.EventKindMessageDropped)) == 1 {
+		if dropped[id] == "run_failed" && len(rig.ended.OfKind(core.EventKindMessageDropped)) == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream", dropped, len(rig.ended.OfKind(gotato.EventKindMessageDropped)), id)
+			t.Fatalf("dropped %v, Instance stream has %d; want message %s dropped for run_failed in the Record and once on the stream", dropped, len(rig.ended.OfKind(core.EventKindMessageDropped)), id)
 		}
 		runtime.Gosched()
 	}
@@ -382,7 +382,7 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 // its message limit) ends without taking it: the message is reported dropped,
 // so its message_queued is closed in the Record.
 func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
-	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &gotato.CoreLimits{MaxMessages: 2}})
+	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &core.CoreLimits{MaxMessages: 2}})
 	id := rig.send(t, host.MessageKindSteer, "late")
 	rig.release(t)
 	rig.waitRuns(t, 2)
@@ -400,13 +400,13 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 		why := map[models.MessageID]string{}
 		for _, event := range events {
 			switch e := event.(type) {
-			case gotato.MessageQueued:
+			case core.MessageQueued:
 				open[e.MessageID]++
-			case gotato.MessageCommitted:
+			case core.MessageCommitted:
 				if open[e.Message.ID] > 0 {
 					open[e.Message.ID]--
 				}
-			case gotato.MessageDropped:
+			case core.MessageDropped:
 				open[e.MessageID]--
 				why[e.MessageID] = e.Why
 			}
@@ -500,8 +500,8 @@ func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
 // is never cleared by rearm, so the call succeeds and cancels the Run that
 // follows with the messages the first one left.
 func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
-	store := newKindGate(memStore(), gotato.EventKindSessionReleased)
-	releaseHold := store.holds[gotato.EventKindSessionReleased]
+	store := newKindGate(memStore(), core.EventKindSessionReleased)
+	releaseHold := store.holds[core.EventKindSessionReleased]
 	inFirst, failFirst := make(chan struct{}), make(chan struct{})
 	inSecond, leaveSecond := make(chan struct{}), make(chan struct{})
 	var model *testkit.FuncModel
@@ -539,8 +539,8 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 		t.Fatalf("Send = %+v, %v", r, err)
 	}
 	var first models.RunID
-	rec.Wait(5*time.Second, func(e gotato.Event) bool {
-		if e.Kind() == gotato.EventKindRunStarted {
+	rec.Wait(5*time.Second, func(e core.Event) bool {
+		if e.Kind() == core.EventKindRunStarted {
 			first = e.Head().RunID
 		}
 		return first != ""
@@ -557,13 +557,13 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	close(leaveSecond)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		ended := rec.OfKind(gotato.EventKindRunEnded)
+		ended := rec.OfKind(core.EventKindRunEnded)
 		if len(ended) >= 2 {
-			second, ok := ended[1].(gotato.RunEnded)
+			second, ok := ended[1].(core.RunEnded)
 			if !ok {
-				t.Fatalf("ended[1] = %T, want gotato.RunEnded", ended[1])
+				t.Fatalf("ended[1] = %T, want core.RunEnded", ended[1])
 			}
-			if second.Status != gotato.RunStatusCompleted {
+			if second.Status != core.RunStatusCompleted {
 				t.Fatalf("the follow-on Run ended %q, want completed (it was never the target of the abort)", second.Status)
 			}
 			return

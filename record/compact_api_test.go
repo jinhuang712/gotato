@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -70,7 +70,7 @@ ref msg:m09
 	tagged := 0
 	for _, m := range segments[0].Messages {
 		for _, part := range m.Parts {
-			if part.Metadata[gotato.MetaTag] != "" {
+			if part.Metadata[core.MetaTag] != "" {
 				tagged++
 			}
 		}
@@ -97,23 +97,23 @@ func TestCompactEmitsTheSegmentAndItsCheckpoint(t *testing.T) {
 	f := newFixture(t)
 	threeRuns(f)
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
-	var kinds []gotato.EventKind
-	var ended gotato.CompactionEnded
+	var kinds []core.EventKind
+	var ended core.CompactionEnded
 	for _, event := range f.rec.Events() {
 		switch e := event.(type) {
-		case gotato.CompactionStarted:
+		case core.CompactionStarted:
 			kinds = append(kinds, e.Kind())
-			if e.Why != gotato.CompactionWhyOnDemand {
+			if e.Why != core.CompactionWhyOnDemand {
 				t.Errorf("why = %q", e.Why)
 			}
-		case gotato.SegmentClosed:
+		case core.SegmentClosed:
 			kinds = append(kinds, e.Kind())
-		case gotato.CompactionEnded:
+		case core.CompactionEnded:
 			kinds = append(kinds, e.Kind())
 			ended = e
 		}
 	}
-	if !slices.Equal(kinds, []gotato.EventKind{gotato.EventKindCompactionStarted, gotato.EventKindSegmentClosed, gotato.EventKindCompactionEnded}) {
+	if !slices.Equal(kinds, []core.EventKind{core.EventKindCompactionStarted, core.EventKindSegmentClosed, core.EventKindCompactionEnded}) {
 		t.Fatalf("kinds = %v", kinds)
 	}
 	if !slices.Equal(ended.Segments, []int{1}) || len(ended.Messages) != 2 || ended.Compaction == nil || ended.Compaction.ReplacedMessages != 9 {
@@ -154,8 +154,8 @@ func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	live, _ := json.Marshal(gotato.ForModel(f.rec.Messages()))
-	reloaded, _ := json.Marshal(gotato.ForModel(loaded.Messages()))
+	live, _ := json.Marshal(core.ForModel(f.rec.Messages()))
+	reloaded, _ := json.Marshal(core.ForModel(loaded.Messages()))
 	if string(live) != string(reloaded) {
 		t.Fatalf("a reloaded Record builds another request:\n%s\n%s", live, reloaded)
 	}
@@ -283,13 +283,13 @@ func TestToolsTheSegmentAndTheTailCalledStayLoaded(t *testing.T) {
 		t.Errorf("Segment Tools = %v", got)
 	}
 	// The unload is a fact of the Record, with its reason.
-	var unloaded []gotato.ToolUnloaded
+	var unloaded []core.ToolUnloaded
 	for _, event := range f.rec.Events() {
-		if e, ok := event.(gotato.ToolUnloaded); ok {
+		if e, ok := event.(core.ToolUnloaded); ok {
 			unloaded = append(unloaded, e)
 		}
 	}
-	if len(unloaded) != 1 || unloaded[0].ToolID != "idle.x" || unloaded[0].Why != gotato.ToolUnloadedWhyCompaction {
+	if len(unloaded) != 1 || unloaded[0].ToolID != "idle.x" || unloaded[0].Why != core.ToolUnloadedWhyCompaction {
 		t.Errorf("tool_unloaded = %+v, want idle.x for compaction", unloaded)
 	}
 	// Every instance that loads the Record offers the same Tools.
@@ -307,7 +307,7 @@ func TestMinTokensSkipsAStretchTooShortToCompact(t *testing.T) {
 		t.Fatalf("below min_tokens: %+v", skipped)
 	}
 	for _, event := range f.rec.Events() {
-		if _, started := event.(gotato.CompactionStarted); started {
+		if _, started := event.(core.CompactionStarted); started {
 			t.Fatal("a skipped compaction started")
 		}
 	}

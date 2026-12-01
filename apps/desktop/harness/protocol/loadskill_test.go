@@ -9,7 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/registry"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -80,8 +80,8 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolLoadSkill, Arguments: []byte(`{"name":"deploy"}`)}),
 		testkit.Text("done"))
 	ctx := context.Background()
-	s, err := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithTools(LoadSkill(r.Pinned), UpdateSession()),
-		gotato.WithContextBuilder(r.ContextBuilder()))
+	s, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(LoadSkill(r.Pinned), UpdateSession()),
+		core.WithContextBuilder(r.ContextBuilder()))
 	if err != nil {
 		t.Fatal(err)
 	}

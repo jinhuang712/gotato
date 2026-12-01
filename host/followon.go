@@ -3,7 +3,7 @@ package host
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -11,16 +11,16 @@ import (
 // is the new Run's prompt, with the ID it was queued under, and the rest wait
 // in its queues, in order.
 type followOn struct {
-	first gotato.Queued
-	rest  []gotato.Queued
+	first core.Queued
+	rest  []core.Queued
 }
 
 // dropped is the message_dropped Event of each message the Run was to take,
 // with why.
-func (f *followOn) dropped(session models.SessionID, why string) []gotato.Event {
-	events := make([]gotato.Event, 0, 1+len(f.rest))
-	for _, m := range append([]gotato.Queued{f.first}, f.rest...) {
-		events = append(events, gotato.MessageDropped{Header: gotato.NewHeader(session, "", 0), MessageID: m.Message.ID, Source: m.Source, Why: why})
+func (f *followOn) dropped(session models.SessionID, why string) []core.Event {
+	events := make([]core.Event, 0, 1+len(f.rest))
+	for _, m := range append([]core.Queued{f.first}, f.rest...) {
+		events = append(events, core.MessageDropped{Header: core.NewHeader(session, "", 0), MessageID: m.Message.ID, Source: m.Source, Why: why})
 	}
 	return events
 }
@@ -33,7 +33,7 @@ func (f *followOn) dropped(session models.SessionID, why string) []gotato.Event 
 // Session lock like a Run that waits for it, so the one-Run-per-Session rule
 // holds, and they count as the admitted Run until the last one ends, so a
 // drain waits for them.
-func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []gotato.Queued, release func()) {
+func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Queued, release func()) {
 	// The caller's context ends with its request; the following Runs outlive
 	// it, and stop through the handle as any Run does.
 	// [LIVENESS] the following Runs outlive the request that started the first, and stop through the handle.

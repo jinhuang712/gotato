@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/record"
@@ -79,13 +79,13 @@ func (s *cutServer) requests() []string {
 	return append([]string(nil), s.bodies...)
 }
 
-func cutSession(t *testing.T, s *cutServer, maxRetries int, opts ...gotato.SessionOption) (*gotato.Session, *testkit.EventRecorder) {
+func cutSession(t *testing.T, s *cutServer, maxRetries int, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
 	t.Helper()
 	client, err := testClient(wire.ChatCompletions{}, s.URL, maxRetries)
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := gotato.NewSession(context.Background(), append([]gotato.SessionOption{gotato.WithModel(client)}, opts...)...)
+	session, err := core.NewSession(context.Background(), append([]core.SessionOption{core.WithModel(client)}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,25 +100,25 @@ func TestCutAfterTextIsRetriedAndTheRunCompletes(t *testing.T) {
 	)
 	session, recorder := cutSession(t, server, 2)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if len(recorder.OfKind(gotato.EventKindModelRetried)) != 1 {
+	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 {
 		t.Fatalf("model_retried Events: %v", recorder.Kinds())
 	}
-	cut := recorder.OfKind(gotato.EventKindReplyCutOff)
-	if len(cut) != 1 || models.TextOf(cut[0].(gotato.ReplyCutOff).Message) != "half an answ" {
+	cut := recorder.OfKind(core.EventKindReplyCutOff)
+	if len(cut) != 1 || models.TextOf(cut[0].(core.ReplyCutOff).Message) != "half an answ" {
 		t.Fatalf("the cut-off reply is not kept as a log: %v", recorder.Kinds())
 	}
 	// The order a reader sees: the retry first, so it drops what it had.
-	order := []gotato.EventKind{}
+	order := []core.EventKind{}
 	for _, kind := range recorder.Kinds() {
 		switch kind {
-		case gotato.EventKindModelRetried, gotato.EventKindReplyCutOff, gotato.EventKindReplyStarted, gotato.EventKindReplyEnded:
+		case core.EventKindModelRetried, core.EventKindReplyCutOff, core.EventKindReplyStarted, core.EventKindReplyEnded:
 			order = append(order, kind)
 		}
 	}
-	want := []gotato.EventKind{gotato.EventKindReplyStarted, gotato.EventKindModelRetried, gotato.EventKindReplyCutOff, gotato.EventKindReplyStarted, gotato.EventKindReplyEnded}
+	want := []core.EventKind{core.EventKindReplyStarted, core.EventKindModelRetried, core.EventKindReplyCutOff, core.EventKindReplyStarted, core.EventKindReplyEnded}
 	if strings.Join(kindStrings(order), ",") != strings.Join(kindStrings(want), ",") {
 		t.Fatalf("events = %v, want %v", order, want)
 	}
@@ -146,7 +146,7 @@ func TestCutAfterTextIsRetriedAndTheRunCompletes(t *testing.T) {
 	}
 }
 
-func kindStrings(kinds []gotato.EventKind) []string {
+func kindStrings(kinds []core.EventKind) []string {
 	out := make([]string, len(kinds))
 	for i, kind := range kinds {
 		out[i] = string(kind)
@@ -164,12 +164,12 @@ func TestCutInsideAToolCallsArgumentsIsRetried(t *testing.T) {
 		cutScript{chunks: chatText("done") + chatStop},
 	)
 	tool := testkit.NewFakeTool("echo", "echoed")
-	session, recorder := cutSession(t, server, 2, gotato.WithTools(tool))
+	session, recorder := cutSession(t, server, 2, core.WithTools(tool))
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "done" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if len(recorder.OfKind(gotato.EventKindModelRetried)) != 1 {
+	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 {
 		t.Fatalf("model_retried Events: %v", recorder.Kinds())
 	}
 	if uses := tool.Uses(); len(uses) != 1 {
@@ -188,17 +188,17 @@ func TestCutsBeyondTheLimitFailTheRunWithModelFailure(t *testing.T) {
 	server := newCutServer(t, cutScript{chunks: chatText("partial"), cut: true})
 	session, recorder := cutSession(t, server, 2)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err == nil || result.Status != gotato.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeModelFailure {
+	if err == nil || result.Status != core.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeModelFailure {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	if got := len(server.requests()); got != 3 {
 		t.Fatalf("requests = %d, want 1 + MaxRetries", got)
 	}
-	if got := len(recorder.OfKind(gotato.EventKindModelRetried)); got != 2 {
+	if got := len(recorder.OfKind(core.EventKindModelRetried)); got != 2 {
 		t.Fatalf("model_retried Events = %d, want 2", got)
 	}
 	// Two cut-off replies were retried; the last one fails the Run.
-	if got := len(recorder.OfKind(gotato.EventKindReplyCutOff)); got != 3 {
+	if got := len(recorder.OfKind(core.EventKindReplyCutOff)); got != 3 {
 		t.Fatalf("reply_cut_off Events = %d, want 3: %v", got, recorder.Kinds())
 	}
 }
@@ -223,7 +223,7 @@ func TestCutAfterOutputIsNotRetriedWhenTheRunIsCanceled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,12 +234,12 @@ func TestCutAfterOutputIsNotRetriedWhenTheRunIsCanceled(t *testing.T) {
 		session.Abort()
 	}()
 	result, _ := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if result.Status != gotato.RunStatusCanceled {
+	if result.Status != core.RunStatusCanceled {
 		t.Fatalf("status = %q, want canceled", result.Status)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if calls != 1 || len(recorder.OfKind(gotato.EventKindModelRetried)) != 0 {
+	if calls != 1 || len(recorder.OfKind(core.EventKindModelRetried)) != 0 {
 		t.Fatalf("a canceled Run was retried: %d calls, %v", calls, recorder.Kinds())
 	}
 }
@@ -269,7 +269,7 @@ func TestInterruptDuringStreamingIsNotRetriedAsACut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,12 +280,12 @@ func TestInterruptDuringStreamingIsNotRetriedAsACut(t *testing.T) {
 		_ = session.Interrupt(context.Background(), models.UserMessage("stop that"))
 	}()
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Status != core.RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if calls != 2 || len(recorder.OfKind(gotato.EventKindModelRetried)) != 0 {
+	if calls != 2 || len(recorder.OfKind(core.EventKindModelRetried)) != 0 {
 		t.Fatalf("an Interrupt was retried as a cut: %d calls, %v", calls, recorder.Kinds())
 	}
 }
@@ -300,10 +300,10 @@ func TestCutAfterReasoningIsRetried(t *testing.T) {
 	)
 	session, recorder := cutSession(t, server, 2)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "answer" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if len(recorder.OfKind(gotato.EventKindModelRetried)) != 1 || strings.Contains(models.ReasoningOf(*result.FinalMessage), "thinking") {
+	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 || strings.Contains(models.ReasoningOf(*result.FinalMessage), "thinking") {
 		t.Fatalf("events %v, final %+v", recorder.Kinds(), result.FinalMessage)
 	}
 }
@@ -315,8 +315,8 @@ func TestARecapOverACutStreamFailsWithoutARestart(t *testing.T) {
 	for _, wireAPI := range fakeWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake, client := newFake(t, wireAPI)
-			segment := gotato.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question [quirk:cut-after-text]")}}
-			message, err := record.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), record.MergeRequest{Segments: []gotato.Segment{segment, segment}})
+			segment := core.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question [quirk:cut-after-text]")}}
+			message, err := record.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), record.MergeRequest{Segments: []core.Segment{segment, segment}})
 			if err == nil || models.TextOf(message) != "" || len(fake.Requests()) != 1 {
 				t.Fatalf("text = %q, err = %v, %d requests", models.TextOf(message), err, len(fake.Requests()))
 			}

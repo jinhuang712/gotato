@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -88,7 +88,7 @@ func TestAReservedKeyIsRefusedByRunMetadataAndUpdate(t *testing.T) {
 			requireRefused(t, "Run.Metadata", key, err)
 			_, err = runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hi", Update: map[string]string{"tenant": "b", key: "x"}, SkipSave: skip})
 			requireRefused(t, "Run.Update", key, err)
-			_, err = runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: "hi", Update: map[string]string{key: ""}, SkipSave: skip}, func(gotato.Event) error { return nil })
+			_, err = runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: "hi", Update: map[string]string{key: ""}, SkipSave: skip}, func(core.Event) error { return nil })
 			requireRefused(t, "StreamRun.Update", key, err)
 		}
 	}

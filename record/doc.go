@@ -10,15 +10,15 @@
 // and free-form application metadata. Once it is stored, it is the Session's
 // Event log: every Entry is a stored Event, numbered by its position. Facts,
 // which rebuild the Session, and log Entries, which record what happened, are
-// both Events (see Entry). A Record implements gotato.Transcript and
-// gotato.Journal, so a live gotato.Session commits to it directly, takes its
+// both Events (see Entry). A Record implements core.Transcript and
+// core.Journal, so a live core.Session commits to it directly, takes its
 // ID, and keeps its Events in it:
 //
 //	r := record.New()
-//	s, _ := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithTranscript(r))
+//	s, _ := core.NewSession(ctx, core.WithModel(model), core.WithTranscript(r))
 //	s.Prompt(ctx, models.UserMessage("hi"))
 //
-// A compaction can close a stretch of history into a gotato.Segment: the
+// A compaction can close a stretch of history into a core.Segment: the
 // Record writes it once, and a Checkpoint lists the Segments the Context
 // starts with by number, so the Messages that render a Segment are stored once
 // and never change. Tasks, projects, roles, and agent hierarchy are
@@ -48,13 +48,13 @@
 // holds the guarantees, so a part that fails, panics or breaks a rule drops
 // the compaction and never the Run, and no part can rewrite a Segment or skip
 // its Checkpoint. Compaction can be invoked directly (Compact) or triggered by
-// AutoCompact, a gotato.TurnPreparer, before any model call: past a ceiling in
+// AutoCompact, a core.TurnPreparer, before any model call: past a ceiling in
 // tokens, which the model's window gives by default, and once when the provider
 // refuses a request as too long. Segments have a budget too, half the ceiling or
 // defaultSegmentsBudgetTokens with none: when they pass it, a merge merges the
 // oldest into the one merged Segment that opens the Context.
 //
-// ReadBack (gotato.WithReadBack) is the other half: it offers the tool that
+// ReadBack (core.WithReadBack) is the other half: it offers the tool that
 // reads back what compaction and the spill moved out of the Context. read_segment
 // lets the model read any Segment back, a merged one's originals included;
 // read_result returns one Tool Result or Message by its ref (package ref), also
@@ -63,11 +63,11 @@
 // (OriginalsOf), and ReadBack owns the one page size the spill, the preview
 // and both tools use.
 //
-//	live, _ := gotato.NewSession(ctx,
-//	    gotato.WithModel(m),
-//	    gotato.WithInstruction(agentsMD),
-//	    gotato.WithTranscript(s),
-//	    gotato.WithExtension(record.AutoCompact(s, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 60000}})),
-//	    gotato.WithReadBack(record.ReadBack{Originals: record.OriginalsOf(rec, st)}),
+//	live, _ := core.NewSession(ctx,
+//	    core.WithModel(m),
+//	    core.WithInstruction(agentsMD),
+//	    core.WithTranscript(s),
+//	    core.WithExtension(record.AutoCompact(s, record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 60000}})),
+//	    core.WithReadBack(record.ReadBack{Originals: record.OriginalsOf(rec, st)}),
 //	)
 package record

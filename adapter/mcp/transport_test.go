@@ -15,7 +15,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -142,7 +142,7 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "crm.echo", Arguments: []byte(`{"text":"hi"}`)}),
 			testkit.Text("done"),
 		)
-		session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(models.ToolEffectRead))
+		session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,7 +150,7 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 		result, err := session.Prompt(ctx, models.UserMessage("echo"))
 		cancel()
 		_ = session.Close(context.Background())
-		if err != nil || result.Status != gotato.RunStatusCompleted {
+		if err != nil || result.Status != core.RunStatusCompleted {
 			t.Fatalf("%s: status %v, err %v", user, result.Status, err)
 		}
 	}

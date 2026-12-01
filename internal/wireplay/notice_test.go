@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -90,7 +90,7 @@ func TestNoticeAfterToolResultsReachesEachWireAPIAsTaggedText(t *testing.T) {
 			if strings.Contains(body, sentReasoning(api, "r1")) {
 				t.Errorf("an earlier Round's reasoning came back:\n%s", body)
 			}
-			if !strings.Contains(strings.NewReplacer("\\u003c", "<", "\\u003e", ">").Replace(body), gotato.TagsSentence) {
+			if !strings.Contains(strings.NewReplacer("\\u003c", "<", "\\u003e", ">").Replace(body), core.TagsSentence) {
 				t.Errorf("the system part lacks the tags sentence:\n%s", body)
 			}
 		})

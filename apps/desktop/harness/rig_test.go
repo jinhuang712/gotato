@@ -14,7 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -183,11 +183,11 @@ func eventually(t *testing.T, what string, ok func() bool) {
 
 // runsEnded counts the run_ended Events of a Session with status, read from
 // its stored Events.
-func (r *rig) runsEnded(id string, status gotato.RunStatus) int {
+func (r *rig) runsEnded(id string, status core.RunStatus) int {
 	r.t.Helper()
 	count := 0
 	for _, event := range r.storedOf(id) {
-		if ended, ok := event.(gotato.RunEnded); ok && ended.Status == status {
+		if ended, ok := event.(core.RunEnded); ok && ended.Status == status {
 			count++
 		}
 	}

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
@@ -22,7 +22,7 @@ func ask(t *testing.T, held string) map[string]string {
 			t.Fatal(err)
 		}
 	}
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(check.Model), gotato.WithTranscript(s))
+	session, err := core.NewSession(context.Background(), core.WithModel(check.Model), core.WithTranscript(s))
 	if err != nil {
 		t.Fatal(err)
 	}

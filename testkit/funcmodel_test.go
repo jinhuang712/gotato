@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -29,7 +29,7 @@ func TestFuncModelAnswersFromTheRequest(t *testing.T) {
 		}
 		return testkit.Text("nothing to do"), nil
 	})
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTools(echo))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTools(echo))
 	if err != nil {
 		t.Fatal(err)
 	}

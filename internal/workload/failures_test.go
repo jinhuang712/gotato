@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
@@ -61,15 +61,15 @@ func TestRunFailureAttribution(t *testing.T) {
 		models.CodeInvalidState:         CauseGotato,
 	}
 	for code, want := range cases {
-		result := host.RunResponse{Result: gotato.RunResult{Status: gotato.RunStatusFailed, Error: models.ErrorOf(code, "x")}}
+		result := host.RunResponse{Result: core.RunResult{Status: core.RunStatusFailed, Error: models.ErrorOf(code, "x")}}
 		if f, failed := runFailure(result, nil); !failed || f.cause != want {
 			t.Errorf("%s: cause %s, want %s", code, f.cause, want)
 		}
 	}
-	if f, failed := runFailure(host.RunResponse{Result: gotato.RunResult{Status: gotato.RunStatusCompleted}}, host.ErrNotPersisted); !failed || f.cause != CauseStore {
+	if f, failed := runFailure(host.RunResponse{Result: core.RunResult{Status: core.RunStatusCompleted}}, host.ErrNotPersisted); !failed || f.cause != CauseStore {
 		t.Fatalf("a Run that was not saved is the store's: %+v", f)
 	}
-	if _, failed := runFailure(host.RunResponse{Result: gotato.RunResult{Status: gotato.RunStatusCompleted}}, nil); failed {
+	if _, failed := runFailure(host.RunResponse{Result: core.RunResult{Status: core.RunStatusCompleted}}, nil); failed {
 		t.Fatal("a completed Run is not a failure")
 	}
 }

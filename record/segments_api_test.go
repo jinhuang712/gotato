@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -37,7 +37,7 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 			if len(rec.Segments()) != 0 {
 				t.Fatal("a closed Segment is in the Context before a Checkpoint lists it")
 			}
-			if err := rec.CheckpointSegments(gotato.CompactionWhyPastCeiling, []int{1}, rec.Tail()[2:], &gotato.Compaction{Segment: 1, Recap: "none"}); err != nil {
+			if err := rec.CheckpointSegments(core.CompactionWhyPastCeiling, []int{1}, rec.Tail()[2:], &core.Compaction{Segment: 1, Recap: "none"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := writer.Flush(ctx); err != nil {
@@ -49,14 +49,14 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var kinds []gotato.EventKind
+			var kinds []core.EventKind
 			for _, entry := range entries {
 				kinds = append(kinds, entry.Kind)
-				if entry.Kind == gotato.EventKindCompactionEnded && strings.Contains(string(entry.Data), "SEGMENT-ONE-TEXT") {
+				if entry.Kind == core.EventKindCompactionEnded && strings.Contains(string(entry.Data), "SEGMENT-ONE-TEXT") {
 					t.Fatalf("the Checkpoint copies the Segment's Messages: %s", entry.Data)
 				}
 			}
-			want := []gotato.EventKind{gotato.EventKindSessionCreated, gotato.EventKindSessionClaimed, gotato.EventKindMessageCommitted, gotato.EventKindReplyEnded, gotato.EventKindMessageCommitted, gotato.EventKindReplyEnded, gotato.EventKindSegmentClosed, gotato.EventKindCompactionEnded, gotato.EventKindMessageCommitted}
+			want := []core.EventKind{core.EventKindSessionCreated, core.EventKindSessionClaimed, core.EventKindMessageCommitted, core.EventKindReplyEnded, core.EventKindMessageCommitted, core.EventKindReplyEnded, core.EventKindSegmentClosed, core.EventKindCompactionEnded, core.EventKindMessageCommitted}
 			if len(kinds) != len(want) {
 				t.Fatalf("kinds = %v, want %v", kinds, want)
 			}
@@ -69,7 +69,7 @@ func TestCheckpointSegmentsPointsToTheStoredSegment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if loaded.Entries[0].Kind != gotato.EventKindCompactionEnded || len(loaded.Segments) != 1 || loaded.Segments[0].Kind != gotato.EventKindSegmentClosed {
+			if loaded.Entries[0].Kind != core.EventKindCompactionEnded || len(loaded.Segments) != 1 || loaded.Segments[0].Kind != core.EventKindSegmentClosed {
 				t.Fatalf("Load = facts from %s, %d segment Entries; want the Checkpoint and one segment_closed Entry before it", loaded.Entries[0].Kind, len(loaded.Segments))
 			}
 
@@ -111,7 +111,7 @@ func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
 			if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "first reply")); err != nil {
 				t.Fatal(err)
 			}
-			if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
+			if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			journaltest.Commit(t, writer, idMessage("u2", "user", "two"))
@@ -126,7 +126,7 @@ func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
 			if _, err := rec.CloseWithoutCheckpoint(rendered(0, "second", "second reply")); err != nil {
 				t.Fatal(err)
 			}
-			if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1, 2}, rec.Tail()[2:], nil); err != nil {
+			if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1, 2}, rec.Tail()[2:], nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := writer.Flush(ctx); err != nil {
@@ -156,7 +156,7 @@ func TestASegmentIsNeverRewrittenByTheNextCompaction(t *testing.T) {
 			}
 			commits := 0
 			for _, event := range events {
-				if _, ok := event.(gotato.MessageCommitted); ok {
+				if _, ok := event.(core.MessageCommitted); ok {
 					commits++
 				}
 			}
@@ -189,7 +189,7 @@ func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, kept, nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, kept, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Flush(ctx); err != nil {
@@ -221,7 +221,7 @@ func TestRecordKeepsWhereMessagesWereCommitted(t *testing.T) {
 
 func TestCheckpointSegmentsRefusesWhatIsNotClosed(t *testing.T) {
 	rec := record.New()
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, nil, nil); err == nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err == nil {
 		t.Fatal("CheckpointSegments accepted a Segment that is not closed")
 	}
 	if _, err := rec.CloseWithoutCheckpoint(rendered(3, "a", "b")); err != nil {
@@ -249,10 +249,10 @@ func TestCheckpointWithMessagesLeavesNoSegments(t *testing.T) {
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	rec.Checkpoint(gotato.CompactionWhyOnDemand, []models.Message{models.UserMessage("summary")}, nil)
+	rec.Checkpoint(core.CompactionWhyOnDemand, []models.Message{models.UserMessage("summary")}, nil)
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestForkCopiesSegments(t *testing.T) {
 			if _, err := parent.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
 				t.Fatal(err)
 			}
-			if err := parent.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, []models.Message{idMessage("u2", "user", "two")}, nil); err != nil {
+			if err := parent.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, []models.Message{idMessage("u2", "user", "two")}, nil); err != nil {
 				t.Fatal(err)
 			}
 			child := record.Fork(parent, record.WithID("child-1"))
@@ -293,7 +293,7 @@ func TestForkCopiesSegments(t *testing.T) {
 			if _, err := writer.Record().CloseWithoutCheckpoint(rendered(0, "second", "reply two")); err != nil {
 				t.Fatal(err)
 			}
-			if err := writer.Record().CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1, 2}, nil, nil); err != nil {
+			if err := writer.Record().CheckpointSegments(core.CompactionWhyOnDemand, []int{1, 2}, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := writer.Flush(ctx); err != nil {
@@ -322,7 +322,7 @@ func TestADocumentKeepsSegments(t *testing.T) {
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "first", "reply")); err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, rec.Tail(), nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, rec.Tail(), nil); err != nil {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(rec.Snapshot())
@@ -361,7 +361,7 @@ func TestCheckpointSegmentsRefusesDuplicateOutOfOrderAndUnclosed(t *testing.T) {
 		{"never closed", []int{1, 2, 3}, "not closed"},
 	}
 	for _, c := range cases {
-		err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, c.numbers, nil, nil)
+		err := rec.CheckpointSegments(core.CompactionWhyOnDemand, c.numbers, nil, nil)
 		if err == nil || !strings.Contains(err.Error(), c.want) || !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Fatalf("%s: CheckpointSegments(%v) = %v, want invalid_argument naming %q", c.name, c.numbers, err, c.want)
 		}
@@ -369,7 +369,7 @@ func TestCheckpointSegmentsRefusesDuplicateOutOfOrderAndUnclosed(t *testing.T) {
 			t.Fatalf("%s: the refused call changed the Context", c.name)
 		}
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1, 2}, nil, nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1, 2}, nil, nil); err != nil {
 		t.Fatalf("a valid list was refused: %v", err)
 	}
 }
@@ -389,7 +389,7 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 			for _, message := range []models.Message{idMessage("u1", "user", "one"), idMessage("a1", "assistant", "ok one"), idMessage("u2", "user", "two")} {
 				journaltest.Commit(t, writer, message)
 			}
-			closed, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, "one", "ok one"), rec.Tail()[2:], nil)
+			closed, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, "one", "ok one"), rec.Tail()[2:], nil)
 			if err != nil || closed.Number != 1 || closed.Rendered != 2 {
 				t.Fatalf("CloseSegment = %+v, %v", closed, err)
 			}
@@ -404,10 +404,10 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 				t.Fatal(err)
 			}
 			for i, entry := range entries {
-				if entry.Kind != gotato.EventKindSegmentClosed {
+				if entry.Kind != core.EventKindSegmentClosed {
 					continue
 				}
-				if i+1 >= len(entries) || entries[i+1].Kind != gotato.EventKindCompactionEnded || entries[i+1].Seq != entry.Seq+1 {
+				if i+1 >= len(entries) || entries[i+1].Kind != core.EventKindCompactionEnded || entries[i+1].Seq != entry.Seq+1 {
 					t.Fatalf("segment_closed is not followed by the Checkpoint that lists it")
 				}
 				return
@@ -425,7 +425,7 @@ func TestLoadReadsTheLargestListedSegmentNumber(t *testing.T) {
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "a", "b")); err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rec.CloseWithoutCheckpoint(rendered(0, "c", "d")); err != nil { // closed alone: number 2, listed by nothing
@@ -454,19 +454,19 @@ func TestLoadReadsTheLargestListedSegmentNumber(t *testing.T) {
 
 // closeAndList closes a Segment of two Messages and lists it after the earlier
 // ones, the way a compaction does.
-func closeAndList(t *testing.T, rec *record.Record, texts ...string) gotato.Segment {
+func closeAndList(t *testing.T, rec *record.Record, texts ...string) core.Segment {
 	t.Helper()
-	closed, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, rendered(0, texts...), nil, nil)
+	closed, err := rec.CloseSegment(core.CompactionWhyOnDemand, rendered(0, texts...), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return closed
 }
 
-func mergedOf(numbers ...int) gotato.Segment {
-	segment := gotato.Segment{}
+func mergedOf(numbers ...int) core.Segment {
+	segment := core.Segment{}
 	for _, n := range numbers {
-		segment.Merged = append(segment.Merged, gotato.MergedSegment{Number: n})
+		segment.Merged = append(segment.Merged, core.MergedSegment{Number: n})
 	}
 	segment.Messages = []models.Message{idMessage("merged-1", "user", "<segment>merged</segment>")}
 	segment.Recap = "## What happened\n- merged"
@@ -490,7 +490,7 @@ func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
 			journaltest.Commit(t, writer, idMessage("tail-1", "user", "the tail"))
 			keptBefore, _ := json.Marshal(rec.Segments()[2].Messages)
 
-			merged, err := rec.MergeSegments(gotato.CompactionWhyPastBudget, mergedOf(1, 2), []int{1, 2}, rec.Tail(), &gotato.Compaction{Segment: 4, Merged: []int{1, 2}})
+			merged, err := rec.MergeSegments(core.CompactionWhyPastBudget, mergedOf(1, 2), []int{1, 2}, rec.Tail(), &core.Compaction{Segment: 4, Merged: []int{1, 2}})
 			if err != nil || merged.Number != 4 || merged.Rendered != 1 {
 				t.Fatalf("MergeSegments = %+v, %v; want segment 4 rendered by 1 Message", merged, err)
 			}
@@ -534,7 +534,7 @@ func TestMergeSegmentsPutsOneMergedSegmentFirst(t *testing.T) {
 			}
 
 			// The next merge takes the merged Segment with the oldest after it.
-			if _, err := reopened.MergeSegments(gotato.CompactionWhyPastBudget, mergedOf(1, 2, 3), []int{4, 3}, reopened.Tail(), nil); err != nil {
+			if _, err := reopened.MergeSegments(core.CompactionWhyPastBudget, mergedOf(1, 2, 3), []int{4, 3}, reopened.Tail(), nil); err != nil {
 				t.Fatal(err)
 			}
 			if got := numbers(reopened); !reflect.DeepEqual(got, []int{5}) {
@@ -554,17 +554,17 @@ func TestMergeSegmentsRefusesWhatIsNotAMerge(t *testing.T) {
 	closeAndList(t, rec, "three", "r3")
 	events := len(rec.Events())
 	for name, tc := range map[string]struct {
-		merged   gotato.Segment
+		merged   core.Segment
 		replaces []int
 	}{
-		"no Segments named":        {gotato.Segment{Messages: mergedOf(1).Messages}, []int{1}},
+		"no Segments named":        {core.Segment{Messages: mergedOf(1).Messages}, []int{1}},
 		"nothing replaced":         {mergedOf(1), nil},
 		"not the first Segments":   {mergedOf(2, 3), []int{2, 3}},
 		"more than the Context":    {mergedOf(1, 2, 3, 4), []int{1, 2, 3, 4}},
-		"a number already closed":  {func() gotato.Segment { s := mergedOf(1, 2); s.Number = 3; return s }(), []int{1, 2}},
+		"a number already closed":  {func() core.Segment { s := mergedOf(1, 2); s.Number = 3; return s }(), []int{1, 2}},
 		"out of order replacement": {mergedOf(1, 2), []int{2, 1}},
 	} {
-		if _, err := rec.MergeSegments(gotato.CompactionWhyPastBudget, tc.merged, tc.replaces, rec.Tail(), nil); !models.IsCode(err, models.CodeInvalidArgument) {
+		if _, err := rec.MergeSegments(core.CompactionWhyPastBudget, tc.merged, tc.replaces, rec.Tail(), nil); !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Errorf("%s: error = %v, want invalid_argument", name, err)
 		}
 	}
@@ -573,14 +573,14 @@ func TestMergeSegmentsRefusesWhatIsNotAMerge(t *testing.T) {
 	}
 	// A merged Segment is never closed as an ordinary one, and never listed
 	// after another Segment.
-	if _, err := rec.CloseSegment(gotato.CompactionWhyOnDemand, mergedOf(1), nil, nil); err == nil {
+	if _, err := rec.CloseSegment(core.CompactionWhyOnDemand, mergedOf(1), nil, nil); err == nil {
 		t.Error("CloseSegment accepted a merged Segment")
 	}
 	merged, err := rec.CloseWithoutCheckpoint(mergedOf(1, 2))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1, merged.Number}, nil, nil); err == nil {
+	if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1, merged.Number}, nil, nil); err == nil {
 		t.Error("a merged Segment was listed after another Segment")
 	}
 }
@@ -592,8 +592,8 @@ func TestAForkKeepsWhereTheMergedSegmentsCanBeRead(t *testing.T) {
 	closeAndList(t, rec, "one", "r1")
 	closeAndList(t, rec, "two", "r2")
 	merged := mergedOf(1, 2)
-	merged.Merged[0].Source = gotato.SegmentSource{FromNumber: 3, ToNumber: 6}
-	if _, err := rec.MergeSegments(gotato.CompactionWhyPastBudget, merged, []int{1, 2}, rec.Tail(), nil); err != nil {
+	merged.Merged[0].Source = core.SegmentSource{FromNumber: 3, ToNumber: 6}
+	if _, err := rec.MergeSegments(core.CompactionWhyPastBudget, merged, []int{1, 2}, rec.Tail(), nil); err != nil {
 		t.Fatal(err)
 	}
 	child := record.Fork(rec, record.WithID("merge-child"))

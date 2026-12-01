@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -138,7 +138,7 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 		if warm != nil {
 			r.unloaded(sessionID, warm.Agent, "deleted")
 		}
-		r.notice(SessionDeleted{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0)}, "")
+		r.notice(SessionDeleted{Header: core.NewHeader(models.SessionID(sessionID), "", 0)}, "")
 		r.endSessionStreams(sessionID, record.ErrNotFound)
 		return nil
 	})

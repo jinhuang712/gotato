@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -119,7 +119,7 @@ func ToolErrorTask() Task {
 // leaves the default room on top of the history, so a larger size never meets
 // the default limit.
 func HistoryTask(size int) Task {
-	limits := gotato.DefaultLimits()
+	limits := core.DefaultLimits()
 	limits.MaxMessages += uint32(size)
 	return Task{
 		Name:        "history_" + strconv.Itoa(size),

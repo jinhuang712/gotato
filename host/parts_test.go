@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -23,12 +23,12 @@ func (keepLast) Cut(stretch []models.Message, _ record.CutInfo) int { return len
 // listBuilder is a user's Builder: one line per Message, no refs.
 type listBuilder struct{}
 
-func (listBuilder) Build(closed []models.Message, _ record.SegmentInfo) (gotato.Segment, error) {
+func (listBuilder) Build(closed []models.Message, _ record.SegmentInfo) (core.Segment, error) {
 	var lines []string
 	for _, m := range closed {
 		lines = append(lines, string(m.Role)+": "+models.TextOf(m))
 	}
-	return gotato.Segment{Messages: []models.Message{models.UserMessage(strings.Join(lines, "\n"))}}, nil
+	return core.Segment{Messages: []models.Message{models.UserMessage(strings.Join(lines, "\n"))}}, nil
 }
 
 // A step is replaced without copying the rest: an Agent whose Compactor sets

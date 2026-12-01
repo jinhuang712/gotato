@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -22,7 +22,7 @@ type replyPart struct {
 }
 
 // Record is what the Store keeps of a Session: what happened in it. It is safe
-// for concurrent use; the live gotato.Session that runs against it must still
+// for concurrent use; the live core.Session that runs against it must still
 // be the only writer of Messages during a Run.
 type Record struct {
 	mu       sync.RWMutex
@@ -36,10 +36,10 @@ type Record struct {
 	runs      []RunInfo
 	// events is the window of stored Events the Record keeps in memory, in a
 	// ring once it is full: eventHead is the position of the oldest Event.
-	events      []gotato.Event
+	events      []core.Event
 	eventHead   int
 	usage       models.Usage
-	compactions []gotato.Compaction
+	compactions []core.Compaction
 	metadata    map[string]string
 	// loaded are the Tools the model loaded, in the order it did.
 	loaded     []string
@@ -50,12 +50,12 @@ type Record struct {
 	// used the numbers of those the Context starts with, in order: the
 	// first Messages of messages are their rendered Messages. maxSegment is
 	// the highest number seen.
-	closed     map[int]gotato.Segment
+	closed     map[int]core.Segment
 	used       []int
 	maxSegment int
 	// positions says where each Message since the last Checkpoint was
 	// committed.
-	positions map[models.MessageID]gotato.MessagePosition
+	positions map[models.MessageID]core.MessagePosition
 
 	// parentSeq is the parent's head when this Record was forked from it.
 	parentSeq uint64
@@ -66,7 +66,7 @@ type Record struct {
 	head    uint64
 	last    uint64
 	logging bool
-	pending []gotato.Event
+	pending []core.Event
 	// instance names the Instance whose writes this Record's Entries are,
 	// and claim the Record's writer as its facts last named it.
 	instance string
@@ -78,11 +78,11 @@ type Record struct {
 	busy    bool
 	// notices are the notices queued and neither committed nor dropped; a
 	// Checkpoint keeps them, so a Record loaded from it knows them too.
-	notices []gotato.PendingNotice
+	notices []core.PendingNotice
 	// queued are the user messages queued (message_queued) and neither
 	// committed nor dropped in the facts read since the last Checkpoint, for
 	// the Writer that takes the Record over to drop (takeOver).
-	queued []gotato.MessageQueued
+	queued []core.MessageQueued
 	// lastRunEnd is when the last Run that ended did; a Checkpoint keeps it,
 	// so a Record loaded from it knows it too.
 	lastRunEnd time.Time
@@ -120,7 +120,7 @@ func WithMessages(messages ...models.Message) Option {
 
 // New creates an empty Record.
 func New(options ...Option) *Record {
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, retainRead: true, closed: map[int]gotato.Segment{}, positions: map[models.MessageID]gotato.MessagePosition{}}
+	s := &Record{eventLimit: defaultEventLimit, now: time.Now, retainRead: true, closed: map[int]core.Segment{}, positions: map[models.MessageID]core.MessagePosition{}}
 	for _, option := range options {
 		if option != nil {
 			option(s)
@@ -154,7 +154,7 @@ func (s *Record) UpdatedAt() time.Time {
 	return s.updatedAt
 }
 
-// Messages implements gotato.Transcript. The returned slice is a copy.
+// Messages implements core.Transcript. The returned slice is a copy.
 func (s *Record) Messages() []models.Message {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -168,7 +168,7 @@ func (s *Record) Len() int {
 	return len(s.messages)
 }
 
-// Append implements gotato.Transcript. The Message is stored by the Event
+// Append implements core.Transcript. The Message is stored by the Event
 // that carries it, which the live Session writes next.
 func (s *Record) Append(message models.Message) error {
 	s.mu.Lock()
@@ -178,19 +178,19 @@ func (s *Record) Append(message models.Message) error {
 	return nil
 }
 
-// Capabilities implements gotato.Transcript: a Record is a Journal that keeps
+// Capabilities implements core.Transcript: a Record is a Journal that keeps
 // and reads back its Events and the loaded Tools, and spills. It is durable
 // only once it is stored, which is when its log is on.
-func (s *Record) Capabilities() gotato.Capabilities {
+func (s *Record) Capabilities() core.Capabilities {
 	s.mu.RLock()
 	durable := s.logging
 	s.mu.RUnlock()
-	return gotato.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s, Loaded: s}
+	return core.Capabilities{ID: s.id, Journal: s, Durable: durable, Spill: true, Events: s, Loaded: s}
 }
 
 // header is the Header of an Event the Record itself produces.
-func (s *Record) header() gotato.Header {
-	return gotato.NewHeader(models.SessionID(s.id), "", 0)
+func (s *Record) header() core.Header {
+	return core.NewHeader(models.SessionID(s.id), "", 0)
 }
 
 // load adds a Tool to the loaded ones. The caller holds the lock.
@@ -227,7 +227,7 @@ func (s *Record) SetLoadedTools(ids []string) {
 // PendingNotices returns the notices that were queued and neither committed
 // nor dropped, in the order they were queued. The next Run on any instance
 // queues them again (F4.4).
-func (s *Record) PendingNotices() []gotato.PendingNotice {
+func (s *Record) PendingNotices() []core.PendingNotice {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.notices)
@@ -235,14 +235,14 @@ func (s *Record) PendingNotices() []gotato.PendingNotice {
 
 // foldQueued applies what a message Event says about the messages queued and
 // not yet resolved. The caller holds the lock.
-func (s *Record) foldQueued(event gotato.Event) {
+func (s *Record) foldQueued(event core.Event) {
 	switch e := event.(type) {
-	case gotato.MessageQueued:
+	case core.MessageQueued:
 		s.queued = append(s.queued, e)
-	case gotato.MessageCommitted:
-		s.queued = slices.DeleteFunc(s.queued, func(q gotato.MessageQueued) bool { return q.MessageID == e.Message.ID })
-	case gotato.MessageDropped:
-		s.queued = slices.DeleteFunc(s.queued, func(q gotato.MessageQueued) bool { return q.MessageID == e.MessageID })
+	case core.MessageCommitted:
+		s.queued = slices.DeleteFunc(s.queued, func(q core.MessageQueued) bool { return q.MessageID == e.Message.ID })
+	case core.MessageDropped:
+		s.queued = slices.DeleteFunc(s.queued, func(q core.MessageQueued) bool { return q.MessageID == e.MessageID })
 	}
 }
 
@@ -253,34 +253,34 @@ func (s *Record) dropQueued(why string) {
 	for _, queued := range s.queued {
 		header := s.header()
 		header.RunID = queued.RunID
-		s.emit(gotato.MessageDropped{Header: header, MessageID: queued.MessageID, Source: queued.Source, Why: why})
+		s.emit(core.MessageDropped{Header: header, MessageID: queued.MessageID, Source: queued.Source, Why: why})
 	}
 	s.queued = nil
 }
 
 // foldNotice applies what a notice Event says about the pending notices. The
 // caller holds the lock.
-func (s *Record) foldNotice(event gotato.Event) {
+func (s *Record) foldNotice(event core.Event) {
 	switch e := event.(type) {
-	case gotato.NoticeQueued:
+	case core.NoticeQueued:
 		// Only a service's notice is durable. Gotato's own, such as time_away,
 		// is worked out afresh at each Run start, so keeping one would only
 		// risk a stale or a duplicate.
 		if e.Source != models.NoticeSourceService {
 			return
 		}
-		s.notices = append(s.notices, gotato.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
-	case gotato.NoticeCommitted:
-		s.notices = slices.DeleteFunc(s.notices, func(p gotato.PendingNotice) bool { return p.Number == e.Queued && e.Queued != 0 })
-	case gotato.MessageDropped:
-		if e.Source == gotato.MessageSourceNotice {
-			s.notices = slices.DeleteFunc(s.notices, func(p gotato.PendingNotice) bool { return p.MessageID == e.MessageID })
+		s.notices = append(s.notices, core.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
+	case core.NoticeCommitted:
+		s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.Number == e.Queued && e.Queued != 0 })
+	case core.MessageDropped:
+		if e.Source == core.MessageSourceNotice {
+			s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.MessageID == e.MessageID })
 		}
 	}
 }
 
 // Compactions returns the compaction history.
-func (s *Record) Compactions() []gotato.Compaction {
+func (s *Record) Compactions() []core.Compaction {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.compactions)
@@ -315,7 +315,7 @@ func (s *Record) Set(key, value string) {
 		s.metadata[key] = value
 	}
 	s.touch()
-	s.emit(gotato.MetadataChanged{Header: s.header(), Key: key, Value: value})
+	s.emit(core.MetadataChanged{Header: s.header(), Key: key, Value: value})
 }
 
 func (s *Record) touch() { s.updatedAt = s.now().UTC() }
@@ -414,8 +414,8 @@ func Fork(parent *Record, options ...Option) *Record {
 }
 
 // Record implements these Extensions, which the compiler checks here.
-var _ gotato.EventSource = (*Record)(nil)
-var _ gotato.Journal = (*Record)(nil)
-var _ gotato.LoadedToolSource = (*Record)(nil)
-var _ gotato.Transcript = (*Record)(nil)
+var _ core.EventSource = (*Record)(nil)
+var _ core.Journal = (*Record)(nil)
+var _ core.LoadedToolSource = (*Record)(nil)
+var _ core.Transcript = (*Record)(nil)
 var _ SegmentStore = (*Record)(nil)

@@ -6,7 +6,7 @@
 //
 // Session semantics stay in the runtime. For every Run the Runner loads the
 // Session's Record, takes the Session's lock, looks up the Session's
-// AgentProfile by name, builds a live gotato.Session from it exactly as an
+// AgentProfile by name, builds a live core.Session from it exactly as an
 // application would (WithTranscript,
 // WithContextBuilder, WithToolSource, WithFeed,
 // record.AutoCompact), runs it, closes it, and saves the Record.
@@ -44,7 +44,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/host/internal/heartbeat"
 	"github.com/jinhuang712/gotato/host/internal/runs"
@@ -421,7 +421,7 @@ func (r *Runner) Record(ctx context.Context, sessionID string) (record.Document,
 
 // Events reads a Session's stored Events from the store: every Entry of its
 // Record that is an Event, in the order of their numbers, as typed Events.
-func (r *Runner) Events(ctx context.Context, sessionID string) ([]gotato.Event, error) {
+func (r *Runner) Events(ctx context.Context, sessionID string) ([]core.Event, error) {
 	events, err := store.StoredEvents(ctx, r.store.Records, sessionID, 0, 0)
 	return events, storeFailureOf(ctx, err)
 }

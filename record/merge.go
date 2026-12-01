@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -85,7 +85,7 @@ type MergeResult struct {
 // compaction_ended Event, or a compaction_failed.
 //
 // It must not run while a Run is using the Session.
-func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget int, why gotato.CompactionWhy) (MergeResult, error) {
+func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget int, why core.CompactionWhy) (MergeResult, error) {
 	if isNilStore(store) {
 		return MergeResult{}, errors.New("record: store is nil")
 	}
@@ -93,7 +93,7 @@ func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget in
 		budget = segmentsBudget(c.EffectiveCeilingTokens())
 	}
 	if why == "" {
-		why = gotato.CompactionWhyPastBudget
+		why = core.CompactionWhyPastBudget
 	}
 	segments := store.Segments()
 	result := mergeSizes(segments, budget)
@@ -105,7 +105,7 @@ func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget in
 
 // mergeSizes is the MergeResult of segments before a merge: their size against
 // budget, with the reason no merge is needed, if none is.
-func mergeSizes(segments []gotato.Segment, budget int) MergeResult {
+func mergeSizes(segments []core.Segment, budget int) MergeResult {
 	result := MergeResult{BudgetTokens: budget}
 	for _, segment := range segments {
 		result.SegmentTokens += estimateTokens(segment.Messages)
@@ -121,11 +121,11 @@ func mergeSizes(segments []gotato.Segment, budget int) MergeResult {
 
 // run merges the oldest of segments, which pass result's budget: it asks the
 // Picker how many, writes their Recap and commits the merge.
-func (m merging) run(ctx context.Context, segments []gotato.Segment, result MergeResult) (MergeResult, error) {
+func (m merging) run(ctx context.Context, segments []core.Segment, result MergeResult) (MergeResult, error) {
 	store, why := m.store, m.why
 	count, err := m.pick(segments, result.BudgetTokens)
 	if err != nil {
-		store.Emit(gotato.CompactionStarted{Header: sessionHeader(store), Why: why})
+		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
 		return m.fail(result, MergeReasonPickFailed, causeOf(err), err), nil
 	}
 	if count == 0 {
@@ -134,7 +134,7 @@ func (m merging) run(ctx context.Context, segments []gotato.Segment, result Merg
 	}
 	replaced := segments[:count]
 
-	store.Emit(gotato.CompactionStarted{Header: sessionHeader(store), Why: why})
+	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: why})
 
 	recapName, recap, recapErr, err := m.recap(ctx, cloneSegments(replaced), &result)
 	if err != nil {
@@ -152,7 +152,7 @@ func (m merging) run(ctx context.Context, segments []gotato.Segment, result Merg
 
 // pick asks the Compactor's Picker how many of the oldest segments to merge,
 // and refuses a count a merge cannot take.
-func (m merging) pick(segments []gotato.Segment, budget int) (int, error) {
+func (m merging) pick(segments []core.Segment, budget int) (int, error) {
 	picker := m.c.picker()
 	count, err := callPart("Picker", func() (int, error) { return picker.Pick(cloneSegments(segments), budget), nil })
 	if err == nil && (count < 0 || count == 1 || count > len(segments)) {
@@ -163,8 +163,8 @@ func (m merging) pick(segments []gotato.Segment, budget int) (int, error) {
 
 // cloneSegments copies Segments deeply, so a part cannot change what the frame
 // keeps.
-func cloneSegments(segments []gotato.Segment) []gotato.Segment {
-	out := make([]gotato.Segment, len(segments))
+func cloneSegments(segments []core.Segment) []core.Segment {
+	out := make([]core.Segment, len(segments))
 	for i, segment := range segments {
 		out[i] = segment.Clone()
 	}
@@ -176,7 +176,7 @@ func cloneSegments(segments []gotato.Segment) []gotato.Segment {
 type merging struct {
 	store SegmentStore
 	c     Compactor
-	why   gotato.CompactionWhy
+	why   core.CompactionWhy
 }
 
 // recap writes the Recap of the merge: the model's when the Compactor's
@@ -184,7 +184,7 @@ type merging struct {
 // usage in result. recapErr is a Recap that failed or broke the rules, which
 // leaves the Segments unmerged; err is a canceled ctx, after a
 // compaction_failed Event.
-func (m merging) recap(ctx context.Context, replaced []gotato.Segment, result *MergeResult) (name, recap string, recapErr, err error) {
+func (m merging) recap(ctx context.Context, replaced []core.Segment, result *MergeResult) (name, recap string, recapErr, err error) {
 	store, c, why := m.store, m.c, m.why
 	writer, ok := c.Recap.(MergeRecapWriter)
 	if !ok {
@@ -192,7 +192,7 @@ func (m merging) recap(ctx context.Context, replaced []gotato.Segment, result *M
 	}
 	message, writeErr := guardedCall2(ctx, writer.WriteMergeRecap, MergeRequest{Segments: replaced, Location: c.Location})
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		store.Emit(gotato.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
+		store.Emit(core.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
 		return "", "", nil, ctxErr
 	}
 	if message.Usage != (models.Usage{}) {
@@ -211,7 +211,7 @@ func (m merging) recap(ctx context.Context, replaced []gotato.Segment, result *M
 // commit builds the merged Segment from the first count segments and
 // writes it with its Checkpoint. A write that fails leaves the Segments
 // unmerged and says so in the result.
-func (m merging) commit(result MergeResult, segments []gotato.Segment, count int, recapName, recap string) MergeResult {
+func (m merging) commit(result MergeResult, segments []core.Segment, count int, recapName, recap string) MergeResult {
 	store, c, why := m.store, m.c, m.why
 	replaced := segments[:count]
 	tail := store.Tail()
@@ -228,7 +228,7 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 	for _, segment := range replaced {
 		rendered += len(segment.Messages)
 	}
-	rec := gotato.Compaction{
+	rec := core.Compaction{
 		At:               time.Now().UTC(),
 		ReplacedMessages: rendered,
 		Recap:            recapName,
@@ -246,7 +246,7 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 	for i, segment := range replaced {
 		numbers[i] = segment.Number
 	}
-	if _, err := callStore("SegmentStore.MergeSegments", func() (gotato.Segment, error) {
+	if _, err := callStore("SegmentStore.MergeSegments", func() (core.Segment, error) {
 		return store.MergeSegments(why, merged, numbers, tail, &rec)
 	}); err != nil {
 		return m.fail(result, MergeReasonWriteFailed, causeOf(err), err)
@@ -261,7 +261,7 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 // fail emits the compaction_failed Event of a merge and returns result
 // with the reason and the error text.
 func (m merging) fail(result MergeResult, reason MergeReason, cause models.ErrorCode, err error) MergeResult {
-	m.store.Emit(gotato.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause})
+	m.store.Emit(core.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause})
 	result.Reason, result.Error = reason, publicMergeError(reason, err)
 	return result
 }
@@ -285,11 +285,11 @@ func publicMergeError(reason MergeReason, err error) string {
 	if errors.As(err, &runtime) && runtime != nil {
 		fallback = runtime.Error()
 	}
-	return gotato.PublicText(err, fallback)
+	return core.PublicText(err, fallback)
 }
 
 // flatten returns the rendered Messages of segments, in order.
-func flatten(segments []gotato.Segment) []models.Message {
+func flatten(segments []core.Segment) []models.Message {
 	var out []models.Message
 	for _, segment := range segments {
 		out = append(out, segment.Messages...)
@@ -300,18 +300,18 @@ func flatten(segments []gotato.Segment) []models.Message {
 // buildMerged renders the merged Segment number for segments: its header, then
 // the Recap, in tags that carry the range it stands for. The Record freezes the
 // Messages when it closes the Segment, so every instance sends the same bytes.
-func buildMerged(number int, segments []gotato.Segment, recap string, loc *time.Location) gotato.Segment {
+func buildMerged(number int, segments []core.Segment, recap string, loc *time.Location) core.Segment {
 	if loc == nil {
 		loc = time.UTC
 	}
-	merged := gotato.Segment{Number: number, Recap: recap}
+	merged := core.Segment{Number: number, Recap: recap}
 	for _, segment := range segments {
 		absorbSegment(&merged, segment)
 	}
 	first, last := merged.Merged[0].Source, merged.Merged[len(merged.Merged)-1].Source
 	// [DATA-LOSS] a stretch that spans two Records, or two epochs of one, cannot be read back as one source.
 	if first.RecordRef == last.RecordRef {
-		merged.Source = gotato.SegmentSource{RecordRef: first.RecordRef, FromNumber: first.FromNumber, ToNumber: last.ToNumber}
+		merged.Source = core.SegmentSource{RecordRef: first.RecordRef, FromNumber: first.FromNumber, ToNumber: last.ToNumber}
 	}
 
 	label := rangeLabel(merged.Numbers())
@@ -323,9 +323,9 @@ func buildMerged(number int, segments []gotato.Segment, recap string, loc *time.
 		attrs = append(attrs, [2]string{"to", merged.To.In(loc).Format(time.RFC3339)})
 	}
 	var out messageList
-	out.add(models.RoleUser, taggedPart(gotato.TagSegment, attrs,
+	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs,
 		fmt.Sprintf("Segments %s, merged. Only their recap is kept here; the conversation, reasoning, intermediate\nsteps and tool results were left out. read_segment(n) returns each of them in full, for n in %s.", label, label)))
-	out.add(models.RoleUser, taggedPart(gotato.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
+	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
 		out.messages[i].ID = models.MessageID(fmt.Sprintf("segment-%d-%d", number, i+1))
 	}
@@ -335,11 +335,11 @@ func buildMerged(number int, segments []gotato.Segment, recap string, loc *time.
 
 // absorbSegment adds segment to merged: its range, its times and the loaded
 // Tools it called.
-func absorbSegment(merged *gotato.Segment, segment gotato.Segment) {
+func absorbSegment(merged *core.Segment, segment core.Segment) {
 	if len(segment.Merged) > 0 {
 		merged.Merged = append(merged.Merged, segment.Merged...)
 	} else {
-		merged.Merged = append(merged.Merged, gotato.MergedSegment{Number: segment.Number, From: segment.From, To: segment.To, Source: segment.Source})
+		merged.Merged = append(merged.Merged, core.MergedSegment{Number: segment.Number, From: segment.From, To: segment.To, Source: segment.Source})
 	}
 	if merged.From.IsZero() || (!segment.From.IsZero() && segment.From.Before(merged.From)) {
 		merged.From = segment.From

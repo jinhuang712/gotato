@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // EventRecorder keeps every Event of a Subscription in order, for a test to
@@ -15,10 +15,10 @@ import (
 type EventRecorder struct {
 	mu        sync.Mutex
 	changed   *sync.Cond
-	events    []gotato.Event
+	events    []core.Event
 	published func() uint64
 	base      uint64
-	sub       gotato.Subscription
+	sub       core.Subscription
 	done      chan struct{}
 }
 
@@ -34,8 +34,8 @@ const (
 // NewSession, before the first Prompt. Events waits until the recorder has
 // read everything the Session has published, so a test can read the
 // recording as soon as Prompt returns.
-func RecordEvents(s *gotato.Session) *EventRecorder {
-	sub, err := s.Subscribe(context.Background(), gotato.SubscribeBuffer(recorderBuffer))
+func RecordEvents(s *core.Session) *EventRecorder {
+	sub, err := s.Subscribe(context.Background(), core.SubscribeBuffer(recorderBuffer))
 	if err != nil {
 		panic("testkit: " + err.Error())
 	}
@@ -46,9 +46,9 @@ func RecordEvents(s *gotato.Session) *EventRecorder {
 
 // RecordSubscription records every Event of sub until it ends. Events returns
 // what has arrived so far; Wait waits for more.
-func RecordSubscription(sub gotato.Subscription) *EventRecorder { return newRecorder(sub) }
+func RecordSubscription(sub core.Subscription) *EventRecorder { return newRecorder(sub) }
 
-func newRecorder(sub gotato.Subscription) *EventRecorder {
+func newRecorder(sub core.Subscription) *EventRecorder {
 	r := &EventRecorder{sub: sub, done: make(chan struct{})}
 	r.changed = sync.NewCond(&r.mu)
 	go func() {
@@ -73,7 +73,7 @@ func newRecorder(sub gotato.Subscription) *EventRecorder {
 }
 
 // Events returns the recorded Events, in the order they were published.
-func (r *EventRecorder) Events() []gotato.Event {
+func (r *EventRecorder) Events() []core.Event {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.published != nil {
@@ -89,7 +89,7 @@ func (r *EventRecorder) Events() []gotato.Event {
 
 // Wait blocks until the recording holds an Event for which match is true, or
 // timeout passes, and reports whether it found one.
-func (r *EventRecorder) Wait(timeout time.Duration, match func(gotato.Event) bool) bool {
+func (r *EventRecorder) Wait(timeout time.Duration, match func(core.Event) bool) bool {
 	deadline := time.Now().Add(timeout)
 	timer := time.AfterFunc(timeout, func() {
 		r.mu.Lock()
@@ -122,9 +122,9 @@ func (r *EventRecorder) Close() {
 }
 
 // Kinds returns the recorded Event kinds in order.
-func (r *EventRecorder) Kinds() []gotato.EventKind {
+func (r *EventRecorder) Kinds() []core.EventKind {
 	events := r.Events()
-	out := make([]gotato.EventKind, len(events))
+	out := make([]core.EventKind, len(events))
 	for i, event := range events {
 		out[i] = event.Kind()
 	}
@@ -132,8 +132,8 @@ func (r *EventRecorder) Kinds() []gotato.EventKind {
 }
 
 // OfKind returns the recorded Events of one kind.
-func (r *EventRecorder) OfKind(kind gotato.EventKind) []gotato.Event {
-	var out []gotato.Event
+func (r *EventRecorder) OfKind(kind core.EventKind) []core.Event {
+	var out []core.Event
 	for _, event := range r.Events() {
 		if event.Kind() == kind {
 			out = append(out, event)

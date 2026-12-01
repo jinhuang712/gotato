@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -425,7 +425,7 @@ func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
 		Name:        "capped",
 		Model:       model,
 		Tools:       []models.Tool{models.ToolWithEffect(lookup, models.ToolEffectRead), models.ToolWithEffect(refund, models.ToolEffectWriteExternal)},
-		ToolSources: []gotato.ToolSource{toolList{models.ToolWithEffect(purge, models.ToolEffectDestructive)}},
+		ToolSources: []core.ToolSource{toolList{models.ToolWithEffect(purge, models.ToolEffectDestructive)}},
 		MaxEffect:   models.ToolEffectRead,
 	})
 	entries, err := runner.Tools(ctx, "capped", "")
@@ -446,7 +446,7 @@ func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
 		}
 	}
 	result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"})
-	if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result, err)
 	}
 	if lookup.Calls() != 1 || refund.Calls() != 0 || purge.Calls() != 0 {
@@ -477,7 +477,7 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 		Name:        "twice",
 		Model:       testkit.NewFakeModel(testkit.Text("done")),
 		Tools:       []models.Tool{lookup},
-		ToolSources: []gotato.ToolSource{toolList{testkit.NewFakeTool("lookup", "other")}},
+		ToolSources: []core.ToolSource{toolList{testkit.NewFakeTool("lookup", "other")}},
 	})
 	if _, err := runner.Run(context.Background(), host.RunRequest{Agent: "twice", Prompt: "go"}); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("Run err = %v, want invalid_argument", err)

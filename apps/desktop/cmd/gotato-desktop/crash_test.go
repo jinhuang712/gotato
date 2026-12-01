@@ -20,7 +20,7 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/store"
@@ -147,13 +147,13 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 
 // watchUntil follows the Session from its start until stop holds for an
 // Event, and returns the Events it saw.
-func watchUntil(t *testing.T, daemon *client.Client, session string, stop func(gotato.Event) bool) []gotato.Event {
+func watchUntil(t *testing.T, daemon *client.Client, session string, stop func(core.Event) bool) []core.Event {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), crashWait)
 	defer cancel()
-	var seen []gotato.Event
+	var seen []core.Event
 	done := false
-	_ = daemon.Watch(ctx, session, client.Watcher{Apply: func(e gotato.Event) {
+	_ = daemon.Watch(ctx, session, client.Watcher{Apply: func(e core.Event) {
 		seen = append(seen, e)
 		if !done && stop(e) {
 			done = true
@@ -167,8 +167,8 @@ func watchUntil(t *testing.T, daemon *client.Client, session string, stop func(g
 }
 
 // kinds lists the kinds of events.
-func kinds(events []gotato.Event) []gotato.EventKind {
-	out := make([]gotato.EventKind, 0, len(events))
+func kinds(events []core.Event) []core.EventKind {
+	out := make([]core.EventKind, 0, len(events))
 	for _, e := range events {
 		out = append(out, e.Kind())
 	}
@@ -207,7 +207,7 @@ func shellOf(t *testing.T, pidFile string) {
 }
 
 // storedEvents reads every stored Event of the Session from the files.
-func storedEvents(t *testing.T, home, session string) []gotato.Event {
+func storedEvents(t *testing.T, home, session string) []core.Event {
 	t.Helper()
 	files, err := store.NewFileStore(filepath.Join(home, ".gotato", "sessions"))
 	if err != nil {
@@ -221,10 +221,10 @@ func storedEvents(t *testing.T, home, session string) []gotato.Event {
 }
 
 // interruptedResults returns the stored results of the call.
-func interruptedResults(events []gotato.Event, call models.ToolCallID) []gotato.ToolResultCommitted {
-	var out []gotato.ToolResultCommitted
+func interruptedResults(events []core.Event, call models.ToolCallID) []core.ToolResultCommitted {
+	var out []core.ToolResultCommitted
 	for _, e := range events {
-		if r, ok := e.(gotato.ToolResultCommitted); ok && r.CallID == call {
+		if r, ok := e.(core.ToolResultCommitted); ok && r.CallID == call {
 			out = append(out, r)
 		}
 	}
@@ -290,7 +290,7 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	if err := first.Prompt(ctx, session.ID, contract.Prompt{Text: "run the long command"}); err != nil {
 		t.Fatal(err)
 	}
-	watchUntil(t, first, session.ID, func(e gotato.Event) bool { _, ok := e.(gotato.ToolStarted); return ok })
+	watchUntil(t, first, session.ID, func(e core.Event) bool { _, ok := e.(core.ToolStarted); return ok })
 	shellOf(t, pidFile)
 	killDaemon(t, first)
 
@@ -313,8 +313,8 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 		t.Fatalf("a prompt after the crash: %v", err)
 	}
 	ended := 0
-	watchUntil(t, second, session.ID, func(e gotato.Event) bool {
-		if _, ok := e.(gotato.RunEnded); ok {
+	watchUntil(t, second, session.ID, func(e core.Event) bool {
+		if _, ok := e.(core.RunEnded); ok {
 			ended++
 		}
 		return ended == 2
@@ -324,14 +324,14 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 }
 
 // answers reports whether e is a result of the call.
-func answers(e gotato.Event) bool {
-	r, ok := e.(gotato.ToolResultCommitted)
+func answers(e core.Event) bool {
+	r, ok := e.(core.ToolResultCommitted)
 	return ok && r.CallID == crashCall
 }
 
 // checkInterrupted checks that the Events a new Daemon serves end the Run
 // and answer the call with the interrupted result.
-func checkInterrupted(t *testing.T, events []gotato.Event) {
+func checkInterrupted(t *testing.T, events []core.Event) {
 	t.Helper()
 	results := interruptedResults(events, crashCall)
 	if len(results) != 1 {
@@ -344,13 +344,13 @@ func checkInterrupted(t *testing.T, events []gotato.Event) {
 	if text := models.TextOf(results[0].Message); text != harness.InterruptedToolResult {
 		t.Fatalf("the interrupted result says %q", text)
 	}
-	var ended *gotato.RunEnded
+	var ended *core.RunEnded
 	for _, e := range events {
-		if r, ok := e.(gotato.RunEnded); ok {
+		if r, ok := e.(core.RunEnded); ok {
 			ended = &r
 		}
 	}
-	if ended == nil || ended.Status == gotato.RunStatusCompleted {
+	if ended == nil || ended.Status == core.RunStatusCompleted {
 		t.Fatalf("the interrupted Run ended as %+v", ended)
 	}
 }
@@ -372,11 +372,11 @@ func checkNextRequest(t *testing.T, bodies [][]byte) {
 }
 
 // checkNoReplay checks that bash started once in the whole Record.
-func checkNoReplay(t *testing.T, events []gotato.Event) {
+func checkNoReplay(t *testing.T, events []core.Event) {
 	t.Helper()
 	started := 0
 	for _, e := range events {
-		if s, ok := e.(gotato.ToolStarted); ok && s.ToolID == contract.ToolBash {
+		if s, ok := e.(core.ToolStarted); ok && s.ToolID == contract.ToolBash {
 			started++
 		}
 	}

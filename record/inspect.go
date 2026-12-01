@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -61,14 +61,14 @@ type Report struct {
 	CompactionPending         bool                `json:"compaction_pending"`
 	CompactCeilingTokens      int                 `json:"compact_ceiling_tokens"`
 	Metadata                  map[string]string   `json:"metadata,omitempty"`
-	Compactions               []gotato.Compaction `json:"compactions,omitempty"`
-	Context                   gotato.ModelContext `json:"context"`
+	Compactions               []core.Compaction   `json:"compactions,omitempty"`
+	Context                   core.ModelContext   `json:"context"`
 	Request                   models.ModelRequest `json:"request"`
 }
 
-// reportOf describes the ContextInspection a gotato.Session returns from
+// reportOf describes the ContextInspection a core.Session returns from
 // InspectContext.
-func reportOf(inspection gotato.ContextInspection) Report {
+func reportOf(inspection core.ContextInspection) Report {
 	encoded, _ := json.Marshal(inspection.Request)
 	estimate := estimateContext(inspection.Context, inspection.Request)
 	return Report{
@@ -92,10 +92,10 @@ func reportOf(inspection gotato.ContextInspection) Report {
 // Inspect builds the Context for snapshot with the given visible tools and
 // describes the request that would be sent. It runs builder alone: no
 // Extension, no model options and no Tool catalog, so its PrefixHash equals a
-// Session's only when the Session has no catalog (see gotato.Session.InspectContext).
-func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato.ContextSnapshot, tools []models.ToolSpec) (Report, error) {
+// Session's only when the Session has no catalog (see core.Session.InspectContext).
+func Inspect(ctx context.Context, builder core.ContextBuilder, snapshot core.ContextSnapshot, tools []models.ToolSpec) (Report, error) {
 	if builder == nil {
-		builder = gotato.FullHistoryContext()
+		builder = core.FullHistoryContext()
 	}
 	built, err := builder.Build(ctx, snapshot)
 	if err != nil {
@@ -105,7 +105,7 @@ func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato
 		built.SystemInstructions = snapshot.SystemInstructions
 	}
 	request, prefix := assembleRequest(built, tools)
-	return reportOf(gotato.ContextInspection{
+	return reportOf(core.ContextInspection{
 		SourceMessages: len(snapshot.Messages),
 		Context:        built,
 		Request:        request,

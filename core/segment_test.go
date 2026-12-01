@@ -1,0 +1,81 @@
+package core_test
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
+)
+
+func TestSegmentClosedRoundTrips(t *testing.T) {
+	at := time.Date(2026, 10, 24, 10, 2, 0, 0, time.UTC)
+	segment := core.Segment{
+		Number: 2, From: at, To: at.Add(time.Hour),
+		Source:   core.SegmentSource{RecordRef: models.RecordRef{SessionID: "parent"}, FromNumber: 3, ToNumber: 40},
+		Messages: []models.Message{{ID: "m1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hi"}}}},
+		Rendered: 1,
+		ToolCalls: []core.ToolCallLine{
+			{At: at, ToolID: "logs.query", Args: `{"a":1}`, Status: models.ToolResultStatusOK, Count: 2},
+		},
+		Recap: "## What happened\n- x", LoadedTools: []string{"logs.tail"},
+	}
+	event := core.SegmentClosed{Time: at, SessionID: "s1", Number: 9, Segment: segment}
+	data, err := core.MarshalEvent(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := core.UnmarshalEvent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind() != core.EventKindSegmentClosed || got.Class() != core.EventClassStored {
+		t.Fatalf("kind %q class %v, want a stored segment_closed", got.Kind(), got.Class())
+	}
+	if !reflect.DeepEqual(got.(core.SegmentClosed).Segment, segment) {
+		t.Fatalf("round trip = %+v, want %+v", got.(core.SegmentClosed).Segment, segment)
+	}
+}
+
+func TestSegmentCloneSharesNothing(t *testing.T) {
+	segment := core.Segment{Messages: []models.Message{models.UserMessage("a")}, LoadedTools: []string{"x"}, ToolCalls: []core.ToolCallLine{{ToolID: "t"}}}
+	clone := segment.Clone()
+	clone.Messages[0].Parts[0].Text = "b"
+	clone.LoadedTools[0], clone.ToolCalls[0].ToolID = "y", "u"
+	if models.TextOf(segment.Messages[0]) != "a" || segment.LoadedTools[0] != "x" || segment.ToolCalls[0].ToolID != "t" {
+		t.Fatal("a clone shares memory with its Segment")
+	}
+}
+
+// A merged Segment names the Segments it stands for, round-trips with them,
+// and shares nothing with its clone.
+func TestMergedSegmentNamesWhatItStandsFor(t *testing.T) {
+	at := time.Date(2026, 10, 24, 10, 2, 0, 0, time.UTC)
+	merged := core.Segment{Number: 7, Merged: []core.MergedSegment{
+		{Number: 1, From: at, To: at.Add(time.Hour), Source: core.SegmentSource{FromNumber: 3, ToNumber: 40}},
+		{Number: 2, Source: core.SegmentSource{RecordRef: models.RecordRef{SessionID: "parent"}, FromNumber: 41, ToNumber: 60}},
+	}}
+	if got := merged.Numbers(); !reflect.DeepEqual(got, []int{1, 2}) {
+		t.Fatalf("Numbers = %v, want [1 2]", got)
+	}
+	if got := (core.Segment{Number: 3}).Numbers(); !reflect.DeepEqual(got, []int{3}) {
+		t.Fatalf("Numbers of an ordinary Segment = %v, want [3]", got)
+	}
+	data, err := core.MarshalEvent(core.SegmentClosed{SessionID: "s1", Number: 9, Segment: merged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := core.UnmarshalEvent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.(core.SegmentClosed).Segment, merged) {
+		t.Fatalf("round trip = %+v, want %+v", got.(core.SegmentClosed).Segment, merged)
+	}
+	clone := merged.Clone()
+	clone.Merged[0].Number = 99
+	if merged.Merged[0].Number != 1 {
+		t.Fatal("a clone shares its merged list with the Segment")
+	}
+}

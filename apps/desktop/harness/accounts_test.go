@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // madeUpKey is a key no provider has; a test searches every answer and the
@@ -171,7 +171,7 @@ func TestAProviderOfOnesOwnIsUsed(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "my-gateway/gw-small"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := seen.all(); len(got) != 1 || got[0] != madeUpKey {
 		t.Errorf("the gateway saw %d requests", len(got))
 	}

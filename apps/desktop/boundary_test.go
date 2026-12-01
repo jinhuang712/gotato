@@ -140,13 +140,13 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		imports []string
 		want    int
 	}{
-		{"harness/accounts/setup.go", []string{rootModule + "/gotato", providerModule}, 0},
+		{"harness/accounts/setup.go", []string{rootModule + "/core", providerModule}, 0},
 		{"harness/local/local.go", []string{desktopModule + "/harness/accounts"}, 0},
 		{"harness/rig_test.go", []string{desktopModule + "/harness/accounts"}, 0},
 		{"harness/agents.go", []string{providerModule}, 1},
 		{"harness/agents.go", []string{catalogModule}, 1},
 		{"harness/harness.go", []string{desktopModule + "/harness/accounts"}, 1},
-		{"cmd/gotato-desktop/main.go", []string{rootModule + "/gotato", desktopModule + "/window", "github.com/egoist/mygo"}, 0},
+		{"cmd/gotato-desktop/main.go", []string{rootModule + "/core", desktopModule + "/window", "github.com/egoist/mygo"}, 0},
 		{"window/chat.go", []string{rootModule + "/internal/text"}, 1},
 		{"harness/accounts/setup.go", []string{rootModule + "/internal/hostlink"}, 1},
 		{"harness/accounts/setup.go", []string{desktopModule + "/window"}, 1},
@@ -155,7 +155,7 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"cmd/gotato-run/main.go", []string{"github.com/egoist/mygo"}, 1},
 		{"contract/daemon.go", []string{"time", "encoding/json"}, 0},
 		{"contract/daemon.go", []string{rootModule + "/record"}, 1},
-		{"timeline/timeline.go", []string{rootModule + "/gotato", desktopModule + "/contract"}, 0},
+		{"timeline/timeline.go", []string{rootModule + "/core", desktopModule + "/contract"}, 0},
 		{"timeline/timeline.go", []string{desktopModule + "/client"}, 1},
 		{"timeline/timeline.go", []string{desktopModule + "/window"}, 1},
 		{"timeline/timeline.go", []string{desktopModule + "/harness/accounts"}, 1},

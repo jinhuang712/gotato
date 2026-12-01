@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -119,7 +119,7 @@ func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 	for range 2 {
 		select {
 		case result := <-results:
-			if result.Result.Status != gotato.RunStatusCompleted {
+			if result.Result.Status != core.RunStatusCompleted {
 				t.Fatalf("held run = %+v", result)
 			}
 		case <-time.After(5 * time.Second):
@@ -129,7 +129,7 @@ func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 	if got := runner.ActiveSessions(); got != 0 {
 		t.Fatalf("ActiveSessions after the Runs ended = %d, want 0", got)
 	}
-	if result, err := runner.Run(ctx, host.RunRequest{SessionID: idle.ID, Prompt: "now"}); err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if result, err := runner.Run(ctx, host.RunRequest{SessionID: idle.ID, Prompt: "now"}); err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run after the limit eased = %+v, %v", result, err)
 	}
 }
@@ -164,7 +164,7 @@ func checkActivationRejections(t *testing.T, instance *testkit.EventRecorder, id
 	// The two refusals differ by Session: the new one names none. Wait is
 	// called again on the same Events, so count by what they name.
 	seen := map[models.SessionID]bool{}
-	if !instance.Wait(5*time.Second, func(e gotato.Event) bool {
+	if !instance.Wait(5*time.Second, func(e core.Event) bool {
 		if r, ok := e.(host.RunRejected); ok {
 			seen[r.SessionID] = true
 		}

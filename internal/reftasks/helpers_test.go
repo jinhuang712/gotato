@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/profile"
 )
@@ -22,28 +22,28 @@ func play(t *testing.T, task reftasks.Task) (*record.Record, []string) {
 			t.Fatal(err)
 		}
 	}
-	options := []gotato.SessionOption{
-		gotato.WithModel(task.Model),
-		gotato.WithInstruction(task.Instruction),
-		gotato.WithTranscript(s),
+	options := []core.SessionOption{
+		core.WithModel(task.Model),
+		core.WithInstruction(task.Instruction),
+		core.WithTranscript(s),
 	}
 	for _, tool := range task.Tools {
-		options = append(options, gotato.WithTools(tool))
+		options = append(options, core.WithTools(tool))
 	}
 	for _, set := range task.ToolSets {
 		switch set.Mode {
 		case profile.ToolSetFolded:
-			options = append(options, gotato.WithFoldedToolSet(set.Set))
+			options = append(options, core.WithFoldedToolSet(set.Set))
 		case profile.ToolSetActive:
-			options = append(options, gotato.WithActiveToolSet(set.Set))
+			options = append(options, core.WithActiveToolSet(set.Set))
 		default:
-			options = append(options, gotato.WithToolSet(set.Set))
+			options = append(options, core.WithToolSet(set.Set))
 		}
 	}
 	if task.Limits != nil {
-		options = append(options, gotato.WithLimits(*task.Limits))
+		options = append(options, core.WithLimits(*task.Limits))
 	}
-	agent, err := gotato.NewSession(context.Background(), options...)
+	agent, err := core.NewSession(context.Background(), options...)
 	if err != nil {
 		t.Fatal(err)
 	}

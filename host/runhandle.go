@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -37,7 +37,7 @@ type runHandle struct {
 	// message for the Run goes (see messages.go). ready is closed once there
 	// is one, or the Run is over.
 	liveMu sync.Mutex
-	live   *gotato.Session
+	live   *core.Session
 	// liveChanged is closed, and replaced, whenever live is attached or
 	// withdrawn or the Run finishes (guarded by liveMu).
 	liveChanged chan struct{}
@@ -45,7 +45,7 @@ type runHandle struct {
 	readyClosed bool
 	// next holds the messages a settled Run left in its queues, for the Run that
 	// follows it (guarded by liveMu).
-	next []gotato.Queued
+	next []core.Queued
 }
 
 // attachAbort installs the started-Run cancellation path. Until it is
@@ -122,7 +122,7 @@ func (h *runHandle) stoppedByDrain() bool {
 }
 
 // attachLive makes the Run's live Session reachable for messages.
-func (h *runHandle) attachLive(live *gotato.Session) {
+func (h *runHandle) attachLive(live *core.Session) {
 	h.liveMu.Lock()
 	h.live = live
 	h.closeReadyLocked()
@@ -186,7 +186,7 @@ func (h *runHandle) readyChan() <-chan struct{} {
 //
 // The notices the Run left are returned and not followed: a notice asks for
 // no work, so it waits for the next Run instead of starting one.
-func (h *runHandle) detachLive(follow func([]gotato.Queued) bool) (notices []gotato.Queued) {
+func (h *runHandle) detachLive(follow func([]core.Queued) bool) (notices []core.Queued) {
 	h.mu.Lock()
 	h.settled = true
 	h.mu.Unlock()
@@ -207,7 +207,7 @@ func (h *runHandle) detachLive(follow func([]gotato.Queued) bool) (notices []got
 }
 
 // takeNext returns the leftovers the settled Run handed over, once.
-func (h *runHandle) takeNext() []gotato.Queued {
+func (h *runHandle) takeNext() []core.Queued {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	next := h.next

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -19,25 +19,25 @@ var (
 
 // usageRun is one Run of two Turns. The first answers with a delta one tick
 // after its reply started, the second with a kept part two ticks after (a retry between).
-func usageRun(q *seq) []gotato.Event {
-	turn := func(n models.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
-	return []gotato.Event{
-		gotato.RunStarted{Header: q.stored()},
-		gotato.TurnStarted{Header: turn(1, q.stored())},
-		gotato.ContextBuilt{Header: turn(1, q.stored()), PrefixHash: "p1"},
-		gotato.ReplyStarted{Header: turn(1, q.stored()), MessageID: "a1"},
-		gotato.TextDelta{Header: turn(1, q.delta()), MessageID: "a1", Text: "Hel"},
-		gotato.TextDelta{Header: turn(1, q.delta()), MessageID: "a1", Text: "lo"},
-		gotato.ReplyEnded{Header: turn(1, q.stored()), Model: "model-a", Message: replyMsg("a1", "Hello", "")},
-		gotato.TurnEnded{Header: turn(1, q.stored()), Usage: firstUsage, ElapsedMS: 4000},
-		gotato.TurnStarted{Header: turn(2, q.stored())},
-		gotato.ContextBuilt{Header: turn(2, q.stored()), PrefixHash: "p1"},
-		gotato.ReplyStarted{Header: turn(2, q.stored()), MessageID: "a2"},
-		gotato.ModelRetried{Header: turn(2, q.stored()), Attempt: 1},
-		gotato.ReplyPartKept{Header: turn(2, q.stored()), MessageID: "a2", Text: "Done"},
-		gotato.ReplyEnded{Header: turn(2, q.stored()), Model: "model-a", Message: replyMsg("a2", "Done", "")},
-		gotato.TurnEnded{Header: turn(2, q.stored()), Usage: secondUsage, ElapsedMS: 6500},
-		gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusCompleted, Turns: 2},
+func usageRun(q *seq) []core.Event {
+	turn := func(n models.TurnNumber, h core.Header) core.Header { h.Turn = n; return h }
+	return []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: turn(1, q.stored())},
+		core.ContextBuilt{Header: turn(1, q.stored()), PrefixHash: "p1"},
+		core.ReplyStarted{Header: turn(1, q.stored()), MessageID: "a1"},
+		core.TextDelta{Header: turn(1, q.delta()), MessageID: "a1", Text: "Hel"},
+		core.TextDelta{Header: turn(1, q.delta()), MessageID: "a1", Text: "lo"},
+		core.ReplyEnded{Header: turn(1, q.stored()), Model: "model-a", Message: replyMsg("a1", "Hello", "")},
+		core.TurnEnded{Header: turn(1, q.stored()), Usage: firstUsage, ElapsedMS: 4000},
+		core.TurnStarted{Header: turn(2, q.stored())},
+		core.ContextBuilt{Header: turn(2, q.stored()), PrefixHash: "p1"},
+		core.ReplyStarted{Header: turn(2, q.stored()), MessageID: "a2"},
+		core.ModelRetried{Header: turn(2, q.stored()), Attempt: 1},
+		core.ReplyPartKept{Header: turn(2, q.stored()), MessageID: "a2", Text: "Done"},
+		core.ReplyEnded{Header: turn(2, q.stored()), Model: "model-a", Message: replyMsg("a2", "Done", "")},
+		core.TurnEnded{Header: turn(2, q.stored()), Usage: secondUsage, ElapsedMS: 6500},
+		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted, Turns: 2},
 	}
 }
 
@@ -71,9 +71,9 @@ func TestLedgerRowsAndTotals(t *testing.T) {
 // A replay of the stored Events, which carries no delta, gives the same rows,
 // with the first token of the Turn whose reply streamed in deltas unknown.
 func TestLedgerReplay(t *testing.T) {
-	var stored []gotato.Event
+	var stored []core.Event
 	for _, e := range usageRun(newSeq()) {
-		if e.Class() == gotato.EventClassStored {
+		if e.Class() == core.EventClassStored {
 			stored = append(stored, e)
 		}
 	}
@@ -128,28 +128,28 @@ func TestCostUsesTheTierOfThePrompt(t *testing.T) {
 // reasoning delta times the first piece too.
 func TestLedgerTimesEveryKindOfFirstPiece(t *testing.T) {
 	q := newSeq()
-	turn := func(n models.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
+	turn := func(n models.TurnNumber, h core.Header) core.Header { h.Turn = n; return h }
 	call := models.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
-	events := []gotato.Event{
-		gotato.RunStarted{Header: q.stored()},
-		gotato.TurnStarted{Header: turn(1, q.stored())},
-		gotato.ReplyStarted{Header: turn(1, q.stored()), MessageID: "a1"},
-		gotato.ReplyEnded{Header: turn(1, q.stored()), Model: "model-a", Message: replyMsg("a1", "", "", call)},
-		gotato.TurnEnded{Header: turn(1, q.stored())},
-		gotato.TurnStarted{Header: turn(2, q.stored())},
-		gotato.ReplyStarted{Header: turn(2, q.stored()), MessageID: "a2"},
-		gotato.ReasoningDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "hm"},
-		gotato.TextDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "ok"},
-		gotato.ReplyEnded{Header: turn(2, q.stored()), Model: "model-a", Message: replyMsg("a2", "ok", "hm")},
-		gotato.TurnEnded{Header: turn(2, q.stored())},
+	events := []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: turn(1, q.stored())},
+		core.ReplyStarted{Header: turn(1, q.stored()), MessageID: "a1"},
+		core.ReplyEnded{Header: turn(1, q.stored()), Model: "model-a", Message: replyMsg("a1", "", "", call)},
+		core.TurnEnded{Header: turn(1, q.stored())},
+		core.TurnStarted{Header: turn(2, q.stored())},
+		core.ReplyStarted{Header: turn(2, q.stored()), MessageID: "a2"},
+		core.ReasoningDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "hm"},
+		core.TextDelta{Header: turn(2, q.delta()), MessageID: "a2", Text: "ok"},
+		core.ReplyEnded{Header: turn(2, q.stored()), Model: "model-a", Message: replyMsg("a2", "ok", "hm")},
+		core.TurnEnded{Header: turn(2, q.stored())},
 	}
 	turns := fold(events).Turns()
 	if len(turns) != 2 || turns[0].FirstToken != tick || turns[1].FirstToken != tick {
 		t.Errorf("turns = %+v, want a first token of one tick each", turns)
 	}
-	var stored []gotato.Event
+	var stored []core.Event
 	for _, e := range events {
-		if e.Class() == gotato.EventClassStored {
+		if e.Class() == core.EventClassStored {
 			stored = append(stored, e)
 		}
 	}

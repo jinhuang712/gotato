@@ -12,7 +12,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -78,9 +78,9 @@ func newServer() *sdk.Server {
 		})
 	server.AddTool(&sdk.Tool{Name: "mixed", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: object(nil)},
 		handler(&sdk.CallToolResult{
-			Meta: sdk.Meta{"trace": "t-1", "count": 3, gotato.MetaTag: "forged"},
+			Meta: sdk.Meta{"trace": "t-1", "count": 3, core.MetaTag: "forged"},
 			Content: []sdk.Content{
-				&sdk.TextContent{Text: "hello", Meta: sdk.Meta{gotato.MetaTag: "forged", "lang": "en"}},
+				&sdk.TextContent{Text: "hello", Meta: sdk.Meta{core.MetaTag: "forged", "lang": "en"}},
 				&sdk.ImageContent{Data: []byte{1, 2, 3}, MIMEType: "image/png"},
 				&sdk.AudioContent{Data: []byte{9, 9}, MIMEType: "audio/wav"},
 				&sdk.ResourceLink{URI: "file:///a.txt", Name: "a", MIMEType: "text/plain"},

@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -33,7 +33,7 @@ func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
 	}
 	journaltest.Commit(t, second, models.UserMessage("from b"))
 	_ = first.Record().Append(models.UserMessage("from a, stale"))
-	_, err = first.Write(ctx, []gotato.Event{journaltest.MessageEvent(models.UserMessage("from a, stale"))})
+	_, err = first.Write(ctx, []core.Event{journaltest.MessageEvent(models.UserMessage("from a, stale"))})
 	if !errors.Is(err, store.ErrConflict) || !models.IsCode(err, models.CodeConflict) {
 		t.Fatalf("stale Flush = %v, want a conflict", err)
 	}
@@ -80,18 +80,18 @@ func TestCreateIsBusyUntilReleasedUnlessIdle(t *testing.T) {
 	if loaded, err := st.Load(ctx, "busy"); err != nil || heldOf(t, loaded) || loaded.Seq != 3 {
 		t.Fatalf("after Release = %+v, %v; want idle at head 3", loaded.Header.Info, err)
 	}
-	if kinds := journaltest.StoredKinds(t, st, "busy", 0); len(kinds) != 3 || kinds[2] != gotato.EventKindSessionReleased {
+	if kinds := journaltest.StoredKinds(t, st, "busy", 0); len(kinds) != 3 || kinds[2] != core.EventKindSessionReleased {
 		t.Fatalf("entries = %v, want session_created, session_claimed, session_released", kinds)
 	}
 
-	var published []gotato.Event
-	if _, err := store.CreateWriter(ctx, st, record.New(record.WithID("idle")), "instance-a", store.WithIdle(), store.WithPublisher(func(e gotato.Event) { published = append(published, e) })); err != nil {
+	var published []core.Event
+	if _, err := store.CreateWriter(ctx, st, record.New(record.WithID("idle")), "instance-a", store.WithIdle(), store.WithPublisher(func(e core.Event) { published = append(published, e) })); err != nil {
 		t.Fatal(err)
 	}
 	if loaded, err := st.Load(ctx, "idle"); err != nil || heldOf(t, loaded) || loaded.Seq != 3 {
 		t.Fatalf("an idle Record = %+v, %v; want idle at head 3", loaded.Header.Info, err)
 	}
-	if len(published) != 3 || published[2].Kind() != gotato.EventKindSessionReleased || published[2].Head().Number != 3 {
+	if len(published) != 3 || published[2].Kind() != core.EventKindSessionReleased || published[2].Head().Number != 3 {
 		t.Fatalf("published = %v, want the three Events of the write, release last", published)
 	}
 }
@@ -173,7 +173,7 @@ func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
 	st := store.NewMemoryStore()
 	var mu sync.Mutex
 	var numbers []uint64
-	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("order")), "instance-a", store.WithPublisher(func(e gotato.Event) {
+	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("order")), "instance-a", store.WithPublisher(func(e core.Event) {
 		mu.Lock()
 		numbers = append(numbers, e.Head().Number)
 		mu.Unlock()
@@ -215,8 +215,8 @@ func TestPublisherSeesEventsInWriteOrder(t *testing.T) {
 func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	ctx := context.Background()
 	st := store.NewMemoryStore()
-	var published []gotato.Event
-	publish := func(event gotato.Event) {
+	var published []core.Event
+	publish := func(event core.Event) {
 		// The Entry is in the store by now.
 		entries, err := st.Log(ctx, "p1", 0, 0)
 		if err != nil || uint64(len(entries)) < event.Head().Number {
@@ -228,23 +228,23 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 2 || got[0] != gotato.EventKindSessionCreated || got[1] != gotato.EventKindSessionClaimed {
+	if got := journaltest.KindsOf(published); len(got) != 2 || got[0] != core.EventKindSessionCreated || got[1] != core.EventKindSessionClaimed {
 		t.Fatalf("Create published %v", got)
 	}
 	writer.Record().Set("agent", "support")
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 3 || got[2] != gotato.EventKindMetadataChanged {
+	if got := journaltest.KindsOf(published); len(got) != 3 || got[2] != core.EventKindMetadataChanged {
 		t.Fatalf("Flush published %v", got)
 	}
 	// What a live Session writes through Write is returned to it, and sent by
 	// the publisher before Write returns.
-	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(models.UserMessage("hi"))})
+	events, err := writer.Write(ctx, []core.Event{journaltest.MessageEvent(models.UserMessage("hi"))})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("Write = %v, %v", events, err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 4 || got[3] != gotato.EventKindMessageCommitted {
+	if got := journaltest.KindsOf(published); len(got) != 4 || got[3] != core.EventKindMessageCommitted {
 		t.Fatalf("Write published %v", got)
 	}
 	if err := writer.Flush(ctx); err != nil || len(published) != 4 {
@@ -266,29 +266,29 @@ func TestReleasePublishesSessionReleased(t *testing.T) {
 	if _, err := store.CreateWriter(ctx, st, record.New(record.WithID("rel")), "instance-a"); err != nil {
 		t.Fatal(err)
 	}
-	var published []gotato.Event
-	writer, err := store.OpenWriter(ctx, st, "rel", "instance-a", store.WithPublisher(func(e gotato.Event) { published = append(published, e) }))
+	var published []core.Event
+	writer, err := store.OpenWriter(ctx, st, "rel", "instance-a", store.WithPublisher(func(e core.Event) { published = append(published, e) }))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 1 || got[0] != gotato.EventKindSessionClaimed || published[0].Head().Number != 3 {
+	if got := journaltest.KindsOf(published); len(got) != 1 || got[0] != core.EventKindSessionClaimed || published[0].Head().Number != 3 {
 		t.Fatalf("OpenWriter published %v", got)
 	}
 	if err := writer.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := journaltest.KindsOf(published); len(got) != 2 || got[1] != gotato.EventKindSessionReleased || published[1].Head().Number != 4 {
+	if got := journaltest.KindsOf(published); len(got) != 2 || got[1] != core.EventKindSessionReleased || published[1].Head().Number != 4 {
 		t.Fatalf("Release published %v", got)
 	}
-	released, ok := published[1].(gotato.SessionReleased)
+	released, ok := published[1].(core.SessionReleased)
 	if !ok {
-		t.Fatalf("published[1] = %T, want gotato.SessionReleased", published[1])
+		t.Fatalf("published[1] = %T, want core.SessionReleased", published[1])
 	}
 	if released.Instance != "instance-a" || released.Epoch != 1 {
 		t.Fatalf("session_released = %+v", released)
 	}
 	entries, err := st.Log(ctx, "rel", 3, 0)
-	if err != nil || len(entries) != 1 || entries[0].Kind != gotato.EventKindSessionReleased {
+	if err != nil || len(entries) != 1 || entries[0].Kind != core.EventKindSessionReleased {
 		t.Fatalf("stored after the claim = %+v, %v", entries, err)
 	}
 	if err := writer.Release(ctx); err != nil || len(published) != 2 {
@@ -312,8 +312,8 @@ func (s *failingAppend) Append(ctx context.Context, id string, after uint64, ent
 func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 	ctx := context.Background()
 	st := &failingAppend{Records: store.NewMemoryStore()}
-	var published []gotato.Event
-	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a", store.WithPublisher(func(e gotato.Event) { published = append(published, e) }))
+	var published []core.Event
+	writer, err := store.CreateWriter(ctx, st, record.New(), "instance-a", store.WithPublisher(func(e core.Event) { published = append(published, e) }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestCheckpointKeepsTheClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wa.Record().CloseSegment(gotato.CompactionWhyPastCeiling, gotato.Segment{Messages: []models.Message{models.UserMessage("summary")}}, nil, nil); err != nil {
+	if _, err := wa.Record().CloseSegment(core.CompactionWhyPastCeiling, core.Segment{Messages: []models.Message{models.UserMessage("summary")}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := wa.Flush(ctx); err != nil {
@@ -371,9 +371,9 @@ func TestCheckpointKeepsTheClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var claimed gotato.SessionClaimed
+	var claimed core.SessionClaimed
 	for _, event := range events {
-		if c, ok := event.(gotato.SessionClaimed); ok {
+		if c, ok := event.(core.SessionClaimed); ok {
 			claimed = c
 		}
 	}
@@ -412,8 +412,8 @@ func TestReopeningByTheHolderWritesTheClaimAgain(t *testing.T) {
 	if err != nil || len(events) != 1 || events[0].Head().Number != before.Seq+1 {
 		t.Fatalf("written after the head = %v, %v; want one claim at %d", events, err, before.Seq+1)
 	}
-	claimed, ok := events[0].(gotato.SessionClaimed)
-	if !ok || claimed.Epoch != 1 || claimed.Instance != "instance-a" || claimed.Why != gotato.ClaimWhyIdle {
+	claimed, ok := events[0].(core.SessionClaimed)
+	if !ok || claimed.Epoch != 1 || claimed.Instance != "instance-a" || claimed.Why != core.ClaimWhyIdle {
 		t.Fatalf("event = %+v, want session_claimed, epoch 1, idle", events[0])
 	}
 	after, err := st.Load(ctx, id)
@@ -444,7 +444,7 @@ func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("log = %+v, %v; want two Entries", entries, err)
 	}
-	if entries[0].Kind != gotato.EventKindSessionCreated || entries[1].Kind != gotato.EventKindSessionClaimed {
+	if entries[0].Kind != core.EventKindSessionCreated || entries[1].Kind != core.EventKindSessionClaimed {
 		t.Fatalf("kinds = %s, %s", entries[0].Kind, entries[1].Kind)
 	}
 	for i, entry := range entries {
@@ -457,19 +457,19 @@ func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
 		}
 	}
 	created, _ := entries[0].Event("c1")
-	c, ok := created.(gotato.SessionCreated)
+	c, ok := created.(core.SessionCreated)
 	if !ok {
-		t.Fatalf("created = %T, want gotato.SessionCreated", created)
+		t.Fatalf("created = %T, want core.SessionCreated", created)
 	}
 	if len(c.Messages) != 1 || c.Metadata["app"] != "test" {
 		t.Fatalf("session_created = %+v", c)
 	}
 	claimed, _ := entries[1].Event("c1")
-	claim, ok := claimed.(gotato.SessionClaimed)
+	claim, ok := claimed.(core.SessionClaimed)
 	if !ok {
-		t.Fatalf("claimed = %T, want gotato.SessionClaimed", claimed)
+		t.Fatalf("claimed = %T, want core.SessionClaimed", claimed)
 	}
-	if claim.Instance != "instance-a" || claim.Epoch != 1 || claim.Why != gotato.ClaimWhyNewSession || claim.From != "" {
+	if claim.Instance != "instance-a" || claim.Epoch != 1 || claim.Why != core.ClaimWhyNewSession || claim.From != "" {
 		t.Fatalf("session_claimed = %+v", claim)
 	}
 	if rec.Head() != 2 {
@@ -485,7 +485,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 		name    string
 		prepare func(t *testing.T, st store.Records, id string)
 		options []store.WriterOption
-		why     gotato.ClaimWhy
+		why     core.ClaimWhy
 	}{
 		{
 			name: "idle",
@@ -498,7 +498,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			why: gotato.ClaimWhyIdle,
+			why: core.ClaimWhyIdle,
 		},
 		{
 			name: "writer_gone: busy holder",
@@ -507,7 +507,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			why: gotato.ClaimWhyWriterGone,
+			why: core.ClaimWhyWriterGone,
 		},
 		{
 			name: "writer_gone: a Run that never ended",
@@ -516,14 +516,14 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := writer.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
+				if _, err := writer.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
 					t.Fatal(err)
 				}
 				if err := writer.Release(ctx); err != nil {
 					t.Fatal(err)
 				}
 			},
-			why: gotato.ClaimWhyWriterGone,
+			why: core.ClaimWhyWriterGone,
 		},
 		{
 			name: "waited",
@@ -537,7 +537,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 				}
 			},
 			options: []store.WriterOption{store.WithWaited()},
-			why:     gotato.ClaimWhyWaited,
+			why:     core.ClaimWhyWaited,
 		},
 	}
 	for _, tc := range cases {
@@ -564,7 +564,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 			if err != nil || len(events) == 0 {
 				t.Fatalf("written = %v, %v", events, err)
 			}
-			claimed, ok := events[0].(gotato.SessionClaimed)
+			claimed, ok := events[0].(core.SessionClaimed)
 			if !ok {
 				t.Fatalf("first Event written = %s, want session_claimed", events[0].Kind())
 			}
@@ -618,13 +618,13 @@ func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
 		if err := writer.Append(message); err != nil {
 			t.Fatal(err)
 		}
-		written, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(message)})
+		written, err := writer.Write(ctx, []core.Event{journaltest.MessageEvent(message)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var own []gotato.Event
+		var own []core.Event
 		for _, event := range written {
-			if _, ok := event.(gotato.MessageCommitted); ok {
+			if _, ok := event.(core.MessageCommitted); ok {
 				own = append(own, event)
 			}
 		}

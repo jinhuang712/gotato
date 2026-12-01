@@ -3,7 +3,7 @@ package window
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -61,7 +61,7 @@ type Backend interface {
 // Watcher is what Watch calls. Each function runs on the goroutine that
 // reads the Daemon.
 type Watcher struct {
-	Apply func(e gotato.Event)
+	Apply func(e core.Event)
 	Reset func()
 	Link  func(up bool)
 }

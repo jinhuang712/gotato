@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -27,7 +27,7 @@ var sonnetRates = contract.Rates{Input: 3, CacheRead: 0.3, CacheWrite: 3.75, Out
 
 // pricedEvents runs the sample conversation with a usage on every request
 // and a bash call that starts the background task "t1".
-func pricedEvents(t *testing.T) []gotato.Event {
+func pricedEvents(t *testing.T) []core.Event {
 	t.Helper()
 	var scripts []testkit.Script
 	for i, s := range sampleScripts(t) {
@@ -40,7 +40,7 @@ func pricedEvents(t *testing.T) []gotato.Event {
 	tools := append(sampleTools()[:3], fact(contract.ToolBash, "Started in the background.", map[string]string{
 		contract.MetaTaskID: "t1", contract.MetaPID: "4242", contract.MetaLog: "/tmp/t1.log"}))
 	ctx := context.Background()
-	session, err := gotato.NewSession(ctx, gotato.WithModel(testkit.NewFakeModel(scripts...)), gotato.WithTools(tools...))
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(scripts...)), core.WithTools(tools...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func (r *rig) openPriced() *conversation {
 		r.daemon.events <- e
 	}
 	cv := r.app.convs["s1"]
-	r.until("the Run ends", func() bool { return cv.state.Run().Status == gotato.RunStatusCompleted })
+	r.until("the Run ends", func() bool { return cv.state.Run().Status == core.RunStatusCompleted })
 	return cv
 }
 
@@ -191,11 +191,11 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 	for _, e := range pricedEvents(t) {
 		cv.state.Apply(e)
 	}
-	head := gotato.NewHeader("s1", "", 0)
+	head := core.NewHeader("s1", "", 0)
 	head.Number = cv.state.Head() + 1
 	head.Time = fixedNow.Add(-40 * time.Minute)
-	cv.state.Apply(gotato.CompactionEnded{Header: head, Why: gotato.CompactionWhyPastCeiling,
-		Compaction: &gotato.Compaction{At: head.Time, TokensBefore: 184_200, TokensAfter: 41_800}})
+	cv.state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling,
+		Compaction: &core.Compaction{At: head.Time, TokensBefore: 184_200, TokensAfter: 41_800}})
 	a.convs["s1"], a.selected = cv, "s1"
 	a.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}}
 	return a, cv

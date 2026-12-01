@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -34,7 +34,7 @@ const (
 // Recap. The whole is held to 4,000 bytes by dropping the oldest lines, and the
 // text, with the note of what was left out, is cut at a rune boundary to 120
 // bytes more than that, which only a single line that is longer can reach.
-func mergeDigest(segments []gotato.Segment, loc *time.Location) string {
+func mergeDigest(segments []core.Segment, loc *time.Location) string {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -57,7 +57,7 @@ func mergeDigest(segments []gotato.Segment, loc *time.Location) string {
 	return cutRunes(b.String(), digestMaxBytes+digestNoteBytes)
 }
 
-func digestLine(segment gotato.Segment, loc *time.Location) string {
+func digestLine(segment core.Segment, loc *time.Location) string {
 	label := "Segment " + rangeLabel(segment.Numbers())
 	if len(segment.Numbers()) > 1 {
 		label = "Segments " + rangeLabel(segment.Numbers()) + " (merged earlier)"
@@ -88,7 +88,7 @@ func digestLine(segment gotato.Segment, loc *time.Location) string {
 
 // digestTimes formats when a Segment started and ended for its digest line:
 // from is "" when the start is not known, and to when the end is not.
-func digestTimes(segment gotato.Segment, loc *time.Location) (from, to string) {
+func digestTimes(segment core.Segment, loc *time.Location) (from, to string) {
 	if !segment.From.IsZero() {
 		from = segment.From.In(loc).Format("2006-01-02 15:04")
 		if !segment.To.IsZero() {
@@ -100,7 +100,7 @@ func digestTimes(segment gotato.Segment, loc *time.Location) (from, to string) {
 
 // digestUsers quotes the start of a Segment's first user Messages for its
 // digest line, or "", and counts those left out.
-func digestUsers(segment gotato.Segment) (quoted string, more int) {
+func digestUsers(segment core.Segment) (quoted string, more int) {
 	users := userTexts(segment)
 	if len(users) == 0 {
 		return "", 0
@@ -123,7 +123,7 @@ func moreUsers(more int) string {
 
 // userTexts returns the user's own words in a Segment, one per Message: its
 // untagged user text.
-func userTexts(segment gotato.Segment) []string {
+func userTexts(segment core.Segment) []string {
 	var out []string
 	for _, message := range segment.Messages {
 		if message.Role != models.RoleUser {
@@ -131,7 +131,7 @@ func userTexts(segment gotato.Segment) []string {
 		}
 		var parts []string
 		for _, part := range message.Parts {
-			if _, tagged := part.Metadata[gotato.MetaTag]; !tagged && part.Kind == models.ContentKindText && strings.TrimSpace(part.Text) != "" {
+			if _, tagged := part.Metadata[core.MetaTag]; !tagged && part.Kind == models.ContentKindText && strings.TrimSpace(part.Text) != "" {
 				parts = append(parts, part.Text)
 			}
 		}
@@ -143,7 +143,7 @@ func userTexts(segment gotato.Segment) []string {
 }
 
 // toolCounts writes a Segment's tool call lines as a count by tool.
-func toolCounts(lines []gotato.ToolCallLine) string {
+func toolCounts(lines []core.ToolCallLine) string {
 	counts := map[string]int{}
 	total := 0
 	for _, line := range lines {
@@ -200,13 +200,13 @@ var (
 // segmentRefs lists the refs a Segment's own Messages carry, read only from
 // the parts the system wrote (a user's words carry no tag and are never
 // scanned): those of the Messages it kept, and those of its tool results.
-func segmentRefs(segment gotato.Segment) (msgs, results []string) {
+func segmentRefs(segment core.Segment) (msgs, results []string) {
 	for _, message := range segment.Messages {
 		for _, part := range message.Parts {
-			switch part.Metadata[gotato.MetaTag] {
-			case gotato.TagSegment:
+			switch part.Metadata[core.MetaTag] {
+			case core.TagSegment:
 				msgs = appendMsgRefs(msgs, part.Text)
-			case gotato.TagToolCalls:
+			case core.TagToolCalls:
 				results = appendResultRefs(results, part.Text)
 			}
 		}
@@ -238,7 +238,7 @@ func appendResultRefs(results []string, text string) []string {
 // digestRefs writes the refs of a Segment for a digest line, or "". shown is
 // the Recap text of a merged Segment as the line shows it: a merged Segment
 // holds its refs in its Recap, so only those that the cut left out are added.
-func digestRefs(segment gotato.Segment, shown string) string {
+func digestRefs(segment core.Segment, shown string) string {
 	if len(segment.Merged) > 0 {
 		return mergedDigestRefs(segment, shown)
 	}
@@ -255,7 +255,7 @@ func refsText(refs []string) string {
 
 // mergedDigestRefs writes the refs of a merged Segment's Recap that shown, the
 // Recap as the line shows it, left out.
-func mergedDigestRefs(segment gotato.Segment, shown string) string {
+func mergedDigestRefs(segment core.Segment, shown string) string {
 	var refs []string
 	for _, ref := range anyRef.FindAllString(withoutHeading(segment.Recap), -1) {
 		if !strings.Contains(shown, ref) && !slices.Contains(refs, ref) {
@@ -270,7 +270,7 @@ func mergedDigestRefs(segment gotato.Segment, shown string) string {
 
 // ownDigestRefs writes the refs a Segment's own Messages carry, as many as a
 // digest line keeps.
-func ownDigestRefs(segment gotato.Segment) string {
+func ownDigestRefs(segment core.Segment) string {
 	var refs []string
 	msgs, results := segmentRefs(segment)
 	refs = append(refs, msgs[:min(len(msgs), digestMsgRefs)]...)

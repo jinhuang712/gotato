@@ -6,19 +6,19 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
-func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status gotato.RunStatus) []gotato.Event {
+func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status core.RunStatus) []core.Event {
 	c := call(t, models.ToolCallID("u-"+string(q.run)), contract.ToolUpdateSession, update)
-	events := []gotato.Event{
-		gotato.RunStarted{Header: q.stored()},
-		gotato.ReplyStarted{Header: q.stored(), MessageID: models.MessageID("a-" + string(q.run))},
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID("a-"+string(q.run)), "", "", c)},
+	events := []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: models.MessageID("a-" + string(q.run))},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID("a-"+string(q.run)), "", "", c)},
 	}
 	events = append(events, toolRun(q, c.ID, contract.ToolUpdateSession, models.ToolResultStatusOK, "ok", nil)...)
-	return append(events, gotato.RunEnded{Header: q.stored(), Status: status})
+	return append(events, core.RunEnded{Header: q.stored(), Status: status})
 }
 
 func TestUpdateSessionAndReconciliation(t *testing.T) {
@@ -29,7 +29,7 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 		{Label: "fix", State: contract.StepInProgress},
 		{Label: "check", State: contract.StepPending},
 	}}
-	events := updateRun(t, q, update, gotato.RunStatusCompleted)
+	events := updateRun(t, q, update, core.RunStatusCompleted)
 	applyAll(s, events[:3])
 	if len(s.Items()) != 0 {
 		t.Fatalf("update_session made items: %v", kinds(s.Items()))
@@ -49,7 +49,7 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 	// The next Run clears Status, keeps the steps, and a failure interrupts them.
 	q.run = "run-2"
 	update = contract.SessionUpdate{Steps: []contract.Step{{Label: "more", State: contract.StepInProgress}}}
-	events = updateRun(t, q, update, gotato.RunStatusFailed)
+	events = updateRun(t, q, update, core.RunStatusFailed)
 	s.Apply(events[0])
 	if m := s.Semantic(); m.Status != "" || m.Title != "Fix tests" || len(m.Steps) != 3 {
 		t.Fatalf("after run start semantic = %+v", m)
@@ -65,9 +65,9 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 func TestUpdateSessionBadArgs(t *testing.T) {
 	q := newSeq()
 	bad := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
-	s := fold([]gotato.Event{
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))},
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)},
+	s := fold([]core.Event{
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)},
 	})
 	if s.Semantic().Title != "T" || len(s.Items()) != 0 {
 		t.Fatalf("semantic = %+v items %v", s.Semantic(), kinds(s.Items()))
@@ -77,19 +77,19 @@ func TestUpdateSessionBadArgs(t *testing.T) {
 func TestQueue(t *testing.T) {
 	q := newSeq()
 	s := timeline.New()
-	s.Apply(gotato.RunStarted{Header: q.stored()})
+	s.Apply(core.RunStarted{Header: q.stored()})
 	s.NoteQueued("m1", "also do Y")
-	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m1", Source: gotato.MessageSourceSteer})
-	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m2", Source: gotato.MessageSourceFollowUp})
+	s.Apply(core.MessageQueued{Header: q.stored(), MessageID: "m1", Source: core.MessageSourceSteer})
+	s.Apply(core.MessageQueued{Header: q.stored(), MessageID: "m2", Source: core.MessageSourceFollowUp})
 	s.NoteQueued("m2", "then Z")
-	s.Apply(gotato.MessageQueued{Header: q.stored(), MessageID: "m3", Source: gotato.MessageSourceFollowUp})
+	s.Apply(core.MessageQueued{Header: q.stored(), MessageID: "m3", Source: core.MessageSourceFollowUp})
 	queue := s.Queue()
-	if len(queue) != 3 || queue[0].Text != "also do Y" || queue[1].Text != "then Z" || queue[2].Text != "" || queue[0].Source != gotato.MessageSourceSteer {
+	if len(queue) != 3 || queue[0].Text != "also do Y" || queue[1].Text != "then Z" || queue[2].Text != "" || queue[0].Source != core.MessageSourceSteer {
 		t.Fatalf("queue = %+v", queue)
 	}
-	s.Apply(gotato.MessageCommitted{Header: q.stored(), Message: userMsg("m1", "also do Y"), Source: gotato.MessageSourceSteer})
-	s.Apply(gotato.MessageDropped{Header: q.stored(), MessageID: "m2", Source: gotato.MessageSourceFollowUp, Why: "run_ended"})
-	s.Apply(gotato.MessageRejected{Header: q.stored(), MessageID: "m4", Source: gotato.MessageSourceSteer, Why: "queue_full"})
+	s.Apply(core.MessageCommitted{Header: q.stored(), Message: userMsg("m1", "also do Y"), Source: core.MessageSourceSteer})
+	s.Apply(core.MessageDropped{Header: q.stored(), MessageID: "m2", Source: core.MessageSourceFollowUp, Why: "run_ended"})
+	s.Apply(core.MessageRejected{Header: q.stored(), MessageID: "m4", Source: core.MessageSourceSteer, Why: "queue_full"})
 	if got := s.Queue(); len(got) != 1 || got[0].ID != "m3" {
 		t.Fatalf("queue = %+v", got)
 	}
@@ -117,7 +117,7 @@ func TestLedger(t *testing.T) {
 		call(t, "c8", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
 		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
 	}
-	events := []gotato.Event{gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
+	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	meta := func(kv ...string) map[string]string {
 		m := map[string]string{}
 		for i := 0; i < len(kv); i += 2 {
@@ -151,14 +151,14 @@ func TestLedger(t *testing.T) {
 
 func TestContext(t *testing.T) {
 	q := newSeq()
-	built := func(hash string) gotato.ContextBuilt {
-		return gotato.ContextBuilt{Header: q.stored(), PrefixHash: hash, EstimateSystemTokens: 1, EstimateToolDefsTokens: 2,
+	built := func(hash string) core.ContextBuilt {
+		return core.ContextBuilt{Header: q.stored(), PrefixHash: hash, EstimateSystemTokens: 1, EstimateToolDefsTokens: 2,
 			EstimateSegmentsTokens: 3, EstimateHistoryTokens: 4, EstimateToolResultsTokens: 5}
 	}
-	s := fold([]gotato.Event{
-		gotato.SessionCreated{Header: q.stored(), Compactions: []gotato.Compaction{{}}},
+	s := fold([]core.Event{
+		core.SessionCreated{Header: q.stored(), Compactions: []core.Compaction{{}}},
 		built("h1"),
-		gotato.TurnEnded{Header: q.stored(), Usage: models.Usage{InputTokens: 7}},
+		core.TurnEnded{Header: q.stored(), Usage: models.Usage{InputTokens: 7}},
 	})
 	c := s.Context()
 	if c.TotalTokens != 15 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {
@@ -168,7 +168,7 @@ func TestContext(t *testing.T) {
 	if !s.Context().PrefixStable {
 		t.Fatal("same hash not stable")
 	}
-	s.Apply(gotato.CompactionEnded{Header: q.stored()})
+	s.Apply(core.CompactionEnded{Header: q.stored()})
 	s.Apply(built("h2"))
 	if c := s.Context(); c.PrefixStable || c.Compactions != 2 {
 		t.Fatalf("after compaction context = %+v", c)

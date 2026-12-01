@@ -15,7 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // MaxIDBytes is the longest ID, in bytes, that CheckID accepts.
@@ -99,7 +99,7 @@ func loadedFrom(entries []record.Entry) (out, segments []record.Entry) {
 		}
 	}
 	for _, entry := range entries[:start] {
-		if entry.Kind == gotato.EventKindSegmentClosed {
+		if entry.Kind == core.EventKindSegmentClosed {
 			segments = append(segments, entry)
 		}
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -34,12 +34,12 @@ func spillRecord(t *testing.T, st store.Records, sp spill) {
 		t.Fatal(err)
 	}
 	for w.Record().Head()+1 < padTo {
-		if _, err := w.Write(ctx, []gotato.Event{gotato.MetadataChanged{Header: gotato.NewHeader(models.SessionID(id), "", 0), Key: "k", Value: "v"}}); err != nil {
+		if _, err := w.Write(ctx, []core.Event{core.MetadataChanged{Header: core.NewHeader(models.SessionID(id), "", 0), Key: "k", Value: "v"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := w.Write(ctx, []gotato.Event{gotato.ToolResultSpilled{
-		Header: gotato.NewHeader(models.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body}}); err != nil {
+	if _, err := w.Write(ctx, []core.Event{core.ToolResultSpilled{
+		Header: core.NewHeader(models.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body}}); err != nil {
 		t.Fatal(err)
 	}
 }

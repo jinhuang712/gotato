@@ -3,7 +3,7 @@ package record
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -15,15 +15,15 @@ import (
 type CeilingTrigger struct{}
 
 // Due implements Trigger.
-func (CeilingTrigger) Due(_ context.Context, state TurnState) (gotato.CompactionWhy, bool) {
+func (CeilingTrigger) Due(_ context.Context, state TurnState) (core.CompactionWhy, bool) {
 	switch {
 	case state.Overflow:
-		return gotato.CompactionWhyOverflow, true
+		return core.CompactionWhyOverflow, true
 	case state.CeilingTokens > 0 && state.Tokens > state.CeilingTokens:
-		return gotato.CompactionWhyPastCeiling, true
+		return core.CompactionWhyPastCeiling, true
 	case state.Turn == 1 && state.SegmentTokens > state.BudgetTokens:
 		// A merge that failed before is tried again here.
-		return gotato.CompactionWhyPastBudget, true
+		return core.CompactionWhyPastBudget, true
 	}
 	return "", false
 }
@@ -67,7 +67,7 @@ func (t TailBudget) Cut(stretch []models.Message, info CutInfo) int {
 type OldestToHalf struct{}
 
 // Pick implements Picker.
-func (OldestToHalf) Pick(segments []gotato.Segment, budgetTokens int) int {
+func (OldestToHalf) Pick(segments []core.Segment, budgetTokens int) int {
 	if len(segments) < minMergeSegments {
 		return 0
 	}

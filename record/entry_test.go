@@ -17,7 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func fixedClock() func() time.Time {
@@ -31,7 +31,7 @@ func sameState(t *testing.T, got, want *record.Record) {
 	t.Helper()
 	view := func(r *record.Record) string {
 		type eventView struct {
-			Kind   gotato.EventKind
+			Kind   core.EventKind
 			Number uint64
 		}
 		var events []eventView
@@ -49,20 +49,20 @@ func sameState(t *testing.T, got, want *record.Record) {
 	}
 }
 
-func layers(entries []record.Entry) map[gotato.EventKind]record.Layer {
-	out := map[gotato.EventKind]record.Layer{}
+func layers(entries []record.Entry) map[core.EventKind]record.Layer {
+	out := map[core.EventKind]record.Layer{}
 	for _, entry := range entries {
 		out[entry.Kind] = entry.Layer
 	}
 	return out
 }
 
-func runEvent(kind string, runID models.RunID, at time.Time) gotato.Event {
-	hd := gotato.Header{Time: at, RunID: runID}
+func runEvent(kind string, runID models.RunID, at time.Time) core.Event {
+	hd := core.Header{Time: at, RunID: runID}
 	if kind == "start" {
-		return gotato.RunStarted{Header: hd}
+		return core.RunStarted{Header: hd}
 	}
-	return gotato.RunEnded{Header: hd, Status: gotato.RunStatusCompleted, Turns: 1, Usage: models.Usage{InputTokens: 10, OutputTokens: 2, TotalTokens: 12}}
+	return core.RunEnded{Header: hd, Status: core.RunStatusCompleted, Turns: 1, Usage: models.Usage{InputTokens: 10, OutputTokens: 2, TotalTokens: 12}}
 }
 
 func TestEntriesRebuildEveryChange(t *testing.T) {
@@ -74,11 +74,11 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 
 	journaltest.Commit(t, r, models.UserMessage("hi"))
 	r.Set("agent", "support")
-	if _, err := r.Write(ctx, []gotato.Event{runEvent("start", "run-1", time.Date(2026, 10, 17, 12, 0, 1, 0, time.UTC))}); err != nil {
+	if _, err := r.Write(ctx, []core.Event{runEvent("start", "run-1", time.Date(2026, 10, 17, 12, 0, 1, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
 	journaltest.Commit(t, r, models.AssistantMessage("hello"))
-	if _, err := r.Write(ctx, []gotato.Event{runEvent("end", "run-1", time.Date(2026, 10, 17, 12, 0, 2, 0, time.UTC))}); err != nil {
+	if _, err := r.Write(ctx, []core.Event{runEvent("end", "run-1", time.Date(2026, 10, 17, 12, 0, 2, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
 	r.Set("agent", "")
@@ -90,10 +90,10 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 		}
 	}
 	got := layers(entries)
-	want := map[gotato.EventKind]record.Layer{
-		gotato.EventKindSessionCreated: record.LayerFact, gotato.EventKindMessageCommitted: record.LayerFact,
-		gotato.EventKindMetadataChanged: record.LayerFact, gotato.EventKindReplyEnded: record.LayerFact,
-		gotato.EventKindRunStarted: record.LayerFact, gotato.EventKindRunEnded: record.LayerFact,
+	want := map[core.EventKind]record.Layer{
+		core.EventKindSessionCreated: record.LayerFact, core.EventKindMessageCommitted: record.LayerFact,
+		core.EventKindMetadataChanged: record.LayerFact, core.EventKindReplyEnded: record.LayerFact,
+		core.EventKindRunStarted: record.LayerFact, core.EventKindRunEnded: record.LayerFact,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("entry layers = %v, want %v", got, want)
@@ -106,7 +106,7 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 	if rebuilt.Head() != uint64(len(entries)) {
 		t.Fatalf("Head = %d, want %d", rebuilt.Head(), len(entries))
 	}
-	if runs := rebuilt.Runs(); len(runs) != 1 || runs[0].Status != gotato.RunStatusCompleted || rebuilt.Usage().TotalTokens != 12 {
+	if runs := rebuilt.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusCompleted || rebuilt.Usage().TotalTokens != 12 {
 		t.Fatalf("rebuilt Runs = %+v usage = %+v", runs, rebuilt.Usage())
 	}
 	// The window of Events a rebuilt Record keeps is typed and numbered by position.
@@ -121,7 +121,7 @@ func TestFactsAloneRebuildTheTranscript(t *testing.T) {
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
 	journaltest.Commit(t, r, models.UserMessage("hi"))
-	if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run-1", time.Now())}); err != nil {
+	if _, err := r.Write(context.Background(), []core.Event{runEvent("start", "run-1", time.Now())}); err != nil {
 		t.Fatal(err)
 	}
 	r.Set("k", "v")
@@ -152,16 +152,16 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 		journaltest.Commit(t, r, models.UserMessage(text))
 	}
 	summary := models.AssistantMessage("summary of one and two")
-	r.Checkpoint(gotato.CompactionWhyOnDemand, []models.Message{summary, models.UserMessage("three")}, &gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
+	r.Checkpoint(core.CompactionWhyOnDemand, []models.Message{summary, models.UserMessage("three")}, &core.Compaction{ReplacedMessages: 2, Recap: "test"})
 	journaltest.Commit(t, r, models.UserMessage("four"))
 	entries := record.TakePending(r)
 
 	last := -1
 	for i, entry := range entries {
-		if entry.Kind == gotato.EventKindCompactionEnded {
+		if entry.Kind == core.EventKindCompactionEnded {
 			last = i
 		}
-		if entry.IsCheckpoint() != (entry.Kind == gotato.EventKindSessionCreated || entry.Kind == gotato.EventKindCompactionEnded) {
+		if entry.IsCheckpoint() != (entry.Kind == core.EventKindSessionCreated || entry.Kind == core.EventKindCompactionEnded) {
 			t.Fatalf("%s: IsCheckpoint = %v", entry.Kind, entry.IsCheckpoint())
 		}
 	}
@@ -202,14 +202,14 @@ func TestCompactionAppendsStartedThenOneCheckpoint(t *testing.T) {
 	if err != nil || !result.Replaced {
 		t.Fatalf("Compact = %+v, %v", result, err)
 	}
-	var kinds []gotato.EventKind
+	var kinds []core.EventKind
 	for _, entry := range record.TakePending(r) {
 		kinds = append(kinds, entry.Kind)
-		if entry.Kind == gotato.EventKindMessageCommitted || entry.Kind == gotato.EventKindReplyEnded {
+		if entry.Kind == core.EventKindMessageCommitted || entry.Kind == core.EventKindReplyEnded {
 			t.Fatalf("compaction rewrote Messages one by one: %+v", entry)
 		}
 	}
-	if want := []gotato.EventKind{gotato.EventKindCompactionStarted, gotato.EventKindSegmentClosed, gotato.EventKindCompactionEnded}; !reflect.DeepEqual(kinds, want) {
+	if want := []core.EventKind{core.EventKindCompactionStarted, core.EventKindSegmentClosed, core.EventKindCompactionEnded}; !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("kinds = %v, want %v", kinds, want)
 	}
 }
@@ -245,7 +245,7 @@ func TestUnstoredRecordKeepsNoPending(t *testing.T) {
 	r := record.New()
 	for range 100 {
 		journaltest.Commit(t, r, models.UserMessage("hi"))
-		if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run", time.Now())}); err != nil {
+		if _, err := r.Write(context.Background(), []core.Event{runEvent("start", "run", time.Now())}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -264,7 +264,7 @@ func TestSetSameValueAppendsNothing(t *testing.T) {
 		t.Fatalf("Set without a change queued %+v", entries)
 	}
 	r.Set("agent", "sales")
-	if entries := record.TakePending(r); len(entries) != 1 || entries[0].Kind != gotato.EventKindMetadataChanged {
+	if entries := record.TakePending(r); len(entries) != 1 || entries[0].Kind != core.EventKindMetadataChanged {
 		t.Fatalf("Set with a change queued %+v", entries)
 	}
 }
@@ -298,7 +298,7 @@ func TestForkRecordsWhereItBranched(t *testing.T) {
 	record.StartLog(child)
 	entries := record.TakePending(child)
 	event, err := entries[0].Event(models.SessionID(child.ID()))
-	created, isCreated := event.(gotato.SessionCreated)
+	created, isCreated := event.(core.SessionCreated)
 	if err != nil || !isCreated {
 		t.Fatalf("first entry = %v %v", event, err)
 	}
@@ -331,11 +331,11 @@ func TestEntryOfAnOldKindIsRefused(t *testing.T) {
 // load would leave out. The kinds are read from the core's list of constants.
 func TestEveryStoredKindHasALayer(t *testing.T) {
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "../gotato/eventkinds.go", nil, 0)
+	file, err := parser.ParseFile(fset, "../core/eventkinds.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kinds []gotato.EventKind
+	var kinds []core.EventKind
 	ast.Inspect(file, func(n ast.Node) bool {
 		spec, ok := n.(*ast.ValueSpec)
 		if !ok || len(spec.Names) != 1 || !strings.HasPrefix(spec.Names[0].Name, "EventKind") || len(spec.Values) != 1 {
@@ -346,7 +346,7 @@ func TestEveryStoredKindHasALayer(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			kinds = append(kinds, gotato.EventKind(value))
+			kinds = append(kinds, core.EventKind(value))
 		}
 		return true
 	})
@@ -357,13 +357,13 @@ func TestEveryStoredKindHasALayer(t *testing.T) {
 	for _, kind := range kinds {
 		layer, err := record.LayerOf(kind)
 		// The type that decodes the kind states its class.
-		decoded, decodeErr := gotato.UnmarshalEvent([]byte(`{"kind":"` + string(kind) + `"}`))
+		decoded, decodeErr := core.UnmarshalEvent([]byte(`{"kind":"` + string(kind) + `"}`))
 		if decodeErr != nil {
 			t.Fatal(decodeErr)
 		}
 		class := decoded.Class()
 		switch {
-		case class == gotato.EventClassStored:
+		case class == core.EventClassStored:
 			stored++
 			if err != nil || (layer != record.LayerFact && layer != record.LayerLog) {
 				t.Errorf("the stored kind %s has no Layer (%q, %v): list it in storedLayers", kind, layer, err)

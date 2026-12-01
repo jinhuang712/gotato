@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -53,11 +53,11 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-opus-5-5", Effort: "low"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d", status)
 	}
-	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 2 })
+	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
 	got := r.session(s.ID)
 	if got.Model != "anthropic/claude-opus-5-5" || got.Effort != "low" {
 		t.Errorf("session %s@%s, want anthropic/claude-opus-5-5@low", got.Model, got.Effort)
@@ -89,7 +89,7 @@ func TestSessionsAreKeptAcrossRestarts(t *testing.T) {
 	if status, _ := second.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt after restart = %d", status)
 	}
-	eventually(t, "the run", func() bool { return second.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the run", func() bool { return second.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 }
 
 // RouteEvents sends sessions on create, Run start and Run end, and counts

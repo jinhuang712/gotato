@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -112,8 +112,8 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 	r := l.registry()
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	ctx := context.Background()
-	s, err := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithInstruction("own instruction"),
-		gotato.WithContextBuilder(r.ContextBuilder()))
+	s, err := core.NewSession(ctx, core.WithModel(model), core.WithInstruction("own instruction"),
+		core.WithContextBuilder(r.ContextBuilder()))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
@@ -94,7 +94,7 @@ func playLongAcross(t *testing.T, st store.Store, task reftasks.Task, afterRun f
 			runner = longRunner(t, st, task, model, stages[i%len(stages)])
 		}
 		result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: prompt})
-		if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+		if err != nil || result.Result.Status != core.RunStatusCompleted {
 			t.Fatalf("Run %d on %s: %v (%s)", i+1, runner.Instance(), err, result.Result.Status)
 		}
 		if afterRun != nil {
@@ -114,8 +114,8 @@ func segmentTexts(t *testing.T, st store.Store, id string) map[string]bool {
 	}
 	out := map[string]bool{}
 	for _, event := range events {
-		if closed, ok := event.(gotato.SegmentClosed); ok {
-			for _, message := range gotato.ForModel(closed.Segment.Messages) {
+		if closed, ok := event.(core.SegmentClosed); ok {
+			for _, message := range core.ForModel(closed.Segment.Messages) {
 				out[string(jsonOf(t, message))] = true
 			}
 		}
@@ -197,7 +197,7 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 				// The one change is the fixed sentence about the tags, which ends the
 				// system part from the request that holds the first Segment on.
 				if prev.SystemInstructions != next.SystemInstructions &&
-					next.SystemInstructions != prev.SystemInstructions+"\n\n"+gotato.TagsSentence && next.SystemInstructions != prev.SystemInstructions+gotato.TagsSentence {
+					next.SystemInstructions != prev.SystemInstructions+"\n\n"+core.TagsSentence && next.SystemInstructions != prev.SystemInstructions+core.TagsSentence {
 					t.Errorf("%s: system instruction changed", pair)
 				}
 				if !bytes.Equal(jsonOf(t, prev.Sampling), jsonOf(t, next.Sampling)) || prev.CacheKey != next.CacheKey {
@@ -205,7 +205,7 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 				}
 				extends := len(next.Messages) >= len(prev.Messages)
 				for i := 0; extends && i < len(prev.Messages); i++ {
-					extends = bytes.Equal(jsonOf(t, gotato.ForModel(prev.Messages[i:i+1])), jsonOf(t, gotato.ForModel(next.Messages[i:i+1])))
+					extends = bytes.Equal(jsonOf(t, core.ForModel(prev.Messages[i:i+1])), jsonOf(t, core.ForModel(next.Messages[i:i+1])))
 				}
 				if extends {
 					if !bytes.Equal(jsonOf(t, prev.Tools), jsonOf(t, next.Tools)) && !isReadSegmentAdded(prev.Tools, next.Tools) {
@@ -505,7 +505,7 @@ func classifyPair(t *testing.T, prev, next models.ModelRequest, segments map[str
 	t.Helper()
 	extends := len(next.Messages) >= len(prev.Messages)
 	for i := 0; extends && i < len(prev.Messages); i++ {
-		extends = bytes.Equal(jsonOf(t, gotato.ForModel(prev.Messages[i:i+1])), jsonOf(t, gotato.ForModel(next.Messages[i:i+1])))
+		extends = bytes.Equal(jsonOf(t, core.ForModel(prev.Messages[i:i+1])), jsonOf(t, core.ForModel(next.Messages[i:i+1])))
 	}
 	if extends {
 		return pairKind{kind: "extends"}
@@ -638,7 +638,7 @@ func (w wirePair) checkOptions(t *testing.T) {
 func (w wirePair) checkInstruction(t *testing.T) {
 	t.Helper()
 	pair, prev, next := w.name, w.prev, w.next
-	if prev.instruction != next.instruction && next.instruction != prev.instruction+"\n\n"+gotato.TagsSentence && next.instruction != prev.instruction+gotato.TagsSentence {
+	if prev.instruction != next.instruction && next.instruction != prev.instruction+"\n\n"+core.TagsSentence && next.instruction != prev.instruction+core.TagsSentence {
 		t.Errorf("%s: the instruction changed beyond the sentence about the tags", pair)
 	}
 	if prev.instructionMarked != next.instructionMarked {

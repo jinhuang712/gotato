@@ -12,32 +12,32 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // bigFrameBytes is the size of a frame larger than any small line buffer.
 const bigFrameBytes = 300 << 10
 
 // stored is a stored Event with number n.
-func stored(n uint64) gotato.Event {
-	return gotato.RunStarted{SessionID: "s", Number: n}
+func stored(n uint64) core.Event {
+	return core.RunStarted{SessionID: "s", Number: n}
 }
 
 // delta is a delta that follows the stored Event n.
-func delta(n uint64, text string) gotato.Event {
-	return gotato.TextDelta{SessionID: "s", Number: n, Text: text}
+func delta(n uint64, text string) core.Event {
+	return core.TextDelta{SessionID: "s", Number: n, Text: text}
 }
 
 // sse writes events as the runtime's session stream does.
-func sse(t *testing.T, events ...gotato.Event) string {
+func sse(t *testing.T, events ...core.Event) string {
 	t.Helper()
 	var b strings.Builder
 	for _, event := range events {
-		data, err := gotato.MarshalEvent(event)
+		data, err := core.MarshalEvent(event)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if event.Class() == gotato.EventClassStored {
+		if event.Class() == core.EventClassStored {
 			fmt.Fprintf(&b, "id: %d\n", event.Head().Number)
 		}
 		fmt.Fprintf(&b, "event: %s\ndata: %s\n\n", event.Kind(), data)
@@ -106,9 +106,9 @@ func newScript(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Requ
 }
 
 // drain reads a Stream to its end.
-func drain(t *testing.T, s *Stream) ([]gotato.Event, error) {
+func drain(t *testing.T, s *Stream) ([]core.Event, error) {
 	t.Helper()
-	var events []gotato.Event
+	var events []core.Event
 	for {
 		event, err := s.Next(context.Background())
 		if err != nil {
@@ -137,10 +137,10 @@ func TestStreamDecodesEventsAndDeltas(t *testing.T) {
 	if len(events) != 3 {
 		t.Fatalf("%d events, want 3", len(events))
 	}
-	if d, ok := events[1].(gotato.TextDelta); !ok || d.Text != big || d.Head().Number != 1 {
+	if d, ok := events[1].(core.TextDelta); !ok || d.Text != big || d.Head().Number != 1 {
 		t.Fatalf("second event %T is not the big delta", events[1])
 	}
-	if events[2].Head().Number != 2 || events[2].Class() != gotato.EventClassStored {
+	if events[2].Head().Number != 2 || events[2].Class() != core.EventClassStored {
 		t.Fatalf("third event %+v", events[2])
 	}
 	if q := srv.seen()[0]; q != "after=7&record_epoch=e0" {
@@ -221,7 +221,7 @@ func (l *watchLog) add(item string) {
 
 func (l *watchLog) watcher() Watcher {
 	return Watcher{
-		Apply: func(e gotato.Event) {
+		Apply: func(e core.Event) {
 			l.add(fmt.Sprintf("%s#%d", e.Kind(), e.Head().Number))
 			l.mu.Lock()
 			l.seen++

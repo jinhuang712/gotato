@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -35,9 +35,9 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 // endOpen ends the calls that have neither ended nor got a result when
 // their Run ends: no call of a Run that ended is still running. A result
 // stored after the Run's end still says how its call ended.
-func (s *State) endOpen(status gotato.RunStatus) {
+func (s *State) endOpen(status core.RunStatus) {
 	state := ToolFailed
-	if status == gotato.RunStatusCanceled {
+	if status == core.RunStatusCanceled {
 		state = ToolCanceled
 	}
 	for id := range s.unended {
@@ -48,7 +48,7 @@ func (s *State) endOpen(status gotato.RunStatus) {
 	clear(s.unended)
 }
 
-func (s *State) toolStarted(e gotato.ToolStarted) bool {
+func (s *State) toolStarted(e core.ToolStarted) bool {
 	s.running[e.CallID] = true
 	s.run.ToolCalls++
 	item := s.tools[e.CallID]
@@ -60,7 +60,7 @@ func (s *State) toolStarted(e gotato.ToolStarted) bool {
 	return true
 }
 
-func (s *State) toolProgress(e gotato.ToolProgress) bool {
+func (s *State) toolProgress(e core.ToolProgress) bool {
 	item := s.tools[e.CallID]
 	if item == nil {
 		return false
@@ -69,7 +69,7 @@ func (s *State) toolProgress(e gotato.ToolProgress) bool {
 	return true
 }
 
-func (s *State) toolEnded(e gotato.ToolEnded) bool {
+func (s *State) toolEnded(e core.ToolEnded) bool {
 	delete(s.running, e.CallID)
 	delete(s.unended, e.CallID)
 	item := s.tools[e.CallID]
@@ -81,7 +81,7 @@ func (s *State) toolEnded(e gotato.ToolEnded) bool {
 	return true
 }
 
-func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
+func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 	delete(s.running, e.CallID)
 	delete(s.unended, e.CallID)
 	item := s.tools[e.CallID]
@@ -104,7 +104,7 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 	return true
 }
 
-func (s *State) toolResultSpilled(e gotato.ToolResultSpilled) bool {
+func (s *State) toolResultSpilled(e core.ToolResultSpilled) bool {
 	item := s.tools[e.CallID]
 	if item == nil {
 		return false

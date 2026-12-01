@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -91,7 +91,7 @@ type ModelRecap struct {
 	// "model".
 	Label string
 	// Timeout bounds the model call. 0 means the model call deadline of a
-	// Session (gotato.DefaultLimits().ModelCallDeadline), two minutes; a Recap
+	// Session (core.DefaultLimits().ModelCallDeadline), two minutes; a Recap
 	// that needs longer is the application's call to allow. Negative is
 	// refused (CompactPolicy.Validate).
 	Timeout time.Duration
@@ -129,7 +129,7 @@ func (m ModelRecap) timeout() time.Duration {
 	if m.Timeout > 0 {
 		return m.Timeout
 	}
-	return gotato.DefaultLimits().ModelCallDeadline
+	return core.DefaultLimits().ModelCallDeadline
 }
 
 // Name implements RecapWriter.
@@ -250,7 +250,7 @@ Start with the first heading.
 // mergeRecapOf names a Segment for the ask of a merge and gives what stands
 // for it there: its Recap with its refs, or the digest of a Segment that has no
 // Recap.
-func mergeRecapOf(segment gotato.Segment, loc *time.Location) (name, recap string) {
+func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string) {
 	name = "segment " + rangeLabel(segment.Numbers())
 	if len(segment.Merged) > 0 {
 		name += ", merged earlier, the far past"
@@ -264,7 +264,7 @@ func mergeRecapOf(segment gotato.Segment, loc *time.Location) (name, recap strin
 	recap = strings.TrimSpace(segment.Recap)
 	if recap == "" {
 		name += ", no recap: its conversation and tool calls"
-		recap = mergeDigest([]gotato.Segment{segment}, loc)
+		recap = mergeDigest([]core.Segment{segment}, loc)
 	} else if refs := digestRefs(segment, ""); refs != "" {
 		// The refs of what the recap stands for, so the model can keep them
 		// next to what it states.

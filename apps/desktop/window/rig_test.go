@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -39,7 +39,7 @@ type fakeDaemon struct {
 	tasks    []contract.TaskInfo
 	refuse   error
 	keySet   bool
-	events   chan gotato.Event
+	events   chan core.Event
 	// handed counts the Events the window's Watcher has taken.
 	handed atomic.Int64
 }
@@ -171,7 +171,7 @@ func newRig(t *testing.T) *rig {
 // lists the Sessions given, and waits for the list.
 func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 	t.Helper()
-	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 64), listed: listed}, posts: make(chan func(), 256)}
+	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(func(c *ui.Context) {
@@ -210,7 +210,7 @@ func (r *rig) pump(what string, done func() bool) {
 
 // feed sends one Event as the Daemon would and runs what the App posts for
 // it, without moving the clock.
-func (r *rig) feed(e gotato.Event) {
+func (r *rig) feed(e core.Event) {
 	r.t.Helper()
 	want := r.daemon.handed.Load() + 1
 	r.daemon.events <- e
@@ -270,9 +270,9 @@ func (r *rig) running() *conversation {
 	r.t.Helper()
 	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
 	r.app.open("s1")
-	head := gotato.NewHeader("s1", "run-1", 0)
+	head := core.NewHeader("s1", "run-1", 0)
 	head.Number = 1
-	r.daemon.events <- gotato.RunStarted{Header: head}
+	r.daemon.events <- core.RunStarted{Header: head}
 	cv := r.app.convs["s1"]
 	r.until("the Run shows", func() bool { return cv.state.Run().Running })
 	return cv

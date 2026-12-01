@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -66,12 +66,12 @@ func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
 	}
 	// Canceling the first run settles it as canceled and frees the lock.
 	first := <-firstDone
-	if first.Result.Status != gotato.RunStatusCanceled {
+	if first.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("first status = %s err=%v", first.Result.Status, first.Result.Error)
 	}
 	close(block)
 	second, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
-	if err != nil || second.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || second.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("second = %+v err=%v", second, err)
 	}
 	// Capacity is exercised in TestCapacityAndDrain; a run on a free session
@@ -120,7 +120,7 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	waitFor(t, func() bool { return runner.AbortSession(ctx, s.ID) == nil })
 	select {
 	case result := <-queued:
-		if result.Result.Status != gotato.RunStatusCanceled {
+		if result.Result.Status != core.RunStatusCanceled {
 			t.Fatalf("queued status = %q err=%v, want canceled", result.Result.Status, result.Result.Error)
 		}
 	case <-time.After(2 * time.Second):

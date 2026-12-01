@@ -52,7 +52,7 @@ var (
 	ErrDraining = errorOf(CodeDraining, "host: draining")
 
 	// ErrNotPersisted reports that a write of a Run failed, so the Record does not
-	// hold the Run. The Run outcome is still returned, settled as gotato.RunStatusFailed
+	// hold the Run. The Run outcome is still returned, settled as core.RunStatusFailed
 	// with store_failure; callers must treat the Session state as lost. A Run whose
 	// only failed write is the release of the Session keeps its status and
 	// returns no error: its Events are all stored.
@@ -155,7 +155,7 @@ const (
 	CodeOverloaded models.ErrorCode = "overloaded"
 	// CodeCannotResume means a stream cannot go on from the position a client
 	// holds: the Record is not the one it saw, or the number is past its last
-	// Event. The client starts over from the first Event. gotato.ErrEventsLost,
+	// Event. The client starts over from the first Event. core.ErrEventsLost,
 	// the end of a Subscription that needs Events its source no longer holds,
 	// carries the same string.
 	CodeCannotResume models.ErrorCode = "cannot_resume"

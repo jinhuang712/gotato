@@ -17,7 +17,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -289,7 +289,7 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 	t.Cleanup(func() { _ = good.Close() })
 
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithToolSet(down), gotato.WithToolSet(good))
+	session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithToolSet(down), core.WithToolSet(good))
 	if err != nil {
 		t.Fatalf("a server that is down failed NewSession: %v", err)
 	}
@@ -299,8 +299,8 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stages []string
-	for _, event := range recorder.OfKind(gotato.EventKindExtensionFailed) {
-		stages = append(stages, event.(gotato.ExtensionFailed).Stage)
+	for _, event := range recorder.OfKind(core.EventKindExtensionFailed) {
+		stages = append(stages, event.(core.ExtensionFailed).Stage)
 	}
 	if !slices.Equal(stages, []string{"toolset:crm"}) {
 		t.Fatalf("warnings = %v", stages)
@@ -328,7 +328,7 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 				testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "crm.get_order", Arguments: []byte(`{"id":"1"}`)}),
 				testkit.Text("the order is 1"),
 			)
-			session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(models.ToolEffectRead))
+			session, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set), core.WithMaxEffect(models.ToolEffectRead))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -337,7 +337,7 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if result.Status != gotato.RunStatusCompleted {
+			if result.Status != core.RunStatusCompleted {
 				t.Fatalf("status = %s", result.Status)
 			}
 			requests := model.Requests()
@@ -376,7 +376,7 @@ func TestOneConnectionServesManySessions(t *testing.T) {
 	base := inMemory(t, server)
 	set := newSet(t, func() sdk.Transport { connects++; return base() })
 	for range 3 {
-		session, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.NewFakeModel(testkit.Text("x"))), gotato.WithToolSet(set))
+		session, err := core.NewSession(context.Background(), core.WithModel(testkit.NewFakeModel(testkit.Text("x"))), core.WithToolSet(set))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -546,7 +546,7 @@ func TestABadEntryInTheToolListLosesOnlyThatEntry(t *testing.T) {
 	}
 	defer func() { _ = set.Close() }()
 	model := testkit.NewFakeModel(testkit.Text("ok"))
-	s, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set))
+	s, err := core.NewSession(context.Background(), core.WithModel(model), core.WithFoldedToolSet(set))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -162,14 +162,14 @@ func TestSnapshotConversation(t *testing.T) {
 }
 
 func TestSnapshotRunning(t *testing.T) {
-	a, cv := sampleConversation(t, func(e gotato.Event) bool {
-		started, ok := e.(gotato.ToolStarted)
+	a, cv := sampleConversation(t, func(e core.Event) bool {
+		started, ok := e.(core.ToolStarted)
 		return ok && started.ToolID == contract.ToolBash
 	})
 	cv.state.NoteQueued("q1", "Also update the README")
-	head := gotato.NewHeader("s1", cv.state.Run().ID, 0)
+	head := core.NewHeader("s1", cv.state.Run().ID, 0)
 	head.Number = cv.state.Head() + 1
-	cv.state.Apply(gotato.MessageQueued{Header: head, MessageID: "q1", Source: gotato.MessageSourceSteer})
+	cv.state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceSteer})
 	a.draft = "and tell me what is still red"
 	snapRunning(t, "running", a)
 }

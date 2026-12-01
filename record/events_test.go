@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -26,11 +26,11 @@ func TestWriteReturnsQueuedEventsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	writer.Record().Set("agent", "support")
-	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(models.UserMessage("hi")), gotato.TurnStarted{Header: journaltest.Header()}})
+	events, err := writer.Write(ctx, []core.Event{journaltest.MessageEvent(models.UserMessage("hi")), core.TurnStarted{Header: journaltest.Header()}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantKinds := []gotato.EventKind{gotato.EventKindMetadataChanged, gotato.EventKindMessageCommitted, gotato.EventKindTurnStarted}
+	wantKinds := []core.EventKind{core.EventKindMetadataChanged, core.EventKindMessageCommitted, core.EventKindTurnStarted}
 	if got := journaltest.KindsOf(events); len(got) != 3 || got[0] != wantKinds[0] || got[1] != wantKinds[1] || got[2] != wantKinds[2] {
 		t.Fatalf("Write returned %v, want %v", got, wantKinds)
 	}
@@ -61,10 +61,10 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	if err != nil || len(after) != 2 || after[0].Head().Number != 3 || after[1].Head().Number != 4 {
 		t.Fatalf("EventsAfter(2) = %v, %v", journaltest.KindsOf(after), err)
 	}
-	if m, ok := after[0].(gotato.MessageCommitted); !ok || models.TextOf(m.Message) != "one" {
+	if m, ok := after[0].(core.MessageCommitted); !ok || models.TextOf(m.Message) != "one" {
 		t.Fatalf("event 3 = %+v", after[0])
 	}
-	if _, ok := after[1].(gotato.ReplyEnded); !ok {
+	if _, ok := after[1].(core.ReplyEnded); !ok {
 		t.Fatalf("event 4 = %+v", after[1])
 	}
 	none, err := writer.EventsAfter(ctx, 4, 0)
@@ -73,12 +73,12 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	}
 }
 
-func turnStarted() gotato.Event { return gotato.TurnStarted{Header: journaltest.Header()} }
+func turnStarted() core.Event { return core.TurnStarted{Header: journaltest.Header()} }
 
 func TestEventLimitBoundsRetention(t *testing.T) {
 	s := record.New(record.WithEventLimit(3))
 	for range 10 {
-		if _, err := s.Write(context.Background(), []gotato.Event{turnStarted()}); err != nil {
+		if _, err := s.Write(context.Background(), []core.Event{turnStarted()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,14 +90,14 @@ func TestEventLimitBoundsRetention(t *testing.T) {
 
 func TestEventLimitZeroKeepsDefault(t *testing.T) {
 	s := record.New(record.WithEventLimit(0))
-	if _, err := s.Write(context.Background(), []gotato.Event{turnStarted()}); err != nil {
+	if _, err := s.Write(context.Background(), []core.Event{turnStarted()}); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.Events()) != 1 {
 		t.Fatalf("zero limit retained %d events, want 1", len(s.Events()))
 	}
 	disabled := record.New(record.WithEventLimit(-1))
-	if _, err := disabled.Write(context.Background(), []gotato.Event{turnStarted()}); err != nil {
+	if _, err := disabled.Write(context.Background(), []core.Event{turnStarted()}); err != nil {
 		t.Fatal(err)
 	}
 	if len(disabled.Events()) != 0 {
@@ -109,12 +109,12 @@ func TestEventLimitZeroKeepsDefault(t *testing.T) {
 // the slice does not change what the Record keeps.
 func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
 	s := record.New()
-	if _, err := s.Write(context.Background(), []gotato.Event{turnStarted(), gotato.TurnEnded{Header: journaltest.Header()}}); err != nil {
+	if _, err := s.Write(context.Background(), []core.Event{turnStarted(), core.TurnEnded{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
 	}
 	events := s.Events()
-	events[0] = gotato.RunEnded{Header: journaltest.Header()}
-	if kinds := journaltest.KindsOf(s.Events()); len(kinds) != 2 || kinds[0] != gotato.EventKindTurnStarted || kinds[1] != gotato.EventKindTurnEnded {
+	events[0] = core.RunEnded{Header: journaltest.Header()}
+	if kinds := journaltest.KindsOf(s.Events()); len(kinds) != 2 || kinds[0] != core.EventKindTurnStarted || kinds[1] != core.EventKindTurnEnded {
 		t.Fatalf("a caller's edit reached the Record's window: %v", kinds)
 	}
 }
@@ -123,12 +123,12 @@ func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
 // written, whatever the caller does to its own copy of the value afterwards.
 func TestEventsKeepTheirFields(t *testing.T) {
 	s := record.New()
-	ended := gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Turns: 2, Usage: models.Usage{TotalTokens: 9}}
-	if _, err := s.Write(context.Background(), []gotato.Event{ended}); err != nil {
+	ended := core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted, Turns: 2, Usage: models.Usage{TotalTokens: 9}}
+	if _, err := s.Write(context.Background(), []core.Event{ended}); err != nil {
 		t.Fatal(err)
 	}
 	ended.Turns = 99
-	got, ok := s.Events()[0].(gotato.RunEnded)
+	got, ok := s.Events()[0].(core.RunEnded)
 	if !ok || got.Turns != 2 || got.Usage.TotalTokens != 9 || got.RunID != "run-1" {
 		t.Fatalf("event = %+v", s.Events()[0])
 	}
@@ -139,7 +139,7 @@ func TestRingBufferKeepsNewestInOrder(t *testing.T) {
 	for i := range 5 {
 		hd := journaltest.Header()
 		hd.Turn = models.TurnNumber(i)
-		if _, err := s.Write(context.Background(), []gotato.Event{gotato.TurnStarted{Header: hd}}); err != nil {
+		if _, err := s.Write(context.Background(), []core.Event{core.TurnStarted{Header: hd}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -155,7 +155,7 @@ func TestRingBufferKeepsNewestInOrder(t *testing.T) {
 func TestStreamBeforeTheWindowOfAnUnstoredRecordIsLost(t *testing.T) {
 	ctx := context.Background()
 	r := record.New()
-	s, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}), gotato.WithTranscript(r))
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(r))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,20 +165,20 @@ func TestStreamBeforeTheWindowOfAnUnstoredRecordIsLost(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	sub, err := s.Subscribe(ctx, gotato.SubscribeAfter(0))
+	sub, err := s.Subscribe(ctx, core.SubscribeAfter(0))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = sub.Close() }()
 	read, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if event, err := sub.Next(read); !errors.Is(err, gotato.ErrEventsLost) {
+	if event, err := sub.Next(read); !errors.Is(err, core.ErrEventsLost) {
 		t.Fatalf("Subscribe(SubscribeAfter(0)) after the window = %v, %v; want ErrEventsLost", event, err)
 	}
 	// A stream that starts inside the window is fine.
 	events := r.Events()
 	from := events[len(events)/2].Head().Number
-	inside, err := s.Subscribe(ctx, gotato.SubscribeAfter(from))
+	inside, err := s.Subscribe(ctx, core.SubscribeAfter(from))
 	if err != nil {
 		t.Fatal(err)
 	}

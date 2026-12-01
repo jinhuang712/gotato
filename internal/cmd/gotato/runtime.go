@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/cmd/gatewayconf"
 	"github.com/jinhuang712/gotato/models"
@@ -218,14 +218,14 @@ func (rt *cliRuntime) resolveAgent(name string, env func(string) string) (string
 type runOutcome struct {
 	SessionID    string               `json:"session_id"`
 	RunID        models.RunID         `json:"run_id"`
-	Status       gotato.RunStatus     `json:"status"`
+	Status       core.RunStatus       `json:"status"`
 	Agent        string               `json:"agent"`
 	Model        string               `json:"model"`
 	Compacted    bool                 `json:"compacted"`
 	FinalText    string               `json:"final_text,omitempty"`
 	FinalMessage *models.Message      `json:"final_message,omitempty"`
 	Usage        models.Usage         `json:"usage"`
-	Metrics      gotato.RunMetrics    `json:"metrics"`
+	Metrics      core.RunMetrics      `json:"metrics"`
 	Error        *models.RuntimeError `json:"error,omitempty"`
 	Messages     int                  `json:"messages"`
 	Events       int                  `json:"events"`

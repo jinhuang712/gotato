@@ -12,7 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // fileBatch is one file of a Record: the Entries of one write, and the Header
@@ -221,9 +221,9 @@ type segmentPick struct{ entry *record.Entry }
 
 func (p *segmentPick) UnmarshalJSON(data []byte) error {
 	var head struct {
-		Kind gotato.EventKind `json:"kind"`
+		Kind core.EventKind `json:"kind"`
 	}
-	if err := json.Unmarshal(data, &head); err != nil || head.Kind != gotato.EventKindSegmentClosed {
+	if err := json.Unmarshal(data, &head); err != nil || head.Kind != core.EventKindSegmentClosed {
 		return err
 	}
 	p.entry = new(record.Entry)

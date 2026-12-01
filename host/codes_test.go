@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -69,8 +69,8 @@ func TestServiceCodesKeepTheirStrings(t *testing.T) {
 			t.Errorf("code %q, want %q", code, text)
 		}
 	}
-	if !models.IsCode(gotato.ErrEventsLost, CodeCannotResume) {
-		t.Errorf("gotato.ErrEventsLost has code %q, want %q", gotato.ErrEventsLost.Code, CodeCannotResume)
+	if !models.IsCode(core.ErrEventsLost, CodeCannotResume) {
+		t.Errorf("core.ErrEventsLost has code %q, want %q", core.ErrEventsLost.Code, CodeCannotResume)
 	}
 }
 

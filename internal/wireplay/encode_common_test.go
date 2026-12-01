@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 )
@@ -123,13 +123,13 @@ func TestBadToolCallArgumentsDoNotEndTheRun(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			agent, err := gotato.NewSession(context.Background(), gotato.WithModel(client), gotato.WithTools(echo))
+			agent, err := core.NewSession(context.Background(), core.WithModel(client), core.WithTools(echo))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = agent.Close(context.Background()) }()
 			result, err := agent.Prompt(context.Background(), models.UserMessage("go"))
-			if err != nil || result.Status != gotato.RunStatusCompleted {
+			if err != nil || result.Status != core.RunStatusCompleted {
 				t.Fatalf("Run = %v, %v; want completed", result.Status, err)
 			}
 			mu.Lock()
@@ -155,7 +155,7 @@ func TestEncodersSendEscapedJSONToolResult(t *testing.T) {
 			Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"x":"</tool_calls>"}`}},
 		},
 	}
-	request := models.ModelRequest{Messages: gotato.ForModel(messages)}
+	request := models.ModelRequest{Messages: core.ForModel(messages)}
 	call := wire.Call{Model: modelOf(models.ModelFacts{}), Request: request}
 	chat, err1 := wire.ChatCompletions{}.Encode(call)
 	anthropic, err2 := wire.AnthropicMessages{}.Encode(call)

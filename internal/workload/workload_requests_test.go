@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
@@ -131,7 +131,7 @@ func playAcross(t *testing.T, st store.Store, task reftasks.Task, options playOp
 		if err != nil {
 			t.Fatalf("%s: Run %d on %s: %v", task.Name, i+1, runner.Instance(), err)
 		}
-		if result.Result.Status != gotato.RunStatusCompleted || result.Compacted {
+		if result.Result.Status != core.RunStatusCompleted || result.Compacted {
 			t.Fatalf("%s: Run %d ended %s (compacted %t)", task.Name, i+1, result.Result.Status, result.Compacted)
 		}
 		if options.compactAfter == i+1 {
@@ -551,8 +551,8 @@ func TestToolSearchRequestAcrossACompaction(t *testing.T) {
 	}
 	var unloaded []string
 	for _, event := range events {
-		if e, ok := event.(gotato.ToolUnloaded); ok {
-			if e.Why != gotato.ToolUnloadedWhyCompaction {
+		if e, ok := event.(core.ToolUnloaded); ok {
+			if e.Why != core.ToolUnloadedWhyCompaction {
 				t.Errorf("%s unloaded for %q, want the compaction", e.ToolID, e.Why)
 			}
 			unloaded = append(unloaded, e.ToolID)
@@ -614,7 +614,7 @@ func TestSameRecordSameRequestAcrossLoadsAndUnloads(t *testing.T) {
 			}
 			runner = taskRunner(t, store, task, stages[i%len(stages)])
 		}
-		if result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: prompt}); err != nil || result.Result.Status != gotato.RunStatusCompleted {
+		if result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: prompt}); err != nil || result.Result.Status != core.RunStatusCompleted {
 			t.Fatalf("Run %d: %v (%s)", i+1, err, result.Result.Status)
 		}
 		if i+1 == 5 {

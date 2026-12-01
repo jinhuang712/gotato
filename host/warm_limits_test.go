@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -227,10 +227,10 @@ func drain(started chan string) {
 func evictedIDs(t *testing.T, rec *testkit.EventRecorder) []string {
 	t.Helper()
 	var out []string
-	for _, event := range rec.OfKind(gotato.EventKindSessionUnloaded) {
-		unloaded, ok := event.(gotato.SessionUnloaded)
+	for _, event := range rec.OfKind(core.EventKindSessionUnloaded) {
+		unloaded, ok := event.(core.SessionUnloaded)
 		if !ok {
-			t.Fatalf("event = %T, want gotato.SessionUnloaded", event)
+			t.Fatalf("event = %T, want core.SessionUnloaded", event)
 		}
 		if unloaded.Why == "evicted" {
 			out = append(out, string(unloaded.SessionID))
@@ -334,7 +334,7 @@ func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
 	go func() { close(model.gate) }()
 	runOn(t, runner, "", "new")
 	busy := <-done
-	if busy.Result.Status != gotato.RunStatusCompleted {
+	if busy.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("the running Session ended %+v", busy.Result)
 	}
 	// The Instance stream is delivered after the Run returns.
@@ -448,7 +448,7 @@ func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
 		t.Fatalf("evicted %v, want [%s]", got, first.SessionID)
 	}
 	kinds := storedKinds(t, asStore(store), first.SessionID)
-	if count(kinds, gotato.EventKindCompactionStarted) != 1 || count(kinds, gotato.EventKindCompactionFailed) != 1 || count(kinds, gotato.EventKindSegmentClosed) != 0 {
+	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
 		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
 	}
 	if runner.WarmSessions() != 1 || clock.Pending() != 2 {

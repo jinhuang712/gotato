@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -36,12 +36,12 @@ var (
 )
 
 // CloseWithoutCheckpoint is Record.closeSegment.
-func (s *Record) CloseWithoutCheckpoint(segment gotato.Segment) (gotato.Segment, error) {
+func (s *Record) CloseWithoutCheckpoint(segment core.Segment) (core.Segment, error) {
 	return s.closeSegment(segment)
 }
 
 // CheckpointSegments is Record.checkpointSegments.
-func (s *Record) CheckpointSegments(why gotato.CompactionWhy, numbers []int, tail []models.Message, compaction *gotato.Compaction) error {
+func (s *Record) CheckpointSegments(why core.CompactionWhy, numbers []int, tail []models.Message, compaction *core.Compaction) error {
 	return s.checkpointSegments(why, numbers, tail, compaction)
 }
 
@@ -99,7 +99,7 @@ func WithRecordClock(now func() time.Time) Option {
 }
 
 // Checkpoint is Record.checkpoint.
-func (s *Record) Checkpoint(why gotato.CompactionWhy, messages []models.Message, compaction *gotato.Compaction) {
+func (s *Record) Checkpoint(why core.CompactionWhy, messages []models.Message, compaction *core.Compaction) {
 	s.checkpoint(why, messages, compaction)
 }
 

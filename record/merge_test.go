@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -102,7 +102,7 @@ func TestTheOldestSegmentsMergeDownToHalfTheBudget(t *testing.T) {
 	if last.Segment != 7 || !reflect.DeepEqual(last.Merged, result.Replaced) || last.Recap != "digest" || last.TokensAfter >= last.TokensBefore {
 		t.Errorf("compaction record = %+v", last)
 	}
-	if got := whyOf(f.rec); len(got) != 7 || got[6] != gotato.CompactionWhyPastBudget {
+	if got := whyOf(f.rec); len(got) != 7 || got[6] != core.CompactionWhyPastBudget {
 		t.Errorf("compaction reasons = %v, want the 6 on_demand closings and past_budget", got)
 	}
 
@@ -204,9 +204,9 @@ func TestAMergeWithoutAModelWritesADigestByCode(t *testing.T) {
 
 // A digest never grows past its size: the oldest lines are dropped, and it says so.
 func TestADigestIsCutByDroppingTheOldestLines(t *testing.T) {
-	var segments []gotato.Segment
+	var segments []core.Segment
 	for i := 1; i <= 40; i++ {
-		segment := gotato.Segment{Number: i, Messages: []models.Message{models.UserMessage(fmt.Sprintf("question %d %s", i, strings.Repeat("z", 400)))}}
+		segment := core.Segment{Number: i, Messages: []models.Message{models.UserMessage(fmt.Sprintf("question %d %s", i, strings.Repeat("z", 400)))}}
 		segments = append(segments, segment)
 	}
 	digest := record.MergeDigest(segments, nil)
@@ -218,17 +218,17 @@ func TestADigestIsCutByDroppingTheOldestLines(t *testing.T) {
 // The digest's size is in bytes, as its constant says: CJK text, three bytes a
 // rune, drops lines by their bytes, and the last cut never splits a rune.
 func TestADigestOfCJKTextHoldsItsByteSize(t *testing.T) {
-	var segments []gotato.Segment
+	var segments []core.Segment
 	for i := 1; i <= 40; i++ {
 		text := strings.Repeat("你好世界", 100)
-		segments = append(segments, gotato.Segment{Number: i, Messages: []models.Message{models.UserMessage(text)}})
+		segments = append(segments, core.Segment{Number: i, Messages: []models.Message{models.UserMessage(text)}})
 	}
 	digest := record.MergeDigest(segments, nil)
 	if len(digest) > 4200 || !utf8.ValidString(digest) || !strings.Contains(digest, "earlier lines left out") || !strings.Contains(digest, "- Segment 40:") {
 		t.Fatalf("digest of %d bytes, %d runes, valid UTF-8 %v", len(digest), utf8.RuneCountInString(digest), utf8.ValidString(digest))
 	}
 	// One Segment alone, never dropped, is still cut to the size.
-	one := record.MergeDigest([]gotato.Segment{{Number: 1, Recap: "## What happened\n- " + strings.Repeat("你", 5000), Merged: []gotato.MergedSegment{{Number: 1}, {Number: 2}}}}, nil)
+	one := record.MergeDigest([]core.Segment{{Number: 1, Recap: "## What happened\n- " + strings.Repeat("你", 5000), Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}}}, nil)
 	if len(one) > 4200 || !utf8.ValidString(one) {
 		t.Fatalf("one merged Segment: %d bytes, valid UTF-8 %v", len(one), utf8.ValidString(one))
 	}
@@ -410,13 +410,13 @@ func TestAMergeWhoseRecapFailsMergesNothing(t *testing.T) {
 				t.Error("a failed merge changed the Context")
 			}
 			events := f.rec.Events()
-			var failed *gotato.CompactionFailed
+			var failed *core.CompactionFailed
 			for _, event := range events {
-				if e, ok := event.(gotato.CompactionFailed); ok {
+				if e, ok := event.(core.CompactionFailed); ok {
 					failed = &e
 				}
 			}
-			if failed == nil || failed.Why != gotato.CompactionWhyPastBudget || failed.Cause != models.CodeModelProtocolFailure {
+			if failed == nil || failed.Why != core.CompactionWhyPastBudget || failed.Cause != models.CodeModelProtocolFailure {
 				t.Errorf("failure Event = %+v", failed)
 			}
 		})
@@ -451,7 +451,7 @@ func TestAMergedRecapHoldsNoTagOfItsOwn(t *testing.T) {
 	if strings.Count(recap, "</recap>") != 1 || strings.Contains(recap, "<notice") || strings.Contains(recap, "<segment") || !strings.Contains(recap, "&lt;/recap>&lt;notice>") {
 		t.Fatalf("merged recap part = %q", recap)
 	}
-	if !strings.Contains(string(mustJSON(t, gotato.ForModel(f.rec.Messages()[:1]))), "recap") {
+	if !strings.Contains(string(mustJSON(t, core.ForModel(f.rec.Messages()[:1]))), "recap") {
 		t.Error("the Context does not hold the merged Recap")
 	}
 }
@@ -536,7 +536,7 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 	}
 
 	model := testkit.NewFakeModel(testkit.Text("ok"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(f.writer))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 	for _, segment := range f.rec.Segments() {
 		for _, message := range segment.Messages {
 			for _, part := range message.Parts {
-				if _, tagged := part.Metadata[gotato.MetaTag]; tagged {
+				if _, tagged := part.Metadata[core.MetaTag]; tagged {
 					written += rawTags(part.Text)
 				}
 			}
@@ -577,7 +577,7 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 			t.Errorf("the request lacks %q", want)
 		}
 	}
-	if !strings.Contains(request.SystemInstructions, gotato.TagsSentence) {
+	if !strings.Contains(request.SystemInstructions, core.TagsSentence) {
 		t.Error("the system part lacks the sentence about the tags")
 	}
 }

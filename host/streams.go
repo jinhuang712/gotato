@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // defaultStreamPoll is how often an idle Session stream looks in the store for
@@ -78,10 +78,10 @@ type SessionStream struct {
 	failure error
 }
 
-// Next implements gotato.Subscription. A stream that was cut, because its
+// Next implements core.Subscription. A stream that was cut, because its
 // Record was deleted or created again, returns that error from then on, and no
 // Event after the cut, not even one already queued.
-func (s *SessionStream) Next(ctx context.Context) (gotato.Event, error) {
+func (s *SessionStream) Next(ctx context.Context) (core.Event, error) {
 	if failure := s.cut(); failure != nil {
 		return nil, failure
 	}
@@ -356,11 +356,11 @@ func (r *Runner) endStreams() {
 // openSessionStream subscribes to a Record's Feed after a number, with the
 // tail that follows other Instances' writes. The Feed is given back when the
 // subscription ends.
-func (r *Runner) openSessionStream(ctx context.Context, key feedKey, after uint64, extra ...gotato.SubscribeOption) (*feedSubscription, error) {
+func (r *Runner) openSessionStream(ctx context.Context, key feedKey, after uint64, extra ...core.SubscribeOption) (*feedSubscription, error) {
 	feed := r.acquireFeed(key, "")
-	options := append([]gotato.SubscribeOption{gotato.SubscribeAfter(after)}, extra...)
+	options := append([]core.SubscribeOption{core.SubscribeAfter(after)}, extra...)
 	if r.streams.poll > 0 {
-		options = append(options, gotato.SubscribeTail(r.streams.poll))
+		options = append(options, core.SubscribeTail(r.streams.poll))
 	}
 	sub, err := feed.Subscribe(ctx, options...)
 	if err != nil {

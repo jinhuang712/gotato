@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -53,7 +53,7 @@ var liveTasks = []string{
 type liveRun struct {
 	Task      string               `json:"task"`
 	Seconds   float64              `json:"seconds"`
-	Status    gotato.RunStatus     `json:"status"`
+	Status    core.RunStatus       `json:"status"`
 	Requests  []timeline.TurnUsage `json:"requests"`
 	CacheRate float64              `json:"cache_rate"`
 	Title     string               `json:"title"`
@@ -104,7 +104,7 @@ func TestLiveTwoTasksWithARealModel(t *testing.T) {
 	l.report(runs)
 
 	for i, run := range runs {
-		if run.Status != gotato.RunStatusCompleted {
+		if run.Status != core.RunStatusCompleted {
 			t.Errorf("run %d ended %s, want completed", i+1, run.Status)
 		}
 	}
@@ -253,11 +253,11 @@ func (l *live) follow() {
 	ctx, stop := context.WithCancel(context.Background())
 	l.t.Cleanup(stop)
 	go func() {
-		_ = l.c.Watch(ctx, sessions[0].ID, client.Watcher{Apply: func(e gotato.Event) {
+		_ = l.c.Watch(ctx, sessions[0].ID, client.Watcher{Apply: func(e core.Event) {
 			l.mu.Lock()
 			l.state.Apply(e)
 			l.mu.Unlock()
-			if _, ok := e.(gotato.RunEnded); ok {
+			if _, ok := e.(core.RunEnded); ok {
 				l.ends.Add(1)
 			}
 		}})

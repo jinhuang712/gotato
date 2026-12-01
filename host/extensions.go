@@ -4,7 +4,7 @@ import "context"
 
 // This file holds the package's Extensions: the interfaces and function types a
 // team implements to extend Gotato, with the values they are given (decision
-// 058). gotato/extensions_test.go fails when an exported interface or function
+// 058). core/extensions_test.go fails when an exported interface or function
 // type is declared in another file and is not listed there with a reason.
 
 // Admitter decides whether a Run may start on this Instance. It is the one

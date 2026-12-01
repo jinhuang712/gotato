@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -26,24 +26,24 @@ func newSeq() *seq {
 	return &seq{at: time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC), run: "run-1"}
 }
 
-func (q *seq) stored() gotato.Header {
+func (q *seq) stored() core.Header {
 	q.number++
 	q.at = q.at.Add(tick)
-	return gotato.Header{Time: q.at, SessionID: "s1", Number: q.number, RunID: q.run}
+	return core.Header{Time: q.at, SessionID: "s1", Number: q.number, RunID: q.run}
 }
 
-func (q *seq) delta() gotato.Header {
+func (q *seq) delta() core.Header {
 	q.at = q.at.Add(tick)
-	return gotato.Header{Time: q.at, SessionID: "s1", Number: q.number, RunID: q.run}
+	return core.Header{Time: q.at, SessionID: "s1", Number: q.number, RunID: q.run}
 }
 
-func applyAll(s *timeline.State, events []gotato.Event) {
+func applyAll(s *timeline.State, events []core.Event) {
 	for _, e := range events {
 		s.Apply(e)
 	}
 }
 
-func fold(events []gotato.Event) *timeline.State {
+func fold(events []core.Event) *timeline.State {
 	s := timeline.New()
 	applyAll(s, events)
 	return s
@@ -83,11 +83,11 @@ func resultMsg(id models.MessageID, callID models.ToolCallID, status models.Tool
 }
 
 // toolRun returns the stored Events of one finished tool call.
-func toolRun(q *seq, callID models.ToolCallID, tool string, status models.ToolResultStatus, text string, meta map[string]string) []gotato.Event {
-	return []gotato.Event{
-		gotato.ToolStarted{Header: q.stored(), CallID: callID, ToolID: tool},
-		gotato.ToolEnded{Header: q.stored(), CallID: callID, ToolID: tool, Status: status, Executed: true, ElapsedMS: 250},
-		gotato.ToolResultCommitted{Header: q.stored(), CallID: callID, Status: status,
+func toolRun(q *seq, callID models.ToolCallID, tool string, status models.ToolResultStatus, text string, meta map[string]string) []core.Event {
+	return []core.Event{
+		core.ToolStarted{Header: q.stored(), CallID: callID, ToolID: tool},
+		core.ToolEnded{Header: q.stored(), CallID: callID, ToolID: tool, Status: status, Executed: true, ElapsedMS: 250},
+		core.ToolResultCommitted{Header: q.stored(), CallID: callID, Status: status,
 			Message: resultMsg(models.MessageID("res-"+string(callID)), callID, status, text, meta)},
 	}
 }

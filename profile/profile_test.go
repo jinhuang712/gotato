@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -239,7 +239,7 @@ func TestAStoredDocumentMustBeWhatItSays(t *testing.T) {
 
 func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 	p := inline()
-	p.Limits = &gotato.CoreLimits{MaxMessages: 7}
+	p.Limits = &core.CoreLimits{MaxMessages: 7}
 	doc, err := profile.EncodeAgentProfile(p)
 	if err != nil {
 		t.Fatal(err)
@@ -254,10 +254,10 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for name, mutate := range map[string]func(*profile.AgentProfile){
-		"tool sources": func(p *profile.AgentProfile) { p.ToolSources = []gotato.ToolSource{gotato.ToolSource(nil)} },
+		"tool sources": func(p *profile.AgentProfile) { p.ToolSources = []core.ToolSource{core.ToolSource(nil)} },
 		"extension":    func(p *profile.AgentProfile) { p.Extensions = []any{1} },
 		"read back":    func(p *profile.AgentProfile) { p.ReadBack = noReadBack{} },
-		"context":      func(p *profile.AgentProfile) { p.ContextBuilder = gotato.FullHistoryContext() },
+		"context":      func(p *profile.AgentProfile) { p.ContextBuilder = core.FullHistoryContext() },
 	} {
 		bad := inline()
 		mutate(&bad)
@@ -267,7 +267,7 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 	}
 }
 
-type noReadBack struct{ gotato.ReadBack }
+type noReadBack struct{ core.ReadBack }
 
 // The TaskSpec document calls profile keeps for package host, reached as host
 // reaches them.
@@ -348,7 +348,7 @@ func TestNarrowedAppliesTheSpec(t *testing.T) {
 	ctx := context.Background()
 	reg := profile.NewRegistry(catalog(t))
 	base := inline()
-	base.ToolSources = []gotato.ToolSource{nil}
+	base.ToolSources = []core.ToolSource{nil}
 	if err := reg.RegisterAgentProfileInline(base); err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -31,7 +31,7 @@ func TestRunCreatesSessionAndPersists(t *testing.T) {
 	out := h.ok("run", "--json", "hello")
 	var outcome runOutcome
 	h.mustJSON(out, &outcome)
-	if outcome.Status != gotato.RunStatusCompleted || outcome.FinalText != "echo: hello" || outcome.SessionID == "" || outcome.Messages != 2 {
+	if outcome.Status != core.RunStatusCompleted || outcome.FinalText != "echo: hello" || outcome.SessionID == "" || outcome.Messages != 2 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	if outcome.RecordEpoch == "" {
@@ -75,7 +75,7 @@ func TestDemoToolLoopAndEvents(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	kinds := map[string]int{}
 	for _, line := range lines {
-		event, err := gotato.UnmarshalEvent([]byte(line))
+		event, err := core.UnmarshalEvent([]byte(line))
 		if err != nil {
 			t.Fatalf("bad event line %q: %v", line, err)
 		}
@@ -106,14 +106,14 @@ func TestRunEventsJSONLStreamsThenResult(t *testing.T) {
 	// made a new Session, then the Run's. The Instance Events (session_loaded,
 	// session_saved) are not in it.
 	for i, line := range lines[:len(lines)-1] {
-		event, err := gotato.UnmarshalEvent([]byte(line))
+		event, err := core.UnmarshalEvent([]byte(line))
 		if err != nil {
 			t.Fatalf("line %d %q: %v", i, line, err)
 		}
-		if i == 0 && event.Kind() != gotato.EventKindSessionCreated {
+		if i == 0 && event.Kind() != core.EventKindSessionCreated {
 			t.Fatalf("first line kind = %s, want session_created", event.Kind())
 		}
-		if event.Class() == gotato.EventClassInstance {
+		if event.Class() == core.EventClassInstance {
 			t.Fatalf("line %d is the Instance Event %s", i, event.Kind())
 		}
 	}
@@ -122,7 +122,7 @@ func TestRunEventsJSONLStreamsThenResult(t *testing.T) {
 		Result runOutcome `json:"result"`
 	}
 	h.mustJSON(lines[len(lines)-1], &last)
-	if last.Kind != "run_result" || last.Result.Status != gotato.RunStatusCompleted {
+	if last.Kind != "run_result" || last.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("last line = %+v", last)
 	}
 }
@@ -181,7 +181,7 @@ func TestContextInspectBuildCompact(t *testing.T) {
 	out := h.ok("run", "--session", id, "--events", "jsonl", "four")
 	sawBuild := false
 	for line := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
-		if event, err := gotato.UnmarshalEvent([]byte(line)); err == nil && event.Kind() == gotato.EventKindContextBuilt {
+		if event, err := core.UnmarshalEvent([]byte(line)); err == nil && event.Kind() == core.EventKindContextBuilt {
 			sawBuild = true
 			if strings.Contains(line, "panel_bytes") {
 				t.Fatalf("context_built still reports panel_bytes: %s", line)
@@ -224,7 +224,7 @@ func TestContextInspectBuildCompact(t *testing.T) {
 	// The compacted session keeps running.
 	var outcome runOutcome
 	h.mustJSON(h.ok("run", "--session", id, "--json", "five"), &outcome)
-	if outcome.Status != gotato.RunStatusCompleted || outcome.Messages != 10 {
+	if outcome.Status != core.RunStatusCompleted || outcome.Messages != 10 {
 		t.Fatalf("run after compact = %+v", outcome)
 	}
 }
@@ -473,7 +473,7 @@ func TestRunIncompleteExitCode(t *testing.T) {
 	}
 	var outcome runOutcome
 	h.mustJSON(out, &outcome)
-	if outcome.Status != gotato.RunStatusDeadlineExceeded || outcome.Error == nil || outcome.SessionID == "" {
+	if outcome.Status != core.RunStatusDeadlineExceeded || outcome.Error == nil || outcome.SessionID == "" {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 }

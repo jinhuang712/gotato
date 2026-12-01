@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The long_session task (GOALS.md O4 and M1): one Session played for
@@ -150,7 +150,7 @@ func tokensOf(n int) int { return (n + bytesPerToken - 1) / bytesPerToken }
 // task's fake Model and the workload driver both count them: the bytes of its
 // instruction, Messages and Tools ÷ 4.
 func RequestTokens(request models.ModelRequest) int {
-	messages, _ := json.Marshal(gotato.ForModel(request.Messages))
+	messages, _ := json.Marshal(core.ForModel(request.Messages))
 	tools, _ := json.Marshal(request.Tools)
 	return tokensOf(len(request.SystemInstructions) + len(messages) + len(tools))
 }

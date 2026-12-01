@@ -11,7 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -109,7 +109,7 @@ func checkSpilledEntry(ctx context.Context, open Open) error {
 		return fmt.Errorf("create: %w", err)
 	}
 	body, _ := json.Marshal(map[string]any{"seq": 4, "writer": "a", "body": strings.Repeat("row,paid,41.20\n", 70000)})
-	spilled := record.Entry{Seq: 4, Kind: gotato.EventKindToolResultSpilled, Layer: record.LayerLog, At: time.Date(2026, 10, 17, 0, 0, 4, 0, time.UTC), Data: body}
+	spilled := record.Entry{Seq: 4, Kind: core.EventKindToolResultSpilled, Layer: record.LayerLog, At: time.Date(2026, 10, 17, 0, 0, 4, 0, time.UTC), Data: body}
 	after := fact(5, "a")
 	more := []record.Entry{spilled, after}
 	if err := store.Append(ctx, "r1", 3, more, header("r1", 5, "2026-10-17T00:00:05.000Z")); err != nil {

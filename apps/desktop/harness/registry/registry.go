@@ -14,7 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -153,12 +153,12 @@ func (r *Registry) entry(workspace string) *workspaceEntry {
 }
 
 // ContextBuilder puts the pinned Snapshot's instruction in front of every
-// request of a Session: it wraps gotato.FullHistoryContext and sets the
+// request of a Session: it wraps core.FullHistoryContext and sets the
 // system instruction from Held. A Session that never pinned keeps the
 // instruction the request came with.
-func (r *Registry) ContextBuilder() gotato.ContextBuilder {
-	base := gotato.FullHistoryContext()
-	return gotato.ContextBuilderFunc(func(ctx context.Context, snapshot gotato.ContextSnapshot) (gotato.ModelContext, error) {
+func (r *Registry) ContextBuilder() core.ContextBuilder {
+	base := core.FullHistoryContext()
+	return core.ContextBuilderFunc(func(ctx context.Context, snapshot core.ContextSnapshot) (core.ModelContext, error) {
 		built, err := base.Build(ctx, snapshot)
 		if err != nil {
 			return built, err

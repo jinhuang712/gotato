@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -34,13 +34,13 @@ func bulkAgent(name string, calls int) profile.AgentProfile {
 }
 
 // recordRange returns the Record's Events numbered from first to last.
-func recordRange(t *testing.T, runner *host.Runner, sessionID string, first, last uint64) []gotato.Event {
+func recordRange(t *testing.T, runner *host.Runner, sessionID string, first, last uint64) []core.Event {
 	t.Helper()
 	stored, err := runner.Events(context.Background(), sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []gotato.Event
+	var out []core.Event
 	for _, event := range stored {
 		if n := event.Head().Number; n >= first && n <= last {
 			out = append(out, event)
@@ -52,14 +52,14 @@ func recordRange(t *testing.T, runner *host.Runner, sessionID string, first, las
 // checkStreamIsRecord fails unless the stored Events of a Run's stream are, in
 // kind and number, the Events of the Record from the stream's first one to its
 // RunEnded: none missing, none twice, none out of order.
-func checkStreamIsRecord(t *testing.T, runner *host.Runner, sessionID string, streamed []gotato.Event) {
+func checkStreamIsRecord(t *testing.T, runner *host.Runner, sessionID string, streamed []core.Event) {
 	t.Helper()
 	stored := storedOnly(streamed)
 	if len(stored) == 0 {
 		t.Fatal("the stream carried no stored Event")
 	}
 	last := stored[len(stored)-1]
-	if last.Kind() != gotato.EventKindRunEnded {
+	if last.Kind() != core.EventKindRunEnded {
 		t.Fatalf("the stream ends with %s, want run_ended", last.Kind())
 	}
 	first := stored[0].Head().Number
@@ -69,7 +69,7 @@ func checkStreamIsRecord(t *testing.T, runner *host.Runner, sessionID string, st
 		t.Fatalf("the stream's stored Events differ from the Record's\n got: %v\nwant: %v", got, want)
 	}
 	for _, event := range streamed {
-		if event.Class() == gotato.EventClassInstance {
+		if event.Class() == core.EventClassInstance {
 			t.Fatalf("the Run's stream carries the Instance Event %s", event.Kind())
 		}
 	}
@@ -83,7 +83,7 @@ func settledInRecord(t *testing.T, runner *host.Runner, sessionID string, timeou
 	for time.Now().Before(deadline) {
 		if stored, err := runner.Events(context.Background(), sessionID); err == nil {
 			for _, event := range stored {
-				if event.Kind() == gotato.EventKindRunEnded {
+				if event.Kind() == core.EventKindRunEnded {
 					return
 				}
 			}
@@ -110,10 +110,10 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 	}
 	gate := make(chan struct{})
 	done := make(chan outcome, 1)
-	var seen []gotato.Event
+	var seen []core.Event
 	blocked := true
 	go func() {
-		result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"}, func(event gotato.Event) error {
+		result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"}, func(event core.Event) error {
 			if blocked {
 				blocked = false
 				<-gate
@@ -136,11 +136,11 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts := map[gotato.EventKind]int{}
+	counts := map[core.EventKind]int{}
 	for _, event := range stored {
 		counts[event.Kind()]++
 	}
-	if counts[gotato.EventKindToolStarted] != 400 || counts[gotato.EventKindToolEnded] != 400 || counts[gotato.EventKindToolResultCommitted] != 400 || counts[gotato.EventKindRunEnded] != 1 {
+	if counts[core.EventKindToolStarted] != 400 || counts[core.EventKindToolEnded] != 400 || counts[core.EventKindToolResultCommitted] != 400 || counts[core.EventKindRunEnded] != 1 {
 		t.Fatalf("the Record is incomplete: %v", counts)
 	}
 
@@ -151,7 +151,7 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 	case <-time.After(30 * time.Second):
 		t.Fatal("StreamRun did not return after its sink went on")
 	}
-	if out.err != nil || out.result.Result.Status != gotato.RunStatusCompleted {
+	if out.err != nil || out.result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("the Run = %+v, %v", out.result.Result, out.err)
 	}
 	if got := len(storedOnly(seen)); got < 1200 {
@@ -175,13 +175,13 @@ func TestRunStreamNumbersAreRecordNumbers(t *testing.T) {
 		t.Fatal(err)
 	} else {
 		for _, event := range rcd.Events {
-			if event.Kind() == gotato.EventKindRunEnded {
+			if event.Kind() == core.EventKindRunEnded {
 				firstEnd = event.Head().Number
 			}
 		}
 	}
-	var streamed []gotato.Event
-	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "use-tool"}, func(event gotato.Event) error {
+	var streamed []core.Event
+	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "use-tool"}, func(event core.Event) error {
 		streamed = append(streamed, event)
 		return nil
 	}); err != nil {
@@ -198,7 +198,7 @@ func TestRunStreamNumbersAreRecordNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := storedOnly(streamed)[0].Head().Number - 1
-	stored := all[slices.IndexFunc(all, func(e gotato.Event) bool { return e.Head().Number > after }):]
+	stored := all[slices.IndexFunc(all, func(e core.Event) bool { return e.Head().Number > after }):]
 	want := numbered(storedOnly(streamed))
 	got := numbered(stored[:len(want)])
 	if !slices.Equal(got, want) {
@@ -222,7 +222,7 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, event := range rcd.Events {
-		if event.Kind() == gotato.EventKindRunEnded {
+		if event.Kind() == core.EventKindRunEnded {
 			after = event.Head().Number
 		}
 	}
@@ -240,7 +240,7 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 	// The second Run's Events arrive from the Record, though no Run is going.
 	secondEnd := recordRange(t, runner, first.SessionID, after+1, 1<<62)
 	last := secondEnd[len(secondEnd)-1].Head().Number
-	if !recorder.Wait(5*time.Second, func(event gotato.Event) bool { return event.Head().Number == last }) {
+	if !recorder.Wait(5*time.Second, func(event core.Event) bool { return event.Head().Number == last }) {
 		t.Fatalf("the catch-up never reached #%d: %v", last, numbered(recorder.Events()))
 	}
 	if got, want := numbered(recorder.Events()), numbered(secondEnd); !slices.Equal(got, want) {
@@ -253,8 +253,8 @@ func TestStreamSessionCatchesUpThenGoesLive(t *testing.T) {
 	}
 	all := recordRange(t, runner, first.SessionID, after+1, 1<<62)
 	end := all[len(all)-1].Head().Number
-	if !recorder.Wait(5*time.Second, func(event gotato.Event) bool {
-		return event.Head().Number == end && event.Class() == gotato.EventClassStored
+	if !recorder.Wait(5*time.Second, func(event core.Event) bool {
+		return event.Head().Number == end && event.Class() == core.EventClassStored
 	}) {
 		t.Fatalf("the live Events never reached #%d: %v", end, numbered(recorder.Events()))
 	}
@@ -276,8 +276,8 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 	all := instanceRecorder(t, runner)
 	onlyBeta := instanceRecorder(t, runner, host.ForAgents("beta"))
 
-	var streamed []gotato.Event
-	sink := func(event gotato.Event) error { streamed = append(streamed, event); return nil }
+	var streamed []core.Event
+	sink := func(event core.Event) error { streamed = append(streamed, event); return nil }
 	sessions := map[string]string{}
 	for _, agent := range []string{"alpha", "beta"} {
 		result, err := runner.StreamRun(ctx, host.RunRequest{Agent: agent, Prompt: "hi " + agent}, sink)
@@ -291,7 +291,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 		}
 	}
 	for _, event := range streamed {
-		if event.Class() == gotato.EventClassInstance {
+		if event.Class() == core.EventClassInstance {
 			t.Fatalf("a Run's stream carries the Instance Event %s", event.Kind())
 		}
 	}
@@ -306,7 +306,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 				switch event.Kind() {
 				case host.EventKindSessionSaved:
 					saves++
-				case gotato.EventKindRunEnded:
+				case core.EventKindRunEnded:
 					ended++
 				}
 			}
@@ -323,15 +323,15 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 			switch event.Kind() {
 			case host.EventKindSessionSaved:
 				saves++
-			case gotato.EventKindRunEnded:
+			case core.EventKindRunEnded:
 				ended++
 			}
 		}
 		return saves >= 2 && ended >= 2
 	})
 
-	kindsOf := func(rec *testkit.EventRecorder, session string) map[gotato.EventKind]int {
-		counts := map[gotato.EventKind]int{}
+	kindsOf := func(rec *testkit.EventRecorder, session string) map[core.EventKind]int {
+		counts := map[core.EventKind]int{}
 		for _, event := range rec.Events() {
 			if string(event.Head().SessionID) == session {
 				counts[event.Kind()]++
@@ -341,7 +341,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 	}
 	for agent, id := range sessions {
 		counts := kindsOf(all, id)
-		if counts[gotato.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
+		if counts[core.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
 			t.Fatalf("the Instance stream's Events of %s's Session = %v, want its two Runs and the store's timings", agent, counts)
 		}
 	}
@@ -351,7 +351,7 @@ func TestSubscribeInstanceSeesAllAgentsAndForAgentsFilters(t *testing.T) {
 		}
 	}
 	counts := kindsOf(onlyBeta, sessions["beta"])
-	if counts[gotato.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
+	if counts[core.EventKindRunEnded] != 2 || counts[host.EventKindSessionSaved] < 2 || counts[host.EventKindSessionLoaded] < 1 {
 		t.Fatalf("ForAgents(beta) = %v, want beta's Runs and its Instance Events", counts)
 	}
 }
@@ -369,24 +369,24 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var events []gotato.Event
-	result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "two"}, func(event gotato.Event) error {
+	var events []core.Event
+	result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "two"}, func(event core.Event) error {
 		events = append(events, event)
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kinds := kindsOf(events); len(kinds) == 0 || !slices.Contains(kinds, gotato.EventKindRunStarted) || kinds[len(kinds)-1] != gotato.EventKindRunEnded {
+	if kinds := kindsOf(events); len(kinds) == 0 || !slices.Contains(kinds, core.EventKindRunStarted) || kinds[len(kinds)-1] != core.EventKindRunEnded {
 		t.Fatalf("the Run's stream = %v, want it to hold run_started and end at run_ended", kinds)
 	}
 	for _, event := range events {
-		if event.Class() == gotato.EventClassInstance {
+		if event.Class() == core.EventClassInstance {
 			t.Fatalf("the Run's stream carries the Instance Event %s", event.Kind())
 		}
 	}
 
-	isSaved := func(event gotato.Event) bool {
+	isSaved := func(event core.Event) bool {
 		saved, ok := event.(host.SessionSaved)
 		return ok && saved.RunID == result.Result.RunID
 	}
@@ -420,7 +420,7 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, event := range stored {
-		if event.Class() == gotato.EventClassInstance {
+		if event.Class() == core.EventClassInstance {
 			t.Fatalf("the Record holds %s", event.Kind())
 		}
 	}
@@ -434,20 +434,20 @@ func TestStoreEventsFlagFailuresWithoutTheirText(t *testing.T) {
 	}
 	instance := instanceRecorder(t, runner)
 	ctx := context.Background()
-	sink := func(gotato.Event) error { return nil }
+	sink := func(core.Event) error { return nil }
 	if _, err := runner.StreamRun(ctx, host.RunRequest{Prompt: "hi"}, sink); !errors.Is(err, host.ErrNotPersisted) {
 		t.Fatalf("err = %v, want ErrNotPersisted", err)
 	}
 	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}, sink); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("err = %v, want ErrNotFound", err)
 	}
-	instance.Wait(5*time.Second, func(event gotato.Event) bool {
+	instance.Wait(5*time.Second, func(event core.Event) bool {
 		loaded, ok := event.(host.SessionLoaded)
 		return ok && loaded.Failed
 	})
-	var flagged []gotato.EventKind
+	var flagged []core.EventKind
 	for _, event := range instance.Events() {
-		raw, err := gotato.MarshalEvent(event)
+		raw, err := core.MarshalEvent(event)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -106,7 +106,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Tools:          h.cfg.Tools,
 		ContextBuilder: h.cfg.ContextBuilder,
 		RunTimeout:     noDeadline,
-		Limits:         &gotato.CoreLimits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
+		Limits:         &core.CoreLimits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})
 	if err != nil {
 		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -25,12 +25,12 @@ type sessionTools struct {
 	session *record.Record
 }
 
-// readBack is the gotato.ReadBack of a live Session of the AgentProfile spec:
+// readBack is the core.ReadBack of a live Session of the AgentProfile spec:
 // the profile's own when it sets one, else the default record.ReadBack over
 // the Runner's store, so the Messages a Segment closed and the body of a
 // spilled result are read back from the Record or from the store, in the zone
 // of the Segments' times.
-func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) gotato.ReadBack {
+func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.ReadBack {
 	if spec.ReadBack != nil {
 		return spec.ReadBack
 	}
@@ -50,7 +50,7 @@ type agentReadBack struct {
 	hasTools bool
 }
 
-// Tools implements gotato.ToolSource.
+// Tools implements core.ToolSource.
 func (a agentReadBack) Tools(ctx context.Context) ([]models.Tool, error) {
 	tools, err := a.ReadBack.Tools(ctx)
 	if err != nil || len(tools) > 1 || a.hasTools {
@@ -218,7 +218,7 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 // toolSetEntries lists the tools of a live Session's ToolSets, with whether
 // each is loaded and whether the Session switched it off. A ToolSet that is
 // unavailable now is one entry of its own.
-func toolSetEntries(live *gotato.Session, filter *sessionTools) []ToolEntry {
+func toolSetEntries(live *core.Session, filter *sessionTools) []ToolEntry {
 	var entries []ToolEntry
 	for _, set := range live.ToolSets() {
 		if set.Unavailable {
@@ -369,7 +369,7 @@ func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *
 
 // setToolOf looks for toolID among the tools of sets, as findSetTool reports
 // it.
-func setToolOf(sets []gotato.ToolSetStatus, toolID string) (*models.ToolSpec, string, bool, error) {
+func setToolOf(sets []core.ToolSetStatus, toolID string) (*models.ToolSpec, string, bool, error) {
 	for _, set := range sets {
 		if set.Unavailable && strings.HasPrefix(toolID, set.Name+".") {
 			return nil, "", false, models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")

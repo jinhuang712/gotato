@@ -11,7 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/store"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // read runs read_result on ref against the fixture's Record and store.
@@ -120,11 +120,11 @@ func TestARefIntoPrunedEntriesReadsAsRemoved(t *testing.T) {
 // A Segment written before refs has none, and still renders; a digest of it
 // names the Segment by its number only.
 func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
-	old := gotato.Segment{Number: 1, Messages: []models.Message{
+	old := core.Segment{Number: 1, Messages: []models.Message{
 		{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},
-		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{gotato.MetaTag: gotato.TagToolCalls}}}},
+		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{core.MetaTag: core.TagToolCalls}}}},
 	}}
-	digest := record.MergeDigest([]gotato.Segment{old}, nil)
+	digest := record.MergeDigest([]core.Segment{old}, nil)
 	if !strings.Contains(digest, "Segment 1") || strings.Contains(digest, "Refs:") {
 		t.Errorf("digest = %q", digest)
 	}
@@ -140,21 +140,21 @@ func TestAMergeDigestAndTheMergeAskKeepRefs(t *testing.T) {
 	threeRuns(f)
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
 	segment := f.rec.Segments()[0]
-	digest := record.MergeDigest([]gotato.Segment{segment}, nil)
+	digest := record.MergeDigest([]core.Segment{segment}, nil)
 	for _, want := range []string{"msg:m01", "msg:m06", "result:c1", "result:c3"} {
 		if !strings.Contains(digest, want) {
 			t.Errorf("digest lacks %s: %q", want, digest)
 		}
 	}
 	segment.Recap = goodRecap
-	ask := record.MergeRecapAsk(record.MergeRequest{Segments: []gotato.Segment{segment}})
+	ask := record.MergeRecapAsk(record.MergeRequest{Segments: []core.Segment{segment}})
 	if !strings.Contains(ask, "msg:m01") || !strings.Contains(ask, "result:c2") || !strings.Contains(ask, "Keep a ref next to") {
 		t.Errorf("ask = %q", ask)
 	}
 	// A merged Segment's Recap holds its refs; the cut of its digest line does not drop them.
-	merged := gotato.Segment{Number: 3, Merged: []gotato.MergedSegment{{Number: 1}, {Number: 2}},
+	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}},
 		Recap: "## What happened\n- " + strings.Repeat("x ", 900) + " see result:late1 and msg:late2"}
-	if d := record.MergeDigest([]gotato.Segment{merged}, nil); !strings.Contains(d, "result:late1") || !strings.Contains(d, "msg:late2") {
+	if d := record.MergeDigest([]core.Segment{merged}, nil); !strings.Contains(d, "result:late1") || !strings.Contains(d, "msg:late2") {
 		t.Errorf("merged digest = %q", d)
 	}
 }

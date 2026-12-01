@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -47,7 +47,7 @@ func TestATitleThePersonGaveIsKept(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "fix it"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	if got := r.session(s.ID).Title; got != "Login bug" {
 		t.Errorf("listed title after the Agent reported one = %q", got)

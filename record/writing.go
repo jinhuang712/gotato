@@ -1,7 +1,7 @@
 package record
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -22,7 +22,7 @@ func (s *Record) startWriting(instance string) {
 	s.claim = Claim{}
 	s.mu.Unlock()
 	s.startLog()
-	s.claimFor(instance, gotato.ClaimWhyNewSession)
+	s.claimFor(instance, core.ClaimWhyNewSession)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.busy = true
@@ -48,7 +48,7 @@ func (s *Record) attach(instance string) (holder Claim, busy bool, running model
 // Claim already writes it again: it takes the next position too, so when
 // another Instance claims the Record at the same moment, exactly one of the
 // two writes lands, and the other sees a conflict before it calls the model.
-func (s *Record) takeOver(instance string, why gotato.ClaimWhy, running models.RunID) {
+func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.RunID) {
 	s.mu.Lock()
 	s.busy = true
 	s.mu.Unlock()
@@ -57,7 +57,7 @@ func (s *Record) takeOver(instance string, why gotato.ClaimWhy, running models.R
 	// Cut-off reply it had reached, as a fact, so every later load has it.
 	s.mu.Lock()
 	for _, message := range s.cutOff {
-		s.emit(gotato.ReplyCutOff{Header: s.header(), Message: message.Clone(), Cause: "interrupted"})
+		s.emit(core.ReplyCutOff{Header: s.header(), Message: message.Clone(), Cause: "interrupted"})
 	}
 	s.cutOff = nil
 	s.mu.Unlock()
@@ -79,7 +79,7 @@ func (s *Record) reclaim() {
 	s.busy = true
 	instance := s.instance
 	s.mu.Unlock()
-	s.claimFor(instance, gotato.ClaimWhyIdle)
+	s.claimFor(instance, core.ClaimWhyIdle)
 }
 
 // release queues a session_released Event, so that the Session is no longer
@@ -90,7 +90,7 @@ func (s *Record) release() {
 	defer s.mu.Unlock()
 	if s.busy {
 		s.busy = false
-		s.emit(gotato.SessionReleased{Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch})
+		s.emit(core.SessionReleased{Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch})
 	}
 }
 

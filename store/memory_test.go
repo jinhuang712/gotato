@@ -6,7 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // A caller that changes the Metadata of a Load or List result, or of the
@@ -15,7 +15,7 @@ func TestMemoryStoreKeepsItsHeaderApart(t *testing.T) {
 	ctx := context.Background()
 	store := NewMemoryStore()
 	h := record.Header{Epoch: "e", Info: record.Info{ID: "n", Metadata: map[string]string{"k": "first"}}}
-	entries := []record.Entry{{Seq: 1, Layer: record.LayerFact, Kind: gotato.EventKindSessionCreated, Data: []byte(`{}`)}}
+	entries := []record.Entry{{Seq: 1, Layer: record.LayerFact, Kind: core.EventKindSessionCreated, Data: []byte(`{}`)}}
 	if err := store.Create(ctx, "n", entries, h); err != nil {
 		t.Fatal(err)
 	}

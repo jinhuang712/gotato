@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -79,8 +79,8 @@ func TestSetMetadataIsSentToTheSessionsStream(t *testing.T) {
 	if err := runner.SetMetadata(ctx, created.ID, map[string]string{"title": "Plans"}); err != nil {
 		t.Fatal(err)
 	}
-	if !recorder.Wait(5*time.Second, func(event gotato.Event) bool {
-		changed, ok := event.(gotato.MetadataChanged)
+	if !recorder.Wait(5*time.Second, func(event core.Event) bool {
+		changed, ok := event.(core.MetadataChanged)
 		return ok && changed.Key == "title" && changed.Value == "Plans"
 	}) {
 		t.Fatalf("no metadata_changed for the title: %v", recorder.Kinds())

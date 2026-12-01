@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -72,7 +72,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := make(chan struct{})
-	live, err := gotato.NewSession(context.Background(), gotato.WithModel(stallModel{sent: sent}), gotato.WithTranscript(writer))
+	live, err := core.NewSession(context.Background(), core.WithModel(stallModel{sent: sent}), core.WithTranscript(writer))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 		_, _ = live.Prompt(runCtx, models.UserMessage("hi"))
 	}()
 	<-sent
-	waitStored(t, st, rec.ID(), gotato.EventKindReplyPartKept, 1)
+	waitStored(t, st, rec.ID(), core.EventKindReplyPartKept, 1)
 
 	// While the Run is in flight a load holds its run_started and the parts
 	// of the reply, as facts.
@@ -91,11 +91,11 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kinds []gotato.EventKind
+	var kinds []core.EventKind
 	for _, entry := range inFlight.Entries {
 		kinds = append(kinds, entry.Kind)
 	}
-	if !slices.Contains(kinds, gotato.EventKindRunStarted) || !slices.Contains(kinds, gotato.EventKindReplyPartKept) || !heldOf(t, inFlight) {
+	if !slices.Contains(kinds, core.EventKindRunStarted) || !slices.Contains(kinds, core.EventKindReplyPartKept) || !heldOf(t, inFlight) {
 		t.Fatalf("a load of a Record with a Run in flight holds %v (held %v), want run_started and reply_part_kept, and the Record held", kinds, heldOf(t, inFlight))
 	}
 
@@ -137,7 +137,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	}
 	cut := 0
 	for _, event := range events {
-		if _, ok := event.(gotato.ReplyCutOff); ok {
+		if _, ok := event.(core.ReplyCutOff); ok {
 			cut++
 		}
 	}
@@ -152,7 +152,7 @@ func TestUnstoredRecordKeepsNoReplyParts(t *testing.T) {
 	ctx := context.Background()
 	rec := record.New()
 	sent := make(chan struct{})
-	live, err := gotato.NewSession(context.Background(), gotato.WithModel(stallModel{sent: sent}), gotato.WithTranscript(rec))
+	live, err := core.NewSession(context.Background(), core.WithModel(stallModel{sent: sent}), core.WithTranscript(rec))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,14 +167,14 @@ func TestUnstoredRecordKeepsNoReplyParts(t *testing.T) {
 	cancel()
 	<-done
 	for _, event := range rec.Events() {
-		if event.Kind() == gotato.EventKindReplyPartKept {
+		if event.Kind() == core.EventKindReplyPartKept {
 			t.Fatalf("an unstored Record holds %s", event.Kind())
 		}
 	}
 }
 
 // countStored counts the stored Events of a kind in a Session's Record.
-func countStored(t *testing.T, st store.Records, id string, kind gotato.EventKind) int {
+func countStored(t *testing.T, st store.Records, id string, kind core.EventKind) int {
 	t.Helper()
 	stored, err := store.StoredEvents(context.Background(), st, id, 0, 0)
 	if err != nil {
@@ -192,7 +192,7 @@ func countStored(t *testing.T, st store.Records, id string, kind gotato.EventKin
 // waitStored waits until the stored Events of a Session hold at least n of a
 // kind. The Session stages its writes, so a test that acts on what the Record
 // holds waits for it instead of guessing a delay.
-func waitStored(t *testing.T, st store.Records, id string, kind gotato.EventKind, n int) {
+func waitStored(t *testing.T, st store.Records, id string, kind core.EventKind, n int) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
@@ -216,7 +216,7 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	}
 	journaltest.Commit(t, writer, models.UserMessage("question"))
 	for _, text := range []string{"half an ", "answer"} {
-		if _, err := writer.Write(ctx, []gotato.Event{gotato.ReplyPartKept{Header: journaltest.Header(), MessageID: "reply-1", Text: text}}); err != nil {
+		if _, err := writer.Write(ctx, []core.Event{core.ReplyPartKept{Header: journaltest.Header(), MessageID: "reply-1", Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -271,14 +271,14 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := gotato.DefaultLimits()
+	limits := core.DefaultLimits()
 	limits.MaxMessageBytes = 2000
 	big := testkit.NewFakeModel(testkit.Text(strings.Repeat("y", 5000)))
-	first, err := gotato.NewSession(context.Background(), gotato.WithModel(big), gotato.WithTranscript(writer), gotato.WithLimits(limits))
+	first, err := core.NewSession(context.Background(), core.WithModel(big), core.WithTranscript(writer), core.WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, _ := first.Prompt(ctx, models.UserMessage("p1")); result.Status != gotato.RunStatusFailed {
+	if result, _ := first.Prompt(ctx, models.UserMessage("p1")); result.Status != core.RunStatusFailed {
 		t.Fatalf("the first Run is %s, want failed on the Message limit", result.Status)
 	}
 	_ = first.Close(ctx)
@@ -290,9 +290,9 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turnsBefore := countStored(t, st, rec.ID(), gotato.EventKindTurnStarted)
+	turnsBefore := countStored(t, st, rec.ID(), core.EventKindTurnStarted)
 	started := make(chan struct{})
-	live, err := gotato.NewSession(context.Background(), gotato.WithModel(blockModel{started}), gotato.WithTranscript(second))
+	live, err := core.NewSession(context.Background(), core.WithModel(blockModel{started}), core.WithTranscript(second))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 		_, _ = live.Prompt(runCtx, models.UserMessage("p2"))
 	}()
 	<-started
-	waitStored(t, st, rec.ID(), gotato.EventKindTurnStarted, turnsBefore+1)
+	waitStored(t, st, rec.ID(), core.EventKindTurnStarted, turnsBefore+1)
 
 	taken, err := store.OpenWriter(ctx, st, rec.ID(), "b") // the crash: B takes over
 	if err != nil {

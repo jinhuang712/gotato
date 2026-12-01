@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -22,16 +22,16 @@ type faultyStore struct {
 	closeFails, mergeFails bool
 }
 
-func (f faultyStore) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []models.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (f faultyStore) CloseSegment(why core.CompactionWhy, segment core.Segment, tail []models.Message, compaction *core.Compaction) (core.Segment, error) {
 	if f.closeFails {
-		return gotato.Segment{}, models.ErrorOf(models.CodeStoreFailure, "disk gone")
+		return core.Segment{}, models.ErrorOf(models.CodeStoreFailure, "disk gone")
 	}
 	return f.SegmentStore.CloseSegment(why, segment, tail, compaction)
 }
 
-func (f faultyStore) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []models.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (f faultyStore) MergeSegments(why core.CompactionWhy, merged core.Segment, replaces []int, tail []models.Message, compaction *core.Compaction) (core.Segment, error) {
 	if f.mergeFails {
-		return gotato.Segment{}, models.ErrorOf(models.CodeStoreFailure, "disk gone")
+		return core.Segment{}, models.ErrorOf(models.CodeStoreFailure, "disk gone")
 	}
 	return f.SegmentStore.MergeSegments(why, merged, replaces, tail, compaction)
 }
@@ -68,26 +68,26 @@ func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 	if rec.Len() != 4 || len(rec.Segments()) != 0 || len(rec.Compactions()) != 0 || len(rec.LoadedTools()) != 1 {
 		t.Fatalf("the dropped compaction changed the Record: %d Messages, %d Segments, loaded Tools %v", rec.Len(), len(rec.Segments()), rec.LoadedTools())
 	}
-	var kinds []gotato.EventKind
-	var failed gotato.CompactionFailed
+	var kinds []core.EventKind
+	var failed core.CompactionFailed
 	for _, event := range rec.Events() {
 		kinds = append(kinds, event.Kind())
-		if e, ok := event.(gotato.CompactionFailed); ok {
+		if e, ok := event.(core.CompactionFailed); ok {
 			failed = e
 		}
 	}
 	n := len(kinds)
-	if n < 2 || kinds[n-2] != gotato.EventKindCompactionStarted || kinds[n-1] != gotato.EventKindCompactionFailed || failed.Cause != models.CodeStoreFailure {
+	if n < 2 || kinds[n-2] != core.EventKindCompactionStarted || kinds[n-1] != core.EventKindCompactionFailed || failed.Cause != models.CodeStoreFailure {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 }
 
 // runOnce runs one prompt on record with auto installed and a model that
 // answers "still here".
-func runOnce(t *testing.T, rec *record.Record, auto *record.AutoCompactor) (gotato.RunResult, *testkit.FakeModel, error) {
+func runOnce(t *testing.T, rec *record.Record, auto *record.AutoCompactor) (core.RunResult, *testkit.FakeModel, error) {
 	t.Helper()
 	model := testkit.NewFakeModel(testkit.Text("still here"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(rec), gotato.WithExtension(auto))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(rec), core.WithExtension(auto))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the Run failed with its compaction: %v", err)
 	}
-	if result.Status != gotato.RunStatusCompleted || result.FinalMessage == nil || models.TextOf(*result.FinalMessage) != "still here" {
+	if result.Status != core.RunStatusCompleted || result.FinalMessage == nil || models.TextOf(*result.FinalMessage) != "still here" {
 		t.Fatalf("result = %+v", result)
 	}
 	if _, runs := auto.Last(); runs != 0 || len(rec.Segments()) != 0 {
@@ -125,7 +125,7 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 	}
 	var failed bool
 	for _, event := range rec.Events() {
-		_, ok := event.(gotato.CompactionFailed)
+		_, ok := event.(core.CompactionFailed)
 		failed = failed || ok
 	}
 	if !failed {
@@ -139,7 +139,7 @@ func TestARunEndsWhenItsCompactionIsDroppedAndTheContextIsStillPastTheCeiling(t 
 	rec := conversation(t)
 	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CeilingTokens: 1})
 	result, model, err := runOnce(t, rec, auto)
-	if !models.IsCode(err, models.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || !strings.Contains(err.Error(), "compaction failed") {
+	if !models.IsCode(err, models.CodeLimitExceeded) || result.Status != core.RunStatusFailed || !strings.Contains(err.Error(), "compaction failed") {
 		t.Fatalf("result = %+v, err = %v; want limit_exceeded naming the failed compaction", result, err)
 	}
 	if model.Calls() != 0 {
@@ -149,11 +149,11 @@ func TestARunEndsWhenItsCompactionIsDroppedAndTheContextIsStillPastTheCeiling(t 
 
 // midRun is a Record with an earlier exchange, then a Run that calls a tool at
 // its first Turn and reports more tokens than the ceiling.
-func midRun(t *testing.T, auto func(*record.Record) *record.AutoCompactor, model *testkit.FakeModel) (gotato.RunResult, *record.Record, error) {
+func midRun(t *testing.T, auto func(*record.Record) *record.AutoCompactor, model *testkit.FakeModel) (core.RunResult, *record.Record, error) {
 	t.Helper()
 	rec := conversation(t)
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(rec),
-		gotato.WithTools(testkit.NewFakeTool("demo.read", "ok")), gotato.WithExtension(auto(rec)))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(rec),
+		core.WithTools(testkit.NewFakeTool("demo.read", "ok")), core.WithExtension(auto(rec)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestARunGoesOnWhenItsMidRunCompactionIsDropped(t *testing.T) {
 	result, rec, err := midRun(t, func(r *record.Record) *record.AutoCompactor {
 		return record.AutoCompact(faultyStore{SegmentStore: r, closeFails: true}, record.Compactor{CeilingTokens: 500})
 	}, model)
-	if err != nil || result.Status != gotato.RunStatusCompleted || model.Calls() != 2 {
+	if err != nil || result.Status != core.RunStatusCompleted || model.Calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.Calls())
 	}
 	if len(rec.Segments()) != 0 {
@@ -183,7 +183,7 @@ func TestARunGoesOnWhenItsMidRunCompactionIsDropped(t *testing.T) {
 	}
 	failed := false
 	for _, event := range rec.Events() {
-		_, ok := event.(gotato.CompactionFailed)
+		_, ok := event.(core.CompactionFailed)
 		failed = failed || ok
 	}
 	if !failed {
@@ -224,15 +224,15 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 	if len(rec.Segments()) != 3 || rec.Segments()[0].Number != 1 {
 		t.Fatalf("the failed merge changed the Segments: %d", len(rec.Segments()))
 	}
-	var kinds []gotato.EventKind
-	var failed gotato.CompactionFailed
+	var kinds []core.EventKind
+	var failed core.CompactionFailed
 	for _, event := range rec.Events()[before:] {
 		kinds = append(kinds, event.Kind())
-		if e, ok := event.(gotato.CompactionFailed); ok {
+		if e, ok := event.(core.CompactionFailed); ok {
 			failed = e
 		}
 	}
-	if len(kinds) != 2 || kinds[0] != gotato.EventKindCompactionStarted || kinds[1] != gotato.EventKindCompactionFailed || failed.Cause != models.CodeStoreFailure || failed.Why != gotato.CompactionWhyPastBudget {
+	if len(kinds) != 2 || kinds[0] != core.EventKindCompactionStarted || kinds[1] != core.EventKindCompactionFailed || failed.Cause != models.CodeStoreFailure || failed.Why != core.CompactionWhyPastBudget {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 
@@ -266,9 +266,9 @@ func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	model := testkit.NewFakeModel(reportingCall(), testkit.Text("never"))
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(rec),
-		gotato.WithTools(testkit.NewFakeTool("demo.read", "ok")),
-		gotato.WithExtension(record.AutoCompact(rec, record.Compactor{CeilingTokens: 500, Recap: stopper{cancel}})))
+	agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(rec),
+		core.WithTools(testkit.NewFakeTool("demo.read", "ok")),
+		core.WithExtension(record.AutoCompact(rec, record.Compactor{CeilingTokens: 500, Recap: stopper{cancel}})))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -27,8 +27,8 @@ type spillCache struct {
 }
 
 // keepSpilled caches the body of a ToolResultSpilled Event the Record numbered.
-func (s *Record) keepSpilled(event gotato.Event) {
-	if spilled, ok := event.(gotato.ToolResultSpilled); ok {
+func (s *Record) keepSpilled(event core.Event) {
+	if spilled, ok := event.(core.ToolResultSpilled); ok {
 		s.spilled.put(event.Head().Number, spilled.Body)
 	}
 }
@@ -138,8 +138,8 @@ func (s *Record) findSpilled(ctx context.Context, log EntryLog, call models.Tool
 
 // segmentSources lists the sources of segment to search, newest first: its
 // own source, or the sources of the Segments it merged.
-func segmentSources(segment gotato.Segment) []gotato.SegmentSource {
-	sources := []gotato.SegmentSource{segment.Source}
+func segmentSources(segment core.Segment) []core.SegmentSource {
+	sources := []core.SegmentSource{segment.Source}
 	if len(segment.Merged) > 0 {
 		sources = sources[:0]
 		for _, merged := range slices.Backward(segment.Merged) {
@@ -152,7 +152,7 @@ func segmentSources(segment gotato.Segment) []gotato.SegmentSource {
 // findInSource finds the spilled result of call in the log of the Session that
 // source names, within the Entries it covers. ok is false, with no error, when
 // source is this Record, is another Record now, or holds no such result.
-func (s *Record) findInSource(ctx context.Context, log EntryLog, source gotato.SegmentSource, call models.ToolCallID) (spilled models.SpilledResult, ok bool, err error) {
+func (s *Record) findInSource(ctx context.Context, log EntryLog, source core.SegmentSource, call models.ToolCallID) (spilled models.SpilledResult, ok bool, err error) {
 	from := string(source.SessionID)
 	if from == "" || from == s.ID() {
 		return models.SpilledResult{}, false, nil
@@ -181,14 +181,14 @@ func findSpilled(ctx context.Context, log EntryLog, id string, call models.ToolC
 		return models.SpilledResult{}, false, err
 	}
 	for _, entry := range slices.Backward(entries) {
-		if entry.Kind != gotato.EventKindToolResultSpilled || (maxSeq > 0 && entry.Seq > maxSeq) {
+		if entry.Kind != core.EventKindToolResultSpilled || (maxSeq > 0 && entry.Seq > maxSeq) {
 			continue
 		}
 		event, err := entry.Event(models.SessionID(id))
 		if err != nil {
 			return models.SpilledResult{}, false, err
 		}
-		if e, isSpilled := event.(gotato.ToolResultSpilled); isSpilled && e.CallID == call {
+		if e, isSpilled := event.(core.ToolResultSpilled); isSpilled && e.CallID == call {
 			return models.SpilledResult{Seq: entry.Seq, Bytes: e.Bytes}, true, nil
 		}
 	}
@@ -208,14 +208,14 @@ func readSpilled(ctx context.Context, log EntryLog, id string, seq uint64) (body
 	if len(entries) == 0 || entries[0].Seq != seq {
 		return "", true, nil
 	}
-	if entries[0].Kind != gotato.EventKindToolResultSpilled {
+	if entries[0].Kind != core.EventKindToolResultSpilled {
 		return "", false, fmt.Errorf("record: entry %d of %s is a %s Entry, not a tool_result_spilled one", seq, id, entries[0].Kind)
 	}
 	event, err := entries[0].Event(models.SessionID(id))
 	if err != nil {
 		return "", false, err
 	}
-	spilled, ok := event.(gotato.ToolResultSpilled)
+	spilled, ok := event.(core.ToolResultSpilled)
 	if !ok {
 		return "", false, fmt.Errorf("record: entry %d of %s does not hold a tool_result_spilled Event", seq, id)
 	}

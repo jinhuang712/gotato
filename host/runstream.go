@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -14,10 +14,10 @@ import (
 // runStream is the Run's stream of a StreamRun: it is handed the Subscription
 // as soon as the Run holds its Session.
 type runStream struct {
-	ready func(gotato.Subscription)
+	ready func(core.Subscription)
 	// admitted receives one value once the Run is starting: it holds its Session and has built its live Session.
 	admitted chan struct{}
-	sub      gotato.Subscription
+	sub      core.Subscription
 }
 
 // tracker follows the Run the live Session started: its ID, which the
@@ -40,8 +40,8 @@ func (t *tracker) get() models.RunID {
 }
 
 // ends reports whether event is the RunEnded of the tracked Run.
-func (t *tracker) ends(event gotato.Event) bool {
-	ended, ok := event.(gotato.RunEnded)
+func (t *tracker) ends(event core.Event) bool {
+	ended, ok := event.(core.RunEnded)
 	return ok && ended.RunID == t.get() && ended.RunID != ""
 }
 
@@ -50,11 +50,11 @@ const runStreamBuffer = 1024
 
 // streamTo subscribes a Run's stream to feed and hands it over. It ends at the
 // RunEnded of the Run the tracker follows.
-func (r *Runner) streamTo(ctx context.Context, feed *gotato.Feed, stream *runStream, track *tracker) error {
+func (r *Runner) streamTo(ctx context.Context, feed *core.Feed, stream *runStream, track *tracker) error {
 	if stream == nil {
 		return nil
 	}
-	sub, err := feed.Subscribe(ctx, gotato.SubscribeBuffer(runStreamBuffer), gotato.SubscribeUntil(track.ends))
+	sub, err := feed.Subscribe(ctx, core.SubscribeBuffer(runStreamBuffer), core.SubscribeUntil(track.ends))
 	if err != nil {
 		return err
 	}
@@ -65,7 +65,7 @@ func (r *Runner) streamTo(ctx context.Context, feed *gotato.Feed, stream *runStr
 
 // deliver reads sub until it ends and calls sink for each Event, on the
 // caller's goroutine. A sink error stops delivery, not the Run.
-func deliver(ctx context.Context, sub gotato.Subscription, sink func(gotato.Event) error) {
+func deliver(ctx context.Context, sub core.Subscription, sink func(core.Event) error) {
 	for {
 		event, err := sub.Next(ctx)
 		if err != nil {
@@ -86,7 +86,7 @@ func deliver(ctx context.Context, sub gotato.Subscription, sink func(gotato.Even
 // text can name paths and hosts, and Events reach clients.
 func loadedEvent(sessionID string, messages int, elapsed time.Duration, err error) SessionLoaded {
 	return SessionLoaded{
-		Header:    gotato.NewHeader(models.SessionID(sessionID), "", 0),
+		Header:    core.NewHeader(models.SessionID(sessionID), "", 0),
 		Messages:  messages,
 		ElapsedMS: float64(elapsed) / float64(time.Millisecond),
 		Failed:    err != nil,
@@ -95,7 +95,7 @@ func loadedEvent(sessionID string, messages int, elapsed time.Duration, err erro
 
 func savedEvent(sessionID string, runID models.RunID, messages int, stats store.WriteStats, err error) SessionSaved {
 	return SessionSaved{
-		Header:    gotato.NewHeader(models.SessionID(sessionID), runID, 0),
+		Header:    core.NewHeader(models.SessionID(sessionID), runID, 0),
 		Messages:  messages,
 		ElapsedMS: float64(stats.Elapsed) / float64(time.Millisecond),
 		Writes:    stats.Writes,

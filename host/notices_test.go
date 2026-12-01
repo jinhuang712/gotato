@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -18,7 +18,7 @@ import (
 )
 
 // noticeKinds lists the notice Events of a Session in order, as "kind:label".
-func noticeEvents(t *testing.T, runner *host.Runner, id string) (queued []gotato.NoticeQueued, committed []gotato.NoticeCommitted) {
+func noticeEvents(t *testing.T, runner *host.Runner, id string) (queued []core.NoticeQueued, committed []core.NoticeCommitted) {
 	t.Helper()
 	events, err := runner.Events(context.Background(), id)
 	if err != nil {
@@ -26,9 +26,9 @@ func noticeEvents(t *testing.T, runner *host.Runner, id string) (queued []gotato
 	}
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.NoticeQueued:
+		case core.NoticeQueued:
 			queued = append(queued, e)
-		case gotato.NoticeCommitted:
+		case core.NoticeCommitted:
 			committed = append(committed, e)
 		}
 	}
@@ -110,7 +110,7 @@ func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
 		t.Fatalf("model calls = %d: a notice kept the Run going", model.calls)
 	}
 	result, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "again"})
-	if err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result, err)
 	}
 	want := []string{"user:hello", noticeText("k", "idle one"), "assistant:first", "user:again", noticeText("k", "late one")}
@@ -135,7 +135,7 @@ func TestNoticeRefusals(t *testing.T) {
 	for name, request := range map[string]host.NoticeRequest{
 		"no session": {Kind: "k", Text: "t"},
 		"no kind":    {SessionID: s.ID, Text: "t"},
-		"reserved":   {SessionID: s.ID, Kind: gotato.NoticeTimeAway, Text: "t"},
+		"reserved":   {SessionID: s.ID, Kind: core.NoticeTimeAway, Text: "t"},
 		"no text":    {SessionID: s.ID, Kind: "k", Text: " "},
 	} {
 		if _, err := runner.Notice(ctx, request); !models.IsCode(err, models.CodeInvalidArgument) || !models.NotRun(err) {
@@ -230,7 +230,7 @@ func TestATimeAwayNoticeFollowsAMessageAfterALongAbsence(t *testing.T) {
 	runOn(t, runner, s.ID, "back")
 	got := lastRequestTexts(model)
 	now := clock.Now().UTC().Format(time.RFC3339)
-	want := noticeText(gotato.NoticeTimeAway, "It has been 3 days since the last message. It is now "+now+".")
+	want := noticeText(core.NoticeTimeAway, "It has been 3 days since the last message. It is now "+now+".")
 	if len(got) < 2 || got[len(got)-2] != "user:back" || got[len(got)-1] != want {
 		t.Fatalf("a message after 3 days got %v, want it followed by %s", got, want)
 	}
@@ -239,7 +239,7 @@ func TestATimeAwayNoticeFollowsAMessageAfterALongAbsence(t *testing.T) {
 	rcd, _ := runner.Record(ctx, s.ID)
 	messages := rcd.Messages
 	last := messages[len(messages)-2]
-	if last.Role != models.RoleNotice || last.Notice.Kind != gotato.NoticeTimeAway || last.Notice.Source != models.NoticeSourceGotato {
+	if last.Role != models.RoleNotice || last.Notice.Kind != core.NoticeTimeAway || last.Notice.Source != models.NoticeSourceGotato {
 		t.Fatalf("the Record keeps %+v", last)
 	}
 }
@@ -370,7 +370,7 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 	if err := runner.AbortSession(ctx, s.ID); err != nil {
 		t.Fatal(err)
 	}
-	if result := settled(t, done); result.Result.Status != gotato.RunStatusCanceled {
+	if result := settled(t, done); result.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("the Run = %+v, want canceled", result.Result)
 	}
 	runOn(t, runner, s.ID, "next")
@@ -398,8 +398,8 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dead.Write(ctx, []gotato.Event{gotato.NoticeQueued{
-		Header: gotato.NewHeader(models.SessionID(s.ID), "", 0), MessageID: "stale", NoticeKind: gotato.NoticeTimeAway,
+	if _, err := dead.Write(ctx, []core.Event{core.NoticeQueued{
+		Header: core.NewHeader(models.SessionID(s.ID), "", 0), MessageID: "stale", NoticeKind: core.NoticeTimeAway,
 		Source: models.NoticeSourceGotato, Text: "It has been 40 minutes since the last message. It is now stale.",
 	}}); err != nil {
 		t.Fatal(err)
@@ -412,7 +412,7 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 	rcd, _ := second.Record(ctx, s.ID)
 	count := 0
 	for _, m := range rcd.Messages {
-		if m.Role == models.RoleNotice && m.Notice.Kind == gotato.NoticeTimeAway {
+		if m.Role == models.RoleNotice && m.Notice.Kind == core.NoticeTimeAway {
 			count++
 			if !strings.Contains(models.TextOf(m), "3 days") || strings.Contains(models.TextOf(m), "stale") {
 				t.Fatalf("the time_away = %q, want one worked out afresh", models.TextOf(m))
@@ -445,7 +445,7 @@ func timeAwayRunner2(t *testing.T, st store.Store, name string, clock *fakeClock
 // without sleeping.
 type failOnceStore struct {
 	parts
-	failKind gotato.EventKind
+	failKind core.EventKind
 	armed    atomic.Bool
 	hit      atomic.Bool
 	beats    atomic.Int32
@@ -479,31 +479,31 @@ func (s *failOnceStore) Append(ctx context.Context, id string, after uint64, ent
 func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 	cases := []struct {
 		name string
-		kind gotato.EventKind
+		kind core.EventKind
 		// act runs the exit under test, after the fault is armed.
 		act func(ctx context.Context, t *testing.T, r *host.Runner, id string)
 	}{
-		{"a step of a Run", gotato.EventKindReplyStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+		{"a step of a Run", core.EventKindReplyStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
 			if _, err := r.Run(ctx, host.RunRequest{SessionID: id, Prompt: "first"}); err == nil {
 				t.Fatal("the Run did not see the fault")
 			}
 		}},
-		{"the release of a Run that could not start", gotato.EventKindSessionReleased, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+		{"the release of a Run that could not start", core.EventKindSessionReleased, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
 			if _, err := r.Run(ctx, host.RunRequest{SessionID: id, Agent: "nope", Prompt: "x"}); !errors.Is(err, host.ErrUnknownAgent) {
 				t.Fatalf("err = %v, want ErrUnknownAgent", err)
 			}
 		}},
-		{"a compaction", gotato.EventKindCompactionStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+		{"a compaction", core.EventKindCompactionStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
 			if _, err := r.Compact(ctx, id, record.CompactConfig{KeepMessages: 1}); err == nil {
 				t.Fatal("Compact did not see the fault")
 			}
 		}},
-		{"a notice", gotato.EventKindNoticeQueued, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+		{"a notice", core.EventKindNoticeQueued, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
 			if _, err := r.Notice(ctx, host.NoticeRequest{SessionID: id, Kind: "k", Text: "t"}); err == nil {
 				t.Fatal("Notice did not see the fault")
 			}
 		}},
-		{"a tool's activation", gotato.EventKindMetadataChanged, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+		{"a tool's activation", core.EventKindMetadataChanged, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
 			if _, err := r.SetToolActive(ctx, id, testkit.DemoToolID, false); err == nil {
 				t.Fatal("SetToolActive did not see the fault")
 			}

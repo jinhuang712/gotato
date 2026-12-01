@@ -19,7 +19,7 @@ import (
 	"github.com/jinhuang712/gotato/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -139,7 +139,7 @@ func readStored(t *testing.T, f *frames, count int) (stored []storedFrame, delta
 		if err := json.Unmarshal([]byte(fr.data), &data); err != nil {
 			t.Fatalf("frame %+v: %v", fr, err)
 		}
-		if classOfFrame(fr) == gotato.EventClassStored {
+		if classOfFrame(fr) == core.EventClassStored {
 			number, _ := data["number"].(float64)
 			if fr.id != strconv.FormatUint(uint64(number), 10) {
 				t.Fatalf("a stored Event numbered %v has id %q", number, fr.id)
@@ -323,7 +323,7 @@ func TestRunStreamCarriesNumbersAndTheEpoch(t *testing.T) {
 		}
 		_ = json.Unmarshal([]byte(fr.data), &data)
 		sessionID = data.SessionID
-		if classOfFrame(fr) == gotato.EventClassStored {
+		if classOfFrame(fr) == core.EventClassStored {
 			if last == 0 {
 				// The stream of a Run on an existing Session starts at the
 				// Run's own first Event.
@@ -438,7 +438,7 @@ func follow(f *frames) *follower {
 				continue
 			}
 			fl.mu.Lock()
-			if classOfFrame(fr) == gotato.EventClassStored {
+			if classOfFrame(fr) == core.EventClassStored {
 				number, _ := data["number"].(float64)
 				fl.stored = append(fl.stored, storedFrame{number: uint64(number), kind: fr.event, data: data})
 			} else {
@@ -671,8 +671,8 @@ func TestSessionStreamReportsAStoreTimeoutAsAnError(t *testing.T) {
 
 // classOfFrame is the class of the Event a frame carries: its JSON names its
 // kind, and the type that kind decodes to states its class.
-func classOfFrame(fr frame) gotato.EventClass {
-	event, err := gotato.UnmarshalEvent([]byte(fr.data))
+func classOfFrame(fr frame) core.EventClass {
+	event, err := core.UnmarshalEvent([]byte(fr.data))
 	if err != nil {
 		return ""
 	}

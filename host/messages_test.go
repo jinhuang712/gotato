@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -38,15 +38,15 @@ func messageKinds(t *testing.T, runner *host.Runner, id string) []string {
 	var out []string
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.MessageQueued:
+		case core.MessageQueued:
 			out = append(out, "queued:"+string(e.Source))
-		case gotato.MessageCommitted:
-			if e.Source != gotato.MessageSourcePrompt {
+		case core.MessageCommitted:
+			if e.Source != core.MessageSourcePrompt {
 				out = append(out, "committed:"+string(e.Source))
 			}
-		case gotato.MessageDropped:
+		case core.MessageDropped:
 			out = append(out, "dropped:"+string(e.Source))
-		case gotato.AbortRequested:
+		case core.AbortRequested:
 			out = append(out, "abort")
 		}
 	}
@@ -97,7 +97,7 @@ func TestFollowUpKeepsTheRunGoingWhereItWouldSettle(t *testing.T) {
 	waitCall(t, model, 1)
 	close(model.release[1])
 	result := settled(t, done)
-	if result.Result.Status != gotato.RunStatusCompleted || result.FinalText != "second" {
+	if result.Result.Status != core.RunStatusCompleted || result.FinalText != "second" {
 		t.Fatalf("result = %+v", result)
 	}
 	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:hello", "assistant:first", "user:and then summarize", "assistant:second"}) {
@@ -122,7 +122,7 @@ func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
 	waitCall(t, model, 1)
 	close(model.release[1])
 	result := settled(t, done)
-	if result.Result.Status != gotato.RunStatusCompleted || result.FinalText != "B done" {
+	if result.Result.Status != core.RunStatusCompleted || result.FinalText != "B done" {
 		t.Fatalf("result = %+v", result)
 	}
 	// The Transcript keeps the cut-off reply; the model does not read it.
@@ -153,7 +153,7 @@ func TestStopCancelsTheRunAndKeepsWhatItCommitted(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := settled(t, done)
-	if result.Result.Status != gotato.RunStatusCanceled {
+	if result.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("status = %q, want canceled", result.Result.Status)
 	}
 	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial"}) {
@@ -248,7 +248,7 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 
 	// With no Run going, the other instance takes the Session over and runs.
 	result, err := b.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "now from b"})
-	if err != nil || result.Queued || result.Run == nil || result.Run.Result.Status != gotato.RunStatusCompleted {
+	if err != nil || result.Queued || result.Run == nil || result.Run.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("Send with no Run going = %+v, %v; want a new Run on b", result, err)
 	}
 	if claim := claimOf(t, store, s.ID); !isInstance(claim.Instance, "instance-b") {
@@ -273,7 +273,7 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 	seen := testkit.RecordSubscription(sub)
 	_, err := b.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "from b"})
 	// The refusal is an Instance Event of the instance that refused.
-	if !seen.Wait(5*time.Second, func(event gotato.Event) bool {
+	if !seen.Wait(5*time.Second, func(event core.Event) bool {
 		rejected, ok := event.(host.RunRejected)
 		return ok && rejected.Why == "not_writer"
 	}) {
@@ -308,9 +308,9 @@ func TestMessageEventsReachTheInstanceStream(t *testing.T) {
 	close(model.release[1])
 	settled(t, done)
 
-	for _, kind := range []gotato.EventKind{gotato.EventKindMessageQueued, gotato.EventKindMessageCommitted} {
+	for _, kind := range []core.EventKind{core.EventKindMessageQueued, core.EventKindMessageCommitted} {
 		// The Instance stream is delivered after the Run settles.
-		seen.Wait(5*time.Second, func(event gotato.Event) bool { return event.Kind() == kind })
+		seen.Wait(5*time.Second, func(event core.Event) bool { return event.Kind() == kind })
 		if len(seen.OfKind(kind)) == 0 {
 			t.Fatalf("the Instance stream carried no %s; got %v", kind, seen.Kinds())
 		}
@@ -350,11 +350,11 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		var queued []models.MessageID
 		for _, event := range events {
 			switch e := event.(type) {
-			case gotato.MessageQueued:
+			case core.MessageQueued:
 				queued = append(queued, e.MessageID)
-			case gotato.MessageCommitted:
+			case core.MessageCommitted:
 				ended[e.Message.ID] = true
-			case gotato.MessageDropped:
+			case core.MessageDropped:
 				ended[e.MessageID] = true
 			}
 		}
@@ -403,7 +403,7 @@ func runIDOf(t *testing.T, runner *host.Runner, sessionID string) models.RunID {
 	}
 	var id models.RunID
 	for _, event := range events {
-		if started, ok := event.(gotato.RunStarted); ok {
+		if started, ok := event.(core.RunStarted); ok {
 			id = started.RunID
 		}
 	}
@@ -465,7 +465,7 @@ func TestAbortSessionNamesARun(t *testing.T) {
 	}
 	select {
 	case response := <-result:
-		if response.Result.Status != gotato.RunStatusCanceled {
+		if response.Result.Status != core.RunStatusCanceled {
 			t.Fatalf("the aborted Run settled as %q, want canceled", response.Result.Status)
 		}
 	case <-time.After(10 * time.Second):
@@ -499,7 +499,7 @@ func TestRequestIDIsRecordedAndEchoed(t *testing.T) {
 	}
 	var recorded []string
 	for _, event := range events {
-		if started, ok := event.(gotato.RunStarted); ok {
+		if started, ok := event.(core.RunStarted); ok {
 			recorded = append(recorded, started.RequestID)
 		}
 	}
@@ -586,11 +586,11 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 	var queued, resolved bool
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.MessageQueued:
+		case core.MessageQueued:
 			queued = queued || string(e.MessageID) == sent.MessageID
-		case gotato.MessageCommitted:
+		case core.MessageCommitted:
 			resolved = resolved || string(e.Message.ID) == sent.MessageID
-		case gotato.MessageDropped:
+		case core.MessageDropped:
 			if string(e.MessageID) == sent.MessageID {
 				resolved = true
 				if e.Why != "writer_gone" {

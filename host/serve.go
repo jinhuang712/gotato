@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -25,7 +25,7 @@ type runState struct {
 	s         *record.Record
 	writer    *store.Writer
 	saved     store.WriteStats
-	feed      *gotato.Feed
+	feed      *core.Feed
 	track     *tracker
 	sessionID string
 	// acquired is the shared Feed the Run holds, released when serve returns.
@@ -173,7 +173,7 @@ func (st *runState) serveLocked(ctx, runCtx context.Context) error {
 	if err != nil {
 		return st.abandon(runCtx, err)
 	}
-	var result gotato.RunResult
+	var result core.RunResult
 	result, st.runErr = st.promptWithDeadline(ctx, spec, live)
 	st.dropUntakenFollow(live, result)
 	st.detach(runCtx, live)
@@ -202,7 +202,7 @@ func (st *runState) abandon(runCtx context.Context, err error) error {
 // resolution of the Agent's ToolSources and ToolSets, runs under runCtx, so a
 // Stop or Drain that arrives before the handle reaches the live Session
 // cancels it.
-func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*gotato.Session, *record.AutoCompactor, error) {
+func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*core.Session, *record.AutoCompactor, error) {
 	r, s, handle := st.r, st.s, st.handle
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)
@@ -231,7 +231,7 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 // queueWaiting queues in the live Session what waits for it: the notice of
 // a long absence, the notices that wait in the Record and the messages that
 // followed the first one.
-func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile, live *gotato.Session) {
+func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile, live *core.Session) {
 	r, s, follow := st.r, st.s, st.follow
 	// The notices that wait in the Record are read before this Run queues
 	// any of its own.
@@ -255,11 +255,11 @@ func (st *runState) queueWaiting(ctx context.Context, spec profile.AgentProfile,
 
 // requeueNotices queues the notices kept in the Record in the live Session,
 // and drops those its queue has no room for.
-func requeueNotices(live *gotato.Session, kept []gotato.PendingNotice) {
+func requeueNotices(live *core.Session, kept []core.PendingNotice) {
 	// Notices that were queued and not committed, by an earlier Run or
 	// by a call between Runs, on this Instance or another, go in after
 	// this Run's prompt. The Record is where they wait.
-	queued := make([]gotato.Queued, len(kept))
+	queued := make([]core.Queued, len(kept))
 	for i, notice := range kept {
 		queued[i] = notice.Queued()
 	}
@@ -272,7 +272,7 @@ func requeueNotices(live *gotato.Session, kept []gotato.PendingNotice) {
 // Session under the Run's deadline: the request's Timeout, else the Agent's
 // RunTimeout. The caller's own deadline on ctx overrides it when it is
 // shorter, as any child context's does.
-func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentProfile, live *gotato.Session) (gotato.RunResult, error) {
+func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentProfile, live *core.Session) (core.RunResult, error) {
 	runDeadline := st.request.Timeout
 	if runDeadline == 0 {
 		runDeadline = spec.RunTimeout
@@ -314,8 +314,8 @@ func (st *runState) cleanupUnstarted(ctx context.Context, lockErr error) error {
 // that, as a Session at its message limit does): its message_queued is in the
 // Record, and no one else would close it.
 // [DATA-LOSS] a message reported queued must end committed or dropped, and the Run that never committed it does not drop it.
-func (st *runState) dropUntakenFollow(live *gotato.Session, result gotato.RunResult) {
-	if st.follow == nil || (st.runErr == nil && result.Status == gotato.RunStatusCompleted) {
+func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult) {
+	if st.follow == nil || (st.runErr == nil && result.Status == core.RunStatusCompleted) {
 		return
 	}
 	first := st.follow.first
@@ -324,7 +324,7 @@ func (st *runState) dropUntakenFollow(live *gotato.Session, result gotato.RunRes
 			return
 		}
 	}
-	dropQueued(live, []gotato.Queued{first}, "run_failed")
+	dropQueued(live, []core.Queued{first}, "run_failed")
 }
 
 // dropFollow reports the messages a following Run was to take as dropped, with

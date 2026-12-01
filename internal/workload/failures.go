@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
@@ -70,7 +70,7 @@ func runFailure(result host.RunResponse, err error) (failure, bool) {
 		return failure{kind: KindRun, cause: CauseStore, code: "not_persisted", message: err.Error()}, true
 	case errors.Is(err, record.ErrNotFound):
 		return failure{kind: KindRun, cause: CauseStore, code: "not_found", message: err.Error()}, true
-	case err == nil && result.Result.Status == gotato.RunStatusCompleted:
+	case err == nil && result.Result.Status == core.RunStatusCompleted:
 		return failure{}, false
 	}
 	var code models.ErrorCode

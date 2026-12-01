@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -27,7 +27,7 @@ func (startless) Notices(context.Context, func(contract.Notice)) error { return 
 // When the Daemon is gone and a new one does not start, the line over the
 // composer says so in place of "Reconnecting".
 func TestAFailedStartSaysSo(t *testing.T) {
-	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan gotato.Event, 1)}, posts: make(chan func(), 256)}
+	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1)}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: startless{r.daemon}, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)

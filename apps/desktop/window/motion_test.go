@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
@@ -24,7 +24,7 @@ const (
 
 // sampleUntil feeds the sample Run to an open conversation up to the Event
 // stop reports true for, and returns the Events that follow it.
-func (r *rig) sampleUntil(stop func(e gotato.Event) bool) []gotato.Event {
+func (r *rig) sampleUntil(stop func(e core.Event) bool) []core.Event {
 	r.t.Helper()
 	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
 	r.app.open("s1")
@@ -41,15 +41,15 @@ func (r *rig) sampleUntil(stop func(e gotato.Event) bool) []gotato.Event {
 }
 
 // isReply reports whether an Event starts the sample Run's written reply.
-func isReply(e gotato.Event) bool {
-	d, ok := e.(gotato.TextDelta)
+func isReply(e core.Event) bool {
+	d, ok := e.(core.TextDelta)
 	return ok && d.Text != ""
 }
 
 // lastToolResult reports whether an Event commits the sample Run's last
 // tool result, the moment before the model writes its reply.
-func lastToolResult(e gotato.Event) bool {
-	c, ok := e.(gotato.ToolResultCommitted)
+func lastToolResult(e core.Event) bool {
+	c, ok := e.(core.ToolResultCommitted)
 	return ok && c.CallID == "c6"
 }
 
@@ -96,9 +96,9 @@ func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 	rest := r.sampleUntil(lastToolResult)
 	f := newFilm(t, r.tt, "reply-streams", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: rigHeight / 2})
 	for _, e := range rest {
-		d, ok := e.(gotato.TextDelta)
+		d, ok := e.(core.TextDelta)
 		if !ok {
-			if _, ended := e.(gotato.ReplyEnded); ended {
+			if _, ended := e.(core.ReplyEnded); ended {
 				break
 			}
 			r.feed(e)
@@ -125,7 +125,7 @@ func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 	bottom := place(t, r.tt, "The composer no longer reads the Session directly.")
 	streamed := rows(r.tt, 0, bottom)
 	for _, e := range rest {
-		if _, ok := e.(gotato.ReplyEnded); ok {
+		if _, ok := e.(core.ReplyEnded); ok {
 			r.feed(e)
 		}
 	}

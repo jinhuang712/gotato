@@ -142,7 +142,7 @@ func WithListCache(ttl time.Duration) ToolSetOption {
 }
 
 // ToolSet is an MCP server as a models.ToolSet. Make one with NewToolSet and
-// install it with gotato.WithToolSet or WithFoldedToolSet. It is safe for
+// install it with core.WithToolSet or WithFoldedToolSet. It is safe for
 // concurrent use.
 type ToolSet struct {
 	name      string

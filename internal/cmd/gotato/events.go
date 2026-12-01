@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -38,7 +38,7 @@ func (c *cli) cmdEvents(args []string) int {
 }
 
 // eventsOfKind keeps the events of one kind, or all of them when kind is empty.
-func eventsOfKind(events []gotato.Event, kind string) []gotato.Event {
+func eventsOfKind(events []core.Event, kind string) []core.Event {
 	if kind == "" {
 		return events
 	}
@@ -53,10 +53,10 @@ func eventsOfKind(events []gotato.Event, kind string) []gotato.Event {
 
 // printEvents writes the events as one JSON array with --json, and as JSON
 // Lines otherwise.
-func (c *cli) printEvents(events []gotato.Event) int {
+func (c *cli) printEvents(events []core.Event) int {
 	if c.json {
 		if events == nil {
-			events = []gotato.Event{}
+			events = []core.Event{}
 		}
 		return c.writeJSON(events)
 	}

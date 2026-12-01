@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
@@ -47,13 +47,13 @@ func viewOf(t *testing.T, st store.Store, id string) view {
 	for _, event := range events {
 		line := fmt.Sprintf("%d %s", event.Head().Number, event.Kind())
 		switch e := event.(type) {
-		case gotato.MessageCommitted:
+		case core.MessageCommitted:
 			line += " " + models.TextOf(e.Message)
-		case gotato.ReplyEnded:
+		case core.ReplyEnded:
 			line += " " + models.TextOf(e.Message)
-		case gotato.RunEnded:
+		case core.RunEnded:
 			line += " " + string(e.Status)
-		case gotato.ToolEnded:
+		case core.ToolEnded:
 			line += " " + string(e.Status)
 		}
 		out.events = append(out.events, line)
@@ -301,7 +301,7 @@ func assertTakenOver(t *testing.T, st store.Store, id, dead string) {
 		t.Fatal(err)
 	}
 	for _, event := range events {
-		if claimed, ok := event.(gotato.SessionClaimed); ok && claimed.From == dead && claimed.Instance != dead {
+		if claimed, ok := event.(core.SessionClaimed); ok && claimed.From == dead && claimed.Instance != dead {
 			return
 		}
 	}
@@ -336,7 +336,7 @@ func TestProxyKeepsASessionOnItsWriter(t *testing.T) {
 	events, _ := store.StoredEvents(context.Background(), c.backing.Records, id, 0, 0)
 	writers := map[string]bool{}
 	for _, event := range events {
-		if claimed, ok := event.(gotato.SessionClaimed); ok && claimed.Why != gotato.ClaimWhyNewSession {
+		if claimed, ok := event.(core.SessionClaimed); ok && claimed.Why != core.ClaimWhyNewSession {
 			writers[claimed.Instance] = true
 		}
 	}

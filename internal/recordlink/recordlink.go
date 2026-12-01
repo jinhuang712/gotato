@@ -30,7 +30,7 @@ var (
 	// and returns who held the Claim, whether that holder was using the
 	// Session, and the Run that started and never ended.
 	Attach any
-	// TakeOver is func(*record.Record, string, gotato.ClaimWhy, models.RunID):
+	// TakeOver is func(*record.Record, string, core.ClaimWhy, models.RunID):
 	// it claims the Record for the instance and settles what the last writer
 	// left, with the Run that never ended from Attach.
 	TakeOver any
@@ -40,7 +40,7 @@ var (
 	// Release is func(*record.Record): it queues a session_released Event
 	// when the Record is busy.
 	Release any
-	// TakePending is func(*record.Record) ([]record.Entry, []gotato.Event,
+	// TakePending is func(*record.Record) ([]record.Entry, []core.Event,
 	// record.Header, error): the Entries of the pending Events, the Events,
 	// and the Header the store keeps once they are written.
 	TakePending any

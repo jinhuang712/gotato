@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 )
@@ -30,7 +30,7 @@ func TestRateLimitReachesTheRunAsRetryable(t *testing.T) {
 	server := refusingServer(http.StatusTooManyRequests, `{"error":{"message":"slow down"}}`, &calls)
 	defer server.Close()
 	client := newClientFor(t, wireOf(APIChatCompletions), server.URL, modelOf(models.ModelFacts{}), wire.WithRetry(wire.Retry{}))
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,15 +59,15 @@ func TestAnthropicContextWindowExceededIsAnOverflowNotAContinuation(t *testing.T
 	}))
 	defer server.Close()
 	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(models.ModelFacts{}), wire.WithRetry(wire.Retry{}))
-	limits := gotato.DefaultLimits()
+	limits := core.DefaultLimits()
 	limits.MaxTruncatedContinuations = 3
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client), gotato.WithLimits(limits))
+	session, err := core.NewSession(context.Background(), core.WithModel(client), core.WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err == nil || result.Status != gotato.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeContextOverflow {
+	if err == nil || result.Status != core.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeContextOverflow {
 		t.Fatalf("result = %+v, err = %v; want a failed Run with context_overflow", result, err)
 	}
 	if calls.Load() != 1 {

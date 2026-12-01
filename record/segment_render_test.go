@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestToolCallLinesEscapeTheArgumentsTheyQuote(t *testing.T) {
@@ -23,7 +23,7 @@ func TestToolCallLinesEscapeTheArgumentsTheyQuote(t *testing.T) {
 	var block string
 	for _, m := range f.rec.Segments()[0].Messages {
 		for _, part := range m.Parts {
-			if part.Metadata[gotato.MetaTag] == gotato.TagToolCalls {
+			if part.Metadata[core.MetaTag] == core.TagToolCalls {
 				block = part.Text
 			}
 		}

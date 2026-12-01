@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/testkit"
@@ -31,7 +31,7 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,13 +40,13 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 	if _, err := session.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
-	retries := recorder.OfKind(gotato.EventKindModelRetried)
+	retries := recorder.OfKind(core.EventKindModelRetried)
 	if len(retries) != 1 {
 		t.Fatalf("model_retried Events = %d, want 1: %v", len(retries), recorder.Kinds())
 	}
-	retried, ok := retries[0].(gotato.ModelRetried)
+	retried, ok := retries[0].(core.ModelRetried)
 	if !ok {
-		t.Fatalf("retries[0] = %T, want gotato.ModelRetried", retries[0])
+		t.Fatalf("retries[0] = %T, want core.ModelRetried", retries[0])
 	}
 	if retried.Attempt != 1 || retried.Error != "the provider answered 503" || retried.RunID == "" || retried.Number == 0 {
 		t.Fatalf("model_retried = %+v", retried)
@@ -55,9 +55,9 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 	retry, reply := -1, -1
 	for i, kind := range kinds {
 		switch kind {
-		case gotato.EventKindModelRetried:
+		case core.EventKindModelRetried:
 			retry = i
-		case gotato.EventKindReplyEnded:
+		case core.EventKindReplyEnded:
 			reply = i
 		}
 	}
@@ -120,7 +120,7 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+				session, err := core.NewSession(context.Background(), core.WithModel(client))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -129,13 +129,13 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 				if _, err := session.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 					t.Fatal(err)
 				}
-				retries := recorder.OfKind(gotato.EventKindModelRetried)
+				retries := recorder.OfKind(core.EventKindModelRetried)
 				if len(retries) != 1 {
 					t.Fatalf("model_retried Events = %d, want 1: %v", len(retries), recorder.Kinds())
 				}
-				retried, ok := retries[0].(gotato.ModelRetried)
+				retried, ok := retries[0].(core.ModelRetried)
 				if !ok {
-					t.Fatalf("retries[0] = %T, want gotato.ModelRetried", retries[0])
+					t.Fatalf("retries[0] = %T, want core.ModelRetried", retries[0])
 				}
 				if retried.Attempt != 1 || retried.WaitMS <= 0 || retried.Error != failure.error {
 					t.Fatalf("model_retried = %+v, want attempt 1, a wait, %q", retried, failure.error)

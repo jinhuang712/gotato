@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -28,7 +28,7 @@ type buildConfig struct {
 // step of a Run is written as it happens; without one the Record is, and keeps
 // the Session's Events in memory. extra options come after the Agent's own, and
 // NewSession refuses one that repeats a single-valued option.
-func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...gotato.SessionOption) (*gotato.Session, *record.AutoCompactor, error) {
+func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *record.AutoCompactor, error) {
 	transcript := sessionTranscript(s, config.writer)
 	instruction := spec.Instruction
 	if config.override.Instruction != "" {
@@ -37,43 +37,43 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	// Every Run has its Session compacted when the provider refuses a request
 	// as too long, and past the ceiling when there is one.
 	auto := record.AutoCompact(s, compactorFor(spec))
-	options := []gotato.SessionOption{
-		gotato.WithModel(spec.Model),
-		gotato.WithInstruction(instruction),
-		gotato.WithTranscript(transcript),
-		gotato.WithContextBuilder(contextBuilderOf(spec)),
-		gotato.WithCacheKey(sessionCacheKey(s)),
-		gotato.WithSampling(spec.Sampling),
+	options := []core.SessionOption{
+		core.WithModel(spec.Model),
+		core.WithInstruction(instruction),
+		core.WithTranscript(transcript),
+		core.WithContextBuilder(contextBuilderOf(spec)),
+		core.WithCacheKey(sessionCacheKey(s)),
+		core.WithSampling(spec.Sampling),
 	}
-	options = append(options, gotato.WithExtension(auto))
+	options = append(options, core.WithExtension(auto))
 	for _, extension := range spec.Extensions {
-		options = append(options, gotato.WithExtension(extension))
+		options = append(options, core.WithExtension(extension))
 	}
 	for _, set := range spec.ToolSets {
 		switch set.Mode {
 		case profile.ToolSetFolded:
-			options = append(options, gotato.WithFoldedToolSet(set.Set))
+			options = append(options, core.WithFoldedToolSet(set.Set))
 		case profile.ToolSetActive:
-			options = append(options, gotato.WithActiveToolSet(set.Set))
+			options = append(options, core.WithActiveToolSet(set.Set))
 		default:
-			options = append(options, gotato.WithToolSet(set.Set))
+			options = append(options, core.WithToolSet(set.Set))
 		}
 	}
 	if spec.ToolSearcher != nil {
-		options = append(options, gotato.WithToolSearcher(spec.ToolSearcher))
+		options = append(options, core.WithToolSearcher(spec.ToolSearcher))
 	}
 	source := &sessionTools{spec: spec, session: s}
-	options = append(options, gotato.WithToolSource(source), gotato.WithReadBack(r.readBack(spec, s)),
+	options = append(options, core.WithToolSource(source), core.WithReadBack(r.readBack(spec, s)),
 		// A Tool switched off for the Session is never in the catalog, found or loaded.
-		gotato.WithToolFilter(source.active))
+		core.WithToolFilter(source.active))
 	if spec.MaxEffect != models.ToolEffectUnspecified {
-		options = append(options, gotato.WithMaxEffect(spec.MaxEffect))
+		options = append(options, core.WithMaxEffect(spec.MaxEffect))
 	}
 	if spec.Limits != nil {
-		options = append(options, gotato.WithLimits(*spec.Limits))
+		options = append(options, core.WithLimits(*spec.Limits))
 	}
 	options = append(options, extra...)
-	agent, err := gotato.NewSession(ctx, options...)
+	agent, err := core.NewSession(ctx, options...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -82,11 +82,11 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 
 // sessionTranscript is the Transcript of a live Session over s: the writer
 // when there is one, or else s, unjournaled.
-func sessionTranscript(s *record.Record, writer *store.Writer) gotato.Transcript {
+func sessionTranscript(s *record.Record, writer *store.Writer) core.Transcript {
 	// Without a writer nothing is stored: the live Session numbers its Events
 	// on its own stream, and does not use the Record's numbers, which are
 	// positions in the log that this Run does not write.
-	var transcript gotato.Transcript = unjournaled{s}
+	var transcript core.Transcript = unjournaled{s}
 	if writer != nil {
 		transcript = writer
 	}
@@ -95,10 +95,10 @@ func sessionTranscript(s *record.Record, writer *store.Writer) gotato.Transcript
 
 // contextBuilderOf is the profile's ContextBuilder, or the full history when
 // it sets none.
-func contextBuilderOf(spec profile.AgentProfile) gotato.ContextBuilder {
+func contextBuilderOf(spec profile.AgentProfile) core.ContextBuilder {
 	builder := spec.ContextBuilder
 	if builder == nil {
-		builder = gotato.FullHistoryContext()
+		builder = core.FullHistoryContext()
 	}
 	return builder
 }
@@ -118,8 +118,8 @@ func (u unjournaled) LoadedTools() []string { return u.rec.LoadedTools() }
 // Capabilities says what a Run that is not saved has: the Record's ID and
 // loaded Tools, and no Journal, no Events and no spill, so the live Session
 // numbers its Events in memory and stores none.
-func (u unjournaled) Capabilities() gotato.Capabilities {
-	return gotato.Capabilities{ID: u.rec.ID(), Loaded: u}
+func (u unjournaled) Capabilities() core.Capabilities {
+	return core.Capabilities{ID: u.rec.ID(), Loaded: u}
 }
 
 // CacheKey is the ModelRequest.CacheKey the Runner gives every Turn of a

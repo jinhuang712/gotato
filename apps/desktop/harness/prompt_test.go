@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -24,7 +24,7 @@ func TestAPromptRunsOnAfterItsRequestEnds(t *testing.T) {
 	}
 	r.server.CloseClientConnections()
 	release()
-	eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 }
 
 // A Prompt is refused before admission with the runtime's status and code.
@@ -79,7 +79,7 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: long}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 1 })
+	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got, want := r.metadata(s.ID)[contract.SessionTitle], "The login page fails for every user who has a long password…"; got != want {
 		t.Errorf("stored title = %q, want %q", got, want)
 	}
@@ -88,7 +88,7 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d", status)
 	}
-	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) == 2 })
+	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
 	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Fix login" {
 		t.Errorf("stored title after the second run = %q, want Fix login", got)
 	}
@@ -134,13 +134,13 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 		t.Fatalf("message during a run = %d %+v, want 202 queued", status, sent)
 	}
 	release()
-	eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, gotato.RunStatusCompleted) >= 1 })
+	eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) >= 1 })
 	events, err := r.h.Runner().Events(t.Context(), s.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(events, func(e gotato.Event) bool {
-		q, ok := e.(gotato.MessageQueued)
+	if !slices.ContainsFunc(events, func(e core.Event) bool {
+		q, ok := e.(core.MessageQueued)
 		return ok && string(q.MessageID) == sent.MessageID
 	}) {
 		t.Errorf("no message_queued for %s", sent.MessageID)

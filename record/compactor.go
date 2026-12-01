@@ -6,7 +6,7 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
@@ -160,7 +160,7 @@ func isNilStore(store SegmentStore) bool {
 // nothing in it can end its tag early and speak as the system (034); and every
 // ref in the shapes CodeSegments writes names a Message or a Tool call among the
 // closed Messages, so it stays readable (043).
-func checkSegment(built gotato.Segment, closed []models.Message) error {
+func checkSegment(built core.Segment, closed []models.Message) error {
 	if len(built.Messages) == 0 {
 		return fmt.Errorf("%w: the Segment has no Messages", ErrBadPart)
 	}
@@ -181,7 +181,7 @@ func checkSegmentMessage(i int, message models.Message) error {
 		return fmt.Errorf("%w: Message %d of the Segment holds a tool call, a tool result or a notice", ErrBadPart, i+1)
 	}
 	for _, part := range message.Parts {
-		if tag, tagged := part.Metadata[gotato.MetaTag]; tagged {
+		if tag, tagged := part.Metadata[core.MetaTag]; tagged {
 			if err := checkTagged(tag, part); err != nil {
 				return fmt.Errorf("%w: Message %d: %w", ErrBadPart, i+1, err)
 			}
@@ -210,7 +210,7 @@ func checkTagged(tag string, part models.ContentPart) error {
 
 func isTag(tag string) bool {
 	switch tag {
-	case gotato.TagNotice, gotato.TagSegment, gotato.TagToolCalls, gotato.TagRecap:
+	case core.TagNotice, core.TagSegment, core.TagToolCalls, core.TagRecap:
 		return true
 	}
 	return false
@@ -219,7 +219,7 @@ func isTag(tag string) bool {
 // checkRefs requires each ref the Segment's own parts carry to name something
 // the Segment closed: a user or assistant Message by its ID, a Tool call by
 // the ID of its call or of its result.
-func checkRefs(built gotato.Segment, closed []models.Message) error {
+func checkRefs(built core.Segment, closed []models.Message) error {
 	messages, calls := map[string]bool{}, map[string]bool{}
 	for _, message := range closed {
 		if message.ToolResult != nil {

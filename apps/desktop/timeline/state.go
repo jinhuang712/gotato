@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -64,9 +64,9 @@ func New() *State {
 // Apply folds one Event in. A stored Event whose Number is not above Head is
 // ignored, so a replay is harmless. It reports whether anything a view shows
 // changed.
-func (s *State) Apply(e gotato.Event) bool {
+func (s *State) Apply(e core.Event) bool {
 	h := e.Head()
-	if e.Class() == gotato.EventClassStored && h.Number != 0 {
+	if e.Class() == core.EventClassStored && h.Number != 0 {
 		// [CONTRACT] a stored Event replayed on reattach is folded in once.
 		if h.Number <= s.head {
 			return false
@@ -81,70 +81,70 @@ func (s *State) Apply(e gotato.Event) bool {
 }
 
 // applyConversation folds the Events of replies and tool calls.
-func (s *State) applyConversation(e gotato.Event) bool {
+func (s *State) applyConversation(e core.Event) bool {
 	switch e := e.(type) {
-	case gotato.ReplyStarted:
+	case core.ReplyStarted:
 		return s.replyStarted(e)
-	case gotato.ReasoningDelta:
+	case core.ReasoningDelta:
 		return s.reasoningDelta(e)
-	case gotato.TextDelta:
+	case core.TextDelta:
 		return s.textDelta(e)
-	case gotato.ReplyPartKept:
+	case core.ReplyPartKept:
 		return s.replyPartKept(e)
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		return s.finishReply(e.Message, e.Model, false, e.Time)
-	case gotato.ReplyCutOff:
+	case core.ReplyCutOff:
 		return s.finishReply(e.Message, "", true, e.Time)
-	case gotato.ToolStarted:
+	case core.ToolStarted:
 		return s.toolStarted(e)
-	case gotato.ToolProgress:
+	case core.ToolProgress:
 		return s.toolProgress(e)
-	case gotato.ToolEnded:
+	case core.ToolEnded:
 		return s.toolEnded(e)
-	case gotato.ToolResultCommitted:
+	case core.ToolResultCommitted:
 		return s.toolResultCommitted(e)
-	case gotato.ToolResultSpilled:
+	case core.ToolResultSpilled:
 		return s.toolResultSpilled(e)
 	}
 	return false
 }
 
 // applySession folds the Events of Runs, messages, notices and compactions.
-func (s *State) applySession(e gotato.Event) bool {
+func (s *State) applySession(e core.Event) bool {
 	switch e := e.(type) {
-	case gotato.RunStarted:
+	case core.RunStarted:
 		return s.runStarted(e)
-	case gotato.RunEnded:
+	case core.RunEnded:
 		return s.runEnded(e)
-	case gotato.TurnStarted:
+	case core.TurnStarted:
 		s.run.Turns++
 		return true
-	case gotato.TurnEnded:
+	case core.TurnEnded:
 		s.closeOpen(e.Time)
 		s.context.Usage = e.Usage
 		return true
-	case gotato.ContextBuilt:
+	case core.ContextBuilt:
 		return s.contextBuilt(e)
-	case gotato.MessageQueued:
+	case core.MessageQueued:
 		return s.messageQueued(e)
-	case gotato.MessageCommitted:
+	case core.MessageCommitted:
 		return s.messageCommitted(e)
-	case gotato.MessageDropped:
+	case core.MessageDropped:
 		return s.messageDropped(e.MessageID, e.Source, e.Why, e.Time)
-	case gotato.MessageRejected:
+	case core.MessageRejected:
 		return s.messageDropped(e.MessageID, e.Source, e.Why, e.Time)
-	case gotato.NoticeCommitted:
+	case core.NoticeCommitted:
 		return s.noticeCommitted(e)
-	case gotato.SessionCreated:
+	case core.SessionCreated:
 		s.context.Compactions += len(e.Compactions)
 		return len(e.Compactions) > 0
-	case gotato.CompactionStarted:
+	case core.CompactionStarted:
 		s.compacting = true
 		return true
-	case gotato.CompactionFailed:
+	case core.CompactionFailed:
 		s.compacting = false
 		return true
-	case gotato.CompactionEnded:
+	case core.CompactionEnded:
 		return s.compactionEnded(e)
 	}
 	return false
@@ -198,13 +198,13 @@ func (s *State) activity() Activity {
 	return ActivityWaitingModel
 }
 
-func (s *State) runStarted(e gotato.RunStarted) bool {
-	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: gotato.RunStatusRunning}
+func (s *State) runStarted(e core.RunStarted) bool {
+	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: core.RunStatusRunning}
 	s.semantic.Status = ""
 	return true
 }
 
-func (s *State) runEnded(e gotato.RunEnded) bool {
+func (s *State) runEnded(e core.RunEnded) bool {
 	s.closeOpen(e.Time)
 	clear(s.running)
 	s.endOpen(e.Status)
@@ -217,14 +217,14 @@ func (s *State) runEnded(e gotato.RunEnded) bool {
 	s.run.ToolCalls = int(e.ToolCalls)
 	s.usage = addUsage(s.usage, e.Usage)
 	s.semantic.reconcile(e.Status)
-	if e.Status != gotato.RunStatusCompleted {
+	if e.Status != core.RunStatusCompleted {
 		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause},
 			"run_end:"+keyOf(string(e.RunID), e.Number))
 	}
 	return true
 }
 
-func (s *State) contextBuilt(e gotato.ContextBuilt) bool {
+func (s *State) contextBuilt(e core.ContextBuilt) bool {
 	c := &s.context
 	c.PrefixStable = c.PrefixHash != "" && c.PrefixHash == e.PrefixHash
 	c.PrefixHash = e.PrefixHash
@@ -237,7 +237,7 @@ func (s *State) contextBuilt(e gotato.ContextBuilt) bool {
 	return true
 }
 
-func (s *State) compactionEnded(e gotato.CompactionEnded) bool {
+func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	s.compacting = false
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
@@ -245,7 +245,7 @@ func (s *State) compactionEnded(e gotato.CompactionEnded) bool {
 	return true
 }
 
-func (s *State) noticeCommitted(e gotato.NoticeCommitted) bool {
+func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
 	item := &Item{Kind: ItemNotice, At: e.Time, Text: models.TextOf(e.Message)}
 	if e.Message.Notice != nil {
 		item.NoticeKind = e.Message.Notice.Kind

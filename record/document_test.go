@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -22,20 +22,20 @@ func TestLoadRejectsFutureSchema(t *testing.T) {
 }
 
 func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
-	var events []gotato.Event
+	var events []core.Event
 	for i := 1; i <= record.DefaultEventLimit+2; i++ {
-		events = append(events, gotato.TurnStarted{Number: uint64(i), Turn: models.TurnNumber(i)})
+		events = append(events, core.TurnStarted{Number: uint64(i), Turn: models.TurnNumber(i)})
 	}
 	doc := record.Document{ID: "x", SchemaVersion: record.SchemaVersion, Events: events}
 	s, err := record.FromDocument(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Write(context.Background(), []gotato.Event{gotato.TurnEnded{Header: journaltest.Header()}}); err != nil {
+	if _, err := s.Write(context.Background(), []core.Event{core.TurnEnded{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
 	}
 	got := s.Events()
-	if len(got) != record.DefaultEventLimit || got[0].Head().Turn != 4 || got[len(got)-1].Kind() != gotato.EventKindTurnEnded {
+	if len(got) != record.DefaultEventLimit || got[0].Head().Turn != 4 || got[len(got)-1].Kind() != core.EventKindTurnEnded {
 		t.Fatalf("events = %+v", got)
 	}
 }
@@ -45,7 +45,7 @@ func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 // dropped, not an error.
 func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	s := record.New()
-	if _, err := s.Write(context.Background(), []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}, gotato.TurnStarted{Header: journaltest.Header()}}); err != nil {
+	if _, err := s.Write(context.Background(), []core.Event{core.RunStarted{Header: core.NewHeader("", "run-1", 0)}, core.TurnStarted{Header: journaltest.Header()}}); err != nil {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(s.Snapshot())
@@ -56,7 +56,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := journaltest.KindsOf(doc.Events); len(kinds) != 2 || kinds[0] != gotato.EventKindRunStarted || kinds[1] != gotato.EventKindTurnStarted {
+	if kinds := journaltest.KindsOf(doc.Events); len(kinds) != 2 || kinds[0] != core.EventKindRunStarted || kinds[1] != core.EventKindTurnStarted {
 		t.Fatalf("document events = %v", kinds)
 	}
 	withFuture := []byte(`{"id":"x","schema_version":1,"events":[{"kind":"from_the_future"},{"kind":"turn_started","time":"2026-10-17T12:00:00Z"}]}`)
@@ -64,7 +64,7 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(withFuture, &future); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := journaltest.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != gotato.EventKindTurnStarted {
+	if kinds := journaltest.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != core.EventKindTurnStarted {
 		t.Fatalf("future document events = %v", kinds)
 	}
 }
@@ -123,7 +123,7 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 			if _, err := rec.CloseWithoutCheckpoint(rendered); err != nil {
 				t.Fatal(err)
 			}
-			if err := rec.CheckpointSegments(gotato.CompactionWhyOnDemand, []int{1}, rec.Tail()[2:], nil); err != nil {
+			if err := rec.CheckpointSegments(core.CompactionWhyOnDemand, []int{1}, rec.Tail()[2:], nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := writer.Flush(ctx); err != nil {
@@ -191,8 +191,8 @@ func TestCutOffReplyRebuiltFromPartsKeepsItsRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	header := gotato.NewHeader("run-cut", "run-x", 1)
-	if _, err := writer.Write(ctx, []gotato.Event{gotato.ReplyPartKept{Header: header, MessageID: "partial", Text: "half a reply"}}); err != nil {
+	header := core.NewHeader("run-cut", "run-x", 1)
+	if _, err := writer.Write(ctx, []core.Event{core.ReplyPartKept{Header: header, MessageID: "partial", Text: "half a reply"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Flush(ctx); err != nil {

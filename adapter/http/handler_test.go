@@ -18,7 +18,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
@@ -89,7 +89,7 @@ func TestSessionLifecycleOverHTTP(t *testing.T) {
 	}
 	var result host.RunResponse
 	_ = json.Unmarshal(body, &result)
-	if result.Result.Status != gotato.RunStatusCompleted || result.Result.Metrics.ToolCalls != 1 || result.Messages != 4 {
+	if result.Result.Status != core.RunStatusCompleted || result.Result.Metrics.ToolCalls != 1 || result.Messages != 4 {
 		t.Fatalf("result = %+v", result)
 	}
 
@@ -110,11 +110,11 @@ func TestSessionLifecycleOverHTTP(t *testing.T) {
 	}
 	lines := strings.SplitSeq(trimmed, "\n")
 	for line := range lines {
-		filtered, err := gotato.UnmarshalEvent([]byte(line))
+		filtered, err := core.UnmarshalEvent([]byte(line))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if filtered.Kind() != gotato.EventKindContextBuilt {
+		if filtered.Kind() != core.EventKindContextBuilt {
 			t.Fatalf("event kind = %q, want context_built", filtered.Kind())
 		}
 	}
@@ -237,7 +237,7 @@ func TestStreamRunSSE(t *testing.T) {
 		t.Fatalf("a Run's stream carries Instance Events: %v", events)
 	}
 	var result host.RunResponse
-	if err := json.Unmarshal([]byte(resultLine), &result); err != nil || result.Result.Status != gotato.RunStatusCompleted {
+	if err := json.Unmarshal([]byte(resultLine), &result); err != nil || result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("result = %s err=%v", resultLine, err)
 	}
 	found := false
@@ -339,7 +339,7 @@ func (s *failingSaveStore) fail(entries []record.Entry) bool {
 	defer s.mu.Unlock()
 	s.saves++
 	for _, entry := range entries {
-		if s.failFinal && entry.Kind == gotato.EventKindRunEnded {
+		if s.failFinal && entry.Kind == core.EventKindRunEnded {
 			return true
 		}
 	}
@@ -545,7 +545,7 @@ const panicSentinel = "password=panic-sentinel"
 
 type panickingStopper struct{}
 
-func (panickingStopper) Stop(context.Context, gotato.TurnSnapshot) (gotato.StopDecision, error) {
+func (panickingStopper) Stop(context.Context, core.TurnSnapshot) (core.StopDecision, error) {
 	panic(panicSentinel)
 }
 

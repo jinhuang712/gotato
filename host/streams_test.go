@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -227,7 +227,7 @@ func TestReconnectWaitsAreJittered(t *testing.T) {
 // replyOf is the loop a chat bot runs (FEATURES.md → F10.2): it returns the
 // text of the reply that ended the next Run to settle on a Session's stream,
 // that is, the last reply that asked for no tool.
-func replyOf(ctx context.Context, sub gotato.Subscription) (string, error) {
+func replyOf(ctx context.Context, sub core.Subscription) (string, error) {
 	var reply string
 	for {
 		event, err := sub.Next(ctx)
@@ -235,11 +235,11 @@ func replyOf(ctx context.Context, sub gotato.Subscription) (string, error) {
 			return "", err
 		}
 		switch e := event.(type) {
-		case gotato.ReplyEnded:
+		case core.ReplyEnded:
 			if e.ToolCalls == 0 {
 				reply = models.TextOf(e.Message)
 			}
-		case gotato.RunEnded:
+		case core.RunEnded:
 			return reply, nil
 		}
 	}
@@ -362,7 +362,7 @@ func TestSessionStreamHasNoGapAfterAnotherInstanceWrote(t *testing.T) {
 		if err != nil {
 			t.Fatalf("after %d: %v", prev, err)
 		}
-		if event.Class() != gotato.EventClassStored {
+		if event.Class() != core.EventClassStored {
 			continue
 		}
 		if number := event.Head().Number; number != prev+1 {
@@ -429,7 +429,7 @@ func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
 					}
 					return
 				}
-				if event.Class() == gotato.EventClassStored {
+				if event.Class() == core.EventClassStored {
 					t.Fatalf("the stream delivered Event %d (%s) of the Record created again", event.Head().Number, event.Kind())
 				}
 			}

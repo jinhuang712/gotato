@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 )
@@ -59,7 +59,7 @@ func TestChatReasoningContentIsKeptAndPassedBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	agent, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}

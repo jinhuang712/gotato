@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -32,7 +32,7 @@ func TestEverySentinelCarriesACode(t *testing.T) {
 		{record.ErrBadRecap, models.CodeModelProtocolFailure},
 		{record.ErrNoRecapContext, models.CodeInvalidArgument},
 		{testkit.ErrScriptExhausted, models.CodeModelFailure},
-		{gotato.ErrEventsLost, host.CodeCannotResume},
+		{core.ErrEventsLost, host.CodeCannotResume},
 	}
 	for _, c := range cases {
 		if !models.IsCode(c.err, c.code) {
@@ -81,7 +81,7 @@ func TestUnpersistedRunIsReported(t *testing.T) {
 	if !errors.Is(err, host.ErrNotPersisted) {
 		t.Fatalf("err = %v, want ErrNotPersisted", err)
 	}
-	if result.Result.Status != gotato.RunStatusFailed || !models.IsCode(result.Result.Error, models.CodeStoreFailure) || result.FinalText != "echo: hi" {
+	if result.Result.Status != core.RunStatusFailed || !models.IsCode(result.Result.Error, models.CodeStoreFailure) || result.FinalText != "echo: hi" {
 		t.Fatalf("run outcome lost: %+v", result)
 	}
 }
@@ -97,10 +97,10 @@ func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
 	}
 	instance := instanceRecorder(t, runner)
 	result, err := runner.Run(context.Background(), host.RunRequest{Prompt: "hi"})
-	if err != nil || result.Result.Status != gotato.RunStatusCompleted || result.Result.Error != nil || result.FinalText != "echo: hi" {
+	if err != nil || result.Result.Status != core.RunStatusCompleted || result.Result.Error != nil || result.FinalText != "echo: hi" {
 		t.Fatalf("a Run whose Events are all stored = %+v, %v, want completed without an error", result, err)
 	}
-	instance.Wait(5*time.Second, func(event gotato.Event) bool { return event.Kind() == host.EventKindStoreWriteFailed })
+	instance.Wait(5*time.Second, func(event core.Event) bool { return event.Kind() == host.EventKindStoreWriteFailed })
 	if len(instance.OfKind(host.EventKindStoreWriteFailed)) == 0 {
 		t.Fatalf("no store_write_failed warning among %v", instance.Kinds())
 	}
@@ -172,7 +172,7 @@ func TestUnpersistedFailedRunStillReportsSaveFailure(t *testing.T) {
 	if !errors.Is(err, modelErr) {
 		t.Fatalf("run error lost from the joined error: %v", err)
 	}
-	if result.Result.Status != gotato.RunStatusFailed {
+	if result.Result.Status != core.RunStatusFailed {
 		t.Fatalf("status = %q err=%v, want failed", result.Result.Status, result.Result.Error)
 	}
 }

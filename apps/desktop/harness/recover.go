@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -42,7 +42,7 @@ const sessionsPrefix = "/v1/sessions/"
 // openCall is a tool call a Record holds no result for.
 type openCall struct {
 	call    models.ToolCall
-	header  gotato.Header
+	header  core.Header
 	started bool
 }
 
@@ -185,7 +185,7 @@ func (h *Harness) writeResults(ctx context.Context, id string, calls []openCall)
 }
 
 // interruptedResult is the stored result of an open call.
-func interruptedResult(c openCall) gotato.ToolResultCommitted {
+func interruptedResult(c openCall) core.ToolResultCommitted {
 	text := NotRunToolResult
 	if c.started {
 		text = InterruptedToolResult
@@ -199,16 +199,16 @@ func interruptedResult(c openCall) gotato.ToolResultCommitted {
 		ID: models.MessageID("interrupted-" + string(c.call.ID)), RunID: c.header.RunID, Role: models.RoleToolResult,
 		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}, ToolResult: &result,
 	}
-	header := gotato.NewHeader(c.header.SessionID, c.header.RunID, c.header.Turn)
-	return gotato.ToolResultCommitted{Header: header, Message: message, CallID: c.call.ID, Status: result.Status}
+	header := core.NewHeader(c.header.SessionID, c.header.RunID, c.header.Turn)
+	return core.ToolResultCommitted{Header: header, Message: message, CallID: c.call.ID, Status: result.Status}
 }
 
 // openCalls returns the tool calls of events that have no result, in the
 // order the replies asked for them.
-func openCalls(events []gotato.Event) []openCall {
+func openCalls(events []core.Event) []openCall {
 	var order []models.ToolCallID
 	open := map[models.ToolCallID]*openCall{}
-	add := func(call models.ToolCall, header gotato.Header) *openCall {
+	add := func(call models.ToolCall, header core.Header) *openCall {
 		if c, ok := open[call.ID]; ok {
 			return c
 		}
@@ -219,13 +219,13 @@ func openCalls(events []gotato.Event) []openCall {
 	answered := map[models.ToolCallID]bool{}
 	for _, event := range events {
 		switch e := event.(type) {
-		case gotato.ReplyEnded:
+		case core.ReplyEnded:
 			for _, call := range e.Message.ToolCalls {
 				add(call, e.Head())
 			}
-		case gotato.ToolStarted:
+		case core.ToolStarted:
 			add(models.ToolCall{ID: e.CallID, ToolID: e.ToolID}, e.Head()).started = true
-		case gotato.ToolResultCommitted:
+		case core.ToolResultCommitted:
 			answered[e.CallID] = true
 		}
 	}

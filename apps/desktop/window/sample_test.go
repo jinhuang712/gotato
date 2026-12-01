@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -82,11 +82,11 @@ func sampleScripts(t *testing.T) []testkit.Script {
 // sampleEvents runs the sample conversation on a real Session with a fake
 // model and returns its Events, so the window is drawn from what the
 // runtime really sends.
-func sampleEvents(t *testing.T) []gotato.Event {
+func sampleEvents(t *testing.T) []core.Event {
 	t.Helper()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(sampleScripts(t)...)
-	session, err := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithTools(sampleTools()...))
+	session, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(sampleTools()...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func sampleEvents(t *testing.T) []gotato.Event {
 
 // sampleConversation opens the sample conversation in an App, with its
 // Events folded up to the one that stop reports true for.
-func sampleConversation(t *testing.T, stop func(e gotato.Event) bool) (*App, *conversation) {
+func sampleConversation(t *testing.T, stop func(e core.Event) bool) (*App, *conversation) {
 	t.Helper()
 	a := sampleApp()
 	cv := &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}

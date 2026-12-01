@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
@@ -134,7 +134,7 @@ func (h *Handler) events(w http.ResponseWriter, r *http.Request) {
 		if kind != "" && string(event.Kind()) != kind {
 			continue
 		}
-		data, err := gotato.MarshalEvent(event)
+		data, err := core.MarshalEvent(event)
 		if err != nil {
 			return
 		}

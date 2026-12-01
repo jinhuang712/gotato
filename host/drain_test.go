@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -128,7 +128,7 @@ func startGatedRuns(t *testing.T, ctx context.Context, a *host.Runner, model *ga
 		results[i] = make(chan error, 1)
 		go func() {
 			result, err := a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: fmt.Sprintf("p%d", i)})
-			if err == nil && (result.Result.Status != gotato.RunStatusCompleted || result.Reconnect != nil) {
+			if err == nil && (result.Result.Status != core.RunStatusCompleted || result.Reconnect != nil) {
 				err = fmt.Errorf("result = %+v, want completed and no reconnect", result)
 			}
 			results[i] <- err
@@ -153,7 +153,7 @@ func checkCommittedAndReleased(t *testing.T, ctx context.Context, open func() st
 		if len(messages) != 2 || models.TextOf(messages[1]) != fmt.Sprintf("done: p%d", i) {
 			t.Fatalf("Session %d = %d messages, want the prompt and its reply", i, len(messages))
 		}
-		if runs := view.Runs(); len(runs) != 1 || runs[0].Status != gotato.RunStatusCompleted {
+		if runs := view.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusCompleted {
 			t.Fatalf("Session %d runs = %+v, want one completed", i, runs)
 		}
 		checkReleased(t, open(), id, "instance-a")
@@ -210,7 +210,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 	wg.Wait()
 	close(outcomes)
 	for o := range outcomes {
-		if o.result.Result.Status != gotato.RunStatusCanceled || o.result.Result.RunID == "" {
+		if o.result.Result.Status != core.RunStatusCanceled || o.result.Result.RunID == "" {
 			t.Fatalf("a Run past the deadline = %+v, want a canceled Run", o.result.Result)
 		}
 		if o.result.Reconnect == nil || o.result.Reconnect.RetryAfterMS <= 0 {
@@ -225,7 +225,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if runs := view.Runs(); len(runs) != 1 || runs[0].Status != gotato.RunStatusCanceled {
+		if runs := view.Runs(); len(runs) != 1 || runs[0].Status != core.RunStatusCanceled {
 			t.Fatalf("runs = %+v, want one canceled", runs)
 		}
 		checkReleased(t, st, id, "instance-a")
@@ -296,7 +296,7 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 	}
 	select {
 	case result := <-queued:
-		if result.Result.Status != gotato.RunStatusCanceled {
+		if result.Result.Status != core.RunStatusCanceled {
 			t.Fatalf("queued status = %q, want canceled", result.Result.Status)
 		}
 	case <-time.After(2 * time.Second):
@@ -312,8 +312,8 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 // compaction's own write is refused. A deploy loses the compaction it was
 // asked to wait for.
 func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
-	store := newKindGate(memStore(), gotato.EventKindCompactionEnded)
-	hold := store.holds[gotato.EventKindCompactionEnded]
+	store := newKindGate(memStore(), core.EventKindCompactionEnded)
+	hold := store.holds[core.EventKindCompactionEnded]
 	runner := newRunnerOn(t, asStore(store), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}, noWarm)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

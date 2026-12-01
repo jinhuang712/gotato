@@ -1,7 +1,7 @@
 package record
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -16,12 +16,12 @@ import (
 func init() {
 	recordlink.StartWriting = func(s *Record, instance string) { s.startWriting(instance) }
 	recordlink.Attach = func(s *Record, instance string) (Claim, bool, models.RunID) { return s.attach(instance) }
-	recordlink.TakeOver = func(s *Record, instance string, why gotato.ClaimWhy, running models.RunID) {
+	recordlink.TakeOver = func(s *Record, instance string, why core.ClaimWhy, running models.RunID) {
 		s.takeOver(instance, why, running)
 	}
 	recordlink.Reclaim = func(s *Record) { s.reclaim() }
 	recordlink.Release = func(s *Record) { s.release() }
-	recordlink.TakePending = func(s *Record) ([]Entry, []gotato.Event, Header, error) { return s.takePending() }
+	recordlink.TakePending = func(s *Record) ([]Entry, []core.Event, Header, error) { return s.takePending() }
 	recordlink.Stored = func(s *Record, seq uint64) { s.stored(seq) }
 
 	recordlink.View = view

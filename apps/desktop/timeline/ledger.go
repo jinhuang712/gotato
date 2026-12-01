@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -43,29 +43,29 @@ func (s *State) Turns() []TurnUsage {
 }
 
 // applyTurns folds the Events that make the usage ledger.
-func (s *State) applyTurns(e gotato.Event) bool {
+func (s *State) applyTurns(e core.Event) bool {
 	switch e := e.(type) {
-	case gotato.TurnStarted:
+	case core.TurnStarted:
 		s.clock = turnClock{open: len(s.turns)}
 		s.turns = append(s.turns, TurnUsage{Number: len(s.turns) + 1, Run: e.RunID, Turn: e.Turn})
-	case gotato.ReplyStarted:
+	case core.ReplyStarted:
 		// A retried call starts again: the first token is timed from it.
 		s.clock.replyAt, s.clock.heard = e.Time, false
-	case gotato.TextDelta, gotato.ReasoningDelta, gotato.ReplyPartKept:
+	case core.TextDelta, core.ReasoningDelta, core.ReplyPartKept:
 		s.heard(e.Head().Time)
-	case gotato.ReplyEnded:
+	case core.ReplyEnded:
 		if t := s.openTurn(); t != nil && e.Model != "" {
 			t.Model = e.Model
 		}
 		if onlyCalls(e.Message) {
 			s.heard(e.Time)
 		}
-	case gotato.TurnEnded:
+	case core.TurnEnded:
 		if t := s.openTurn(); t != nil {
 			t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
 		}
 		s.clock.open = -1
-	case gotato.RunEnded:
+	case core.RunEnded:
 		s.clock.open = -1
 	default:
 		return false

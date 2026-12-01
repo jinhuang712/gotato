@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/testkit"
@@ -137,17 +137,17 @@ func tinyClient(t *testing.T, server *tinyServer, conn wire.Connection, opts ...
 func TestACustomWireIsRestartedAfterACutWithOutputWhenASessionListens(t *testing.T) {
 	server := newTinyServer(t, tinyCut(t, "half an ans"), tinyReply("the whole answer", "END"))
 	client := tinyClient(t, server, wire.Connection{})
-	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
+	session, err := core.NewSession(context.Background(), core.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close(context.Background()) })
 	recorder := testkit.RecordEvents(session)
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
+	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if len(recorder.OfKind(gotato.EventKindModelRetried)) != 1 || server.calls() != 2 {
+	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 || server.calls() != 2 {
 		t.Fatalf("events = %v, calls = %d", recorder.Kinds(), server.calls())
 	}
 }

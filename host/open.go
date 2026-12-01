@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/host/internal/warm"
 	"github.com/jinhuang712/gotato/store"
@@ -66,7 +66,7 @@ func (r *Runner) create(ctx context.Context, s *record.Record, agent string, opt
 // returns them, for the caller to publish to the Feed of the Record it opened,
 // whose epoch only the load tells (publishOpened). The caller sets the
 // Writer's publisher before it writes again.
-func (r *Runner) open(ctx context.Context, sessionID string) (*store.Writer, []gotato.Event, error) {
+func (r *Runner) open(ctx context.Context, sessionID string) (*store.Writer, []core.Event, error) {
 	if err := r.live(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -106,10 +106,10 @@ type openWait struct {
 
 // openOnce tries once to open a stored Session for writing, and returns the
 // Events the open wrote.
-func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) (*store.Writer, []gotato.Event, error) {
+func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) (*store.Writer, []core.Event, error) {
 	name := r.id()
-	var early []gotato.Event
-	keep := func(event gotato.Event) { early = append(early, event) }
+	var early []core.Event
+	keep := func(event core.Event) { early = append(early, event) }
 	options := []store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withHolderCheck(r.holderCheck), withPublisher(keep)}
 	if wait.waited {
 		options = append(options, withWaited())
@@ -143,11 +143,11 @@ func (r *Runner) openFailure(ctx context.Context, sessionID string, err error) e
 func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWait) error {
 	remaining := wait.deadline.Sub(r.clock.Now())
 	if remaining <= 0 {
-		r.notice(RunRejected{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
 		return busyElsewhere(r.heartbeat.Wait)
 	}
 	if !wait.waited {
-		r.notice(RunWaiting{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunWaiting{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
 	}
 	wait.waited = true
 	if err := clock.Sleep(ctx, r.clock, min(wait.pause, remaining)); err != nil {
@@ -175,7 +175,7 @@ func busyElsewhere(retryAfter time.Duration) error {
 // its work with the store before the claim, which a copy that has written for
 // earlier Runs needs to count this Run's writes alone. The Events the claim
 // wrote come back for the caller to publish, as open returns them.
-func (r *Runner) acquire(ctx context.Context, sessionID string) (writer *store.Writer, early []gotato.Event, before *store.WriteStats, err error) {
+func (r *Runner) acquire(ctx context.Context, sessionID string) (writer *store.Writer, early []core.Event, before *store.WriteStats, err error) {
 	if entry := r.warm.Take(sessionID); entry != nil {
 		writer, early, before, err = r.acquireWarm(ctx, sessionID, entry)
 		if writer != nil || err != nil {
@@ -189,7 +189,7 @@ func (r *Runner) acquire(ctx context.Context, sessionID string) (writer *store.W
 // acquireWarm is acquire with the warm copy entry: the copy's Writer, claimed
 // again, or the error of the Run, or no Writer and no error when the copy is
 // of no use and the Session is loaded from the store.
-func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.Entry[*warmCopy]) (*store.Writer, []gotato.Event, *store.WriteStats, error) {
+func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.Entry[*warmCopy]) (*store.Writer, []core.Event, *store.WriteStats, error) {
 	kept := entry.Value
 	w := kept.writer
 	stale, staleErr := w.Stale(ctx)
@@ -212,8 +212,8 @@ func (r *Runner) acquireWarm(ctx context.Context, sessionID string, entry *warm.
 			return nil, nil, nil, err
 		}
 		base := w.Stats()
-		var claimed []gotato.Event
-		setPublisher(w, func(event gotato.Event) { claimed = append(claimed, event) })
+		var claimed []core.Event
+		setPublisher(w, func(event core.Event) { claimed = append(claimed, event) })
 		err := resume(ctx, w)
 		if err == nil {
 			return w, claimed, &base, nil

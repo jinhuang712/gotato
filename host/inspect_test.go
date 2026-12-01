@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
@@ -17,7 +17,7 @@ import (
 // briefNote is a ContextTransformer that puts a note in front of the history.
 type briefNote struct{}
 
-func (briefNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) ([]models.Message, error) {
+func (briefNote) Transform(_ context.Context, snapshot core.ContextSnapshot) ([]models.Message, error) {
 	return append([]models.Message{models.UserMessage("note: answer briefly")}, snapshot.Messages...), nil
 }
 
@@ -53,8 +53,8 @@ func TestInspectMatchesTheNextRun(t *testing.T) {
 	}
 
 	var prefix any
-	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Continue: true}, func(event gotato.Event) error {
-		if built, ok := event.(gotato.ContextBuilt); ok {
+	if _, err := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Continue: true}, func(event core.Event) error {
+		if built, ok := event.(core.ContextBuilt); ok {
 			prefix = built.PrefixHash
 		}
 		return nil

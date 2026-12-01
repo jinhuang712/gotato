@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -58,7 +58,7 @@ func (c *cli) reportMessageRun(run host.RunResponse, err error) int {
 	switch {
 	case errors.Is(err, host.ErrNotPersisted):
 		code = ExitError
-	case outcome.Status != gotato.RunStatusCompleted:
+	case outcome.Status != core.RunStatusCompleted:
 		code = ExitRunIncomplete
 	}
 	if c.machine() {
@@ -91,7 +91,7 @@ func (c *cli) sessionNotice(args []string) int {
 	if strings.TrimSpace(*kind) == "" {
 		return c.usageError("session notice needs --kind")
 	}
-	if gotato.ReservedNoticeKind(*kind) {
+	if core.ReservedNoticeKind(*kind) {
 		return c.usageError("--kind " + *kind + " is reserved for Gotato's own notices")
 	}
 	text, err := c.readPrompt(positionals[1:])
