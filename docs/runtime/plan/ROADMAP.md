@@ -8,7 +8,7 @@ The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](..
 
 - **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`.
 - **What drives the next runtime work:** Fixes and missing public-API capabilities surfaced by `apps/desktop` ([../../../apps/desktop/plan/ROADMAP.md](../../../apps/desktop/plan/ROADMAP.md)) or cloud service use.
-- **Open issues:** 6 items in [ISSUES.md](ISSUES.md) (`I1` live goals driver, `I2` `lookup` 0.01 ms per-Turn overhead, `I3` mid-Run custom app events/metadata in `Record`, `I4` guides and goals that still describe 0.3.0, `I5` no scenario on a real cluster, `I6` three goals of the model layer with no check).
+- **Open issues:** 6 items in [ISSUES.md](ISSUES.md) (`I1` live goals driver, `I2` `lookup` 0.01 ms per-Turn overhead, `I3` mid-Run custom app events/metadata in `Record`, `I4` guides and goals that still describe 0.3.0, `I5` no scenario on a real cluster, `I6` three checks the model layer lacks).
 - **Open discussions:** 1 in [TODO.md](TODO.md).
 
 ## Summary
