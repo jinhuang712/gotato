@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/llm/provider"
 	"github.com/jinhuang712/gotato/profile"
 )
 
@@ -43,8 +44,8 @@ func parseProfile(name string) (model, effort string) {
 
 // setup is the providers and the person's choices as their files stand,
 // with the models of the providers in use and of the providers of also.
-func (h *Harness) setup(also ...string) provider.Setup {
-	return provider.Read(asking{store: h.catalog, also: also}, h.cfg.GlobalDir, h.cfg.Getenv)
+func (h *Harness) setup(also ...string) accounts.Setup {
+	return accounts.Read(asking{store: h.catalog, also: also}, h.cfg.GlobalDir, h.cfg.Getenv)
 }
 
 // asking is the catalog in use, which also gives the models of the
@@ -73,7 +74,7 @@ func providerOf(model string) string {
 // Session used last, else the defaults. It refuses a model no connected
 // provider has, and an effort the Prompt names that the model does not
 // take; an effort it did not name becomes one the model takes.
-func (h *Harness) choose(s provider.Setup, f facts, p contract.Prompt) (model, effort string, err error) {
+func (h *Harness) choose(s accounts.Setup, f facts, p contract.Prompt) (model, effort string, err error) {
 	id := cmp.Or(p.Model, f.model, s.Default.Model)
 	if id == "" {
 		return "", "", errNoKey
@@ -135,13 +136,13 @@ func (h *Harness) buildModel(model, effort string) (gotato.Model, error) {
 	if h.cfg.NewModel != nil {
 		return h.cfg.NewModel(model, effort)
 	}
-	return &providerModel{read: func() provider.Setup { return h.setup() }, id: model, effort: effort}, nil
+	return &providerModel{read: func() accounts.Setup { return h.setup() }, id: model, effort: effort}, nil
 }
 
 // keySet reports whether a Prompt has a model to reach: Config.NewModel, or
 // a connected provider. The first time it finds a key that was missing, or
 // misses one that was there, it tells every Client the catalog changed.
-func (h *Harness) keySet(s provider.Setup) bool {
+func (h *Harness) keySet(s accounts.Setup) bool {
 	set := h.cfg.NewModel != nil || s.Connected()
 	h.mu.Lock()
 	changed := set != h.keySeen
@@ -157,7 +158,7 @@ func (h *Harness) keySet(s provider.Setup) bool {
 // providers and the person's files on each call, so a key written while the
 // Daemon runs serves the next Run.
 type providerModel struct {
-	read       func() provider.Setup
+	read       func() accounts.Setup
 	id, effort string
 
 	mu    sync.Mutex

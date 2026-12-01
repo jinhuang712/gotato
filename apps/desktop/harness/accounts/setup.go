@@ -1,4 +1,9 @@
-package provider
+// Package accounts holds the person's account on this machine: the key
+// file, which connects a provider, and the models file, which states the
+// default, the models offered, and providers the catalog lacks. It reads and
+// writes both, puts them over the catalog of providers, and lists the
+// providers and models as the window reads them.
+package accounts
 
 import (
 	"cmp"
@@ -6,44 +11,23 @@ import (
 	"maps"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/llm/provider"
 )
 
 // newestShown is how many models of a connected provider are offered when
 // the person names none.
 const newestShown = 4
 
-// idSeparator parts a provider from a model in a model ID.
-const idSeparator = "/"
-
-// preferredEffort is the effort a model is given when nothing names one and
-// it takes it.
-const preferredEffort = "high"
-
 // Account is a provider as the person has it: the catalog's facts with the
 // person's put over them, and its key.
 type Account struct {
-	ID string
-	catalog.Provider
+	provider.Account
 	// Added is true when the person names the provider in the models file.
 	Added bool
-	// key is the provider's key; empty is not connected. It is never
-	// written out.
-	key string
-}
-
-// Connected reports whether the provider's key is set.
-func (a Account) Connected() bool { return a.key != "" }
-
-// KeyVariable is the variable to set the provider's key in.
-func (a Account) KeyVariable() string {
-	if len(a.Env) == 0 {
-		return ""
-	}
-	return a.Env[0]
 }
 
 // Setup is every provider and the person's choices, as their files stand
@@ -51,6 +35,9 @@ func (a Account) KeyVariable() string {
 type Setup struct {
 	// Accounts are every provider, by ID.
 	Accounts []Account
+	// reach are the providers of Accounts, as a model is found and built on
+	// them.
+	reach []provider.Account
 	// Default is the model and effort a new conversation uses: the person's,
 	// else the cheapest model offered. Its Model is empty when no provider is
 	// connected.
@@ -87,7 +74,9 @@ func Read(src catalog.Source, dir string, getenv func(string) string) Setup {
 			continue
 		}
 		_, added := settings.Providers[id]
-		s.Accounts = append(s.Accounts, Account{ID: id, Provider: p, Added: added, key: keyOf(p.Env, getenv, keys)})
+		a := provider.NewAccount(id, p, keyOf(p.Env, getenv, keys))
+		s.Accounts = append(s.Accounts, Account{Account: a, Added: added})
+		s.reach = append(s.reach, a)
 	}
 	s.show = settings.Show
 	s.Default = s.defaultOf(settings.Default)
@@ -154,56 +143,19 @@ func (s Setup) Connected() bool {
 	return slices.ContainsFunc(s.Accounts, Account.Connected)
 }
 
-// Found is a model of a provider.
-type Found struct {
-	// ID is the model's whole ID, "<provider>/<model>", and Name its ID
-	// at its provider.
-	ID, Name string
-	Account  Account
-	catalog.Model
-}
-
 // Find finds a model by its whole ID. An ID with no known provider is the
 // model of the first connected provider that has it, as a Session made
 // before IDs named providers stored it.
-func (s Setup) Find(id string) (Found, bool) {
-	if provider, name, ok := strings.Cut(id, idSeparator); ok {
-		for _, a := range s.Accounts {
-			if m, has := a.Models[name]; has && a.ID == provider {
-				return Found{ID: id, Name: name, Account: a, Model: m}, true
-			}
-		}
-	}
-	for _, a := range s.Accounts {
-		if m, has := a.Models[id]; has && a.Connected() {
-			return Found{ID: a.ID + idSeparator + id, Name: id, Account: a, Model: m}, true
-		}
-	}
-	return Found{}, false
-}
+func (s Setup) Find(id string) (provider.Found, bool) { return provider.Find(s.reach, id) }
 
-// Takes reports whether the model takes effort; an empty effort is taken by
-// a model that takes none.
-func (f Found) Takes(effort string) bool {
-	if len(f.Efforts) == 0 {
-		return effort == ""
-	}
-	return slices.Contains(f.Efforts, effort)
-}
+// New returns the Model of a model ID and an effort, on its provider's wire,
+// endpoint and key.
+func (s Setup) New(id, effort string) (gotato.Model, error) { return provider.New(s.reach, id, effort) }
 
-// EffortOr is effort when the model takes it, else the effort the model is
-// given by default: high when it takes it, else its least, else none.
-func (f Found) EffortOr(effort string) string {
-	switch {
-	case len(f.Efforts) == 0:
-		return ""
-	case f.Takes(effort):
-		return effort
-	case f.Takes(preferredEffort):
-		return preferredEffort
-	default:
-		return f.Efforts[0]
-	}
+// Describe is what the Model of a model ID and an effort says of itself, and
+// of an ID no provider has, its name and an unknown window.
+func (s Setup) Describe(id, effort string) gotato.ModelConfig {
+	return provider.Describe(s.reach, id, effort)
 }
 
 // Offered are the models the selector offers: the ones the person shows,
@@ -226,7 +178,7 @@ func (s Setup) shown() []contract.ModelInfo {
 	var out []contract.ModelInfo
 	for _, id := range s.show {
 		if found, ok := s.Find(id); ok && found.Account.Connected() {
-			out = append(out, found.Info())
+			out = append(out, infoOf(found))
 		}
 	}
 	return out
@@ -245,13 +197,13 @@ func (a Account) All() []contract.ModelInfo {
 	})
 	out := make([]contract.ModelInfo, 0, len(names))
 	for _, name := range names {
-		out = append(out, Found{ID: a.ID + idSeparator + name, Name: name, Account: a, Model: a.Models[name]}.Info())
+		out = append(out, infoOf(a.Model(name)))
 	}
 	return out
 }
 
-// Info is the model as the catalog route lists it.
-func (f Found) Info() contract.ModelInfo {
+// infoOf is the model as the catalog route lists it.
+func infoOf(f provider.Found) contract.ModelInfo {
 	return contract.ModelInfo{
 		ID: f.ID, Name: cmp.Or(f.Model.Name, f.Name), Provider: cmp.Or(f.Account.Name, f.Account.ID),
 		WindowTokens: f.Window, Efforts: f.Efforts, Rates: ratesOf(f.Rates),

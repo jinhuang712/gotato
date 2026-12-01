@@ -9,9 +9,19 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
+
+// account is the provider p of the facts in JSON, with a key.
+func account(t *testing.T, key, facts string) Account {
+	t.Helper()
+	var p catalog.Provider
+	if err := json.Unmarshal([]byte(facts), &p); err != nil {
+		t.Fatal(err)
+	}
+	return NewAccount("p", p, key)
+}
 
 // seen is the one request a fake provider got.
 type seen struct {
@@ -49,11 +59,9 @@ func TestEachWireTalksToItsEndpoint(t *testing.T) {
 			s := &seen{}
 			server := httptest.NewServer(http.HandlerFunc(s.serve))
 			defer server.Close()
-			dir := t.TempDir()
-			write(t, dir, contract.KeyFile, "WIRE_KEY=k-"+c.wire+"\n")
-			write(t, dir, contract.ModelsFile, `{"providers": {"p": {"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
-				`", "key": "WIRE_KEY", "models": {"m-1": {"window": 1000, "efforts": ["low", "high"]}}}}}`)
-			m, err := Read(testCatalog(), dir, env{}.get).New("p/m-1", "high")
+			p := account(t, "k-"+c.wire, `{"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
+				`", "models": {"m-1": {"window": 1000, "efforts": ["low", "high"]}}}`)
+			m, err := New([]Account{p}, "p/m-1", "high")
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
@@ -82,7 +90,9 @@ func TestEachWireTalksToItsEndpoint(t *testing.T) {
 
 // A model of a provider with no key is not built.
 func TestAModelWithNoKeyIsNotBuilt(t *testing.T) {
-	if _, err := Read(testCatalog(), "", env{}.get).New("anthropic/a1", ""); err != ErrNotConnected {
+	a := NewAccount("anthropic", catalog.Provider{Wire: catalog.WireAnthropicMessages, Endpoint: "https://api.anthropic.test/v1/messages",
+		Models: map[string]catalog.Model{"a1": {Window: 1000}}}, "")
+	if _, err := New([]Account{a}, "anthropic/a1", ""); err != ErrNotConnected {
 		t.Errorf("New with no key = %v, want ErrNotConnected", err)
 	}
 }
@@ -107,11 +117,9 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 			s := &seen{}
 			server := httptest.NewServer(http.HandlerFunc(s.serve))
 			defer server.Close()
-			dir := t.TempDir()
-			write(t, dir, contract.KeyFile, "WIRE_KEY=k\n")
-			write(t, dir, contract.ModelsFile, `{"providers": {"p": {"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
-				`", "key": "WIRE_KEY", "models": {"m-1": {"window": 100000`+c.output+`}}}}}`)
-			m, err := Read(testCatalog(), dir, env{}.get).New("p/m-1", "")
+			p := account(t, "k", `{"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
+				`", "models": {"m-1": {"window": 100000`+c.output+`}}}`)
+			m, err := New([]Account{p}, "p/m-1", "")
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}

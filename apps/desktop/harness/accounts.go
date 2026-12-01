@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
+	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/llm/catalog"
 )
@@ -45,12 +45,12 @@ func (h *Harness) setKey(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	h.changeKey(w, r, func(variable string) error { return provider.SetKey(h.cfg.GlobalDir, variable, body.Value) })
+	h.changeKey(w, r, func(variable string) error { return accounts.SetKey(h.cfg.GlobalDir, variable, body.Value) })
 }
 
 // removeKey answers DELETE RouteProviderKey.
 func (h *Harness) removeKey(w http.ResponseWriter, r *http.Request) {
-	h.changeKey(w, r, func(variable string) error { return provider.RemoveKey(h.cfg.GlobalDir, variable) })
+	h.changeKey(w, r, func(variable string) error { return accounts.RemoveKey(h.cfg.GlobalDir, variable) })
 }
 
 // changeKey runs change on the key variable of the provider the request
@@ -94,7 +94,7 @@ func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	id, entry, err := h.entryOf(body)
 	if err == nil {
-		err = provider.AddProvider(h.cfg.GlobalDir, id, entry)
+		err = accounts.AddProvider(h.cfg.GlobalDir, id, entry)
 	}
 	if err != nil {
 		writeError(w, failureOf(err))
@@ -107,19 +107,19 @@ func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 
 // entryOf is the ID and the models file's entry of a new provider: the
 // catalog's, or one of the person's own.
-func (h *Harness) entryOf(p contract.NewProvider) (string, provider.Entry, error) {
+func (h *Harness) entryOf(p contract.NewProvider) (string, accounts.Entry, error) {
 	if p.Name == "" {
 		c, _ := h.catalog.Lean(nil)
 		if _, ok := c.Providers[p.ID]; !ok {
-			return "", provider.Entry{}, errNoProvider
+			return "", accounts.Entry{}, errNoProvider
 		}
-		return p.ID, provider.Entry{}, nil
+		return p.ID, accounts.Entry{}, nil
 	}
 	id := slug(p.Name)
 	if err := h.checkOwn(id, p); err != nil {
-		return "", provider.Entry{}, err
+		return "", accounts.Entry{}, err
 	}
-	entry := provider.Entry{Key: p.KeyVariable}
+	entry := accounts.Entry{Key: p.KeyVariable}
 	entry.Name, entry.Wire, entry.Endpoint = p.Name, catalog.Wire(p.Wire), p.Endpoint
 	entry.Models = map[string]catalog.Model{}
 	for _, name := range p.Models {
@@ -201,7 +201,7 @@ func (h *Harness) writesConfig(route http.HandlerFunc) http.HandlerFunc {
 // failureOf is the runtime error of a failed change: a change the writers
 // refuse is the caller's, and its words name no key.
 func failureOf(err error) error {
-	if errors.Is(err, provider.ErrInvalid) {
+	if errors.Is(err, accounts.ErrInvalid) {
 		return gotato.ErrorOf(gotato.CodeInvalidArgument, err.Error())
 	}
 	return err
