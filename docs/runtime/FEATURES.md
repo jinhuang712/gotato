@@ -1107,7 +1107,7 @@ Gotato speaks Chat Completions, Responses and Anthropic Messages, each implement
 
 **Status:** ✅
 
-Gotato keeps no table of providers or models and reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer.
+The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it.
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/model.md](specs/model.md)
@@ -2095,7 +2095,6 @@ Every error answers three questions where it is made: its code says what happene
 ## Later, if needed
 
 - **Telemetry adapters:** a package that maps an instance's Events onto OpenTelemetry, when teams stop writing their own.
-- **A model catalog:** model names and prices beside the providers, if teams keep copying the same facts; a window would still be stated, never looked up.
 - **Provider rate-limit information:** limits, remaining calls and reset time with the usage, when a service needs to pace itself.
 - **Idempotency keys:** a repeated request ID not run twice, when a caller cannot avoid repeats.
 - **Examples:** one-shot use, a persistent Session, compaction, forks and dynamic tools, once the API settles.
