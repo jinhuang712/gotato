@@ -254,6 +254,18 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] Where the result of an interrupted call lives
+
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- description: A Daemon that stops in the middle of a tool call leaves that call with no result. Two mechanisms answer it. The runtime works out a result at every load, in memory, and writes nothing: a call that started "stopped, and whether it took effect is unknown", one that never started "was not run". The harness, when a new Daemon first touches the Session, writes a result of its own wording into the store, under an Instance of its own, and so goes around `host.Runner` ([011](decisions/011-one-door-into-the-daemon-and-one-into-the-runtime.md)). Since 2026-12-01 the window shows a call of an ended Run as failed whether a result is stored or not. Open: keep the stored result (the Record then says what happened, and exports and the Context view show it), or drop the harness's writing and let the runtime's answer serve (one mechanism, and the last detour goes; the stored Record keeps the call with no result, and the wording is the runtime's).
+- created: 2026-12-01
+- status: OPEN
+- found: while the harness's detours around the Runner were returned to the runtime
+- related: [F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording)
+- next: The maintainer picks one; if the stored result stays, the runtime needs a public call that stores it.
+
+---
+
 ### [P2][DISCUSSION] What quoting covers
 
 - checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)

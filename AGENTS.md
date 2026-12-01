@@ -54,12 +54,14 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 |---|---|
 | `README.md`, `ROADMAP.md`, `AGENTS.md`, `CONTRIBUTING.md` | Monorepo front page, master roadmap dashboard, unified rulebook, and contributing/release guide |
 | `docs/runtime/` | Gotato Runtime docs: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `FEATURES.md`, `RUNBOOK.md`, `CHANGELOG.md`, `plan/` (`GOALS`, `ROADMAP`, `ISSUES`, `TODO`, `decisions/`), `specs/` |
-| `scripts/` | `check.sh` runs every check, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds its built-in catalog of models, `desktop-measure.sh` takes its measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
-| `gotato/`, `ref/`, `record/`, `store/`, `profile/`, `host/` | The layers of the runtime, from the core down to the host (see *Hard architectural rules*) |
+| `scripts/` | `check.sh` runs every check, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds the built-in catalog of models in `llm`, `desktop-measure.sh` takes the app's measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
+| `core/` | The values an agent and a model exchange: the Message, the Model and Tool interfaces, an error and its code, the reading of one reply. It imports the standard library alone |
+| `gotato/`, `ref/`, `record/`, `store/`, `profile/`, `host/` | The layers of the runtime, from the Loop and the live Session up to the host (see *Hard architectural rules*) |
 | `store/storetest/` | The Store contract suite |
 | `model/`, `testkit/` | The bridge to a model over HTTP, and the fakes for tests |
 | `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools (`reftasks`, `workload`, `fakemodel`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, and `gatewayconf`) |
 | `adapter/http/`, `adapter/mcp/` | Adapters, each a Go module of its own |
+| `llm/` | The providers of models: their catalog (`llm/catalog`) and the building of a connection to one (`llm/provider`), a Go module of its own that imports `core` and `model` alone |
 | `examples/larkbot/` | An application example, a Go module of its own |
 | `bench/refservice/` | The reference service that Runtime `GOALS` measures, a Go module of its own |
 | `apps/desktop/` | Gotato Desktop: the native desktop client, daemon/harness cluster, headless command, and its product docs, a Go module of its own |
@@ -67,7 +69,7 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |
 
-There are seven Go modules: the root (`.`), `adapter/http`, `adapter/mcp`, `internal/cmd/gotato`, `examples/larkbot`, `bench/refservice`, and `apps/desktop`. CI checks each of them.
+There are eight Go modules: the root (`.`), `adapter/http`, `adapter/mcp`, `llm`, `internal/cmd/gotato`, `examples/larkbot`, `bench/refservice`, and `apps/desktop`. CI checks each of them, and each needs the newest stable Go.
 
 ## While you work
 
@@ -94,6 +96,15 @@ There are seven Go modules: the root (`.`), `adapter/http`, `adapter/mcp`, `inte
 - **Keep Context as model-view construction,** built from the Transcript on every Turn.
 - **Preserve `context.Context` cancellation** through every model call, tool call, storage call and stream.
 
+### Layers by deployment
+
+- **Five layers, each usable without the ones above it** ([decision 061](docs/runtime/plan/decisions/061-gotato-is-cut-by-who-deploys-it.md)): the values (`core`), the model layer (`model` and the module `llm`), the runtime (`gotato`, `record`, `store`, `profile`, `host` and the adapters), the harness (`apps/desktop/harness`) and the UI (the rest of `apps/desktop`).
+- **The runtime runs under any harness.** It imports no harness, and what a harness needs from it is a public call on `host.Runner`.
+- **The harness runs under any UI.** A Client reaches the Daemon through the Daemon's routes, which `apps/desktop/contract` names.
+- **The model layer serves any program that calls a model.** `model` and `llm` import `core` and nothing of the runtime.
+- **The runtime knows no tool adapter.** An MCP server, a sandbox, a remote environment and a default list of tools belong to the harness.
+- **Each deployment is a set of layers.** A model call takes `core` and the model layer; an embedded agent adds the runtime; a hosted Session adds the harness; the desktop app adds the UI. A change that makes a lower one carry a higher one fails a test: `gotato/layering_test.go`, `llm/boundary_test.go` or `apps/desktop/boundary_test.go`.
+
 ### Library first
 
 - **Preserve library-first use.** A small `main` must be able to build an agent with a fake model and run it in-process, with server, daemon and database all optional.
@@ -110,7 +121,7 @@ There are seven Go modules: the root (`.`), `adapter/http`, `adapter/mcp`, `inte
 - **Name a directory as its package.** No import then needs an alias, except `adapter/http`, whose package is named `http` like `net/http`: a program that imports both imports it as `httpapi "github.com/jinhuang712/gotato/adapter/http"`.
 - **Put a test-helper package next to what it tests,** like `net/http/httptest`: `store/storetest` beside `store`.
 - **Keep dependencies layered** ([decision 010](docs/runtime/plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md), [decision 050](docs/runtime/plan/decisions/050-each-package-is-one-layer-named-for-its-job.md)). Each package is one layer named for its job and imports only the layers below it, in the order [docs/runtime/specs/ARCHITECTURE.md](docs/runtime/specs/ARCHITECTURE.md#the-layers) gives.
-- **Keep the core small.** `gotato` imports only the standard library, `ref` and the shared packages of `internal/`, so code reads `gotato.NewSession`.
+- **Keep the core small.** `core` imports only the standard library. `gotato` imports only the standard library, `core`, `ref` and the shared packages of `internal/`, so code reads `gotato.NewSession` and `core.Message`. Neither imports a package that reads or writes.
 - **Keep `store` and `record` one way.** `store` imports `record`, never the reverse, because the Record does not know how it is saved.
 - **Keep `profile` between `host` and `store`.** It holds the AgentProfiles and TaskSpecs a host registers, and imports no `host`.
 - **Keep `model`, `testkit` and the adapters beside the layers.** They import down, and no layer imports them.
@@ -143,7 +154,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 |---|---|
 | American spelling, in Go names and in wire strings alike | `canceled`, as in `context.Canceled` |
 | One verb per action, the glossary's | a Run is stopped with `Abort` |
-| An error code is `Code…` of type `ErrorCode`; a sentinel error is `Err…` and carries a code; a code's name matches its string | `gotato.CodeBusy` is `"busy"`; `host.ErrBusy` has it |
+| An error code is `Code…` of type `ErrorCode`; a sentinel error is `Err…` and carries a code; a code's name matches its string | `core.CodeBusy` is `"busy"`; `host.ErrBusy` has it |
 | A type or method is named as the glossary names the thing | a method that returns a `record.Record` is called `Record` |
 | A constant is prefixed with the name of its type | `RunStatusRunning`, `ToolEffectRead` |
 | A struct of settings is a `Config` or a `Policy`, never `Options`; a function type that configures is an `Option`, prefixed when a package has two | `CompactPolicy`, `store.WriterOption` |
@@ -151,7 +162,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 | A boolean method is the adjective with no `Is`; a noun keeps `Is`, as the standard library does | `Retryable()`, `IsCheckpoint()` |
 | An Event type is a past participle; a stream piece is a `…Delta`, and `ToolProgress` is the one other noun | `RunStarted`, `TextDelta` |
 | A package's main type is built by a bare `New` | `host.New`, `model.New` |
-| A package's sentinel errors live in its `errors.go`, in one `var` block, and its error codes there too; `gotato/errors_test.go` fails when one is declared elsewhere | `host.ErrBusy` and `host.CodeNotWriter` in `host/errors.go`, `gotato.CodeBusy` in `gotato/errors.go` |
+| A package's sentinel errors live in its `errors.go`, in one `var` block, and its error codes there too; `gotato/errors_test.go` fails when one is declared elsewhere | `host.ErrBusy` and `host.CodeNotWriter` in `host/errors.go`, `core.CodeBusy` in `core/errors.go` |
 | A package's Extensions, the interfaces and function types a team implements to extend Gotato, are declared in its `extensions.go`; `gotato/extensions_test.go` lists the exported interfaces and function types that are not one, each with a reason | `store.Records` in `store/extensions.go`, `gotato.TurnStopper` in `gotato/extensions.go` |
 | A type that Gotato ships as an implementation of an Extension says so in its own file, with a declaration the compiler checks; `gotato-weight` then counts its methods of that Extension as implementations and not as calls | `var _ gotato.Transcript = (*Record)(nil)` in `record/record.go` |
 | A package's Event types are declared in its `events.go`, and their kinds there or in `eventkinds.go`; `gotato/events_test.go` fails when one is declared elsewhere | `gotato.RunStarted` in `gotato/events.go`, `host.RunRejected` in `host/events.go` |
@@ -175,8 +186,9 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | `ToolSet`, `Tool` or `ToolResult` | `adapter/mcp` too |
    | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The example, or a type it uses (`host.Runner`, `profile.AgentProfile`, `ToolSet`) | `examples/larkbot` too |
+| `core` or `model` | `llm` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
-   | `gotato` or `model` changes, or `apps/desktop` itself | `apps/desktop` too |
+   | `core`, `gotato`, `model` or `llm` changes, or `apps/desktop` itself | `apps/desktop` too |
 
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.

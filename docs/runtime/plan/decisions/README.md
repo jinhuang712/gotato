@@ -84,3 +84,5 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [058](058-the-extensions-of-a-package-are-one-file-in-a-layer-of-its-own.md) | 2026-11-27 | The Extensions of a package are one file, in a file layer of its own |
 | [059](059-a-name-is-exported-for-one-of-three-reasons.md) | 2026-11-27 | A name is exported for one of three reasons |
 | [060](060-gotato-is-a-monorepo-with-applications-under-apps.md) | 2026-11-29 | Gotato is a monorepo with applications under `apps/` |
+| [061](061-gotato-is-cut-by-who-deploys-it.md) | 2026-12-01 | Gotato is cut by who deploys it: the values of an agent, a model layer, a runtime, a harness and a UI |
+| [062](062-the-libraries-release-as-one-train-on-the-newest-go.md) | 2026-12-01 | The libraries release as one train, on the newest Go |

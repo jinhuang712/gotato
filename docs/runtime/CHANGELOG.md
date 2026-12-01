@@ -4,6 +4,20 @@ What changed in Gotato, from the user's side. Newest first. A breaking change ca
 
 ## Unreleased
 
+### Layers
+
+- **The values of an agent are a package of their own, `core`.** Breaking. The Message and its parts, the Model and Tool interfaces with their requests and events, `NewFuncTool`, `RuntimeError` with `ErrorOf` and every error code, `Window` and `ModelRetry` are declared in `core`, 110 names in all, and `gotato` no longer has them. `gotato` keeps the Session, the Loop, the Events, the Extensions of a Session and the tool registry. `model` imports `core` and not `gotato`, so a program that only calls a model carries no Session.
+  - Before: `gotato.Message`, `gotato.UserMessage("hi")`, `gotato.Model`, `gotato.ModelRequest`, `gotato.Tool`, `gotato.NewFuncTool(...)`, `gotato.ToolResult`, `gotato.ErrorOf(gotato.CodeBusy, ...)`, `gotato.RuntimeError`.
+  - After: the same names under `core`: `core.Message`, `core.UserMessage("hi")`, `core.Model`, `core.ModelRequest`, `core.Tool`, `core.NewFuncTool(...)`, `core.ToolResult`, `core.ErrorOf(core.CodeBusy, ...)`, `core.RuntimeError`. `gotato.NewSession`, `gotato.Session`, every `gotato.With...` option and every Event stay where they were.
+- **A reply is read with `core.ReplyBuilder`.** A program that calls a Model without a Session adds each `ModelEvent` of the stream to a `ReplyBuilder` and takes the assistant Message from it; `CutOff` gives what arrived when a stream breaks. The Session reads its replies with the same code.
+- **`core.WithModelRetryReporter` hears a retry.** A program that calls a Model without a Session puts a function in the `ctx` and is told of each repeated call, as a Session is.
+- **`Runner.SetMetadata` writes a Session's metadata outside a Run.** It behaves as a Run with no prompt: the same Claim, the same refusals, `ErrBusy` at once while a Run holds the Session, and a `metadata_changed` Event for each key. Before, metadata could be set only at creation and with a Run.
+- **The module `llm` joins the repository as its eighth Go module.** `llm/catalog` is a catalog of providers and their models, with a built-in copy and a refresh on demand, and `llm/provider` builds a `core.Model` from a catalog entry, a key and a model's name and effort. It imports `core` and `model` and nothing else of the repository. Nothing is tagged from `llm` yet.
+
+### Go
+
+- **Every module needs Go 1.27.4.** Breaking for a build on an older Go. Before, the root module and `adapter/http` needed Go 1.24 and `adapter/mcp` Go 1.25.
+
 ### Monorepo
 
 - **Gotato Desktop (`apps/desktop`) joins the repository as its seventh Go module.** The native desktop app (`cmd/gotato-desktop`), headless command (`cmd/gotato-run`) and harness (`harness/`) build on the public runtime API in a module of their own with `replace` to the root module, while `apps/desktop/boundary_test.go` prevents imports from `internal/`. Nothing is tagged or released from `apps/desktop` yet.

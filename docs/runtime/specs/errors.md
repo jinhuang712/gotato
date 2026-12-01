@@ -4,7 +4,7 @@ A caller that gets an error has questions before it reads the code: what happene
 
 ## TL;DR
 - Every error a Gotato layer returns is a `RuntimeError`: a `Code`, plus two facts set by the place that made it, `NotRun` and `Retryable`.
-- A caller reads the two facts with `gotato.NotRun(err)` and `gotato.Retryable(err)`. HTTP and the CLI show the same answers and never work them out themselves.
+- A caller reads the two facts with `core.NotRun(err)` and `core.Retryable(err)`. HTTP and the CLI show the same answers and never work them out themselves.
 - Text from a foreign error never reaches a client. It stays on `Cause`, and the message is a public one.
 
 ## What an error holds
@@ -24,7 +24,7 @@ RuntimeError
 └─────────────────────────────────────────────────────┘
 ```
 
-The codes are two lists. `gotato.ErrorCodes()` lists the core's, and `host.ErrorCodes()` the five only a Runner makes: `not_writer`, `draining`, `overloaded`, `cannot_resume` and `already_exists` ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). Their strings, their JSON and their HTTP statuses did not change. A layer that maps every code, a transport or a CLI, ranges over both. `gotato.ErrorOf` knows the defaults of the core's codes only; the service says for its own that draining, overloaded and not_writer are not run and retryable.
+The codes are two lists. `core.ErrorCodes()` lists the core's, and `host.ErrorCodes()` the five only a Runner makes: `not_writer`, `draining`, `overloaded`, `cannot_resume` and `already_exists` ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). Their strings, their JSON and their HTTP statuses did not change. A layer that maps every code, a transport or a CLI, ranges over both. `core.ErrorOf` knows the defaults of the core's codes only; the service says for its own that draining, overloaded and not_writer are not run and retryable.
 
 `NotRun` and `Retryable` are separate on purpose. A 404 did not run, yet it fails the same everywhere, so it is not worth sending again. A transient model failure did run, so it is retryable but not safe to send to another Instance blindly. The codes whose answer is the same wherever they are made get it by default; any other error gets its answer from the place that knows better. Both functions look through wrapped errors.
 

@@ -34,6 +34,7 @@ Gotato is a Go library that runs agent Sessions inside your service, on as many 
         │ a reference  │             │ the bridge     │         └──────────────┘
         └──────────────┘             └────────────────┘
 
+        core        ──▶ the values every part above exchanges; it imports none of them
         adapter/mcp ──▶ an MCP server's tools as a tool set of gotato
         testkit     ──▶ fake and replay models for tests
 ```
@@ -42,9 +43,16 @@ The instances of your service never talk to each other. They meet only in your s
 
 ## The layers
 
-Each package is one layer, and imports only the layers below it: `host`, `profile`, `store`, `record`, `gotato`, `ref`, from the top. `store` imports `record` and never the reverse, so the Record does not know how it is saved. `model`, `testkit` and the adapters sit beside the layers and import down, and no layer imports them. `gotato/layering_test.go` fails when an import breaks the order.
+Each package is one layer, and imports only the layers below it: `host`, `profile`, `store`, `record`, `gotato`, `ref`, from the top. `store` imports `record` and never the reverse, so the Record does not know how it is saved. `core` lies under them all: it holds the values the layers and the model bridge exchange, and imports the standard library alone. `model`, `testkit` and the adapters sit beside the layers and import down, and no layer imports them. `gotato/layering_test.go` fails when an import breaks the order.
 
-The core runs alone. A program with `gotato` and a model needs no store, no host and no definitions.
+The core runs alone. A program with `gotato` and a model needs no store, no host and no definitions, and a program that only calls a model needs `core` and `model`.
+
+## The values
+
+A Message and its parts, the interfaces of a Model and a Tool, a Tool built from a Go function, an error with its code, and the reading of one reply from a model's stream. Every other part is written in these, and none of them knows a Session, so the model bridge and a program that only calls a model import this package and nothing of the runtime.
+
+- Folder: `core/`.
+- Specs: [model.md](model.md), [tools.md](tools.md), [errors.md](errors.md).
 
 ## The Loop and the live Session
 
@@ -104,7 +112,7 @@ A profile defines a kind of Agent, and a task a job that runs again and only nar
 
 ## The model bridge
 
-The bridge is the one place that speaks to a provider. Four layers turn a model's configuration into the core's Model: the wire API, the connection, the retry and the meaning of an error. No layer imports it: your service puts it in a profile, or hands it to a Session directly.
+The bridge is the one place that speaks to a provider. Four layers turn a model's configuration into a `core.Model`: the wire API, the connection, the retry and the meaning of an error. It imports `core` alone, and no layer imports it: your service puts it in a profile, or hands it to a Session directly. Which providers exist is no part of it: their catalog is the module `llm`.
 
 - Folder: `model/`.
 - Spec: [model.md](model.md).
@@ -170,6 +178,7 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 ## Outside the library
 
 - `internal/text/`, `internal/hostlink/` and `internal/recordlink/` are shared packages that the shipped packages may import.
+- `llm/` is the providers of models: a catalog of them and the building of a connection to one, a module of its own that imports `core` and `model` alone (`llm/boundary_test.go`).
 - `apps/desktop/` is Gotato Desktop (the native desktop app, harness and headless command), a module of its own that uses the runtime through its public API alone (`apps/desktop/boundary_test.go`) and nothing imports.
 - `examples/larkbot/` is a chat bot on several instances, a module of its own that nothing imports.
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.

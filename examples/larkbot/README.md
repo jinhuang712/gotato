@@ -115,7 +115,7 @@ SIGINT or SIGTERM closes the connection, drains the Runner (running Runs finish 
 
 A message is sent again only when it is known not to have run:
 
-- `Runner.Send` answers `not_writer`, `busy`, `draining` or another `NotRun` refusal (`gotato.NotRun`);
+- `Runner.Send` answers `not_writer`, `busy`, `draining` or another `NotRun` refusal (`core.NotRun`);
 - a forward is answered `409` or `503` with `Gotato-Not-Run: true`;
 - a forward could not connect (nothing reached the peer).
 

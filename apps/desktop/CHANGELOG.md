@@ -28,6 +28,8 @@ When the Daemon dies without warning, the window finds or starts another within 
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.
 
+The Daemon answers its own routes and 6 of the runtime's, the ones a Client calls: the health check, and the stream, the context, compact, abort and delete of one conversation. Any other path answers 404.
+
 A conversation works in the folder picked for it before its first message.
 
 ---

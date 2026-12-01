@@ -148,7 +148,8 @@ Features
     ├── ✅ F14.3: Modules you opt into
     ├── ✅ F14.4: A small footprint
     ├── ✅ F14.5: A versioned contract
-    └── ✅ F14.6: Test kit — fake models, a reference workload, fault injection
+    ├── ✅ F14.6: Test kit — fake models, a reference workload, fault injection
+    └── ✅ F14.7: A model call with no Session
 ```
 
 ## F1: Runs
@@ -441,7 +442,7 @@ A Session holds your own fields, such as a chat ID or an owner, as metadata. The
 
 - Gotato's keys hold the Agent, the task the Session was opened for, a tool switched on or off, the model last asked for and the cache key of a fork.
 - A `gotato.` key from a caller is refused with `invalid_argument`, naming the key, before anything is written.
-- In Go, metadata changes as the first write of a Run; an empty value deletes a key.
+- In Go, metadata changes as the first write of a Run, or outside a Run with `Runner.SetMetadata`, which is refused as busy while a Run holds the Session; an empty value deletes a key.
 - Over HTTP, metadata is set at creation only. A value that changes often belongs in your own store, keyed by the Session ID.
 
 ### F2.5: Delete a Session
@@ -1967,7 +1968,7 @@ A small program builds an agent with a fake model and runs it in-process; a serv
 
 **Status:** ✅
 
-Each package is one layer and imports only the layers below it, and a test fails when the order breaks. The core imports only the standard library.
+Each package is one layer and imports only the layers below it, and a test fails when the order breaks. The core imports only the standard library and `core`, the package of the values it shares with a model, which imports the standard library alone.
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md)
@@ -1981,7 +1982,7 @@ Each package is one layer and imports only the layers below it, and a test fails
 
 **Status:** ✅
 
-The HTTP and MCP adapters are modules of their own, and no core package imports them. The root module depends on one YAML library, which only the test tools use.
+The HTTP and MCP adapters and the providers of models (`llm`) are modules of their own, and no core package imports them. The root module depends on one YAML library, which only the test tools use.
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md)
@@ -2042,6 +2043,23 @@ You test agents without a network or a paid model, and measure Gotato on a fixed
 - Fault injection kills an instance after each write and checks that another opens exactly what the write left; it also cuts streams and runs three instances behind a hashing proxy.
 - A fake provider plays each wire API and its quirks over HTTP, so Gotato runs no checks against real providers itself.
 - A live run against a paid model runs on demand, never in CI.
+
+### F14.7: A model call with no Session
+
+**Status:** ✅
+
+A program that only calls a model imports `core` and `model` and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `core.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
+
+- **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
+- **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md), [specs/model.md](specs/model.md)
+- **Why:** [061 Cut by who deploys it](plan/decisions/061-gotato-is-cut-by-who-deploys-it.md)
+
+**Stories:**
+
+- A job that needs one answer from a model links the bridge and the values, 9.5 MB with no package of the Session in it.
+
+- `core.WithModelRetryReporter` tells the program of a repeated call.
+- The Loop that runs Tools until the model answers is the Session's: a program that wants it builds a Session in memory.
 
 ## When something fails
 

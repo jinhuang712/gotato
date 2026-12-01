@@ -12,16 +12,7 @@ A change to the Runtime passes one test first: would a Go service that embeds an
 
 ## Set up
 
-The repository holds seven Go modules:
-
-| Module | Minimum Go version |
-|---|---|
-| `.` (root), `adapter/http`, `internal/cmd/gotato`, `bench/refservice` | Go 1.24 |
-| `adapter/mcp` | Go 1.25.0 |
-| `examples/larkbot` | Go 1.26.0 |
-| `apps/desktop` | Go 1.27.3 |
-
-Use the newest Go version among the modules you run (Go 1.27.3+ to check every module). Nothing else is needed: the tests run with no network and no model provider.
+The repository holds eight Go modules: `.` (the root), `adapter/http`, `adapter/mcp`, `llm`, `apps/desktop`, `examples/larkbot`, `bench/refservice` and `internal/cmd/gotato`. Each of them needs Go 1.27.4 or newer, and nothing else: the tests run with no network and no model provider.
 
 ## Make a change
 
@@ -38,11 +29,23 @@ Use the newest Go version among the modules you run (Go 1.27.3+ to check every m
 
 ## Cut a release
 
-The root module and the two adapters a service imports, `adapter/mcp` and `adapter/http`, are tagged together; each adapter's tag carries its path, such as `adapter/mcp/v0.3.0`. The test CLI, the example, the benchmark and `apps/desktop` are modules too, and they are not for `go get`. No release script exists yet, so the steps are manual.
+A version belongs to a module, never to a package: the packages of the root module (`core`, `model`, `gotato`, `record`, `store`, `profile`, `host`) share the root's version. The modules release in three ways.
 
-1. **Set every module's `require` of the root.** In the release commit, every `go.mod` that requires the root names the new root version. The adapters need it because a consumer ignores the `replace` that points at `../..`; the test CLI, the example, the benchmark and `apps/desktop` need it because they import the root or adapters, and `go build` stops with "updates to go.mod needed" while the two versions differ.
+| Modules | How they are versioned |
+|---|---|
+| The 4 libraries a program imports: the root, `adapter/http`, `adapter/mcp`, `llm` | One train: one commit, one version number, tagged together. A nested module's tag carries its path, such as `llm/v0.4.0` |
+| `apps/desktop` | A version of its own, which names the app; its tag carries its path, such as `apps/desktop/v0.1.0` |
+| The test CLI, the example, the benchmark | Not tagged, and not for `go get` |
+
+- **A module of the train that did not change is tagged all the same.** One number then always names modules that were tested together. A consumer who paired a new root with an older tag of an adapter would compile a pairing nobody tested, since Go gives every module the highest root that any of them asks for.
+- **Before 1.0, a break raises the minor number** of the whole train, and a release without one raises the patch number.
+- **The app's version follows the app.** It builds from the commit it is tagged on, with every library at that commit, so no pairing of an app version and a library version exists to keep.
+
+No release script exists yet, so the steps for the train are manual.
+
+1. **Set every module's `require` of the root.** In the release commit, every `go.mod` that requires the root names the new root version. The nested libraries need it because a consumer ignores the `replace` that points at the root; the test CLI, the example, the benchmark and `apps/desktop` need it because they import the root or a nested library, and `go build` stops with "updates to go.mod needed" while the two versions differ.
 2. **Wait for CI on the commit you tag.** Push `main`, and tag only once CI passes on it in every module: `scripts/check.sh` runs with your Go, and CI runs each module with the Go its `go.mod` names, the oldest it supports.
-3. **Push the root tag first,** since each adapter requires the root at a release.
-4. **Push the adapter tags** at once after it, on the same commit, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapter/mcp/@v/v0.3.0.info`.
-5. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for the root and for each adapter at the new tag. Announce the release only when this passes.
+3. **Push the root tag first,** since each nested library requires the root at a release.
+4. **Push the tags of the 3 nested libraries** at once after it, on the same commit, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapter/mcp/@v/v0.4.0.info`.
+5. **Check from a clean module cache.** In a new module, with `GOMODCACHE` set to a temporary directory, run `go get` for the root and for each nested library at the new tag. Announce the release only when this passes.
 6. **Expect lag.** A new nested tag can take minutes, sometimes about an hour, to appear on proxy.golang.org; a consumer can set `GOPROXY=direct` until it does.

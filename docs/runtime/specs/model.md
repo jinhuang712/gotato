@@ -5,7 +5,7 @@ An agent is only as steady as the call to its model, and that call crosses a net
 ## TL;DR
 - A Model is two methods: `Stream` returns a stream of events, and `Config` says what the model is. The core reads the stream and builds the reply from it.
 - The model bridge, package `model`, is four layers, each with a default a team can replace: the wire API, the connection, the retry and the meaning of an error. A provider is a few Go values, or a file the test tools read.
-- A model is described once, by a `gotato.ModelConfig`: its name, its facts (window, cache retention, how it takes reasoning) and its default sampling. The team states the facts; Gotato guesses none from an address or a name.
+- A model is described once, by a `core.ModelConfig`: its name, its facts (window, cache retention, how it takes reasoning) and its default sampling. The team states the facts; Gotato guesses none from an address or a name.
 - The core asks the error two questions, "was this too long?" and "may a retry pass?", so it never reads a provider's words.
 
 ## A reply is a stream
@@ -27,7 +27,7 @@ The request is the built Context plus the tools to offer. The reply is a Message
 
 ## A model is described once
 
-`Model.Config()` returns a `gotato.ModelConfig`. The runtime reads it; no side door and no table is behind it.
+`Model.Config()` returns a `core.ModelConfig`. The runtime reads it; no side door and no table is behind it.
 
 ```text
  ModelConfig
@@ -41,10 +41,10 @@ The request is the built Context plus the tools to offer. The reply is a Message
 ```
 
 - **Facts are not overridden and not guessed.** Nothing is derived from a provider's address or a model's name. A team that omits `RoundReasoning` sends more reasoning than the provider takes back, and one that omits `CacheRetention` gets the provider's default retention; a provider accepts both.
-- **The window is stated.** `gotato.WindowTokens(n)` with n above 0, or `gotato.WindowUnknown()`. `model.New` refuses a window left out, because leaving it out is never an accident. An unknown window leaves compaction with no ceiling, so it runs only after a refusal as too long.
+- **The window is stated.** `core.WindowTokens(n)` with n above 0, or `core.WindowUnknown()`. `model.New` refuses a window left out, because leaving it out is never an accident. An unknown window leaves compaction with no ceiling, so it runs only after a refusal as too long.
 - **Sampling holds defaults.** A Session's `gotato.WithSampling` overrides them field by field, and the result is `ModelRequest.Sampling`. A field the Session leaves unset keeps the Model's default.
 - **How the core reads the facts.** Compaction takes its ceiling from `Facts.Window`, and leaves reasoning out of the Messages it keeps when `Facts.RoundReasoning` is set. The Runner times a warm Session's idle compaction from `Facts.CacheRetention`. Each reads `Model.Config()` and nothing else.
-- **A wrapper forwards it for free.** A wrapper that embeds a `gotato.Model` has `Config` already, so no wrapper hides a fact. A Model written by hand that states nothing returns the zero `ModelConfig`: an unknown window, so no ceiling trigger; no retention; no default sampling.
+- **A wrapper forwards it for free.** A wrapper that embeds a `core.Model` has `Config` already, so no wrapper hides a fact. A Model written by hand that states nothing returns the zero `ModelConfig`: an unknown window, so no ceiling trigger; no retention; no default sampling.
 
 ## The model bridge is four layers
 
@@ -54,7 +54,7 @@ The request is the built Context plus the tools to offer. The reply is a Message
  model.New( wire,                connection,           config,                 opts... )
                 │                      │                   │                       │
                 ▼                      ▼                   ▼                       ▼
-        ┌──────────────┐      ┌────────────────┐   gotato.ModelConfig     WithRetry(Retry)
+        ┌──────────────┐      ┌────────────────┐   core.ModelConfig     WithRetry(Retry)
         │ WireAPI      │      │ Connection     │                          WithClassifier(f)
         │ Encode(Call) │─────▶│ Endpoint       │
         │  → Request   │      │ APIKey, Headers│       model.Client
