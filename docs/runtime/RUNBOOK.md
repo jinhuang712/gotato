@@ -93,7 +93,7 @@ This is the one table of every error code. "By cause" means the place that makes
 | `canceled` | no | no | 408 | 1 | the core, `host` | the caller left; as a Run's result it answers 200 |
 | `deadline_exceeded` | no | no | 504 | 1 | the core, `host` | the Run's deadline passed; as a Run's result it answers 200 |
 | `internal_invariant` | no | no | 500 | 1 | the core, `record` | a bug; keep the Session's Events and report it |
-| `not_supported` | no | no | 400 | 1 | `host`, `record`, `model` | the Store or wire does not do this, or does not know a stored Record's kind or schema |
+| `not_supported` | no | no | 400 | 1 | `host`, `record`, `wire` | the Store or wire does not do this, or does not know a stored Record's kind or schema |
 | `already_exists` | no | no | 409 | 1 | `host` | the Session ID the caller chose is taken; choose another or read the Session that has it |
 | `conflict` | by cause | no | 409 | 1 | `store`, `host` | another writer wrote first, or this instance's row lapsed; read the Session again |
 | `store_failure` | by cause | yes | 503 | 1 | `store`, `host` | the store failed; a failed load or claim did not run, a failed write of a Run's step may have; a Run whose save failed answers 500, or 409 when another writer took the Session, with a generic message and the detail in the server log |

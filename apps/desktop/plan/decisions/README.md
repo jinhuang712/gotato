@@ -18,3 +18,4 @@ Architecture decisions specific to `apps/desktop` (Gotato Desktop and its harnes
 | [010](010-a-catalog-supplies-the-models-and-plain-files-hold-the-choices.md) | 2026-11-30 | A catalog supplies the models, and plain files hold the choices |
 | [011](011-one-door-into-the-daemon-and-one-into-the-runtime.md) | 2026-12-01 | One door into the Daemon, and one into the runtime |
 | [012](012-the-providers-are-a-module-and-a-persons-choices-are-the-harnesss.md) | 2026-12-01 | The providers are a module of their own, and a person's choices are the harness's |
+| [013](013-the-harness-is-a-module-of-its-own.md) | 2026-12-01 | The harness is a module of its own |

@@ -335,7 +335,7 @@ Waiting on measurements, daily-tool feedback, or a concrete need.
 
 ### [P2][IDEA] The harness as a public Go SDK
 
-- description: Once `harness/` interfaces (Orchestration, RCU Registry, MCP Pool, Shared Sandbox, Store) stabilize through real daily work and cloud deployment, extract it into a standalone reusable Go module (`004`).
+- description: The harness is a Go module of its own since 2026-12-01 ([013](decisions/013-the-harness-is-a-module-of-its-own.md)), with no promise about its API yet. Once its interfaces (Orchestration, RCU Registry, MCP Pool, Shared Sandbox, Store) stabilize through real daily work and cloud deployment, give it a versioned contract as a public SDK.
 - created: 2026-11-29
 
 ---

@@ -1,6 +1,6 @@
 # 061. Gotato is cut by who deploys it: the values of an agent, a model layer, a runtime, a harness and a UI
 
-Decided: 2026-12-01    Status: current
+Decided: 2026-12-01    Status: superseded by 063
 
 ## The problem
 Four kinds of program are built from this repository, and each should carry its own layers and none above them: a program that only calls a model, a Go service that embeds an agent, a hosted Session for a person, and the desktop app. Three things stood in the way. The package `gotato` held the values of one agent (a Message, a Model, a Tool) together with the live Session, so the model bridge, which uses about 50 of those names, imported all of it. The catalog of providers and the building of a connection lived inside the desktop app, where no other program could use them, though their upkeep follows the providers and not the app. And the desktop harness opened the store under `host` and served every route of the runtime's HTTP API beside its own.

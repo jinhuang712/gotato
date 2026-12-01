@@ -1,6 +1,6 @@
 # Testing
 
-An agent that calls a paid model over a network is hard to test: the answers change, the calls cost money, and the failures that matter, a cut stream or a dead instance, rarely happen on demand. Gotato's tests run with no network and no provider, on fakes that answer the same way every time and fail on purpose. Part of this ships, so a team tests its own agent the same way; the rest are Gotato's own tools, which no shipped package imports. It is the testing part of the [map](ARCHITECTURE.md).
+An agent that calls a paid model over a network is hard to test: the answers change, the calls cost money, and the failures that matter, a cut stream or a dead instance, rarely happen on demand. Gotato's tests run with no network and no provider, on fakes that answer the same way every time and fail on purpose. Two parts ship, the fake provider over HTTP and the conformance suite of the store, so a team tests its model bridge and its store adapter the same way; the rest are Gotato's own tools under `internal/`, which no shipped package imports and no program outside this repository can. It is the testing part of the [map](ARCHITECTURE.md).
 
 ## Three levels of fake
 
@@ -8,15 +8,15 @@ Each level fakes one more layer, so a test picks the cheapest one that still exe
 
 ```text
  level                     what is fake                      what is real               lives in
- a fake Model              the model, in process             the Loop, tools, Record    testkit/          ships
- a fake provider           the provider, over HTTP           the model bridge too       models/wiretest/
+ a fake Model              the model, in process             the Loop, tools, Record    internal/testkit/
+ a fake provider           the provider, over HTTP           the model bridge too       models/wiretest/  ships
  the reference workload    the model, per task               the host, the store,       internal/reftasks/,
                                                              several instances          internal/workload/
 ```
 
 ## The test kit
 
-The test kit gives the doubles a team needs to test an agent with no network. A fake Model plays a fixed list of replies, each a script of the events one model call streams: text, then a tool call, then text. It repeats its last script once the list ends, so a loop always finishes; a replay Model fails instead, so a test catches a model called once too often. A function Model decides each reply from the request, and two helpers read the user's text and the tool results out of it. A fake Model can stream slowly, so a test cuts it partway; block until the test lets it go, so a test steers a Run in flight; or fail. A fake tool returns a fixed result and records each call, an Event recorder keeps every Event of a Session in order, and a ready Record starts a test from a given history.
+The test kit, `internal/testkit`, gives the doubles Gotato's own tests need to test an agent with no network; a team outside writes a Model of its own for the same purpose. A fake Model plays a fixed list of replies, each a script of the events one model call streams: text, then a tool call, then text. It repeats its last script once the list ends, so a loop always finishes; a replay Model fails instead, so a test catches a model called once too often. A function Model decides each reply from the request, and two helpers read the user's text and the tool results out of it. A fake Model can stream slowly, so a test cuts it partway; block until the test lets it go, so a test steers a Run in flight; or fail. A fake tool returns a fixed result and records each call, an Event recorder keeps every Event of a Session in order, and a ready Record starts a test from a given history.
 
 Two models serve the test CLI and the reference service: one echoes the prompt, and one calls a demo tool when the prompt says so. The conformance suite of the store is a package of its own beside the store (`store.md`), so that importing the test kit links no `testing` package into a program.
 

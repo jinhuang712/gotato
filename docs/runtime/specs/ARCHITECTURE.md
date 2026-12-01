@@ -26,32 +26,33 @@ Gotato is a Go library that runs agent Sessions inside your service, on as many 
         └──────┬───────────────────────────────────────────────┘
                ▼
         ┌──────────────────────────────────────────────────────┐
-        │ gotato     the Loop, the Session, the request, tools │ ◀── your tools and extensions
+        │ core       the Loop, the Session, the request, tools │ ◀── your tools and extensions
         └──────┬─────────────────────────────┬─────────────────┘
                ▼                             │ calls through the Model interface
         ┌──────────────┐             ┌───────▼────────┐         ┌──────────────┐
-        │ ref          │             │ model          │──HTTP──▶│ a provider   │
+        │ core/ref     │             │ models/wire    │──HTTP──▶│ a provider   │
         │ a reference  │             │ the bridge     │         └──────────────┘
         └──────────────┘             └────────────────┘
 
-        core        ──▶ the values every part above exchanges; it imports none of them
-        adapters/mcp ──▶ an MCP server's tools as a tool set of gotato
-        testkit     ──▶ fake and replay models for tests
+        models       ──▶ the vocabulary every part above is written in; a module of its own
+        adapters/mcp ──▶ an MCP server's tools as a tool set of core
 ```
+
+The four boxes from `host` down to `record` are the folders under `runtime/`.
 
 The instances of your service never talk to each other. They meet only in your store, which keeps every Session as a log, so whichever instance gets a request can load the Session and go on. Your load balancer routes, and Gotato builds no network of its own.
 
 ## The layers
 
-Each package is one layer, and imports only the layers below it: `host`, `profile`, `store`, `record`, `gotato`, `ref`, from the top. `store` imports `record` and never the reverse, so the Record does not know how it is saved. `core` lies under them all: it holds the values the layers and the model bridge exchange, and imports the standard library alone. `model`, `testkit` and the adapters sit beside the layers and import down, and no layer imports them. `core/layering_test.go` fails when an import breaks the order.
+Each package is one layer, and imports only the layers below it: `runtime/host`, `runtime/profile`, `runtime/store`, `runtime/record`, `core`, `models`, from the top, with `core/ref` at the bottom. `store` imports `record` and never the reverse, so the Record does not know how it is saved. `models` lies under the agent: it holds the vocabulary the layers and the model bridge are written in, and it is a Go module of its own that imports nothing else of this repository. The model bridge (`models/wire`), the providers (`models/catalog`, `models/provider`) and the adapters sit beside the layers and import down, and no layer imports them. `core/layering_test.go` fails when an import breaks the order, and `models/boundary_test.go` fails when the module `models` imports anything of the rest.
 
-The core runs alone. A program with `gotato` and a model needs no store, no host and no definitions, and a program that only calls a model needs `core` and `model`.
+The units follow who deploys them. A program that only calls a model needs the module `models` and nothing else. One agent, in memory, adds `core`: it needs no store, no host and no definitions. A Session that is kept adds `runtime`.
 
-## The values
+## The vocabulary
 
-A Message and its parts, the interfaces of a Model and a Tool, a Tool built from a Go function, an error with its code, and the reading of one reply from a model's stream. Every other part is written in these, and none of them knows a Session, so the model bridge and a program that only calls a model import this package and nothing of the runtime.
+A Message and its parts, the interfaces of a Model and a Tool, a Tool built from a Go function, an error with its code, and the reading of one reply from a model's stream. Every other part is written in these, and none of them knows a Session, so the model bridge and a program that only calls a model take this module and nothing of the runtime.
 
-- Folder: `core/`.
+- Folder: `models/`.
 - Specs: [model.md](model.md), [tools.md](tools.md), [errors.md](errors.md).
 
 ## The Loop and the live Session
@@ -112,7 +113,7 @@ A profile defines a kind of Agent, and a task a job that runs again and only nar
 
 ## The model bridge
 
-The bridge is the one place that speaks to a provider. Four layers turn a model's configuration into a `models.Model`: the wire API, the connection, the retry and the meaning of an error. It imports `core` alone, and no layer imports it: your service puts it in a profile, or hands it to a Session directly. Which providers exist is no part of it: their catalog is the module `llm`.
+The bridge is the one place that speaks to a provider. Four layers turn a model's configuration into a `models.Model`: the wire API, the connection, the retry and the meaning of an error. It imports `models` alone, and no layer imports it: your service puts it in a profile, or hands it to a Session directly. Which providers exist is no part of it: their catalog is `models/catalog`, and `models/provider` builds a connection to one.
 
 - Folder: `models/wire/`.
 - Spec: [model.md](model.md).
@@ -140,7 +141,7 @@ The MCP adapter supplies one MCP server as a tool set, with one connection share
 
 ## Testing
 
-The test kit has fake and replay models, a fake tool and an Event recorder. Our own test tools, which no shipped package imports, add a fake provider over HTTP, the reference tasks, the workload runner and the test CLI.
+The test kit has fake and replay models, a fake tool and an Event recorder. It is ours: it lives under `internal/`, so no program outside this repository imports it, and no shipped package does. Beside it are the reference tasks, the workload runner and the test CLI. A fake provider over HTTP is shipped with the model bridge, as `models/wiretest`.
 
 - Folders: `internal/testkit/`, `models/wiretest/`, `internal/reftasks/`, `internal/workload/`, `internal/cmd/`.
 - Spec: [testing.md](testing.md).
@@ -165,10 +166,10 @@ A Run is one request to a Session. The diagram shows which part does each step, 
    3  host     open the Session: a warm copy if its head is current,
                else load from the last Checkpoint and write a claim       store
    4  host     look up the profile by name, narrowed by the task          profile
-   5  host     build a live Session over the Writer                       gotato, record
-   6  Session  each Turn: build the request ─▶ call the model ─▶ run tools gotato, model
+   5  host     build a live Session over the Writer                       core, record
+   6  Session  each Turn: build the request ─▶ call the model ─▶ run tools core, wire
                every step is written before the next begins               store
-   7  Session  Events go to subscribers after they are written            gotato
+   7  Session  Events go to subscribers after they are written            core
    8  host     close the live Session; release the claim; keep it warm    host, store
  ◀ the settled result, whatever its status
 ```
@@ -178,7 +179,6 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 ## Outside the library
 
 - `internal/text/`, `internal/hostlink/` and `internal/recordlink/` are shared packages that the shipped packages may import.
-- `models/` is the providers of models: a catalog of them and the building of a connection to one, a module of its own that imports `core` and `model` alone (`models/boundary_test.go`).
-- `apps/desktop/` is Gotato Desktop (the native desktop app, harness and headless command), a module of its own that uses the runtime through its public API alone (`apps/desktop/boundary_test.go`) and nothing imports.
-- `examples/larkbot/` is a chat bot on several instances, a module of its own that nothing imports.
+- `harness/` is the harness: what turns a Session into one a person works in (a Daemon, its routes, the tools of a machine, a person's providers and keys) and the headless command `gotato-run`. It is a module of its own that uses the runtime through its public API alone and carries no window (`harness/boundary_test.go`).
+- `apps/desktop/` is Gotato Desktop, the native window over the harness, a module of its own that nothing imports (`apps/desktop/boundary_test.go`).
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.

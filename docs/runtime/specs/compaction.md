@@ -134,7 +134,7 @@ The three numbers are `SegmentSettings` of `CodeSegments`, and a zero value take
 
 `read_result(ref)` returns the original of either, page by page, from the Record: a result that was never spilled is read the same way as one that was. Reasoning gets no ref and is not read back. A ref points at the Record, so every instance resolves it alike, and into Entries a team pruned it reads as removed. A Segment written by an older version has no refs and renders as it did; a Segment is still written once.
 
-The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `ref`: `ref.Result(call)` is `result:<call_id>`, `ref.Message(id)` is `msg:<message_id>`, with `ref.Parse` and `ref.Safe`, and the two tools are `ref.ReadResult` and `ref.ReadSegment`. A Builder of a team's own may write refs, and the frame refuses one that names nothing the Segment closed, so no Segment points at a thing the model cannot read. Where the originals are read from is the `ReadBack`'s `Originals`, described with the tools in `tools.md`.
+The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `ref` (`core/ref`): `ref.Result(call)` is `result:<call_id>`, `ref.Message(id)` is `msg:<message_id>`, with `ref.Parse` and `ref.Safe`, and the two tools are `ref.ReadResult` and `ref.ReadSegment`. A Builder of a team's own may write refs, and the frame refuses one that names nothing the Segment closed, so no Segment points at a thing the model cannot read. Where the originals are read from is the `ReadBack`'s `Originals`, described with the tools in `tools.md`.
 
 ## The Recap
 

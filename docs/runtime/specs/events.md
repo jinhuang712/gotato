@@ -89,7 +89,7 @@ A Feed fans each Event out to Subscriptions, and publishing never blocks.
                       each Subscription has its own queue and one goroutine, in order
 ```
 
-The calls that publish to a Feed, mirror one into another and label it belong to the host that runs the Session, and the core hands them to `host` and `testkit` through `internal/hostlink`, not through its API: a Feed's methods are `Subscribe` and `Close`. Publishing puts the Event in each queue and moves on, so one slow reader slows only itself. A Run's stream and a Session's stream carry the Session's numbers. An Instance's stream mixes many Sessions, so it has no single number and cannot be read again. When its subscriber falls behind it skips Events and says how many in an `events_skipped` Event. Each stored Event names its Session and number, so the subscriber can read what it missed from the Record. Instance Events are not in a Run's stream.
+The calls that publish to a Feed, mirror one into another and label it belong to the host that runs the Session, and the core hands them to `host` and the test kit through `internal/hostlink`, not through its API: a Feed's methods are `Subscribe` and `Close`. Publishing puts the Event in each queue and moves on, so one slow reader slows only itself. A Run's stream and a Session's stream carry the Session's numbers. An Instance's stream mixes many Sessions, so it has no single number and cannot be read again. When its subscriber falls behind it skips Events and says how many in an `events_skipped` Event. Each stored Event names its Session and number, so the subscriber can read what it missed from the Record. Instance Events are not in a Run's stream.
 
 ## A subscriber that falls behind
 

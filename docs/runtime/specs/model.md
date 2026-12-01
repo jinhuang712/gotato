@@ -1,10 +1,10 @@
 # Model
 
-An agent is only as steady as the call to its model, and that call crosses a network Gotato does not control. Providers shed load, cut streams, refuse long requests and word the same failure in different ways. The Model Extension keeps all of that outside the core. The core sees one small interface and one kind of error answer, whichever provider is behind it. This spec is the `model` part of the [map](ARCHITECTURE.md): a package that sits beside the layers and imports the core only.
+An agent is only as steady as the call to its model, and that call crosses a network Gotato does not control. Providers shed load, cut streams, refuse long requests and word the same failure in different ways. The Model Extension keeps all of that outside the core. The core sees one small interface and one kind of error answer, whichever provider is behind it. This spec is the `models/wire` part of the [map](ARCHITECTURE.md): a package of the module `models`, which sits beside the layers and imports nothing of the runtime.
 
 ## TL;DR
 - A Model is two methods: `Stream` returns a stream of events, and `Config` says what the model is. The core reads the stream and builds the reply from it.
-- The model bridge, package `model`, is four layers, each with a default a team can replace: the wire API, the connection, the retry and the meaning of an error. A provider is a few Go values, or a file the test tools read.
+- The model bridge, package `wire` in `models/wire`, is four layers, each with a default a team can replace: the wire API, the connection, the retry and the meaning of an error. A provider is a few Go values, or a file the test tools read.
 - A model is described once, by a `models.ModelConfig`: its name, its facts (window, cache retention, how it takes reasoning) and its default sampling. The team states the facts; Gotato guesses none from an address or a name.
 - The core asks the error two questions, "was this too long?" and "may a retry pass?", so it never reads a provider's words.
 
@@ -55,7 +55,7 @@ The request is the built Context plus the tools to offer. The reply is a Message
                 │                      │                   │                       │
                 ▼                      ▼                   ▼                       ▼
         ┌──────────────┐      ┌────────────────┐   models.ModelConfig     WithRetry(Retry)
-        │ WireAPI      │      │ Connection     │                          WithClassifier(f)
+        │ API          │      │ Connection     │                          WithClassifier(f)
         │ Encode(Call) │─────▶│ Endpoint       │
         │  → Request   │      │ APIKey, Headers│       wire.Client
         │ Decoder      │      │ HTTPClient     │       send, retry, restart, read SSE,
@@ -64,7 +64,7 @@ The request is the built Context plus the tools to offer. The reply is a Message
 
 ```text
  layer            default                          replace it with
- wire API         ChatCompletions, Responses,      your own WireAPI value
+ wire API         ChatCompletions, Responses,      your own wire.API value
                   AnthropicMessages
  connection       Connection{Endpoint, APIKey,     an HTTPClient whose RoundTripper signs
                   ...}, NewHTTPClient(10s, 60s)    or refreshes a credential
@@ -74,7 +74,7 @@ The request is the built Context plus the tools to offer. The reply is a Message
 
 ### The wire API
 
-A `WireAPI` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies.
+A `wire.API` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies.
 
 - `Encode(Call) (*Request, error)` takes the `Call` (the `ModelConfig`, the `ModelRequest`, the key and the cache key) and returns a `Request`: the `Body`, the `Header` it sets, and `NewDecoder`, which gives a fresh `Decoder` for each attempt.
 - `Decoder.Decode(SSEEvent)` turns one Server-Sent Event into `ModelEvent`s and says when the reply is done. An error the stream carries is a `Failure`, which the Classifier reads.

@@ -63,7 +63,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | **Model facts** | What a model is, as the team that runs it states it: its context window (a number of tokens, or `unknown` written out), how long its provider keeps the prompt cache, whether the provider takes back only the current Round's reasoning, and whether it checks a thinking block's prefix. Nothing overrides them and nothing is guessed from an address or a name.<br>**Not:** capability, provider rule<br>**In code:** `models.ModelFacts` (`Window`, `CacheRetention`, `RoundReasoning`, `ThinkingBinding`), `models.Window` |
 | **Sampling** | A model's sampling and reasoning hints: temperature, output limit, reasoning effort and summary. The Model's defaults sit in its Model config; an Agent's own, and then a TaskSpec's, override them field by field.<br>**Not:** model options<br>**In code:** `models.Sampling`, `core.WithSampling` |
 | **Provider** | A model service: an endpoint, a key, a Wire API and its models. In code it is values, not a type.<br>**Not:** vendor<br>**In code:** `wire.New(wire, connection, config)` |
-| **Model bridge** | The package that calls a model over HTTP: one `wire.Client` joins a Wire API, a Connection, a Retry and a Classifier into a `models.Model`. Gotato provides and assumes no gateway; a team's own proxy is only an endpoint the Connection points at.<br>**Not:** gateway, SDK<br>**In code:** package `model`: `wire.Client`, from `wire.New` |
+| **Model bridge** | The package that calls a model over HTTP: one `wire.Client` joins a Wire API, a Connection, a Retry and a Classifier into a `models.Model`. Gotato provides and assumes no gateway; a team's own proxy is only an endpoint the Connection points at.<br>**Not:** gateway, SDK<br>**In code:** package `wire` in `models/wire`: `wire.Client`, from `wire.New` |
 | **Wire API** | A request and response format that providers speak, such as OpenAI Chat Completions, OpenAI Responses or Anthropic Messages. Gotato ships each Wire API once, and any provider that speaks it works. A team that needs another writes one type that encodes a request and decodes its reply.<br>**Not:** API format, protocol<br>**In code:** `wire.API`; `ChatCompletions`, `Responses`, `AnthropicMessages` |
 | **Connection** | Where a model call is sent and as whom: the complete endpoint URL, a key, headers, a cache key header and an HTTP client. Authentication beyond a static key goes in the HTTP client's `RoundTripper`.<br>**Not:** transport, credentials<br>**In code:** `wire.Connection`, `wire.NewHTTPClient` |
 | **Retry** | How often the model bridge sends a call again, and how long it waits, for a refused request or a cut stream. What is worth repeating is the Classifier's to say.<br>**Not:** backoff policy<br>**In code:** `wire.Retry`, `wire.DefaultRetry`, `wire.WithRetry` |
@@ -85,7 +85,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | **ReadBack** | What makes the originals Gotato moved out of the Context readable again: a ToolSource that offers `read_result` and `read_segment`, and the one owner of the Page size.<br>**In code:** `core.ReadBack`, `core.WithReadBack`; the default is `record.ReadBack{Originals, PageSize, Location}`; an AgentProfile may replace it with `profile.AgentProfile.ReadBack`. |
 | **Page size** | The most one page of a read holds, in bytes: 32 KiB, about 8K tokens, by default. The spill threshold, the pages a preview counts and the pages of both read tools all use this one number.<br>**Not:** page limit<br>**In code:** `core.ReadBack.PageBytes`, `record.DefaultPageBytes` |
 | **Originals** | Where a ReadBack reads the originals from: a Message by its Ref, and the Messages a Segment closed.<br>**In code:** `record.Originals` (`Ref`, `Segment`), `record.OriginalsOf`; `ErrNoOriginal`, `ErrRemoved` |
-| **Ref** | The name of one original a Segment or a spilled result points to: `result:<call_id>` for a Tool Result, `msg:<message_id>` for a user or assistant Message. The form is a contract, since a Segment carries it forever.<br>**Not:** id, link<br>**In code:** the package `ref`: `ref.Result`, `ref.Message`, `ref.Parse`, `ref.Safe` |
+| **Ref** | The name of one original a Segment or a spilled result points to: `result:<call_id>` for a Tool Result, `msg:<message_id>` for a user or assistant Message. The form is a contract, since a Segment carries it forever.<br>**Not:** id, link<br>**In code:** the package `ref` in `core/ref`: `ref.Result`, `ref.Message`, `ref.Parse`, `ref.Safe` |
 
 ## Hosting
 
@@ -135,7 +135,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | Term | Meaning |
 |---|---|
 | **Guideline** | One of the twelve hard commitments in [DESIGNS.md](DESIGNS.md) that the whole design must meet, each with the question it asks of a new requirement. A design breaks one guideline or none.<br>**Not:** principle (the word decisions written before 2026-11-03 use)<br>**In code:** no type |
-| **Layer** | A package that does one job and imports only the layers below it: `host`, then `profile`, then `store`, then `record`, then `gotato`, then `ref`. The model bridge, `testkit` and the Adapters sit beside the layers and import down.<br>**Not:** tier<br>**In code:** `core/layering_test.go` enforces the order. |
+| **Layer** | A package that does one job and imports only the layers below it: `host`, then `profile`, then `store`, then `record` (the four under `runtime/`), then `core`, then `models`, with `ref` (`core/ref`) at the bottom. The model bridge (`models/wire`), the test kit and the Adapters sit beside the layers and import down.<br>**Not:** tier<br>**In code:** `core/layering_test.go` enforces the order. |
 | **Part** | An Extension that is one replaceable piece of a frame, with a default: the frame keeps the guarantees whatever the Part returns. Compaction has Trigger, Cutter, Builder, RecapWriter and Picker.<br>**Not:** module, stage (a stage is a place in the Loop that an Extension wraps) |
 | **Adapter** | A module of its own that connects Gotato to something outside it: the HTTP API over a Runner, an MCP server's tools as a ToolSet. No core or runtime package imports one.<br>**Not:** plugin, driver<br>**In code:** `adapters/http`, `adapters/mcp` |
 
@@ -172,7 +172,7 @@ The changelog names packages as they were when each change was made. Read them t
 | `modelctx` (the Context, `Compact`, `Compactor`, `ReadBack`, the Parts) | `record` |
 | `session.Store`, `Records`, `Liveness`, `Lister`, `Definitions`, `MemoryStore`, `FileStore`, `Writer` | `store.<same name>` |
 | `session/storetest` | `runtime/store/storetest` |
-| `gateway` (the Model bridge) | `model` |
+| `gateway` (the Model bridge) | `wire` |
 | `service` (`Runner`, `Config`, `RunRequest`, `Admitter`) | `host` |
 | `service/httpapi` | `adapters/http`, a module of its own |
 | `service.Agent` | `profile.AgentProfile` |

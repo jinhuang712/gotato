@@ -427,7 +427,7 @@ The terms, the exported names and the settings a user meets, which is how [Keep 
 
 **Want:** [A small footprint](../PROPOSAL.md#it-fits-into-your-service), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
 
-**Problem set:** GLOSSARY.md and the shipped packages, which are every package of the root module and the two adapters outside `internal/`, `examples/` and `bench/`. The count is `go run ./internal/cmd/gotato-weight`, which takes a checkout's root to count an older release.
+**Problem set:** GLOSSARY.md and the shipped packages, which are every package of the module `models`, of the root module and of the two adapters, outside `internal/` and `bench/`. The count is `go run ./internal/cmd/gotato-weight`, which takes a checkout's root to count an older release.
 
 **Formula:**
 

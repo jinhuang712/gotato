@@ -23,7 +23,7 @@ Gotato Desktop (`apps/desktop`) is designed around eight guidelines in three gro
 
 ## 1. The Client never owns execution
 
-All tools, skills, rules, shared sandboxes, MCP connections, and Session orchestration live inside `harness/` and run inside the Daemon, completely free of `window/` and MyGo imports. The native desktop window, the headless runner, and remote clients all observe and control Sessions over one shared HTTP and server-sent-event contract, allowing instant Detach and seamless Reattach across restarts or upgrades.
+All tools, skills, rules, shared sandboxes, MCP connections, and Session orchestration live inside the module `harness/` and run inside the Daemon, completely free of `window/` and MyGo imports. The native desktop window, the headless runner, and remote clients all observe and control Sessions over one shared HTTP and server-sent-event contract, allowing instant Detach and seamless Reattach across restarts or upgrades.
 
 It costs running and managing a local client–daemon transport even when a single laptop runs both halves.
 

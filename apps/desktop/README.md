@@ -17,12 +17,11 @@ Save a provider's key as a line in `~/.config/gotato/env`, under the provider's 
 
 ```sh
 scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app
-cd apps/desktop
-go run ./cmd/gotato-desktop           # the window, which finds the Daemon or starts it
-go run ./cmd/gotato-run "your prompt" # one prompt in the current directory, events as JSON lines
+(cd apps/desktop && go run ./cmd/gotato-desktop)        # the window, which finds the Daemon or starts it
+(cd harness && go run ./cmd/gotato-run "your prompt")   # one prompt, events as JSON lines
 ```
 
-Check this module from the repository root with `scripts/check.sh apps/desktop`.
+The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Check both from the repository root with `scripts/check.sh harness apps/desktop`.
 
 ---
 
@@ -42,7 +41,7 @@ The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each ite
 ## Architecture
 
 ```text
-clients         native window (cmd/gotato-desktop) · headless runner (cmd/gotato-run) · remote HTTPS
+clients         native window (cmd/gotato-desktop) · headless runner (harness/cmd/gotato-run) · remote HTTPS
                    │  HTTP/1.1 + JSON + SSE (per-PID Unix socket locally, HTTPS remotely)
 daemon cluster  Session & Orchestration · RCU Registry · MCP Pool · Shared Sandbox · Store · Model
                    │  public API only; boundary_test.go forbids gotato/internal/

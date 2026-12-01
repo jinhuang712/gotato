@@ -2,7 +2,7 @@
 
 The model never reads the Transcript directly. On every Turn Gotato builds a Context, the model's view of the Session, and sends that. The aim is a request that only grows at its end, so the provider's prompt cache keeps hitting, and that the model can always reach what was left out, through a tool.
 
-The Context is built in the core, package `gotato`: the `ContextBuilder`, the layout of the request, the tags, the Notices and the spill belong to the Loop that sends it. What it is built from is the Transcript, which in a service is a Record, and package `record` supplies the Segments, the compaction that closes them and the read-back tools (`record.md`, `compaction.md`). This spec is a thread through those two layers of the [map](ARCHITECTURE.md).
+The Context is built in the core, package `core`: the `ContextBuilder`, the layout of the request, the tags, the Notices and the spill belong to the Loop that sends it. What it is built from is the Transcript, which in a service is a Record, and package `record` supplies the Segments, the compaction that closes them and the read-back tools (`record.md`, `compaction.md`). This spec is a thread through those two layers of the [map](ARCHITECTURE.md).
 
 ## TL;DR
 - A `ContextBuilder` turns the Transcript into the Context on every Turn; the default shows the whole committed history, and nothing is committed back.
@@ -87,7 +87,7 @@ A Notice is a Message of its own kind. It waits in a queue, and goes in right be
                                └─ appended at the end, never in the middle
 ```
 
-The queue is shared with Steers, so Notices and Steers go in the order they arrived. A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends two of its own: `continue`, after a reply hit the output limit when `CoreLimits.MaxTruncatedContinuations` allows a continuation (it is off by default), and `time_away`, after a long pause (a host sets how long with `Config.TimeAwayAfter`, 30 minutes by default). A service names its own kinds.
+The queue is shared with Steers, so Notices and Steers go in the order they arrived. A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends two of its own: `continue`, after a reply hit the output limit when `Limits.MaxTruncatedContinuations` allows a continuation (it is off by default), and `time_away`, after a long pause (a host sets how long with `Config.TimeAwayAfter`, 30 minutes by default). A service names its own kinds.
 
 On the wire a Notice is `<notice kind="…">text</notice>`, with the kind and the text escaped, in a user turn on every wire API: joined to the user Message it follows, or as a user message of its own when there is none to join, such as after an assistant reply. The Record keeps it as a Notice, so it starts no Round there either. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance queues every Notice the Record holds as queued and not committed, in order. Gotato's own Notices are not kept that way: a leftover is dropped with its Run, and `time_away` is worked out again.
 

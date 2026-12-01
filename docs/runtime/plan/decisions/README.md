@@ -86,3 +86,4 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [060](060-gotato-is-a-monorepo-with-applications-under-apps.md) | 2026-11-29 | Gotato is a monorepo with applications under `apps/` |
 | [061](061-gotato-is-cut-by-who-deploys-it.md) | 2026-12-01 | Gotato is cut by who deploys it: the values of an agent, a model layer, a runtime, a harness and a UI |
 | [062](062-the-libraries-release-as-one-train-on-the-newest-go.md) | 2026-12-01 | The libraries release as one train, on the newest Go |
+| [063](063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md) | 2026-12-01 | The tree is cut by units, and the model layer stands alone |

@@ -148,7 +148,7 @@ Features
     ├── ✅ F14.3: Modules you opt into
     ├── ✅ F14.4: A small footprint
     ├── ✅ F14.5: A versioned contract
-    ├── ✅ F14.6: Test kit — fake models, a reference workload, fault injection
+    ├── 🚧 F14.6: Test kit — fake models, a reference workload, fault injection; the fake models are ours alone
     └── ✅ F14.7: A model call with no Session
 ```
 
@@ -1968,11 +1968,11 @@ A small program builds an agent with a fake model and runs it in-process; a serv
 
 **Status:** ✅
 
-Each package is one layer and imports only the layers below it, and a test fails when the order breaks. The core imports only the standard library and `core`, the package of the values it shares with a model, which imports the standard library alone.
+Each package is one layer and imports only the layers below it, and a test fails when the order breaks. The core imports only the standard library and `models`, the vocabulary it shares with a model, which is a module of its own and imports the standard library alone.
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md)
-- **Why:** [050 A transport is an adapter](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md)
+- **Why:** [050 A transport is an adapter](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md), [063 Cut by units](plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)
 
 **Stories:**
 
@@ -1982,7 +1982,7 @@ Each package is one layer and imports only the layers below it, and a test fails
 
 **Status:** ✅
 
-The HTTP and MCP adapters and the providers of models (`llm`) are modules of their own, and no core package imports them. The root module depends on one YAML library, which only the test tools use.
+The model layer (`models`), the HTTP and MCP adapters and the harness are modules of their own. No core package imports an adapter or the harness, and `models` requires no other module of this repository. The root module depends on `models` and on one YAML library, which only the test tools use.
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md)
@@ -2024,7 +2024,7 @@ The Go API, the HTTP contract and the shape of a saved Session change only throu
 
 ### F14.6: Test kit
 
-**Status:** ✅
+**Status:** 🚧 the fake models, the fake tool and the Event recorder are `internal/testkit`, which a program outside this repository cannot import (issue I5: A program outside the repository has no shipped fake model); it gets the fake provider over HTTP (`models/wiretest`) and the Store suite, and writes its own Model
 
 You test agents without a network or a paid model, and measure Gotato on a fixed workload.
 
@@ -2048,15 +2048,15 @@ You test agents without a network or a paid model, and measure Gotato on a fixed
 
 **Status:** ✅
 
-A program that only calls a model imports `core` and `model` and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `models.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
+A program that only calls a model requires the module `models` alone (`models` and `models/wire`) and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `models.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
 
 - **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md), [specs/model.md](specs/model.md)
-- **Why:** [061 Cut by who deploys it](plan/decisions/061-gotato-is-cut-by-who-deploys-it.md)
+- **Why:** [063 Cut by units](plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)
 
 **Stories:**
 
-- A job that needs one answer from a model links the bridge and the values, 9.5 MB with no package of the Session in it.
+- A job that needs one answer from a model links the bridge and the vocabulary, 9.5 MB with no package of the Session in it.
 
 - `models.WithModelRetryReporter` tells the program of a repeated call.
 - The Loop that runs Tools until the model answers is the Session's: a program that wants it builds a Session in memory.

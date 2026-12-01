@@ -1,6 +1,6 @@
 # Session
 
-A conversation with an agent has to survive a crash, a deploy and a week of silence, and it has to accept a new message while a Run is still going. Gotato splits this into parts with one job each. An Agent says how to run. A Session is the conversation that runs it. A Run is one request to that Session, made of Turns, and everything it does is written to the Session's Record as it happens. This is the spec of the core, the `gotato` layer of the [map](ARCHITECTURE.md): the live Session and its Loop. The host that builds one for each Run is described in `host.md`, and the definitions it builds from in `profile.md`.
+A conversation with an agent has to survive a crash, a deploy and a week of silence, and it has to accept a new message while a Run is still going. Gotato splits this into parts with one job each. An Agent says how to run. A Session is the conversation that runs it. A Run is one request to that Session, made of Turns, and everything it does is written to the Session's Record as it happens. This is the spec of the core, the `core` layer of the [map](ARCHITECTURE.md): the live Session and its Loop. The host that builds one for each Run is described in `host.md`, and the definitions it builds from in `profile.md`.
 
 ## TL;DR
 - An Agent is a definition and holds nothing; a Session is one conversation, and its Record in the Store is the truth. The live Session is a goroutine built over that Record for each Run.
@@ -124,7 +124,7 @@ After every Turn the Loop decides whether to go on; the Run ends in one of five 
                 a failure, or the compaction ceiling ─▶ failed (the cause says which)
 ```
 
-The five endings are the final reply, the `ctx`, a `TurnStopper`, the compaction ceiling and a failure. The normal one is the first: the model answers with no Tool call and nothing waits, so the Run is `completed`. A reply cut at the output limit settles the Run as it stands unless `CoreLimits.MaxTruncatedContinuations` is set, which is off by default. The core counts no Turns and no Tool calls; a team that wants a cap writes a `TurnStopper`. The bottom lines can happen at any point, and `context.Context` is the only way to stop a Run, so an Abort reaches the model call, the Tool and the Store call together. A canceled Run still writes what it had committed, and an Abort writes `abort_requested` before `run_ended`. A Run whose last write fails is `failed` with `store_failure`, never `completed`.
+The five endings are the final reply, the `ctx`, a `TurnStopper`, the compaction ceiling and a failure. The normal one is the first: the model answers with no Tool call and nothing waits, so the Run is `completed`. A reply cut at the output limit settles the Run as it stands unless `Limits.MaxTruncatedContinuations` is set, which is off by default. The core counts no Turns and no Tool calls; a team that wants a cap writes a `TurnStopper`. The bottom lines can happen at any point, and `context.Context` is the only way to stop a Run, so an Abort reaches the model call, the Tool and the Store call together. A canceled Run still writes what it had committed, and an Abort writes `abort_requested` before `run_ended`. A Run whose last write fails is `failed` with `store_failure`, never `completed`.
 
 ## Limits
 

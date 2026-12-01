@@ -9,13 +9,13 @@ Gotato Desktop uses the runtime's terms as [../../docs/runtime/GLOSSARY.md](../.
   - Not: worker process · background service installed in launchd.
 - **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
   - It has no window.
-  - In code: `harness/`.
+  - In code: the module `harness/`, at the repository root.
   - Not: backend · core.
 - **Window**: The desktop Client's part that renders native UI, subscribes to Daemon HTTP + SSE streams, and sends user input.
   - In code: `window/`.
   - Not: front end · GUI.
 - **Headless command**: A CLI Client that runs prompts through the harness with no window, reading events as JSON lines for tests and evaluations.
-  - In code: `cmd/gotato-run/`.
+  - In code: `harness/cmd/gotato-run/`.
   - Not: CLI · TUI.
 - **Set Aside**: Automatic release of an idle Session's in-memory state once its provider prompt cache is cold and idle duration exceeds its threshold (default 30 minutes), while keeping its complete Record durable on disk.
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.

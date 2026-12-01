@@ -1,6 +1,6 @@
 # Gotato Desktop — Architecture
 
-Gotato Desktop (`apps/desktop`) separates a native Go UI Client from a decoupled Harness Daemon built on top of [Gotato Runtime](../../../docs/runtime/specs/ARCHITECTURE.md). Everything an Agent needs executes inside the Daemon; the native window, headless command, and remote clients speak HTTP + JSON + SSE to that same logical cluster ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md), [006](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)).
+Gotato Desktop separates a native Go UI Client (the module `apps/desktop`) from a decoupled Harness Daemon (the module `harness`, at the repository root) built on top of [Gotato Runtime](../../../docs/runtime/specs/ARCHITECTURE.md). Everything an Agent needs executes inside the Daemon; the native window, headless command, and remote clients speak HTTP + JSON + SSE to that same logical cluster ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md), [006](../plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md)).
 
 ## Component map
 
@@ -19,52 +19,52 @@ Gotato Desktop (`apps/desktop`) separates a native Go UI Client from a decoupled
                             ├── Store Service (Record persistence, Liveness, Claim/Epoch, snapshots)
                             └── Model Gateway (model bridge)
                                                                    │
-  public API boundary                                              ▼  (checked by boundary_test.go)
-                          Gotato Runtime (gotato, record, store, profile, model, host, adapters/http, adapters/mcp)
+  public API boundary                                              ▼  (checked by harness/boundary_test.go)
+                          Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
 ```
 
-`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). The table lists the packages of `apps/desktop` and what each holds.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). The table lists the packages of the two modules and what each holds: those under `harness/` are the module `harness`, which carries no window, and `timeline` and `window` are the module `apps/desktop`. `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
 
 | Package | Holds |
 |---|---|
-| `contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
+| `harness/contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
 | `timeline` | The pure fold of a Session's Events into what a Client shows: items, the Run and its Activity, the semantic state, the queue, the ledger and the Context |
-| `client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
-| `window` | The native views, built on `timeline` and one `Backend` interface that `client` fills |
+| `harness/client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
+| `window` | The native views, built on `timeline` and one `Backend` interface that `harness/client` fills |
 | `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, and the routes that start a Run on the Daemon's side |
 | `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
 | `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
 | `harness/sandbox` | The 4 environment tools and the background tasks |
 | `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
 | `harness/protocol` | The protocol tools `update_session` and `load_skill` |
-| `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `llm` |
+| `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
 
 The MCP Pool, the multi-agent tools of the Orchestration Service and the upgrade beside a running Daemon are not built yet; the sections below describe them as designed.
 
 ## Import boundaries
 
-Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository ([011](../plan/decisions/011-one-door-into-the-daemon-and-one-into-the-runtime.md), [012](../plan/decisions/012-the-providers-are-a-module-and-a-persons-choices-are-the-harnesss.md)) are enforced mechanically on every check run by [boundary_test.go](../boundary_test.go):
+Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repository ([011](../plan/decisions/011-one-door-into-the-daemon-and-one-into-the-runtime.md), [012](../plan/decisions/012-the-providers-are-a-module-and-a-persons-choices-are-the-harnesss.md)) are enforced mechanically on every check run by two tests, each in the module it guards ([013](../plan/decisions/013-the-harness-is-a-module-of-its-own.md)): `harness/boundary_test.go` at the repository root and [boundary_test.go](../boundary_test.go) here.
 
-- **Public Runtime API only ([R3](../plan/GOALS.md#r3-public-api-of-the-runtime-only)):** No Go file anywhere under `apps/desktop` may import `github.com/jinhuang712/gotato/internal/`. Missing capabilities (such as mid-Run custom application events in `record.Record`, tracked in `docs/runtime/plan/ISSUES.md` `I3`) are added to Gotato Runtime's public API first ([001](../plan/decisions/001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md)).
-- **UI-free harness ([R2](../plan/GOALS.md#r2-the-harness-imports-no-window)):** No Go file under `harness/` or `cmd/gotato-run/` may import `apps/desktop/window` or `github.com/egoist/mygo`. Both binaries build cleanly and run all harness logic with zero UI dependencies ([003](../plan/decisions/003-a-headless-command-and-no-terminal-ui.md), [004](../plan/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md)).
+- **Public Runtime API only ([R3](../plan/GOALS.md#r3-public-api-of-the-runtime-only)):** No Go file of `harness` or of `apps/desktop` may import `github.com/jinhuang712/gotato/internal/`, with one exception: a test file may import the test kit, `internal/testkit`. Missing capabilities (such as mid-Run custom application events in `record.Record`, tracked in `docs/runtime/plan/ISSUES.md` `I3`) are added to Gotato Runtime's public API first ([001](../plan/decisions/001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md)).
+- **UI-free harness ([R2](../plan/GOALS.md#r2-the-harness-imports-no-window)):** No Go file of the module `harness` may import anything of `apps/desktop` or `github.com/egoist/mygo`, and neither is among what the module depends on. Both binaries build cleanly and run all harness logic with zero UI dependencies ([003](../plan/decisions/003-a-headless-command-and-no-terminal-ui.md), [004](../plan/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md)).
 
-- **One door into the Daemon:** The handler serves the Daemon's own routes and 6 routes of the runtime's HTTP API, the ones a Client calls (the health check, and the stream, the context, compact, abort and delete of one Session), which `contract` names; every other path answers 404.
+- **One door into the Daemon:** The handler serves the Daemon's own routes and 6 routes of the runtime's HTTP API, the ones a Client calls (the health check, and the stream, the context, compact, abort and delete of one Session), which `harness/contract` names; every other path answers 404.
 - **One door into the runtime:** The harness reaches the runtime through `host.Runner`. A list in the test names the 3 files that may import the runtime's `store`, each with its reason: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which writes the result of a call a stopped Daemon left open.
-- **The harness's own package knows no provider:** `harness` imports neither the module `llm` nor `harness/accounts`; it asks for models through an interface it declares, and `harness/local` gives it `accounts`.
-- **The Client's side stays apart:** `contract` imports nothing of the repository, `timeline` and `client` import no window and no harness, and the window imports no harness.
-- **The harness tier carries no UI:** A test lists everything `cmd/gotato-run` and `harness/...` depend on and fails when the window or the UI toolkit is among it.
+- **The harness's own package knows no provider:** the package `harness` imports neither `models/catalog`, `models/provider` nor `harness/accounts`; it asks for models through an interface it declares, and `harness/local` gives it `accounts`.
+- **The Client's side stays apart:** `harness/contract` imports nothing of the repository; `harness/client` imports, of the harness, only `contract`; `timeline` imports no window and, of the harness, only `contract`; and the window imports, of the harness, only `client` and `contract`. Only `cmd/gotato-desktop` and the tests at the root of `apps/desktop` import the harness's other packages.
+- **The harness tier carries no UI:** A test lists everything the module `harness` depends on, `cmd/gotato-run` included, and fails when the window or the UI toolkit is among it.
 
 ## Ownership split and logical services
 
 | Layer / Service | Location | Owns | Must not own |
 |---|---|---|---|
-| **Entry points** | `cmd/gotato-desktop/`, `cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, JSONL output | Business logic, tool loops, state machines |
+| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, JSONL output | Business logic, tool loops, state machines |
 | **Client Window** | `window/` | Native Go UI views (`mygo/ui`), scroll/selection state, composer draft, SSE reconnect UI, projection of streamed + settled events | Tool execution, MCP connections, Session ownership, config parsing |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn_agent`/`send_message`/`read_agent`, parent/child metadata (`Session.Metadata`), `Notice` completion wakeups, Objective State Machine + Semantic State reconciliation, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`), background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
-| **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `llm` | UI-specific state; custom runtime forks; knowledge of a provider |
-| **Gotato Runtime** | `../..` (root module) | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |
+| **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `models` | UI-specific state; custom runtime forks; knowledge of a provider |
+| **Gotato Runtime** | the modules `models`, the root and `adapters/*` | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |
 
 ## Daemon lifecycle, upgrades, and thermodynamics
 
@@ -86,6 +86,6 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 
 - **Offscreen window tests (`window/*_test.go`):** Driven by `ui.NewTester` against a fake `Backend` and a channel-backed `post` queue so UI tests run deterministically without opening a macOS window. Snapshot tests draw each screen in both appearances and write PNG files when `GOTATO_SNAPSHOT_DIR` is set.
 - **End-to-end test (`e2e_test.go`):** One offscreen window on a real Daemon over a Unix socket, with a scripted model and the real tools: a task is typed, a file changes on disk, a second window reattaches, and a second Daemon lists the conversation from disk.
-- **Boundary tests (`boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
-- **Daemon, RCU, and harness tests (`cmd/gotato-run/*_test.go`, `harness/...`):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, multi-daemon `NotWriter`/drain upgrades, and `SIGKILL` record recovery (`Tier 0` checks).
+- **Boundary tests (`harness/boundary_test.go`, `boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
+- **Daemon, RCU, and harness tests (the module `harness`: `cmd/gotato-run/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, multi-daemon `NotWriter`/drain upgrades, and `SIGKILL` record recovery (`Tier 0` checks).
 - **Performance probes (`CP2.1`, `I3`):** Frame render timings are collected via `MYGO_FRAME_STATS` during long-conversation streaming (`M5`) and scrolling (`M6`) benchmarks; cross-module benchmarks and competitor CLI runs live in `/eval/` ([GOALS.md](../plan/GOALS.md)).

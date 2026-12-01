@@ -213,11 +213,11 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 
 - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
-**Condition**: No package of `harness/` or of `cmd/gotato-run/` imports `window` or `github.com/egoist/mygo`.
+**Condition**: The module `harness`, with `cmd/gotato-run`, imports nothing of `apps/desktop` and no `github.com/egoist/mygo`, and neither is among what it depends on.
 
-**How**: `apps/desktop/boundary_test.go` checks imports via AST on every check run (`Tier 0`).
+**How**: `harness/boundary_test.go` checks imports via AST and lists the module's dependencies on every check run (`Tier 0`).
 
-**Status**: ✅ 2026-11-29 (enforced by `boundary_test.go`)
+**Status**: ✅ 2026-11-29; held by `harness/boundary_test.go` since the harness became a module of its own on 2026-12-01
 
 ---
 
@@ -229,11 +229,11 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 
 - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
-**Condition**: `apps/desktop` imports no package under `github.com/jinhuang712/gotato/internal/`.
+**Condition**: `harness` and `apps/desktop` import no package under `github.com/jinhuang712/gotato/internal/`. Since 2026-12-01 there is one exception: a test file may import the test kit, `internal/testkit`, which is no longer a shipped package.
 
-**How**: `apps/desktop/boundary_test.go` checks every Go file under `apps/desktop` (`Tier 0`).
+**How**: `harness/boundary_test.go` and `apps/desktop/boundary_test.go` check every Go file of their module (`Tier 0`).
 
-**Status**: ✅ 2026-11-29 (enforced by `boundary_test.go`)
+**Status**: ✅ 2026-11-29; with the exception for the test kit since 2026-12-01
 
 ---
 

@@ -12,14 +12,6 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 - found: in the review of 2026-12-01
 - related: [F5: Compaction](../FEATURES.md#f5-compaction)
 
-### [P2][DISCUSSION] Whether one agent runs without the live Session
-
-- description: The maintainer's rule is that the smallest unit is one agent, in memory, and that the Session rises above it. In code the Loop and the live Session are one package, `gotato`, which runs in memory with options alone, and `core` below it holds the values an agent and a model exchange and the reading of one reply. A trial on 2026-12-01 drew the seam a Loop in `core` would call: 20 methods, or 12 with 13 Event types that carry no Session, because the Loop commits each step, numbers each Event and takes a steer between Turns ([061](decisions/061-gotato-is-cut-by-who-deploys-it.md)). Open: accept the two packages as they are and settle what each is called in the documents, where "the core" still means `gotato`; or build the larger seam so that `core` alone runs an agent.
-- created: 2026-12-01
-- status: open
-- found: in the trial of 2026-12-01
-- related: [F14: Library](../FEATURES.md#f14-library)
-
 ## Ideas & deferred
 
 ### [P3][IDEA] Operators see little of an instance

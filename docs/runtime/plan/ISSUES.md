@@ -1,6 +1,6 @@
 # Runtime Issues
 
-Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`gotato`, `record`, `store`, `profile`, `host`, `model`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md).
+Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`models`, `core`, `runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md).
 
 ## Summary
 
@@ -9,7 +9,9 @@ Issues
 ├── ⬜ I1: Play the live goals that no driver plays yet [P2 · test]
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
-└── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
+├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
+├── ⬜ I5: A program outside the repository has no shipped fake model [P2 · feature-gap]
+└── ⬜ I6: No scenario runs several Instances on a real cluster any more [P2 · test]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -40,7 +42,7 @@ Issues
 - priority: P2
 - type: feature-gap
 - created: 2026-11-29
-- description: Applications built over Gotato Runtime (such as `apps/desktop` or cloud multi-agent services) maintain semantic state (`Title`, `Status`, `Progress`) and application-level observations that update mid-Run while tools execute. Without a generic runtime primitive, an application must run a second store/stream beside `record.Record` and `adapters/http` SSE, splitting resumable timeline replay (`after_seq`). Gotato Runtime needs a thin, semantics-free primitive to commit a generic application custom Event (or mid-Run `Session.Metadata` delta) into `record.Record` and publish it over existing `Subscription` / SSE streams — keeping `gotato` free of any `Subagent`, `Progress`, or UI types (`F2.4`, `AGENTS.md`).
+- description: Applications built over Gotato Runtime (such as `apps/desktop` or cloud multi-agent services) maintain semantic state (`Title`, `Status`, `Progress`) and application-level observations that update mid-Run while tools execute. Without a generic runtime primitive, an application must run a second store/stream beside `record.Record` and `adapters/http` SSE, splitting resumable timeline replay (`after_seq`). Gotato Runtime needs a thin, semantics-free primitive to commit a generic application custom Event (or mid-Run `Session.Metadata` delta) into `record.Record` and publish it over existing `Subscription` / SSE streams — keeping `core` free of any `Subagent`, `Progress`, or UI types (`F2.4`, `AGENTS.md`).
 - found: while designing Client–Daemon state persistence and `update_session` for `apps/desktop` (`decision 006`).
 - next: design the minimal public-API shape (`Extension` or method on `Session` / `host.Runner`) under `AGENTS.md` *Keeping it small*, add store/SSE serialization and `storetest` coverage, and verify `Record` replay / compaction safety (`O1`, `O3`).
 - related: [F2.4: Your own metadata](../FEATURES.md#f24-your-own-metadata), [F10: Events](../FEATURES.md#f10-events)
@@ -51,8 +53,29 @@ Issues
 - priority: P2
 - type: docs
 - created: 2026-12-01
-- description: Since 0.3.0 the values of an agent moved to the package `core`, every module needs Go 1.27.4, and the module `llm` joined ([decision 061](decisions/061-gotato-is-cut-by-who-deploys-it.md), [decision 062](decisions/062-the-libraries-release-as-one-train-on-the-newest-go.md)). Three kinds of text were left as 0.3.0 has them, on purpose or for want of a measurement. The install guide ([../README.md](../README.md)) and the coding-agent skill tell a reader to pin `v0.3.0`, so their examples name `models.Message` and Go 1.24, which is right for that tag and wrong for `main`. The goals carry numbers measured on 0.3.0: [B13: What a user learns](GOALS.md#b13-what-a-user-learns) counts 987 exported names, and [C1: Footprint](GOALS.md#c1-footprint) sets a minimum Go of 1.24 below the compared toolkit's 1.26.6, which no longer holds. And the documents say "the core" for the package `gotato`, beside a package now named `core` ([Whether one agent runs without the live Session](TODO.md#p2discussion-whether-one-agent-runs-without-the-live-session)).
+- description: Since 0.3.0 every import path of the runtime changed and every module needs Go 1.27.4 ([decision 063](decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md), [decision 062](decisions/062-the-libraries-release-as-one-train-on-the-newest-go.md)). Three kinds of text were left as 0.3.0 has them, on purpose or for want of a measurement. The install guide ([../README.md](../README.md)) and the coding-agent skill tell a reader to pin `v0.3.0`, so their examples import `github.com/jinhuang712/gotato/gotato`, name the test kit and the example application, and ask for Go 1.24, which is right for that tag and wrong for `main`. The goals carry numbers measured on 0.3.0: [B13: What a user learns](GOALS.md#b13-what-a-user-learns) counts 987 exported names, where `gotato-weight` counts 1,312 on `main` with the model layer's providers in and the test kit out; and [C1: Footprint](GOALS.md#c1-footprint) sets a minimum Go of 1.24 below the compared toolkit's 1.26.6, which no longer holds. And the texts of some errors still name packages by their old names (`model: ...`, `use model.ChatCompletions{}`).
 - found: while the layers were cut on 2026-12-01.
-- next: at the 0.4.0 release, move the install guide and the skill to `core.` names and Go 1.27.4, and measure B13 and C1 again; settle what "the core" names before then.
+- next: at the 0.4.0 release, move the install guide and the skill to the new paths and Go 1.27.4, and measure B13 and C1 again; decide with the maintainer whether the error texts change.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)
 
+## I5: A program outside the repository has no shipped fake model
+
+- status: ⬜ open
+- priority: P2
+- type: feature-gap
+- created: 2026-12-01
+- description: The test kit is `internal/testkit` since [decision 063](decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md), so a program outside this repository cannot import its scripted, replay and echo models, its fake tool or its Event recorder. Two things a reader meets say otherwise: the examples of the package `core` (`core/example_test.go`) import the test kit, so a reader who copies one does not compile; and [F14.1: Runs with no server or database](../FEATURES.md#f141-runs-with-no-server-or-database) promises an agent in a ten-line program with a fake model. What is shipped for tests is the fake provider over HTTP (`models/wiretest`) and the Store suite.
+- found: while the test kit moved on 2026-12-01.
+- next: decide between two ways. Keep the kit ours and rewrite the examples on a Model written in the example, which also shows a reader how to bring a model; or ship one small fake model beside the vocabulary, as `models/wiretest` is shipped beside the wire.
+- related: [F14.1: Runs with no server or database](../FEATURES.md#f141-runs-with-no-server-or-database), [F14.6: Test kit](../FEATURES.md#f146-test-kit)
+
+## I6: No scenario runs several Instances on a real cluster any more
+
+- status: ⬜ open
+- priority: P2
+- type: test
+- created: 2026-12-01
+- description: The example application was removed on 2026-12-01, and with it the scenarios that ran it on a local cluster: a Session that moves to another node, a rolling release, and an Instance killed in the middle of a Run. The guarantees themselves are still held without a cluster: one writer per Session by the Store suite and the host's tests, and the fault injection of [F14.6: Test kit](../FEATURES.md#f146-test-kit) kills an Instance after each write and runs three Instances behind a hashing proxy in one process. What is lost is the proof on separate processes and a real load balancer, and the only program in the repository that used the MCP adapter. The tag `v0.3.0` keeps the example and its scenarios.
+- found: while the example was removed.
+- next: rebuild the scenarios on the reference service (`bench/refservice`), which is already the smallest service around Gotato, when the goals they played are next measured.
+- related: [F14.6: Test kit](../FEATURES.md#f146-test-kit)

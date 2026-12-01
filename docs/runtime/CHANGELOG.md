@@ -6,13 +6,31 @@ What changed in Gotato, from the user's side. Newest first. A breaking change ca
 
 ### Layers
 
-- **The values of an agent are a package of their own, `core`.** Breaking. The Message and its parts, the Model and Tool interfaces with their requests and events, `NewFuncTool`, `RuntimeError` with `ErrorOf` and every error code, `Window` and `ModelRetry` are declared in `core`, 110 names in all, and `gotato` no longer has them. `gotato` keeps the Session, the Loop, the Events, the Extensions of a Session and the tool registry. `model` imports `core` and not `gotato`, so a program that only calls a model carries no Session.
-  - Before: `gotato.Message`, `gotato.UserMessage("hi")`, `gotato.Model`, `gotato.ModelRequest`, `gotato.Tool`, `gotato.NewFuncTool(...)`, `gotato.ToolResult`, `gotato.ErrorOf(gotato.CodeBusy, ...)`, `gotato.RuntimeError`.
-  - After: the same names under `core`: `core.Message`, `core.UserMessage("hi")`, `core.Model`, `core.ModelRequest`, `core.Tool`, `core.NewFuncTool(...)`, `core.ToolResult`, `core.ErrorOf(core.CodeBusy, ...)`, `core.RuntimeError`. `gotato.NewSession`, `gotato.Session`, every `gotato.With...` option and every Event stay where they were.
-- **A reply is read with `core.ReplyBuilder`.** A program that calls a Model without a Session adds each `ModelEvent` of the stream to a `ReplyBuilder` and takes the assistant Message from it; `CutOff` gives what arrived when a stream breaks. The Session reads its replies with the same code.
-- **`core.WithModelRetryReporter` hears a retry.** A program that calls a Model without a Session puts a function in the `ctx` and is told of each repeated call, as a Session is.
+- **The repository is cut into units, and every import path changed.** Breaking. A path now says which unit a package belongs to: the model layer, the agent, the runtime or the adapters. Package names stay, apart from the two the table marks, so most code changes its imports and two qualifiers.
+
+  | 0.3.0 | Now |
+  |---|---|
+  | `github.com/jinhuang712/gotato/gotato`, the Session, the Loop, the Events and the options | `github.com/jinhuang712/gotato/core`, package `core` |
+  | the values declared in `gotato`: the Message and its parts, the Model and Tool interfaces with their requests and events, `NewFuncTool`, `RuntimeError` with `ErrorOf` and every error code, `Window`, `ModelRetry` | `github.com/jinhuang712/gotato/models`, package `models`, 110 names |
+  | `github.com/jinhuang712/gotato/model` | `github.com/jinhuang712/gotato/models/wire`, package `wire` |
+  | `github.com/jinhuang712/gotato/ref` | `github.com/jinhuang712/gotato/core/ref` |
+  | `.../gotato/record`, `.../gotato/store`, `.../gotato/store/storetest`, `.../gotato/profile`, `.../gotato/host` | the same under `.../gotato/runtime/` |
+  | the modules `.../gotato/adapter/http` and `.../gotato/adapter/mcp` | the modules `.../gotato/adapters/http` and `.../gotato/adapters/mcp` |
+  | `github.com/jinhuang712/gotato/testkit` | not shipped |
+
+  - Before: `gotato.NewSession(ctx, gotato.WithModel(m))`, `gotato.UserMessage("hi")`, `gotato.ErrorOf(gotato.CodeBusy, ...)`, `model.New(model.ChatCompletions{}, conn, cfg)`.
+  - After: `core.NewSession(ctx, core.WithModel(m))`, `models.UserMessage("hi")`, `models.ErrorOf(models.CodeBusy, ...)`, `wire.New(wire.ChatCompletions{}, conn, cfg)`. `record.`, `store.`, `profile.`, `host.` and `ref.` read as before, from their new paths.
+- **The model layer is a module of its own, `models`, that a program takes alone.** It requires no other module of this repository. `models` is the vocabulary of a call, `models/wire` the wire APIs with the connection, the retry and the classifier, `models/catalog` a catalog of providers and their models with a built-in copy and a refresh on demand, and `models/provider` builds a `models.Model` from a catalog entry, a key and a model's name and effort. A program that only calls a model carries no Session and no package of the runtime.
+- **Two names changed with their package.** Breaking.
+  - Before: `gotato.CoreLimits`, `model.WireAPI`.
+  - After: `core.Limits`, `wire.API`. `core.DefaultLimits` and `core.WithLimits` keep their names.
+- **The test kit is no longer shipped.** Breaking. The fake, replay and echo models, the fake tool and the Event recorder are for this repository's own tests.
+  - Before: a test imported `github.com/jinhuang712/gotato/testkit` and built `testkit.FakeModel`.
+  - After: a test outside this repository writes a `models.Model` of its own, or points a `wire.Client` at the fake provider over HTTP, which is shipped as `models/wiretest` (it was `internal/fakemodel`). The Store suite is shipped as before, at `runtime/store/storetest`.
+- **The example application is removed.** `examples/larkbot`, with its scenarios on a local cluster, is no longer in the repository; the tag `v0.3.0` keeps it.
+- **A reply is read with `models.ReplyBuilder`.** A program that calls a Model without a Session adds each `ModelEvent` of the stream to a `ReplyBuilder` and takes the assistant Message from it; `CutOff` gives what arrived when a stream breaks. The Session reads its replies with the same code.
+- **`models.WithModelRetryReporter` hears a retry.** A program that calls a Model without a Session puts a function in the `ctx` and is told of each repeated call, as a Session is.
 - **`Runner.SetMetadata` writes a Session's metadata outside a Run.** It behaves as a Run with no prompt: the same Claim, the same refusals, `ErrBusy` at once while a Run holds the Session, and a `metadata_changed` Event for each key. Before, metadata could be set only at creation and with a Run.
-- **The module `llm` joins the repository as its eighth Go module.** `llm/catalog` is a catalog of providers and their models, with a built-in copy and a refresh on demand, and `llm/provider` builds a `core.Model` from a catalog entry, a key and a model's name and effort. It imports `core` and `model` and nothing else of the repository. Nothing is tagged from `llm` yet.
 
 ### Go
 
@@ -20,7 +38,7 @@ What changed in Gotato, from the user's side. Newest first. A breaking change ca
 
 ### Monorepo
 
-- **Gotato Desktop (`apps/desktop`) joins the repository as its seventh Go module.** The native desktop app (`cmd/gotato-desktop`), headless command (`cmd/gotato-run`) and harness (`harness/`) build on the public runtime API in a module of their own with `replace` to the root module, while `apps/desktop/boundary_test.go` prevents imports from `internal/`. Nothing is tagged or released from `apps/desktop` yet.
+- **The harness (`harness`) and Gotato Desktop (`apps/desktop`) join the repository, each a Go module of its own.** The harness holds the Daemon, its routes and their Go client, and the headless command `gotato-run`; it builds on the public runtime API and carries no window. The desktop app holds the native window (`cmd/gotato-desktop`) and builds on the harness. Each holds a test of its own boundary, which keeps it from importing `internal/`. The repository holds eight Go modules. Nothing is tagged or released from either yet.
 
 ### Model
 
