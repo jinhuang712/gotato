@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // maxTimeoutMS is the largest timeout_ms whose millisecond-to-Duration

@@ -13,10 +13,10 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/core/ref"
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 	"github.com/jinhuang712/gotato/testkit"

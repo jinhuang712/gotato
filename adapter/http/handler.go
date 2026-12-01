@@ -102,8 +102,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // ContractVersion is the HTTP contract version. Field names and status codes

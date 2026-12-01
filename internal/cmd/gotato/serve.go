@@ -12,7 +12,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // The time a gotato serve waits for a client to send its request headers, and

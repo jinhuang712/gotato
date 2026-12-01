@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // sessionMessage sends a message to a Session (Runner.Send). This process runs

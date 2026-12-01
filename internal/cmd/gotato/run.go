@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // ---- run ----------------------------------------------------------------

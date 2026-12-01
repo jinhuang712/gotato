@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // defaultsOf says what an error of the code says about its request when it is

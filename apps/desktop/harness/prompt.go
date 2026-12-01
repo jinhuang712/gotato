@@ -11,8 +11,8 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // titleRunes is the most characters of a prompt a title takes.

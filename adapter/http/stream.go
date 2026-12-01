@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // writeEvent sends one Event as a server-sent event. A stored Event carries its

@@ -27,7 +27,7 @@ import (
 
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )

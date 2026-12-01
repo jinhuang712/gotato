@@ -49,25 +49,25 @@ var allowedImports = map[string][]string{
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
 	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/record", "runtime/store"},
-	"host":            {"core", "internal/hostlink", "models", "runtime/profile", "runtime/record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "runtime/store"},
-	// host/internal holds the parts of the Runner (decision 048): each is
+	"runtime/host":    {"core", "internal/hostlink", "models", "runtime/profile", "runtime/record", "runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs", "runtime/host/internal/warm", "runtime/store"},
+	// runtime/host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
-	"host/internal/clock":           {},
-	"host/internal/clock/clocktest": {"host/internal/clock"}, // the clock a test moves by hand
-	"host/internal/heartbeat":       {"host/internal/clock", "internal/text", "models", "runtime/store"},
-	"host/internal/runs":            {"host/internal/warm"},
-	"host/internal/warm":            {"host/internal/clock"},
-	"adapter/http":                  {"core", "host", "models", "runtime/record", "runtime/store"},
-	"adapter/mcp":                   {"core", "models"},
+	"runtime/host/internal/clock":           {},
+	"runtime/host/internal/clock/clocktest": {"runtime/host/internal/clock"}, // the clock a test moves by hand
+	"runtime/host/internal/heartbeat":       {"runtime/host/internal/clock", "internal/text", "models", "runtime/store"},
+	"runtime/host/internal/runs":            {"runtime/host/internal/warm"},
+	"runtime/host/internal/warm":            {"runtime/host/internal/clock"},
+	"adapter/http":                          {"core", "runtime/host", "models", "runtime/record", "runtime/store"},
+	"adapter/mcp":                           {"core", "models"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a
 // package imports its own layer and the ones before it, never one after it, so
 // store cannot import profile or host, record cannot import store, and core
-// cannot import any of them, nor models import core. A sub-package (host/internal/warm,
-// store/storetest) is in the layer of the longest entry that is its path or a
+// cannot import any of them, nor models import core. A sub-package (runtime/host/internal/warm,
+// runtime/store/storetest) is in the layer of the longest entry that is its path or a
 // prefix of it, so core/ref is a layer of its own below core.
-var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "runtime/profile", "host"}
+var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "runtime/profile", "runtime/host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
@@ -102,7 +102,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapter/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> runtime/store -> runtime/record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -285,7 +285,7 @@ func TestOrderProblems(t *testing.T) {
 		imported []string
 		want     int
 	}{
-		{"host", []string{p("runtime/profile"), p("runtime/store"), p("runtime/record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
+		{"runtime/host", []string{p("runtime/profile"), p("runtime/store"), p("runtime/record"), p("core"), p("core/ref"), p("runtime/host/internal/warm")}, 0},
 		{"runtime/profile", []string{p("runtime/store"), p("runtime/record"), p("core")}, 0},
 		{"runtime/store", []string{p("runtime/record"), p("core")}, 0},
 		{"runtime/store/storetest", []string{p("runtime/store"), p("runtime/record")}, 0},
@@ -293,18 +293,18 @@ func TestOrderProblems(t *testing.T) {
 		{"core", []string{p("models"), p("core/ref"), p("internal/hostlink"), p("internal/text")}, 0},
 		{"models", []string{p("core/ref")}, 0},
 		{"models/wire", []string{p("models")}, 0},
-		{"adapter/http", []string{p("host"), p("runtime/store")}, 0},
-		{"runtime/store", []string{p("host")}, 1},
+		{"adapter/http", []string{p("runtime/host"), p("runtime/store")}, 0},
+		{"runtime/store", []string{p("runtime/host")}, 1},
 		{"runtime/store", []string{p("runtime/profile")}, 1},
 		{"runtime/record", []string{p("runtime/store")}, 1},
 		{"core", []string{p("runtime/record")}, 1},
-		{"core", []string{p("runtime/store"), p("runtime/profile"), p("host")}, 3},
+		{"core", []string{p("runtime/store"), p("runtime/profile"), p("runtime/host")}, 3},
 		{"core/ref", []string{p("core")}, 1},
 		{"core/ref", []string{p("models")}, 1},
 		{"models", []string{p("core")}, 1},
-		{"models", []string{p("runtime/record"), p("host")}, 2},
-		{"host/internal/warm", []string{p("host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
-		{"host", []string{p("models/wire")}, 1},
+		{"models", []string{p("runtime/record"), p("runtime/host")}, 2},
+		{"runtime/host/internal/warm", []string{p("runtime/host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
+		{"runtime/host", []string{p("models/wire")}, 1},
 		{"runtime/profile", []string{p("adapter/http")}, 1},
 		{"runtime/record", []string{p("testkit")}, 1},
 	}

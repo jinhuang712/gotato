@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 

@@ -16,9 +16,9 @@ import (
 const extensionsFile = "extensions.go"
 
 // extensionPackages are the shipped packages a team builds on, as paths
-// relative to the module root. The test helpers (testkit, store/storetest)
+// relative to the module root. The test helpers (testkit, runtime/store/storetest)
 // take functions of a test's own, which are not Extensions.
-var extensionPackages = []string{"models", "core", "core/ref", "runtime/record", "runtime/store", "runtime/profile", "host", "models/wire", "adapter/http", "adapter/mcp"}
+var extensionPackages = []string{"models", "core", "core/ref", "runtime/record", "runtime/store", "runtime/profile", "runtime/host", "models/wire", "adapter/http", "adapter/mcp"}
 
 // notExtensions are the exported interfaces and function types of
 // extensionPackages that are declared outside an extensions.go, keyed by

@@ -5,8 +5,8 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // Exit codes of the test tool.

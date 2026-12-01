@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // A new ErrorCode must be given a status on purpose: this fails until the
