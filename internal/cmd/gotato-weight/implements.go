@@ -44,41 +44,27 @@ func implemented(sources []source, prefix string) map[string]map[string]bool {
 
 // extensionMethods gives the method names of every interface that an
 // extensions.go declares, with those of the interfaces it embeds, by package
-// and name. An alias an extensions.go declares (type Model = core.Model) has
-// the methods of the interface it names.
+// and name.
 func extensionMethods(sources []source, prefix string) map[string]map[string]bool {
 	own := map[string]map[string]bool{}
 	embedded := map[string][]string{}
-	aliases := map[string]string{}
 	for _, src := range sources {
 		if k, ok := kindOfFile(src.path); ok && k == kindExtension {
-			readExtensions(src, prefix, own, embedded, aliases)
+			readExtensions(src, prefix, own, embedded)
 		}
 	}
-	addAliased(own, aliases)
 	addEmbedded(own, embedded)
 	return own
 }
 
 // readExtensions adds the interfaces of one extensions.go to own and
-// embedded, and its aliases to aliases, each by package and name.
-func readExtensions(src source, prefix string, own map[string]map[string]bool, embedded map[string][]string, aliases map[string]string) {
+// embedded, each by package and name.
+func readExtensions(src source, prefix string, own map[string]map[string]bool, embedded map[string][]string) {
 	imports := importDirs(src.file, prefix)
 	for _, spec := range typeSpecs(src.file) {
 		key := src.pkg + "." + spec.Name.Name
-		if spec.Assign.IsValid() {
-			aliases[key] = refKey(spec.Type, src.pkg, imports)
-		} else if iface, ok := spec.Type.(*ast.InterfaceType); ok {
+		if iface, ok := spec.Type.(*ast.InterfaceType); ok {
 			own[key], embedded[key] = methodsOf(iface, src.pkg, imports)
-		}
-	}
-}
-
-// addAliased gives each alias the methods of the interface it names.
-func addAliased(own map[string]map[string]bool, aliases map[string]string) {
-	for key, target := range aliases {
-		if methods, ok := own[target]; ok {
-			own[key] = methods
 		}
 	}
 }
