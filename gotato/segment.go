@@ -67,11 +67,6 @@ func (s Segment) Numbers() []int {
 	return out
 }
 
-// RecordRef names the Record that holds some Entries, and the epoch the
-// reference was made in. It is the "which Record" of a SegmentSource and of a
-// SpilledResult, and it is flat in JSON.
-type RecordRef = core.RecordRef
-
 // SegmentSource says which part of which Record a Segment covers. The Record is
 // the RecordRef: a Segment a fork inherits names its parent.
 type SegmentSource struct {

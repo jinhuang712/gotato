@@ -1,7 +1,7 @@
 // Package gotato is the Gotato Core: the live Session, its Loop and the
 // contracts it runs against. The values of one agent (a Message, a Model and
-// its request, a Tool, a RuntimeError) are declared in package core, and
-// gotato names each of them as its own, so a caller reads one package.
+// its request, a Tool, a RuntimeError) are declared in package core, and a
+// caller names them there.
 //
 // NewSession builds a Session from an Agent's parts, given as options. Prompt
 // runs one Run: the Session commits Messages to a Transcript, asks a
@@ -37,19 +37,17 @@
 // (layers_test.go) holds every file to its layer.
 //
 //  1. Values: what a Session, its Events and its Tools are made of. types.go
-//     (Message, RunID, NoticeInfo, SpilledResult, named from core, and
-//     RunResult), model.go (ModelRequest, ModelEvent, ModelConfig, named from
-//     core), tool.go (ToolSpec, ToolEffect, named from core, and PublicError),
-//     toolschema.go (a Tool's JSON schema), events.go and eventkinds.go
-//     (every Event type and its kind, held there by
-//     TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go (the
-//     Header and the JSON form), errors.go (RuntimeError and its codes),
-//     limits.go, retry.go, segment.go (Segment and compaction values),
+//     (RunResult, RunStatus, RunMetrics), model.go (the Sampling a Session
+//     sends), tool.go (PublicError), toolschema.go (a Tool's JSON schema),
+//     events.go and eventkinds.go (every Event type and its kind, held there
+//     by TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go
+//     (the Header and the JSON form), errors.go (how a failure becomes a
+//     RuntimeError), limits.go, segment.go (Segment and compaction values),
 //     tags.go, clone.go and validate.go.
 //  2. The Extensions: the interfaces a team implements to extend Gotato, and
 //     the values they are given. extensions.go holds them all. Most replace a
-//     default (Model, Tool, ToolSet, ToolSource, ToolSearcher, ContextBuilder,
-//     Transcript, Journal, EventSource, LoadedToolSource, ReadBack), and six
+//     default (ToolSource, ToolSearcher, ContextBuilder, Transcript, Journal,
+//     EventSource, LoadedToolSource, ReadBack), and six
 //     wrap the Loop at a fixed stage (TurnPreparer, ContextTransformer,
 //     MessageConverter, PreToolUse, PostToolUse, TurnStopper).
 //     TestExtensionsAreDeclaredInOneFile (extensions_test.go) fails when an
@@ -60,8 +58,7 @@
 //     forwarder.go (Feed, Subscription), context.go (the default
 //     ContextBuilder), extensionset.go (running the Extensions that wrap the Loop),
 //     toolset.go (holding ToolSets), toolintake.go (taking Tools in),
-//     toolfunc.go (a Tool from a Go function, built by core), bm25.go (ranking for Tool
-//     search), coalesce.go and cutoff.go (shaping a reply).
+//     bm25.go (ranking for Tool search), coalesce.go and cutoff.go (shaping a reply).
 //  4. The Session and its Loop, and everything that runs on them. session.go
 //     (Session, NewSession, Prompt), sessionoptions.go (every SessionOption,
 //     with sessionConfig), sessionlifecycle.go (Abort, Close, the command

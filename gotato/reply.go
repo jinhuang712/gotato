@@ -47,7 +47,7 @@ func (a *Session) readAssistant(ctx context.Context, runID core.RunID, turn core
 		assistant:   core.Message{ID: assistantID, RunID: runID, Role: core.RoleAssistant},
 		partStarted: time.Now(),
 	}
-	modelCtx = withRetryReporter(modelCtx, reader.retried)
+	modelCtx = core.WithModelRetryReporter(modelCtx, reader.retried)
 	stream, err := a.openStream(modelCtx, request)
 	if err != nil {
 		return core.Message{}, core.Usage{}, classifyModelError(err, ctx, modelCtx, a.def.limits.ModelCallDeadline)

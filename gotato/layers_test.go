@@ -29,8 +29,6 @@ var fileLayer = map[string]int{
 	"events.go":      layerValues,
 	"limits.go":      layerValues,
 	"model.go":       layerValues,
-	"window.go":      layerValues,
-	"retry.go":       layerValues,
 	"segment.go":     layerValues,
 	"tags.go":        layerValues,
 	"tool.go":        layerValues,
@@ -51,7 +49,6 @@ var fileLayer = map[string]int{
 	"journal.go":      layerMechanism,
 	"subscription.go": layerMechanism,
 	"toolintake.go":   layerMechanism,
-	"toolfunc.go":     layerMechanism,
 	"toolset.go":      layerMechanism,
 	"transcript.go":   layerMechanism,
 	// Session and Loop

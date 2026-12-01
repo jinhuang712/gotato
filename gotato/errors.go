@@ -10,47 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 )
 
-// ErrorCode says what kind of failure a RuntimeError is. The values are the
-// Code constants, and the same strings appear in JSON, so a caller can match on
-// them.
-type ErrorCode = core.ErrorCode
-
-// The error codes. Each value is the string that appears in JSON; core
-// declares each one and says what it means.
-const (
-	CodeInvalidArgument       = core.CodeInvalidArgument
-	CodeInvalidState          = core.CodeInvalidState
-	CodeBusy                  = core.CodeBusy
-	CodeSessionClosed         = core.CodeSessionClosed
-	CodeSessionClosing        = core.CodeSessionClosing
-	CodeModelFailure          = core.CodeModelFailure
-	CodeContextOverflow       = core.CodeContextOverflow
-	CodeModelProtocolFailure  = core.CodeModelProtocolFailure
-	CodeToolResolutionFailure = core.CodeToolResolutionFailure
-	CodeToolArgumentFailure   = core.CodeToolArgumentFailure
-	CodeToolExecutionFailure  = core.CodeToolExecutionFailure
-	CodeToolNotLoaded         = core.CodeToolNotLoaded
-	CodeExtensionFailure      = core.CodeExtensionFailure
-	CodeLimitExceeded         = core.CodeLimitExceeded
-	CodeCanceled              = core.CodeCanceled
-	CodeDeadlineExceeded      = core.CodeDeadlineExceeded
-	CodeInternalInvariant     = core.CodeInternalInvariant
-	CodeNotSupported          = core.CodeNotSupported
-	CodeConflict              = core.CodeConflict
-	CodeStoreFailure          = core.CodeStoreFailure
-	CodeNotFound              = core.CodeNotFound
-)
-
-// ErrorCodes lists every ErrorCode of the core, so a layer that maps codes (a
-// transport, a CLI) can check that it maps each one. The codes of package
-// host, which only a Runner makes, are host.ErrorCodes.
-func ErrorCodes() []core.ErrorCode { return core.ErrorCodes() }
-
-// RuntimeError is the one error a Gotato layer returns: its Code, and whether
-// its request did not run (NotRun) and whether it may succeed when sent again
-// (Retryable).
-type RuntimeError = core.RuntimeError
-
 // runtimeError builds a RuntimeError with the defaults of its code, as
 // ErrorOf does, and with the operation and the cause.
 func runtimeError(code core.ErrorCode, operation, message string, cause error) *core.RuntimeError {
@@ -58,24 +17,6 @@ func runtimeError(code core.ErrorCode, operation, message string, cause error) *
 	e.Operation, e.Cause = operation, cause
 	return e
 }
-
-// NotRun reports whether err says its request did not run: nothing with side
-// effects happened, so sending the same request to another Instance cannot
-// run it twice.
-func NotRun(err error) bool { return core.NotRun(err) }
-
-// Retryable reports whether err says the same request, sent again later, may
-// succeed.
-func Retryable(err error) bool { return core.Retryable(err) }
-
-// ErrorOf builds a typed error for a layer outside Core, with the defaults of
-// its code.
-func ErrorOf(code core.ErrorCode, message string) *core.RuntimeError {
-	return core.ErrorOf(code, message)
-}
-
-// IsCode reports whether err is, or wraps, a RuntimeError with the given code.
-func IsCode(err error, code core.ErrorCode) bool { return core.IsCode(err, code) }
 
 func codeForContext(err error) core.ErrorCode {
 	if errors.Is(err, context.DeadlineExceeded) {

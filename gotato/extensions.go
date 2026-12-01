@@ -12,23 +12,6 @@ import (
 // fails when an exported interface or function type is declared in another
 // file and is not listed there with a reason.
 
-// Model is the interface Gotato calls for a reply, as a stream of events.
-// Stream starts a call and returns its ModelStream; Config says what the
-// model is.
-type Model = core.Model
-
-// ModelStream is the events of one model call. One goroutine reads it, and
-// the caller always calls Close.
-type ModelStream = core.ModelStream
-
-// Tool is one capability a Session can call. Spec describes it; Execute runs
-// it, and must honor its ctx.
-type Tool = core.Tool
-
-// ToolSet is a named group of Tools from one source, such as an MCP server. A
-// Tool's ID in the Session is "<set>.<tool>".
-type ToolSet = core.ToolSet
-
 // ToolSource supplies Tools whose set may change between Turns. The Session
 // asks every installed ToolSource for its Tools at the start of each Turn and
 // keeps that set for the whole Turn, so a Tool the Model was shown can always
@@ -186,9 +169,6 @@ type ContextSnapshot struct {
 	SystemInstructions string
 	Messages           []core.Message
 }
-
-// ToolSetSpec identifies a ToolSet. The name must be stable and unique.
-type ToolSetSpec = core.ToolSetSpec
 
 // Capabilities is what a Transcript declares it can do. The zero value is a
 // Transcript that stores nothing: a Session over it numbers its Events in

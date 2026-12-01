@@ -102,7 +102,7 @@ func TestServiceCodesSayWhetherTheyRan(t *testing.T) {
 	}
 	// The core's ErrorOf knows none of them: they are neither, until the host says.
 	if bare := core.ErrorOf(CodeDraining, "x"); bare.NotRun || bare.Retryable {
-		t.Error("gotato.ErrorOf still defaults a code of the host")
+		t.Error("core.ErrorOf still defaults a code of the host")
 	}
 	if errors.Is(ErrDraining, ErrOverloaded) {
 		t.Error("ErrDraining matches ErrOverloaded")

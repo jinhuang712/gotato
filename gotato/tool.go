@@ -33,24 +33,6 @@ func PublicText(err error, fallback string) string {
 	return text
 }
 
-// ToolSpec describes a Tool to the Model and to the Session: its unique ID,
-// and the JSON Schema its arguments are checked against.
-type ToolSpec = core.ToolSpec
-
-// ToolEffect classifies a tool's side effects, ordered by impact:
-// ToolEffectRead < ToolEffectWriteLocal < ToolEffectWriteExternal < ToolEffectDestructive.
-type ToolEffect = core.ToolEffect
-
-// The effects, by impact. ToolEffectUnspecified ranks as
-// ToolEffectDestructive, so filters fail closed.
-const (
-	ToolEffectUnspecified   = core.ToolEffectUnspecified
-	ToolEffectRead          = core.ToolEffectRead
-	ToolEffectWriteLocal    = core.ToolEffectWriteLocal
-	ToolEffectWriteExternal = core.ToolEffectWriteExternal
-	ToolEffectDestructive   = core.ToolEffectDestructive
-)
-
 // ownResult returns produced with the fields of a ToolResult that Core owns
 // taken from owned: CallID, Code, Executed, Spilled and LoadedTools. A Tool, a
 // PostToolUse or a PreToolDecision writes the rest of a result. Only Core's own
@@ -69,10 +51,3 @@ func ownResult(produced, owned core.ToolResult) core.ToolResult {
 	produced.LoadedTools = slices.Clone(owned.LoadedTools)
 	return produced
 }
-
-// ToolUse is one call as Execute receives it: where in the Run it is, and the
-// Tool's ID and arguments.
-type ToolUse = core.ToolUse
-
-// ToolProgressFunc reports a piece of text about a running Tool call.
-type ToolProgressFunc = core.ToolProgressFunc

@@ -10,10 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 )
 
-// SearchToolName is the local name of the built-in Tool the Model loads Tools
-// with. Its description is the catalog.
-const SearchToolName = core.SearchToolName
-
 // Fixed counts of one search: the top matches of a query are loaded, and the
 // next ones are listed unloaded. They are not settings.
 const (

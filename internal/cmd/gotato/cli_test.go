@@ -388,7 +388,7 @@ func TestEveryErrorCodeHasAnExplicitExitCode(t *testing.T) {
 		}
 	}
 	if len(exitOfCode) != len(all) {
-		t.Errorf("exitOfCode has %d entries, gotato.ErrorCodes and host.ErrorCodes list %d", len(exitOfCode), len(all))
+		t.Errorf("exitOfCode has %d entries, core.ErrorCodes and host.ErrorCodes list %d", len(exitOfCode), len(all))
 	}
 }
 

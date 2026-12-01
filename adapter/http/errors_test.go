@@ -27,7 +27,7 @@ func TestEveryErrorCodeHasAnExplicitStatus(t *testing.T) {
 			listed = listed || known == code
 		}
 		if !listed {
-			t.Errorf("the status table names %q, which neither gotato.ErrorCodes nor host.ErrorCodes lists", code)
+			t.Errorf("the status table names %q, which neither core.ErrorCodes nor host.ErrorCodes lists", code)
 		}
 	}
 }
