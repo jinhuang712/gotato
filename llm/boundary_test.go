@@ -15,22 +15,26 @@ import (
 const rootModule = "github.com/jinhuang712/gotato"
 
 // allowed are the packages of the root module the model layer may import.
-var allowed = []string{rootModule + "/core", rootModule + "/gotato", rootModule + "/model"}
+var allowed = []string{rootModule + "/core", rootModule + "/model"}
 
 // noFiles are the imports that would let a package do file I/O.
 var noFiles = []string{"os", "io/fs", "path/filepath"}
 
 // boundaryProblems reports any forbidden import found in a file of llm:
 //   - a file imports the standard library, llm itself, and from this
-//     repository only core, gotato and model: never apps/..., record, store,
-//     profile, host or internal/...;
+//     repository only core and model: never apps/..., gotato, record,
+//     store, profile, host or internal/...; a test file may also import
+//     gotato, to play a model through a live Session;
 //   - a file of provider/ does no file I/O: keys and choices reach it as values.
 func boundaryProblems(rel string, imports []string) []string {
 	var problems []string
 	slash := filepath.ToSlash(rel)
 	for _, path := range imports {
+		if path == rootModule+"/gotato" && strings.HasSuffix(slash, "_test.go") {
+			continue
+		}
 		if hasPrefixOrEq(path, rootModule) && !hasPrefixOrEq(path, rootModule+"/llm") && !slices.Contains(allowed, path) {
-			problems = append(problems, rel+" imports "+path+"; llm imports from this repository only core, gotato and model")
+			problems = append(problems, rel+" imports "+path+"; llm imports from this repository only core and model")
 		}
 		if strings.HasPrefix(slash, "provider/") && slices.Contains(noFiles, path) {
 			problems = append(problems, rel+" imports "+path+"; provider reads no file, keys reach it as values")
@@ -99,7 +103,10 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		imports []string
 		want    int
 	}{
-		{"provider/provider.go", []string{"fmt", rootModule + "/gotato", rootModule + "/model", rootModule + "/llm/catalog"}, 0},
+		{"provider/provider.go", []string{"fmt", rootModule + "/core", rootModule + "/model", rootModule + "/llm/catalog"}, 0},
+		{"provider/provider.go", []string{rootModule + "/gotato"}, 1},
+		{"provider/wire_test.go", []string{rootModule + "/gotato"}, 0},
+		{"provider/wire_test.go", []string{rootModule + "/record"}, 1},
 		{"catalog/store.go", []string{"os", "path/filepath", "net/http"}, 0},
 		{"provider/provider.go", []string{"os"}, 1},
 		{"provider/provider.go", []string{"io/fs"}, 1},

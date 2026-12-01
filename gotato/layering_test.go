@@ -31,8 +31,8 @@ const modulePath = "github.com/jinhuang712/gotato"
 // never appear here.
 //
 // adapter/mcp and adapter/http are modules of their own, but they are shipped
-// packages, so they are held to the same table: adapter/mcp may import the core
-// and nothing else, and adapter/http the layers up to host.
+// packages, so they are held to the same table: adapter/mcp may import core
+// and gotato and nothing else, and adapter/http the layers up to host.
 var allowedImports = map[string][]string{
 	"core":            {},
 	"gotato":          {"core", "internal/hostlink", "internal/text", "ref"},
