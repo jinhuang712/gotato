@@ -230,6 +230,18 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] How the window zooms, and what Appearance holds
+
+- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- description: The Appearance page has 3 controls: the theme (the system's, light or dark), the text size of the conversation in 3 steps, and whether code wraps. No key makes the window larger or smaller, and the text size changes the conversation alone, not the sidebar, the composer or the panes. The maintainer wants zooming in and out, and Appearance looked at again. Open: whether a zoom scales the whole window or its text, in how many steps and by which keys, how it relates to the text size that exists, and what else Appearance should hold. The light theme has not been seen on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)
+- next: Settle whether zoom scales the window or the text; the rest follows from that.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
