@@ -1,8 +1,8 @@
 // Package layercheck holds a package's files to the layers the package states
 // for them: a file may use a declaration of its own layer or of a lower one,
-// never of a higher one. The packages that layer their files (gotato, record,
-// store) each state their layers in a layers_test.go and run this one check,
-// so the rule is written once.
+// never of a higher one. The packages that layer their files (core, gotato,
+// record, store) each state their layers in a layers_test.go and run this one
+// check, so the rule is written once.
 //
 // It is a test tool: it imports the standard library only, and no shipped
 // package imports it outside its tests.

@@ -1,5 +1,7 @@
 // Package gotato is the Gotato Core: the live Session, its Loop and the
-// contracts it runs against. It imports only the standard library.
+// contracts it runs against. The values of one agent (a Message, a Model and
+// its request, a Tool, a RuntimeError) are declared in package core, and
+// gotato names each of them as its own, so a caller reads one package.
 //
 // NewSession builds a Session from an Agent's parts, given as options. Prompt
 // runs one Run: the Session commits Messages to a Transcript, asks a
@@ -35,8 +37,9 @@
 // (layers_test.go) holds every file to its layer.
 //
 //  1. Values: what a Session, its Events and its Tools are made of. types.go
-//     (Message, RunID, NoticeInfo, SpilledResult), model.go (ModelRequest,
-//     ModelEvent, ModelConfig), tool.go (ToolSpec, ToolEffect, PublicError),
+//     (Message, RunID, NoticeInfo, SpilledResult, named from core, and
+//     RunResult), model.go (ModelRequest, ModelEvent, ModelConfig, named from
+//     core), tool.go (ToolSpec, ToolEffect, named from core, and PublicError),
 //     toolschema.go (a Tool's JSON schema), events.go and eventkinds.go
 //     (every Event type and its kind, held there by
 //     TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go (the
@@ -57,7 +60,7 @@
 //     forwarder.go (Feed, Subscription), context.go (the default
 //     ContextBuilder), extensionset.go (running the Extensions that wrap the Loop),
 //     toolset.go (holding ToolSets), toolintake.go (taking Tools in),
-//     toolfunc.go (a Tool from a Go function), bm25.go (ranking for Tool
+//     toolfunc.go (a Tool from a Go function, built by core), bm25.go (ranking for Tool
 //     search), coalesce.go and cutoff.go (shaping a reply).
 //  4. The Session and its Loop, and everything that runs on them. session.go
 //     (Session, NewSession, Prompt), sessionoptions.go (every SessionOption,
@@ -94,8 +97,9 @@
 //     ContextBlock, Journal, EventSource, Feed, ToolSource, ToolSearcher,
 //     MergedSegment, CacheAnchor.
 //
-// These stay one package because they refer to each other: a Session emits
-// Events and runs Tools, its Events carry Tool and Message values, and its
-// Tools return Messages. Split apart, they would import each other in a cycle,
-// which Go does not allow.
+// The Session, its Events and its Tool registry stay one package because they
+// refer to each other: a Session emits Events and runs Tools, and its Events
+// carry the Session's own values. The values they share with a program that
+// only calls a model (a Message, a Model, a Tool) refer to nothing above them,
+// so they live below, in core.
 package gotato

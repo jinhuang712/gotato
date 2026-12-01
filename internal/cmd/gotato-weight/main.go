@@ -21,6 +21,11 @@
 // implementation, a name the Extension already taught. The calls are what a
 // user has to learn to use Gotato, and the number that Keep subtracting
 // watches first.
+//
+// A re-export, a name that only names the declaration of the same name in
+// another package (an alias type, a constant or variable set to it, a
+// function that only returns its call), is one name to learn, and counts
+// only where it is declared (see reexport.go).
 package main
 
 import (
@@ -294,7 +299,7 @@ func count(src source, idx *index, w *weight) {
 // the kind its type gives it (see kindOfMethod), and a function the kind of
 // its file, or is a call.
 func countFunc(d *ast.FuncDecl, src source, idx *index, w *weight) {
-	if !d.Name.IsExported() {
+	if !d.Name.IsExported() || reexportsFunc(d) {
 		return
 	}
 	if d.Recv != nil {
@@ -315,14 +320,14 @@ func countFunc(d *ast.FuncDecl, src source, idx *index, w *weight) {
 func countSpec(spec ast.Spec, tok token.Token, path string, w *weight) {
 	switch s := spec.(type) {
 	case *ast.TypeSpec:
-		if !s.Name.IsExported() {
+		if !s.Name.IsExported() || reexportsType(s) {
 			return
 		}
 		w.kinds[kindOr(path, kindType)]++
 		w.settings += settingsOf(s)
 	case *ast.ValueSpec:
-		for _, name := range s.Names {
-			if name.IsExported() {
+		for i, name := range s.Names {
+			if name.IsExported() && !reexportsValue(s, i) {
 				w.kinds[kindOr(path, valueKind(tok, name.Name, s.Type))]++
 			}
 		}

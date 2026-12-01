@@ -66,3 +66,25 @@ func TestAssertedTypeReadsEveryForm(t *testing.T) {
 		}
 	}
 }
+
+// A type that declares it implements an alias of an Extension implements the
+// Extension the alias names.
+func TestAnAliasOfAnExtensionHasItsMethods(t *testing.T) {
+	const prefix = "example.com/mod/"
+	sources := []source{
+		parse(t, "core", "extensions.go", `package core
+type Store interface{ Write(string) }`),
+		parse(t, "gotato", "extensions.go", `package gotato
+import "example.com/mod/core"
+type Store = core.Store`),
+		parse(t, "disk", "disk.go", `package disk
+import "example.com/mod/gotato"
+type Disk struct{}
+var _ gotato.Store = (*Disk)(nil)
+func (*Disk) Write(string) {}`),
+	}
+	idx := &index{types: kindsOfTypes(sources), implemented: implemented(sources, prefix)}
+	if got := idx.kindOfMethod("disk", "Disk", "Write"); got != kindImplementation {
+		t.Errorf("Disk.Write is kind %d, want an implementation", got)
+	}
+}
