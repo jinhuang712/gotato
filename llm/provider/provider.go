@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/llm/catalog"
 	"github.com/jinhuang712/gotato/model"
 )
@@ -99,7 +99,7 @@ func Find(accounts []Account, id string) (Found, bool) {
 
 // New returns the Model of a model ID of accounts and an effort, on its
 // provider's wire, endpoint and key.
-func New(accounts []Account, id, effort string) (gotato.Model, error) {
+func New(accounts []Account, id, effort string) (core.Model, error) {
 	found, ok := Find(accounts, id)
 	if !ok {
 		return nil, fmt.Errorf("provider: no provider has the model %s", id)
@@ -128,7 +128,7 @@ func (f Found) Conn() Conn {
 }
 
 // build is the Model of f at an effort.
-func (f Found) build(effort string) (gotato.Model, error) {
+func (f Found) build(effort string) (core.Model, error) {
 	conn := f.Conn()
 	var wire model.WireAPI
 	switch conn.Wire {
@@ -148,25 +148,25 @@ func (f Found) build(effort string) (gotato.Model, error) {
 // provider knows it by, its window, how hard it works and, when the catalog
 // knows it, the longest reply it may write; a model the catalog states no
 // length for keeps its wire's default.
-func (f Found) Describe(effort string) gotato.ModelConfig {
-	window := gotato.WindowUnknown()
+func (f Found) Describe(effort string) core.ModelConfig {
+	window := core.WindowUnknown()
 	if f.Window > 0 {
-		window = gotato.WindowTokens(f.Window)
+		window = core.WindowTokens(f.Window)
 	}
-	sampling := gotato.Sampling{ReasoningEffort: effort}
+	sampling := core.Sampling{ReasoningEffort: effort}
 	if f.Output > 0 {
 		sampling.MaxTokens = uint32(min(f.Output, math.MaxUint32))
 	}
-	return gotato.ModelConfig{
+	return core.ModelConfig{
 		Name:     f.Name,
-		Facts:    gotato.ModelFacts{Window: window, CacheRetention: cacheRetention},
+		Facts:    core.ModelFacts{Window: window, CacheRetention: cacheRetention},
 		Sampling: sampling,
 	}
 }
 
 // Describe is what the Model of a model ID of accounts and an effort says of
 // itself, and of an ID no provider has, its name and an unknown window.
-func Describe(accounts []Account, id, effort string) gotato.ModelConfig {
+func Describe(accounts []Account, id, effort string) core.ModelConfig {
 	found, ok := Find(accounts, id)
 	if !ok {
 		found = Found{ID: id, Name: id}

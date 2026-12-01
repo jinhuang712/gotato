@@ -15,14 +15,14 @@ import (
 const rootModule = "github.com/jinhuang712/gotato"
 
 // allowed are the packages of the root module the model layer may import.
-var allowed = []string{rootModule + "/gotato", rootModule + "/model"}
+var allowed = []string{rootModule + "/core", rootModule + "/gotato", rootModule + "/model"}
 
 // noFiles are the imports that would let a package do file I/O.
 var noFiles = []string{"os", "io/fs", "path/filepath"}
 
 // boundaryProblems reports any forbidden import found in a file of llm:
 //   - a file imports the standard library, llm itself, and from this
-//     repository only gotato and model: never apps/..., record, store,
+//     repository only core, gotato and model: never apps/..., record, store,
 //     profile, host or internal/...;
 //   - a file of provider/ does no file I/O: keys and choices reach it as values.
 func boundaryProblems(rel string, imports []string) []string {
@@ -30,7 +30,7 @@ func boundaryProblems(rel string, imports []string) []string {
 	slash := filepath.ToSlash(rel)
 	for _, path := range imports {
 		if hasPrefixOrEq(path, rootModule) && !hasPrefixOrEq(path, rootModule+"/llm") && !slices.Contains(allowed, path) {
-			problems = append(problems, rel+" imports "+path+"; llm imports from this repository only gotato and model")
+			problems = append(problems, rel+" imports "+path+"; llm imports from this repository only core, gotato and model")
 		}
 		if strings.HasPrefix(slash, "provider/") && slices.Contains(noFiles, path) {
 			problems = append(problems, rel+" imports "+path+"; provider reads no file, keys reach it as values")

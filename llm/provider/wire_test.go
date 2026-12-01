@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/llm/catalog"
 )
@@ -65,10 +66,10 @@ func TestEachWireTalksToItsEndpoint(t *testing.T) {
 			if err != nil {
 				t.Fatalf("New: %v", err)
 			}
-			if got := m.Config(); got.Name != "m-1" || got.Facts.Window != gotato.WindowTokens(1000) {
+			if got := m.Config(); got.Name != "m-1" || got.Facts.Window != core.WindowTokens(1000) {
 				t.Errorf("config = %+v", got)
 			}
-			stream, err := m.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}, Sampling: m.Config().Sampling})
+			stream, err := m.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}, Sampling: m.Config().Sampling})
 			if err == nil {
 				_, err = stream.Recv(context.Background())
 				_ = stream.Close()
@@ -129,7 +130,7 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(ctx) }()
-			if _, err := session.Prompt(ctx, gotato.UserMessage("hi")); err == nil {
+			if _, err := session.Prompt(ctx, core.UserMessage("hi")); err == nil {
 				t.Fatal("the refused request is no error")
 			}
 			s.mu.Lock()
