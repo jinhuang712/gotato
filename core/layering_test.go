@@ -30,9 +30,9 @@ const modulePath = "github.com/jinhuang712/gotato"
 // internal/ is our test tools, which no shipped package may import, and so
 // never appear here.
 //
-// adapter/mcp and adapter/http are modules of their own, but they are shipped
-// packages, so they are held to the same table: adapter/mcp may import models
-// and core and nothing else, and adapter/http the layers up to host.
+// adapters/mcp and adapters/http are modules of their own, but they are shipped
+// packages, so they are held to the same table: adapters/mcp may import models
+// and core and nothing else, and adapters/http the layers up to host.
 //
 // models, the vocabulary of a model call, and models/wire are the module
 // models, which imports nothing of this repository and holds that rule in its
@@ -56,8 +56,8 @@ var allowedImports = map[string][]string{
 	"runtime/host/internal/heartbeat":       {"runtime/host/internal/clock", "internal/text", "models", "runtime/store"},
 	"runtime/host/internal/runs":            {"runtime/host/internal/warm"},
 	"runtime/host/internal/warm":            {"runtime/host/internal/clock"},
-	"adapter/http":                          {"core", "runtime/host", "models", "runtime/record", "runtime/store"},
-	"adapter/mcp":                           {"core", "models"},
+	"adapters/http":                         {"core", "runtime/host", "models", "runtime/record", "runtime/store"},
+	"adapters/mcp":                          {"core", "models"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a
@@ -69,7 +69,7 @@ var allowedImports = map[string][]string{
 var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "runtime/profile", "runtime/host"}
 
 // beside lists the packages that sit beside the layers and import down: no
-// layer may import them. Every package under adapter/ is one of them.
+// layer may import them. Every package under adapters/ is one of them.
 var beside = []string{"models/wire", "models/catalog", "models/provider", "internal/testkit"}
 
 // layerOf returns the position of pkg's layer in layerOrder, or -1 for a
@@ -98,7 +98,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if !ok {
 			continue
 		}
-		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapter/") {
+		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapters/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> runtime/store -> runtime/record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
@@ -129,7 +129,7 @@ func TestLayering(t *testing.T) {
 
 	// Every package that ships must be in the table, so a new one cannot
 	// slip past it.
-	shipped := append(modulePackages(t, root), "adapter/http", "adapter/mcp")
+	shipped := append(modulePackages(t, root), "adapters/http", "adapters/mcp")
 	for _, rel := range shipped {
 		if _, ok := allowedImports[rel]; !ok {
 			t.Errorf("package %s is not in allowedImports (core/layering_test.go); add it with the in-repo packages it may import", rel)
@@ -208,7 +208,7 @@ func importsOf(t *testing.T, dir string) []string {
 
 // modulePackages returns the packages of the root module that ship, as paths
 // relative to root: every directory with Go code except internal/ (our test
-// tools and the shared package) and adapter/ (a module of its own, checked by
+// tools and the shared package) and adapters/ (a module of its own, checked by
 // name). A nested module (apps/desktop, bench/refservice) is an
 // application above the layers, and is skipped.
 func modulePackages(t *testing.T, root string) []string {
@@ -230,7 +230,7 @@ func modulePackages(t *testing.T, root string) []string {
 				}
 			}
 			rel, _ := filepath.Rel(root, path)
-			for _, outer := range []string{"adapter", "internal"} {
+			for _, outer := range []string{"adapters", "internal"} {
 				if rel == outer || strings.HasPrefix(rel, outer+string(filepath.Separator)) {
 					return fs.SkipDir
 				}
@@ -303,7 +303,7 @@ func TestOrderProblems(t *testing.T) {
 		{"core", []string{p("models"), p("core/ref"), p("internal/hostlink"), p("internal/text")}, 0},
 		{"models", []string{p("core/ref")}, 0},
 		{"models/wire", []string{p("models")}, 0},
-		{"adapter/http", []string{p("runtime/host"), p("runtime/store")}, 0},
+		{"adapters/http", []string{p("runtime/host"), p("runtime/store")}, 0},
 		{"runtime/store", []string{p("runtime/host")}, 1},
 		{"runtime/store", []string{p("runtime/profile")}, 1},
 		{"runtime/record", []string{p("runtime/store")}, 1},
@@ -315,7 +315,7 @@ func TestOrderProblems(t *testing.T) {
 		{"models", []string{p("runtime/record"), p("runtime/host")}, 2},
 		{"runtime/host/internal/warm", []string{p("runtime/host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
 		{"runtime/host", []string{p("models/wire")}, 1},
-		{"runtime/profile", []string{p("adapter/http")}, 1},
+		{"runtime/profile", []string{p("adapters/http")}, 1},
 		{"runtime/record", []string{p("internal/testkit")}, 1},
 	}
 	for _, tc := range cases {

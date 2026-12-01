@@ -19,7 +19,7 @@ const extensionsFile = "extensions.go"
 // relative to the module root. The test helpers (internal/testkit,
 // runtime/store/storetest) take functions of a test's own, which are not
 // Extensions.
-var extensionPackages = []string{"models", "core", "core/ref", "runtime/record", "runtime/store", "runtime/profile", "runtime/host", "models/wire", "adapter/http", "adapter/mcp"}
+var extensionPackages = []string{"models", "core", "core/ref", "runtime/record", "runtime/store", "runtime/profile", "runtime/host", "models/wire", "adapters/http", "adapters/mcp"}
 
 // notExtensions are the exported interfaces and function types of
 // extensionPackages that are declared outside an extensions.go, keyed by

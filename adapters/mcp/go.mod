@@ -1,4 +1,4 @@
-module github.com/jinhuang712/gotato/adapter/mcp
+module github.com/jinhuang712/gotato/adapters/mcp
 
 go 1.27.4
 

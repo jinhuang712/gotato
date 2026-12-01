@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/runtime/host"

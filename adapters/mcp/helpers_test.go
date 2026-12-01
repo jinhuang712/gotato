@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
+	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"

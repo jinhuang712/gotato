@@ -1,4 +1,4 @@
-module github.com/jinhuang712/gotato/adapter/http
+module github.com/jinhuang712/gotato/adapters/http
 
 go 1.27.4
 

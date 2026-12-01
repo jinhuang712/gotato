@@ -4,7 +4,7 @@
 #
 # Usage: scripts/check.sh [module-path ...]
 #   With no argument it checks every module; with paths (for example
-#   adapter/http) it checks only those. The root module is ".".
+#   adapters/http) it checks only those. The root module is ".".
 #
 # It runs every step of every chosen module, prints one line per step, and
 # exits 1 if any step failed. golangci-lint is skipped, with a note, when it
@@ -21,7 +21,7 @@ cd "$root"
 # removed another checkout reports its files and cannot read their nolint.
 export GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint"
 
-all_modules=(models . adapter/http adapter/mcp internal/cmd/gotato bench/refservice apps/desktop)
+all_modules=(models . adapters/http adapters/mcp internal/cmd/gotato bench/refservice apps/desktop)
 
 if [ "$#" -gt 0 ]; then
   modules=("$@")

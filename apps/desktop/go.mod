@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/egoist/mygo v0.10.0
 	github.com/jinhuang712/gotato v0.3.0
-	github.com/jinhuang712/gotato/adapter/http v0.0.0
+	github.com/jinhuang712/gotato/adapters/http v0.0.0
 	github.com/jinhuang712/gotato/models v0.0.0
 )
 
@@ -19,6 +19,6 @@ require (
 
 replace github.com/jinhuang712/gotato => ../..
 
-replace github.com/jinhuang712/gotato/adapter/http => ../../adapter/http
+replace github.com/jinhuang712/gotato/adapters/http => ../../adapters/http
 
 replace github.com/jinhuang712/gotato/models => ../../models

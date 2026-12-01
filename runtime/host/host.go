@@ -30,7 +30,7 @@
 //	})
 //	result, _ := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hello"})
 //
-// Package adapter/http exposes a Runner over HTTP; the gotato CLI drives one
+// Package adapters/http exposes a Runner over HTTP; the gotato CLI drives one
 // in-process. Both are thin.
 package host
 
@@ -155,7 +155,7 @@ const DefaultMaxWarmSessions = 10000
 // each is an Instance with its own name, and a Session is written by one
 // Instance at a time (a Claim), whichever Instance served its last Run. To
 // stop an Instance, call Drain, then shut down the HTTP server (for
-// the package adapter/http: http.Server.Shutdown), then Close. Drain comes first because it
+// the package adapters/http: http.Server.Shutdown), then Close. Drain comes first because it
 // lets the Runs in flight finish, which their open HTTP requests are waiting
 // for, and ends the Session streams, which Shutdown would otherwise wait on
 // for ever; Close comes last because it removes the Instance's Liveness row,
