@@ -25,6 +25,7 @@ var fileLayer = map[string]int{
 	"tool.go":       layerValues,
 	"types.go":      layerValues,
 	"window.go":     layerValues,
+	"reply.go":      layerMechanism,
 	"extensions.go": layerExtensions,
 	"toolfunc.go":   layerMechanism,
 }

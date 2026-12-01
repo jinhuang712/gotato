@@ -23,4 +23,6 @@
 //   - extensions.go: Model, ModelStream, Tool and ToolSet, held there by
 //     TestExtensionsAreDeclaredInOneFile.
 //   - clone.go: the deep copies the values make of their parts.
+//   - reply.go: ReplyBuilder, which builds a reply's Message from the
+//     ModelEvents of its stream.
 package core

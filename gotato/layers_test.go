@@ -39,10 +39,8 @@ var fileLayer = map[string]int{
 	"extensions.go": layerExtensions,
 	// mechanism
 	"bm25.go":         layerMechanism,
-	"coalesce.go":     layerMechanism,
 	"controlqueue.go": layerMechanism,
 	"context.go":      layerMechanism,
-	"cutoff.go":       layerMechanism,
 	"extensionset.go": layerMechanism,
 	"feed.go":         layerMechanism,
 	"forwarder.go":    layerMechanism,
