@@ -1,8 +1,10 @@
 # Gotato — Proposal
 
-> **Agent-as-a-Service for Go.**
+> **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
 >
-> A minimal Go library that turns cloud services into cloud agents: distributed, efficient and stable from day 1.
+> Gotato Runtime is the Go library that does this inside the services you already run: stable, efficient and ready to use.
+
+This is the proposal of Gotato Runtime, the library the rest of Gotato is built on, and in it "Gotato" means the runtime. The harness and the desktop app above it have a proposal of their own.
 
 ## In short
 
@@ -175,16 +177,16 @@ you:     store · model provider · tools · MCP servers · auth · telemetry
 
 ## What we don't want
 
-These exclusions apply to the core runtime library (the root module) so cloud services pay for nothing they do not need; end-user applications such as the native desktop app and harness live apart under `apps/` (`apps/desktop`) and import only the runtime's public API.
+These are what the runtime leaves out, so that a service pays for nothing it does not need. The first three and the last are work the harness takes up above the runtime: the harness is a module of its own (`harness`), the desktop app is another (`apps/desktop`), and both use the runtime through its public API alone.
 
-- **A cloud coding agent:** coding stays on developers' machines and in coding products, since Sessions in the cluster investigate and decide.
-- **A remote dev environment:** shells, browsers and build tools stay out of the pods so that a Session acts only through its Agent's tools.
-- **A general-purpose assistant:** Gotato is for purpose-built agents, because a general agent needs people to step in and a purpose-built one should not.
+- **A coding agent:** a Session inside a service investigates and decides, and an agent that writes code on a machine is built on the harness.
+- **A machine for a Session:** shells, browsers and build tools stay out of the runtime so that a Session acts only through its Agent's tools, and the harness is what adds the tools of a machine.
+- **A general-purpose assistant:** the runtime is for purpose-built agents, because a general agent needs people to step in and a purpose-built one should not, and a general agent for a person is the harness with its desktop app.
 - **A workflow or graph language:** one loop covers the work and ordinary Go code covers what comes before and after it.
 - **An approval system:** the team writes the tools and each tool checks its own arguments, so a step that needs a person is a tool that opens a ticket for one.
 - **A separate platform:** a platform beside your services is a second system to deploy and operate.
 - **Infrastructure:** routing and discovery, autoscaling and deployment already exist where your services run.
-- **Ready-made clients:** bots, schedulers and front ends are the callers' own code that calls Gotato's endpoints.
+- **Ready-made clients:** bots, schedulers and front ends are the callers' own code that calls the runtime's endpoints, and the one client Gotato ships, the desktop app, is a client of the harness.
 
 ## Who it is for
 

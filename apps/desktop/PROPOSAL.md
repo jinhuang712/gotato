@@ -8,7 +8,7 @@
 
 You want an agent to handle an ordinary task: look over a folder, read a long document, edit a report, run a script. The desktop agent app on your machine answers by starting a browser-backed process that holds hundreds of megabytes, so you do the small thing yourself. Later a longer multi-agent job runs on your laptop; you close the window, restart the app, or update it, and the work stops in the middle because the harness was welded to the window and cannot live apart from the server stack.
 
-Gotato Desktop is a general-purpose agent harness written in Go under `apps/desktop`. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
+Gotato Desktop is a general-purpose agent harness written in Go, and a native window over it: the harness is the module `harness`, and the window is the module `apps/desktop`. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
 
 > **Gotato Desktop is a service cluster first, and a native desktop app is only one way into it.**
 
@@ -93,7 +93,7 @@ Different agent tools make different bets on runtime weight, UI engine, and exec
 | Browser-backed desktop apps (Antigravity, Claude, Codex, OpenCode) | Rich web UI inside Electron/webview shells tied to local app state | One native zero-cgo Go binary as a thin HTTP client over a headless Daemon |
 | Terminal agent CLIs (Claude Code, Codex CLI, pi) | Fast terminal loops with one process per active session | One shared Daemon hosting dozens of Sessions as goroutines over shared MCP pools and sandboxes |
 | Cloud-only managed agent platforms | Hosted multi-agent orchestration disconnected from your local machine | The exact same Go harness services running locally on your disk and remotely in the cloud |
-| Gotato Runtime (the root module) | A minimal, role-free library embedded inside purpose-built cloud Go services | A consumer built strictly on Runtime's public API adding coding/general tools, orchestration, and UI |
+| Gotato Runtime (the library below the harness) | A minimal, role-free library embedded inside purpose-built cloud Go services | A consumer built strictly on Runtime's public API adding coding/general tools, orchestration, and UI |
 
 ## What we want
 
@@ -109,7 +109,7 @@ The goals group into four areas.
 
 - **Detach, reattach, and upgrade without loss:** Closing, crashing, or upgrading the native window never terminates running Sessions, and active Runs drain cleanly to Safe Points while new work starts on the upgraded Daemon.
 - **The same harness at desk and server:** The native window, the headless CLI runner, and remote clients speak one HTTP contract against the same logical harness services.
-- **Native UI all the way:** One zero-cgo executable stays responsive all day with Chinese input-method support and smooth virtualized scrolling through 1,000+ message conversations.
+- **An entirely Go-native desktop app:** One zero-cgo executable stays responsive all day with Chinese input-method support and smooth virtualized scrolling through 1,000+ message conversations.
 
 ### Honest about state, tools, and failure
 
@@ -125,7 +125,7 @@ The goals group into four areas.
 
 ## What we don't want
 
-Six things `apps/desktop` refuses to become:
+Six things Gotato Desktop refuses to become:
 
 - **A web app in a window:** Any webview brings back the browser runtime whose memory and startup weight Gotato Desktop exists to eliminate.
 - **An IDE:** Language servers and interactive debuggers are separate products, and dedicated editors already serve them well.
