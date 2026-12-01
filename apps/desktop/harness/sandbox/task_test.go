@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // startTask starts command as a background task and returns its ID.
 func startTask(t *testing.T, s *Sandbox, command string) string {
 	t.Helper()
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: command, Background: true})
-	wantStatus(t, r, gotato.ToolResultStatusOK)
+	wantStatus(t, r, core.ToolResultStatusOK)
 	id, pid, log := r.Metadata[contract.MetaTaskID], r.Metadata[contract.MetaPID], r.Metadata[contract.MetaLog]
 	want := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: kill %s", id, pid, log, pid)
 	if textOf(r) != want {
@@ -72,5 +72,5 @@ func TestBackgroundTasksClose(t *testing.T) {
 		t.Fatal("Close left tasks running")
 	}
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "true", Background: true})
-	wantStatus(t, r, gotato.ToolResultStatusFailed)
+	wantStatus(t, r, core.ToolResultStatusFailed)
 }

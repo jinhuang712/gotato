@@ -3,13 +3,14 @@ package timeline
 import (
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 // reply is one model reply being folded: its thinking and reply Items, and
 // the text its kept parts add up to.
 type reply struct {
-	id            gotato.MessageID
+	id            core.MessageID
 	thinking      *Item
 	text          *Item
 	started       time.Time
@@ -20,7 +21,7 @@ type reply struct {
 	done          bool
 }
 
-func (s *State) replyFor(id gotato.MessageID) *reply {
+func (s *State) replyFor(id core.MessageID) *reply {
 	r := s.replies[id]
 	if r == nil {
 		r = &reply{id: id}
@@ -89,13 +90,13 @@ func (s *State) replyPartKept(e gotato.ReplyPartKept) bool {
 
 // finishReply sets a reply's final text and reasoning from its Message, and
 // makes an Item for each of its tool calls.
-func (s *State) finishReply(m gotato.Message, model string, cutOff bool, at time.Time) bool {
+func (s *State) finishReply(m core.Message, model string, cutOff bool, at time.Time) bool {
 	r := s.replyFor(m.ID)
-	if reasoning := gotato.ReasoningOf(m); reasoning != "" || r.thinking != nil {
+	if reasoning := core.ReasoningOf(m); reasoning != "" || r.thinking != nil {
 		item := s.thinkingItem(r, at)
 		item.Text = reasoning
 	}
-	if text := gotato.TextOf(m); text != "" || r.text != nil {
+	if text := core.TextOf(m); text != "" || r.text != nil {
 		item := s.replyItem(r, at)
 		item.Text = text
 		item.CutOff = cutOff

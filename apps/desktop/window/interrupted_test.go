@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -22,18 +23,18 @@ func crashedEvents(t *testing.T) []gotato.Event {
 	}
 	bash := call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"})
 	text := "The Daemon stopped while this call ran."
-	result := &gotato.ToolResult{
-		CallID: "c1", Status: gotato.ToolResultStatusFailed, Executed: true, SafeError: text,
-		Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: text}}, Metadata: map[string]string{contract.MetaInterrupted: "true"},
+	result := &core.ToolResult{
+		CallID: "c1", Status: core.ToolResultStatusFailed, Executed: true, SafeError: text,
+		Content: []core.ContentPart{{Kind: core.ContentKindText, Text: text}}, Metadata: map[string]string{contract.MetaInterrupted: "true"},
 	}
 	return []gotato.Event{
 		gotato.RunStarted{Header: head(1)},
-		gotato.MessageCommitted{Header: head(2), Message: gotato.UserMessage("wait a minute"), Source: "prompt"},
-		gotato.ReplyEnded{Header: head(3), Message: gotato.Message{ID: "m1", Role: gotato.RoleAssistant, ToolCalls: []gotato.ToolCall{bash}}},
+		gotato.MessageCommitted{Header: head(2), Message: core.UserMessage("wait a minute"), Source: "prompt"},
+		gotato.ReplyEnded{Header: head(3), Message: core.Message{ID: "m1", Role: core.RoleAssistant, ToolCalls: []core.ToolCall{bash}}},
 		gotato.ToolStarted{Header: head(4), MessageID: "m1", CallID: "c1", ToolID: contract.ToolBash},
 		gotato.RunEnded{Header: head(5), Status: gotato.RunStatusFailed, Cause: "interrupted"},
-		gotato.ToolResultCommitted{Header: head(6), CallID: "c1", Status: gotato.ToolResultStatusFailed,
-			Message: gotato.Message{ID: "r1", Role: gotato.RoleToolResult, ToolResult: result}},
+		gotato.ToolResultCommitted{Header: head(6), CallID: "c1", Status: core.ToolResultStatusFailed,
+			Message: core.Message{ID: "r1", Role: core.RoleToolResult, ToolResult: result}},
 	}
 }
 

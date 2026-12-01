@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -31,7 +32,7 @@ func pricedEvents(t *testing.T) []gotato.Event {
 	var scripts []testkit.Script
 	for i, s := range sampleScripts(t) {
 		n := uint64(i + 1)
-		usage := gotato.ModelEvent{Kind: gotato.ModelEventKindUsage, Model: pricedModel, Usage: gotato.Usage{
+		usage := core.ModelEvent{Kind: core.ModelEventKindUsage, Model: pricedModel, Usage: core.Usage{
 			InputTokens: 10000 + 6000*n, CacheReadTokens: 6000 * (n - 1), CacheWriteTokens: 2400, OutputTokens: 180 * n}}
 		last := len(s) - 1
 		scripts = append(scripts, append(append(append(testkit.Script{}, s[:last]...), usage), s[last]))
@@ -44,7 +45,7 @@ func pricedEvents(t *testing.T) []gotato.Event {
 		t.Fatal(err)
 	}
 	recorder := testkit.RecordEvents(session)
-	if _, err := session.Prompt(ctx, gotato.UserMessage("Split chat.go so the window only draws.")); err != nil {
+	if _, err := session.Prompt(ctx, core.UserMessage("Split chat.go so the window only draws.")); err != nil {
 		t.Fatal(err)
 	}
 	if err := session.Close(ctx); err != nil {

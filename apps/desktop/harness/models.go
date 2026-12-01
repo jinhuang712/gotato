@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Models is where the Harness finds the models a Run can use and changes
@@ -23,7 +23,7 @@ type Models interface {
 	// has it.
 	Choose(id, effort string) (model, chosen string, takes, ok bool)
 	// Model is the model of a whole ID and an effort.
-	Model(id, effort string) gotato.Model
+	Model(id, effort string) core.Model
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
 	// SetKey writes the key of a variable, and RemoveKey removes it.
@@ -41,7 +41,7 @@ type Models interface {
 
 // errNoModels refuses a change of the person's choices when the Harness has
 // no Models.
-var errNoModels = gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the Daemon reads no models")
+var errNoModels = core.ErrorOf(core.CodeInvalidArgument, "harness: the Daemon reads no models")
 
 // noModels is the Models of a Harness given none, whose models NewModel
 // builds: no provider, no catalog, no change.
@@ -59,7 +59,7 @@ func (noModels) Choose(string, string) (string, string, bool, bool) { return "",
 
 // Model is never called: New refuses a Harness with neither Models nor
 // NewModel.
-func (noModels) Model(string, string) gotato.Model { return nil }
+func (noModels) Model(string, string) core.Model { return nil }
 
 func (noModels) Refresh(context.Context) error { return errNoModels }
 

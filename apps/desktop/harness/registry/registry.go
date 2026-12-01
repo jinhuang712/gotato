@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -30,10 +31,10 @@ type Registry struct {
 	cfg        Config
 	mu         sync.Mutex
 	workspaces map[string]*workspaceEntry
-	pins       map[gotato.SessionID]*pinned
+	pins       map[core.SessionID]*pinned
 	// last is the snapshot each Session's last Run held, for a Run that
 	// starts with no pin.
-	last map[gotato.SessionID]*Snapshot
+	last map[core.SessionID]*Snapshot
 }
 
 // workspaceEntry is the current Snapshot of one workspace. build serializes
@@ -51,14 +52,14 @@ type pinned struct {
 
 // New returns a Registry over cfg.
 func New(cfg Config) *Registry {
-	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[gotato.SessionID]*pinned{}, last: map[gotato.SessionID]*Snapshot{}}
+	return &Registry{cfg: cfg, workspaces: map[string]*workspaceEntry{}, pins: map[core.SessionID]*pinned{}, last: map[core.SessionID]*Snapshot{}}
 }
 
 // Pin gives the Snapshot for a workspace, rebuilt first when a file it was
 // built from changed (each file's size and modification time, and the set of
 // files), and counts one reader. The Session's pin replaces the one it had.
 // release is idempotent.
-func (r *Registry) Pin(session gotato.SessionID, workspace string) (snap *Snapshot, release func(), err error) {
+func (r *Registry) Pin(session core.SessionID, workspace string) (snap *Snapshot, release func(), err error) {
 	snap, err = r.Current(workspace)
 	if err != nil {
 		return nil, nil, err
@@ -78,7 +79,7 @@ func (r *Registry) Pin(session gotato.SessionID, workspace string) (snap *Snapsh
 
 // unpin drops one hold, once, and forgets it when it is still the
 // Session's pin.
-func (r *Registry) unpin(session gotato.SessionID, p *pinned) {
+func (r *Registry) unpin(session core.SessionID, p *pinned) {
 	p.once.Do(func() {
 		p.snap.readers.Add(-1)
 		r.mu.Lock()
@@ -91,7 +92,7 @@ func (r *Registry) unpin(session gotato.SessionID, p *pinned) {
 }
 
 // Pinned is the Snapshot a Session's Run holds, or nil.
-func (r *Registry) Pinned(session gotato.SessionID) *Snapshot {
+func (r *Registry) Pinned(session core.SessionID) *Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if p := r.pins[session]; p != nil {
@@ -104,7 +105,7 @@ func (r *Registry) Pinned(session gotato.SessionID) *Snapshot {
 // last Run held. A Run the runtime starts by itself for a message left in
 // the queue has no pin, and goes on with the instruction of the Run before
 // it.
-func (r *Registry) Held(session gotato.SessionID) *Snapshot {
+func (r *Registry) Held(session core.SessionID) *Snapshot {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if p := r.pins[session]; p != nil {

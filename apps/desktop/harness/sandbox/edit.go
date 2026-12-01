@@ -10,19 +10,19 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // editTool is the edit tool.
 type editTool struct{ s *Sandbox }
 
 // Spec describes edit.
-func (t editTool) Spec() gotato.ToolSpec { return cloneSpec(t.s.specs[2]) }
+func (t editTool) Spec() core.ToolSpec { return cloneSpec(t.s.specs[2]) }
 
 // Execute applies every replacement to one file, or none.
-func (t editTool) Execute(ctx context.Context, use gotato.ToolUse, _ gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (t editTool) Execute(ctx context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
-		return gotato.ToolResult{}, err
+		return core.ToolResult{}, err
 	}
 	var args contract.EditArgs
 	ws, failure := t.s.prepare(use, &args)

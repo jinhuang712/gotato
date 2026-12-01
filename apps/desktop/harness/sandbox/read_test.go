@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // numbered returns n lines "line 1\n" to "line n\n".
@@ -27,7 +27,7 @@ func TestReadWindowsAndContinues(t *testing.T) {
 	writeFile(t, filepath.Join(ws, "a.txt"), numbered(10))
 
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "a.txt", Offset: 3, Limit: 2})
-	wantStatus(t, r, gotato.ToolResultStatusOK)
+	wantStatus(t, r, core.ToolResultStatusOK)
 	want := "line 3\nline 4\n[Lines 3-4 of 10. Read on with offset=5.]"
 	if got := textOf(r); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
@@ -87,7 +87,7 @@ func TestReadRefusals(t *testing.T) {
 	}
 	for path, want := range cases {
 		r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: path})
-		wantStatus(t, r, gotato.ToolResultStatusFailed)
+		wantStatus(t, r, core.ToolResultStatusFailed)
 		wantContains(t, r, want)
 	}
 }
@@ -98,7 +98,7 @@ func TestReadOutsideWorkspace(t *testing.T) {
 	other := filepath.Join(t.TempDir(), "o.txt")
 	writeFile(t, other, "hi\n")
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: other})
-	wantStatus(t, r, gotato.ToolResultStatusOK)
+	wantStatus(t, r, core.ToolResultStatusOK)
 	if textOf(r) != "hi\n" {
 		t.Fatalf("text = %q", textOf(r))
 	}

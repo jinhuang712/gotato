@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -32,7 +33,7 @@ func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
 	r := newRig(t, model, nil)
 	defer release()
 	s := r.create(t.TempDir())
-	if status, code := r.prompt(s.ID, contract.Prompt{Text: "   "}); status != http.StatusBadRequest || code != string(gotato.CodeInvalidArgument) {
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "   "}); status != http.StatusBadRequest || code != string(core.CodeInvalidArgument) {
 		t.Errorf("blank prompt = %d %s, want 400 invalid_argument", status, code)
 	}
 	if status, _ := r.prompt("missing", contract.Prompt{Text: "hi"}); status != http.StatusNotFound {
@@ -41,7 +42,7 @@ func TestAPromptIsRefusedBeforeAdmission(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("first prompt = %d, want 202", status)
 	}
-	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusConflict || code != string(gotato.CodeBusy) {
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusConflict || code != string(core.CodeBusy) {
 		t.Errorf("second prompt = %d %s, want 409 busy", status, code)
 	}
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "no-such-model"}); status != http.StatusBadRequest {
@@ -68,10 +69,10 @@ func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
 // The first line of the first prompt is the title until the Agent reports a
 // better one, which the list shows at once and the next Run stores.
 func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
-	call := gotato.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	call := core.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
 	r := newRig(t, model, func(cfg *testConfig) {
-		cfg.Tools = []gotato.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
+		cfg.Tools = []core.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
 	})
 	s := r.create(t.TempDir())
 	long := "The login page fails for every user who has a long password set\nsecond line"
@@ -152,7 +153,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 	var mu sync.Mutex
 	var log []string
 	r := newRig(t, model, func(cfg *testConfig) {
-		cfg.Pin = func(_ gotato.SessionID, workspace string) (func(), error) {
+		cfg.Pin = func(_ core.SessionID, workspace string) (func(), error) {
 			mu.Lock()
 			defer mu.Unlock()
 			log = append(log, "pin "+workspace)
@@ -177,7 +178,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 	if !slices.Equal(log, want) {
 		t.Errorf("pins = %q, want %q", log, want)
 	}
-	if got, err := r.h.Workspace(gotato.SessionID(s.ID)); err != nil || got != s.Workspace {
+	if got, err := r.h.Workspace(core.SessionID(s.ID)); err != nil || got != s.Workspace {
 		t.Errorf("Workspace = %q %v, want %q", got, err, s.Workspace)
 	}
 	if _, err := os.Stat(s.Workspace); err != nil {

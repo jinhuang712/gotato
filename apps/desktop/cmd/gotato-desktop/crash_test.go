@@ -20,6 +20,7 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/llm/catalog"
 	"github.com/jinhuang712/gotato/store"
@@ -220,7 +221,7 @@ func storedEvents(t *testing.T, home, session string) []gotato.Event {
 }
 
 // interruptedResults returns the stored results of the call.
-func interruptedResults(events []gotato.Event, call gotato.ToolCallID) []gotato.ToolResultCommitted {
+func interruptedResults(events []gotato.Event, call core.ToolCallID) []gotato.ToolResultCommitted {
 	var out []gotato.ToolResultCommitted
 	for _, e := range events {
 		if r, ok := e.(gotato.ToolResultCommitted); ok && r.CallID == call {
@@ -337,10 +338,10 @@ func checkInterrupted(t *testing.T, events []gotato.Event) {
 		t.Fatalf("the Session holds %d results of the call, want 1; its Events: %v", len(results), kinds(events))
 	}
 	result := results[0].Message.ToolResult
-	if result == nil || result.Status != gotato.ToolResultStatusFailed || !result.Executed {
+	if result == nil || result.Status != core.ToolResultStatusFailed || !result.Executed {
 		t.Fatalf("the interrupted result is %+v", result)
 	}
-	if text := gotato.TextOf(results[0].Message); text != harness.InterruptedToolResult {
+	if text := core.TextOf(results[0].Message); text != harness.InterruptedToolResult {
 		t.Fatalf("the interrupted result says %q", text)
 	}
 	var ended *gotato.RunEnded

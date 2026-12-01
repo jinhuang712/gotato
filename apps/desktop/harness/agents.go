@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -25,7 +26,7 @@ const agentKey = host.ReservedPrefix + "agent"
 const profileSeparator = "@"
 
 // errNoKey refuses a Prompt when no provider is connected.
-var errNoKey = gotato.ErrorOf(gotato.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
+var errNoKey = core.ErrorOf(core.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
 
 // profileName names the profile of a model and an effort.
 func profileName(model, effort string) string { return model + profileSeparator + effort }
@@ -65,10 +66,10 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 	}
 	model, effort, takes, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.Default.Effort))
 	if !ok {
-		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: model "+id+" is not offered")
+		return "", "", core.ErrorOf(core.CodeInvalidArgument, "harness: model "+id+" is not offered")
 	}
 	if p.Effort != "" && !takes {
-		return "", "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
+		return "", "", core.ErrorOf(core.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
 	}
 	return model, effort, nil
 }
@@ -116,7 +117,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 
 // buildModel is the model of a model and effort: Config.NewModel's, or one
 // on its provider.
-func (h *Harness) buildModel(model, effort string) (gotato.Model, error) {
+func (h *Harness) buildModel(model, effort string) (core.Model, error) {
 	if h.cfg.NewModel != nil {
 		return h.cfg.NewModel(model, effort)
 	}

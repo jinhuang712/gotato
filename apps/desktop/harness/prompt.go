@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/store"
@@ -19,7 +20,7 @@ import (
 const titleRunes = 60
 
 // errNotRun stands for a refusal the Runner gave without an error.
-var errNotRun = gotato.ErrorOf(gotato.CodeInternalInvariant, "harness: the run was not admitted")
+var errNotRun = core.ErrorOf(core.CodeInternalInvariant, "harness: the run was not admitted")
 
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +57,7 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		return
 	case "", contract.MessageSteer, contract.MessageFollowUp:
 	default:
-		writeError(w, gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: unknown message kind "+request.Kind))
+		writeError(w, core.ErrorOf(core.CodeInvalidArgument, "harness: unknown message kind "+request.Kind))
 		return
 	}
 	if err := h.startRun(r.Context(), id, contract.Prompt{Text: request.Text}); err != nil {
@@ -77,7 +78,7 @@ func (h *Harness) isRunning(id string) bool {
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
 	if strings.TrimSpace(p.Text) == "" {
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the prompt is blank")
+		return core.ErrorOf(core.CodeInvalidArgument, "harness: the prompt is blank")
 	}
 	setup := h.setup()
 	if !h.keySet(setup) {
@@ -224,7 +225,7 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 	if h.cfg.Pin == nil {
 		return func() {}, nil
 	}
-	release, err := h.cfg.Pin(gotato.SessionID(id), workspace)
+	release, err := h.cfg.Pin(core.SessionID(id), workspace)
 	if err != nil {
 		// [CONCURRENCY] the reservation counted a goroutine that will not run.
 		h.runs.Done()

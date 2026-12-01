@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
-func pin(t *testing.T, r *Registry, session gotato.SessionID, workspace string) (*Snapshot, func()) {
+func pin(t *testing.T, r *Registry, session core.SessionID, workspace string) (*Snapshot, func()) {
 	t.Helper()
 	snap, release, err := r.Pin(session, workspace)
 	if err != nil {
@@ -76,7 +77,7 @@ func TestPinFromSeveralGoroutines(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range workers {
 		wg.Go(func() {
-			session := gotato.SessionID(string(rune('a' + i)))
+			session := core.SessionID(string(rune('a' + i)))
 			for step := range 20 {
 				snap, release, err := r.Pin(session, l.workspace)
 				if err != nil || snap == nil {
@@ -99,7 +100,7 @@ func TestPinFromSeveralGoroutines(t *testing.T) {
 	}
 	wg.Wait()
 	for i := range workers {
-		if r.Pinned(gotato.SessionID(string(rune('a'+i)))) != nil {
+		if r.Pinned(core.SessionID(string(rune('a'+i)))) != nil {
 			t.Errorf("a released Session is still pinned")
 		}
 	}
@@ -118,7 +119,7 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 	}
 	defer func() { _ = s.Close(ctx) }()
 
-	if _, err := s.Prompt(ctx, gotato.UserMessage("no pin")); err != nil {
+	if _, err := s.Prompt(ctx, core.UserMessage("no pin")); err != nil {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
@@ -128,7 +129,7 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 
 	snap, release := pin(t, r, s.ID(), l.workspace)
 	defer release()
-	if _, err := s.Prompt(ctx, gotato.UserMessage("pinned")); err != nil {
+	if _, err := s.Prompt(ctx, core.UserMessage("pinned")); err != nil {
 		t.Fatal(err)
 	}
 	request, _ = model.LastRequest()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -19,9 +20,9 @@ func plainRun(q *seq) []gotato.Event {
 		gotato.ReplyStarted{Header: q.stored(), MessageID: "a1"},
 		gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "hi "},
 		gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "there"},
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "hi there", ""), Model: "m1", StopReason: gotato.StopReasonEndTurn},
-		gotato.TurnEnded{Header: q.stored(), Usage: gotato.Usage{InputTokens: 10, OutputTokens: 2}},
-		gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusCompleted, Turns: 1, Usage: gotato.Usage{InputTokens: 10, OutputTokens: 2}},
+		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "hi there", ""), Model: "m1", StopReason: core.StopReasonEndTurn},
+		gotato.TurnEnded{Header: q.stored(), Usage: core.Usage{InputTokens: 10, OutputTokens: 2}},
+		gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusCompleted, Turns: 1, Usage: core.Usage{InputTokens: 10, OutputTokens: 2}},
 	}
 }
 
@@ -50,7 +51,7 @@ func TestPlainRun(t *testing.T) {
 
 func TestThinkingTextAndTwoTools(t *testing.T) {
 	q := newSeq()
-	calls := []gotato.ToolCall{
+	calls := []core.ToolCall{
 		call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
 		call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "go test ./...\necho done"}),
 	}
@@ -68,8 +69,8 @@ func TestThinkingTextAndTwoTools(t *testing.T) {
 	)
 	firstText := q.at
 	events = append(events, gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "Reading.", "let me look", calls...), Model: "m1"})
-	events = append(events, toolRun(q, "c1", contract.ToolRead, gotato.ToolResultStatusOK, "package a", nil)...)
-	events = append(events, toolRun(q, "c2", contract.ToolBash, gotato.ToolResultStatusOK, "ok", nil)...)
+	events = append(events, toolRun(q, "c1", contract.ToolRead, core.ToolResultStatusOK, "package a", nil)...)
+	events = append(events, toolRun(q, "c2", contract.ToolBash, core.ToolResultStatusOK, "ok", nil)...)
 	s := fold(events)
 
 	wantKinds(t, s, timeline.ItemUser, timeline.ItemThinking, timeline.ItemReply, timeline.ItemTool, timeline.ItemTool)
@@ -113,9 +114,9 @@ func TestToolLifecycle(t *testing.T) {
 	if tool.Output != "step 1\nstep 2\n" {
 		t.Fatalf("output = %q", tool.Output)
 	}
-	s.Apply(gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusFailed, ElapsedMS: 1500})
-	s.Apply(gotato.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusFailed,
-		Message: resultMsg("r1", "c1", gotato.ToolResultStatusFailed, "exit 2", map[string]string{contract.MetaExitCode: "2"})})
+	s.Apply(gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: core.ToolResultStatusFailed, ElapsedMS: 1500})
+	s.Apply(gotato.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: core.ToolResultStatusFailed,
+		Message: resultMsg("r1", "c1", core.ToolResultStatusFailed, "exit 2", map[string]string{contract.MetaExitCode: "2"})})
 	if tool.State != timeline.ToolFailed || tool.Elapsed != 1500*time.Millisecond || s.Items()[0].Text != "exit 2" || tool.Metadata[contract.MetaExitCode] != "2" {
 		t.Fatalf("failed tool = %+v text %q", tool, s.Items()[0].Text)
 	}
@@ -145,7 +146,7 @@ func TestSpilledResult(t *testing.T) {
 		gotato.RunStarted{Header: q.stored()},
 		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "big.log"}))},
 		gotato.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolRead},
-		gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusOK},
+		gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: core.ToolResultStatusOK},
 		gotato.ToolResultSpilled{Header: q.stored(), CallID: "c1", ToolID: contract.ToolRead, Bytes: 99999},
 	}
 	s := fold(events)
@@ -175,14 +176,14 @@ func TestCutOffReply(t *testing.T) {
 
 func TestNoticeCompactionAndRunEnd(t *testing.T) {
 	q := newSeq()
-	notice := gotato.Message{ID: "n1", Role: gotato.RoleNotice, Notice: &gotato.NoticeInfo{Kind: "time_away"},
-		Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "2 hours passed"}}}
+	notice := core.Message{ID: "n1", Role: core.RoleNotice, Notice: &core.NoticeInfo{Kind: "time_away"},
+		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "2 hours passed"}}}
 	s := fold([]gotato.Event{
 		gotato.RunStarted{Header: q.stored()},
 		gotato.NoticeCommitted{Header: q.stored(), Message: notice},
 		gotato.CompactionStarted{Header: q.stored(), Why: gotato.CompactionWhyPastCeiling},
 		gotato.CompactionEnded{Header: q.stored(), Why: gotato.CompactionWhyPastCeiling, Compaction: &gotato.Compaction{ReplacedMessages: 4}},
-		gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusFailed, Cause: gotato.CodeModelFailure},
+		gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusFailed, Cause: core.CodeModelFailure},
 	})
 	wantKinds(t, s, timeline.ItemNotice, timeline.ItemCompaction, timeline.ItemRunEnd)
 	items := s.Items()
@@ -192,7 +193,7 @@ func TestNoticeCompactionAndRunEnd(t *testing.T) {
 	if items[1].Compaction == nil || items[1].Compaction.ReplacedMessages != 4 {
 		t.Fatalf("compaction = %+v", items[1])
 	}
-	if items[2].Status != gotato.RunStatusFailed || items[2].Cause != gotato.CodeModelFailure {
+	if items[2].Status != gotato.RunStatusFailed || items[2].Cause != core.CodeModelFailure {
 		t.Fatalf("run end = %+v", items[2])
 	}
 }
@@ -245,8 +246,8 @@ func TestAToolCallOfARunThatEndedIsNotRunning(t *testing.T) {
 		}
 		// A result stored after the Run's end still says how the call ended.
 		meta := map[string]string{contract.MetaInterrupted: "true"}
-		s.Apply(gotato.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusFailed,
-			Message: resultMsg("r1", "c1", gotato.ToolResultStatusFailed, "stopped", meta)})
+		s.Apply(gotato.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: core.ToolResultStatusFailed,
+			Message: resultMsg("r1", "c1", core.ToolResultStatusFailed, "stopped", meta)})
 		if started.State != timeline.ToolFailed || started.Metadata[contract.MetaInterrupted] != "true" {
 			t.Fatalf("after its late result the call is %s with %v", started.State, started.Metadata)
 		}

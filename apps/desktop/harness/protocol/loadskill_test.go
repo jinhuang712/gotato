@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/registry"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -31,8 +32,8 @@ func skillRegistry(t *testing.T, names ...string) (*registry.Registry, string) {
 }
 
 func TestLoadSkillSpec(t *testing.T) {
-	spec := LoadSkill(func(gotato.SessionID) *registry.Snapshot { return nil }).Spec()
-	if spec.ID != contract.ToolLoadSkill || spec.Effect != gotato.ToolEffectRead || len(spec.InputSchema) == 0 {
+	spec := LoadSkill(func(core.SessionID) *registry.Snapshot { return nil }).Spec()
+	if spec.ID != contract.ToolLoadSkill || spec.Effect != core.ToolEffectRead || len(spec.InputSchema) == 0 {
 		t.Errorf("spec = %+v", spec)
 	}
 }
@@ -46,10 +47,10 @@ func TestLoadSkillReturnsThePinnedBody(t *testing.T) {
 	}
 	tool := LoadSkill(r.Pinned)
 	result := call(t, tool, "s1", contract.LoadSkillArgs{Name: "review"})
-	if result.Status != gotato.ToolResultStatusOK || result.Metadata[contract.MetaSkill] != "review" {
+	if result.Status != core.ToolResultStatusOK || result.Metadata[contract.MetaSkill] != "review" {
 		t.Fatalf("result = %+v", result)
 	}
-	if got := gotato.TextOf(gotato.Message{Parts: result.Content}); got != "body of review\n" {
+	if got := core.TextOf(core.Message{Parts: result.Content}); got != "body of review\n" {
 		t.Errorf("body = %q", got)
 	}
 }
@@ -58,7 +59,7 @@ func TestLoadSkillRefusals(t *testing.T) {
 	r, workspace := skillRegistry(t, "deploy", "review")
 	tool := LoadSkill(r.Pinned)
 	unpinned := call(t, tool, "s1", contract.LoadSkillArgs{Name: "review"})
-	if unpinned.Status != gotato.ToolResultStatusFailed || unpinned.SafeError == "" {
+	if unpinned.Status != core.ToolResultStatusFailed || unpinned.SafeError == "" {
 		t.Errorf("no pin: %+v, want a failed result", unpinned)
 	}
 	_, release, err := r.Pin("s1", workspace)
@@ -67,7 +68,7 @@ func TestLoadSkillRefusals(t *testing.T) {
 	}
 	defer release()
 	unknown := call(t, tool, "s1", contract.LoadSkillArgs{Name: "ship"})
-	if unknown.Status != gotato.ToolResultStatusFailed || !strings.Contains(unknown.SafeError, "deploy, review") {
+	if unknown.Status != core.ToolResultStatusFailed || !strings.Contains(unknown.SafeError, "deploy, review") {
 		t.Errorf("unknown name: %+v, want a failed result listing deploy, review", unknown)
 	}
 }
@@ -76,7 +77,7 @@ func TestLoadSkillRefusals(t *testing.T) {
 func TestLoadSkillThroughASession(t *testing.T) {
 	r, workspace := skillRegistry(t, "deploy")
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: contract.ToolLoadSkill, Arguments: []byte(`{"name":"deploy"}`)}),
+		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: contract.ToolLoadSkill, Arguments: []byte(`{"name":"deploy"}`)}),
 		testkit.Text("done"))
 	ctx := context.Background()
 	s, err := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithTools(LoadSkill(r.Pinned), UpdateSession()),
@@ -90,7 +91,7 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	if _, err := s.Prompt(ctx, gotato.UserMessage("deploy it")); err != nil {
+	if _, err := s.Prompt(ctx, core.UserMessage("deploy it")); err != nil {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
@@ -98,7 +99,7 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		t.Errorf("the model did not receive the pinned instruction")
 	}
 	last := request.Messages[len(request.Messages)-1]
-	if last.ToolResult == nil || gotato.TextOf(gotato.Message{Parts: last.ToolResult.Content}) != "body of deploy\n" {
+	if last.ToolResult == nil || core.TextOf(core.Message{Parts: last.ToolResult.Content}) != "body of deploy\n" {
 		t.Errorf("last message = %+v, want the skill body", last)
 	}
 }

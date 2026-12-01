@@ -4,17 +4,18 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 // TurnUsage is what one Turn of the conversation used: one model request.
 type TurnUsage struct {
 	// Number counts the Turns of the conversation from 1, across its Runs.
-	Number int               `json:"number"`
-	Run    gotato.RunID      `json:"run_id"`
-	Turn   gotato.TurnNumber `json:"turn"`
-	Model  string            `json:"model,omitempty"`
-	Usage  gotato.Usage      `json:"usage"`
+	Number int             `json:"number"`
+	Run    core.RunID      `json:"run_id"`
+	Turn   core.TurnNumber `json:"turn"`
+	Model  string          `json:"model,omitempty"`
+	Usage  core.Usage      `json:"usage"`
 	// FirstToken is the time from the start of the model call (reply_started)
 	// to the first output: a delta, the first kept part on a replay, or the
 	// end of a reply that is only tool calls, which streams no delta. Zero
@@ -84,7 +85,7 @@ func (s *State) heard(at time.Time) {
 
 // onlyCalls reports whether a reply is tool calls with no text or
 // reasoning: the calls come whole when the reply ends.
-func onlyCalls(m gotato.Message) bool {
+func onlyCalls(m core.Message) bool {
 	return len(m.Parts) == 0 && len(m.ToolCalls) > 0
 }
 
@@ -97,8 +98,8 @@ func (s *State) openTurn() *TurnUsage {
 }
 
 // Sum adds up the usage of turns.
-func Sum(turns []TurnUsage) gotato.Usage {
-	var total gotato.Usage
+func Sum(turns []TurnUsage) core.Usage {
+	var total core.Usage
 	for _, t := range turns {
 		total = addUsage(total, t.Usage)
 	}
@@ -109,7 +110,7 @@ func Sum(turns []TurnUsage) gotato.Usage {
 // cache, between 0 and 1. The model bridge counts the cached tokens, read and
 // written, inside InputTokens (model/anthropic_stream.go adds them), so the
 // share is CacheReadTokens over InputTokens.
-func CacheRate(u gotato.Usage) float64 {
+func CacheRate(u core.Usage) float64 {
 	if u.InputTokens == 0 {
 		return 0
 	}
@@ -122,7 +123,7 @@ const perMillion = 1e6
 // Cost is what u costs at rates, in US dollars, at the tier its prompt size
 // falls in. The input sent fresh is the input less what was read from or
 // written to the cache.
-func Cost(u gotato.Usage, rates contract.Rates) float64 {
+func Cost(u core.Usage, rates contract.Rates) float64 {
 	rates = TierOf(rates, u.InputTokens)
 	cached := u.CacheReadTokens + u.CacheWriteTokens
 	fresh := uint64(0)

@@ -6,17 +6,18 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status gotato.RunStatus) []gotato.Event {
-	c := call(t, gotato.ToolCallID("u-"+string(q.run)), contract.ToolUpdateSession, update)
+	c := call(t, core.ToolCallID("u-"+string(q.run)), contract.ToolUpdateSession, update)
 	events := []gotato.Event{
 		gotato.RunStarted{Header: q.stored()},
-		gotato.ReplyStarted{Header: q.stored(), MessageID: gotato.MessageID("a-" + string(q.run))},
-		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg(gotato.MessageID("a-"+string(q.run)), "", "", c)},
+		gotato.ReplyStarted{Header: q.stored(), MessageID: core.MessageID("a-" + string(q.run))},
+		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg(core.MessageID("a-"+string(q.run)), "", "", c)},
 	}
-	events = append(events, toolRun(q, c.ID, contract.ToolUpdateSession, gotato.ToolResultStatusOK, "ok", nil)...)
+	events = append(events, toolRun(q, c.ID, contract.ToolUpdateSession, core.ToolResultStatusOK, "ok", nil)...)
 	return append(events, gotato.RunEnded{Header: q.stored(), Status: status})
 }
 
@@ -63,7 +64,7 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 
 func TestUpdateSessionBadArgs(t *testing.T) {
 	q := newSeq()
-	bad := gotato.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
+	bad := core.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
 	s := fold([]gotato.Event{
 		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))},
 		gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)},
@@ -105,7 +106,7 @@ func TestQueue(t *testing.T) {
 
 func TestLedger(t *testing.T) {
 	q := newSeq()
-	calls := []gotato.ToolCall{
+	calls := []core.ToolCall{
 		call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
 		call(t, "c2", contract.ToolEdit, contract.EditArgs{Path: "a.go"}),
 		call(t, "c3", contract.ToolWrite, contract.WriteArgs{Path: "b.go"}),
@@ -124,7 +125,7 @@ func TestLedger(t *testing.T) {
 		}
 		return m
 	}
-	ok := gotato.ToolResultStatusOK
+	ok := core.ToolResultStatusOK
 	events = append(events, toolRun(q, "c1", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
 	events = append(events, toolRun(q, "c2", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "3", contract.MetaRemoved, "1"))...)
 	events = append(events, toolRun(q, "c3", contract.ToolWrite, ok, "", meta(contract.MetaPath, "/w/b.go", contract.MetaAdded, "10", contract.MetaCreated, "true"))...)
@@ -133,7 +134,7 @@ func TestLedger(t *testing.T) {
 	events = append(events, toolRun(q, "c6", contract.ToolBash, ok, "", meta(contract.MetaTaskID, "t1", contract.MetaPID, "42", contract.MetaLog, "/tmp/t1.log"))...)
 	events = append(events, toolRun(q, "c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
 	events = append(events, toolRun(q, "c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
-	events = append(events, toolRun(q, "c9", contract.ToolEdit, gotato.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
+	events = append(events, toolRun(q, "c9", contract.ToolEdit, core.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
 	l := fold(events).Ledger()
 
 	want := []timeline.FileChange{{Path: "/w/a.go", Added: 5, Removed: 3}, {Path: "/w/b.go", Added: 10, Created: true}}
@@ -157,7 +158,7 @@ func TestContext(t *testing.T) {
 	s := fold([]gotato.Event{
 		gotato.SessionCreated{Header: q.stored(), Compactions: []gotato.Compaction{{}}},
 		built("h1"),
-		gotato.TurnEnded{Header: q.stored(), Usage: gotato.Usage{InputTokens: 7}},
+		gotato.TurnEnded{Header: q.stored(), Usage: core.Usage{InputTokens: 7}},
 	})
 	c := s.Context()
 	if c.TotalTokens != 15 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {

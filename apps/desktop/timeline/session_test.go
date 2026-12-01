@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -17,7 +18,7 @@ func TestRealSession(t *testing.T) {
 	ctx := context.Background()
 	tool := testkit.NewFakeTool("probe", "probe says hi")
 	m := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "probe", Arguments: []byte(`{}`)}),
+		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "probe", Arguments: []byte(`{}`)}),
 		testkit.Text("all done"))
 	s, err := gotato.NewSession(ctx, gotato.WithModel(m), gotato.WithTools(tool))
 	if err != nil {
@@ -26,7 +27,7 @@ func TestRealSession(t *testing.T) {
 	defer func() { _ = s.Close(ctx) }()
 	rec := testkit.RecordEvents(s)
 	defer rec.Close()
-	if _, err := s.Prompt(ctx, gotato.UserMessage("go")); err != nil {
+	if _, err := s.Prompt(ctx, core.UserMessage("go")); err != nil {
 		t.Fatalf("prompt: %v", err)
 	}
 	if !rec.Wait(waitFor, func(e gotato.Event) bool { return e.Kind() == gotato.EventKindRunEnded }) {

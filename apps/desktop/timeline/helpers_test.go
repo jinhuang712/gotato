@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -18,7 +19,7 @@ const tick = time.Second
 type seq struct {
 	number uint64
 	at     time.Time
-	run    gotato.RunID
+	run    core.RunID
 }
 
 func newSeq() *seq {
@@ -48,46 +49,46 @@ func fold(events []gotato.Event) *timeline.State {
 	return s
 }
 
-func userMsg(id gotato.MessageID, text string) gotato.Message {
-	m := gotato.UserMessage(text)
+func userMsg(id core.MessageID, text string) core.Message {
+	m := core.UserMessage(text)
 	m.ID = id
 	return m
 }
 
-func replyMsg(id gotato.MessageID, text, reasoning string, calls ...gotato.ToolCall) gotato.Message {
-	m := gotato.Message{ID: id, Role: gotato.RoleAssistant, ToolCalls: calls}
+func replyMsg(id core.MessageID, text, reasoning string, calls ...core.ToolCall) core.Message {
+	m := core.Message{ID: id, Role: core.RoleAssistant, ToolCalls: calls}
 	if reasoning != "" {
-		m.Parts = append(m.Parts, gotato.ContentPart{Kind: gotato.ContentKindReasoning, Text: reasoning})
+		m.Parts = append(m.Parts, core.ContentPart{Kind: core.ContentKindReasoning, Text: reasoning})
 	}
 	if text != "" {
-		m.Parts = append(m.Parts, gotato.ContentPart{Kind: gotato.ContentKindText, Text: text})
+		m.Parts = append(m.Parts, core.ContentPart{Kind: core.ContentKindText, Text: text})
 	}
 	return m
 }
 
-func call(t *testing.T, id gotato.ToolCallID, tool string, args any) gotato.ToolCall {
+func call(t *testing.T, id core.ToolCallID, tool string, args any) core.ToolCall {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.Fatalf("marshal args: %v", err)
 	}
-	return gotato.ToolCall{ID: id, ToolID: tool, Arguments: raw}
+	return core.ToolCall{ID: id, ToolID: tool, Arguments: raw}
 }
 
-func resultMsg(id gotato.MessageID, callID gotato.ToolCallID, status gotato.ToolResultStatus, text string, meta map[string]string) gotato.Message {
-	return gotato.Message{ID: id, Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{
+func resultMsg(id core.MessageID, callID core.ToolCallID, status core.ToolResultStatus, text string, meta map[string]string) core.Message {
+	return core.Message{ID: id, Role: core.RoleToolResult, ToolResult: &core.ToolResult{
 		CallID: callID, Status: status, Metadata: meta, Executed: true,
-		Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: text}},
+		Content: []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
 	}}
 }
 
 // toolRun returns the stored Events of one finished tool call.
-func toolRun(q *seq, callID gotato.ToolCallID, tool string, status gotato.ToolResultStatus, text string, meta map[string]string) []gotato.Event {
+func toolRun(q *seq, callID core.ToolCallID, tool string, status core.ToolResultStatus, text string, meta map[string]string) []gotato.Event {
 	return []gotato.Event{
 		gotato.ToolStarted{Header: q.stored(), CallID: callID, ToolID: tool},
 		gotato.ToolEnded{Header: q.stored(), CallID: callID, ToolID: tool, Status: status, Executed: true, ElapsedMS: 250},
 		gotato.ToolResultCommitted{Header: q.stored(), CallID: callID, Status: status,
-			Message: resultMsg(gotato.MessageID("res-"+string(callID)), callID, status, text, meta)},
+			Message: resultMsg(core.MessageID("res-"+string(callID)), callID, status, text, meta)},
 	}
 }
 

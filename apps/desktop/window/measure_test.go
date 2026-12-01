@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -107,9 +108,9 @@ func longEvents(t *testing.T) (history, last []gotato.Event) {
 	}
 	stream := testkit.Script{}
 	for i := range measureDeltas {
-		stream = append(stream, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: fmt.Sprintf("word %d of the reply, ", i)})
+		stream = append(stream, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: fmt.Sprintf("word %d of the reply, ", i)})
 	}
-	scripts = append(scripts, append(stream, gotato.ModelEvent{Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonEndTurn}))
+	scripts = append(scripts, append(stream, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}))
 	session, err := gotato.NewSession(ctx, gotato.WithModel(testkit.NewFakeModel(scripts...)))
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +120,7 @@ func longEvents(t *testing.T) (history, last []gotato.Event) {
 		if i == measureRuns {
 			history = recorder.Events()
 		}
-		if _, err := session.Prompt(ctx, gotato.UserMessage(fmt.Sprintf("Question %d: what changed in the window?", i))); err != nil {
+		if _, err := session.Prompt(ctx, core.UserMessage(fmt.Sprintf("Question %d: what changed in the window?", i))); err != nil {
 			t.Fatal(err)
 		}
 	}

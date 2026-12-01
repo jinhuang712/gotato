@@ -8,7 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/registry"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 const loadSkillDescription = "Load the instructions of a skill from the list of skills. " +
@@ -16,31 +16,31 @@ const loadSkillDescription = "Load the instructions of a skill from the list of 
 
 // loadSkill reads skills from the snapshot a Session's Run pinned.
 type loadSkill struct {
-	spec   gotato.ToolSpec
-	pinned func(gotato.SessionID) *registry.Snapshot
+	spec   core.ToolSpec
+	pinned func(core.SessionID) *registry.Snapshot
 }
 
 // LoadSkill returns a skill's body from the snapshot the calling Session's
 // Run pinned.
-func LoadSkill(pinned func(gotato.SessionID) *registry.Snapshot) gotato.Tool {
+func LoadSkill(pinned func(core.SessionID) *registry.Snapshot) core.Tool {
 	// The spec and its schema come from a function tool; Execute is this
 	// type's own, since it needs the calling Session.
-	schema, err := gotato.NewFuncTool(contract.ToolLoadSkill, loadSkillDescription,
+	schema, err := core.NewFuncTool(contract.ToolLoadSkill, loadSkillDescription,
 		func(context.Context, contract.LoadSkillArgs) (string, error) { return "", nil })
 	// [IMPORTANT] the argument struct is fixed in code, so a schema error is a programming error.
 	if err != nil {
 		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolLoadSkill, err))
 	}
 	spec := schema.Spec()
-	spec.Effect = gotato.ToolEffectRead
+	spec.Effect = core.ToolEffectRead
 	return &loadSkill{spec: spec, pinned: pinned}
 }
 
-// Spec implements gotato.Tool.
-func (t *loadSkill) Spec() gotato.ToolSpec { return t.spec }
+// Spec implements core.Tool.
+func (t *loadSkill) Spec() core.ToolSpec { return t.spec }
 
-// Execute implements gotato.Tool.
-func (t *loadSkill) Execute(_ context.Context, use gotato.ToolUse, _ gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+// Execute implements core.Tool.
+func (t *loadSkill) Execute(_ context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	var args contract.LoadSkillArgs
 	if err := json.Unmarshal(use.Arguments, &args); err != nil {
 		return failed("The arguments are not valid JSON: give {\"name\": \"...\"}."), nil
@@ -69,4 +69,4 @@ func unknownSkill(name string, snap *registry.Snapshot) string {
 	return fmt.Sprintf("There is no skill named %q. The skills are: %s.", name, strings.Join(names, ", "))
 }
 
-var _ gotato.Tool = (*loadSkill)(nil)
+var _ core.Tool = (*loadSkill)(nil)

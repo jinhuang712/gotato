@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 
@@ -39,7 +40,7 @@ func replyConversation(t *testing.T, text string) *App {
 		t.Fatal(err)
 	}
 	recorder := testkit.RecordEvents(session)
-	if _, err := session.Prompt(ctx, gotato.UserMessage("Compare the two.")); err != nil {
+	if _, err := session.Prompt(ctx, core.UserMessage("Compare the two.")); err != nil {
 		t.Fatal(err)
 	}
 	if err := session.Close(ctx); err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -33,7 +34,7 @@ func TestReplayIsHarmless(t *testing.T) {
 	events := plainRun(q)
 	events = append(events, gotato.RunStarted{Header: q.stored()})
 	events = append(events, gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "x"}))})
-	events = append(events, toolRun(q, "c1", contract.ToolRead, gotato.ToolResultStatusOK, "x", nil)...)
+	events = append(events, toolRun(q, "c1", contract.ToolRead, core.ToolResultStatusOK, "x", nil)...)
 	live := fold(events)
 	before := snapshot(live)
 
@@ -137,7 +138,7 @@ func TestActivity(t *testing.T) {
 	step(gotato.TextDelta{Header: q.delta(), MessageID: "a1", Text: "x"}, timeline.ActivityStreamingReply)
 	step(gotato.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "x", "", c)}, timeline.ActivityWaitingModel)
 	step(gotato.ToolStarted{Header: q.stored(), CallID: "c1"}, timeline.ActivityRunningTool)
-	step(gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: gotato.ToolResultStatusOK}, timeline.ActivityWaitingModel)
+	step(gotato.ToolEnded{Header: q.stored(), CallID: "c1", Status: core.ToolResultStatusOK}, timeline.ActivityWaitingModel)
 	step(gotato.RunEnded{Header: q.stored(), Status: gotato.RunStatusCompleted}, timeline.ActivityIdle)
 	if timeline.ActivityWaitingSubagents == "" {
 		t.Fatal("waiting_subagents constant missing")

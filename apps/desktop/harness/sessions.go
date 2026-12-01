@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -167,12 +167,12 @@ func workspaceOf(asked string) (string, error) {
 	}
 	workspace, err := filepath.Abs(asked)
 	if err != nil {
-		return "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: workspace "+asked+" is not a path")
+		return "", core.ErrorOf(core.CodeInvalidArgument, "harness: workspace "+asked+" is not a path")
 	}
 	stat, err := os.Stat(workspace)
 	// [CONTRACT] a Session's tools work in a directory that exists.
 	if err != nil || !stat.IsDir() {
-		return "", gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: workspace "+workspace+" is not a directory")
+		return "", core.ErrorOf(core.CodeInvalidArgument, "harness: workspace "+workspace+" is not a directory")
 	}
 	return workspace, nil
 }
@@ -186,7 +186,7 @@ func (h *Harness) forget(id string) {
 
 // isNotFound reports whether err says a Session does not exist.
 func isNotFound(err error) bool {
-	return errors.Is(err, record.ErrNotFound) || gotato.IsCode(err, gotato.CodeNotFound)
+	return errors.Is(err, record.ErrNotFound) || core.IsCode(err, core.CodeNotFound)
 }
 
 // titleWriter is the Instance name the Harness stores a title under, apart
@@ -250,7 +250,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 	}
 	id, title := r.PathValue("id"), strings.TrimSpace(request.Title)
 	if title == "" {
-		writeError(w, gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: the title is blank"))
+		writeError(w, core.ErrorOf(core.CodeInvalidArgument, "harness: the title is blank"))
 		return
 	}
 	h.settle(r.Context(), id)

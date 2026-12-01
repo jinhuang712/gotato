@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -92,10 +93,10 @@ func TestDrainRefusesPrompts(t *testing.T) {
 
 // A tool result past a page spills into the Record.
 func TestLargeResultsSpill(t *testing.T) {
-	call := gotato.ToolCall{ID: "c1", ToolID: "big", Arguments: []byte(`{}`)}
+	call := core.ToolCall{ID: "c1", ToolID: "big", Arguments: []byte(`{}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
 	r := newRig(t, model, func(cfg *testConfig) {
-		cfg.Tools = []gotato.Tool{testkit.NewFakeTool("big", strings.Repeat("x", 100_000))}
+		cfg.Tools = []core.Tool{testkit.NewFakeTool("big", strings.Repeat("x", 100_000))}
 	})
 	s := r.create(t.TempDir())
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
@@ -160,7 +161,7 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 		{http.MethodGet, "/nowhere"},
 	} {
 		var body errorBody
-		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != string(gotato.CodeNotFound) || body.Message != errNoRoute.Error() {
+		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != string(core.CodeNotFound) || body.Message != errNoRoute.Error() {
 			t.Errorf("%s %s = %d %+v, want the 404 of an unserved route", tc.method, tc.route, code, body)
 		}
 	}

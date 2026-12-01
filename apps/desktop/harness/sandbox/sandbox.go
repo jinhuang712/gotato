@@ -19,7 +19,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The limits a result is held to.
@@ -36,7 +36,7 @@ const (
 type Config struct {
 	// Workspace returns the directory a Session's tools work in. It is asked
 	// on every call.
-	Workspace func(session gotato.SessionID) (string, error)
+	Workspace func(session core.SessionID) (string, error)
 	// TaskDir is where a background task writes its output and where a cut
 	// output is kept.
 	TaskDir string
@@ -46,7 +46,7 @@ type Config struct {
 type Sandbox struct {
 	cfg   Config
 	shell string
-	specs [4]gotato.ToolSpec
+	specs [4]core.ToolSpec
 
 	mu     sync.Mutex
 	tasks  []*task
@@ -77,8 +77,8 @@ func New(cfg Config) (*Sandbox, error) {
 }
 
 // Tools returns read, write, edit and bash, in this order.
-func (s *Sandbox) Tools() []gotato.Tool {
-	return []gotato.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
+func (s *Sandbox) Tools() []core.Tool {
+	return []core.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
 }
 
 // The descriptions the model reads.
@@ -98,18 +98,18 @@ const (
 // buildSpecs derives the 4 specs from the contract's argument structs.
 func (s *Sandbox) buildSpecs() error {
 	var err error
-	specs := [4]func() (gotato.ToolSpec, error){
-		func() (gotato.ToolSpec, error) {
-			return specFor[contract.ReadArgs](contract.ToolRead, readDescription, gotato.ToolEffectRead, false)
+	specs := [4]func() (core.ToolSpec, error){
+		func() (core.ToolSpec, error) {
+			return specFor[contract.ReadArgs](contract.ToolRead, readDescription, core.ToolEffectRead, false)
 		},
-		func() (gotato.ToolSpec, error) {
-			return specFor[contract.WriteArgs](contract.ToolWrite, writeDescription, gotato.ToolEffectWriteLocal, true)
+		func() (core.ToolSpec, error) {
+			return specFor[contract.WriteArgs](contract.ToolWrite, writeDescription, core.ToolEffectWriteLocal, true)
 		},
-		func() (gotato.ToolSpec, error) {
-			return specFor[contract.EditArgs](contract.ToolEdit, editDescription, gotato.ToolEffectWriteLocal, true)
+		func() (core.ToolSpec, error) {
+			return specFor[contract.EditArgs](contract.ToolEdit, editDescription, core.ToolEffectWriteLocal, true)
 		},
-		func() (gotato.ToolSpec, error) {
-			return specFor[contract.BashArgs](contract.ToolBash, bashDescription, gotato.ToolEffectDestructive, true)
+		func() (core.ToolSpec, error) {
+			return specFor[contract.BashArgs](contract.ToolBash, bashDescription, core.ToolEffectDestructive, true)
 		},
 	}
 	for i, build := range specs {
@@ -121,10 +121,10 @@ func (s *Sandbox) buildSpecs() error {
 }
 
 // specFor builds a ToolSpec whose InputSchema the runtime derives from In.
-func specFor[In any](id, description string, effect gotato.ToolEffect, sequential bool) (gotato.ToolSpec, error) {
-	derived, err := gotato.NewFuncTool(id, description, func(context.Context, In) (string, error) { return "", nil })
+func specFor[In any](id, description string, effect core.ToolEffect, sequential bool) (core.ToolSpec, error) {
+	derived, err := core.NewFuncTool(id, description, func(context.Context, In) (string, error) { return "", nil })
 	if err != nil {
-		return gotato.ToolSpec{}, fmt.Errorf("sandbox: derive the schema of %s: %w", id, err)
+		return core.ToolSpec{}, fmt.Errorf("sandbox: derive the schema of %s: %w", id, err)
 	}
 	spec := derived.Spec()
 	spec.Effect = effect
@@ -141,7 +141,7 @@ func findShell() string {
 }
 
 // workspace returns the cleaned absolute workspace of session.
-func (s *Sandbox) workspace(session gotato.SessionID) (string, error) {
+func (s *Sandbox) workspace(session core.SessionID) (string, error) {
 	ws, err := s.cfg.Workspace(session)
 	if err != nil {
 		return "", fmt.Errorf("no workspace for Session %s: %w", session, err)
@@ -155,7 +155,7 @@ func (s *Sandbox) workspace(session gotato.SessionID) (string, error) {
 
 // prepare decodes the arguments of use into args and returns the workspace of
 // its Session. A non-empty failure is the text of a failed result.
-func (s *Sandbox) prepare(use gotato.ToolUse, args any) (ws string, failure string) {
+func (s *Sandbox) prepare(use core.ToolUse, args any) (ws string, failure string) {
 	// [FAILURE-CLASS] arguments the runtime let through but that do not decode go back to the model.
 	if err := json.Unmarshal(use.Arguments, args); err != nil {
 		return "", "The arguments are not valid: " + err.Error() + "."
@@ -177,19 +177,19 @@ func resolve(ws, path string) string {
 }
 
 // okResult is an ok result with text and meta.
-func okResult(text string, meta map[string]string) gotato.ToolResult {
-	return textResult(gotato.ToolResultStatusOK, text, meta)
+func okResult(text string, meta map[string]string) core.ToolResult {
+	return textResult(core.ToolResultStatusOK, text, meta)
 }
 
 // failedResult is a failed result with text and meta.
-func failedResult(text string, meta map[string]string) gotato.ToolResult {
-	return textResult(gotato.ToolResultStatusFailed, text, meta)
+func failedResult(text string, meta map[string]string) core.ToolResult {
+	return textResult(core.ToolResultStatusFailed, text, meta)
 }
 
-func textResult(status gotato.ToolResultStatus, text string, meta map[string]string) gotato.ToolResult {
-	return gotato.ToolResult{
+func textResult(status core.ToolResultStatus, text string, meta map[string]string) core.ToolResult {
+	return core.ToolResult{
 		Status:   status,
-		Content:  []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: text}},
+		Content:  []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
 		Metadata: meta,
 	}
 }

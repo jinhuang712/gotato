@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // fileMode is the mode of a file a write creates.
@@ -21,12 +21,12 @@ const fileMode = 0o644
 type writeTool struct{ s *Sandbox }
 
 // Spec describes write.
-func (t writeTool) Spec() gotato.ToolSpec { return cloneSpec(t.s.specs[1]) }
+func (t writeTool) Spec() core.ToolSpec { return cloneSpec(t.s.specs[1]) }
 
 // Execute creates or replaces one file inside the workspace.
-func (t writeTool) Execute(ctx context.Context, use gotato.ToolUse, _ gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (t writeTool) Execute(ctx context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
-		return gotato.ToolResult{}, err
+		return core.ToolResult{}, err
 	}
 	var args contract.WriteArgs
 	ws, failure := t.s.prepare(use, &args)

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 const (
@@ -33,13 +33,13 @@ const (
 type bashTool struct{ s *Sandbox }
 
 // Spec describes bash.
-func (t bashTool) Spec() gotato.ToolSpec { return cloneSpec(t.s.specs[3]) }
+func (t bashTool) Spec() core.ToolSpec { return cloneSpec(t.s.specs[3]) }
 
 // Execute runs one command in the workspace, or starts it as a background
 // task.
-func (t bashTool) Execute(ctx context.Context, use gotato.ToolUse, progress gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (t bashTool) Execute(ctx context.Context, use core.ToolUse, progress core.ToolProgressFunc) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
-		return gotato.ToolResult{}, err
+		return core.ToolResult{}, err
 	}
 	var args contract.BashArgs
 	ws, failure := t.s.prepare(use, &args)
@@ -73,7 +73,7 @@ func (s *Sandbox) command(ws, line string) *exec.Cmd {
 }
 
 // run runs one command until it exits, its timeout passes or ctx ends.
-func (s *Sandbox) run(ctx context.Context, ws string, args contract.BashArgs, progress gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (s *Sandbox) run(ctx context.Context, ws string, args contract.BashArgs, progress core.ToolProgressFunc) (core.ToolResult, error) {
 	out := newOutput(s.cfg.TaskDir, progress)
 	cmd := s.command(ws, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
@@ -103,7 +103,7 @@ func (s *Sandbox) run(ctx context.Context, ws string, args contract.BashArgs, pr
 	stopProgress()
 	switch stopped {
 	case "canceled":
-		return gotato.ToolResult{}, ctx.Err()
+		return core.ToolResult{}, ctx.Err()
 	case "timeout":
 		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(timeout/time.Second), out.text()), nil), nil
 	}

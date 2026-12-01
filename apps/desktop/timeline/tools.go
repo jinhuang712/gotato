@@ -9,12 +9,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 // toolCalled makes the pending Item of one call a reply asked for. A call of
 // update_session makes none: it updates the semantic state.
-func (s *State) toolCalled(c gotato.ToolCall, at time.Time) {
+func (s *State) toolCalled(c core.ToolCall, at time.Time) {
 	if c.ToolID == contract.ToolUpdateSession {
 		s.protocol[c.ID] = true
 		s.semantic.update(c.Arguments)
@@ -89,7 +90,7 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 	}
 	result := e.Message.ToolResult
 	if result == nil {
-		result = &gotato.ToolResult{Status: e.Status}
+		result = &core.ToolResult{Status: e.Status}
 	}
 	item.Text = resultText(result)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
@@ -97,7 +98,7 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 		item.Tool.State = stateOf(e.Status)
 		item.Tool.endedByRun = false
 	}
-	if e.Status == gotato.ToolResultStatusOK {
+	if e.Status == core.ToolResultStatusOK {
 		s.note(item.Tool)
 	}
 	return true
@@ -112,13 +113,13 @@ func (s *State) toolResultSpilled(e gotato.ToolResultSpilled) bool {
 	return true
 }
 
-func stateOf(status gotato.ToolResultStatus) ToolState {
+func stateOf(status core.ToolResultStatus) ToolState {
 	switch status {
-	case gotato.ToolResultStatusOK:
+	case core.ToolResultStatusOK:
 		return ToolOK
-	case gotato.ToolResultStatusBlocked:
+	case core.ToolResultStatusBlocked:
 		return ToolBlocked
-	case gotato.ToolResultStatusCanceled:
+	case core.ToolResultStatusCanceled:
 		return ToolCanceled
 	}
 	return ToolFailed
@@ -126,10 +127,10 @@ func stateOf(status gotato.ToolResultStatus) ToolState {
 
 // resultText returns the text parts of a result, or its public failure text
 // when it has none.
-func resultText(r *gotato.ToolResult) string {
+func resultText(r *core.ToolResult) string {
 	var b strings.Builder
 	for _, p := range r.Content {
-		if p.Kind == gotato.ContentKindText {
+		if p.Kind == core.ContentKindText {
 			b.WriteString(p.Text)
 		}
 	}

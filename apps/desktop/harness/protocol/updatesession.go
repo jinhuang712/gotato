@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 const (
@@ -28,9 +28,9 @@ const updateSessionDescription = "Report the task's title, what you are doing no
 // UpdateSession is the tool an Agent reports its semantic state through. It
 // stores nothing: the call's arguments are the report, and Clients read them
 // from the Session's stream.
-func UpdateSession() gotato.Tool {
-	tool, err := gotato.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
-		func(_ context.Context, update contract.SessionUpdate) (gotato.ToolResult, error) {
+func UpdateSession() core.Tool {
+	tool, err := core.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
+		func(_ context.Context, update contract.SessionUpdate) (core.ToolResult, error) {
 			if reason := checkUpdate(update); reason != "" {
 				return failed(reason), nil
 			}
@@ -40,7 +40,7 @@ func UpdateSession() gotato.Tool {
 	if err != nil {
 		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolUpdateSession, err))
 	}
-	return gotato.ToolWithEffect(tool, gotato.ToolEffectRead)
+	return core.ToolWithEffect(tool, core.ToolEffectRead)
 }
 
 // checkUpdate is why a report is refused, or empty when it is accepted.
@@ -88,12 +88,12 @@ func noted(steps []contract.Step) string {
 }
 
 // failed is a result the model reads as a refusal.
-func failed(reason string) gotato.ToolResult {
-	return gotato.ToolResult{Status: gotato.ToolResultStatusFailed, SafeError: reason}
+func failed(reason string) core.ToolResult {
+	return core.ToolResult{Status: core.ToolResultStatusFailed, SafeError: reason}
 }
 
 // ok is a successful result holding text.
-func ok(text string, metadata map[string]string) gotato.ToolResult {
-	return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Metadata: metadata,
-		Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: text}}}
+func ok(text string, metadata map[string]string) core.ToolResult {
+	return core.ToolResult{Status: core.ToolResultStatusOK, Metadata: metadata,
+		Content: []core.ContentPart{{Kind: core.ContentKindText, Text: text}}}
 }

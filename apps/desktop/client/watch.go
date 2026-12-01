@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -68,10 +69,10 @@ func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 			return ctx.Err()
 		}
 		switch {
-		case IsCode(err, codeCannotResume), IsCode(err, string(gotato.CodeNotFound)) && wt.connected:
+		case IsCode(err, codeCannotResume), IsCode(err, string(core.CodeNotFound)) && wt.connected:
 			wt.reset()
 			continue
-		case IsCode(err, string(gotato.CodeNotFound)):
+		case IsCode(err, string(core.CodeNotFound)):
 			wt.state(ConnStateLost, err)
 			return err
 		}

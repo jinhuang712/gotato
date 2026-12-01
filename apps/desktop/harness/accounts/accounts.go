@@ -9,16 +9,16 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/llm/catalog"
 	"github.com/jinhuang712/gotato/llm/provider"
 )
 
 // errNoProvider answers a change of a provider that does not exist.
-var errNoProvider = gotato.ErrorOf(gotato.CodeNotFound, "harness: no such provider")
+var errNoProvider = core.ErrorOf(core.CodeNotFound, "harness: no such provider")
 
 // errNoKey is the error of a model whose provider has no key.
-var errNoKey = gotato.ErrorOf(gotato.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
+var errNoKey = core.ErrorOf(core.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
 
 // Config is what an Accounts is built from.
 type Config struct {
@@ -120,7 +120,7 @@ func (a *Accounts) Choose(id, effort string) (model, chosen string, takes, ok bo
 // Model is the model of a whole ID and an effort on its provider. It reads
 // the providers and the person's files on each call, so a key written while
 // the Daemon runs serves the next Run.
-func (a *Accounts) Model(id, effort string) gotato.Model {
+func (a *Accounts) Model(id, effort string) core.Model {
 	return &providerModel{read: func() Setup { return a.read() }, id: id, effort: effort}
 }
 
@@ -232,14 +232,14 @@ func slug(name string) string {
 
 // invalid is the error of a request the Daemon refuses.
 func invalid(why string) error {
-	return gotato.ErrorOf(gotato.CodeInvalidArgument, "harness: "+why)
+	return core.ErrorOf(core.CodeInvalidArgument, "harness: "+why)
 }
 
 // failureOf is the runtime error of a failed change: a change the writers
 // refuse is the caller's, and its words name no key.
 func failureOf(err error) error {
 	if errors.Is(err, ErrInvalid) {
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, err.Error())
+		return core.ErrorOf(core.CodeInvalidArgument, err.Error())
 	}
 	return err
 }
@@ -252,7 +252,7 @@ type providerModel struct {
 	id, effort string
 
 	mu    sync.Mutex
-	built gotato.Model
+	built core.Model
 	from  reached
 }
 
@@ -263,8 +263,8 @@ type reached struct {
 	window int
 }
 
-// Stream implements gotato.Model.
-func (m *providerModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+// Stream implements core.Model.
+func (m *providerModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	current, err := m.current()
 	if err != nil {
 		return nil, err
@@ -274,7 +274,7 @@ func (m *providerModel) Stream(ctx context.Context, request gotato.ModelRequest)
 
 // current is the Model as the files stand. It is built again only when
 // they changed it, so its connections are kept.
-func (m *providerModel) current() (gotato.Model, error) {
+func (m *providerModel) current() (core.Model, error) {
 	s := m.read()
 	found, ok := s.Find(m.id)
 	if !ok || !found.Account.Connected() {
@@ -296,5 +296,5 @@ func (m *providerModel) current() (gotato.Model, error) {
 	return built, nil
 }
 
-// Config implements gotato.Model.
-func (m *providerModel) Config() gotato.ModelConfig { return m.read().Describe(m.id, m.effort) }
+// Config implements core.Model.
+func (m *providerModel) Config() core.ModelConfig { return m.read().Describe(m.id, m.effort) }

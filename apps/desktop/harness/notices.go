@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 )
@@ -128,7 +129,7 @@ func (b *hub) poll(stop <-chan struct{}) {
 func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		writeError(w, gotato.ErrorOf(gotato.CodeNotSupported, "harness: the connection cannot stream"))
+		writeError(w, core.ErrorOf(core.CodeNotSupported, "harness: the connection cannot stream"))
 		return
 	}
 	ch, ok := h.hub.join()
@@ -206,7 +207,7 @@ func (h *Harness) observe(event gotato.Event) {
 }
 
 // reportedTitle is the last title an update_session call of a reply names.
-func reportedTitle(message gotato.Message) string {
+func reportedTitle(message core.Message) string {
 	title := ""
 	for _, call := range message.ToolCalls {
 		if call.ToolID != contract.ToolUpdateSession {
