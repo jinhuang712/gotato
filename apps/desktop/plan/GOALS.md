@@ -1,6 +1,6 @@
 # Goals
 
-The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
+The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and three constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -16,12 +16,16 @@ Goals
 │   ├── ⬜ O3: A changed configuration counts at the next Run — atomic RCU swap with no reload
 │   ├── ⬜ O4: A detached, upgraded, or crashed Session recovers cleanly
 │   ├── ⬜ O5: An idle Session leaves memory and comes back whole — 30 min / cold cache Set Aside & daemon lease exit
-│   └── ⬜ O6: Gotato Desktop carries a day of work
+│   ├── ⬜ O6: Gotato Desktop carries a day of work
+│   ├── ⬜ O7: The same harness hosts a Session for a remote Client — not built
+│   └── ⬜ O8: The tools run in an environment that can be replaced — not built
 ├── Constraints
 │   ├── ⬜ R1: One binary with no cgo and no webview
 │   ├── ✅ R2: The harness imports no window
 │   ├── ✅ R3: Public API of the runtime only
-│   └── ⬜ R4: One more Session starts no process
+│   ├── ⬜ R4: One more Session starts no process
+│   ├── ✅ R5: A Client reaches the harness through its routes alone
+│   └── ⬜ R6: Every part builds and runs on macOS, Linux and Windows — the harness does not build for Windows
 ├── Measures
 │   ├── ⬜ M1: Tokens and cost for a task
 │   ├── ⬜ M2: Time for a task
@@ -185,6 +189,40 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 
 ---
 
+#### O7: The same harness hosts a Session for a remote Client
+
+The harness that runs behind the window on a desk runs on another machine with no window, and a Client reaches it there through the same routes.
+
+**Want**: Take the same harness to a server.
+
+**Checks**:
+
+- [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window)
+- [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+
+**Acceptance**: The Daemon runs on a second machine, built from the same module with nothing changed for it. A Client on another machine reaches it over the network through the routes of the contract, and the Daemon knows who the Client is before it answers. The Client starts a Run, detaches in the middle and reattaches, with no Event lost or repeated.
+
+**Status**: ⬜ Not built. The Daemon listens on a socket of its own machine and asks no Client who it is, and the harness has run on no machine but the maintainer's. It is scheduled in [CP5: Remote and extensions](ROADMAP.md#cp5-remote-and-extensions).
+
+---
+
+#### O8: The tools run in an environment that can be replaced
+
+The four tools of a machine act on this machine, or on an environment somewhere else, and the harness above them is the same.
+
+**Want**: Take the same harness to a server.
+
+**Checks**:
+
+- [F3: Tools](../features/F3-tools.md)
+- [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+
+**Acceptance**: A second environment, which is not the files and the shell of the Daemon's own machine, is chosen by configuration. The same task passes with the tools in each environment, and no code of the harness above the tools differs between the two.
+
+**Status**: ⬜ Not built. The tools read and write the files of the Daemon's own machine and start its shell directly, and no interface stands between them and where they act.
+
+---
+
 ### Constraints
 
 ---
@@ -251,6 +289,39 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 **How**: A `Tier 0` test starts concurrent Sessions and sub-agents against a fake model and test MCP server, verifying zero spawned agent processes and single pooled MCP server connections.
 
 **Status**: ⬜
+
+---
+
+#### R5: A Client reaches the harness through its routes alone
+
+**Want**: Take the same harness to a server.
+
+**Checks**:
+
+- [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+
+**Condition**: The package `window` imports, of the harness, only `client` and `contract`, and `timeline` only `contract`. Only `cmd/gotato-desktop` and the tests at the module's root wire the rest of the harness in. So another Client is written against the same two packages, and the harness does not change for it.
+
+**How**: `apps/desktop/boundary_test.go` checks every Go file of the module (`Tier 0`).
+
+**Status**: ✅ 2026-12-01. Two Clients exist, the window and the headless command; no third has been written.
+
+---
+
+#### R6: Every part builds and runs on macOS, Linux and Windows
+
+**Want**: Take the same harness to a server · Leave the native window open all day.
+
+**Checks**:
+
+- [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
+- [F3.4: Shell](../features/F3-tools.md#f34-shell)
+
+**Condition**: Every module builds with no cgo for macOS, Linux and Windows. The tests of the harness pass on each of the three, and the window opens and holds a conversation on each.
+
+**How**: A build for each system in CI, and a run of the harness's tests and of the headless command on each. Neither exists yet; [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) holds the work.
+
+**Status**: ⬜ On 2026-12-01 a build for Linux succeeded in every module, and a build for Windows failed in `harness` and so in `apps/desktop`. Nothing has run on Linux or on Windows.
 
 ---
 

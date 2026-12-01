@@ -109,6 +109,8 @@ The goals group into four areas.
 
 - **Detach, reattach, and upgrade without loss:** Closing, crashing, or upgrading the native window never terminates running Sessions, and active Runs drain cleanly to Safe Points while new work starts on the upgraded Daemon.
 - **The same harness at desk and server:** The native window, the headless CLI runner, and remote clients speak one HTTP contract against the same logical harness services.
+- **Tools run where you put them:** The tools of a Session run on this machine or in an environment in the cloud, with the same harness above them.
+- **One language, one binary, every OS:** Go from the model call to the window, built with no cgo for macOS, Linux, and Windows.
 - **An entirely Go-native desktop app:** One zero-cgo executable stays responsive all day with Chinese input-method support and smooth virtualized scrolling through 1,000+ message conversations.
 
 ### Honest about state, tools, and failure
