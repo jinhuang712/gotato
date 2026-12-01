@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -52,8 +52,8 @@ func (c *cli) writeErrorObject(code int, message string, err error) {
 	if !c.jsonl {
 		enc.SetIndent("", "  ")
 	}
-	object := errorObject{Error: message, ExitCode: code, NotRun: gotato.NotRun(err), Retryable: gotato.Retryable(err)}
-	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
+	object := errorObject{Error: message, ExitCode: code, NotRun: core.NotRun(err), Retryable: core.Retryable(err)}
+	if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
 		object.Code = runtimeErr.Code
 		if runtimeErr.Code == host.CodeNotWriter {
 			object.Writer = runtimeErr.Details["writer"]
@@ -64,11 +64,11 @@ func (c *cli) writeErrorObject(code int, message string, err error) {
 
 // errorObject is the JSON a failed command writes to stdout in machine mode.
 type errorObject struct {
-	Error     string           `json:"error"`
-	ExitCode  int              `json:"exit_code"`
-	Code      gotato.ErrorCode `json:"code,omitempty"`
-	NotRun    bool             `json:"not_run"`
-	Retryable bool             `json:"retryable"`
+	Error     string         `json:"error"`
+	ExitCode  int            `json:"exit_code"`
+	Code      core.ErrorCode `json:"code,omitempty"`
+	NotRun    bool           `json:"not_run"`
+	Retryable bool           `json:"retryable"`
 	// Writer is, for not_writer, the address the Run's writer advertises.
 	Writer string `json:"writer,omitempty"`
 }

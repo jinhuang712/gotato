@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -74,7 +74,7 @@ func (c *cli) contextInspect(mode string, args []string) int {
 func printBuild(w io.Writer, report record.Report) {
 	fmt.Fprintf(w, "system:\n%s\n\n", report.Request.SystemInstructions)
 	for _, message := range report.Request.Messages {
-		fmt.Fprintf(w, "%-11s %s\n", message.Role, strings.TrimSpace(gotato.TextOf(message)))
+		fmt.Fprintf(w, "%-11s %s\n", message.Role, strings.TrimSpace(core.TextOf(message)))
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -22,7 +23,7 @@ type holdModel struct {
 	release chan struct{}
 }
 
-func (m *holdModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *holdModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.started <- struct{}{}
 	select {
 	case <-m.release:
@@ -33,7 +34,7 @@ func (m *holdModel) Stream(ctx context.Context, request gotato.ModelRequest) (go
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *holdModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *holdModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // outsideRun starts a Run on the harness's store from a Runner that is not the
 // CLI's, which advertises an address, and returns a function that ends it.
@@ -151,7 +152,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 		t.Fatalf("notice = %+v", queued)
 	}
 	var shown struct {
-		Messages []gotato.Message `json:"messages"`
+		Messages []core.Message `json:"messages"`
 	}
 	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
 	if len(shown.Messages) != 0 {
@@ -165,7 +166,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 	}
 	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
 	notice := shown.Messages[1]
-	if notice.Role != gotato.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" || notice.Notice.Source != gotato.NoticeSourceService || gotato.TextOf(notice) != "Order 42 was delivered." {
+	if notice.Role != core.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" || notice.Notice.Source != core.NoticeSourceService || core.TextOf(notice) != "Order 42 was delivered." {
 		t.Fatalf("the Record keeps %+v after the prompt", notice)
 	}
 	events := h.ok("events", "--session", created.ID)

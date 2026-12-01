@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -141,10 +142,10 @@ func TestContextInspectBuildCompact(t *testing.T) {
 		ApproxTokens     int    `json:"approx_tokens"`
 		PrefixHash       string `json:"prefix_hash"`
 		Request          struct {
-			SystemInstructions string                   `json:"system_instructions"`
-			Messages           []gotato.Message         `json:"messages"`
-			Tools              []gotato.ToolSpec        `json:"tools"`
-			CacheBreakpoints   []gotato.CacheBreakpoint `json:"cache_breakpoints"`
+			SystemInstructions string                 `json:"system_instructions"`
+			Messages           []core.Message         `json:"messages"`
+			Tools              []core.ToolSpec        `json:"tools"`
+			CacheBreakpoints   []core.CacheBreakpoint `json:"cache_breakpoints"`
 		} `json:"request"`
 	}
 	var first report
@@ -191,7 +192,7 @@ func TestContextInspectBuildCompact(t *testing.T) {
 		t.Fatal("the run emitted no context_built")
 	}
 	// build prints the request only.
-	var built gotato.ModelRequest
+	var built core.ModelRequest
 	h.mustJSON(h.ok("context", "build", id, "--json"), &built)
 	if len(built.Messages) != 8 || built.SystemInstructions == "" {
 		t.Fatalf("built = %+v", built)
@@ -213,8 +214,8 @@ func TestContextInspectBuildCompact(t *testing.T) {
 		t.Fatalf("compact = %+v", result)
 	}
 	var doc struct {
-		Messages    []gotato.Message `json:"messages"`
-		Compactions []any            `json:"compactions"`
+		Messages    []core.Message `json:"messages"`
+		Compactions []any          `json:"compactions"`
 	}
 	h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
 	if len(doc.Messages) != 8 || len(doc.Compactions) != 1 {
@@ -298,9 +299,9 @@ func TestToolsActivationIsSessionState(t *testing.T) {
 
 func TestToolsListReportsTheEffectCap(t *testing.T) {
 	h := newHarness(t)
-	lookup := gotato.ToolWithEffect(testkit.NewFakeTool("lookup", "found"), gotato.ToolEffectRead)
+	lookup := core.ToolWithEffect(testkit.NewFakeTool("lookup", "found"), core.ToolEffectRead)
 	push := testkit.NewFakeTool("push", "pushed") // declares no Effect, so it ranks as destructive
-	h.agents = []profile.AgentProfile{{Name: "reader", Model: testkit.EchoModel{}, Tools: []gotato.Tool{lookup, push}, MaxEffect: gotato.ToolEffectRead}}
+	h.agents = []profile.AgentProfile{{Name: "reader", Model: testkit.EchoModel{}, Tools: []core.Tool{lookup, push}, MaxEffect: core.ToolEffectRead}}
 
 	var listing toolListing
 	h.mustJSON(h.ok("tools", "list", "--model", "reader", "--json"), &listing)
@@ -380,7 +381,7 @@ func TestExitCodes(t *testing.T) {
 // A new ErrorCode must be given an exit code on purpose: this fails until
 // exitOfCode lists it.
 func TestEveryErrorCodeHasAnExplicitExitCode(t *testing.T) {
-	all := append(gotato.ErrorCodes(), host.ErrorCodes()...)
+	all := append(core.ErrorCodes(), host.ErrorCodes()...)
 	for _, code := range all {
 		if _, ok := exitOfCode[code]; !ok {
 			t.Errorf("error code %q has no exit code", code)
@@ -700,10 +701,10 @@ func TestALargeToolResultIsSpilledAndShownAsAnEventWithoutItsBody(t *testing.T) 
 		t.Fatalf("events carries the body (%d bytes)", len(out))
 	}
 	var doc struct {
-		Messages []gotato.Message `json:"messages"`
+		Messages []core.Message `json:"messages"`
 	}
 	h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
-	var result *gotato.ToolResult
+	var result *core.ToolResult
 	for _, message := range doc.Messages {
 		if message.ToolResult != nil {
 			result = message.ToolResult

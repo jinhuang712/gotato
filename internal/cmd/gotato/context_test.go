@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	itext "github.com/jinhuang712/gotato/internal/text"
 )
 
@@ -93,12 +93,12 @@ func TestContextCompactRecapModelIsAChoice(t *testing.T) {
 			t.Errorf("%s: %+v, want recap %q", name, got, tc.recap)
 		}
 		var doc struct {
-			Messages []gotato.Message `json:"messages"`
+			Messages []core.Message `json:"messages"`
 		}
 		h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
 		hasRecap := false
 		for _, m := range doc.Messages {
-			text := gotato.TextOf(m)
+			text := core.TextOf(m)
 			hasRecap = hasRecap || strings.Contains(text, "<recap n=\"1\">")
 			if strings.Contains(text, itext.RecapAskPrefix) {
 				t.Errorf("%s: the ask was stored", name)

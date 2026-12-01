@@ -5,7 +5,7 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -40,7 +40,7 @@ func (c *cli) usageError(message string) int {
 	fmt.Fprintln(c.stderr, "gotato: "+message)
 	fmt.Fprintln(c.stderr, "run 'gotato help' for usage")
 	if c.machine() {
-		c.writeErrorObject(ExitUsage, message, gotato.ErrorOf(gotato.CodeInvalidArgument, message))
+		c.writeErrorObject(ExitUsage, message, core.ErrorOf(core.CodeInvalidArgument, message))
 	}
 	return ExitUsage
 }
@@ -57,41 +57,41 @@ func (c *cli) parseError(err error) int {
 
 // exitOfCode is the exit code of each ErrorCode. Every code is listed, so a
 // new one cannot be left to a default by accident; the test over
-// gotato.ErrorCodes fails when one is missing. A failure that is not a
+// core.ErrorCodes fails when one is missing. A failure that is not a
 // RuntimeError exits 1.
-var exitOfCode = map[gotato.ErrorCode]int{
-	gotato.CodeInvalidArgument:       ExitUsage,
-	gotato.CodeNotFound:              ExitNotFound,
-	gotato.CodeInvalidState:          ExitError,
-	gotato.CodeBusy:                  ExitError,
-	gotato.CodeSessionClosed:         ExitError,
-	gotato.CodeSessionClosing:        ExitError,
-	gotato.CodeModelFailure:          ExitError,
-	gotato.CodeContextOverflow:       ExitError,
-	gotato.CodeModelProtocolFailure:  ExitError,
-	gotato.CodeToolResolutionFailure: ExitError,
-	gotato.CodeToolArgumentFailure:   ExitError,
-	gotato.CodeToolExecutionFailure:  ExitError,
-	gotato.CodeToolNotLoaded:         ExitError,
-	gotato.CodeExtensionFailure:      ExitError,
-	gotato.CodeLimitExceeded:         ExitError,
-	gotato.CodeCanceled:              ExitError,
-	gotato.CodeDeadlineExceeded:      ExitError,
-	gotato.CodeInternalInvariant:     ExitError,
-	gotato.CodeNotSupported:          ExitError,
-	gotato.CodeConflict:              ExitError,
-	gotato.CodeStoreFailure:          ExitError,
-	host.CodeOverloaded:              ExitError,
-	host.CodeDraining:                ExitError,
-	host.CodeCannotResume:            ExitError,
-	host.CodeNotWriter:               ExitError,
-	host.CodeAlreadyExists:           ExitError,
+var exitOfCode = map[core.ErrorCode]int{
+	core.CodeInvalidArgument:       ExitUsage,
+	core.CodeNotFound:              ExitNotFound,
+	core.CodeInvalidState:          ExitError,
+	core.CodeBusy:                  ExitError,
+	core.CodeSessionClosed:         ExitError,
+	core.CodeSessionClosing:        ExitError,
+	core.CodeModelFailure:          ExitError,
+	core.CodeContextOverflow:       ExitError,
+	core.CodeModelProtocolFailure:  ExitError,
+	core.CodeToolResolutionFailure: ExitError,
+	core.CodeToolArgumentFailure:   ExitError,
+	core.CodeToolExecutionFailure:  ExitError,
+	core.CodeToolNotLoaded:         ExitError,
+	core.CodeExtensionFailure:      ExitError,
+	core.CodeLimitExceeded:         ExitError,
+	core.CodeCanceled:              ExitError,
+	core.CodeDeadlineExceeded:      ExitError,
+	core.CodeInternalInvariant:     ExitError,
+	core.CodeNotSupported:          ExitError,
+	core.CodeConflict:              ExitError,
+	core.CodeStoreFailure:          ExitError,
+	host.CodeOverloaded:            ExitError,
+	host.CodeDraining:              ExitError,
+	host.CodeCannotResume:          ExitError,
+	host.CodeNotWriter:             ExitError,
+	host.CodeAlreadyExists:         ExitError,
 }
 
 // failErr reports an error and returns the exit code of its code.
 func (c *cli) failErr(err error) int {
 	code := ExitError
-	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
+	if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
 		if exit, ok := exitOfCode[runtimeErr.Code]; ok {
 			code = exit
 		}
