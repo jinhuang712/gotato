@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/testkit"
@@ -51,7 +52,7 @@ func TestReplyRecordsTheModelThatAnswered(t *testing.T) {
 				writeReply(t, w, fallbackReply[api])
 			}))
 			defer server.Close()
-			model := modelOf(gotato.ModelFacts{})
+			model := modelOf(core.ModelFacts{})
 			model.Name = "requested-model"
 			client := newClientFor(t, wireOf(api), server.URL, model, WithRetry(Retry{}))
 			session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
@@ -59,7 +60,7 @@ func TestReplyRecordsTheModelThatAnswered(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), gotato.UserMessage("go"))
+			result, err := session.Prompt(context.Background(), core.UserMessage("go"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,13 +106,13 @@ func TestChatKeepsAndSendsBackACallsExtraContent(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(gotato.ModelFacts{}))
+	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(core.ModelFacts{}))
 	live, err := gotato.NewSession(context.Background(), gotato.WithModel(client), gotato.WithTools(testkit.NewFakeTool("echo", "echoed")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = live.Close(context.Background()) }()
-	if _, err := live.Prompt(context.Background(), gotato.UserMessage("q")); err != nil {
+	if _, err := live.Prompt(context.Background(), core.UserMessage("q")); err != nil {
 		t.Fatal(err)
 	}
 	if len(bodies) != 2 {
@@ -154,21 +155,21 @@ func TestChatKeepsAndSendsBackACallsExtraContent(t *testing.T) {
 // artifact as the other's: a Responses item ID is not extra_content, and
 // extra_content is not an item ID.
 func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
-	request := func(signature string) gotato.ModelRequest {
-		return gotato.ModelRequest{Messages: []gotato.Message{
-			gotato.UserMessage("q"),
-			{Role: gotato.RoleAssistant, ToolCalls: []gotato.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{}`), Signature: []byte(signature)}}},
+	request := func(signature string) core.ModelRequest {
+		return core.ModelRequest{Messages: []core.Message{
+			core.UserMessage("q"),
+			{Role: core.RoleAssistant, ToolCalls: []core.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{}`), Signature: []byte(signature)}}},
 			echoResult("call_1"),
 		}}
 	}
-	chat, _, err := encodeChatRequest(modelOf(gotato.ModelFacts{}), request("fc_1"))
+	chat, _, err := encodeChatRequest(modelOf(core.ModelFacts{}), request("fc_1"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(chat), "extra_content") || strings.Contains(string(chat), "fc_1") {
 		t.Errorf("a Responses item ID went out on the chat API:\n%s", chat)
 	}
-	responses, _, err := encodeResponsesRequest(modelOf(gotato.ModelFacts{}), request(`{"google":{"thought_signature":"sig-A"}}`), true)
+	responses, _, err := encodeResponsesRequest(modelOf(core.ModelFacts{}), request(`{"google":{"thought_signature":"sig-A"}}`), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,18 +215,18 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = stream.Close() }()
 			events, err := collectEvents(t, stream)
-			if !gotato.IsCode(err, gotato.CodeModelProtocolFailure) {
+			if !core.IsCode(err, core.CodeModelProtocolFailure) {
 				t.Fatalf("err = %v, want model_protocol_failure; events = %v", err, events)
 			}
 			for _, event := range events {
-				if event.Kind == gotato.ModelEventKindDone {
+				if event.Kind == core.ModelEventKindDone {
 					t.Fatalf("the stream ended cleanly: %+v", event)
 				}
 			}
@@ -241,8 +242,8 @@ func TestEmptyFinishReasonIsNotAFinish(t *testing.T) {
 		fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"The answer is fo"},"finish_reason":""}]}`+"\n\n")
 	}))
 	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +253,7 @@ func TestEmptyFinishReasonIsNotAFinish(t *testing.T) {
 		t.Fatalf("err = %v after %d events, want a retryable cut-stream Error", err, len(events))
 	}
 	for _, event := range events {
-		if event.Kind == gotato.ModelEventKindDone {
+		if event.Kind == core.ModelEventKindDone {
 			t.Fatalf("a stream cut after an empty finish_reason ended as Done %q", event.StopReason)
 		}
 	}
@@ -263,21 +264,21 @@ func TestEmptyFinishReasonIsNotAFinish(t *testing.T) {
 // adaptation against the format and not against its own decoder.
 
 // drainFake reads a stream to its end and returns what it said and how it ended.
-func drainFake(t *testing.T, client *Client, request gotato.ModelRequest) ([]gotato.ModelEvent, error) {
+func drainFake(t *testing.T, client *Client, request core.ModelRequest) ([]core.ModelEvent, error) {
 	t.Helper()
 	stream, err := client.Stream(context.Background(), request)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = stream.Close() }()
-	var events []gotato.ModelEvent
+	var events []core.ModelEvent
 	for {
 		event, err := stream.Recv(context.Background())
 		if err != nil {
 			return events, err
 		}
 		events = append(events, event)
-		if event.Kind == gotato.ModelEventKindDone {
+		if event.Kind == core.ModelEventKindDone {
 			return events, nil
 		}
 	}
@@ -297,8 +298,8 @@ func TestFakePlainReplyOnEachWireAPI(t *testing.T) {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
 			session, _ := newFakeSession(t, client)
-			result, err := session.Prompt(context.Background(), gotato.UserMessage("hello"))
-			if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "fake: hello" {
+			result, err := session.Prompt(context.Background(), core.UserMessage("hello"))
+			if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "fake: hello" {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
 			if got := fake.Requests(); len(got) != 1 || got[0].Outcome != "ok" || got[0].UserText != "hello" {
@@ -313,8 +314,8 @@ func TestFakeToolRoundTripOnEachWireAPI(t *testing.T) {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
 			session, _ := newFakeSession(t, client)
-			result, err := session.Prompt(context.Background(), gotato.UserMessage("use-tool"))
-			if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "tool said: from-tool" {
+			result, err := session.Prompt(context.Background(), core.UserMessage("use-tool"))
+			if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "tool said: from-tool" {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
 			if got := fake.Requests(); len(got) != 2 {
@@ -329,13 +330,13 @@ func TestFakeCachedTokensAreCountedFromEachProvidersField(t *testing.T) {
 		t.Run(wire.name, func(t *testing.T) {
 			_, client := newFake(t, wire)
 			prompt := strings.Repeat("a long prompt ", 400) + "[quirk:cached=1200]"
-			events, err := drainFake(t, client, gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage(prompt)}})
+			events, err := drainFake(t, client, core.ModelRequest{Messages: []core.Message{core.UserMessage(prompt)}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var usage gotato.Usage
+			var usage core.Usage
 			for _, event := range events {
-				if event.Kind == gotato.ModelEventKindUsage {
+				if event.Kind == core.ModelEventKindUsage {
 					usage = event.Usage
 				}
 			}
@@ -352,7 +353,7 @@ func TestFakeRefusalAsTooLongIsContextOverflowOnEachWireAPI(t *testing.T) {
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
-			_, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi [quirk:overflow]")}})
+			_, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi [quirk:overflow]")}})
 			gerr := asModelError(t, err)
 			if !gerr.ContextOverflow() || gerr.Retryable() || gerr.StatusCode != 400 {
 				t.Fatalf("error = %+v", gerr)
@@ -371,8 +372,8 @@ func TestFakeMaxTokensAloneTooLargeIsNotAnOverflow(t *testing.T) {
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			_, client := newFake(t, wire, fakemodel.WithMaxOutput(1000))
-			_, err := client.Stream(context.Background(), gotato.ModelRequest{
-				Messages: []gotato.Message{gotato.UserMessage("hi")}, Sampling: gotato.Sampling{MaxTokens: 99999}})
+			_, err := client.Stream(context.Background(), core.ModelRequest{
+				Messages: []core.Message{core.UserMessage("hi")}, Sampling: core.Sampling{MaxTokens: 99999}})
 			gerr := asModelError(t, err)
 			if gerr.ContextOverflow() || gerr.StatusCode != 400 || !strings.Contains(gerr.Message, "99999") {
 				t.Fatalf("error = %+v", gerr)
@@ -385,7 +386,7 @@ func TestFakeRequestPastTheWindowIsContextOverflow(t *testing.T) {
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			_, client := newFake(t, wire, fakemodel.WithWindow(200))
-			_, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage(strings.Repeat("word ", 400))}})
+			_, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage(strings.Repeat("word ", 400))}})
 			if gerr := asModelError(t, err); !gerr.ContextOverflow() {
 				t.Fatalf("error = %+v", gerr)
 			}
@@ -398,8 +399,8 @@ func TestFakeMidstreamOverflowEndsTheRunWithContextOverflowAndKeepsTheText(t *te
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
 			session, recorder := newFakeSession(t, client)
-			result, err := session.Prompt(context.Background(), gotato.UserMessage("an answer that runs out [quirk:overflow-midstream]"))
-			if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Status != gotato.RunStatusFailed {
+			result, err := session.Prompt(context.Background(), core.UserMessage("an answer that runs out [quirk:overflow-midstream]"))
+			if !core.IsCode(err, core.CodeContextOverflow) || result.Status != gotato.RunStatusFailed {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
 			if len(recorder.OfKind(gotato.EventKindReplyCutOff)) != 1 {
@@ -414,7 +415,7 @@ func TestFakeMidstreamOverflowEndsTheRunWithContextOverflowAndKeepsTheText(t *te
 
 func TestFakeResponsesFailedEventWithAnOverflowCodeIsAnOverflow(t *testing.T) {
 	_, client := newFake(t, fakeWires[1])
-	_, err := drainFake(t, client, gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi [quirk:overflow-midstream=failed]")}})
+	_, err := drainFake(t, client, core.ModelRequest{Messages: []core.Message{core.UserMessage("hi [quirk:overflow-midstream=failed]")}})
 	var overflow interface{ ContextOverflow() bool }
 	if !errors.As(err, &overflow) || !overflow.ContextOverflow() {
 		t.Fatalf("err = %v", err)
@@ -430,8 +431,8 @@ func TestFakeStreamCutAfterTextAndInArgumentsIsRetriedAndSucceeds(t *testing.T) 
 			t.Run(wire.name+"/"+tc.name, func(t *testing.T) {
 				fake, client := newFake(t, wire)
 				session, recorder := newFakeSession(t, client)
-				result, err := session.Prompt(context.Background(), gotato.UserMessage(tc.prompt))
-				if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != tc.want {
+				result, err := session.Prompt(context.Background(), core.UserMessage(tc.prompt))
+				if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != tc.want {
 					t.Fatalf("result = %+v, err = %v", result, err)
 				}
 				if got := len(recorder.OfKind(gotato.EventKindModelRetried)); got != 1 {
@@ -460,27 +461,27 @@ func TestFakeReasoningIsReplayedAndTheFakeRefusesARequestThatDropsIt(t *testing.
 			fake, client := newFake(t, wire)
 			session, _ := newFakeSession(t, client)
 			prompt := "use-tool [quirk:reasoning]"
-			result, err := session.Prompt(context.Background(), gotato.UserMessage(prompt))
-			if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "tool said: from-tool" {
+			result, err := session.Prompt(context.Background(), core.UserMessage(prompt))
+			if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "tool said: from-tool" {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
-			if !strings.Contains(gotato.ReasoningOf(session.Transcript().Messages()[1]), "thinking about: use-tool") {
+			if !strings.Contains(core.ReasoningOf(session.Transcript().Messages()[1]), "thinking about: use-tool") {
 				t.Fatalf("reasoning was not kept: %+v", session.Transcript().Messages()[1])
 			}
 			// The same loop, with the reasoning left out of the replay.
 			messages := session.Transcript().Messages()
-			var stripped []gotato.Message
+			var stripped []core.Message
 			for _, message := range messages[:3] {
 				kept := message
 				kept.Parts = nil
 				for _, part := range message.Parts {
-					if part.Kind != gotato.ContentKindReasoning {
+					if part.Kind != core.ContentKindReasoning {
 						kept.Parts = append(kept.Parts, part)
 					}
 				}
 				stripped = append(stripped, kept)
 			}
-			_, err = client.Stream(context.Background(), gotato.ModelRequest{Messages: stripped, Tools: session.Tools()})
+			_, err = client.Stream(context.Background(), core.ModelRequest{Messages: stripped, Tools: session.Tools()})
 			if gerr := asModelError(t, err); gerr.StatusCode != 400 || !strings.Contains(gerr.Message, refusals[wire.name]) {
 				t.Fatalf("a request without the reasoning: %v", err)
 			}
@@ -497,9 +498,9 @@ func TestFakeNoticeGoesAsAUserTurnOnEachWireAPI(t *testing.T) {
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)
-			notice := newNotice(gotato.NoticeSourceService, "time_away", "You were away for an hour.")
-			_, err := drainFake(t, client, gotato.ModelRequest{SystemInstructions: "be brief", Messages: gotato.ForModel([]gotato.Message{
-				gotato.UserMessage("first"), gotato.AssistantMessage("answer"), gotato.UserMessage("second"), notice})})
+			notice := newNotice(core.NoticeSourceService, "time_away", "You were away for an hour.")
+			_, err := drainFake(t, client, core.ModelRequest{SystemInstructions: "be brief", Messages: gotato.ForModel([]core.Message{
+				core.UserMessage("first"), core.AssistantMessage("answer"), core.UserMessage("second"), notice})})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -522,8 +523,8 @@ func TestChatErrorInTheMiddleOfAStreamIsNotRetried(t *testing.T) {
 		_, _ = w.Write([]byte("data: {\"error\":{\"message\":\"The server had an error\",\"type\":\"server_error\",\"code\":null}}\n\n"))
 	}))
 	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(gotato.ModelFacts{}))
-	_, err := drainFake(t, client, gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(core.ModelFacts{}))
+	_, err := drainFake(t, client, core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	var overflow interface{ ContextOverflow() bool }
 	if err == nil || !strings.Contains(err.Error(), "The server had an error") || errors.As(err, &overflow) && overflow.ContextOverflow() || calls.Load() != 1 {
 		t.Fatalf("err = %v after %d requests", err, calls.Load())

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -31,8 +32,8 @@ type tinyWire struct {
 func (w tinyWire) Encode(call Call) (*Request, error) {
 	prompt := ""
 	for _, message := range call.Request.Messages {
-		if message.Role == gotato.RoleUser {
-			prompt = gotato.TextOf(message)
+		if message.Role == core.RoleUser {
+			prompt = core.TextOf(message)
 		}
 	}
 	body, err := json.Marshal(map[string]string{"model": call.Model.Name, "prompt": prompt})
@@ -53,7 +54,7 @@ type tinyDecoder struct{}
 
 var errTinyProtocol = errors.New("tiny: bad piece")
 
-func (d *tinyDecoder) Decode(event SSEEvent) ([]gotato.ModelEvent, bool, error) {
+func (d *tinyDecoder) Decode(event SSEEvent) ([]core.ModelEvent, bool, error) {
 	switch {
 	case event.End:
 		// The reply has no closing event of its own to tell it complete, so a
@@ -64,9 +65,9 @@ func (d *tinyDecoder) Decode(event SSEEvent) ([]gotato.ModelEvent, bool, error) 
 	case event.Data == "BAD":
 		return nil, false, errTinyProtocol
 	case event.Data == "END":
-		return []gotato.ModelEvent{{Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonEndTurn}}, true, nil
+		return []core.ModelEvent{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}, true, nil
 	}
-	return []gotato.ModelEvent{{Kind: gotato.ModelEventKindTextDelta, Text: event.Data}}, false, nil
+	return []core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: event.Data}}, false, nil
 }
 
 // tinyServer answers each call with the next handler; the last repeats. It
@@ -131,7 +132,7 @@ func tinyStatus(status int, message string) http.HandlerFunc {
 func tinyClient(t *testing.T, server *tinyServer, conn Connection, opts ...Option) *Client {
 	t.Helper()
 	conn.Endpoint = server.URL + "/generate"
-	client, err := New(tinyWire{}, conn, gotato.ModelConfig{Name: "tiny-1", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(8000)}},
+	client, err := New(tinyWire{}, conn, core.ModelConfig{Name: "tiny-1", Facts: core.ModelFacts{Window: core.WindowTokens(8000)}},
 		append([]Option{WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -139,8 +140,8 @@ func tinyClient(t *testing.T, server *tinyServer, conn Connection, opts ...Optio
 	return client
 }
 
-func tinyPrompt(text string) gotato.ModelRequest {
-	return gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage(text)}}
+func tinyPrompt(text string) core.ModelRequest {
+	return core.ModelRequest{Messages: []core.Message{core.UserMessage(text)}}
 }
 
 func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
@@ -157,7 +158,7 @@ func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if textOf(events) != "hello" || events[len(events)-1].Kind != gotato.ModelEventKindDone {
+	if textOf(events) != "hello" || events[len(events)-1].Kind != core.ModelEventKindDone {
 		t.Fatalf("events = %+v", events)
 	}
 	header := server.headers[0]
@@ -222,8 +223,8 @@ func TestACustomWireIsRestartedAfterACutWithOutputWhenASessionListens(t *testing
 	}
 	t.Cleanup(func() { _ = session.Close(context.Background()) })
 	recorder := testkit.RecordEvents(session)
-	result, err := session.Prompt(context.Background(), gotato.UserMessage("hi"))
-	if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "the whole answer" {
+	result, err := session.Prompt(context.Background(), core.UserMessage("hi"))
+	if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "the whole answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	if len(recorder.OfKind(gotato.EventKindModelRetried)) != 1 || server.calls() != 2 {
@@ -319,7 +320,7 @@ func TestADecoderErrorThatIsNotAFailureEndsTheStreamAsItIs(t *testing.T) {
 
 func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T) {
 	server := newTinyServer(t, tinyReply("END"))
-	client, err := New(tinyWire{badHeader: true}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}))
+	client, err := New(tinyWire{badHeader: true}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +329,7 @@ func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T)
 	}
 	var calls atomic.Int32
 	nothing := wireFunc(func(Call) (*Request, error) { calls.Add(1); return nil, nil })
-	client, err = New(nothing, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}))
+	client, err = New(nothing, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +349,7 @@ type validatedWire struct{ tinyWire }
 func (validatedWire) Validate() error { return errors.New("tiny: settings are wrong") }
 
 func TestAWireWithValidateIsCheckedByNew(t *testing.T) {
-	_, err := New(validatedWire{}, Connection{Endpoint: "http://127.0.0.1:1/x"}, modelOf(gotato.ModelFacts{}))
+	_, err := New(validatedWire{}, Connection{Endpoint: "http://127.0.0.1:1/x"}, modelOf(core.ModelFacts{}))
 	if err == nil || !strings.Contains(err.Error(), "tiny: settings are wrong") {
 		t.Fatalf("err = %v", err)
 	}
@@ -363,7 +364,7 @@ func TestTheCallHandsAWireTheModelTheKeyAndTheHeaders(t *testing.T) {
 		return tinyWire{}.Encode(call)
 	})
 	server := newTinyServer(t, tinyReply("END"))
-	model := gotato.ModelConfig{Name: "tiny-1", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(8000), RoundReasoning: true}}
+	model := core.ModelConfig{Name: "tiny-1", Facts: core.ModelFacts{Window: core.WindowTokens(8000), RoundReasoning: true}}
 	client, err := New(capture, Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"X-Team": "a"}, CacheKeyHeader: "session-id"}, model)
 	if err != nil {
 		t.Fatal(err)

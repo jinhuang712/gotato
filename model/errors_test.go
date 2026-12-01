@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -73,8 +74,8 @@ func TestStreamErrorsAreClassifiedAlikeOnEveryWire(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(gotato.ModelFacts{}))
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(core.ModelFacts{}))
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,12 +126,12 @@ func TestTransportErrorsRetryOnlyWhatCanPass(t *testing.T) {
 				attempts.Add(1)
 				return nil, tc.err
 			})}
-			client, err := New(ChatCompletions{}, Connection{Endpoint: "http://example.invalid/v1/chat/completions", HTTPClient: httpClient}, modelOf(gotato.ModelFacts{}),
+			client, err := New(ChatCompletions{}, Connection{Endpoint: "http://example.invalid/v1/chat/completions", HTTPClient: httpClient}, modelOf(core.ModelFacts{}),
 				WithRetry(Retry{Max: 2, Backoff: time.Millisecond}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			_, err = client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			var modelErr *Error
 			if !errors.As(err, &modelErr) {
 				t.Fatalf("err = %v, want *Error", err)

@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // decodeAll feeds the data lines of a script to a Decoder as events, then the
 // End event, and returns what the Decoder said at the End.
-func decodeAll(t *testing.T, decoder Decoder, lines []string) (events []gotato.ModelEvent, done bool, err error) {
+func decodeAll(t *testing.T, decoder Decoder, lines []string) (events []core.ModelEvent, done bool, err error) {
 	t.Helper()
 	for _, line := range lines {
-		var got []gotato.ModelEvent
+		var got []core.ModelEvent
 		got, done, err = decoder.Decode(SSEEvent{Data: line})
 		events = append(events, got...)
 		if err != nil || done {
@@ -47,13 +47,13 @@ func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 	if err != nil || !done {
 		t.Fatalf("done = %v, err = %v", done, err)
 	}
-	if events[len(events)-1].Kind != gotato.ModelEventKindDone || events[len(events)-1].StopReason != gotato.StopReasonEndTurn || textOf(events) != "ok" {
+	if events[len(events)-1].Kind != core.ModelEventKindDone || events[len(events)-1].StopReason != core.StopReasonEndTurn || textOf(events) != "ok" {
 		t.Fatalf("events = %+v", events)
 	}
 	// With [DONE] it is complete before the End, and the End is never sent.
 	decoder := newChatDecoder(nil)
 	events, done, err = decodeAll(t, decoder, lines)
-	if err != nil || !done || events[len(events)-1].Kind != gotato.ModelEventKindDone {
+	if err != nil || !done || events[len(events)-1].Kind != core.ModelEventKindDone {
 		t.Fatalf("with [DONE]: done = %v, err = %v, events = %+v", done, err, events)
 	}
 }
@@ -97,13 +97,13 @@ func TestAChatReplyWithoutDONECompletesWithoutARestart(t *testing.T) {
 		writeReply(t, w, textReply[APIChatCompletions][:2])
 	}))
 	defer server.Close()
-	stream, err := chatClientAt(t, server.URL).Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := chatClientAt(t, server.URL).Stream(context.Background(), core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
 	events, err := collectEvents(t, stream)
-	if err != nil || textOf(events) != "ok" || events[len(events)-1].Kind != gotato.ModelEventKindDone || calls.Load() != 1 {
+	if err != nil || textOf(events) != "ok" || events[len(events)-1].Kind != core.ModelEventKindDone || calls.Load() != 1 {
 		t.Fatalf("text = %q, err = %v, calls = %d", textOf(events), err, calls.Load())
 	}
 }
@@ -122,7 +122,7 @@ func TestOtherWiresRestartAReplyThatEndsBeforeItsTerminalEvent(t *testing.T) {
 			}
 			writeReply(t, w, textReply[api])
 		}))
-		client := newClientFor(t, wireOf(api), server.URL, modelOf(gotato.ModelFacts{}))
+		client := newClientFor(t, wireOf(api), server.URL, modelOf(core.ModelFacts{}))
 		stream, err := client.Stream(context.Background(), hello())
 		if err != nil {
 			t.Fatal(err)
@@ -151,7 +151,7 @@ func TestEveryWireCutAfterOutputIsTheSameInterruption(t *testing.T) {
 			cut = lines[:3]
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeReply(t, w, cut) }))
-		client := newClientFor(t, wireOf(api), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))
+		client := newClientFor(t, wireOf(api), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))
 		stream, err := client.Stream(context.Background(), hello())
 		if err != nil {
 			t.Fatal(err)

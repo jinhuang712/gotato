@@ -3,16 +3,16 @@ package model
 import (
 	"net/http"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Call is one model call as Encode sees it.
 type Call struct {
 	// Model is what the Client was built with: the name to send and the facts
 	// that steer the wire (the cache retention, the reasoning rules).
-	Model gotato.ModelConfig
+	Model core.ModelConfig
 	// Request is the Context to send, with the Sampling of this call.
-	Request gotato.ModelRequest
+	Request core.ModelRequest
 	// APIKey is the Connection's key, for the wire to put where its
 	// protocol wants a credential. Empty when there is none.
 	APIKey string

@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // send posts body with header to the endpoint and returns the first 2xx
 // response. It is the one retry loop of every wire API: a transport error, or
 // a failure the Classifier calls retryable, is repeated within Retry.Max, each
-// time reported with gotato.ReportModelRetry before the wait. What differs
+// time reported with core.ReportModelRetry before the wait. What differs
 // between the wires is only the body and the headers, which they encoded.
 func (c *Client) send(ctx context.Context, body []byte, header http.Header) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
@@ -26,7 +26,7 @@ func (c *Client) send(ctx context.Context, body []byte, header http.Header) (*ht
 		if retry.Attempt == 0 {
 			return response, err
 		}
-		gotato.ReportModelRetry(ctx, retry)
+		core.ReportModelRetry(ctx, retry)
 		if err := wait(ctx, retry.Wait); err != nil {
 			return nil, err
 		}
@@ -36,10 +36,10 @@ func (c *Client) send(ctx context.Context, body []byte, header http.Header) (*ht
 // sendAttempt makes one attempt of send. It returns the response, the retry
 // to report and wait for (Attempt is 0 when there is none), or the error that
 // ends send.
-func (c *Client) sendAttempt(ctx context.Context, body []byte, header http.Header, attempt int) (*http.Response, gotato.ModelRetry, error) {
+func (c *Client) sendAttempt(ctx context.Context, body []byte, header http.Header, attempt int) (*http.Response, core.ModelRetry, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.conn.Endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, gotato.ModelRetry{}, err
+		return nil, core.ModelRetry{}, err
 	}
 	req.Header = header.Clone()
 	response, err := c.httpClient.Do(req)
@@ -55,9 +55,9 @@ func (c *Client) sendAttempt(ctx context.Context, body []byte, header http.Heade
 }
 
 // transportFailure returns the retry or the error for a request that could not be sent.
-func (c *Client) transportFailure(ctx context.Context, err error, attempt int) (gotato.ModelRetry, error) {
+func (c *Client) transportFailure(ctx context.Context, err error, attempt int) (core.ModelRetry, error) {
 	if ctx.Err() != nil {
-		return gotato.ModelRetry{}, ctx.Err()
+		return core.ModelRetry{}, ctx.Err()
 	}
 	// The error text names the endpoint's URL and host; it stays the cause.
 	failure := Failure{Message: transportMessage, Err: err}
@@ -67,9 +67,9 @@ func (c *Client) transportFailure(ctx context.Context, err error, attempt int) (
 
 // successResponse returns a 2xx response that streams events, or the retry or
 // the error for one whose body is a JSON object.
-func (c *Client) successResponse(response *http.Response, attempt int) (*http.Response, gotato.ModelRetry, error) {
+func (c *Client) successResponse(response *http.Response, attempt int) (*http.Response, core.ModelRetry, error) {
 	if !startsWithJSONObject(response) {
-		return response, gotato.ModelRetry{}, nil
+		return response, core.ModelRetry{}, nil
 	}
 	// A 2xx whose body is a JSON object, not a stream of events, is a
 	// provider's error told with a success status.
@@ -81,7 +81,7 @@ func (c *Client) successResponse(response *http.Response, attempt int) (*http.Re
 }
 
 // statusFailure returns the retry or the error for a response that is not 2xx.
-func (c *Client) statusFailure(response *http.Response, attempt int) (gotato.ModelRetry, error) {
+func (c *Client) statusFailure(response *http.Response, attempt int) (core.ModelRetry, error) {
 	refusal := readErrorBody(response.Body)
 	_ = response.Body.Close()
 	failure := Failure{Status: response.StatusCode, Message: refusal.Message, Code: refusal.Code, Type: refusal.Type, Header: response.Header}
@@ -90,12 +90,12 @@ func (c *Client) statusFailure(response *http.Response, attempt int) (gotato.Mod
 
 // retryOrFail returns the retry to report, with text as its error, when the
 // Classifier calls failure retryable and attempts remain; otherwise the error.
-func (c *Client) retryOrFail(failure Failure, header http.Header, attempt int, text string) (gotato.ModelRetry, error) {
+func (c *Client) retryOrFail(failure Failure, header http.Header, attempt int, text string) (core.ModelRetry, error) {
 	verdict := c.classify(failure)
 	if verdict.Retryable && attempt < c.retry.Max {
-		return gotato.ModelRetry{Attempt: attempt + 1, Wait: c.retryWait(header, attempt), Error: text}, nil
+		return core.ModelRetry{Attempt: attempt + 1, Wait: c.retryWait(header, attempt), Error: text}, nil
 	}
-	return gotato.ModelRetry{}, newError(failure, verdict)
+	return core.ModelRetry{}, newError(failure, verdict)
 }
 
 // jitterDivisor sets the most jitter a backoff takes: a quarter of it.

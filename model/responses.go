@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // defaultResponsesCacheKeyField is the Responses API's own field for a prompt
@@ -76,7 +76,7 @@ func (w Responses) Encode(call Call) (*Request, error) {
 	return bearerRequest(call, body, w.cacheKeyField(), func() Decoder { return newResponsesDecoder(names) })
 }
 
-func encodeResponsesRequest(model gotato.ModelConfig, request gotato.ModelRequest, native bool) ([]byte, map[string]string, error) {
+func encodeResponsesRequest(model core.ModelConfig, request core.ModelRequest, native bool) ([]byte, map[string]string, error) {
 	names, err := functionNames(request)
 	if err != nil {
 		return nil, nil, err
@@ -119,7 +119,7 @@ func encodeResponsesRequest(model gotato.ModelConfig, request gotato.ModelReques
 }
 
 // responsesInput converts the history into the request's input items.
-func responsesInput(model gotato.ModelConfig, messages []gotato.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
+func responsesInput(model core.ModelConfig, messages []core.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
 	input := make([]any, 0, len(messages)*responsesItemsPerMessage)
 	start := roundStart(messages)
 	for i, message := range messages {
@@ -166,7 +166,7 @@ func responsesFunctionTool(names map[string]string, entry layoutTool) (responses
 
 // applyResponsesSampling sets the request's sampling fields, and asks for the
 // cache retention the model states when the API takes it.
-func applyResponsesSampling(payload *responsesRequest, model gotato.ModelConfig, sampling gotato.Sampling) {
+func applyResponsesSampling(payload *responsesRequest, model core.ModelConfig, sampling core.Sampling) {
 	if sampling.Temperature != nil {
 		payload.Temperature = sampling.Temperature
 	}
@@ -187,13 +187,13 @@ func applyResponsesSampling(payload *responsesRequest, model gotato.ModelConfig,
 
 // convertResponsesMessage turns one Message into the Responses input items it
 // stands for: none, one or several.
-func convertResponsesMessage(message gotato.Message, names map[string]string, replay reasoningReplay, native ...*deferredLayout) ([]any, error) {
+func convertResponsesMessage(message core.Message, names map[string]string, replay reasoningReplay, native ...*deferredLayout) ([]any, error) {
 	var layout *deferredLayout
 	if len(native) > 0 {
 		layout = native[0]
 	}
 	switch message.Role {
-	case gotato.RoleUser, gotato.RoleNotice:
+	case core.RoleUser, core.RoleNotice:
 		// A notice (F4.4) is tagged text in a user item.
 		content, err := responsesInputContent(message.Parts)
 		if err != nil {
@@ -203,9 +203,9 @@ func convertResponsesMessage(message gotato.Message, names map[string]string, re
 			return nil, nil
 		}
 		return []any{responsesMessage{Role: "user", Content: content}}, nil
-	case gotato.RoleAssistant:
+	case core.RoleAssistant:
 		return responsesAssistantItems(message, names, replay, layout)
-	case gotato.RoleToolResult:
+	case core.RoleToolResult:
 		return responsesToolResultItems(message, names, layout)
 	default:
 		return nil, fmt.Errorf("model: unsupported Message role %q", message.Role)
@@ -214,7 +214,7 @@ func convertResponsesMessage(message gotato.Message, names map[string]string, re
 
 // responsesAssistantItems is an assistant Message as output messages,
 // reasoning items and function calls, in that order.
-func responsesAssistantItems(message gotato.Message, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
+func responsesAssistantItems(message core.Message, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
 	items := make([]any, 0, len(message.Parts)+len(message.ToolCalls))
 	items, err := appendResponsesAssistantParts(items, message.Parts, replay)
 	if err != nil {
@@ -225,12 +225,12 @@ func responsesAssistantItems(message gotato.Message, names map[string]string, re
 
 // appendResponsesAssistantParts adds the Parts of an assistant Message as
 // output messages and reasoning items.
-func appendResponsesAssistantParts(items []any, parts []gotato.ContentPart, replay reasoningReplay) ([]any, error) {
+func appendResponsesAssistantParts(items []any, parts []core.ContentPart, replay reasoningReplay) ([]any, error) {
 	// Adjacent text Parts are one output message: transcripts saved
 	// before Gotato coalesced deltas hold a reply as its fragments.
 	var text strings.Builder
 	for _, part := range parts {
-		if part.Kind == gotato.ContentKindReasoning && replay == reasoningDropped {
+		if part.Kind == core.ContentKindReasoning && replay == reasoningDropped {
 			continue
 		}
 		var err error
@@ -243,7 +243,7 @@ func appendResponsesAssistantParts(items []any, parts []gotato.ContentPart, repl
 
 // appendResponsesCalls adds the Tool Calls of an assistant Message as
 // function calls, and calls to the search tool as tool_search_call items.
-func appendResponsesCalls(items []any, calls []gotato.ToolCall, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
+func appendResponsesCalls(items []any, calls []core.ToolCall, names map[string]string, replay reasoningReplay, layout *deferredLayout) ([]any, error) {
 	for _, call := range calls {
 		name, err := assignFunctionName(names, call.ToolID)
 		if err != nil {
@@ -267,9 +267,9 @@ func appendResponsesCalls(items []any, calls []gotato.ToolCall, names map[string
 
 // appendResponsesAssistantPart adds one assistant part: text to the pending
 // output message, a signed reasoning item after the text before it.
-func appendResponsesAssistantPart(items []any, text *strings.Builder, part gotato.ContentPart) ([]any, error) {
+func appendResponsesAssistantPart(items []any, text *strings.Builder, part core.ContentPart) ([]any, error) {
 	switch part.Kind {
-	case gotato.ContentKindReasoning:
+	case core.ContentKindReasoning:
 		if len(part.Signature) == 0 {
 			return items, nil
 		}
@@ -279,9 +279,9 @@ func appendResponsesAssistantPart(items []any, text *strings.Builder, part gotat
 		}
 		items = flushResponsesText(items, text)
 		return append(items, reasoning), nil
-	case gotato.ContentKindText:
+	case core.ContentKindText:
 		text.WriteString(part.Text)
-	case gotato.ContentKindImage, gotato.ContentKindJSON:
+	case core.ContentKindImage, core.ContentKindJSON:
 		if len(part.Data) > 0 || part.Text != "" {
 			return nil, fmt.Errorf("model: Responses assistant content kind %q is unsupported", part.Kind)
 		}
@@ -303,14 +303,14 @@ func flushResponsesText(items []any, text *strings.Builder) []any {
 }
 
 // responsesSearchCallItem replays a call to the search tool as a tool_search_call.
-func responsesSearchCallItem(call gotato.ToolCall) responsesToolSearchCall {
+func responsesSearchCallItem(call core.ToolCall) responsesToolSearchCall {
 	arguments := string(replayArguments(call.Arguments))
 	callID, _ := splitResponsesCallID(string(call.ID))
 	return responsesToolSearchCall{Type: "tool_search_call", Execution: "client", CallID: callID, Status: "completed", Arguments: json.RawMessage(arguments)}
 }
 
 // responsesFunctionCallItem replays a call as a function_call with its item ID.
-func responsesFunctionCallItem(call gotato.ToolCall, name string) responsesFunctionCall {
+func responsesFunctionCallItem(call core.ToolCall, name string) responsesFunctionCall {
 	arguments := string(replayArguments(call.Arguments))
 	callID, itemID := splitResponsesCallID(string(call.ID))
 	// A JSON object is the chat API's extra_content, not an item ID.
@@ -323,7 +323,7 @@ func responsesFunctionCallItem(call gotato.ToolCall, name string) responsesFunct
 // responsesToolResultItems is a tool result as a function_call_output, or, for
 // the result of a client-side tool search, as a tool_search_output that lists
 // the Tools it loaded.
-func responsesToolResultItems(message gotato.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
+func responsesToolResultItems(message core.Message, names map[string]string, layout *deferredLayout) ([]any, error) {
 	callID := ""
 	if message.ToolResult != nil {
 		callID, _ = splitResponsesCallID(string(message.ToolResult.CallID))
@@ -343,7 +343,7 @@ func responsesToolResultItems(message gotato.Message, names map[string]string, l
 
 // responsesLoadedTools lists, as deferred function Tools, the Tools a tool
 // search result references.
-func responsesLoadedTools(result *gotato.ToolResult, names map[string]string, layout *deferredLayout) ([]responsesTool, error) {
+func responsesLoadedTools(result *core.ToolResult, names map[string]string, layout *deferredLayout) ([]responsesTool, error) {
 	loaded := []responsesTool{}
 	for _, id := range layout.references(result) {
 		for _, entry := range layout.tools {
@@ -360,7 +360,7 @@ func responsesLoadedTools(result *gotato.ToolResult, names map[string]string, la
 	return loaded, nil
 }
 
-func responsesInputContent(parts []gotato.ContentPart) ([]any, error) {
+func responsesInputContent(parts []core.ContentPart) ([]any, error) {
 	content := make([]any, 0, len(parts))
 	for _, part := range parts {
 		item, err := responsesInputItem(part)
@@ -376,17 +376,17 @@ func responsesInputContent(parts []gotato.ContentPart) ([]any, error) {
 
 // responsesInputItem is one user Part as an input item, or nil for a Part
 // that sends nothing.
-func responsesInputItem(part gotato.ContentPart) (map[string]any, error) {
+func responsesInputItem(part core.ContentPart) (map[string]any, error) {
 	switch part.Kind {
-	case gotato.ContentKindText:
+	case core.ContentKindText:
 		if part.Text != "" {
 			return map[string]any{"type": "input_text", "text": part.Text}, nil
 		}
-	case gotato.ContentKindImage:
+	case core.ContentKindImage:
 		if len(part.Data) > 0 {
 			return responsesInputImage(part), nil
 		}
-	case gotato.ContentKindReasoning, gotato.ContentKindJSON:
+	case core.ContentKindReasoning, core.ContentKindJSON:
 		if part.Text != "" || len(part.Data) > 0 {
 			return nil, fmt.Errorf("model: Responses user content kind %q is unsupported", part.Kind)
 		}
@@ -395,7 +395,7 @@ func responsesInputItem(part gotato.ContentPart) (map[string]any, error) {
 }
 
 // responsesInputImage is an image Part as an input_image with a data URL.
-func responsesInputImage(part gotato.ContentPart) map[string]any {
+func responsesInputImage(part core.ContentPart) map[string]any {
 	mimeType := part.MIMEType
 	if mimeType == "" {
 		mimeType = "application/octet-stream"

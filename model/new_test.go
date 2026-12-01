@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 const newTestEndpoint = "https://llm.example.com/v1/chat/completions"
 
-func statedModel() gotato.ModelConfig {
-	return gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(8000)}}
+func statedModel() core.ModelConfig {
+	return core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowTokens(8000)}}
 }
 
 // New reports every mistake of its settings before the first call, and makes
@@ -24,7 +24,7 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 		name  string
 		wire  WireAPI
 		conn  Connection
-		model gotato.ModelConfig
+		model core.ModelConfig
 		opts  []Option
 		want  string
 	}{
@@ -34,13 +34,13 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 		{"endpoint without a host", ChatCompletions{}, Connection{Endpoint: "https:///v1/chat"}, statedModel(), nil, "endpoint"},
 		{"endpoint with another scheme", ChatCompletions{}, Connection{Endpoint: "ftp://llm.example.com/v1"}, statedModel(), nil, "endpoint"},
 		{"endpoint is a bare host", ChatCompletions{}, Connection{Endpoint: "llm.example.com"}, statedModel(), nil, "endpoint"},
-		{"no model name", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}}, nil, "Name"},
-		{"blank model name", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "  ", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}}, nil, "Name"},
-		{"window not stated", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "m"}, nil, "not stated"},
-		{"window of zero tokens", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(0)}}, nil, "Window"},
-		{"negative retention", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown(), CacheRetention: -time.Second}}, nil, "CacheRetention"},
-		{"negative temperature", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}, Sampling: gotato.Sampling{Temperature: &negative}}, nil, "Temperature"},
-		{"temperature that is not a number", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}, Sampling: gotato.Sampling{Temperature: &nan}}, nil, "Temperature"},
+		{"no model name", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Facts: core.ModelFacts{Window: core.WindowUnknown()}}, nil, "Name"},
+		{"blank model name", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "  ", Facts: core.ModelFacts{Window: core.WindowUnknown()}}, nil, "Name"},
+		{"window not stated", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "m"}, nil, "not stated"},
+		{"window of zero tokens", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowTokens(0)}}, nil, "Window"},
+		{"negative retention", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown(), CacheRetention: -time.Second}}, nil, "CacheRetention"},
+		{"negative temperature", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown()}, Sampling: core.Sampling{Temperature: &negative}}, nil, "Temperature"},
+		{"temperature that is not a number", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown()}, Sampling: core.Sampling{Temperature: &nan}}, nil, "Temperature"},
 		{"header name with a space", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, Headers: map[string]string{"x team": "a"}}, statedModel(), nil, "Headers"},
 		{"header value with a newline", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, Headers: map[string]string{"X-Team": "a\nb"}}, statedModel(), nil, "Headers"},
 		{"cache key header with a space", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, CacheKeyHeader: "session id"}, statedModel(), nil, "CacheKeyHeader"},
@@ -65,8 +65,8 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 }
 
 func TestNewAcceptsTheMinimumAndTheDefaultsAreWhatTheDocsSay(t *testing.T) {
-	for _, window := range []gotato.Window{gotato.WindowTokens(1), gotato.WindowUnknown()} {
-		client, err := New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat"}, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: window}})
+	for _, window := range []core.Window{core.WindowTokens(1), core.WindowUnknown()} {
+		client, err := New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat"}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: window}})
 		if err != nil {
 			t.Fatalf("window %v: %v", window, err)
 		}
@@ -96,10 +96,10 @@ func TestNewAcceptsTheMinimumAndTheDefaultsAreWhatTheDocsSay(t *testing.T) {
 // reads the facts from it; the Temperature it holds is a copy on both sides.
 func TestConfigReturnsTheModelConfigAndACopyOfTheTemperature(t *testing.T) {
 	temperature := 0.5
-	model := gotato.ModelConfig{
+	model := core.ModelConfig{
 		Name:     "m",
-		Facts:    gotato.ModelFacts{Window: gotato.WindowTokens(8000), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true},
-		Sampling: gotato.Sampling{Temperature: &temperature, MaxTokens: 100, ReasoningEffort: "high"},
+		Facts:    core.ModelFacts{Window: core.WindowTokens(8000), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true},
+		Sampling: core.Sampling{Temperature: &temperature, MaxTokens: 100, ReasoningEffort: "high"},
 	}
 	client, err := New(ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, model)
 	if err != nil {
@@ -122,7 +122,7 @@ func TestConfigReturnsTheModelConfigAndACopyOfTheTemperature(t *testing.T) {
 	if window := client.Config().Facts.Window.Tokens(); window != 8000 {
 		t.Fatalf("window = %d", window)
 	}
-	var _ gotato.Model = client
+	var _ core.Model = client
 }
 
 // New copies the configured headers, so a change of the caller's map after New

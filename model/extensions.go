@@ -1,6 +1,6 @@
 package model
 
-import "github.com/jinhuang712/gotato/gotato"
+import "github.com/jinhuang712/gotato/core"
 
 // This file holds the package's Extensions: the interfaces and function types a
 // team implements to extend Gotato, with the values they are given (decision
@@ -42,7 +42,7 @@ type Decoder interface {
 	// answers done, as a chat reply does after a finish reason without a
 	// closing [DONE]; one that cannot answers nothing, and the Client treats
 	// the reply as cut off and sends the request again.
-	Decode(SSEEvent) (events []gotato.ModelEvent, done bool, err error)
+	Decode(SSEEvent) (events []core.ModelEvent, done bool, err error)
 }
 
 // Classifier says what a Failure means. DefaultClassifier is the one a Client

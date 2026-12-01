@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -25,7 +26,7 @@ func TestTransportRetryWaitIsCappedByMaxWait(t *testing.T) {
 		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}),
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}),
 		WithRetry(Retry{Max: 1, Backoff: 2 * time.Second, MaxWait: 20 * time.Millisecond}))
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +38,7 @@ func TestTransportRetryWaitIsCappedByMaxWait(t *testing.T) {
 	defer func() { _ = session.Close(context.Background()) }()
 	recorder := testkit.RecordEvents(session)
 	start := time.Now()
-	if _, err := session.Prompt(context.Background(), gotato.UserMessage("hi")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 	elapsed := time.Since(start)

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
@@ -59,14 +59,14 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	defer server.Close()
 
 	client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL + "/v1/messages", APIKey: "secret",
-		Headers: map[string]string{"x-session-affinity": "agent-1"}}, gotato.ModelConfig{Name: "model-m", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}})
+		Headers: map[string]string{"x-session-affinity": "agent-1"}}, core.ModelConfig{Name: "model-m", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{
+	stream, err := client.Stream(context.Background(), core.ModelRequest{
 		SystemInstructions: "system",
-		Messages:           []gotato.Message{gotato.UserMessage("read a.go")},
-		Tools:              []gotato.ToolSpec{{ID: "fs.read", Description: "Read a file", InputSchema: []byte(`{"type":"object"}`)}},
+		Messages:           []core.Message{core.UserMessage("read a.go")},
+		Tools:              []core.ToolSpec{{ID: "fs.read", Description: "Read a file", InputSchema: []byte(`{"type":"object"}`)}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -79,11 +79,11 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	if received["model"] != "model-m" || received["stream"] != true || received["max_tokens"] != float64(defaultAnthropicMaxTokens) {
 		t.Fatalf("request = %+v", received)
 	}
-	kinds := make([]gotato.ModelEventKind, len(events))
+	kinds := make([]core.ModelEventKind, len(events))
 	for i, event := range events {
 		kinds[i] = event.Kind
 	}
-	want := []gotato.ModelEventKind{gotato.ModelEventKindReasoningDelta, gotato.ModelEventKindReasoningDone, gotato.ModelEventKindTextDelta, gotato.ModelEventKindToolCall, gotato.ModelEventKindUsage, gotato.ModelEventKindDone}
+	want := []core.ModelEventKind{core.ModelEventKindReasoningDelta, core.ModelEventKindReasoningDone, core.ModelEventKindTextDelta, core.ModelEventKindToolCall, core.ModelEventKindUsage, core.ModelEventKindDone}
 	if len(kinds) != len(want) {
 		t.Fatalf("event kinds = %v, want %v", kinds, want)
 	}
@@ -104,39 +104,39 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	if usage.InputTokens != 125 || usage.CacheReadTokens != 100 || usage.CacheWriteTokens != 20 || usage.OutputTokens != 7 || usage.TotalTokens != 132 {
 		t.Fatalf("usage = %+v", usage)
 	}
-	if events[5].StopReason != gotato.StopReasonToolCalls || events[5].Usage != usage {
+	if events[5].StopReason != core.StopReasonToolCalls || events[5].Usage != usage {
 		t.Fatalf("done = %+v", events[5])
 	}
 }
 
 func TestAnthropicRequestReplaysReasoningMergesToolResultsAndPlacesCacheMarkers(t *testing.T) {
 	thinking := []byte(`{"type":"thinking","thinking":"plan","signature":"sig-1"}`)
-	request := gotato.ModelRequest{
+	request := core.ModelRequest{
 		SystemInstructions: "system",
-		Tools:              []gotato.ToolSpec{{ID: "fs.read"}, {ID: "fs.write"}},
-		Messages: []gotato.Message{
-			gotato.UserMessage("go"),
-			{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{
-				{Kind: gotato.ContentKindReasoning, Text: "plan", Signature: thinking},
-				{Kind: gotato.ContentKindReasoning, Text: "unsigned"},
-				{Kind: gotato.ContentKindText, Text: "reading"},
-			}, ToolCalls: []gotato.ToolCall{
+		Tools:              []core.ToolSpec{{ID: "fs.read"}, {ID: "fs.write"}},
+		Messages: []core.Message{
+			core.UserMessage("go"),
+			{Role: core.RoleAssistant, Parts: []core.ContentPart{
+				{Kind: core.ContentKindReasoning, Text: "plan", Signature: thinking},
+				{Kind: core.ContentKindReasoning, Text: "unsigned"},
+				{Kind: core.ContentKindText, Text: "reading"},
+			}, ToolCalls: []core.ToolCall{
 				{ID: "c1", ToolID: "fs.read", Arguments: []byte(`{"path":"a"}`)},
 				{ID: "c2", ToolID: "fs.read"},
 			}},
-			{Role: gotato.RoleToolResult, Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "A"}},
-				ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK}},
-			{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "c2", Status: gotato.ToolResultStatusFailed, SafeError: "missing"}},
-			gotato.UserMessage("continue"),
+			{Role: core.RoleToolResult, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "A"}},
+				ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK}},
+			{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c2", Status: core.ToolResultStatusFailed, SafeError: "missing"}},
+			core.UserMessage("continue"),
 		},
-		CacheBreakpoints: []gotato.CacheBreakpoint{
-			{After: gotato.CacheAnchorAfterSystem},
-			{After: gotato.CacheAnchorAfterTools},
-			{After: gotato.CacheAnchorAfterMessage, Index: 3},
+		CacheBreakpoints: []core.CacheBreakpoint{
+			{After: core.CacheAnchorAfterSystem},
+			{After: core.CacheAnchorAfterTools},
+			{After: core.CacheAnchorAfterMessage, Index: 3},
 		},
-		Sampling: gotato.Sampling{MaxTokens: 512},
+		Sampling: core.Sampling{MaxTokens: 512},
 	}
-	body, _, err := encodeAnthropicRequest(modelOf(gotato.ModelFacts{}), request, true)
+	body, _, err := encodeAnthropicRequest(modelOf(core.ModelFacts{}), request, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,13 +190,13 @@ func TestAnthropicRequestReplaysReasoningMergesToolResultsAndPlacesCacheMarkers(
 }
 
 func TestAnthropicCacheBreakpointsKeepTheLastFour(t *testing.T) {
-	request := gotato.ModelRequest{SystemInstructions: "s"}
+	request := core.ModelRequest{SystemInstructions: "s"}
 	for i := range 6 {
-		request.Messages = append(request.Messages, gotato.UserMessage("u"), gotato.AssistantMessage("a"))
-		request.CacheBreakpoints = append(request.CacheBreakpoints, gotato.CacheBreakpoint{After: gotato.CacheAnchorAfterMessage, Index: 2*i + 1})
+		request.Messages = append(request.Messages, core.UserMessage("u"), core.AssistantMessage("a"))
+		request.CacheBreakpoints = append(request.CacheBreakpoints, core.CacheBreakpoint{After: core.CacheAnchorAfterMessage, Index: 2*i + 1})
 	}
-	request.CacheBreakpoints = append([]gotato.CacheBreakpoint{{After: gotato.CacheAnchorAfterSystem}}, request.CacheBreakpoints...)
-	body, _, err := encodeAnthropicRequest(modelOf(gotato.ModelFacts{}), request, true)
+	request.CacheBreakpoints = append([]core.CacheBreakpoint{{After: core.CacheAnchorAfterSystem}}, request.CacheBreakpoints...)
+	body, _, err := encodeAnthropicRequest(modelOf(core.ModelFacts{}), request, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,17 +233,17 @@ func TestAnthropicRetriesOverloadedStatus(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{Max: 2, Backoff: time.Millisecond}))
+	client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}), WithRetry(Retry{Max: 2, Backoff: time.Millisecond}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
 	events, err := collectEvents(t, stream)
-	if err != nil || attempts.Load() != 2 || events[len(events)-1].StopReason != gotato.StopReasonEndTurn {
+	if err != nil || attempts.Load() != 2 || events[len(events)-1].StopReason != core.StopReasonEndTurn {
 		t.Fatalf("attempts = %d events = %+v err = %v", attempts.Load(), events, err)
 	}
 }
@@ -260,11 +260,11 @@ func TestAnthropicStreamErrorEventAndTruncation(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond}))
+			client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -294,11 +294,11 @@ func TestEndpointIsPostedToAsGiven(t *testing.T) {
 			got = r.URL.Path
 			w.Header().Set("Content-Type", "text/event-stream")
 		}))
-		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL + path}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
+		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL + path}, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+		stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -314,8 +314,8 @@ func TestEndpointIsPostedToAsGiven(t *testing.T) {
 // default holds and the bytes of the request are what they were.
 func TestAnthropicSendsNoOutputConfigWithoutAnEffort(t *testing.T) {
 	request, err := AnthropicMessages{}.Encode(Call{
-		Model:   modelOf(gotato.ModelFacts{}),
-		Request: gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}},
+		Model:   modelOf(core.ModelFacts{}),
+		Request: core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}},
 	})
 	if err != nil {
 		t.Fatal(err)

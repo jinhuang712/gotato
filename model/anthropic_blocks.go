@@ -5,19 +5,19 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // anthropicUserBlocks encodes the text and image parts of a user turn.
-func anthropicUserBlocks(message gotato.Message) []anthropicBlock {
+func anthropicUserBlocks(message core.Message) []anthropicBlock {
 	var blocks []anthropicBlock
 	for _, part := range message.Parts {
 		switch part.Kind {
-		case gotato.ContentKindText, gotato.ContentKindJSON:
+		case core.ContentKindText, core.ContentKindJSON:
 			if part.Text != "" {
 				blocks = append(blocks, anthropicBlock{"type": "text", "text": part.Text})
 			}
-		case gotato.ContentKindImage:
+		case core.ContentKindImage:
 			if len(part.Data) == 0 {
 				continue
 			}
@@ -30,13 +30,13 @@ func anthropicUserBlocks(message gotato.Message) []anthropicBlock {
 }
 
 // anthropicToolResultBlock encodes a Tool Result as one tool_result block.
-func anthropicToolResultBlock(message gotato.Message) anthropicBlock {
+func anthropicToolResultBlock(message core.Message) anthropicBlock {
 	content := toolResultOutput(message)
 	callID := ""
 	failed := false
 	if message.ToolResult != nil {
 		callID = string(message.ToolResult.CallID)
-		failed = message.ToolResult.Status != "" && message.ToolResult.Status != gotato.ToolResultStatusOK
+		failed = message.ToolResult.Status != "" && message.ToolResult.Status != core.ToolResultStatusOK
 	}
 	block := anthropicBlock{"type": "tool_result", "tool_use_id": callID, "content": content}
 	if failed {
@@ -46,7 +46,7 @@ func anthropicToolResultBlock(message gotato.Message) anthropicBlock {
 }
 
 // appendAnthropicToolUses appends a tool_use block for each Tool Call.
-func appendAnthropicToolUses(blocks []anthropicBlock, calls []gotato.ToolCall, names map[string]string) ([]anthropicBlock, error) {
+func appendAnthropicToolUses(blocks []anthropicBlock, calls []core.ToolCall, names map[string]string) ([]anthropicBlock, error) {
 	for _, call := range calls {
 		name, err := assignFunctionName(names, call.ToolID)
 		if err != nil {
@@ -58,9 +58,9 @@ func appendAnthropicToolUses(blocks []anthropicBlock, calls []gotato.ToolCall, n
 }
 
 // appendAnthropicAssistantPart appends the block of one assistant part, if the wire keeps it.
-func appendAnthropicAssistantPart(blocks []anthropicBlock, part gotato.ContentPart) ([]anthropicBlock, error) {
+func appendAnthropicAssistantPart(blocks []anthropicBlock, part core.ContentPart) ([]anthropicBlock, error) {
 	switch part.Kind {
-	case gotato.ContentKindReasoning:
+	case core.ContentKindReasoning:
 		// Only a signed provider block can be replayed; plain
 		// reasoning text stays in the transcript.
 		if len(part.Signature) == 0 {
@@ -71,11 +71,11 @@ func appendAnthropicAssistantPart(blocks []anthropicBlock, part gotato.ContentPa
 			return nil, err
 		}
 		return append(blocks, block), nil
-	case gotato.ContentKindText:
+	case core.ContentKindText:
 		if part.Text != "" {
 			return append(blocks, anthropicBlock{"type": "text", "text": part.Text}), nil
 		}
-	case gotato.ContentKindImage, gotato.ContentKindJSON:
+	case core.ContentKindImage, core.ContentKindJSON:
 		if len(part.Data) > 0 || part.Text != "" {
 			return nil, fmt.Errorf("model: assistant content kind %q is unsupported", part.Kind)
 		}
@@ -86,7 +86,7 @@ func appendAnthropicAssistantPart(blocks []anthropicBlock, part gotato.ContentPa
 // encodeMessages adds the Messages to the request and records in ends where
 // the last block of each one ended up; a Message with no blocks gets message
 // -1.
-func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []gotato.Message, names map[string]string, layout *deferredLayout, roundReasoning bool) error {
+func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []core.Message, names map[string]string, layout *deferredLayout, roundReasoning bool) error {
 	start := roundStart(messages)
 	for i, message := range messages {
 		role, blocks, err := anthropicBlocks(message, names, keepsReasoning(roundReasoning, i, start))

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // headerServer answers every call with the wire's text reply and records the
@@ -43,11 +43,11 @@ func (s *headerServer) header() http.Header {
 type clientSetup struct {
 	wire  WireAPI
 	conn  Connection
-	model gotato.ModelConfig
+	model core.ModelConfig
 }
 
 // send builds a Client for the wire over the server and streams one request.
-func (s *headerServer) send(t *testing.T, setup clientSetup, ctx context.Context, request gotato.ModelRequest) http.Header {
+func (s *headerServer) send(t *testing.T, setup clientSetup, ctx context.Context, request core.ModelRequest) http.Header {
 	t.Helper()
 	conn := setup.conn
 	conn.Endpoint = s.URL
@@ -63,8 +63,8 @@ func (s *headerServer) send(t *testing.T, setup clientSetup, ctx context.Context
 	return s.header()
 }
 
-func hello() gotato.ModelRequest {
-	return gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}}
+func hello() core.ModelRequest {
+	return core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}}
 }
 
 // The key goes where the wire's protocol wants it, and nowhere when there is
@@ -85,7 +85,7 @@ func TestAPIKeyIsPlacedByTheWire(t *testing.T) {
 		{APIAnthropicMessages, "", "X-Api-Key", "", []string{"Authorization"}},
 	} {
 		server := newHeaderServer(t, tc.api)
-		header := server.send(t, clientSetup{wire: wireOf(tc.api), conn: Connection{APIKey: tc.key}, model: modelOf(gotato.ModelFacts{})}, context.Background(), hello())
+		header := server.send(t, clientSetup{wire: wireOf(tc.api), conn: Connection{APIKey: tc.key}, model: modelOf(core.ModelFacts{})}, context.Background(), hello())
 		if got := header.Get(tc.authHeader); got != tc.want {
 			t.Errorf("%s key %q: %s = %q, want %q", tc.api, tc.key, tc.authHeader, got, tc.want)
 		}
@@ -107,7 +107,7 @@ func TestConfiguredHeadersCannotReplaceTheWiresOwn(t *testing.T) {
 	}
 	for _, api := range wireAPIs {
 		server := newHeaderServer(t, api)
-		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "real", Headers: configured}, model: modelOf(gotato.ModelFacts{})}, context.Background(), hello())
+		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "real", Headers: configured}, model: modelOf(core.ModelFacts{})}, context.Background(), hello())
 		if got := header.Get("Content-Type"); got != "application/json" {
 			t.Errorf("%s: Content-Type = %q", api, got)
 		}
@@ -140,14 +140,14 @@ func TestHeaderPrecedenceIsConnectionThenContextThenWire(t *testing.T) {
 	request := hello()
 	request.CacheKey = "ck"
 	header := server.send(t, clientSetup{wire: ChatCompletions{}, conn: Connection{APIKey: "k", CacheKeyHeader: "session-id",
-		Headers: map[string]string{"X-Team": "from-connection", "X-Fixed": "f", "User-Agent": "team-agent/1"}}, model: modelOf(gotato.ModelFacts{})}, ctx, request)
+		Headers: map[string]string{"X-Team": "from-connection", "X-Fixed": "f", "User-Agent": "team-agent/1"}}, model: modelOf(core.ModelFacts{})}, ctx, request)
 	for name, want := range map[string]string{"X-Team": "from-context", "X-Run": "r1", "X-Fixed": "f", "Session-Id": "ck", "User-Agent": "team-agent/1"} {
 		if got := header.Get(name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
 	// The default User-Agent when none is configured.
-	header = server.send(t, clientSetup{wire: ChatCompletions{}, conn: Connection{}, model: modelOf(gotato.ModelFacts{})}, context.Background(), hello())
+	header = server.send(t, clientSetup{wire: ChatCompletions{}, conn: Connection{}, model: modelOf(core.ModelFacts{})}, context.Background(), hello())
 	if got := header.Get("User-Agent"); got != defaultUserAgent || !strings.HasPrefix(got, "gotato/") {
 		t.Errorf("User-Agent = %q", got)
 	}
@@ -160,15 +160,15 @@ func TestCacheKeyHeaderIsSentOnEveryWire(t *testing.T) {
 		server := newHeaderServer(t, api)
 		request := hello()
 		request.CacheKey = "session-42"
-		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(gotato.ModelFacts{})}, context.Background(), request)
+		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(core.ModelFacts{})}, context.Background(), request)
 		if got := header.Get("X-Session-Affinity"); got != "session-42" {
 			t.Errorf("%s: header = %q", api, got)
 		}
-		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(gotato.ModelFacts{})}, context.Background(), hello())
+		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(core.ModelFacts{})}, context.Background(), hello())
 		if got := header.Get("X-Session-Affinity"); got != "" {
 			t.Errorf("%s: no cache key but header = %q", api, got)
 		}
-		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k"}, model: modelOf(gotato.ModelFacts{})}, context.Background(), request)
+		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k"}, model: modelOf(core.ModelFacts{})}, context.Background(), request)
 		if got := header.Get("X-Session-Affinity"); got != "" {
 			t.Errorf("%s: no header name but header = %q", api, got)
 		}
@@ -194,7 +194,7 @@ func TestAnthropicVersionPrecedence(t *testing.T) {
 		if tc.configured != "" {
 			conn.Headers = map[string]string{"anthropic-version": tc.configured}
 		}
-		header := server.send(t, clientSetup{wire: tc.wire, conn: conn, model: modelOf(gotato.ModelFacts{})}, context.Background(), hello())
+		header := server.send(t, clientSetup{wire: tc.wire, conn: conn, model: modelOf(core.ModelFacts{})}, context.Background(), hello())
 		if got := header.Get("anthropic-version"); got != tc.want {
 			t.Errorf("%s: anthropic-version = %q, want %q", tc.name, got, tc.want)
 		}
@@ -221,7 +221,7 @@ func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *test
 		if tc.configured != "" {
 			conn.Headers = map[string]string{"anthropic-beta": tc.configured}
 		}
-		header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: conn, model: modelOf(gotato.ModelFacts{ThinkingBinding: tc.binding})}, context.Background(), hello())
+		header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: conn, model: modelOf(core.ModelFacts{ThinkingBinding: tc.binding})}, context.Background(), hello())
 		if got := header.Get("anthropic-beta"); got != tc.want {
 			t.Errorf("%s: anthropic-beta = %q, want %q", tc.name, got, tc.want)
 		}
@@ -229,7 +229,7 @@ func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *test
 	// A beta from the request's context is merged too.
 	server := newHeaderServer(t, APIAnthropicMessages)
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"anthropic-beta": "ctx-beta"})
-	header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: Connection{APIKey: "k"}, model: modelOf(gotato.ModelFacts{ThinkingBinding: true})}, ctx, hello())
+	header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: Connection{APIKey: "k"}, model: modelOf(core.ModelFacts{ThinkingBinding: true})}, ctx, hello())
 	if got := header.Get("anthropic-beta"); got != "ctx-beta,"+anthropicBindingBeta {
 		t.Errorf("anthropic-beta = %q", got)
 	}
@@ -289,7 +289,7 @@ func TestNewHTTPClientSetsItsTimeoutsOnTheTransport(t *testing.T) {
 // With no HTTPClient the Client uses NewHTTPClient(10s, 60s); one that is
 // passed is used as it is.
 func TestTheDefaultHTTPClientHasTheOldTimeoutsAndAGivenOneIsKept(t *testing.T) {
-	client, err := New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat"}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat"}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestTheDefaultHTTPClientHasTheOldTimeoutsAndAGivenOneIsKept(t *testing.T) {
 		t.Fatalf("defaults changed: header %v, tls %v", transport.ResponseHeaderTimeout, transport.TLSHandshakeTimeout)
 	}
 	mine := &http.Client{Timeout: time.Hour}
-	client, err = New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat", HTTPClient: mine}, modelOf(gotato.ModelFacts{}))
+	client, err = New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat", HTTPClient: mine}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestAnotherAuthenticationGoesInTheRoundTripper(t *testing.T) {
 		r.Header.Set("X-Signature", "signed:"+r.Method)
 		return http.DefaultTransport.RoundTrip(r)
 	})}
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, HTTPClient: signing}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, HTTPClient: signing}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}

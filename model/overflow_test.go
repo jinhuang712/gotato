@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -49,8 +50,8 @@ func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 			var calls atomic.Int32
 			server := refusingServer(tc.status, tc.body, &calls)
 			defer server.Close()
-			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
-			_, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
+			_, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			var modelErr *Error
 			if !errors.As(err, &modelErr) {
 				t.Fatalf("err = %v", err)
@@ -91,8 +92,8 @@ func TestAWrappedClassifierAddsTheTeamsOwnOverflowWording(t *testing.T) {
 	for name, phrases := range map[string][]string{"none": nil, "message": {"bigger than we take"}, "code": {" REQUEST_too_big "}} {
 		var calls atomic.Int32
 		server := refusingServer(400, body, &calls)
-		client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier(phrases...)))
-		_, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+		client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier(phrases...)))
+		_, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 		server.Close()
 		var modelErr *Error
 		if !errors.As(err, &modelErr) {
@@ -106,8 +107,8 @@ func TestAWrappedClassifierAddsTheTeamsOwnOverflowWording(t *testing.T) {
 	var calls atomic.Int32
 	server := refusingServer(400, `{"error":{"message":"prompt is too long"}}`, &calls)
 	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("x")))
-	_, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("x")))
+	_, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	var modelErr *Error
 	if !errors.As(err, &modelErr) || !modelErr.Overflow {
 		t.Fatalf("err = %v", err)
@@ -120,8 +121,8 @@ func TestAWrappedClassifierReachesStreamErrors(t *testing.T) {
 		_, _ = w.Write([]byte("data: {\"type\":\"error\",\"code\":\"too_much_context\",\"message\":\"nope\"}\n\n"))
 	}))
 	defer server.Close()
-	client := newClientFor(t, Responses{}, server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("too_much_context")))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	client := newClientFor(t, Responses{}, server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("too_much_context")))
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,14 +152,14 @@ func TestRateLimitReachesTheRunAsRetryable(t *testing.T) {
 	var calls atomic.Int32
 	server := refusingServer(http.StatusTooManyRequests, `{"error":{"message":"slow down"}}`, &calls)
 	defer server.Close()
-	client := newClientFor(t, wireOf(APIChatCompletions), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
+	client := newClientFor(t, wireOf(APIChatCompletions), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
 	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	_, err = session.Prompt(context.Background(), gotato.UserMessage("hi"))
-	if !gotato.IsCode(err, gotato.CodeModelFailure) || !gotato.Retryable(err) || gotato.NotRun(err) {
+	_, err = session.Prompt(context.Background(), core.UserMessage("hi"))
+	if !core.IsCode(err, core.CodeModelFailure) || !core.Retryable(err) || core.NotRun(err) {
 		t.Fatalf("err = %v, want a retryable model_failure that ran", err)
 	}
 }
@@ -172,8 +173,8 @@ func TestResponsesStreamErrorNamesOverflow(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte("data: " + event + "\n\n"))
 		}))
-		client := newClientFor(t, wireOf(APIResponses), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
-		stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+		client := newClientFor(t, wireOf(APIResponses), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
+		stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,8 +194,8 @@ func TestAnthropicStreamErrorNamesOverflow(t *testing.T) {
 		writeSSE(t, w, `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long"}}`)
 	}))
 	defer server.Close()
-	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestAnthropicContextWindowExceededIsAnOverflowNotAContinuation(t *testing.T
 		}
 	}))
 	defer server.Close()
-	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
+	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
 	limits := gotato.DefaultLimits()
 	limits.MaxTruncatedContinuations = 3
 	session, err := gotato.NewSession(context.Background(), gotato.WithModel(client), gotato.WithLimits(limits))
@@ -231,8 +232,8 @@ func TestAnthropicContextWindowExceededIsAnOverflowNotAContinuation(t *testing.T
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), gotato.UserMessage("hi"))
-	if err == nil || result.Status != gotato.RunStatusFailed || result.Error == nil || result.Error.Code != gotato.CodeContextOverflow {
+	result, err := session.Prompt(context.Background(), core.UserMessage("hi"))
+	if err == nil || result.Status != gotato.RunStatusFailed || result.Error == nil || result.Error.Code != core.CodeContextOverflow {
 		t.Fatalf("result = %+v, err = %v; want a failed Run with context_overflow", result, err)
 	}
 	if calls.Load() != 1 {
@@ -243,18 +244,18 @@ func TestAnthropicContextWindowExceededIsAnOverflowNotAContinuation(t *testing.T
 // The window must be stated: a number, or "unknown" written out.
 func TestNewRequiresAStatedContextWindow(t *testing.T) {
 	conn := Connection{Endpoint: "https://gw.example.com/v1/chat/completions"}
-	if _, err := New(ChatCompletions{}, conn, gotato.ModelConfig{Name: "m"}); err == nil {
+	if _, err := New(ChatCompletions{}, conn, core.ModelConfig{Name: "m"}); err == nil {
 		t.Fatal("a window left out was accepted")
 	}
-	client, err := New(ChatCompletions{}, conn, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}})
+	client, err := New(ChatCompletions{}, conn, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown()}})
 	if err != nil || client.Config().Facts.Window.Tokens() != 0 || !client.Config().Facts.Window.Stated() {
 		t.Fatalf("unknown window: %v, err %v", client, err)
 	}
-	client, err = New(ChatCompletions{}, conn, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200000)}})
+	client, err = New(ChatCompletions{}, conn, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowTokens(200000)}})
 	if err != nil || client.Config().Facts.Window.Tokens() != 200000 {
 		t.Fatalf("window = %v, err %v", client, err)
 	}
-	if _, err := New(ChatCompletions{}, conn, gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(-1)}}); err == nil {
+	if _, err := New(ChatCompletions{}, conn, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowTokens(-1)}}); err == nil {
 		t.Fatal("a negative window was accepted")
 	}
 }
@@ -279,7 +280,7 @@ func TestCacheRetentionIsWhatTheWireAsksFor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			body := encodeWith(t, tc.api, gotato.ModelFacts{CacheRetention: tc.retention}, []gotato.Message{gotato.UserMessage("hi")})
+			body := encodeWith(t, tc.api, core.ModelFacts{CacheRetention: tc.retention}, []core.Message{core.UserMessage("hi")})
 			marker := `"ttl"`
 			if tc.want != "" {
 				marker = tc.want

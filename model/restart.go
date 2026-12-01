@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // A streaming response can fail after its headers arrived: a provider or a
@@ -23,7 +23,7 @@ import (
 //     caller cannot observe a difference, so nothing is duplicated;
 //   - after an event was delivered, the stream re-issues the same request
 //     too, within the same Retry.Max, when a Session is listening: it tells
-//     the Session with gotato.ReportModelRetry, which drops what it received
+//     the Session with core.ReportModelRetry, which drops what it received
 //     of the reply (a stream reader does on model_retried), and the new reply
 //     is the whole reply. With no Session to drop the output, or when the
 //     restarts run out, the stream fails with a Retryable *Error the caller
@@ -74,7 +74,7 @@ func (r *restarter) recover(ctx context.Context, cause error) (*http.Response, e
 		return nil, newError(failure, verdict)
 	}
 	delay := min(withJitter(r.client.retry.Backoff*time.Duration(r.restarts+1)), r.client.retry.MaxWait)
-	reported := gotato.ReportModelRetry(ctx, gotato.ModelRetry{Attempt: r.restarts + 1, Wait: delay, Error: "the stream was cut off"})
+	reported := core.ReportModelRetry(ctx, core.ModelRetry{Attempt: r.restarts + 1, Wait: delay, Error: "the stream was cut off"})
 	if r.delivered && !reported {
 		// [DATA-LOSS] a restart after delivered output would repeat that output when nobody drops it.
 		return nil, newError(failure, verdict)

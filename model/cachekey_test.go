@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // sent is what one request to a recording server carried.
@@ -68,11 +68,11 @@ func TestCacheKeyIsSentAsConfigured(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server, requests := recordingServer(t)
-			client, err := New(tc.wire, Connection{Endpoint: server.URL, APIKey: "secret", CacheKeyHeader: tc.cacheHead}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
+			client, err := New(tc.wire, Connection{Endpoint: server.URL, APIKey: "secret", CacheKeyHeader: tc.cacheHead}, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}, CacheKey: tc.key})
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}, CacheKey: tc.key})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,7 +108,7 @@ func TestCacheKeyIsSentAsConfigured(t *testing.T) {
 }
 
 func TestCacheKeyHeaderIsRefusedWhenNotAHeaderName(t *testing.T) {
-	if _, err := New(ChatCompletions{}, Connection{Endpoint: "https://example.com/v1/chat/completions", CacheKeyHeader: "session id"}, modelOf(gotato.ModelFacts{})); err == nil {
+	if _, err := New(ChatCompletions{}, Connection{Endpoint: "https://example.com/v1/chat/completions", CacheKeyHeader: "session id"}, modelOf(core.ModelFacts{})); err == nil {
 		t.Fatal("New accepted a header name with a space")
 	}
 }
@@ -129,11 +129,11 @@ func TestCacheKeyHeaderSurvivesARestart(t *testing.T) {
 		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, CacheKeyHeader: "session-id"}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{Max: 2, Backoff: time.Millisecond}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, CacheKeyHeader: "session-id"}, modelOf(core.ModelFacts{}), WithRetry(Retry{Max: 2, Backoff: time.Millisecond}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{CacheKey: "k1"})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{CacheKey: "k1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestCacheKeyFieldRefusesAFieldTheRequestAlreadySends(t *testing.T) {
 	}
 	for api, names := range reserved {
 		for _, name := range names {
-			_, err := New(withField(api, name), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+			_, err := New(withField(api, name), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}))
 			if err == nil || !strings.Contains(err.Error(), "CacheKeyField") {
 				t.Errorf("%s: CacheKeyField %q: err = %v, want a refusal", api, name, err)
 			}
@@ -169,7 +169,7 @@ func TestCacheKeyFieldRefusesAFieldTheRequestAlreadySends(t *testing.T) {
 	}
 	// The names a cache key may use stay allowed.
 	for api, name := range map[API]string{APIChatCompletions: "prompt_cache_key", APIResponses: "prompt_cache_key"} {
-		if _, err := New(withField(api, name), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{})); err != nil {
+		if _, err := New(withField(api, name), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{})); err != nil {
 			t.Errorf("%s: %q refused: %v", api, name, err)
 		}
 	}

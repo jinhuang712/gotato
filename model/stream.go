@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // stream is the one stream loop of every wire API. It owns the HTTP response,
@@ -25,7 +25,7 @@ type stream struct {
 	reader    *bufio.Reader
 	closeOnce sync.Once
 
-	queue []gotato.ModelEvent
+	queue []core.ModelEvent
 	// done is set when the Decoder says the reply is complete, and err when
 	// the reply failed: both once the queue is drained.
 	done bool
@@ -46,19 +46,19 @@ func newStream(client *Client, response *http.Response, newDecoder func() Decode
 // Recv returns the next event. Events the Decoder returned with a failure are
 // delivered before it, and the failure is returned by every Recv after, so a
 // later call never reads as a clean end.
-func (s *stream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
+func (s *stream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	for len(s.queue) == 0 {
 		if s.err != nil {
-			return gotato.ModelEvent{}, s.err
+			return core.ModelEvent{}, s.err
 		}
 		if s.done {
-			return gotato.ModelEvent{}, io.EOF
+			return core.ModelEvent{}, io.EOF
 		}
 		if err := s.readEvent(ctx); err != nil {
-			return gotato.ModelEvent{}, err
+			return core.ModelEvent{}, err
 		}
 	}
 	event := s.queue[0]

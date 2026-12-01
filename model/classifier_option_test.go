@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 var fastRetry = WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})
@@ -31,7 +31,7 @@ func TestWithClassifierReplacesTheVerdictOfARefusal(t *testing.T) {
 	defer server.Close()
 
 	// The default says a 400 is final.
-	if _, err := chatClientAt(t, server.URL, fastRetry).Stream(context.Background(), gotato.ModelRequest{}); err == nil || calls.Load() != 1 {
+	if _, err := chatClientAt(t, server.URL, fastRetry).Stream(context.Background(), core.ModelRequest{}); err == nil || calls.Load() != 1 {
 		t.Fatalf("default: err = %v, calls = %d", err, calls.Load())
 	}
 	calls.Store(0)
@@ -45,7 +45,7 @@ func TestWithClassifierReplacesTheVerdictOfARefusal(t *testing.T) {
 		}
 		return v
 	}))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil || calls.Load() != 3 {
 		t.Fatalf("err = %v, calls = %d", err, calls.Load())
 	}
@@ -72,12 +72,12 @@ func TestWithClassifierMakesARefusalAnOverflow(t *testing.T) {
 		http.Error(w, `{"error":{"message":"Request_Too_Big for this model"}}`, http.StatusBadRequest)
 	}))
 	defer server.Close()
-	_, err := chatClientAt(t, server.URL, fastRetry).Stream(context.Background(), gotato.ModelRequest{})
+	_, err := chatClientAt(t, server.URL, fastRetry).Stream(context.Background(), core.ModelRequest{})
 	var gerr *Error
 	if !errors.As(err, &gerr) || gerr.ContextOverflow() {
 		t.Fatalf("default: err = %v", err)
 	}
-	_, err = chatClientAt(t, server.URL, fastRetry, WithClassifier(overflowWith("request_too_big", 4096))).Stream(context.Background(), gotato.ModelRequest{})
+	_, err = chatClientAt(t, server.URL, fastRetry, WithClassifier(overflowWith("request_too_big", 4096))).Stream(context.Background(), core.ModelRequest{})
 	if !errors.As(err, &gerr) || !gerr.ContextOverflow() || gerr.ContextLimit() != 4096 || gerr.Retryable() {
 		t.Fatalf("wrapped: err = %v, error = %+v", err, gerr)
 	}
@@ -93,9 +93,9 @@ func TestWithClassifierJudgesAnErrorEventInTheStream(t *testing.T) {
 		_, _ = w.Write([]byte(chatText("partial") + `data: {"error":{"message":"input is request_too_big","type":"server_error"}}` + "\n\n"))
 	}))
 	defer server.Close()
-	run := func(opts ...Option) (*Error, []gotato.ModelEvent) {
+	run := func(opts ...Option) (*Error, []core.ModelEvent) {
 		t.Helper()
-		stream, err := chatClientAt(t, server.URL, append([]Option{fastRetry}, opts...)...).Stream(context.Background(), gotato.ModelRequest{})
+		stream, err := chatClientAt(t, server.URL, append([]Option{fastRetry}, opts...)...).Stream(context.Background(), core.ModelRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestWithClassifierJudgesACutStream(t *testing.T) {
 		seen = append(seen, f)
 		return Verdict{}
 	}))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err == nil {
 		_, err = collectEvents(t, stream)
 		_ = stream.Close()
@@ -158,7 +158,7 @@ func TestWithClassifierJudgesATransportFailure(t *testing.T) {
 		seen = append(seen, f)
 		return Verdict{}
 	}))
-	_, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	_, err := client.Stream(context.Background(), core.ModelRequest{})
 	var gerr *Error
 	if !errors.As(err, &gerr) || gerr.Retryable() || len(seen) != 1 || seen[0].Message != transportMessage || seen[0].Err == nil {
 		t.Fatalf("err = %v, seen = %+v", err, seen)
@@ -172,7 +172,7 @@ func TestWithClassifierJudgesATransportFailure(t *testing.T) {
 func TestANilClassifierIsTheDefault(t *testing.T) {
 	server, calls := countingServer(t, 1, http.StatusServiceUnavailable)
 	client := chatClientAt(t, server.URL, fastRetry, WithClassifier(nil))
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil || calls.Load() != 2 {
 		t.Fatalf("err = %v, calls = %d", err, calls.Load())
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The retention is a fact of the model, stated by the team; nothing is guessed
@@ -34,7 +34,7 @@ func TestCacheRetentionFactSteersTheTTL(t *testing.T) {
 		{APIChatCompletions, time.Hour, ""},
 		{APIChatCompletions, 30 * time.Minute, ""},
 	} {
-		body := encodeWith(t, tc.api, gotato.ModelFacts{CacheRetention: tc.retention}, twoRounds(tc.api))
+		body := encodeWith(t, tc.api, core.ModelFacts{CacheRetention: tc.retention}, twoRounds(tc.api))
 		if got := sentCacheTTL(t, tc.api, body); got != tc.ttl {
 			t.Errorf("%s retention %v: ttl = %q, want %q\n%s", tc.api, tc.retention, got, tc.ttl, body)
 		}
@@ -77,15 +77,15 @@ func sentCacheTTL(t *testing.T, api API, body string) string {
 // model the Client was built with, and a negative one is refused by New.
 func TestCacheRetentionReachesTheWireThroughTheClient(t *testing.T) {
 	client, err := New(AnthropicMessages{}, Connection{Endpoint: "https://llm.example.com/v1/messages"},
-		gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown(), CacheRetention: 2 * time.Hour}})
+		core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown(), CacheRetention: 2 * time.Hour}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := client.Config().Facts.CacheRetention; got != 2*time.Hour {
 		t.Fatalf("Config().Facts.CacheRetention = %v", got)
 	}
-	encoded, err := client.wire.Encode(Call{Model: client.Config(), Request: gotato.ModelRequest{SystemInstructions: "sys",
-		CacheBreakpoints: []gotato.CacheBreakpoint{{After: gotato.CacheAnchorAfterSystem}}}})
+	encoded, err := client.wire.Encode(Call{Model: client.Config(), Request: core.ModelRequest{SystemInstructions: "sys",
+		CacheBreakpoints: []core.CacheBreakpoint{{After: core.CacheAnchorAfterSystem}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestCacheRetentionReachesTheWireThroughTheClient(t *testing.T) {
 		t.Fatalf("ttl = %q, want 1h", got)
 	}
 	_, err = New(AnthropicMessages{}, Connection{Endpoint: "https://llm.example.com/v1/messages"},
-		gotato.ModelConfig{Name: "m", Facts: gotato.ModelFacts{Window: gotato.WindowUnknown(), CacheRetention: -time.Minute}})
+		core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown(), CacheRetention: -time.Minute}})
 	if err == nil {
 		t.Fatal("a negative retention was accepted")
 	}

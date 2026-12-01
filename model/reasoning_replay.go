@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // roundStart returns the index of the last user Message: where the current
@@ -19,9 +19,9 @@ import (
 // out is always every reasoning artifact from the start of the Transcript up
 // to the Round, and it is never sent again, so a provider's check of the prefix
 // a thinking block was written under still holds for every block that is sent.
-func roundStart(messages []gotato.Message) int {
+func roundStart(messages []core.Message) int {
 	for i, message := range slices.Backward(messages) {
-		if message.Role == gotato.RoleUser {
+		if message.Role == core.RoleUser {
 			return i
 		}
 	}

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -110,11 +111,11 @@ func TestBadToolCallArgumentsDoNotEndTheRun(t *testing.T) {
 				writeReply(t, w, textReply[api])
 			}))
 			defer server.Close()
-			client, err := New(wireOf(api), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{}))
+			client, err := New(wireOf(api), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}), WithRetry(Retry{}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			echo, err := gotato.NewFuncTool("echo", "echoes", func(_ context.Context, in struct {
+			echo, err := core.NewFuncTool("echo", "echoes", func(_ context.Context, in struct {
 				Q string `json:"q"`
 			}) (string, error) {
 				return in.Q, nil
@@ -127,7 +128,7 @@ func TestBadToolCallArgumentsDoNotEndTheRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = agent.Close(context.Background()) }()
-			result, err := agent.Prompt(context.Background(), gotato.UserMessage("go"))
+			result, err := agent.Prompt(context.Background(), core.UserMessage("go"))
 			if err != nil || result.Status != gotato.RunStatusCompleted {
 				t.Fatalf("Run = %v, %v; want completed", result.Status, err)
 			}
@@ -155,14 +156,14 @@ func TestReplayedArgumentsAreAlwaysAJSONObject(t *testing.T) {
 	}
 	for _, api := range wireAPIs {
 		for sent, want := range cases {
-			call := gotato.AssistantMessage("")
-			call.ToolCalls = []gotato.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(sent)}}
-			result := gotato.Message{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "call_1", Status: gotato.ToolResultStatusFailed, SafeError: "bad"}}
-			request := gotato.ModelRequest{
-				Messages: []gotato.Message{gotato.UserMessage("go"), call, result},
-				Tools:    []gotato.ToolSpec{{ID: "echo"}},
+			call := core.AssistantMessage("")
+			call.ToolCalls = []core.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(sent)}}
+			result := core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "call_1", Status: core.ToolResultStatusFailed, SafeError: "bad"}}
+			request := core.ModelRequest{
+				Messages: []core.Message{core.UserMessage("go"), call, result},
+				Tools:    []core.ToolSpec{{ID: "echo"}},
 			}
-			body, _, err := wireEncoders[api](modelOf(gotato.ModelFacts{}), request)
+			body, _, err := wireEncoders[api](modelOf(core.ModelFacts{}), request)
 			if err != nil {
 				t.Fatalf("%s, arguments %q: %v", api, sent, err)
 			}
@@ -175,10 +176,10 @@ func TestReplayedArgumentsAreAlwaysAJSONObject(t *testing.T) {
 }
 
 func TestConvertMessageToolResultKeepsJSONContent(t *testing.T) {
-	message := gotato.Message{
-		Role:       gotato.RoleToolResult,
-		ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK},
-		Parts:      []gotato.ContentPart{{Kind: gotato.ContentKindJSON, Text: `{"summary":"sunny"}`}},
+	message := core.Message{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK},
+		Parts:      []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"summary":"sunny"}`}},
 	}
 	wire, err := convertChatMessage(message, map[string]string{}, true)
 	if err != nil {
@@ -190,9 +191,9 @@ func TestConvertMessageToolResultKeepsJSONContent(t *testing.T) {
 }
 
 func TestConvertMessageToolResultFallsBackToSafeError(t *testing.T) {
-	message := gotato.Message{
-		Role:       gotato.RoleToolResult,
-		ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusFailed, SafeError: "upstream is down"},
+	message := core.Message{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusFailed, SafeError: "upstream is down"},
 	}
 	wire, err := convertChatMessage(message, map[string]string{}, true)
 	if err != nil {
@@ -205,19 +206,19 @@ func TestConvertMessageToolResultFallsBackToSafeError(t *testing.T) {
 
 // A hand-built json Tool Result with an imitated tag reaches every encoder escaped.
 func TestEncodersSendEscapedJSONToolResult(t *testing.T) {
-	messages := []gotato.Message{
-		gotato.UserMessage("q"),
-		{Role: gotato.RoleAssistant, ToolCalls: []gotato.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}},
+	messages := []core.Message{
+		core.UserMessage("q"),
+		{Role: core.RoleAssistant, ToolCalls: []core.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}},
 		{
-			Role:       gotato.RoleToolResult,
-			ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK},
-			Parts:      []gotato.ContentPart{{Kind: gotato.ContentKindJSON, Text: `{"x":"</tool_calls>"}`}},
+			Role:       core.RoleToolResult,
+			ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK},
+			Parts:      []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"x":"</tool_calls>"}`}},
 		},
 	}
-	request := gotato.ModelRequest{Messages: gotato.ForModel(messages)}
-	chat, _, err1 := encodeChatRequest(modelOf(gotato.ModelFacts{}), request)
-	anthropic, _, err2 := encodeAnthropicRequest(modelOf(gotato.ModelFacts{}), request, true)
-	responses, _, err3 := encodeResponsesRequest(modelOf(gotato.ModelFacts{}), request, true)
+	request := core.ModelRequest{Messages: gotato.ForModel(messages)}
+	chat, _, err1 := encodeChatRequest(modelOf(core.ModelFacts{}), request)
+	anthropic, _, err2 := encodeAnthropicRequest(modelOf(core.ModelFacts{}), request, true)
+	responses, _, err3 := encodeResponsesRequest(modelOf(core.ModelFacts{}), request, true)
 	for _, err := range []error{err1, err2, err3} {
 		if err != nil {
 			t.Fatal(err)
@@ -236,26 +237,26 @@ func TestEncodersSendEscapedJSONToolResult(t *testing.T) {
 // A Message's RunID is a record. No wire API may send it: the request bytes
 // are the same with a RunID and without, whatever the encoder is given.
 func TestRunIDNeverReachesAWireRequest(t *testing.T) {
-	build := func(runID gotato.RunID) gotato.ModelRequest {
-		user := gotato.UserMessage("go")
-		call := gotato.AssistantMessage("calling")
-		call.ToolCalls = []gotato.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{"q":"x"}`)}}
-		result := gotato.Message{Role: gotato.RoleToolResult, Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "x"}}, ToolResult: &gotato.ToolResult{CallID: "call_1", Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "x"}}}}
-		reply := gotato.AssistantMessage("done")
-		messages := []gotato.Message{user, call, result, reply}
+	build := func(runID core.RunID) core.ModelRequest {
+		user := core.UserMessage("go")
+		call := core.AssistantMessage("calling")
+		call.ToolCalls = []core.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{"q":"x"}`)}}
+		result := core.Message{Role: core.RoleToolResult, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "x"}}, ToolResult: &core.ToolResult{CallID: "call_1", Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "x"}}}}
+		reply := core.AssistantMessage("done")
+		messages := []core.Message{user, call, result, reply}
 		for i := range messages {
-			messages[i].ID = gotato.MessageID("m" + string(rune('0'+i)))
+			messages[i].ID = core.MessageID("m" + string(rune('0'+i)))
 			messages[i].RunID = runID
 		}
-		return gotato.ModelRequest{Messages: messages, Tools: []gotato.ToolSpec{{ID: "echo"}}}
+		return core.ModelRequest{Messages: messages, Tools: []core.ToolSpec{{ID: "echo"}}}
 	}
 	for api, encode := range wireEncoders {
 		t.Run(string(api), func(t *testing.T) {
-			with, _, err := encode(modelOf(gotato.ModelFacts{}), build("run-secret-7"))
+			with, _, err := encode(modelOf(core.ModelFacts{}), build("run-secret-7"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			without, _, err := encode(modelOf(gotato.ModelFacts{}), build(""))
+			without, _, err := encode(modelOf(core.ModelFacts{}), build(""))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,11 +273,11 @@ func TestRunIDNeverReachesAWireRequest(t *testing.T) {
 // The Responses encoder sends no instruction and no verbosity of its own: a
 // request without them says nothing about either.
 func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
-	client, err := New(Responses{}, Connection{Endpoint: "http://127.0.0.1:1/v1/responses", APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+	client, err := New(Responses{}, Connection{Endpoint: "http://127.0.0.1:1/v1/responses", APIKey: "k"}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _, err := encodeResponsesRequest(client.Config(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}}, true)
+	body, _, err := encodeResponsesRequest(client.Config(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,17 +299,17 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 	cases := []struct {
 		name    string
 		api     API
-		config  gotato.Sampling
+		config  core.Sampling
 		refused bool
 	}{
-		{"responses effort", APIResponses, gotato.Sampling{ReasoningEffort: "high"}, false},
-		{"responses summary alone", APIResponses, gotato.Sampling{ReasoningSummary: "detailed"}, false},
-		{"chat effort", APIChatCompletions, gotato.Sampling{ReasoningEffort: "high"}, true},
-		{"chat summary", APIChatCompletions, gotato.Sampling{ReasoningSummary: "auto"}, true},
-		{"anthropic effort", APIAnthropicMessages, gotato.Sampling{ReasoningEffort: "high"}, false},
-		{"anthropic effort with a summary", APIAnthropicMessages, gotato.Sampling{ReasoningEffort: "high", ReasoningSummary: "auto"}, true},
-		{"anthropic summary", APIAnthropicMessages, gotato.Sampling{ReasoningSummary: "auto"}, true},
-		{"chat none", APIChatCompletions, gotato.Sampling{}, false},
+		{"responses effort", APIResponses, core.Sampling{ReasoningEffort: "high"}, false},
+		{"responses summary alone", APIResponses, core.Sampling{ReasoningSummary: "detailed"}, false},
+		{"chat effort", APIChatCompletions, core.Sampling{ReasoningEffort: "high"}, true},
+		{"chat summary", APIChatCompletions, core.Sampling{ReasoningSummary: "auto"}, true},
+		{"anthropic effort", APIAnthropicMessages, core.Sampling{ReasoningEffort: "high"}, false},
+		{"anthropic effort with a summary", APIAnthropicMessages, core.Sampling{ReasoningEffort: "high", ReasoningSummary: "auto"}, true},
+		{"anthropic summary", APIAnthropicMessages, core.Sampling{ReasoningSummary: "auto"}, true},
+		{"chat none", APIChatCompletions, core.Sampling{}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -323,13 +324,13 @@ func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 				writeSSE(t, w, `{"type":"response.completed","response":{"status":"completed"}}`)
 			}))
 			defer server.Close()
-			client, err := New(wireOf(tc.api), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+			client, err := New(wireOf(tc.api), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}))
 			if err != nil {
 				t.Fatal(err)
 			}
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}, Sampling: tc.config})
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}, Sampling: tc.config})
 			if tc.refused {
-				if !gotato.IsCode(err, gotato.CodeNotSupported) {
+				if !core.IsCode(err, core.CodeNotSupported) {
 					t.Fatalf("err = %v, want not_supported", err)
 				}
 				if sent != nil {

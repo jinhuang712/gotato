@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/internal/hostlink"
@@ -21,13 +22,13 @@ import (
 // The calls of the core that a Session makes and the tests here make as it
 // does: the layout of a request, and a notice Message.
 var (
-	assembleRequest = hostlink.AssembleRequest.(func(gotato.ModelContext, []gotato.ToolSpec) (gotato.ModelRequest, string))
-	newNotice       = hostlink.NewNotice.(func(gotato.NoticeSource, string, string) gotato.Message)
+	assembleRequest = hostlink.AssembleRequest.(func(gotato.ModelContext, []core.ToolSpec) (core.ModelRequest, string))
+	newNotice       = hostlink.NewNotice.(func(core.NoticeSource, string, string) core.Message)
 )
 
-func collectEvents(t *testing.T, stream gotato.ModelStream) ([]gotato.ModelEvent, error) {
+func collectEvents(t *testing.T, stream core.ModelStream) ([]core.ModelEvent, error) {
 	t.Helper()
-	var events []gotato.ModelEvent
+	var events []core.ModelEvent
 	for {
 		event, err := stream.Recv(context.Background())
 		if errors.Is(err, io.EOF) {
@@ -63,11 +64,11 @@ func wireOf(api API) WireAPI {
 }
 
 // modelOf is a model named "m" with a stated window and the given facts.
-func modelOf(facts gotato.ModelFacts) gotato.ModelConfig {
+func modelOf(facts core.ModelFacts) core.ModelConfig {
 	if !facts.Window.Stated() {
-		facts.Window = gotato.WindowTokens(200_000)
+		facts.Window = core.WindowTokens(200_000)
 	}
-	return gotato.ModelConfig{Name: "m", Facts: facts}
+	return core.ModelConfig{Name: "m", Facts: facts}
 }
 
 // endpointPaths are the paths the fake model endpoint serves each wire on.
@@ -79,7 +80,7 @@ var endpointPaths = map[API]string{
 
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
 // a short retry backoff unless opts say otherwise.
-func newClientFor(t *testing.T, wire WireAPI, endpoint string, model gotato.ModelConfig, opts ...Option) *Client {
+func newClientFor(t *testing.T, wire WireAPI, endpoint string, model core.ModelConfig, opts ...Option) *Client {
 	t.Helper()
 	client, err := New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]Option{WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
 	if err != nil {
@@ -122,9 +123,9 @@ func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
 // and Responses models take back only the current Round's reasoning; the chat
 // model takes all of it.
 var fakeWires = []fakeWire{
-	{fakemodel.APIAnthropic, AnthropicMessages{}, gotato.ModelConfig{Name: "claude-sonnet-5-5", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
-	{fakemodel.APIResponses, Responses{}, gotato.ModelConfig{Name: "gpt-6.1-sol", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
-	{fakemodel.APIChat, ChatCompletions{}, gotato.ModelConfig{Name: "deepseek-reasoner", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
+	{fakemodel.APIAnthropic, AnthropicMessages{}, core.ModelConfig{Name: "claude-sonnet-5-5", Facts: core.ModelFacts{Window: core.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
+	{fakemodel.APIResponses, Responses{}, core.ModelConfig{Name: "gpt-6.1-sol", Facts: core.ModelFacts{Window: core.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
+	{fakemodel.APIChat, ChatCompletions{}, core.ModelConfig{Name: "deepseek-reasoner", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
 }
 
 func newFake(t *testing.T, wire fakeWire, opts ...fakemodel.Option) (*fakemodel.Server, *Client) {
@@ -148,14 +149,14 @@ func newFakeSession(t *testing.T, client *Client, opts ...gotato.SessionOption) 
 type fakeWire struct {
 	name  string
 	wire  WireAPI
-	model gotato.ModelConfig
+	model core.ModelConfig
 	path  string
 }
 
-func drain(t *testing.T, stream gotato.ModelStream) []gotato.ModelEvent {
+func drain(t *testing.T, stream core.ModelStream) []core.ModelEvent {
 	t.Helper()
 	defer func() { _ = stream.Close() }()
-	var events []gotato.ModelEvent
+	var events []core.ModelEvent
 	for {
 		event, err := stream.Recv(context.Background())
 		if err != nil {
@@ -187,10 +188,10 @@ func dropConnection(t *testing.T, w http.ResponseWriter, raw string) {
 	_ = buf.Flush()
 }
 
-func textOf(events []gotato.ModelEvent) string {
+func textOf(events []core.ModelEvent) string {
 	var b strings.Builder
 	for _, e := range events {
-		if e.Kind == gotato.ModelEventKindTextDelta {
+		if e.Kind == core.ModelEventKindTextDelta {
 			b.WriteString(e.Text)
 		}
 	}
@@ -223,29 +224,29 @@ func sentReasoning(api API, label string) string {
 	}
 }
 
-func reply(api API, label, text string, calls ...gotato.ToolCall) gotato.Message {
-	message := gotato.Message{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{reasoningPart(api, label)}, ToolCalls: calls}
+func reply(api API, label, text string, calls ...core.ToolCall) core.Message {
+	message := core.Message{Role: core.RoleAssistant, Parts: []core.ContentPart{reasoningPart(api, label)}, ToolCalls: calls}
 	if text != "" {
-		message.Parts = append(message.Parts, gotato.ContentPart{Kind: gotato.ContentKindText, Text: text})
+		message.Parts = append(message.Parts, core.ContentPart{Kind: core.ContentKindText, Text: text})
 	}
 	return message
 }
 
-func echoResult(id string) gotato.Message {
-	return gotato.Message{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: gotato.ToolCallID(id), Status: gotato.ToolResultStatusOK},
-		Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "echoed"}}}
+func echoResult(id string) core.Message {
+	return core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: core.ToolCallID(id), Status: core.ToolResultStatusOK},
+		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "echoed"}}}
 }
 
 // twoRounds is a history in its second Round's tool loop. The first Round, a
 // tool call and its answer, came before the last user Message; the second
 // Round's tool call after it.
-func twoRounds(api API) []gotato.Message {
-	return []gotato.Message{
-		gotato.UserMessage("q1"),
+func twoRounds(api API) []core.Message {
+	return []core.Message{
+		core.UserMessage("q1"),
 		reply(api, "r1", "", echoCall("c1")),
 		echoResult("c1"),
 		reply(api, "r2", "first answer"),
-		gotato.UserMessage("q2"),
+		core.UserMessage("q2"),
 		reply(api, "r3", "", echoCall("c3")),
 		echoResult("c3"),
 	}
@@ -253,10 +254,10 @@ func twoRounds(api API) []gotato.Message {
 
 // encodeWith encodes messages as a Turn lays them out, with the cache
 // markers and the tool a Session would send.
-func encodeWith(t *testing.T, api API, facts gotato.ModelFacts, messages []gotato.Message) string {
+func encodeWith(t *testing.T, api API, facts core.ModelFacts, messages []core.Message) string {
 	t.Helper()
 	request, _ := assembleRequest(gotato.ModelContext{SystemInstructions: "sys", Messages: messages},
-		[]gotato.ToolSpec{{ID: "echo", Name: "echo", InputSchema: []byte(`{"type":"object"}`)}})
+		[]core.ToolSpec{{ID: "echo", Name: "echo", InputSchema: []byte(`{"type":"object"}`)}})
 	body, _, err := wireEncoders[api](modelOf(facts), request)
 	if err != nil {
 		t.Fatal(err)
@@ -303,20 +304,20 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 
 // wireEncoders encode a request as each wire does by default (native deferred
 // tools where the wire has them).
-var wireEncoders = map[API]func(gotato.ModelConfig, gotato.ModelRequest) ([]byte, map[string]string, error){
+var wireEncoders = map[API]func(core.ModelConfig, core.ModelRequest) ([]byte, map[string]string, error){
 	APIChatCompletions: encodeChatRequest,
-	APIResponses: func(model gotato.ModelConfig, request gotato.ModelRequest) ([]byte, map[string]string, error) {
+	APIResponses: func(model core.ModelConfig, request core.ModelRequest) ([]byte, map[string]string, error) {
 		return encodeResponsesRequest(model, request, true)
 	},
-	APIAnthropicMessages: func(model gotato.ModelConfig, request gotato.ModelRequest) ([]byte, map[string]string, error) {
+	APIAnthropicMessages: func(model core.ModelConfig, request core.ModelRequest) ([]byte, map[string]string, error) {
 		return encodeAnthropicRequest(model, request, true)
 	},
 }
 
 // reasoningPart is a reasoning Part as each wire API keeps it: its text, and
 // the provider's own artifact where the wire API has one.
-func reasoningPart(api API, label string) gotato.ContentPart {
-	part := gotato.ContentPart{Kind: gotato.ContentKindReasoning, Text: "think-" + label}
+func reasoningPart(api API, label string) core.ContentPart {
+	part := core.ContentPart{Kind: core.ContentKindReasoning, Text: "think-" + label}
 	switch api {
 	case APIAnthropicMessages:
 		part.Signature = []byte(`{"type":"thinking","thinking":"think-` + label + `","signature":"sig-` + label + `"}`)
@@ -326,6 +327,6 @@ func reasoningPart(api API, label string) gotato.ContentPart {
 	return part
 }
 
-func echoCall(id string) gotato.ToolCall {
-	return gotato.ToolCall{ID: gotato.ToolCallID(id), ToolID: "echo", Arguments: []byte(`{}`)}
+func echoCall(id string) core.ToolCall {
+	return core.ToolCall{ID: core.ToolCallID(id), ToolID: "echo", Arguments: []byte(`{}`)}
 }

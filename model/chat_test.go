@@ -10,12 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 // streamedCalls plays chunks as a chat stream and returns the Tool calls the
 // Client made of them.
-func streamedCalls(t *testing.T, chunks ...string) []gotato.ToolCall {
+func streamedCalls(t *testing.T, chunks ...string) []core.ToolCall {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -24,11 +25,11 @@ func streamedCalls(t *testing.T, chunks ...string) []gotato.ToolCall {
 		}
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("q")}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("q")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,9 +37,9 @@ func streamedCalls(t *testing.T, chunks ...string) []gotato.ToolCall {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var calls []gotato.ToolCall
+	var calls []core.ToolCall
 	for _, event := range events {
-		if event.Kind == gotato.ModelEventKindToolCall {
+		if event.Kind == core.ModelEventKindToolCall {
 			calls = append(calls, *event.ToolCall)
 		}
 	}
@@ -99,7 +100,7 @@ func TestChatSplitsParallelCallsThatShareOrLackAnIndex(t *testing.T) {
 	}
 }
 
-func chatStreamOf(t *testing.T, chunks ...string) gotato.ModelStream {
+func chatStreamOf(t *testing.T, chunks ...string) core.ModelStream {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -108,11 +109,11 @@ func chatStreamOf(t *testing.T, chunks ...string) gotato.ModelStream {
 		}
 	}))
 	t.Cleanup(server.Close)
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("q")}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("q")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,9 +133,9 @@ func TestChatUsageInEveryChunkIsCumulativeAndDoneHoldsTheLast(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var last gotato.Usage
+	var last core.Usage
 	for _, event := range events {
-		if event.Kind == gotato.ModelEventKindUsage {
+		if event.Kind == core.ModelEventKindUsage {
 			if event.Usage.TotalTokens < last.TotalTokens {
 				t.Errorf("usage went down: %+v after %+v", event.Usage, last)
 			}
@@ -142,7 +143,7 @@ func TestChatUsageInEveryChunkIsCumulativeAndDoneHoldsTheLast(t *testing.T) {
 		}
 	}
 	done := events[len(events)-1]
-	if done.Kind != gotato.ModelEventKindDone || done.Usage != last || last.TotalTokens != 13 {
+	if done.Kind != core.ModelEventKindDone || done.Usage != last || last.TotalTokens != 13 {
 		t.Errorf("done = %+v, last usage = %+v", done, last)
 	}
 }
@@ -177,16 +178,16 @@ func TestClientStreamNormalizesTextAndUsage(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, gotato.ModelConfig{Name: "gateway-model", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}})
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, core.ModelConfig{Name: "gateway-model", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{SystemInstructions: "system", Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{SystemInstructions: "system", Messages: []core.Message{core.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	var events []gotato.ModelEvent
+	var events []core.ModelEvent
 	for {
 		event, recvErr := stream.Recv(context.Background())
 		if recvErr != nil {
@@ -197,13 +198,13 @@ func TestClientStreamNormalizesTextAndUsage(t *testing.T) {
 	if len(events) != 3 {
 		t.Fatalf("events = %+v", events)
 	}
-	if events[0].Kind != gotato.ModelEventKindTextDelta || events[0].Text != "hello" {
+	if events[0].Kind != core.ModelEventKindTextDelta || events[0].Text != "hello" {
 		t.Fatalf("text event = %+v", events[0])
 	}
-	if events[1].Kind != gotato.ModelEventKindUsage || events[1].Usage.TotalTokens != 5 {
+	if events[1].Kind != core.ModelEventKindUsage || events[1].Usage.TotalTokens != 5 {
 		t.Fatalf("usage event = %+v", events[1])
 	}
-	if events[2].Kind != gotato.ModelEventKindDone || events[2].StopReason != gotato.StopReasonEndTurn {
+	if events[2].Kind != core.ModelEventKindDone || events[2].StopReason != core.StopReasonEndTurn {
 		t.Fatalf("done event = %+v", events[2])
 	}
 	if received.Model != "gateway-model" || !received.Stream || len(received.Messages) != 2 {
@@ -223,11 +224,11 @@ func TestClientStreamReassemblesToolCall(t *testing.T) {
 		_, _ = w.Write([]byte("data: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, gotato.ModelConfig{Name: "gateway-model", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}})
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, core.ModelConfig{Name: "gateway-model", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Tools: []gotato.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Tools: []core.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestClientStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if toolEvent.Kind != gotato.ModelEventKindToolCall || toolEvent.ToolCall == nil {
+	if toolEvent.Kind != core.ModelEventKindToolCall || toolEvent.ToolCall == nil {
 		t.Fatalf("tool event = %+v", toolEvent)
 	}
 	if toolEvent.ToolCall.ToolID != "demo.echo" || string(toolEvent.ToolCall.Arguments) != `{"value":"x"}` {
@@ -246,7 +247,7 @@ func TestClientStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doneEvent.Kind != gotato.ModelEventKindDone || doneEvent.StopReason != gotato.StopReasonToolCalls {
+	if doneEvent.Kind != core.ModelEventKindDone || doneEvent.StopReason != core.StopReasonToolCalls {
 		t.Fatalf("done event = %+v", doneEvent)
 	}
 }
@@ -261,11 +262,11 @@ func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
 		_, _ = w.Write([]byte("data: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, gotato.ModelConfig{Name: "gateway-model", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}})
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, core.ModelConfig{Name: "gateway-model", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Tools: []gotato.ToolSpec{{ID: "now", InputSchema: []byte(`{"type":"object"}`)}}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Tools: []core.ToolSpec{{ID: "now", InputSchema: []byte(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +275,7 @@ func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if toolEvent.Kind != gotato.ModelEventKindToolCall || toolEvent.ToolCall == nil || string(toolEvent.ToolCall.Arguments) != `{}` {
+	if toolEvent.Kind != core.ModelEventKindToolCall || toolEvent.ToolCall == nil || string(toolEvent.ToolCall.Arguments) != `{}` {
 		t.Fatalf("tool event = %+v", toolEvent)
 	}
 }
@@ -305,7 +306,7 @@ func TestChatReasoningContentIsKeptAndPassedBack(t *testing.T) {
 		_, _ = w.Write([]byte("data: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,14 +315,14 @@ func TestChatReasoningContentIsKeptAndPassedBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	first, err := agent.Prompt(context.Background(), gotato.UserMessage("q1"))
+	first, err := agent.Prompt(context.Background(), core.UserMessage("q1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotato.TextOf(*first.FinalMessage) != "answer" || gotato.ReasoningOf(*first.FinalMessage) != "think hard" {
-		t.Fatalf("stored reply: text %q, reasoning %q", gotato.TextOf(*first.FinalMessage), gotato.ReasoningOf(*first.FinalMessage))
+	if core.TextOf(*first.FinalMessage) != "answer" || core.ReasoningOf(*first.FinalMessage) != "think hard" {
+		t.Fatalf("stored reply: text %q, reasoning %q", core.TextOf(*first.FinalMessage), core.ReasoningOf(*first.FinalMessage))
 	}
-	if _, err := agent.Prompt(context.Background(), gotato.UserMessage("q2")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("q2")); err != nil {
 		t.Fatal(err)
 	}
 	var assistant *chatMessage
@@ -338,7 +339,7 @@ func TestChatReasoningContentIsKeptAndPassedBack(t *testing.T) {
 // Reasoning is omitted from requests to providers that never produced it,
 // so a strict provider sees no unknown field.
 func TestChatRequestOmitsEmptyReasoning(t *testing.T) {
-	body, _, err := encodeChatRequest(modelOf(gotato.ModelFacts{}), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("q"), gotato.AssistantMessage("a")}})
+	body, _, err := encodeChatRequest(modelOf(core.ModelFacts{}), core.ModelRequest{Messages: []core.Message{core.UserMessage("q"), core.AssistantMessage("a")}})
 	if err != nil {
 		t.Fatal(err)
 	}

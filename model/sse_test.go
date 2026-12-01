@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestStreamRejectsOversizedSSELine(t *testing.T) {
@@ -22,7 +22,7 @@ func TestStreamRejectsOversizedSSELine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

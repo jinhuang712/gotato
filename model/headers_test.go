@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // TestRequestHeadersFromContext: a host attaches per-conversation headers
@@ -27,11 +27,11 @@ func TestRequestHeadersFromContext(t *testing.T) {
 		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"))
 	}))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"User-Agent": "configured/1.0", "X-Team": "a"}}, modelOf(gotato.ModelFacts{}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"User-Agent": "configured/1.0", "X-Team": "a"}}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}}
+	request := core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}}
 
 	for _, session := range []string{"conversation-1", "conversation-2"} {
 		ctx := WithRequestHeaders(context.Background(), map[string]string{"X-Session": session, "Authorization": "Bearer stolen"})
@@ -59,7 +59,7 @@ func TestRequestHeadersFromContext(t *testing.T) {
 	}
 
 	// Without configuration or context headers the default user agent applies.
-	plain, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}))
+	plain, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}))
 	stream, err := plain.Stream(WithRequestHeaders(context.Background(), map[string]string{"X-Session": "plain"}), request)
 	if err != nil {
 		t.Fatal(err)
@@ -88,14 +88,14 @@ func TestChatCacheReadTokens(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"x\"},\"finish_reason\":\"stop\"}],\"usage\":" + usage + "}\n\ndata: [DONE]\n\n"))
 		}))
-		client, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}))
-		stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+		client, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}))
+		stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got *gotato.Usage
+		var got *core.Usage
 		for _, ev := range drain(t, stream) {
-			if ev.Kind == gotato.ModelEventKindUsage {
+			if ev.Kind == core.ModelEventKindUsage {
 				u := ev.Usage
 				got = &u
 			}
@@ -133,14 +133,14 @@ func TestChatAnthropicStyleCacheUsage(t *testing.T) {
 				_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"x\"},\"finish_reason\":\"stop\"}],\"usage\":" + tc.usage + "}\n\ndata: [DONE]\n\n"))
 			}))
 			defer server.Close()
-			client, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}))
-			stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			client, _ := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}))
+			stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got *gotato.Usage
+			var got *core.Usage
 			for _, ev := range drain(t, stream) {
-				if ev.Kind == gotato.ModelEventKindUsage {
+				if ev.Kind == core.ModelEventKindUsage {
 					u := ev.Usage
 					got = &u
 				}
@@ -163,12 +163,12 @@ func TestRequestHeadersReachEveryWireAPI(t *testing.T) {
 				w.Header().Set("Content-Type", "text/event-stream")
 			}))
 			defer server.Close()
-			client, err := New(wireOf(api), Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"User-Agent": "configured/1.0"}}, modelOf(gotato.ModelFacts{}))
+			client, err := New(wireOf(api), Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"User-Agent": "configured/1.0"}}, modelOf(core.ModelFacts{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx := WithRequestHeaders(context.Background(), map[string]string{"X-Session": "s1", "Authorization": "Bearer stolen", "X-Api-Key": "stolen"})
-			stream, err := client.Stream(ctx, gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+			stream, err := client.Stream(ctx, core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -198,11 +198,11 @@ func TestConfigHeadersCannotOverrideProtocolHeaders(t *testing.T) {
 	client, err := New(ChatCompletions{}, Connection{
 		Endpoint: server.URL, APIKey: "secret",
 		Headers: map[string]string{"Authorization": "Bearer attacker", "Accept": "application/json"},
-	}, modelOf(gotato.ModelFacts{}))
+	}, modelOf(core.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestNewRefusesAHeaderOrEndpointThatCanNeverBeSent(t *testing.T) {
 		"endpoint garbage": {Endpoint: "http://h\x7f/x"},
 		"no endpoint":      {},
 	} {
-		if _, err := New(ChatCompletions{}, conn, modelOf(gotato.ModelFacts{})); err == nil {
+		if _, err := New(ChatCompletions{}, conn, modelOf(core.ModelFacts{})); err == nil {
 			t.Errorf("New accepted %s", name)
 		}
 	}
@@ -239,12 +239,12 @@ func TestAnInvalidRequestHeaderIsNotRetried(t *testing.T) {
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(gotato.ModelFacts{}), WithRetry(Retry{Max: 3, Backoff: time.Millisecond}))
+	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL}, modelOf(core.ModelFacts{}), WithRetry(Retry{Max: 3, Backoff: time.Millisecond}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"bad name": "v"})
-	_, err = client.Stream(ctx, gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+	_, err = client.Stream(ctx, core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 	var failure *Error
 	if !errors.As(err, &failure) || failure.Retryable() || hits.Load() != 0 {
 		t.Fatalf("err = %v, retryable and %d requests; want a plain Error and no request", err, hits.Load())

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The native form of deferred tools (the Deferred field of a wire API). The core hands a
@@ -49,20 +49,20 @@ type deferredMode bool
 const deferredNative deferredMode = true
 
 type layoutTool struct {
-	spec     gotato.ToolSpec
+	spec     core.ToolSpec
 	deferred bool
 }
 
 // isSearchToolID reports whether a Tool ID is the search tool of a Session,
 // whatever namespace its root carries.
 func isSearchToolID(id string) bool {
-	return id == gotato.SearchToolName || strings.HasSuffix(id, "."+gotato.SearchToolName)
+	return id == core.SearchToolName || strings.HasSuffix(id, "."+core.SearchToolName)
 }
 
 // newDeferredLayout lays the request's tools out for the native form. It
 // returns nil when the form is off or the Session has no catalog, and the
 // adapter then sends the plain list.
-func newDeferredLayout(request gotato.ModelRequest, mode deferredMode) *deferredLayout {
+func newDeferredLayout(request core.ModelRequest, mode deferredMode) *deferredLayout {
 	if mode != deferredNative || (len(request.LoadedTools) == 0 && len(request.UnloadedTools) == 0) {
 		return nil
 	}
@@ -85,7 +85,7 @@ func newDeferredLayout(request gotato.ModelRequest, mode deferredMode) *deferred
 // scanDeferredHistory adds to referenced the IDs of the tools the history's
 // Tool Results loaded, and to searchCalls the IDs of its calls to the search
 // tool.
-func scanDeferredHistory(messages []gotato.Message, referenced, searchCalls map[string]bool) {
+func scanDeferredHistory(messages []core.Message, referenced, searchCalls map[string]bool) {
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			if isSearchToolID(call.ToolID) {
@@ -102,7 +102,7 @@ func scanDeferredHistory(messages []gotato.Message, referenced, searchCalls map[
 
 // splitDeferredTools sorts the request's tools into the plain group and the
 // deferred group, each in ID order.
-func splitDeferredTools(request gotato.ModelRequest, loaded, referenced map[string]bool) (plain, deferred []layoutTool) {
+func splitDeferredTools(request core.ModelRequest, loaded, referenced map[string]bool) (plain, deferred []layoutTool) {
 	for _, spec := range request.Tools {
 		if loaded[spec.ID] && referenced[spec.ID] {
 			deferred = append(deferred, layoutTool{spec: spec, deferred: true})
@@ -125,7 +125,7 @@ func sortLayoutByID(list []layoutTool) {
 
 // references returns the IDs of a Tool Result's loads that the request sends
 // deferred, in the order the result lists them.
-func (l *deferredLayout) references(result *gotato.ToolResult) []string {
+func (l *deferredLayout) references(result *core.ToolResult) []string {
 	if l == nil || result == nil {
 		return nil
 	}
@@ -140,7 +140,7 @@ func (l *deferredLayout) references(result *gotato.ToolResult) []string {
 
 // orderedTools returns the tools in the order a request sends them: the
 // layout's when the native form is on, the request's own list otherwise.
-func orderedTools(layout *deferredLayout, request gotato.ModelRequest) []layoutTool {
+func orderedTools(layout *deferredLayout, request core.ModelRequest) []layoutTool {
 	if layout != nil {
 		return layout.tools
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -16,49 +17,49 @@ import (
 )
 
 var (
-	searchSpec = gotato.ToolSpec{ID: gotato.SearchToolName, Description: "the catalog", InputSchema: []byte(`{"type":"object","properties":{"names":{"type":"array","items":{"type":"string"}}}}`)}
-	lookupSpec = gotato.ToolSpec{ID: "orders.lookup", Description: "Look up an order", InputSchema: []byte(`{"type":"object"}`)}
-	refundSpec = gotato.ToolSpec{ID: "orders.refund", Description: "Refund an order", InputSchema: []byte(`{"type":"object"}`)}
+	searchSpec = core.ToolSpec{ID: core.SearchToolName, Description: "the catalog", InputSchema: []byte(`{"type":"object","properties":{"names":{"type":"array","items":{"type":"string"}}}}`)}
+	lookupSpec = core.ToolSpec{ID: "orders.lookup", Description: "Look up an order", InputSchema: []byte(`{"type":"object"}`)}
+	refundSpec = core.ToolSpec{ID: "orders.refund", Description: "Refund an order", InputSchema: []byte(`{"type":"object"}`)}
 )
 
 // loadingTurns returns the requests of two consecutive Turns, the second after
 // the Model loaded orders.lookup with search_tools, as a Session builds them.
-func loadingTurns() (first, second gotato.ModelRequest) {
-	first = gotato.ModelRequest{
-		Messages:      []gotato.Message{gotato.UserMessage("find order 7")},
-		Tools:         []gotato.ToolSpec{searchSpec},
-		UnloadedTools: []gotato.ToolSpec{lookupSpec, refundSpec},
-		CacheBreakpoints: []gotato.CacheBreakpoint{
-			{After: gotato.CacheAnchorAfterTools}, {After: gotato.CacheAnchorAfterMessage, Index: 0},
+func loadingTurns() (first, second core.ModelRequest) {
+	first = core.ModelRequest{
+		Messages:      []core.Message{core.UserMessage("find order 7")},
+		Tools:         []core.ToolSpec{searchSpec},
+		UnloadedTools: []core.ToolSpec{lookupSpec, refundSpec},
+		CacheBreakpoints: []core.CacheBreakpoint{
+			{After: core.CacheAnchorAfterTools}, {After: core.CacheAnchorAfterMessage, Index: 0},
 		},
 	}
-	call := gotato.AssistantMessage("")
-	call.ToolCalls = []gotato.ToolCall{{ID: "call_1", ToolID: gotato.SearchToolName, Arguments: []byte(`{"names":["orders.lookup"]}`)}}
-	result := gotato.Message{
-		Role:  gotato.RoleToolResult,
-		Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "Loaded: orders.lookup."}},
-		ToolResult: &gotato.ToolResult{
-			CallID: "call_1", Status: gotato.ToolResultStatusOK, LoadedTools: []string{"orders.lookup"},
+	call := core.AssistantMessage("")
+	call.ToolCalls = []core.ToolCall{{ID: "call_1", ToolID: core.SearchToolName, Arguments: []byte(`{"names":["orders.lookup"]}`)}}
+	result := core.Message{
+		Role:  core.RoleToolResult,
+		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "Loaded: orders.lookup."}},
+		ToolResult: &core.ToolResult{
+			CallID: "call_1", Status: core.ToolResultStatusOK, LoadedTools: []string{"orders.lookup"},
 		},
 	}
-	second = gotato.ModelRequest{
-		Messages:      []gotato.Message{gotato.UserMessage("find order 7"), call, result},
-		Tools:         []gotato.ToolSpec{lookupSpec, searchSpec},
+	second = core.ModelRequest{
+		Messages:      []core.Message{core.UserMessage("find order 7"), call, result},
+		Tools:         []core.ToolSpec{lookupSpec, searchSpec},
 		LoadedTools:   []string{"orders.lookup"},
-		UnloadedTools: []gotato.ToolSpec{refundSpec},
-		CacheBreakpoints: []gotato.CacheBreakpoint{
-			{After: gotato.CacheAnchorAfterTools}, {After: gotato.CacheAnchorAfterMessage, Index: 2},
+		UnloadedTools: []core.ToolSpec{refundSpec},
+		CacheBreakpoints: []core.CacheBreakpoint{
+			{After: core.CacheAnchorAfterTools}, {After: core.CacheAnchorAfterMessage, Index: 2},
 		},
 	}
 	return first, second
 }
 
-type bodyEncoder func(*Client, gotato.ModelRequest) ([]byte, error)
+type bodyEncoder func(*Client, core.ModelRequest) ([]byte, error)
 
 // encodersByAPI encode a request through the Client's own wire, as Stream does
 // before it sends.
 func encodersByAPI() map[API]bodyEncoder {
-	encode := func(c *Client, r gotato.ModelRequest) ([]byte, error) {
+	encode := func(c *Client, r core.ModelRequest) ([]byte, error) {
 		encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: r, APIKey: "k", Header: http.Header{}})
 		if err != nil {
 			return nil, err
@@ -93,7 +94,7 @@ func rawTools(t *testing.T, body []byte) []byte {
 
 func newDeferredClient(t *testing.T, api API, form DeferredForm) *Client {
 	t.Helper()
-	return newClientFor(t, deferredWire(api, form), "https://gw.example.com"+endpointPaths[api], modelOf(gotato.ModelFacts{}))
+	return newClientFor(t, deferredWire(api, form), "https://gw.example.com"+endpointPaths[api], modelOf(core.ModelFacts{}))
 }
 
 // A deferred Tool whose InputSchema is not JSON is refused by every encoder,
@@ -103,7 +104,7 @@ func TestDeferredToolWithInvalidSchemaIsRefused(t *testing.T) {
 		_, second := loadingTurns()
 		bad := lookupSpec
 		bad.InputSchema = []byte(`{not json`)
-		second.Tools = []gotato.ToolSpec{bad, searchSpec}
+		second.Tools = []core.ToolSpec{bad, searchSpec}
 		client := newDeferredClient(t, api, DeferredFormNative)
 		if _, err := encode(client, second); err == nil || !strings.Contains(err.Error(), "invalid InputSchema") {
 			t.Errorf("%s: err = %v, want an invalid InputSchema refusal", api, err)
@@ -154,7 +155,7 @@ func TestDeferredToolsDefaultsPerWireAPI(t *testing.T) {
 		}
 	}
 	for _, api := range []API{APIAnthropicMessages, APIResponses} {
-		if _, err := New(deferredWire(api, "hosted"), Connection{Endpoint: "https://gw.example.com" + endpointPaths[api]}, modelOf(gotato.ModelFacts{})); err == nil {
+		if _, err := New(deferredWire(api, "hosted"), Connection{Endpoint: "https://gw.example.com" + endpointPaths[api]}, modelOf(core.ModelFacts{})); err == nil {
 			t.Fatalf("%s: an unknown form must be refused", api)
 		}
 	}
@@ -260,13 +261,13 @@ func TestResponsesStreamReadsAToolSearchCall(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"type":"tool_search_call","execution":"client","call_id":"c1","status":"completed","arguments":{"names":["orders.lookup"]}}`), &item); err != nil {
 		t.Fatal(err)
 	}
-	stream := newResponsesDecoder(map[string]string{"search_tools": gotato.SearchToolName})
+	stream := newResponsesDecoder(map[string]string{"search_tools": core.SearchToolName})
 	stream.finishResponsesItem(0, item, nil)
-	if len(stream.queue) != 1 || stream.queue[0].Kind != gotato.ModelEventKindToolCall {
+	if len(stream.queue) != 1 || stream.queue[0].Kind != core.ModelEventKindToolCall {
 		t.Fatalf("queue = %+v", stream.queue)
 	}
 	call := stream.queue[0].ToolCall
-	if call.ToolID != gotato.SearchToolName || string(call.ID) != "c1" || !json.Valid(call.Arguments) || !strings.Contains(string(call.Arguments), "orders.lookup") {
+	if call.ToolID != core.SearchToolName || string(call.ID) != "c1" || !json.Valid(call.Arguments) || !strings.Contains(string(call.Arguments), "orders.lookup") {
 		t.Fatalf("call = %+v (%s)", call, call.Arguments)
 	}
 }
@@ -363,11 +364,11 @@ func playDeferredRuns(t *testing.T, session *gotato.Session) {
 		{"invoice again [quirk:load=shop.invoice]", "shop.invoice"},
 	}
 	for _, prompt := range prompts {
-		result, err := session.Prompt(context.Background(), gotato.UserMessage(prompt.text))
+		result, err := session.Prompt(context.Background(), core.UserMessage(prompt.text))
 		if err != nil || result.Status != gotato.RunStatusCompleted {
 			t.Fatalf("%q: %+v, %v", prompt.text, result, err)
 		}
-		if answer := gotato.TextOf(*result.FinalMessage); !strings.HasPrefix(answer, "tool said: ") || !strings.Contains(answer, prompt.tool+" done") {
+		if answer := core.TextOf(*result.FinalMessage); !strings.HasPrefix(answer, "tool said: ") || !strings.Contains(answer, prompt.tool+" done") {
 			t.Fatalf("%q answered %q", prompt.text, answer)
 		}
 	}
@@ -383,7 +384,7 @@ func playDeferredRuns(t *testing.T, session *gotato.Session) {
 	searches := 0
 	for _, message := range session.Transcript().Messages() {
 		for _, call := range message.ToolCalls {
-			if call.ToolID == gotato.SearchToolName {
+			if call.ToolID == core.SearchToolName {
 				searches++
 			}
 		}

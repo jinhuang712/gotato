@@ -8,10 +8,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
-var gptTestModel = gotato.ModelConfig{Name: "gpt-test", Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)}}
+var gptTestModel = core.ModelConfig{Name: "gpt-test", Facts: core.ModelFacts{Window: core.WindowTokens(200_000)}}
 
 func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 	token := testToken("account-test")
@@ -50,16 +50,16 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{
+	stream, err := client.Stream(context.Background(), core.ModelRequest{
 		SystemInstructions: "system",
-		Messages:           []gotato.Message{gotato.UserMessage("hi")},
+		Messages:           []core.Message{core.UserMessage("hi")},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
 
-	var events []gotato.ModelEvent
+	var events []core.ModelEvent
 	for {
 		event, recvErr := stream.Recv(context.Background())
 		if recvErr != nil {
@@ -70,22 +70,22 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 	if len(events) != 5 {
 		t.Fatalf("events = %+v", events)
 	}
-	if events[0].Kind != gotato.ModelEventKindReasoningDelta || events[0].Text != "thinking" {
+	if events[0].Kind != core.ModelEventKindReasoningDelta || events[0].Text != "thinking" {
 		t.Fatalf("reasoning event = %+v", events[0])
 	}
-	if events[1].Kind != gotato.ModelEventKindReasoningDone || string(events[1].ReasoningArtifact) == "" {
+	if events[1].Kind != core.ModelEventKindReasoningDone || string(events[1].ReasoningArtifact) == "" {
 		t.Fatalf("reasoning done event = %+v", events[1])
 	}
-	if events[2].Kind != gotato.ModelEventKindTextDelta || events[2].Text != "hello" {
+	if events[2].Kind != core.ModelEventKindTextDelta || events[2].Text != "hello" {
 		t.Fatalf("text event = %+v", events[2])
 	}
-	if events[3].Kind != gotato.ModelEventKindUsage || events[3].Usage.TotalTokens != 5 || events[3].Usage.CacheReadTokens != 1 {
+	if events[3].Kind != core.ModelEventKindUsage || events[3].Usage.TotalTokens != 5 || events[3].Usage.CacheReadTokens != 1 {
 		t.Fatalf("usage event = %+v", events[3])
 	}
 	if events[4].Usage != events[3].Usage {
 		t.Fatalf("Done carries %+v, want the Usage event's %+v, as the other wires do", events[4].Usage, events[3].Usage)
 	}
-	if events[4].Kind != gotato.ModelEventKindDone || events[4].StopReason != gotato.StopReasonEndTurn {
+	if events[4].Kind != core.ModelEventKindDone || events[4].StopReason != core.StopReasonEndTurn {
 		t.Fatalf("done event = %+v", events[4])
 	}
 	if request.Model != "gpt-test" || request.Store || !request.Stream || request.Instructions != "system" {
@@ -98,7 +98,7 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 
 func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	artifact := []byte(`{"type":"reasoning","id":"rs_1","encrypted_content":"opaque"}`)
-	body, _, err := encodeResponsesRequest(gptTestModel, gotato.ModelRequest{Messages: []gotato.Message{{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{{Kind: gotato.ContentKindReasoning, Signature: artifact}}}, gotato.UserMessage("next")}}, true)
+	body, _, err := encodeResponsesRequest(gptTestModel, core.ModelRequest{Messages: []core.Message{{Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindReasoning, Signature: artifact}}}, core.UserMessage("next")}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,19 +119,19 @@ func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 func TestResponsesReplaysToolCallItemID(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		call gotato.ToolCall
+		call core.ToolCall
 	}{
-		{name: "signature", call: gotato.ToolCall{ID: "call_1", Signature: []byte("fc_1")}},
-		{name: "packed call ID", call: gotato.ToolCall{ID: "call_1|fc_1"}},
+		{name: "signature", call: core.ToolCall{ID: "call_1", Signature: []byte("fc_1")}},
+		{name: "packed call ID", call: core.ToolCall{ID: "call_1|fc_1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.call.ToolID = "demo.echo"
 			tc.call.Arguments = []byte(`{"value":"x"}`)
-			result := gotato.ToolResult{CallID: tc.call.ID, Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "done"}}}
-			body, _, err := encodeResponsesRequest(gptTestModel, gotato.ModelRequest{Messages: []gotato.Message{
-				gotato.UserMessage("go"),
-				{Role: gotato.RoleAssistant, ToolCalls: []gotato.ToolCall{tc.call}},
-				{Role: gotato.RoleToolResult, ToolResult: &result},
+			result := core.ToolResult{CallID: tc.call.ID, Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "done"}}}
+			body, _, err := encodeResponsesRequest(gptTestModel, core.ModelRequest{Messages: []core.Message{
+				core.UserMessage("go"),
+				{Role: core.RoleAssistant, ToolCalls: []core.ToolCall{tc.call}},
+				{Role: core.RoleToolResult, ToolResult: &result},
 			}}, true)
 			if err != nil {
 				t.Fatal(err)
@@ -173,7 +173,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Tools: []gotato.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Tools: []core.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if toolEvent.Kind != gotato.ModelEventKindToolCall || toolEvent.ToolCall == nil {
+	if toolEvent.Kind != core.ModelEventKindToolCall || toolEvent.ToolCall == nil {
 		t.Fatalf("tool event = %+v", toolEvent)
 	}
 	if toolEvent.ToolCall.ID != "call_1" || string(toolEvent.ToolCall.Signature) != "fc_1" || toolEvent.ToolCall.ToolID != "demo.echo" || string(toolEvent.ToolCall.Arguments) != `{"value":"x"}` {
@@ -193,7 +193,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doneEvent.Kind != gotato.ModelEventKindDone || doneEvent.StopReason != gotato.StopReasonToolCalls {
+	if doneEvent.Kind != core.ModelEventKindDone || doneEvent.StopReason != core.StopReasonToolCalls {
 		t.Fatalf("done event = %+v", doneEvent)
 	}
 }
@@ -214,13 +214,13 @@ func TestResponsesCallWithoutCallIDFailsTheStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Tools: []gotato.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Tools: []core.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
 
-	if event, err := stream.Recv(context.Background()); !gotato.IsCode(err, gotato.CodeModelProtocolFailure) {
+	if event, err := stream.Recv(context.Background()); !core.IsCode(err, core.CodeModelProtocolFailure) {
 		t.Fatalf("event = %+v, err = %v, want model_protocol_failure", event, err)
 	}
 }
@@ -236,8 +236,8 @@ func TestResponsesCutOffDropsTheUnfinishedCallAndReportsMaxTokens(t *testing.T) 
 		`{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_2","call_id":"call_2","name":"`+name+`"}}`,
 		`{"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"value\":\"a long"}`,
 		`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`)
-	if stop != gotato.StopReasonMaxTokens {
-		t.Fatalf("stop reason = %q, want %q", stop, gotato.StopReasonMaxTokens)
+	if stop != core.StopReasonMaxTokens {
+		t.Fatalf("stop reason = %q, want %q", stop, core.StopReasonMaxTokens)
 	}
 	if len(calls) != 1 || calls[0].ID != "call_1" || string(calls[0].Arguments) != `{"value":"x"}` {
 		t.Fatalf("calls = %+v, want only the finished call", calls)
@@ -252,14 +252,14 @@ func TestResponsesCutOffDeliversACallWhoseArgumentsFinished(t *testing.T) {
 		`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`"}}`,
 		`{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{\"value\":\"x\"}"}`,
 		`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`)
-	if stop != gotato.StopReasonMaxTokens || len(calls) != 1 || string(calls[0].Arguments) != `{"value":"x"}` {
-		t.Fatalf("calls %+v, stop %q; want the finished call and %q", calls, stop, gotato.StopReasonMaxTokens)
+	if stop != core.StopReasonMaxTokens || len(calls) != 1 || string(calls[0].Arguments) != `{"value":"x"}` {
+		t.Fatalf("calls %+v, stop %q; want the finished call and %q", calls, stop, core.StopReasonMaxTokens)
 	}
 }
 
 // responsesCallsAndStop streams the given SSE events through a Responses
 // client and returns the Tool calls and the stop reason it reports.
-func responsesCallsAndStop(t *testing.T, events ...string) ([]gotato.ToolCall, gotato.StopReason) {
+func responsesCallsAndStop(t *testing.T, events ...string) ([]core.ToolCall, core.StopReason) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -272,21 +272,21 @@ func responsesCallsAndStop(t *testing.T, events ...string) ([]gotato.ToolCall, g
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{Tools: []gotato.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{Tools: []core.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	var calls []gotato.ToolCall
+	var calls []core.ToolCall
 	for {
 		event, err := stream.Recv(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
 		switch event.Kind {
-		case gotato.ModelEventKindToolCall:
+		case core.ModelEventKindToolCall:
 			calls = append(calls, *event.ToolCall)
-		case gotato.ModelEventKindDone:
+		case core.ModelEventKindDone:
 			return calls, event.StopReason
 		}
 	}
@@ -306,8 +306,8 @@ func testToken(accountID string) string {
 // per fragment; replaying them must still send one output message per
 // block, not one per fragment.
 func TestConvertResponsesMessageJoinsAdjacentText(t *testing.T) {
-	message := gotato.Message{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{
-		{Kind: gotato.ContentKindText, Text: "hel"}, {Kind: gotato.ContentKindText, Text: "lo"}, {Kind: gotato.ContentKindText, Text: " world"},
+	message := core.Message{Role: core.RoleAssistant, Parts: []core.ContentPart{
+		{Kind: core.ContentKindText, Text: "hel"}, {Kind: core.ContentKindText, Text: "lo"}, {Kind: core.ContentKindText, Text: " world"},
 	}}
 	items, err := convertResponsesMessage(message, map[string]string{}, true)
 	if err != nil {
@@ -326,10 +326,10 @@ func TestConvertResponsesMessageJoinsAdjacentText(t *testing.T) {
 }
 
 func TestConvertResponsesMessageToolResultKeepsJSONContent(t *testing.T) {
-	message := gotato.Message{
-		Role:       gotato.RoleToolResult,
-		ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK},
-		Parts:      []gotato.ContentPart{{Kind: gotato.ContentKindJSON, Text: `{"summary":"sunny"}`}},
+	message := core.Message{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK},
+		Parts:      []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"summary":"sunny"}`}},
 	}
 	items, err := convertResponsesMessage(message, map[string]string{}, true)
 	if err != nil {
@@ -345,9 +345,9 @@ func TestConvertResponsesMessageToolResultKeepsJSONContent(t *testing.T) {
 }
 
 func TestConvertResponsesMessageToolResultFallsBackToSafeError(t *testing.T) {
-	message := gotato.Message{
-		Role:       gotato.RoleToolResult,
-		ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusFailed, SafeError: "upstream is down"},
+	message := core.Message{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusFailed, SafeError: "upstream is down"},
 	}
 	items, err := convertResponsesMessage(message, map[string]string{}, true)
 	if err != nil {

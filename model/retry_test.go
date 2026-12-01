@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // countingServer answers 429 with "Retry-After: 0" (so a retry waits for
@@ -32,7 +32,7 @@ func countingServer(t *testing.T, fail int, status int) (*httptest.Server, *atom
 
 func chatClientAt(t *testing.T, endpoint string, opts ...Option) *Client {
 	t.Helper()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: endpoint}, modelOf(gotato.ModelFacts{}), opts...)
+	client, err := New(ChatCompletions{}, Connection{Endpoint: endpoint}, modelOf(core.ModelFacts{}), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func chatClientAt(t *testing.T, endpoint string, opts ...Option) *Client {
 func TestRetryZeroValueTurnsRetriesOff(t *testing.T) {
 	server, calls := countingServer(t, 1, http.StatusServiceUnavailable)
 	client := chatClientAt(t, server.URL, WithRetry(Retry{}))
-	_, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	_, err := client.Stream(context.Background(), core.ModelRequest{})
 	var gerr *Error
 	if !errors.As(err, &gerr) || gerr.StatusCode != 503 || !gerr.Retryable() || calls.Load() != 1 {
 		t.Fatalf("err = %v, calls = %d", err, calls.Load())
@@ -54,7 +54,7 @@ func TestRetryZeroValueTurnsRetriesOff(t *testing.T) {
 func TestTheDefaultRetryIsTwoRetries(t *testing.T) {
 	server, calls := countingServer(t, 2, http.StatusTooManyRequests)
 	client := chatClientAt(t, server.URL)
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil || calls.Load() != 3 {
 		t.Fatalf("err = %v, calls = %d, want 3", err, calls.Load())
 	}
@@ -62,7 +62,7 @@ func TestTheDefaultRetryIsTwoRetries(t *testing.T) {
 
 	server, calls = countingServer(t, 3, http.StatusTooManyRequests)
 	client = chatClientAt(t, server.URL)
-	_, err = client.Stream(context.Background(), gotato.ModelRequest{})
+	_, err = client.Stream(context.Background(), core.ModelRequest{})
 	var gerr *Error
 	if !errors.As(err, &gerr) || gerr.StatusCode != 429 || calls.Load() != 3 {
 		t.Fatalf("err = %v, calls = %d, want a 429 after 3 attempts", err, calls.Load())
@@ -73,7 +73,7 @@ func TestRetryMaxIsHonoured(t *testing.T) {
 	for _, max := range []int{1, 3, 5} {
 		server, calls := countingServer(t, 100, http.StatusServiceUnavailable)
 		client := chatClientAt(t, server.URL, WithRetry(Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}))
-		_, err := client.Stream(context.Background(), gotato.ModelRequest{})
+		_, err := client.Stream(context.Background(), core.ModelRequest{})
 		if err == nil || int(calls.Load()) != max+1 {
 			t.Errorf("Max %d: err = %v, calls = %d, want %d", max, err, calls.Load(), max+1)
 		}
@@ -113,7 +113,7 @@ func TestRetryAfterIsCappedByMaxWait(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	start := time.Now()
-	stream, err := client.Stream(ctx, gotato.ModelRequest{})
+	stream, err := client.Stream(ctx, core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestRetryMaxBoundsTheRestartsOfACutStream(t *testing.T) {
 			retry = Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}
 		}
 		client := chatClientAt(t, server.URL, WithRetry(retry))
-		stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+		stream, err := client.Stream(context.Background(), core.ModelRequest{})
 		if err == nil {
 			_, err = collectEvents(t, stream)
 			_ = stream.Close()

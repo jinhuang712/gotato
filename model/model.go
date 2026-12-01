@@ -12,7 +12,7 @@
 //   - a Classifier, set with WithClassifier, says what a failure means:
 //     DefaultClassifier holds this package's own tables.
 //
-// The model is a gotato.ModelConfig: its name, its facts (the window, the cache
+// The model is a core.ModelConfig: its name, its facts (the window, the cache
 // retention, how it takes reasoning) and its default sampling. Gotato keeps no
 // table of providers or models and guesses nothing from a name or an address:
 // what the model is, the team states.
@@ -20,12 +20,12 @@
 //	client, err := model.New(model.AnthropicMessages{}, model.Connection{
 //		Endpoint: "https://llm.example.com/v1/messages",
 //		APIKey:   key,
-//	}, gotato.ModelConfig{
+//	}, core.ModelConfig{
 //		Name:  "a-model",
-//		Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)},
+//		Facts: core.ModelFacts{Window: core.WindowTokens(200_000)},
 //	})
 //
-// The package builds on the provider-neutral gotato Model contract and
+// The package builds on the provider-neutral Model contract of core and
 // net/http only. Request encoding, retries, SSE reading and the reading of
 // provider errors live here, outside Core.
 package model
@@ -38,7 +38,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Option is a setting of New beyond the wire, the Connection and the model:
@@ -56,13 +56,13 @@ func WithClassifier(classifier Classifier) Option {
 	return func(o *options) { o.classify = classifier }
 }
 
-// Client is a gotato.Model that streams from one endpoint over one wire API.
+// Client is a core.Model that streams from one endpoint over one wire API.
 // It keeps no per-request state, so one Client serves many concurrent Runs.
 type Client struct {
 	wire       WireAPI
 	conn       Connection
 	httpClient *http.Client
-	model      gotato.ModelConfig
+	model      core.ModelConfig
 	retry      Retry
 	classify   Classifier
 }
@@ -71,12 +71,12 @@ type Client struct {
 // refusal here is a mistake in the settings, and every one is reported before
 // the first call to Stream.
 //
-// The model's window must be stated, with gotato.WindowTokens(n) for n above 0
-// or gotato.WindowUnknown(): a window left out is never an accident. Every
+// The model's window must be stated, with core.WindowTokens(n) for n above 0
+// or core.WindowUnknown(): a window left out is never an accident. Every
 // other fact may be left out. A team that omits RoundReasoning sends the
 // provider more reasoning than it takes, and one that omits CacheRetention
 // gets the provider's default retention; a provider accepts both.
-func New(wire WireAPI, conn Connection, model gotato.ModelConfig, opts ...Option) (*Client, error) {
+func New(wire WireAPI, conn Connection, model core.ModelConfig, opts ...Option) (*Client, error) {
 	if err := checkWire(wire); err != nil {
 		return nil, err
 	}
@@ -152,12 +152,12 @@ func applyOptions(opts []Option) (options, Retry, error) {
 
 // checkModel refuses a model this package cannot call: no name, a window not
 // stated or not usable, a negative retention, a temperature no provider takes.
-func checkModel(model gotato.ModelConfig) error {
+func checkModel(model core.ModelConfig) error {
 	if strings.TrimSpace(model.Name) == "" {
 		return fmt.Errorf("model: ModelConfig.Name is required")
 	}
 	if !model.Facts.Window.Stated() {
-		return fmt.Errorf("model: ModelConfig.Facts.Window is not stated: use gotato.WindowTokens(n) with n > 0, or gotato.WindowUnknown()")
+		return fmt.Errorf("model: ModelConfig.Facts.Window is not stated: use core.WindowTokens(n) with n > 0, or core.WindowUnknown()")
 	}
 	if err := model.Facts.Window.Valid(); err != nil {
 		return fmt.Errorf("model: ModelConfig.Facts.Window: %w", err)
@@ -171,9 +171,9 @@ func checkModel(model gotato.ModelConfig) error {
 	return nil
 }
 
-// Config implements gotato.Model: the ModelConfig the Client was built with,
+// Config implements core.Model: the ModelConfig the Client was built with,
 // which the runtime reads for the model's facts and default sampling.
-func (c *Client) Config() gotato.ModelConfig {
+func (c *Client) Config() core.ModelConfig {
 	config := c.model
 	if config.Sampling.Temperature != nil {
 		temperature := *config.Sampling.Temperature
@@ -189,7 +189,7 @@ func (c *Client) fail(failure Failure) *Error { return newError(failure, c.class
 // request is an *Error; a stream cut after its headers is sent again within
 // the Retry (see stream.go). Closing the stream, or canceling ctx, ends the
 // connection.
-func (c *Client) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (c *Client) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -270,4 +270,4 @@ func (c *Client) retryWait(header http.Header, attempt int) time.Duration {
 }
 
 // Client implements this Extension, which the compiler checks here.
-var _ gotato.Model = (*Client)(nil)
+var _ core.Model = (*Client)(nil)

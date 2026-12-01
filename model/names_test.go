@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestFunctionNamesStayReadable(t *testing.T) {
@@ -52,22 +52,22 @@ func TestAssignFunctionNameResolvesCollisions(t *testing.T) {
 // by ID and '.' sorts before '_', so a.b used to claim a_b first, and the
 // chat and Responses adapters named the history's calls before the Tools.
 func TestAcceptedToolIDsKeepTheirNamesInACollision(t *testing.T) {
-	call := gotato.AssistantMessage("")
-	call.ToolCalls = []gotato.ToolCall{{ID: "call_1", ToolID: "a.b", Arguments: []byte(`{}`)}}
-	result := gotato.Message{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "call_1", Status: gotato.ToolResultStatusOK}}
-	requests := map[string]gotato.ModelRequest{
+	call := core.AssistantMessage("")
+	call.ToolCalls = []core.ToolCall{{ID: "call_1", ToolID: "a.b", Arguments: []byte(`{}`)}}
+	result := core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "call_1", Status: core.ToolResultStatusOK}}
+	requests := map[string]core.ModelRequest{
 		"tools only": {
-			Messages: []gotato.Message{gotato.UserMessage("go")},
-			Tools:    []gotato.ToolSpec{{ID: "a.b"}, {ID: "a_b"}},
+			Messages: []core.Message{core.UserMessage("go")},
+			Tools:    []core.ToolSpec{{ID: "a.b"}, {ID: "a_b"}},
 		},
 		"history first": {
-			Messages: []gotato.Message{gotato.UserMessage("go"), call, result},
-			Tools:    []gotato.ToolSpec{{ID: "a.b"}, {ID: "a_b"}},
+			Messages: []core.Message{core.UserMessage("go"), call, result},
+			Tools:    []core.ToolSpec{{ID: "a.b"}, {ID: "a_b"}},
 		},
 	}
 	for _, api := range wireAPIs {
 		for label, request := range requests {
-			_, names, err := wireEncoders[api](modelOf(gotato.ModelFacts{}), request)
+			_, names, err := wireEncoders[api](modelOf(core.ModelFacts{}), request)
 			if err != nil {
 				t.Fatalf("%s, %s: %v", api, label, err)
 			}

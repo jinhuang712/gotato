@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // maxFunctionName is the provider limit on function names
@@ -82,7 +82,7 @@ func shortHash(id string, n int) string {
 // IDs that providers accept claim their own names first, so when two IDs
 // sanitize to the same name (a.b and a_b), the rewritten one takes the hash
 // and a_b goes out unchanged, whatever order the IDs come in.
-func functionNames(request gotato.ModelRequest) (map[string]string, error) {
+func functionNames(request core.ModelRequest) (map[string]string, error) {
 	ids := make([]string, 0, len(request.Tools))
 	for _, spec := range request.Tools {
 		ids = append(ids, spec.ID)

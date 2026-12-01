@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
 )
 
@@ -140,5 +140,5 @@ const transportMessage = "the request could not be sent"
 // protocolFailure is the error of a reply that breaks the wire API's rules:
 // the runtime ends the Run with the code model_protocol_failure.
 func protocolFailure(format string, args ...any) error {
-	return &gotato.RuntimeError{Code: gotato.CodeModelProtocolFailure, Operation: "ModelStream", Message: "model: " + fmt.Sprintf(format, args...)}
+	return &core.RuntimeError{Code: core.CodeModelProtocolFailure, Operation: "ModelStream", Message: "model: " + fmt.Sprintf(format, args...)}
 }

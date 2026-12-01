@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 type anthropicUsage struct {
@@ -60,9 +60,9 @@ type anthropicBlockState struct {
 type anthropicDecoder struct {
 	nameMap  map[string]string
 	blocks   map[int]*anthropicBlockState
-	queue    []gotato.ModelEvent
+	queue    []core.ModelEvent
 	usage    anthropicUsage
-	stop     gotato.StopReason
+	stop     core.StopReason
 	model    string
 	finished bool
 }
@@ -73,7 +73,7 @@ func newAnthropicDecoder(names map[string]string) *anthropicDecoder {
 
 // Decode reads one event. A body that ends before message_stop is handed back
 // to the stream loop as an interruption.
-func (s *anthropicDecoder) Decode(event SSEEvent) ([]gotato.ModelEvent, bool, error) {
+func (s *anthropicDecoder) Decode(event SSEEvent) ([]core.ModelEvent, bool, error) {
 	var err error
 	if !event.End && event.Data != "" {
 		var parsed anthropicEvent
@@ -129,12 +129,12 @@ func (s *anthropicDecoder) startBlock(event anthropicEvent) {
 	switch block.kind {
 	case "text":
 		if event.ContentBlock.Text != "" {
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: event.ContentBlock.Text})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: event.ContentBlock.Text})
 		}
 	case "thinking":
 		if event.ContentBlock.Thinking != "" {
 			block.thinking.WriteString(event.ContentBlock.Thinking)
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDelta, Text: event.ContentBlock.Thinking})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDelta, Text: event.ContentBlock.Thinking})
 		}
 	}
 }
@@ -149,14 +149,14 @@ func (s *anthropicDecoder) blockDelta(event anthropicEvent) {
 	switch event.Delta.Type {
 	case "text_delta":
 		if event.Delta.Text != "" {
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: event.Delta.Text})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: event.Delta.Text})
 		}
 	case "input_json_delta":
 		block.input.WriteString(event.Delta.PartialJSON)
 	case "thinking_delta":
 		if event.Delta.Thinking != "" {
 			block.thinking.WriteString(event.Delta.Thinking)
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDelta, Text: event.Delta.Thinking})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDelta, Text: event.Delta.Thinking})
 		}
 	case "signature_delta":
 		block.signature += event.Delta.Signature
@@ -188,11 +188,11 @@ func (s *anthropicDecoder) messageDelta(event anthropicEvent) error {
 func (s *anthropicDecoder) stopMessage() {
 	usage := s.gotatoUsage()
 	if s.stop == "" {
-		s.stop = gotato.StopReasonEndTurn
+		s.stop = core.StopReasonEndTurn
 	}
 	s.queue = append(s.queue,
-		gotato.ModelEvent{Kind: gotato.ModelEventKindUsage, Usage: usage},
-		gotato.ModelEvent{Kind: gotato.ModelEventKindDone, StopReason: s.stop, Usage: usage, Model: s.model})
+		core.ModelEvent{Kind: core.ModelEventKindUsage, Usage: usage},
+		core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: s.stop, Usage: usage, Model: s.model})
 	s.finished = true
 }
 
@@ -217,21 +217,21 @@ func (s *anthropicDecoder) finishBlock(block *anthropicBlockState) error {
 		if original, ok := s.nameMap[name]; ok {
 			name = original
 		}
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindToolCall, ToolCall: &gotato.ToolCall{
-			ID: gotato.ToolCallID(block.id), ToolID: name, Arguments: []byte(arguments),
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{
+			ID: core.ToolCallID(block.id), ToolID: name, Arguments: []byte(arguments),
 		}})
 	case "thinking":
 		artifact, err := json.Marshal(anthropicBlock{"type": "thinking", "thinking": block.thinking.String(), "signature": block.signature})
 		if err != nil {
 			return err
 		}
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
 	case "redacted_thinking":
 		artifact, err := json.Marshal(anthropicBlock{"type": "redacted_thinking", "data": block.data})
 		if err != nil {
 			return err
 		}
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
 	}
 	return nil
 }
@@ -254,11 +254,11 @@ func (s *anthropicDecoder) mergeUsage(delta anthropicUsage) {
 }
 
 // gotatoUsage converts provider counts: the provider reports uncached input
-// separately from cache reads and writes, and gotato.Usage counts all of them
+// separately from cache reads and writes, and core.Usage counts all of them
 // as input.
-func (s *anthropicDecoder) gotatoUsage() gotato.Usage {
+func (s *anthropicDecoder) gotatoUsage() core.Usage {
 	input := s.usage.InputTokens + s.usage.CacheReadInputTokens + s.usage.CacheCreationInputTokens
-	return gotato.Usage{
+	return core.Usage{
 		InputTokens:      input,
 		OutputTokens:     s.usage.OutputTokens,
 		TotalTokens:      input + s.usage.OutputTokens,
@@ -269,16 +269,16 @@ func (s *anthropicDecoder) gotatoUsage() gotato.Usage {
 
 // anthropicStopReason maps a stop_reason; ok is false for one it does not
 // know, which fails the stream rather than ending the Turn cleanly.
-func anthropicStopReason(reason string) (stop gotato.StopReason, ok bool) {
+func anthropicStopReason(reason string) (stop core.StopReason, ok bool) {
 	switch reason {
 	case "tool_use":
-		return gotato.StopReasonToolCalls, true
+		return core.StopReasonToolCalls, true
 	case "max_tokens":
-		return gotato.StopReasonMaxTokens, true
+		return core.StopReasonMaxTokens, true
 	case "refusal":
-		return gotato.StopReasonError, true
+		return core.StopReasonError, true
 	case "end_turn", "stop_sequence":
-		return gotato.StopReasonEndTurn, true
+		return core.StopReasonEndTurn, true
 	}
 	return "", false
 }

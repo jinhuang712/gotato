@@ -38,7 +38,7 @@ var allowedImports = map[string][]string{
 	"gotato":          {"core", "internal/hostlink", "internal/text", "ref"},
 	"record":          {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
 	"store":           {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"model":           {"gotato", "internal/text"},                                                       // text.Cut: an error body is cut on a rune boundary
+	"model":           {"core", "internal/text"},                                                         // text.Cut: an error body is cut on a rune boundary
 	"ref":             {},
 	"testkit":         {"gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"store/storetest": {"gotato", "record", "store"},
@@ -283,7 +283,7 @@ func TestOrderProblems(t *testing.T) {
 		{"record", []string{p("gotato"), p("ref"), p("internal/text")}, 0},
 		{"gotato", []string{p("core"), p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
 		{"core", []string{p("ref")}, 0},
-		{"model", []string{p("gotato")}, 0},
+		{"model", []string{p("core")}, 0},
 		{"adapter/http", []string{p("host"), p("store")}, 0},
 		{"store", []string{p("host")}, 1},
 		{"store", []string{p("profile")}, 1},

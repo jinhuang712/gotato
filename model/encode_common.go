@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // replayArguments returns a past Tool Call's arguments in a form every wire
@@ -31,12 +31,12 @@ func isJSONObject(data []byte) bool {
 
 // toolResultText renders a Tool Result Message as text for a provider. Every
 // text-bearing Part kind counts, because a typed Tool returns its output as a
-// ContentKindJSON Part; gotato.TextOf would drop it.
-func toolResultText(message gotato.Message) string {
+// ContentKindJSON Part; core.TextOf would drop it.
+func toolResultText(message core.Message) string {
 	var b strings.Builder
 	for _, part := range message.Parts {
 		switch part.Kind {
-		case gotato.ContentKindText, gotato.ContentKindReasoning, gotato.ContentKindJSON:
+		case core.ContentKindText, core.ContentKindReasoning, core.ContentKindJSON:
 			b.WriteString(part.Text)
 		}
 	}
@@ -46,7 +46,7 @@ func toolResultText(message gotato.Message) string {
 // toolResultOutput is the text a provider is sent for a Tool Result: its
 // output, or the safe error text when it has none, or a placeholder, since no
 // wire API accepts an empty one.
-func toolResultOutput(message gotato.Message) string {
+func toolResultOutput(message core.Message) string {
 	text := toolResultText(message)
 	if text == "" && message.ToolResult != nil {
 		text = message.ToolResult.SafeError
@@ -60,7 +60,7 @@ func toolResultOutput(message gotato.Message) string {
 // toolSchema returns a Tool's input schema for the wire: the spec's own, or
 // fallback when it has none (each wire API names its own empty schema). A
 // schema that is not valid JSON is refused.
-func toolSchema(spec gotato.ToolSpec, fallback string) (json.RawMessage, error) {
+func toolSchema(spec core.ToolSpec, fallback string) (json.RawMessage, error) {
 	schema := spec.InputSchema
 	if len(schema) == 0 {
 		schema = []byte(fallback)
@@ -74,21 +74,21 @@ func toolSchema(spec gotato.ToolSpec, fallback string) (json.RawMessage, error) 
 // refuseReasoningConfig refuses a request that sets Sampling.ReasoningEffort
 // or ReasoningSummary on a wire API that sends neither; the setting would
 // otherwise be accepted and do nothing.
-func refuseReasoningConfig(wire string, sampling gotato.Sampling) error {
+func refuseReasoningConfig(wire string, sampling core.Sampling) error {
 	if sampling.ReasoningEffort == "" && sampling.ReasoningSummary == "" {
 		return nil
 	}
-	return gotato.ErrorOf(gotato.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningEffort and ReasoningSummary are not sent by %s; use the Responses wire or leave them empty", wire))
+	return core.ErrorOf(core.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningEffort and ReasoningSummary are not sent by %s; use the Responses wire or leave them empty", wire))
 }
 
 // refuseReasoningSummary refuses a request that sets Sampling.ReasoningSummary
 // on a wire API that sends the effort and not the summary; the setting would
 // otherwise be accepted and do nothing.
-func refuseReasoningSummary(wire string, sampling gotato.Sampling) error {
+func refuseReasoningSummary(wire string, sampling core.Sampling) error {
 	if sampling.ReasoningSummary == "" {
 		return nil
 	}
-	return gotato.ErrorOf(gotato.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningSummary is not sent by %s; use the Responses wire or leave it empty", wire))
+	return core.ErrorOf(core.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningSummary is not sent by %s; use the Responses wire or leave it empty", wire))
 }
 
 // bearerRequest finishes an encoded body as a Request of the OpenAI wire APIs:

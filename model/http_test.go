@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -31,7 +32,7 @@ func TestClientHonorsRetryAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestClientDoesNotRetryTerminalQuota(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = client.Stream(context.Background(), gotato.ModelRequest{})
+	_, err = client.Stream(context.Background(), core.ModelRequest{})
 	var modelErr *Error
 	if !errors.As(err, &modelErr) {
 		t.Fatalf("err = %v", err)
@@ -88,7 +89,7 @@ func TestClientRetriesBeforeStreamStarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := client.Stream(context.Background(), gotato.ModelRequest{})
+	stream, err := client.Stream(context.Background(), core.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestTransportErrorMessageDoesNotNameTheEndpoint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = client.Stream(context.Background(), gotato.ModelRequest{})
+			_, err = client.Stream(context.Background(), core.ModelRequest{})
 			var gerr *Error
 			if !errors.As(err, &gerr) {
 				t.Fatalf("err = %v, want *Error", err)
@@ -156,7 +157,7 @@ func TestA200WithAJSONErrorBodySurfacesTheProvidersError(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("hi")}})
+				stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}})
 				if err == nil {
 					_, err = collectEvents(t, stream)
 				}
@@ -196,7 +197,7 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	recorder := testkit.RecordEvents(session)
-	if _, err := session.Prompt(context.Background(), gotato.UserMessage("hi")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 	retries := recorder.OfKind(gotato.EventKindModelRetried)
@@ -285,7 +286,7 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 				}
 				defer func() { _ = session.Close(context.Background()) }()
 				recorder := testkit.RecordEvents(session)
-				if _, err := session.Prompt(context.Background(), gotato.UserMessage("hi")); err != nil {
+				if _, err := session.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 					t.Fatal(err)
 				}
 				retries := recorder.OfKind(gotato.EventKindModelRetried)

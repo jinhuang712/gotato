@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
@@ -29,7 +30,7 @@ func TestRoundReasoningModelsSendOnlyTheCurrentRoundsReasoning(t *testing.T) {
 	for _, api := range wireAPIs {
 		tc := struct{ api API }{api}
 		t.Run(string(tc.api), func(t *testing.T) {
-			rules := gotato.ModelFacts{RoundReasoning: true}
+			rules := core.ModelFacts{RoundReasoning: true}
 			body := encodeWith(t, tc.api, rules, twoRounds(tc.api))
 			for _, earlier := range []string{"r1", "r2"} {
 				if strings.Contains(body, sentReasoning(tc.api, earlier)) {
@@ -54,16 +55,16 @@ func TestRoundReasoningModelsSendOnlyTheCurrentRoundsReasoning(t *testing.T) {
 // reasoning item, so no item names an output whose reasoning is gone.
 func TestResponsesLeavesOutTheItemIDsOfEarlierRounds(t *testing.T) {
 	messages := twoRounds(APIResponses)
-	messages[1].ToolCalls = []gotato.ToolCall{{ID: "c1|fc_1", ToolID: "echo", Arguments: []byte(`{}`)}}
-	messages[5].ToolCalls = []gotato.ToolCall{{ID: "c3|fc_3", ToolID: "echo", Arguments: []byte(`{}`)}}
-	openai := encodeWith(t, APIResponses, gotato.ModelFacts{RoundReasoning: true}, messages)
+	messages[1].ToolCalls = []core.ToolCall{{ID: "c1|fc_1", ToolID: "echo", Arguments: []byte(`{}`)}}
+	messages[5].ToolCalls = []core.ToolCall{{ID: "c3|fc_3", ToolID: "echo", Arguments: []byte(`{}`)}}
+	openai := encodeWith(t, APIResponses, core.ModelFacts{RoundReasoning: true}, messages)
 	if strings.Contains(openai, "fc_1") || !strings.Contains(openai, `"call_id":"c1"`) {
 		t.Errorf("the earlier Round's call keeps its item ID, or lost its call:\n%s", openai)
 	}
 	if !strings.Contains(openai, "fc_3") {
 		t.Errorf("the current Round's call lost its item ID:\n%s", openai)
 	}
-	if other := encodeWith(t, APIResponses, gotato.ModelFacts{}, messages); !strings.Contains(other, "fc_1") {
+	if other := encodeWith(t, APIResponses, core.ModelFacts{}, messages); !strings.Contains(other, "fc_1") {
 		t.Errorf("a model that takes all reasoning lost an item ID:\n%s", other)
 	}
 }
@@ -75,7 +76,7 @@ func TestResponsesLeavesOutTheItemIDsOfEarlierRounds(t *testing.T) {
 func TestAModelWithNoStatedFactsGetsEveryReasoningAndNothingElse(t *testing.T) {
 	for _, api := range wireAPIs {
 		t.Run(string(api), func(t *testing.T) {
-			body := encodeWith(t, api, gotato.ModelFacts{}, twoRounds(api))
+			body := encodeWith(t, api, core.ModelFacts{}, twoRounds(api))
 			for _, label := range []string{"r1", "r2", "r3"} {
 				if !strings.Contains(body, sentReasoning(api, label)) {
 					t.Errorf("reasoning %s is missing:\n%s", label, body)
@@ -143,7 +144,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			if calls == 1 {
 				if steer {
-					if err := target.Steer(context.Background(), gotato.UserMessage("also check b")); err != nil {
+					if err := target.Steer(context.Background(), core.UserMessage("also check b")); err != nil {
 						t.Errorf("steer: %v", err)
 					}
 				}
@@ -156,7 +157,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 				writeSSE(t, w, event)
 			}
 		}))
-		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{RoundReasoning: true}))
+		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{RoundReasoning: true}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -168,7 +169,7 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 		live = created
 		mu.Unlock()
 		ctx := context.Background()
-		first, _ := created.Prompt(ctx, gotato.UserMessage("check a"))
+		first, _ := created.Prompt(ctx, core.UserMessage("check a"))
 		if first.Status != gotato.RunStatusFailed {
 			t.Fatalf("steer=%v: the first Run settled %q, want failed at its second Turn", steer, first.Status)
 		}
@@ -203,13 +204,13 @@ func TestASteerStartsANewRoundAndAContinueDoesNot(t *testing.T) {
 func TestAnthropicBindsThinkingOnlyWhereTheFactIsStated(t *testing.T) {
 	const binding = `{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"}}`
 	for _, tc := range []struct {
-		facts gotato.ModelFacts
+		facts core.ModelFacts
 		want  bool
 	}{
-		{gotato.ModelFacts{ThinkingBinding: true}, true},
-		{gotato.ModelFacts{ThinkingBinding: true, RoundReasoning: true}, true},
-		{gotato.ModelFacts{RoundReasoning: true}, false},
-		{gotato.ModelFacts{}, false},
+		{core.ModelFacts{ThinkingBinding: true}, true},
+		{core.ModelFacts{ThinkingBinding: true, RoundReasoning: true}, true},
+		{core.ModelFacts{RoundReasoning: true}, false},
+		{core.ModelFacts{}, false},
 	} {
 		body := encodeWith(t, APIAnthropicMessages, tc.facts, twoRounds(APIAnthropicMessages))
 		thinking, ok := topLevel(t, body)["thinking"]
@@ -247,11 +248,11 @@ func TestAnthropicBindingSendsItsBetaHeader(t *testing.T) {
 		if tc.configured != "" {
 			headers["anthropic-beta"] = tc.configured
 		}
-		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k", Headers: headers}, modelOf(gotato.ModelFacts{ThinkingBinding: tc.binding}))
+		client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k", Headers: headers}, modelOf(core.ModelFacts{ThinkingBinding: tc.binding}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		stream, err := client.Stream(context.Background(), gotato.ModelRequest{Messages: []gotato.Message{gotato.UserMessage("q")}})
+		stream, err := client.Stream(context.Background(), core.ModelRequest{Messages: []core.Message{core.UserMessage("q")}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -287,7 +288,7 @@ func TestAnthropicMarksTheRoundsStartForTheCache(t *testing.T) {
 		t.Fatalf("no block with text %q", text)
 		return false
 	}
-	claude := gotato.ModelFacts{RoundReasoning: true}
+	claude := core.ModelFacts{RoundReasoning: true}
 	newRound := twoRounds(APIAnthropicMessages)[:5]
 	if !marked(encodeWith(t, APIAnthropicMessages, claude, newRound), "q1") {
 		t.Error("the first request of a Round does not mark the start of the Round before it")
@@ -295,7 +296,7 @@ func TestAnthropicMarksTheRoundsStartForTheCache(t *testing.T) {
 	if !marked(encodeWith(t, APIAnthropicMessages, claude, twoRounds(APIAnthropicMessages)), "q2") {
 		t.Error("a request in a tool loop does not mark the start of its Round")
 	}
-	if marked(encodeWith(t, APIAnthropicMessages, gotato.ModelFacts{}, newRound), "q1") {
+	if marked(encodeWith(t, APIAnthropicMessages, core.ModelFacts{}, newRound), "q1") {
 		t.Error("a model that takes all reasoning got a marker it does not need: its prefix only grows")
 	}
 }
@@ -332,12 +333,12 @@ func TestTheRequestIsTheSameAfterAReload(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(gotato.ModelFacts{RoundReasoning: true}))
+	client, err := New(AnthropicMessages{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(core.ModelFacts{RoundReasoning: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	agents := profile.NewRegistry(nil)
-	if err := agents.RegisterAgentProfileInline(profile.AgentProfile{Name: "a", Model: client, Instruction: "sys", Tools: []gotato.Tool{testkit.NewFakeTool("echo", "echoed")}}); err != nil {
+	if err := agents.RegisterAgentProfileInline(profile.AgentProfile{Name: "a", Model: client, Instruction: "sys", Tools: []core.Tool{testkit.NewFakeTool("echo", "echoed")}}); err != nil {
 		t.Fatal(err)
 	}
 	mem := store.NewMemoryStore()
@@ -529,7 +530,7 @@ func TestFakeRequestOnlyGrowsAtItsEndWithReasoning(t *testing.T) {
 				if i > 0 {
 					newRound[len(fake.Requests())] = true
 				}
-				result, err := session.Prompt(context.Background(), gotato.UserMessage(prompt))
+				result, err := session.Prompt(context.Background(), core.UserMessage(prompt))
 				if err != nil || result.Status != gotato.RunStatusCompleted {
 					t.Fatalf("%q: %+v, %v", prompt, result, err)
 				}

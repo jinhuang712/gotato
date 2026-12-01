@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // responsesDecoder reads the reply of one Responses attempt.
@@ -13,7 +13,7 @@ type responsesDecoder struct {
 	nameMap  map[string]string
 	calls    map[int]*responsesCall
 	texts    map[int]bool
-	queue    []gotato.ModelEvent
+	queue    []core.ModelEvent
 	model    string
 	finished bool
 	terminal error
@@ -88,7 +88,7 @@ type responsesEvent struct {
 // Decode reads one event. A body that ends before a response.completed,
 // response.incomplete or response.failed is handed back to the stream loop as
 // an interruption.
-func (s *responsesDecoder) Decode(event SSEEvent) ([]gotato.ModelEvent, bool, error) {
+func (s *responsesDecoder) Decode(event SSEEvent) ([]core.ModelEvent, bool, error) {
 	if !event.End && event.Data != "" && event.Data != "[DONE]" {
 		var parsed responsesEvent
 		if err := json.Unmarshal([]byte(event.Data), &parsed); err != nil {
@@ -134,7 +134,7 @@ func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []by
 		s.queueResponsesText(event)
 	case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
 		if event.Delta != "" {
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDelta, Text: event.Delta})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDelta, Text: event.Delta})
 		}
 	case "response.function_call_arguments.delta":
 		call := s.responsesCallAt(event.OutputIndex)
@@ -156,7 +156,7 @@ func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []by
 func (s *responsesDecoder) queueResponsesText(event responsesEvent) {
 	if event.Delta != "" {
 		s.texts[event.OutputIndex] = true
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: event.Delta})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: event.Delta})
 	}
 }
 
@@ -260,7 +260,7 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 	if err == nil && len(raw) > 0 {
 		artifact = append([]byte(nil), raw...)
 	}
-	s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+	s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
 }
 
 // queueResponsesMessage queues the text of a finished message item whose text
@@ -268,7 +268,7 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 func (s *responsesDecoder) queueResponsesMessage(item responsesOutputItem) {
 	for _, content := range item.Content {
 		if content.Type == "output_text" && content.Text != "" {
-			s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: content.Text})
+			s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: content.Text})
 		}
 	}
 }
@@ -280,7 +280,7 @@ func (s *responsesDecoder) searchToolName() string {
 			return name
 		}
 	}
-	return gotato.SearchToolName
+	return core.SearchToolName
 }
 
 // emitResponsesCall queues a call's ToolCall event. It returns false when the
@@ -306,12 +306,12 @@ func (s *responsesDecoder) emitResponsesCall(index int) bool {
 	}
 	// The call ID is the one the Session and its Tool Result use. The
 	// provider's item ID is adapter-owned, so it travels as the Signature.
-	toolCall := &gotato.ToolCall{ID: gotato.ToolCallID(call.callID), ToolID: name, Arguments: []byte(arguments)}
+	toolCall := &core.ToolCall{ID: core.ToolCallID(call.callID), ToolID: name, Arguments: []byte(arguments)}
 	if call.id != "" {
 		toolCall.Signature = []byte(call.id)
 	}
 	// [LIMITATION] a tool call's arguments are emitted whole once complete, never as partial JSON, because the Session runs a call only on complete arguments.
-	s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindToolCall, ToolCall: toolCall})
+	s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: toolCall})
 	return true
 }
 
@@ -332,13 +332,13 @@ func (s *responsesDecoder) finishResponsesResponse(response *responsesResponse) 
 		return
 	}
 	usage := s.queueResponsesUsage(response)
-	s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindDone, StopReason: s.toolCallsStop(stop), Usage: usage, Model: s.model})
+	s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: s.toolCallsStop(stop), Usage: usage, Model: s.model})
 	s.finished = true
 }
 
 // emitResponsesCalls queues the calls not yet delivered, in output order. It
 // fails the stream and returns false at a call it cannot deliver.
-func (s *responsesDecoder) emitResponsesCalls(stop gotato.StopReason) bool {
+func (s *responsesDecoder) emitResponsesCalls(stop core.StopReason) bool {
 	indices := make([]int, 0, len(s.calls))
 	for index := range s.calls {
 		indices = append(indices, index)
@@ -347,7 +347,7 @@ func (s *responsesDecoder) emitResponsesCalls(stop gotato.StopReason) bool {
 	for _, index := range indices {
 		// A call that the output limit cut off has incomplete arguments, so
 		// it is not delivered.
-		if stop == gotato.StopReasonMaxTokens && !s.calls[index].argumentsDone {
+		if stop == core.StopReasonMaxTokens && !s.calls[index].argumentsDone {
 			continue
 		}
 		if !s.emitResponsesCall(index) {
@@ -362,10 +362,10 @@ func (s *responsesDecoder) emitResponsesCalls(stop gotato.StopReason) bool {
 
 // queueResponsesUsage queues the response's usage, when it has one, and
 // returns it.
-func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) gotato.Usage {
-	var usage gotato.Usage
+func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) core.Usage {
+	var usage core.Usage
 	if response.Usage != nil {
-		usage = gotato.Usage{
+		usage = core.Usage{
 			InputTokens:  response.Usage.InputTokens,
 			OutputTokens: response.Usage.OutputTokens,
 			TotalTokens:  response.Usage.TotalTokens,
@@ -374,18 +374,18 @@ func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) gota
 			usage.CacheReadTokens = details.CachedTokens
 			usage.CacheWriteTokens = details.CacheWriteTokens
 		}
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindUsage, Usage: usage})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindUsage, Usage: usage})
 	}
 	return usage
 }
 
 // toolCallsStop is the stop of a response with its calls delivered.
-func (s *responsesDecoder) toolCallsStop(stop gotato.StopReason) gotato.StopReason {
+func (s *responsesDecoder) toolCallsStop(stop core.StopReason) core.StopReason {
 	// Delivered calls make the stop StopReasonToolCalls, unless the output limit
 	// cut the response off: StopReasonMaxTokens stays, so the agent learns it.
 	for _, call := range s.calls {
-		if call.emitted && stop != gotato.StopReasonMaxTokens {
-			stop = gotato.StopReasonToolCalls
+		if call.emitted && stop != core.StopReasonMaxTokens {
+			stop = core.StopReasonToolCalls
 			break
 		}
 	}
@@ -396,17 +396,17 @@ func (s *responsesDecoder) toolCallsStop(stop gotato.StopReason) gotato.StopReas
 // not know, which fails the stream.
 func responsesStopReason(status string, details *struct {
 	Reason string `json:"reason"`
-}) (stop gotato.StopReason, ok bool) {
+}) (stop core.StopReason, ok bool) {
 	switch status {
 	case "incomplete":
 		if details != nil && details.Reason == "max_output_tokens" {
-			return gotato.StopReasonMaxTokens, true
+			return core.StopReasonMaxTokens, true
 		}
-		return gotato.StopReasonError, true
+		return core.StopReasonError, true
 	case "failed", "canceled", "cancelled":
-		return gotato.StopReasonError, true
+		return core.StopReasonError, true
 	case "", "completed":
-		return gotato.StopReasonEndTurn, true
+		return core.StopReasonEndTurn, true
 	}
 	return "", false
 }

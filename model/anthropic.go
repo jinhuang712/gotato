@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 const (
@@ -128,10 +128,10 @@ type anthropicTool struct {
 	DeferLoading bool `json:"defer_loading,omitempty"`
 }
 
-// blockRef locates the last content block a gotato Message produced.
+// blockRef locates the last content block a core Message produced.
 type blockRef struct{ message, block int }
 
-func encodeAnthropicRequest(model gotato.ModelConfig, request gotato.ModelRequest, native bool) ([]byte, map[string]string, error) {
+func encodeAnthropicRequest(model core.ModelConfig, request core.ModelRequest, native bool) ([]byte, map[string]string, error) {
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
 		return nil, nil, err
 	}
@@ -175,7 +175,7 @@ func encodeAnthropicRequest(model gotato.ModelConfig, request gotato.ModelReques
 
 // newAnthropicPayload returns a request with its settings and system
 // instructions, before its tools and messages.
-func newAnthropicPayload(model gotato.ModelConfig, request gotato.ModelRequest) anthropicRequest {
+func newAnthropicPayload(model core.ModelConfig, request core.ModelRequest) anthropicRequest {
 	payload := anthropicRequest{
 		Model:       model.Name,
 		MaxTokens:   defaultAnthropicMaxTokens,
@@ -216,14 +216,14 @@ func anthropicTools(ordered []layoutTool, names map[string]string) ([]anthropicT
 	return tools, nil
 }
 
-func anthropicBlocks(message gotato.Message, names map[string]string, replay reasoningReplay) (string, []anthropicBlock, error) {
+func anthropicBlocks(message core.Message, names map[string]string, replay reasoningReplay) (string, []anthropicBlock, error) {
 	switch message.Role {
-	case gotato.RoleUser, gotato.RoleNotice:
+	case core.RoleUser, core.RoleNotice:
 		// A notice (F4.4) is tagged text in the adjacent user turn.
 		return "user", anthropicUserBlocks(message), nil
-	case gotato.RoleToolResult:
+	case core.RoleToolResult:
 		return "user", []anthropicBlock{anthropicToolResultBlock(message)}, nil
-	case gotato.RoleAssistant:
+	case core.RoleAssistant:
 		blocks, err := anthropicAssistantBlocks(message, names, replay)
 		if err != nil {
 			return "", nil, err
@@ -236,10 +236,10 @@ func anthropicBlocks(message gotato.Message, names map[string]string, replay rea
 
 // anthropicAssistantBlocks encodes the parts and Tool Calls of an assistant
 // Message, leaving its reasoning out when replay drops it.
-func anthropicAssistantBlocks(message gotato.Message, names map[string]string, replay reasoningReplay) ([]anthropicBlock, error) {
+func anthropicAssistantBlocks(message core.Message, names map[string]string, replay reasoningReplay) ([]anthropicBlock, error) {
 	var blocks []anthropicBlock
 	for _, part := range message.Parts {
-		if part.Kind == gotato.ContentKindReasoning && replay == reasoningDropped {
+		if part.Kind == core.ContentKindReasoning && replay == reasoningDropped {
 			continue
 		}
 		var err error
@@ -271,7 +271,7 @@ func anthropicReasoningBlock(signature []byte) (anthropicBlock, error) {
 // every request since has shared: the first request of a Round reads the
 // cache up to the Round before it, and a request in a tool loop up to its own
 // Round's start.
-func withRoundBreakpoint(breakpoints []gotato.CacheBreakpoint, messages []gotato.Message) []gotato.CacheBreakpoint {
+func withRoundBreakpoint(breakpoints []core.CacheBreakpoint, messages []core.Message) []core.CacheBreakpoint {
 	if len(messages) <= 1 {
 		return breakpoints
 	}
@@ -279,11 +279,11 @@ func withRoundBreakpoint(breakpoints []gotato.CacheBreakpoint, messages []gotato
 	if start < 0 {
 		return breakpoints
 	}
-	marker := gotato.CacheBreakpoint{After: gotato.CacheAnchorAfterMessage, Index: start}
-	out := make([]gotato.CacheBreakpoint, 0, len(breakpoints)+1)
+	marker := core.CacheBreakpoint{After: core.CacheAnchorAfterMessage, Index: start}
+	out := make([]core.CacheBreakpoint, 0, len(breakpoints)+1)
 	placed := false
 	for _, point := range breakpoints {
-		if !placed && point.After == gotato.CacheAnchorAfterMessage && point.Index >= start {
+		if !placed && point.After == core.CacheAnchorAfterMessage && point.Index >= start {
 			if point.Index > start {
 				out = append(out, marker)
 			}
@@ -300,7 +300,7 @@ func withRoundBreakpoint(breakpoints []gotato.CacheBreakpoint, messages []gotato
 // applyAnthropicCacheBreakpoints places cache_control markers, each with ttl
 // when it is set. When a request carries more breakpoints than the provider
 // accepts, the last ones win: they cover the longest prefixes.
-func applyAnthropicCacheBreakpoints(payload *anthropicRequest, breakpoints []gotato.CacheBreakpoint, ends []blockRef, ttl string) {
+func applyAnthropicCacheBreakpoints(payload *anthropicRequest, breakpoints []core.CacheBreakpoint, ends []blockRef, ttl string) {
 	var targets []anthropicCacheTarget
 	seen := make(map[anthropicCacheTarget]bool)
 	for _, point := range breakpoints {
@@ -323,20 +323,20 @@ func applyAnthropicCacheBreakpoints(payload *anthropicRequest, breakpoints []got
 
 // anthropicCacheTarget is where one cache_control marker goes.
 type anthropicCacheTarget struct {
-	anchor gotato.CacheAnchor
+	anchor core.CacheAnchor
 	ref    blockRef
 }
 
 // anthropicCacheTargetOf returns the target of one breakpoint; ok is false
 // when it falls on nothing the request sends.
-func anthropicCacheTargetOf(payload *anthropicRequest, point gotato.CacheBreakpoint, ends []blockRef) (t anthropicCacheTarget, ok bool) {
+func anthropicCacheTargetOf(payload *anthropicRequest, point core.CacheBreakpoint, ends []blockRef) (t anthropicCacheTarget, ok bool) {
 	t = anthropicCacheTarget{anchor: point.After, ref: blockRef{message: -1}}
 	switch point.After {
-	case gotato.CacheAnchorAfterSystem:
+	case core.CacheAnchorAfterSystem:
 		return t, len(payload.System) > 0
-	case gotato.CacheAnchorAfterTools:
+	case core.CacheAnchorAfterTools:
 		return t, len(payload.Tools) > 0
-	case gotato.CacheAnchorAfterMessage:
+	case core.CacheAnchorAfterMessage:
 		if point.Index < 0 || point.Index >= len(ends) || ends[point.Index].message < 0 {
 			return t, false
 		}
@@ -352,15 +352,15 @@ func anthropicCacheTargetOf(payload *anthropicRequest, point gotato.CacheBreakpo
 func placeAnthropicCacheMarker(payload *anthropicRequest, t anthropicCacheTarget, ttl string) {
 	marker := anthropicCacheMarker(ttl)
 	switch t.anchor {
-	case gotato.CacheAnchorAfterSystem:
+	case core.CacheAnchorAfterSystem:
 		payload.System[len(payload.System)-1]["cache_control"] = marker
-	case gotato.CacheAnchorAfterTools:
+	case core.CacheAnchorAfterTools:
 		end := len(payload.Tools) - 1
 		for end > 0 && payload.Tools[end].DeferLoading {
 			end--
 		}
 		payload.Tools[end].CacheControl = marker
-	case gotato.CacheAnchorAfterMessage:
+	case core.CacheAnchorAfterMessage:
 		payload.Messages[t.ref.message].Content[t.ref.block]["cache_control"] = marker
 	}
 }

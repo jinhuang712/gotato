@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // ChatCompletions is the OpenAI-compatible Chat Completions wire API, spoken by
@@ -51,7 +51,7 @@ func (w ChatCompletions) cacheKeyField() string {
 	return w.CacheKeyField
 }
 
-func encodeChatRequest(model gotato.ModelConfig, request gotato.ModelRequest) ([]byte, map[string]string, error) {
+func encodeChatRequest(model core.ModelConfig, request core.ModelRequest) ([]byte, map[string]string, error) {
 	if err := refuseReasoningConfig("Chat Completions", request.Sampling); err != nil {
 		return nil, nil, err
 	}
@@ -79,7 +79,7 @@ func encodeChatRequest(model gotato.ModelConfig, request gotato.ModelRequest) ([
 
 // chatMessages converts the system instructions and the history into the
 // request's messages.
-func chatMessages(model gotato.ModelConfig, request gotato.ModelRequest, names map[string]string) ([]chatMessage, error) {
+func chatMessages(model core.ModelConfig, request core.ModelRequest, names map[string]string) ([]chatMessage, error) {
 	messages := make([]chatMessage, 0, len(request.Messages)+1)
 	if request.SystemInstructions != "" {
 		messages = append(messages, chatMessage{Role: "system", Content: request.SystemInstructions})
@@ -92,7 +92,7 @@ func chatMessages(model gotato.ModelConfig, request gotato.ModelRequest, names m
 			return nil, err
 		}
 		// A reply that was only reasoning has nothing left to send.
-		if replay == reasoningDropped && converted.Role == "assistant" && converted.Content == "" && len(converted.ToolCalls) == 0 && gotato.ReasoningOf(message) != "" {
+		if replay == reasoningDropped && converted.Role == "assistant" && converted.Content == "" && len(converted.ToolCalls) == 0 && core.ReasoningOf(message) != "" {
 			continue
 		}
 		messages = append(messages, converted)
@@ -101,7 +101,7 @@ func chatMessages(model gotato.ModelConfig, request gotato.ModelRequest, names m
 }
 
 // chatTools encodes the tools as functions.
-func chatTools(specs []gotato.ToolSpec, names map[string]string) ([]chatTool, error) {
+func chatTools(specs []core.ToolSpec, names map[string]string) ([]chatTool, error) {
 	tools := make([]chatTool, 0, len(specs))
 	for _, spec := range specs {
 		name, err := assignFunctionName(names, spec.ID)
@@ -117,8 +117,8 @@ func chatTools(specs []gotato.ToolSpec, names map[string]string) ([]chatTool, er
 	return tools, nil
 }
 
-func convertChatMessage(message gotato.Message, names map[string]string, replay reasoningReplay) (chatMessage, error) {
-	if message.Role == gotato.RoleToolResult {
+func convertChatMessage(message core.Message, names map[string]string, replay reasoningReplay) (chatMessage, error) {
+	if message.Role == core.RoleToolResult {
 		return chatToolResultMessage(message), nil
 	}
 	role, err := chatRole(message.Role)
@@ -128,9 +128,9 @@ func convertChatMessage(message gotato.Message, names map[string]string, replay 
 	if err := checkChatParts(message.Parts); err != nil {
 		return chatMessage{}, err
 	}
-	out := chatMessage{Role: role, Content: gotato.TextOf(message)}
-	if role == string(gotato.RoleAssistant) && replay == reasoningKept {
-		out.ReasoningContent = gotato.ReasoningOf(message)
+	out := chatMessage{Role: role, Content: core.TextOf(message)}
+	if role == string(core.RoleAssistant) && replay == reasoningKept {
+		out.ReasoningContent = core.ReasoningOf(message)
 	}
 	if out.ToolCalls, err = chatToolCalls(message.ToolCalls, names); err != nil {
 		return chatMessage{}, err
@@ -139,7 +139,7 @@ func convertChatMessage(message gotato.Message, names map[string]string, replay 
 }
 
 // chatToolResultMessage is a Tool Result as a tool message.
-func chatToolResultMessage(message gotato.Message) chatMessage {
+func chatToolResultMessage(message core.Message) chatMessage {
 	content := toolResultOutput(message)
 	callID := ""
 	if message.ToolResult != nil {
@@ -150,15 +150,15 @@ func chatToolResultMessage(message gotato.Message) chatMessage {
 
 // chatRole is the wire role of a user, notice or assistant Message; it refuses
 // any other role.
-func chatRole(messageRole gotato.Role) (string, error) {
+func chatRole(messageRole core.Role) (string, error) {
 	role := string(messageRole)
-	if messageRole == gotato.RoleNotice {
+	if messageRole == core.RoleNotice {
 		// Chat Completions has no system message mid-conversation: a notice
 		// (F4.4) goes as a user message on the wire, and the Record keeps
 		// it a notice. Its tag comes from where the notice is built.
-		role = string(gotato.RoleUser)
+		role = string(core.RoleUser)
 	}
-	if role != string(gotato.RoleUser) && role != string(gotato.RoleAssistant) {
+	if role != string(core.RoleUser) && role != string(core.RoleAssistant) {
 		return "", fmt.Errorf("model: unsupported Message role %q", role)
 	}
 	return role, nil
@@ -166,9 +166,9 @@ func chatRole(messageRole gotato.Role) (string, error) {
 
 // checkChatParts refuses a Part with content that is neither text nor
 // reasoning.
-func checkChatParts(parts []gotato.ContentPart) error {
+func checkChatParts(parts []core.ContentPart) error {
 	for _, part := range parts {
-		if part.Kind != gotato.ContentKindText && part.Kind != gotato.ContentKindReasoning && (part.Text != "" || len(part.Data) > 0) {
+		if part.Kind != core.ContentKindText && part.Kind != core.ContentKindReasoning && (part.Text != "" || len(part.Data) > 0) {
 			return fmt.Errorf("model: unsupported content kind %q", part.Kind)
 		}
 	}
@@ -176,7 +176,7 @@ func checkChatParts(parts []gotato.ContentPart) error {
 }
 
 // chatToolCalls replays the Tool Calls of an assistant Message.
-func chatToolCalls(calls []gotato.ToolCall, names map[string]string) ([]chatToolCall, error) {
+func chatToolCalls(calls []core.ToolCall, names map[string]string) ([]chatToolCall, error) {
 	var out []chatToolCall
 	for _, call := range calls {
 		name, err := assignFunctionName(names, call.ToolID)
@@ -247,9 +247,9 @@ type chatDecoder struct {
 	calls    []*chatCall
 	byIndex  map[int]*chatCall
 	last     *chatCall
-	queue    []gotato.ModelEvent
-	finish   gotato.StopReason
-	usage    gotato.Usage
+	queue    []core.ModelEvent
+	finish   core.StopReason
+	usage    core.Usage
 	model    string
 	finished bool
 }
@@ -321,7 +321,7 @@ type chatUsage struct {
 // "ended before completion" text: the end of a chat reply is not one event (a
 // provider may omit [DONE] after a finish_reason), so there is no single
 // missing event to name, as the other two APIs name theirs.
-func (s *chatDecoder) Decode(event SSEEvent) ([]gotato.ModelEvent, bool, error) {
+func (s *chatDecoder) Decode(event SSEEvent) ([]core.ModelEvent, bool, error) {
 	err := s.decode(event)
 	out := s.queue
 	s.queue = nil
@@ -383,24 +383,24 @@ func (s *chatDecoder) processChunk(chunk chatChunk) error {
 
 // addUsage records a chunk's usage and queues it.
 func (s *chatDecoder) addUsage(usage *chatUsage) {
-	s.usage = gotato.Usage{InputTokens: usage.PromptTokens, OutputTokens: usage.CompletionTokens, TotalTokens: usage.TotalTokens}
+	s.usage = core.Usage{InputTokens: usage.PromptTokens, OutputTokens: usage.CompletionTokens, TotalTokens: usage.TotalTokens}
 	cached := max(usage.PromptCacheHitTokens, usage.CacheReadInputTokens)
 	if d := usage.PromptTokensDetails; d != nil && d.CachedTokens > cached {
 		cached = d.CachedTokens
 	}
 	s.usage.CacheReadTokens = min(cached, s.usage.InputTokens)
 	s.usage.CacheWriteTokens = min(usage.CacheCreationInputTokens, s.usage.InputTokens-s.usage.CacheReadTokens)
-	s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindUsage, Usage: s.usage})
+	s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindUsage, Usage: s.usage})
 }
 
 // processChoice queues a choice's reasoning and text, adds its Tool call
 // pieces and records its finish_reason.
 func (s *chatDecoder) processChoice(choice chatChoice) error {
 	if choice.Delta.ReasoningContent != "" {
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindReasoningDelta, Text: choice.Delta.ReasoningContent})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindReasoningDelta, Text: choice.Delta.ReasoningContent})
 	}
 	if choice.Delta.Content != "" {
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: choice.Delta.Content})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: choice.Delta.Content})
 	}
 	for _, delta := range choice.Delta.ToolCalls {
 		s.addToolCallDelta(delta)
@@ -466,28 +466,28 @@ func (s *chatDecoder) finishStream() {
 		if strings.TrimSpace(arguments) == "" {
 			arguments = "{}"
 		}
-		s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindToolCall, ToolCall: &gotato.ToolCall{ID: gotato.ToolCallID(call.id), ToolID: name, Arguments: []byte(arguments), Signature: call.extra}})
+		s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: core.ToolCallID(call.id), ToolID: name, Arguments: []byte(arguments), Signature: call.extra}})
 	}
 	if s.finish == "" {
-		s.finish = gotato.StopReasonEndTurn
+		s.finish = core.StopReasonEndTurn
 	}
-	s.queue = append(s.queue, gotato.ModelEvent{Kind: gotato.ModelEventKindDone, StopReason: s.finish, Usage: s.usage, Model: s.model})
+	s.queue = append(s.queue, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: s.finish, Usage: s.usage, Model: s.model})
 	s.finished = true
 }
 
 // chatStopReason maps a finish_reason; ok is false for one it does not know
 // (DeepSeek's insufficient_system_resource, say), which fails the stream
 // rather than ending the Turn cleanly with a cut-off answer.
-func chatStopReason(reason string) (stop gotato.StopReason, ok bool) {
+func chatStopReason(reason string) (stop core.StopReason, ok bool) {
 	switch reason {
 	case "tool_calls", "function_call":
-		return gotato.StopReasonToolCalls, true
+		return core.StopReasonToolCalls, true
 	case "length":
-		return gotato.StopReasonMaxTokens, true
+		return core.StopReasonMaxTokens, true
 	case "content_filter":
-		return gotato.StopReasonError, true
+		return core.StopReasonError, true
 	case "stop", "":
-		return gotato.StopReasonEndTurn, true
+		return core.StopReasonEndTurn, true
 	}
 	return "", false
 }
