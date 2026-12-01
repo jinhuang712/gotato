@@ -26,10 +26,11 @@ Issues
     ├── ⬜ I15: The window keeps every conversation it opened
     ├── ⬜ I16: A model sometimes writes the list of an edit as broken text
     ├── ⬜ I17: A file a shell command changed is not shown as changed
-    └── ⬜ I18: A link or a path in the conversation cannot be clicked
+    ├── ⬜ I18: A link or a path in the conversation cannot be clicked
+    └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 7 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 8 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -244,3 +245,15 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: Open a URL in the browser on a click. For a path, settle what a click does (open the file, show it in the Finder, or show its change) and how a path in running text is told from other words; a path on a tool's line is known already.
 
+---
+
+## I19: The harness does not build for Windows, and nothing has run on Linux
+
+- status: ⬜ open
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- type: task
+- why: The front page says "one language, one binary, every OS". On 2026-12-01 a build with no cgo for Linux succeeded in every module, and one for Windows failed in `harness` and so in `apps/desktop`: the shell tool starts its command in a process group of its own (`Setpgid`), which Windows does not have. The model layer and the runtime build for both. Nothing has been run on Linux or on Windows, the window least of all: every test and every reading so far is from macOS.
+- found: while the front page was rewritten on 2026-12-01, by `GOOS=linux` and `GOOS=windows` builds of each module
+- touches:
+  - [F3.4: Shell](../features/F3-tools.md#f34-shell)
+- next: Give the shell tool a way to end a command and its children on Windows, and add a build for Linux and Windows to CI; then run the headless command on Linux, which is also the first step of the harness in the cloud.

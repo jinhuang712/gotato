@@ -2,6 +2,8 @@
 
 <img src="assets/gotato-logo.webp" alt="Gotato" width="560">
 
+🎯 **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
+
 [![CI](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml/badge.svg)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jinhuang712/gotato.svg)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -10,6 +12,17 @@
 
 </div>
 
+What we stand for:
+
+- **Same harness in the cloud and at your desk.** One kernel serves a window, a command and a remote client.
+- **One language, one binary, every OS.** Go from the model call to the window.
+- **Durable on day 1.** Every step is written to your store before the next begins.
+- **Hot reload.** A changed rule, skill or tool counts at the next Run, with no restart.
+- **Pluggable extensions.** The model, the store, the tools and the Context are interfaces with defaults you replace.
+- **Native all the way.** No cgo and no webview.
+- **Light enough to run by the dozen.** One more Session starts no process.
+- **Any model, by configuration.** A provider that speaks a supported wire API needs no code.
+
 Gotato is four things in one repository, each usable without the ones above it:
 
 - **A native Go desktop app** that is minimal, light and fast.
@@ -17,7 +30,7 @@ Gotato is four things in one repository, each usable without the ones above it:
 - **An agent runtime** that is stable, efficient and ready to use.
 - **A model layer** that is minimal, fast and easy to extend.
 
-This page states what Gotato commits to, and nothing else. Not every commitment is met yet: where each one stands, with its measurements, is in [ROADMAP.md](ROADMAP.md) and in the goals of each product line.
+This page states what Gotato commits to, and one rough comparison beside it. Not every commitment is met yet: where each one stands, with its measurements, is in [ROADMAP.md](ROADMAP.md) and in the goals of each product line.
 
 ## What we commit to
 
@@ -69,6 +82,17 @@ A part stays small by leaving work to the part above it, or to you.
 | Agent runtime | A machine to run tools on, a tool catalog, a ready-made client, a product UI, agent roles and hierarchies, task graphs, a workflow language, a memory architecture, storage engines and telemetry backends |
 | Harness | A window, and any knowledge of a model provider |
 | Desktop app | A web page in the window, a terminal UI, tool approval, a dedicated search tool, a language server and a debugger |
+
+## How it compares, roughly
+
+A first reading, taken on one machine on 2026-12-01. It is rough: the task is small, and the apps were not all in the same state. It is here to show the size of the gap, and a fuller comparison will replace it. The tools compared and how each reading was taken are in [the desktop goals](apps/desktop/plan/GOALS.md#comparisons).
+
+| Reading | Gotato | Beside it |
+|---|---|---|
+| Memory of the desktop app, window and Daemon | 78 MB in 2 processes | 498 MB to 2,010 MB in 4 to 8 processes, for 3 desktop agent apps |
+| Peak memory of a headless run of one small task | 24 MB in 1 process | 165 MB to 304 MB in 1 to 7 processes, for 4 agent command-line tools |
+| 12 tasks at once | 33 MB in 1 process, done in 3.8 s | 3,289 MB in 17 processes, done in 7.5 s, for one of those tools |
+| Prompt tokens for the small task | 7,433 | 60,044, for the same tool |
 
 ## Take the part you need
 
