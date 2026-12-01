@@ -14,8 +14,8 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -53,7 +53,7 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 		DataDir: t.TempDir(),
 		Version: "test",
 		Getenv:  testEnv{"ANTHROPIC_API_KEY": "test-key"}.get,
-		NewModel: func(name, effort string) (core.Model, error) {
+		NewModel: func(name, effort string) (models.Model, error) {
 			r.mu.Lock()
 			r.chosen = append(r.chosen, name+"@"+effort)
 			r.mu.Unlock()

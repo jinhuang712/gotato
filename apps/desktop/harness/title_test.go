@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -19,13 +19,13 @@ func (r *rig) rename(id, title string) int {
 
 // reportsTitle is a model whose first reply reports the title "Fix login".
 func reportsTitle() *testkit.FakeModel {
-	call := core.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
 	return testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
 }
 
 // withUpdateSession gives the Agent the tool it reports its title with.
 func withUpdateSession(cfg *testConfig) {
-	cfg.Tools = []core.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
+	cfg.Tools = []models.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
 }
 
 // A title the person gives is stored at once, with who gave it, and the

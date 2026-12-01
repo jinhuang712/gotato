@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
@@ -27,15 +27,15 @@ type readResultInput struct {
 // The pages are those of read_segment (text.Paginate), and the text carries
 // no tag of its own: like any Tool Result it has the four tags escaped when it
 // goes into a request.
-func (r ReadBack) resultTool() core.Tool {
-	tool, err := core.NewFuncTool(ref.ReadResult,
+func (r ReadBack) resultTool() models.Tool {
+	tool, err := models.NewFuncTool(ref.ReadResult,
 		"Returns the full text of one tool result or one message by its ref, such as result:call_9a2 or msg:m12, page by page. "+
 			"Use it with a ref in a segment's tool call line or after a message, or with the ref in the line that says a result was cut.",
 		r.readResult)
 	if err != nil {
 		panic(err)
 	}
-	return core.ToolWithEffect(tool, core.ToolEffectRead)
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
 func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, error) {

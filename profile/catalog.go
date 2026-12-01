@@ -3,7 +3,7 @@ package profile
 import (
 	"fmt"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Catalog is what a stored definition may name: the models, Tools and ToolSets
@@ -14,17 +14,17 @@ import (
 // A Catalog is built once, by NewCatalog, and read by many; it changes no more.
 // The zero value, and a nil *Catalog, hold nothing.
 type Catalog struct {
-	models   map[string]core.Model
-	tools    map[string]core.Tool
-	toolSets map[string]core.ToolSet
+	models   map[string]models.Model
+	tools    map[string]models.Tool
+	toolSets map[string]models.ToolSet
 }
 
 // NewCatalog builds a Catalog from the models by name, the Tools and the
 // ToolSets. It refuses a nil model, Tool or ToolSet, an empty name, and a name
 // that two Tools, or two ToolSets, share.
-func NewCatalog(models map[string]core.Model, tools []core.Tool, toolSets []core.ToolSet) (*Catalog, error) {
-	c := &Catalog{models: map[string]core.Model{}, tools: map[string]core.Tool{}, toolSets: map[string]core.ToolSet{}}
-	if err := c.addModels(models); err != nil {
+func NewCatalog(byName map[string]models.Model, tools []models.Tool, toolSets []models.ToolSet) (*Catalog, error) {
+	c := &Catalog{models: map[string]models.Model{}, tools: map[string]models.Tool{}, toolSets: map[string]models.ToolSet{}}
+	if err := c.addModels(byName); err != nil {
 		return nil, err
 	}
 	if err := c.addTools(tools); err != nil {
@@ -37,8 +37,8 @@ func NewCatalog(models map[string]core.Model, tools []core.Tool, toolSets []core
 }
 
 // addModels adds the models by name, and refuses an empty name or a nil model.
-func (c *Catalog) addModels(models map[string]core.Model) error {
-	for name, model := range models {
+func (c *Catalog) addModels(byName map[string]models.Model) error {
+	for name, model := range byName {
 		if name == "" || model == nil {
 			return invalid(fmt.Sprintf("Catalog model %q is empty or nil", name))
 		}
@@ -48,7 +48,7 @@ func (c *Catalog) addModels(models map[string]core.Model) error {
 }
 
 // addTools adds the Tools by ID, and refuses a nil Tool and an ID that is empty or taken.
-func (c *Catalog) addTools(tools []core.Tool) error {
+func (c *Catalog) addTools(tools []models.Tool) error {
 	for _, tool := range tools {
 		if tool == nil {
 			return invalid("Catalog holds a nil Tool")
@@ -63,7 +63,7 @@ func (c *Catalog) addTools(tools []core.Tool) error {
 }
 
 // addToolSets adds the ToolSets by name, and refuses a nil ToolSet and a name that is empty or taken.
-func (c *Catalog) addToolSets(toolSets []core.ToolSet) error {
+func (c *Catalog) addToolSets(toolSets []models.ToolSet) error {
 	for _, set := range toolSets {
 		if set == nil {
 			return invalid("Catalog holds a nil ToolSet")
@@ -78,7 +78,7 @@ func (c *Catalog) addToolSets(toolSets []core.ToolSet) error {
 }
 
 // model returns the model of that name, or an *unknownNameError.
-func (c *Catalog) model(name string) (core.Model, error) {
+func (c *Catalog) model(name string) (models.Model, error) {
 	if c != nil {
 		if model, ok := c.models[name]; ok {
 			return model, nil
@@ -88,7 +88,7 @@ func (c *Catalog) model(name string) (core.Model, error) {
 }
 
 // tool returns the Tool with that ID, or an *unknownNameError.
-func (c *Catalog) tool(name string) (core.Tool, error) {
+func (c *Catalog) tool(name string) (models.Tool, error) {
 	if c != nil {
 		if tool, ok := c.tools[name]; ok {
 			return tool, nil
@@ -98,7 +98,7 @@ func (c *Catalog) tool(name string) (core.Tool, error) {
 }
 
 // toolSet returns the ToolSet with that name, or an *unknownNameError.
-func (c *Catalog) toolSet(name string) (core.ToolSet, error) {
+func (c *Catalog) toolSet(name string) (models.ToolSet, error) {
 	if c != nil {
 		if set, ok := c.toolSets[name]; ok {
 			return set, nil

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -21,28 +21,28 @@ import (
 func TestEverySentinelCarriesACode(t *testing.T) {
 	cases := []struct {
 		err  error
-		code core.ErrorCode
+		code models.ErrorCode
 	}{
-		{record.ErrNotFound, core.CodeNotFound},
-		{store.ErrExists, core.CodeInvalidState},
-		{store.ErrConflict, core.CodeConflict},
-		{store.ErrExpired, core.CodeInvalidState},
-		{host.ErrNotPersisted, core.CodeStoreFailure},
-		{host.ErrBusy, core.CodeBusy},
-		{record.ErrBadRecap, core.CodeModelProtocolFailure},
-		{record.ErrNoRecapContext, core.CodeInvalidArgument},
-		{testkit.ErrScriptExhausted, core.CodeModelFailure},
+		{record.ErrNotFound, models.CodeNotFound},
+		{store.ErrExists, models.CodeInvalidState},
+		{store.ErrConflict, models.CodeConflict},
+		{store.ErrExpired, models.CodeInvalidState},
+		{host.ErrNotPersisted, models.CodeStoreFailure},
+		{host.ErrBusy, models.CodeBusy},
+		{record.ErrBadRecap, models.CodeModelProtocolFailure},
+		{record.ErrNoRecapContext, models.CodeInvalidArgument},
+		{testkit.ErrScriptExhausted, models.CodeModelFailure},
 		{gotato.ErrEventsLost, host.CodeCannotResume},
 	}
 	for _, c := range cases {
-		if !core.IsCode(c.err, c.code) {
+		if !models.IsCode(c.err, c.code) {
 			t.Errorf("%v does not carry %q", c.err, c.code)
 		}
 	}
 }
 
 // TestSentinelsThatShareACodeAreToldApart: errors.Is matches a sentinel by
-// identity, and core.IsCode matches by code.
+// identity, and models.IsCode matches by code.
 func TestSentinelsThatShareACodeAreToldApart(t *testing.T) {
 	if errors.Is(store.ErrExpired, store.ErrExists) || errors.Is(store.ErrExists, store.ErrExpired) {
 		t.Error("store.ErrExpired and store.ErrExists match each other")
@@ -53,18 +53,18 @@ func TestSentinelsThatShareACodeAreToldApart(t *testing.T) {
 	if errors.Is(host.ErrNoRun, host.ErrSessionExists) || errors.Is(host.ErrSessionExists, host.ErrNoRun) {
 		t.Error("host.ErrNoRun and host.ErrSessionExists match each other")
 	}
-	if !core.IsCode(store.ErrExpired, core.CodeInvalidState) {
+	if !models.IsCode(store.ErrExpired, models.CodeInvalidState) {
 		t.Error("store.ErrExpired does not carry invalid_state")
 	}
-	if core.Retryable(host.ErrNotPersisted) {
+	if models.Retryable(host.ErrNotPersisted) {
 		t.Error("host.ErrNotPersisted is retryable; it was a plain error before it carried a code")
 	}
 }
 
 // TestCodeStringsMatchTheirNames keeps a code's name and its wire string in step.
 func TestCodeStringsMatchTheirNames(t *testing.T) {
-	if core.CodeInternalInvariant != "internal_invariant" || core.CodeToolArgumentFailure != "tool_argument_failure" || core.CodeCanceled != "canceled" {
-		t.Fatalf("code strings = %q %q %q", core.CodeInternalInvariant, core.CodeToolArgumentFailure, core.CodeCanceled)
+	if models.CodeInternalInvariant != "internal_invariant" || models.CodeToolArgumentFailure != "tool_argument_failure" || models.CodeCanceled != "canceled" {
+		t.Fatalf("code strings = %q %q %q", models.CodeInternalInvariant, models.CodeToolArgumentFailure, models.CodeCanceled)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestUnpersistedRunIsReported(t *testing.T) {
 	if !errors.Is(err, host.ErrNotPersisted) {
 		t.Fatalf("err = %v, want ErrNotPersisted", err)
 	}
-	if result.Result.Status != gotato.RunStatusFailed || !core.IsCode(result.Result.Error, core.CodeStoreFailure) || result.FinalText != "echo: hi" {
+	if result.Result.Status != gotato.RunStatusFailed || !models.IsCode(result.Result.Error, models.CodeStoreFailure) || result.FinalText != "echo: hi" {
 		t.Fatalf("run outcome lost: %+v", result)
 	}
 }
@@ -110,13 +110,13 @@ func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
 // the Record, then fails before the live Session starts.
 func unbuildableSpec() profile.AgentProfile {
 	negative := -1.0
-	return profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Sampling: core.Sampling{Temperature: &negative}}
+	return profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Sampling: models.Sampling{Temperature: &negative}}
 }
 
 func TestFailedOneShotLeavesNoSession(t *testing.T) {
 	runner, store := newRunner(t, unbuildableSpec())
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "x"})
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
 	}
 	list, err := listAll(context.Background(), store)
@@ -144,7 +144,7 @@ func TestFailedOneShotCleanupIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = runner.Run(context.Background(), host.RunRequest{Prompt: "x"})
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
 	}
 	if !errors.Is(err, delErr) {

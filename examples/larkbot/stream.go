@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -33,7 +33,7 @@ const thinking = "..."
 // liveCard is the card of one streamed Run.
 type liveCard struct {
 	id    string
-	runID core.RunID // set at run_started; guarded by bot.mu
+	runID models.RunID // set at run_started; guarded by bot.mu
 }
 
 // streamRun starts the Run for text on the Session and streams it into a new
@@ -133,7 +133,7 @@ func (b *bot) idle(ctx context.Context, sessionID string) bool {
 // ownsRun says whether runID is a Run streamRun answers in its own card, so the
 // reply loop must not post it again. A card whose Run id is not known yet owns
 // the Run that is ending: it was admitted, so no other Run can be going on the Session.
-func (b *bot) ownsRun(sessionID string, runID core.RunID) bool {
+func (b *bot) ownsRun(sessionID string, runID models.RunID) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	lc, ok := b.cards[sessionID]

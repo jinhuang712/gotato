@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The routes of this file change the person's key file and models file.
@@ -12,11 +12,11 @@ import (
 // [SECURITY] they are guarded by the Daemon's socket, which is the person's own (mode 0600): only the person's programs reach them.
 
 // errNoProvider answers a route of a provider that does not exist.
-var errNoProvider = core.ErrorOf(core.CodeNotFound, "harness: no such provider")
+var errNoProvider = models.ErrorOf(models.CodeNotFound, "harness: no such provider")
 
 // errNoConfigDir refuses a change when the Daemon reads no configuration
 // directory.
-var errNoConfigDir = core.ErrorOf(core.CodeInvalidArgument, "harness: the Daemon has no configuration directory")
+var errNoConfigDir = models.ErrorOf(models.CodeInvalidArgument, "harness: the Daemon has no configuration directory")
 
 // providerModels answers GET RouteProvider.
 func (h *Harness) providerModels(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +52,7 @@ func (h *Harness) changeKey(w http.ResponseWriter, r *http.Request, change func(
 		return
 	}
 	if p.Provider.KeyVariable == "" {
-		writeError(w, core.ErrorOf(core.CodeInvalidArgument, "harness: the provider names no variable for its key"))
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the provider names no variable for its key"))
 		return
 	}
 	h.changed(w, change(p.Provider.KeyVariable))

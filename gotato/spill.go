@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
@@ -28,7 +28,7 @@ import (
 func WithReadBack(readBack ReadBack) SessionOption {
 	return func(c *sessionConfig) error {
 		if readBack == nil {
-			return runtimeError(core.CodeInvalidArgument, "WithReadBack", "ReadBack is nil", nil)
+			return runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack is nil", nil)
 		}
 		c.readBack = readBack
 		return nil
@@ -43,10 +43,10 @@ func (c *sessionConfig) installReadBack() (int, error) {
 	}
 	var page int
 	if err := callHost("ReadBack.PageBytes", func() error { page = c.readBack.PageBytes(); return nil }); err != nil {
-		return 0, runtimeError(core.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes failed", err)
+		return 0, runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes failed", err)
 	}
 	if page < 1 {
-		return 0, runtimeError(core.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes is below 1", nil)
+		return 0, runtimeError(models.CodeInvalidArgument, "WithReadBack", "ReadBack.PageBytes is below 1", nil)
 	}
 	c.toolSources = append(c.toolSources, c.readBack)
 	return page, nil
@@ -65,10 +65,10 @@ func cutRunes(s string, n int) string {
 
 // spillBody is the text of a result as the spill stores it: its text Parts,
 // joined with a line break.
-func spillBody(content []core.ContentPart) string {
+func spillBody(content []models.ContentPart) string {
 	var texts []string
 	for _, part := range content {
-		if part.Kind == core.ContentKindText {
+		if part.Kind == models.ContentKindText {
 			texts = append(texts, part.Text)
 		}
 	}
@@ -80,7 +80,7 @@ func spillBody(content []core.ContentPart) string {
 // how to read the rest. The pages it counts are those of the ReadBack's page
 // size, which is the size read_result pages by. The same body gives the same
 // preview on every Instance.
-func spillPreview(call core.ToolCallID, body string, page, preview int) string {
+func spillPreview(call models.ToolCallID, body string, page, preview int) string {
 	pages := len(text.Paginate(text.SplitLines(body, page), page))
 	var b strings.Builder
 	b.WriteString(cutRunes(body, preview))
@@ -110,7 +110,7 @@ func humanBytes(n int) string {
 // keepsSpilled reports whether the Session's Transcript keeps what the spill
 // writes: a record.Record or store.Writer declares Capabilities.Spill; over
 // any other Transcript a Tool Result is committed whole.
-func (a *Session) keepsSpilled() (keeps bool, failure *core.RuntimeError) {
+func (a *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
 	caps, failure := a.history.capabilities()
 	return caps.Spill && failure == nil, failure
 }
@@ -120,7 +120,7 @@ func (a *Session) keepsSpilled() (keeps bool, failure *core.RuntimeError) {
 // ToolResultSpilled Entry first, so the Message can record its position. It
 // returns the result as the Transcript holds it: a preview in place of the
 // text, the Parts that are not text kept as they were, and Spilled set.
-func (a *Session) spill(ctx context.Context, runID core.RunID, turn core.TurnNumber, toolID string, result core.ToolResult) (core.ToolResult, *core.RuntimeError) {
+func (a *Session) spill(ctx context.Context, runID models.RunID, turn models.TurnNumber, toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	if a.def.spillPage < 1 {
 		// No ReadBack: nothing would read the body back.
 		return result, nil
@@ -147,18 +147,18 @@ func (a *Session) spill(ctx context.Context, runID core.RunID, turn core.TurnNum
 	// metadata change: the Seq is the number of the spilled body's own Entry.
 	seq := spilledSeq(written, result.CallID)
 	if seq == 0 {
-		return result, runtimeError(core.CodeStoreFailure, "spill", "the Journal did not return the spilled result it wrote", nil)
+		return result, runtimeError(models.CodeStoreFailure, "spill", "the Journal did not return the spilled result it wrote", nil)
 	}
 	result.Content = spilledContent(result.Content, spillPreview(result.CallID, body, a.def.spillPage, min(int(a.def.limits.SpillPreviewBytes), a.def.spillPage)))
-	result.Spilled = &core.SpilledResult{Seq: seq, Bytes: len(body)}
+	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body)}
 	return result, nil
 }
 
 // textBytes is the length of the text of the text Parts of parts.
-func textBytes(parts []core.ContentPart) int {
+func textBytes(parts []models.ContentPart) int {
 	size := 0
 	for _, part := range parts {
-		if part.Kind == core.ContentKindText {
+		if part.Kind == models.ContentKindText {
 			size += len(part.Text)
 		}
 	}
@@ -167,7 +167,7 @@ func textBytes(parts []core.ContentPart) int {
 
 // spilledSeq is the number of the ToolResultSpilled Event of call among
 // written, or 0 when it is not there.
-func spilledSeq(written []Event, call core.ToolCallID) uint64 {
+func spilledSeq(written []Event, call models.ToolCallID) uint64 {
 	var seq uint64
 	for _, event := range written {
 		if spilled, ok := event.(ToolResultSpilled); ok && spilled.CallID == call {
@@ -179,10 +179,10 @@ func spilledSeq(written []Event, call core.ToolCallID) uint64 {
 
 // spilledContent is the content of a spilled result: the preview in place of
 // the text, then the Parts of parts that are not text, as they were.
-func spilledContent(parts []core.ContentPart, preview string) []core.ContentPart {
-	content := []core.ContentPart{{Kind: core.ContentKindText, Text: preview}}
+func spilledContent(parts []models.ContentPart, preview string) []models.ContentPart {
+	content := []models.ContentPart{{Kind: models.ContentKindText, Text: preview}}
 	for _, part := range parts {
-		if part.Kind != core.ContentKindText {
+		if part.Kind != models.ContentKindText {
 			content = append(content, part)
 		}
 	}

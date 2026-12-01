@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -79,7 +79,7 @@ func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
 func (a *App) spent(turns []timeline.TurnUsage) (float64, bool) {
 	total, known := 0.0, false
 	for _, t := range turns {
-		if t.Usage == (core.Usage{}) {
+		if t.Usage == (models.Usage{}) {
 			continue
 		}
 		cost, ok := a.turnCost(t)
@@ -121,7 +121,7 @@ func money(v float64) string {
 
 // cacheLine says how much of the input was read from the prompt cache, or
 // nothing when no input was sent yet.
-func cacheLine(u core.Usage) string {
+func cacheLine(u models.Usage) string {
 	if u.InputTokens == 0 {
 		return ""
 	}
@@ -134,7 +134,7 @@ func cacheLine(u core.Usage) string {
 // nothing for a provider that reports no cache. A request still in flight
 // has used nothing yet and is passed over.
 func reuseLine(turns []timeline.TurnUsage) string {
-	var ended []core.Usage
+	var ended []models.Usage
 	for _, t := range turns {
 		if t.Usage.InputTokens > 0 {
 			ended = append(ended, t.Usage)
@@ -163,7 +163,7 @@ type contextReport struct {
 		WindowTokens int `json:"window_tokens,omitempty"`
 	} `json:"context"`
 	Turns       []timeline.TurnUsage `json:"turns"`
-	Totals      core.Usage           `json:"totals"`
+	Totals      models.Usage         `json:"totals"`
 	CacheRate   float64              `json:"cache_rate"`
 	CostUSD     *float64             `json:"cost_usd,omitempty"`
 	Compactions []gotato.Compaction  `json:"compactions,omitempty"`

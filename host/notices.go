@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -63,13 +63,13 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 	}
 	switch {
 	case strings.TrimSpace(request.SessionID) == "":
-		return NoticeResult{}, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: session ID is required"))
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: session ID is required"))
 	case strings.TrimSpace(request.Kind) == "":
-		return NoticeResult{}, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: notice kind is required"))
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind is required"))
 	case gotato.ReservedNoticeKind(request.Kind):
-		return NoticeResult{}, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: notice kind "+request.Kind+" is reserved"))
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind "+request.Kind+" is reserved"))
 	case strings.TrimSpace(request.Text) == "":
-		return NoticeResult{}, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: notice text is required"))
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice text is required"))
 	}
 	if r.Draining() {
 		return NoticeResult{}, ErrDraining
@@ -103,13 +103,13 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 
 // notice puts a notice in the live Session's queue, or fails with
 // invalid_state when the Run has no live Session any more.
-func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, core.MessageID, error) {
+func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, models.MessageID, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	if h.live == nil {
-		return 0, "", core.ErrorOf(core.CodeInvalidState, "host: the run is over")
+		return 0, "", models.ErrorOf(models.CodeInvalidState, "host: the run is over")
 	}
-	message := newNotice(core.NoticeSourceService, kind, text)
+	message := newNotice(models.NoticeSourceService, kind, text)
 	message.ID = newMessageID()
 	number, err := queueNotice(ctx, h.live, message)
 	return number, message.ID, err
@@ -117,9 +117,9 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, core
 
 // noticeBetweenRuns writes the notice_queued Event of a notice that finds no
 // Run going. The Record keeps it for the Session's next Run.
-func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (uint64, core.MessageID, error) {
+func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (uint64, models.MessageID, error) {
 	var number uint64
-	message := newNotice(core.NoticeSourceService, request.Kind, request.Text)
+	message := newNotice(models.NoticeSourceService, request.Kind, request.Text)
 	message.ID = newMessageID()
 	err := r.sessionLock(ctx, request.SessionID, QueuePolicyWait, func() error {
 		var err error
@@ -135,7 +135,7 @@ func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (
 // writeNoticeLocked is noticeBetweenRuns once it holds the Session's lock: it
 // opens the Session's Writer, writes the notice_queued Event under the notice
 // limit of the Session's Agent, and releases the Writer.
-func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, id core.MessageID) (uint64, error) {
+func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, id models.MessageID) (uint64, error) {
 	writer, early, _, err := r.acquire(ctx, request.SessionID)
 	if err != nil {
 		return 0, err
@@ -165,16 +165,16 @@ func (r *Runner) writeNoticeLocked(ctx context.Context, request NoticeRequest, i
 
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
 // Session already holds limit notices, and returns the Event's number.
-func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id core.MessageID, limit int) (uint64, error) {
+func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id models.MessageID, limit int) (uint64, error) {
 	var written []gotato.Event
 	var err error
 	switch {
 	case len(writer.Record().PendingNotices()) >= limit:
-		err = notRunError(core.ErrorOf(core.CodeLimitExceeded, "host: the notice queue is full"))
+		err = notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
 	default:
 		written, err = writer.Write(ctx, []gotato.Event{gotato.NoticeQueued{
-			Header:    gotato.NewHeader(core.SessionID(request.SessionID), "", 0),
-			MessageID: id, NoticeKind: request.Kind, Source: core.NoticeSourceService, Text: request.Text,
+			Header:    gotato.NewHeader(models.SessionID(request.SessionID), "", 0),
+			MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
 		}})
 	}
 	// The Writer has sent what it wrote, to the publisher publishOpened set.
@@ -223,7 +223,7 @@ func (r *Runner) queueTimeAway(ctx context.Context, spec profile.AgentProfile, r
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
 	// [LIMITATION] a time_away notice that is refused is dropped: it is not worth failing the Run for.
-	_, _ = queueNotice(ctx, live, newNotice(core.NoticeSourceGotato, gotato.NoticeTimeAway, text))
+	_, _ = queueNotice(ctx, live, newNotice(models.NoticeSourceGotato, gotato.NoticeTimeAway, text))
 }
 
 // day is the length of a day, the largest unit away names.

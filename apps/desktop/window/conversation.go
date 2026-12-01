@@ -7,8 +7,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -158,7 +158,7 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	sent, err := a.cfg.Backend.Send(a.ctx, cv.id, m)
 	a.cfg.Post(func() {
 		if err == nil && sent.Queued {
-			cv.state.NoteQueued(core.MessageID(sent.MessageID), m.Text)
+			cv.state.NoteQueued(models.MessageID(sent.MessageID), m.Text)
 		}
 		a.sent(cv.id, m.Text, err)
 	})

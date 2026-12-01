@@ -18,7 +18,7 @@ const extensionsFile = "extensions.go"
 // extensionPackages are the shipped packages a team builds on, as paths
 // relative to the module root. The test helpers (testkit, store/storetest)
 // take functions of a test's own, which are not Extensions.
-var extensionPackages = []string{"core", "gotato", "ref", "record", "store", "profile", "host", "model", "adapter/http", "adapter/mcp"}
+var extensionPackages = []string{"models", "gotato", "ref", "record", "store", "profile", "host", "models/wire", "adapter/http", "adapter/mcp"}
 
 // notExtensions are the exported interfaces and function types of
 // extensionPackages that are declared outside an extensions.go, keyed by
@@ -30,7 +30,7 @@ var notExtensions = map[string]string{
 	"gotato.PublicError":        "an error a Tool returns to say why it failed, not a default a team replaces",
 	"gotato.Subscription":       "the queue a subscriber reads, not a default a team replaces",
 	"gotato.ContextBuilderFunc": "adapts a function to the ContextBuilder Extension",
-	"core.ToolProgressFunc":     "a callback the Session hands a Tool",
+	"models.ToolProgressFunc":   "a callback the Session hands a Tool",
 }
 
 // Every Extension is declared in its package's extensions.go, so what a team
@@ -123,9 +123,9 @@ func TestPluggableTypes(t *testing.T) {
 	if file, ok := found["Model"]; ok {
 		t.Errorf("the alias Model is found in %s", file)
 	}
-	inCore := pluggableTypes(t, filepath.Join(moduleRoot(t), "core"))
-	if inCore["Model"] != extensionsFile || inCore["ToolProgressFunc"] != "tool.go" {
-		t.Errorf("core: Model in %q, ToolProgressFunc in %q", inCore["Model"], inCore["ToolProgressFunc"])
+	inModels := pluggableTypes(t, filepath.Join(moduleRoot(t), "models"))
+	if inModels["Model"] != extensionsFile || inModels["ToolProgressFunc"] != "tool.go" {
+		t.Errorf("models: Model in %q, ToolProgressFunc in %q", inModels["Model"], inModels["ToolProgressFunc"])
 	}
 	if _, ok := found["SessionOption"]; ok {
 		t.Error("an Option is a setting, and must not be found")

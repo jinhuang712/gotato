@@ -9,13 +9,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // toolCalled makes the pending Item of one call a reply asked for. A call of
 // update_session makes none: it updates the semantic state.
-func (s *State) toolCalled(c core.ToolCall, at time.Time) {
+func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 	if c.ToolID == contract.ToolUpdateSession {
 		s.protocol[c.ID] = true
 		s.semantic.update(c.Arguments)
@@ -90,7 +90,7 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 	}
 	result := e.Message.ToolResult
 	if result == nil {
-		result = &core.ToolResult{Status: e.Status}
+		result = &models.ToolResult{Status: e.Status}
 	}
 	item.Text = resultText(result)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
@@ -98,7 +98,7 @@ func (s *State) toolResultCommitted(e gotato.ToolResultCommitted) bool {
 		item.Tool.State = stateOf(e.Status)
 		item.Tool.endedByRun = false
 	}
-	if e.Status == core.ToolResultStatusOK {
+	if e.Status == models.ToolResultStatusOK {
 		s.note(item.Tool)
 	}
 	return true
@@ -113,13 +113,13 @@ func (s *State) toolResultSpilled(e gotato.ToolResultSpilled) bool {
 	return true
 }
 
-func stateOf(status core.ToolResultStatus) ToolState {
+func stateOf(status models.ToolResultStatus) ToolState {
 	switch status {
-	case core.ToolResultStatusOK:
+	case models.ToolResultStatusOK:
 		return ToolOK
-	case core.ToolResultStatusBlocked:
+	case models.ToolResultStatusBlocked:
 		return ToolBlocked
-	case core.ToolResultStatusCanceled:
+	case models.ToolResultStatusCanceled:
 		return ToolCanceled
 	}
 	return ToolFailed
@@ -127,10 +127,10 @@ func stateOf(status core.ToolResultStatus) ToolState {
 
 // resultText returns the text parts of a result, or its public failure text
 // when it has none.
-func resultText(r *core.ToolResult) string {
+func resultText(r *models.ToolResult) string {
 	var b strings.Builder
 	for _, p := range r.Content {
-		if p.Kind == core.ContentKindText {
+		if p.Kind == models.ContentKindText {
 			b.WriteString(p.Text)
 		}
 	}

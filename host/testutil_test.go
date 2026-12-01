@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -333,13 +333,13 @@ func (s *kindGate) Append(ctx context.Context, id string, after uint64, entries 
 
 type filesToolSet struct{}
 
-func (filesToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "files"} }
+func (filesToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: "files"} }
 
-func (filesToolSet) Tools(context.Context) ([]core.Tool, error) {
-	return []core.Tool{testkit.NewFakeTool("read", "contents")}, nil
+func (filesToolSet) Tools(context.Context) ([]models.Tool, error) {
+	return []models.Tool{testkit.NewFakeTool("read", "contents")}, nil
 }
 
-func toolIDsOf(request core.ModelRequest) []string {
+func toolIDsOf(request models.ModelRequest) []string {
 	ids := make([]string, 0, len(request.Tools))
 	for _, spec := range request.Tools {
 		ids = append(ids, spec.ID)
@@ -348,9 +348,9 @@ func toolIDsOf(request core.ModelRequest) []string {
 }
 
 // toolList is a ToolSource with a fixed set of Tools.
-type toolList []core.Tool
+type toolList []models.Tool
 
-func (l toolList) Tools(context.Context) ([]core.Tool, error) { return l, nil }
+func (l toolList) Tools(context.Context) ([]models.Tool, error) { return l, nil }
 
 type stranger struct{}
 
@@ -473,7 +473,7 @@ type askModel struct {
 	reply   *testkit.FuncModel
 }
 
-func (m *askModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *askModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	if isAsk(request) {
 		m.once.Do(func() { close(m.started) })
 		<-ctx.Done()
@@ -483,7 +483,7 @@ func (m *askModel) Stream(ctx context.Context, request core.ModelRequest) (core.
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *askModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *askModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // gatedEcho answers "done: <prompt>" once its gate opens, and reports each
 // call as it starts. A call whose context ends first fails with it.
@@ -492,19 +492,19 @@ type gatedEcho struct {
 	started chan string
 }
 
-func (m *gatedEcho) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
-	prompt := core.TextOf(request.Messages[len(request.Messages)-1])
+func (m *gatedEcho) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	prompt := models.TextOf(request.Messages[len(request.Messages)-1])
 	m.started <- prompt
 	select {
 	case <-m.gate:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return testkit.NewFakeModel(testkit.Text("done: "+prompt)).Stream(ctx, core.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text("done: "+prompt)).Stream(ctx, models.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *gatedEcho) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *gatedEcho) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // sharedStores returns a function that opens handles on one new store of the
 // given kind, as several instances share one database.
@@ -565,7 +565,7 @@ func isInstance(got, label string) bool {
 	return ok && len(suffix) == 8
 }
 
-func instanceRunner(t *testing.T, st store.Store, instance string, model core.Model, liveness host.Heartbeat) *host.Runner {
+func instanceRunner(t *testing.T, st store.Store, instance string, model models.Model, liveness host.Heartbeat) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store: st, Instance: instance, Heartbeat: liveness,
@@ -586,18 +586,18 @@ type gateModel struct {
 	once    sync.Once
 }
 
-func (m *gateModel) Stream(ctx context.Context, _ core.ModelRequest) (core.ModelStream, error) {
+func (m *gateModel) Stream(ctx context.Context, _ models.ModelRequest) (models.ModelStream, error) {
 	m.once.Do(func() { close(m.started) })
 	select {
 	case <-m.gate:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return testkit.NewFakeModel(testkit.Text("released")).Stream(ctx, core.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text("released")).Stream(ctx, models.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *gateModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *gateModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // killableStore stops every write and renewal once its instance is killed.
 type killableStore struct {
@@ -637,12 +637,12 @@ type ownerModel struct {
 	calls      *atomic.Int64
 }
 
-func (m ownerModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m ownerModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	if m.dead.Load() {
 		return nil, errKilled
 	}
 	m.calls.Add(1)
-	prompt := core.TextOf(request.Messages[len(request.Messages)-1])
+	prompt := models.TextOf(request.Messages[len(request.Messages)-1])
 	id, _, _ := strings.Cut(prompt, "/")
 	stored, err := store.Open(ctx, m.store.Records, id)
 	if err != nil {
@@ -651,11 +651,11 @@ func (m ownerModel) Stream(ctx context.Context, request core.ModelRequest) (core
 	if claim := stored.Claim(); !isInstance(claim.Instance, m.instance) {
 		m.violations.Add(1)
 	}
-	return testkit.NewFakeModel(testkit.Text(m.instance+": "+prompt)).Stream(ctx, core.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text(m.instance+": "+prompt)).Stream(ctx, models.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m ownerModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m ownerModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // claimsOf returns the session_claimed Events of the Record.
 func claimsOf(t *testing.T, runner *host.Runner, sessionID string) []gotato.SessionClaimed {
@@ -736,7 +736,7 @@ type stagedModel struct {
 
 	mu       sync.Mutex
 	calls    int
-	requests [][]core.Message
+	requests [][]models.Message
 }
 
 func newStagedModel(hang bool, replies ...string) *stagedModel {
@@ -747,11 +747,11 @@ func newStagedModel(hang bool, replies ...string) *stagedModel {
 	return m
 }
 
-func (m *stagedModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *stagedModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	index := m.calls
 	m.calls++
-	m.requests = append(m.requests, append([]core.Message(nil), request.Messages...))
+	m.requests = append(m.requests, append([]models.Message(nil), request.Messages...))
 	m.mu.Unlock()
 	m.started <- index
 	if m.hang && index == 0 {
@@ -766,9 +766,9 @@ func (m *stagedModel) Stream(ctx context.Context, request core.ModelRequest) (co
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *stagedModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *stagedModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m *stagedModel) request(call int) []core.Message {
+func (m *stagedModel) request(call int) []models.Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.requests[call]
@@ -786,10 +786,10 @@ func waitCall(t *testing.T, m *stagedModel, want int) {
 	}
 }
 
-func texts(messages []core.Message) []string {
+func texts(messages []models.Message) []string {
 	out := make([]string, 0, len(messages))
 	for _, m := range messages {
-		out = append(out, string(m.Role)+":"+core.TextOf(m))
+		out = append(out, string(m.Role)+":"+models.TextOf(m))
 	}
 	return out
 }
@@ -840,7 +840,7 @@ func transcriptOf(t *testing.T, runner *host.Runner, id string) []string {
 	return texts(rcd.Messages)
 }
 
-func messageRunner(t *testing.T, st store.Store, instance, address string, model core.Model) *host.Runner {
+func messageRunner(t *testing.T, st store.Store, instance, address string, model models.Model) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store: st, Instance: instance, Address: address, Heartbeat: steadyLiveness, Bounds: host.Bounds{Queue: host.QueuePolicyWait},
@@ -976,15 +976,15 @@ func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, 
 const agentRecap = "## What happened\n- the user asked three things\n## Key facts\n- order 42 is shipped\n"
 
 // isAsk reports whether the last message of a request is the Recap's ask.
-func isAsk(request core.ModelRequest) bool {
+func isAsk(request models.ModelRequest) bool {
 	n := len(request.Messages)
-	return n > 0 && strings.HasPrefix(core.TextOf(request.Messages[n-1]), itext.RecapAskPrefix)
+	return n > 0 && strings.HasPrefix(models.TextOf(request.Messages[n-1]), itext.RecapAskPrefix)
 }
 
 // recapModel answers a Recap ask with agentRecap and every other request with
 // a short reply.
 func recapModel() *testkit.FuncModel {
-	return testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
+	return testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		if isAsk(request) {
 			return testkit.Text(agentRecap), nil
 		}

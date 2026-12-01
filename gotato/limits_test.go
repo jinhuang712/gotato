@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // A zero field of CoreLimits is its default, so a caller sets only what it
 // means to change: a Session still admits a Message, and a Tool's progress
 // still reaches the Run.
 func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
-	call := core.ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
-	model := &testModel{scripts: [][]core.ModelEvent{
-		{{Kind: core.ModelEventKindToolCall, ToolCall: &call}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
-		{{Kind: core.ModelEventKindTextDelta, Text: "ok"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
+	call := models.ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
+	model := &testModel{scripts: [][]models.ModelEvent{
+		{{Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
+		{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
 	}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&concurrentProgressTool{workers: 1, updates: 3}), WithLimits(CoreLimits{MaxParallelTools: 4}))
 	if err != nil {
@@ -23,7 +23,7 @@ func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatalf("prompt with one field set failed: %v", err)
 	}
 	progress := 0
@@ -35,7 +35,7 @@ func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
 	if progress != 3 {
 		t.Fatalf("progress events = %d, want 3 (kinds %v)", progress, seen.kinds())
 	}
-	if err := agent.FollowUp(context.Background(), core.UserMessage("more")); err != nil {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("more")); err != nil {
 		t.Fatalf("FollowUp with one field set: %v", err)
 	}
 	if _, err := agent.Notice(context.Background(), "k", "a notice"); err != nil {
@@ -48,15 +48,15 @@ func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
 func TestDefaultMaxMessagesLeavesRoomForSegments(t *testing.T) {
 	history := &memoryTranscript{}
 	for range 1500 {
-		history.messages = append(history.messages, core.UserMessage("earlier"))
+		history.messages = append(history.messages, models.UserMessage("earlier"))
 	}
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "ok"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(history))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatalf("a Session with 1,500 Messages was refused by the default limits: %v", err)
 	}
 }
@@ -64,7 +64,7 @@ func TestDefaultMaxMessagesLeavesRoomForSegments(t *testing.T) {
 func TestTranscriptByteLimitTrackedIncrementally(t *testing.T) {
 	limits := DefaultLimits()
 	limits.MaxTranscriptBytes = 400
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: strings.Repeat("x", 100)}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: strings.Repeat("x", 100)}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -72,9 +72,9 @@ func TestTranscriptByteLimitTrackedIncrementally(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	var lastErr error
 	for i := 0; i < 10 && lastErr == nil; i++ {
-		_, lastErr = agent.Prompt(context.Background(), core.UserMessage("hi"))
+		_, lastErr = agent.Prompt(context.Background(), models.UserMessage("hi"))
 	}
-	if !core.IsCode(lastErr, core.CodeLimitExceeded) {
+	if !models.IsCode(lastErr, models.CodeLimitExceeded) {
 		t.Fatalf("expected limit_exceeded, got %v", lastErr)
 	}
 }

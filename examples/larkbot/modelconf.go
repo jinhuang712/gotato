@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
 )
 
 // modelFile is the YAML file `-model gateway` reads: the few settings a bot needs
@@ -23,51 +23,51 @@ type modelFile struct {
 	APIKey     string            `yaml:"api_key"`
 	Headers    map[string]string `yaml:"headers"`
 	Model      string            `yaml:"model"`
-	Window     core.Window       `yaml:"window"` // a number of tokens, or "unknown"
+	Window     models.Window     `yaml:"window"` // a number of tokens, or "unknown"
 	MaxTokens  uint32            `yaml:"max_tokens"`
-	MaxRetries *int              `yaml:"max_retries"` // unset keeps model.DefaultRetry; 0 turns retries off
+	MaxRetries *int              `yaml:"max_retries"` // unset keeps wire.DefaultRetry; 0 turns retries off
 }
 
 // loadModel reads the file at path and returns the model it describes.
-func loadModel(path string) (*model.Client, core.ModelConfig, error) {
+func loadModel(path string) (*wire.Client, models.ModelConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, core.ModelConfig{}, err
+		return nil, models.ModelConfig{}, err
 	}
 	var in modelFile
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&in); err != nil {
-		return nil, core.ModelConfig{}, err
+		return nil, models.ModelConfig{}, err
 	}
-	var wire model.WireAPI
+	var wireAPI wire.WireAPI
 	switch strings.TrimSpace(in.API) {
 	case "", "openai-chat-completions":
-		wire = model.ChatCompletions{}
+		wireAPI = wire.ChatCompletions{}
 	case "openai-responses":
-		wire = model.Responses{}
+		wireAPI = wire.Responses{}
 	case "anthropic-messages":
-		wire = model.AnthropicMessages{}
+		wireAPI = wire.AnthropicMessages{}
 	default:
-		return nil, core.ModelConfig{}, fmt.Errorf("unsupported api %q (use openai-chat-completions, openai-responses or anthropic-messages)", in.API)
+		return nil, models.ModelConfig{}, fmt.Errorf("unsupported api %q (use openai-chat-completions, openai-responses or anthropic-messages)", in.API)
 	}
 	headers := map[string]string{}
 	for name, value := range in.Headers {
 		headers[name] = expandEnv(value)
 	}
-	conn := model.Connection{Endpoint: strings.TrimSpace(expandEnv(in.Endpoint)), APIKey: expandEnv(in.APIKey), Headers: headers}
-	config := core.ModelConfig{
+	conn := wire.Connection{Endpoint: strings.TrimSpace(expandEnv(in.Endpoint)), APIKey: expandEnv(in.APIKey), Headers: headers}
+	config := models.ModelConfig{
 		Name:     in.Model,
-		Facts:    core.ModelFacts{Window: in.Window},
-		Sampling: core.Sampling{MaxTokens: in.MaxTokens},
+		Facts:    models.ModelFacts{Window: in.Window},
+		Sampling: models.Sampling{MaxTokens: in.MaxTokens},
 	}
-	var options []model.Option
+	var options []wire.Option
 	if in.MaxRetries != nil {
-		retry := model.DefaultRetry
+		retry := wire.DefaultRetry
 		retry.Max = *in.MaxRetries
-		options = append(options, model.WithRetry(retry))
+		options = append(options, wire.WithRetry(retry))
 	}
-	client, err := model.New(wire, conn, config, options...)
+	client, err := wire.New(wireAPI, conn, config, options...)
 	return client, config, err
 }
 

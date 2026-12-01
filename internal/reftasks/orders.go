@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // workloadInstruction is the instruction every reference task uses.
@@ -24,8 +24,8 @@ var orders = map[string]string{"42": "shipped", "17": "delivered", "8": "process
 // OrdersLookup is the reference workload's Tool: it finds an order by its ID
 // and fails for an order it does not know, so a task can recover from a tool
 // error. Its Effect is read.
-func OrdersLookup() core.Tool {
-	tool, err := core.NewFuncTool(ordersLookupID, "Finds an order by its ID and returns its status.",
+func OrdersLookup() models.Tool {
+	tool, err := models.NewFuncTool(ordersLookupID, "Finds an order by its ID and returns its status.",
 		func(_ context.Context, in struct {
 			ID string `json:"id" description:"the order ID, such as 42"`
 		}) (map[string]string, error) {
@@ -42,7 +42,7 @@ func OrdersLookup() core.Tool {
 	if err != nil {
 		panic(err)
 	}
-	return core.ToolWithEffect(tool, core.ToolEffectRead)
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
 // historyOrder reports whether id is one of the orders a prepared history
@@ -58,7 +58,7 @@ func LookupTask() Task {
 		Name:        "lookup",
 		Instruction: workloadInstruction,
 		Prompts:     []string{"Where is order 42?"},
-		Tools:       []core.Tool{OrdersLookup()},
+		Tools:       []models.Tool{OrdersLookup()},
 		Model:       ordersModel{},
 		Check:       answerMentions("shipped"),
 	}
@@ -82,7 +82,7 @@ func ConversationTask() Task {
 			"Thank you, that helps.",
 			"Before I go: which order numbers did I ask about?",
 		},
-		Tools: []core.Tool{OrdersLookup()},
+		Tools: []models.Tool{OrdersLookup()},
 		Model: ordersModel{},
 		Check: func(answers []string) error {
 			if len(answers) != conversationTurns {
@@ -108,7 +108,7 @@ func ToolErrorTask() Task {
 		Name:        "tool_error",
 		Instruction: workloadInstruction,
 		Prompts:     []string{"Look up order 7. If it does not exist, look up order 42 instead and tell me its status."},
-		Tools:       []core.Tool{OrdersLookup()},
+		Tools:       []models.Tool{OrdersLookup()},
 		Model:       ordersModel{wrongFirstCall: true},
 		Check:       answerMentions("shipped"),
 	}
@@ -126,7 +126,7 @@ func HistoryTask(size int) Task {
 		Instruction: workloadInstruction,
 		History:     OrderHistory(size),
 		Prompts:     []string{"Where is order 42?"},
-		Tools:       []core.Tool{OrdersLookup()},
+		Tools:       []models.Tool{OrdersLookup()},
 		Model:       ordersModel{},
 		Limits:      &limits,
 		Check:       answerMentions("shipped"),
@@ -143,31 +143,31 @@ const (
 // OrderHistory returns size committed Messages of earlier lookups: a
 // question, the tool call, its result and the answer, repeated, ending with
 // an answer. An odd size is rounded down.
-func OrderHistory(size int) []core.Message {
-	messages := make([]core.Message, 0, size)
+func OrderHistory(size int) []models.Message {
+	messages := make([]models.Message, 0, size)
 	for n := 0; len(messages)+2 <= size; n++ {
 		id := strconv.Itoa(firstHistoryOrder + n)
-		question := core.UserMessage("Where is order " + id + "? I ordered it a while ago and would like an update.")
+		question := models.UserMessage("Where is order " + id + "? I ordered it a while ago and would like an update.")
 		if len(messages)+4 > size {
-			answer := core.AssistantMessage("I can look up order " + id + " for you as soon as you confirm the number.")
-			answer.StopReason = core.StopReasonEndTurn
+			answer := models.AssistantMessage("I can look up order " + id + " for you as soon as you confirm the number.")
+			answer.StopReason = models.StopReasonEndTurn
 			messages = append(messages, question, answer)
 			continue
 		}
-		callID := core.ToolCallID("history-call-" + id)
-		call := core.Message{Role: core.RoleAssistant, StopReason: core.StopReasonToolCalls, ToolCalls: []core.ToolCall{
+		callID := models.ToolCallID("history-call-" + id)
+		call := models.Message{Role: models.RoleAssistant, StopReason: models.StopReasonToolCalls, ToolCalls: []models.ToolCall{
 			{ID: callID, ToolID: ordersLookupID, Arguments: []byte(`{"id":"` + id + `"}`)},
 		}}
-		content := []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"id":"` + id + `","status":"delivered"}`}}
-		result := core.Message{Role: core.RoleToolResult, Parts: content, ToolResult: &core.ToolResult{
-			CallID: callID, Status: core.ToolResultStatusOK, Content: content, Executed: true,
+		content := []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"id":"` + id + `","status":"delivered"}`}}
+		result := models.Message{Role: models.RoleToolResult, Parts: content, ToolResult: &models.ToolResult{
+			CallID: callID, Status: models.ToolResultStatusOK, Content: content, Executed: true,
 		}}
-		answer := core.AssistantMessage("Order " + id + " was delivered. Let me know if anything is missing from the package.")
-		answer.StopReason = core.StopReasonEndTurn
+		answer := models.AssistantMessage("Order " + id + " was delivered. Let me know if anything is missing from the package.")
+		answer.StopReason = models.StopReasonEndTurn
 		messages = append(messages, question, call, result, answer)
 	}
 	for i := range messages {
-		messages[i].ID = core.MessageID("history-" + strconv.Itoa(i+1))
+		messages[i].ID = models.MessageID("history-" + strconv.Itoa(i+1))
 	}
 	return messages
 }

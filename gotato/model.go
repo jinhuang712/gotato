@@ -1,10 +1,10 @@
 package gotato
 
-import "github.com/jinhuang712/gotato/core"
+import "github.com/jinhuang712/gotato/models"
 
 // samplingOver returns s with every field it leaves unset taken from defaults: the
 // Sampling a Session sends is its own WithSampling over the Model's.
-func samplingOver(s, defaults core.Sampling) core.Sampling {
+func samplingOver(s, defaults models.Sampling) models.Sampling {
 	if s.Temperature == nil {
 		s.Temperature = defaults.Temperature
 	}

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Layer says what an Entry is for. A fact is part of what the Session is: a
@@ -71,7 +71,7 @@ var storedLayers = map[gotato.EventKind]Layer{
 func layerOf(kind gotato.EventKind) (Layer, error) {
 	layer, ok := storedLayers[kind]
 	if !ok {
-		return "", core.ErrorOf(core.CodeInternalInvariant, fmt.Sprintf("record: the Event kind %q has no Layer; list it in storedLayers", kind))
+		return "", models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: the Event kind %q has no Layer; list it in storedLayers", kind))
 	}
 	return layer, nil
 }
@@ -117,7 +117,7 @@ func entryOf(event gotato.Event, instance string) (Entry, error) {
 
 // Event decodes the Entry back into the Event it holds, with the Entry's
 // position as its number and sessionID as its Session.
-func (e Entry) Event(sessionID core.SessionID) (gotato.Event, error) {
+func (e Entry) Event(sessionID models.SessionID) (gotato.Event, error) {
 	event, err := gotato.UnmarshalEvent(e.Data)
 	if err != nil {
 		return nil, fmt.Errorf("record: entry %d (%s): %w", e.Seq, e.Kind, err)

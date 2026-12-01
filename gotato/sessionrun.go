@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // sessionRun is the Run in flight: its ID and Turn, whether its span is open or
@@ -15,8 +15,8 @@ import (
 // the host while mu is held.
 type sessionRun struct {
 	mu   sync.Mutex
-	id   core.RunID
-	turn core.TurnNumber
+	id   models.RunID
+	turn models.TurnNumber
 	// ending says the Run is writing its end: no Abort starts a write, and no
 	// Steer, FollowUp or Interrupt is taken into a queue (see sendControl).
 	ending bool

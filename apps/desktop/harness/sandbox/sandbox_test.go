@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // One Sandbox serves two Sessions, each in its own workspace.
 func TestTwoSessionsTwoWorkspaces(t *testing.T) {
-	spaces := map[core.SessionID]string{"a": t.TempDir(), "b": t.TempDir()}
+	spaces := map[models.SessionID]string{"a": t.TempDir(), "b": t.TempDir()}
 	s, err := New(Config{
-		Workspace: func(id core.SessionID) (string, error) {
+		Workspace: func(id models.SessionID) (string, error) {
 			if ws, ok := spaces[id]; ok {
 				return ws, nil
 			}
@@ -28,7 +28,7 @@ func TestTwoSessionsTwoWorkspaces(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	for id := range spaces {
 		r, err := callWith(t, s, toolCall{session: id, id: contract.ToolWrite, args: contract.WriteArgs{Path: "who.txt", Content: string(id)}})
-		if err != nil || r.Status != core.ToolResultStatusOK {
+		if err != nil || r.Status != models.ToolResultStatusOK {
 			t.Fatalf("write as %s: %v %v", id, r, err)
 		}
 	}
@@ -42,7 +42,7 @@ func TestTwoSessionsTwoWorkspaces(t *testing.T) {
 		}
 	}
 	r, err := callWith(t, s, toolCall{session: "c", id: contract.ToolRead, args: contract.ReadArgs{Path: "who.txt"}})
-	if err != nil || r.Status != core.ToolResultStatusFailed {
+	if err != nil || r.Status != models.ToolResultStatusFailed {
 		t.Fatalf("unknown session: %v %v", r, err)
 	}
 }
@@ -52,14 +52,14 @@ func TestToolSpecs(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	want := []struct {
 		id         string
-		effect     core.ToolEffect
+		effect     models.ToolEffect
 		sequential bool
 		field      string
 	}{
-		{contract.ToolRead, core.ToolEffectRead, false, `"offset"`},
-		{contract.ToolWrite, core.ToolEffectWriteLocal, true, `"content"`},
-		{contract.ToolEdit, core.ToolEffectWriteLocal, true, `"old_text"`},
-		{contract.ToolBash, core.ToolEffectDestructive, true, `"background"`},
+		{contract.ToolRead, models.ToolEffectRead, false, `"offset"`},
+		{contract.ToolWrite, models.ToolEffectWriteLocal, true, `"content"`},
+		{contract.ToolEdit, models.ToolEffectWriteLocal, true, `"old_text"`},
+		{contract.ToolBash, models.ToolEffectDestructive, true, `"background"`},
 	}
 	tools := s.Tools()
 	if len(tools) != len(want) {
@@ -81,7 +81,7 @@ func TestNewRefusesIncompleteConfig(t *testing.T) {
 	if _, err := New(Config{TaskDir: t.TempDir()}); err == nil {
 		t.Error("New without Workspace succeeded")
 	}
-	if _, err := New(Config{Workspace: func(core.SessionID) (string, error) { return "", nil }}); err == nil {
+	if _, err := New(Config{Workspace: func(models.SessionID) (string, error) { return "", nil }}); err == nil {
 		t.Error("New without TaskDir succeeded")
 	}
 }

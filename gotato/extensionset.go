@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // checkExtensionMethods fails when the value has a method named like a hook
@@ -18,13 +18,13 @@ import (
 // Each name is a constant at its call: the linker then keeps only methods of
 // that name for reflection. A name from a variable makes it keep every
 // exported method of every reachable type, about 1.6 MB of binary.
-func checkExtensionMethods(extension any) *core.RuntimeError {
+func checkExtensionMethods(extension any) *models.RuntimeError {
 	value := reflect.TypeOf(extension)
-	mismatch := func(name string, has bool, iface reflect.Type) *core.RuntimeError {
+	mismatch := func(name string, has bool, iface reflect.Type) *models.RuntimeError {
 		if !has || value.Implements(iface) {
 			return nil
 		}
-		return runtimeError(core.CodeInvalidArgument, "WithExtension",
+		return runtimeError(models.CodeInvalidArgument, "WithExtension",
 			fmt.Sprintf("%s has a method %s that does not match %s, so the hook would not run", value, name, iface.Name()), nil)
 	}
 	_, transform := value.MethodByName("Transform")
@@ -34,7 +34,7 @@ func checkExtensionMethods(extension any) *core.RuntimeError {
 	_, stop := value.MethodByName("Stop")
 	_, prepare := value.MethodByName("PrepareTurn")
 	_, advisory := value.MethodByName("Advisory")
-	for _, err := range []*core.RuntimeError{
+	for _, err := range []*models.RuntimeError{
 		mismatch("Transform", transform, reflect.TypeFor[ContextTransformer]()),
 		mismatch("Convert", convert, reflect.TypeFor[MessageConverter]()),
 		mismatch("Before", before, reflect.TypeFor[PreToolUse]()),
@@ -59,7 +59,7 @@ type extensionSet struct {
 	preparers    []TurnPreparer
 	// report tells the Session that an advisory extension failed, so it
 	// stores an ExtensionFailed Event. It is set by NewSession.
-	report func(stage string, err *core.RuntimeError)
+	report func(stage string, err *models.RuntimeError)
 }
 
 func (s extensionSet) empty() bool {
@@ -71,7 +71,7 @@ func (s extensionSet) empty() bool {
 // call, and reports whether any of them rewrote the Transcript. A failure that
 // is already a RuntimeError keeps its code, so a preparer can end the Run with
 // CodeLimitExceeded or CodeContextOverflow.
-func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (bool, *core.RuntimeError) {
+func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (bool, *models.RuntimeError) {
 	changed := false
 	for _, preparer := range s.preparers {
 		current := preparer
@@ -94,8 +94,8 @@ func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (boo
 
 // preparerFailure is the failure that ends the Run when a blocking
 // TurnPreparer failed with err.
-func preparerFailure(ctx context.Context, err *core.RuntimeError) *core.RuntimeError {
-	var own *core.RuntimeError
+func preparerFailure(ctx context.Context, err *models.RuntimeError) *models.RuntimeError {
+	var own *models.RuntimeError
 	if errors.As(err.Cause, &own) && own != nil {
 		return own
 	}
@@ -109,7 +109,7 @@ func preparerFailure(ctx context.Context, err *core.RuntimeError) *core.RuntimeE
 
 // advisory reports whether a failure from this Extension is advisory, and
 // reports it as an ExtensionFailed Event when it is. Blocking is the default.
-func (s extensionSet) advisory(extension any, failure *core.RuntimeError) bool {
+func (s extensionSet) advisory(extension any, failure *models.RuntimeError) bool {
 	typed, ok := extension.(AdvisoryExtension)
 	if !ok {
 		return false
@@ -128,19 +128,19 @@ func (s extensionSet) advisory(extension any, failure *core.RuntimeError) bool {
 // guard runs one Extension stage, converting a panic into an ordinary error so
 // a misbehaving Extension cannot take down the Session goroutine.
 // [LIVENESS] a panicking Extension would end the Session goroutine; its text stays on the Cause, not the Message a client reads.
-func guard(stage string, call func() error) *core.RuntimeError {
+func guard(stage string, call func() error) *models.RuntimeError {
 	if failure := callHost("extension", call); failure != nil {
 		// The extension's own text, or what it panicked with, stays on the
 		// Cause: Message reaches HTTP clients, and a foreign error may carry
 		// what they must not read.
-		return runtimeError(core.CodeExtensionFailure, stage, PublicText(failure, "extension failed"), failure)
+		return runtimeError(models.CodeExtensionFailure, stage, PublicText(failure, "extension failed"), failure)
 	}
 	return nil
 }
 
 // transformContext applies the transformers and then the converters. Neither
 // output is committed: this is the value handed to the Model for one Turn.
-func (s extensionSet) transformContext(ctx context.Context, snapshot ContextSnapshot) ([]core.Message, *core.RuntimeError) {
+func (s extensionSet) transformContext(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
 	messages, err := s.runTransformers(ctx, snapshot)
 	if err != nil {
 		return nil, err
@@ -150,10 +150,10 @@ func (s extensionSet) transformContext(ctx context.Context, snapshot ContextSnap
 
 // runTransformers applies the ContextTransformers in installation order to
 // the Messages of snapshot.
-func (s extensionSet) runTransformers(ctx context.Context, snapshot ContextSnapshot) ([]core.Message, *core.RuntimeError) {
+func (s extensionSet) runTransformers(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, *models.RuntimeError) {
 	messages := snapshot.Messages
 	for _, transformer := range s.transformers {
-		var produced []core.Message
+		var produced []models.Message
 		current := transformer
 		view := snapshot
 		view.Messages = cloneMessages(messages)
@@ -174,9 +174,9 @@ func (s extensionSet) runTransformers(ctx context.Context, snapshot ContextSnaps
 
 // runConverters applies the MessageConverters in installation order to
 // messages.
-func (s extensionSet) runConverters(ctx context.Context, messages []core.Message) ([]core.Message, *core.RuntimeError) {
+func (s extensionSet) runConverters(ctx context.Context, messages []models.Message) ([]models.Message, *models.RuntimeError) {
 	for _, converter := range s.converters {
-		var produced []core.Message
+		var produced []models.Message
 		current := converter
 		input := cloneMessages(messages)
 		if err := guard("MessageConverter", func() error {
@@ -196,7 +196,7 @@ func (s extensionSet) runConverters(ctx context.Context, messages []core.Message
 
 // beforeTool runs the Pre chain in installation order. The first block or
 // blocking failure ends the chain.
-func (s extensionSet) beforeTool(ctx context.Context, use core.ToolUse) (PreToolDecision, *core.RuntimeError) {
+func (s extensionSet) beforeTool(ctx context.Context, use models.ToolUse) (PreToolDecision, *models.RuntimeError) {
 	for _, component := range s.pre {
 		var decision PreToolDecision
 		current := component
@@ -221,11 +221,11 @@ func (s extensionSet) beforeTool(ctx context.Context, use core.ToolUse) (PreTool
 
 // blockedResult is the Result of the call callID that a Pre decision blocked:
 // the decision's own Result, when it gives one, marked blocked.
-func blockedResult(callID core.ToolCallID, decision PreToolDecision) core.ToolResult {
-	result := core.ToolResult{CallID: callID, Status: core.ToolResultStatusBlocked, SafeError: decision.Reason, Executed: false}
+func blockedResult(callID models.ToolCallID, decision PreToolDecision) models.ToolResult {
+	result := models.ToolResult{CallID: callID, Status: models.ToolResultStatusBlocked, SafeError: decision.Reason, Executed: false}
 	if decision.Result != nil {
-		replacement := ownResult(decision.Result.Clone(), core.ToolResult{CallID: callID})
-		replacement.Status = core.ToolResultStatusBlocked
+		replacement := ownResult(decision.Result.Clone(), models.ToolResult{CallID: callID})
+		replacement.Status = models.ToolResultStatusBlocked
 		if replacement.SafeError == "" {
 			replacement.SafeError = decision.Reason
 		}
@@ -236,10 +236,10 @@ func blockedResult(callID core.ToolCallID, decision PreToolDecision) core.ToolRe
 
 // afterTool runs the Post chain in reverse installation order over every
 // outcome, then restores the fields Core owns (ownResult).
-func (s extensionSet) afterTool(ctx context.Context, result core.ToolResult) (core.ToolResult, *core.RuntimeError) {
+func (s extensionSet) afterTool(ctx context.Context, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	owned := result.Clone()
 	for _, current := range slices.Backward(s.post) {
-		var produced core.ToolResult
+		var produced models.ToolResult
 
 		input := result.Clone()
 		if err := guard("PostToolUse", func() error {
@@ -258,7 +258,7 @@ func (s extensionSet) afterTool(ctx context.Context, result core.ToolResult) (co
 }
 
 // stopTurn asks every stopper whether the Run ends after this Turn.
-func (s extensionSet) stopTurn(ctx context.Context, snapshot TurnSnapshot) (StopDecision, *core.RuntimeError) {
+func (s extensionSet) stopTurn(ctx context.Context, snapshot TurnSnapshot) (StopDecision, *models.RuntimeError) {
 	for _, stopper := range s.stoppers {
 		var decision StopDecision
 		current := stopper

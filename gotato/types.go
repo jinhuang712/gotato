@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // RunStatus is how a Run stands: running, or how it ended.
@@ -35,12 +35,12 @@ type RunMetrics struct {
 // RunResult is the settled result of a Run: its status, its final Message and
 // its total Usage. Error is set when the Run did not complete.
 type RunResult struct {
-	RunID        core.RunID         `json:"run_id"`
-	Status       RunStatus          `json:"status"`
-	FinalMessage *core.Message      `json:"final_message,omitempty"`
-	Usage        core.Usage         `json:"usage,omitzero"`
-	Metrics      RunMetrics         `json:"metrics"`
-	Error        *core.RuntimeError `json:"error,omitempty"`
+	RunID        models.RunID         `json:"run_id"`
+	Status       RunStatus            `json:"status"`
+	FinalMessage *models.Message      `json:"final_message,omitempty"`
+	Usage        models.Usage         `json:"usage,omitzero"`
+	Metrics      RunMetrics           `json:"metrics"`
+	Error        *models.RuntimeError `json:"error,omitempty"`
 }
 
 // Clone returns a deep copy of r: its FinalMessage and Error are not shared
@@ -80,7 +80,7 @@ var processNonce = func() string {
 	return hex.EncodeToString(buf[:])
 }()
 
-func addUsage(total, current core.Usage) core.Usage {
+func addUsage(total, current models.Usage) models.Usage {
 	total.InputTokens += current.InputTokens
 	total.OutputTokens += current.OutputTokens
 	total.TotalTokens += current.TotalTokens

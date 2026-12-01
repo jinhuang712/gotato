@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/store"
@@ -24,7 +24,7 @@ func TestMemoryStore(t *testing.T) {
 		t.Fatalf("get = %v err=%v", got, err)
 	}
 	// Mutating a copy opened for reading does not change the stored Record.
-	_ = got.Append(core.UserMessage("c"))
+	_ = got.Append(models.UserMessage("c"))
 	again, _ := store.Open(ctx, st, s.ID())
 	if again.Len() != 2 {
 		t.Fatalf("store aliased live session: %d", again.Len())

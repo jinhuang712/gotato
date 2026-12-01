@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -22,15 +22,15 @@ type ordersModel struct {
 
 var orderNumber = regexp.MustCompile(`(?i)\border (\d+)`)
 
-// Stream implements core.Model.
-func (m ordersModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (m ordersModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	return playScript(m.play(request)), nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m ordersModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m ordersModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m ordersModel) play(request core.ModelRequest) testkit.Script {
+func (m ordersModel) play(request models.ModelRequest) testkit.Script {
 	prompt, results := lastPrompt(request.Messages)
 	ids := orderNumbers(prompt)
 	// A call ID is unique in the Session: it counts the Messages before it.
@@ -48,7 +48,7 @@ func (m ordersModel) play(request core.ModelRequest) testkit.Script {
 		}
 	}
 	last := results[len(results)-1]
-	if last.Status == core.ToolResultStatusOK {
+	if last.Status == models.ToolResultStatusOK {
 		var found map[string]string
 		_ = json.Unmarshal([]byte(resultText(last)), &found)
 		return testkit.Text("Order " + found["id"] + " is " + found["status"] + ".")
@@ -80,11 +80,11 @@ func orderNumbers(text string) []string {
 
 // askedOrders lists, once each, the orders the user's prompts named, leaving
 // out a prepared history's orders.
-func askedOrders(messages []core.Message) []string {
+func askedOrders(messages []models.Message) []string {
 	var ids []string
 	seen := map[string]bool{}
 	for _, message := range messages {
-		if message.Role != core.RoleUser {
+		if message.Role != models.RoleUser {
 			continue
 		}
 		for _, id := range orderNumbers(promptText(message)) {
@@ -100,11 +100,11 @@ func askedOrders(messages []core.Message) []string {
 // refused reports whether Gotato refused a call before the tool ran. The
 // model sees only what a provider receives, which leaves out
 // ToolResult.Executed, so it reads the error code the refusal starts with.
-func refused(result core.ToolResult) bool {
-	return strings.HasPrefix(result.SafeError, string(core.CodeToolArgumentFailure)) ||
-		strings.HasPrefix(result.SafeError, string(core.CodeToolResolutionFailure))
+func refused(result models.ToolResult) bool {
+	return strings.HasPrefix(result.SafeError, string(models.CodeToolArgumentFailure)) ||
+		strings.HasPrefix(result.SafeError, string(models.CodeToolResolutionFailure))
 }
 
 func lookupCall(n int, arguments string) testkit.Script {
-	return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID("call-" + strconv.Itoa(n)), ToolID: ordersLookupID, Arguments: []byte(arguments)})
+	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + strconv.Itoa(n)), ToolID: ordersLookupID, Arguments: []byte(arguments)})
 }

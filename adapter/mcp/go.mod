@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/jinhuang712/gotato v0.3.0
+	github.com/jinhuang712/gotato/models v0.0.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 
@@ -21,3 +22,5 @@ require (
 replace github.com/jinhuang712/gotato => ../..
 
 retract v0.1.0 // tagged by mistake before the first release; requires a gotato v0.1.0 that holds other code
+
+replace github.com/jinhuang712/gotato/models => ../../models

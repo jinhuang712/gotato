@@ -4,15 +4,15 @@ import (
 	"context"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // holdJournal is a Transcript and Journal that holds the write of the first
 // Event for which hold says so, until release is closed.
 type holdJournal struct {
 	mu       sync.Mutex
-	messages []core.Message
+	messages []models.Message
 	events   []gotato.Event
 	last     uint64
 	hold     func(gotato.Event) bool
@@ -26,13 +26,13 @@ func newHoldJournal(hold func(gotato.Event) bool) *holdJournal {
 }
 
 func (j *holdJournal) Len() int { j.mu.Lock(); defer j.mu.Unlock(); return len(j.messages) }
-func (j *holdJournal) Messages() []core.Message {
+func (j *holdJournal) Messages() []models.Message {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return append([]core.Message(nil), j.messages...)
+	return append([]models.Message(nil), j.messages...)
 }
 func (j *holdJournal) Capabilities() gotato.Capabilities { return gotato.Capabilities{Journal: j} }
-func (j *holdJournal) Append(m core.Message) error {
+func (j *holdJournal) Append(m models.Message) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.messages = append(j.messages, m)

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/host"
@@ -33,7 +33,7 @@ func TestAnInstructionInMetadataIsRefusedAndAnotherAgentIsTheWay(t *testing.T) {
 		{SessionID: id, Prompt: "hi", Update: map[string]string{metaInstructionKey: ""}},
 		{Prompt: "hi", Metadata: map[string]string{metaInstructionKey: "answer in French"}},
 	} {
-		if _, err := runner.Run(ctx, request); !errors.Is(err, host.ErrReservedKey) || !core.NotRun(err) {
+		if _, err := runner.Run(ctx, request); !errors.Is(err, host.ErrReservedKey) || !models.NotRun(err) {
 			t.Fatalf("Run(%+v) = %v, want ErrReservedKey, not run", request, err)
 		}
 	}

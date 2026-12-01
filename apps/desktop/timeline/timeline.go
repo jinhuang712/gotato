@@ -11,8 +11,8 @@ package timeline
 import (
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // ItemKind says what an Item of the conversation is.
@@ -64,7 +64,7 @@ type Item struct {
 	// Status and Cause say how a run_end Item's Run ended. Only a Run that did
 	// not complete makes one.
 	Status gotato.RunStatus
-	Cause  core.ErrorCode
+	Cause  models.ErrorCode
 }
 
 // ToolState is where one tool call stands.
@@ -89,7 +89,7 @@ const MaxSummaryRunes = 120
 
 // ToolCall is one call the model made, as a tool Item shows it.
 type ToolCall struct {
-	CallID core.ToolCallID
+	CallID models.ToolCallID
 	ToolID string
 	// Args are the arguments as the model wrote them.
 	Args []byte
@@ -127,7 +127,7 @@ const (
 
 // Run is the Run in flight, or the last one.
 type Run struct {
-	ID       core.RunID
+	ID       models.RunID
 	Running  bool
 	Activity Activity
 	// StartedAt and EndedAt are the times of run_started and run_ended.
@@ -140,7 +140,7 @@ type Run struct {
 // Queued is a message a Client sent that waits for its point in the Run, or
 // was dropped before it got there.
 type Queued struct {
-	ID     core.MessageID
+	ID     models.MessageID
 	Source gotato.MessageSource
 	// Text is the text NoteQueued gave, or empty.
 	Text string
@@ -189,5 +189,5 @@ type Context struct {
 	// Compactions counts the compactions so far.
 	Compactions int
 	// Usage is what the last Turn used.
-	Usage core.Usage
+	Usage models.Usage
 }

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -28,26 +28,26 @@ const (
 // measurement covers Gotato and the transcript only.
 type footprintModel struct{ calls atomic.Int64 }
 
-func (m *footprintModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (m *footprintModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	n := m.calls.Add(1)
 	if n > footprintRounds {
 		return &footprintStream{events: testkit.Text("done")}, nil
 	}
-	call := core.ToolCall{ID: core.ToolCallID(fmt.Sprintf("call-%d", n)), ToolID: "read", Arguments: []byte(`{}`)}
+	call := models.ToolCall{ID: models.ToolCallID(fmt.Sprintf("call-%d", n)), ToolID: "read", Arguments: []byte(`{}`)}
 	return &footprintStream{events: testkit.ToolCalls(call)}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *footprintModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *footprintModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type footprintStream struct {
-	events []core.ModelEvent
+	events []models.ModelEvent
 	next   int
 }
 
-func (s *footprintStream) Recv(context.Context) (core.ModelEvent, error) {
+func (s *footprintStream) Recv(context.Context) (models.ModelEvent, error) {
 	if s.next >= len(s.events) {
-		return core.ModelEvent{}, io.EOF
+		return models.ModelEvent{}, io.EOF
 	}
 	event := s.events[s.next]
 	s.next++
@@ -58,15 +58,15 @@ func (s *footprintStream) Close() error { return nil }
 
 // readTool returns a distinct 4 KB result on every call, so transcripts share
 // no backing memory.
-func readTool(agent int) core.Tool {
+func readTool(agent int) models.Tool {
 	tool := testkit.NewFakeTool("read", "")
 	var calls atomic.Int64
-	tool.Handler = func(context.Context, core.ToolUse) (core.ToolResult, error) {
+	tool.Handler = func(context.Context, models.ToolUse) (models.ToolResult, error) {
 		body := []byte(strings.Repeat("x", footprintPayload))
 		copy(body, fmt.Sprintf("agent-%d-call-%d ", agent, calls.Add(1)))
-		return core.ToolResult{
-			Status:  core.ToolResultStatusOK,
-			Content: []core.ContentPart{{Kind: core.ContentKindText, Text: string(body)}},
+		return models.ToolResult{
+			Status:  models.ToolResultStatusOK,
+			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: string(body)}},
 		}, nil
 	}
 	return tool
@@ -108,7 +108,7 @@ func BenchmarkSessionFootprint(b *testing.B) {
 		var wg sync.WaitGroup
 		for _, agent := range agents {
 			wg.Go(func() {
-				if _, err := agent.Prompt(ctx, core.UserMessage("do the task")); err != nil {
+				if _, err := agent.Prompt(ctx, models.UserMessage("do the task")); err != nil {
 					b.Error(err)
 				}
 			})
@@ -137,28 +137,28 @@ func TestPromptReturnsTheSettledResultWhenItsCtxEnds(t *testing.T) {
 		name   string
 		ctx    func() (context.Context, context.CancelFunc)
 		status gotato.RunStatus
-		code   core.ErrorCode
+		code   models.ErrorCode
 	}{
 		{"deadline", func() (context.Context, context.CancelFunc) {
 			return context.WithTimeout(context.Background(), 50*time.Millisecond)
-		}, gotato.RunStatusDeadlineExceeded, core.CodeDeadlineExceeded},
+		}, gotato.RunStatusDeadlineExceeded, models.CodeDeadlineExceeded},
 		{"cancel", func() (context.Context, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			time.AfterFunc(50*time.Millisecond, cancel)
 			return ctx, cancel
-		}, gotato.RunStatusCanceled, core.CodeCanceled},
+		}, gotato.RunStatusCanceled, models.CodeCanceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// The tool blocks until its ctx ends, as a well-behaved tool does.
-			slow, err := core.NewFuncTool("slow", "waits for its ctx", func(ctx context.Context, _ struct{}) (string, error) {
+			slow, err := models.NewFuncTool("slow", "waits for its ctx", func(ctx context.Context, _ struct{}) (string, error) {
 				<-ctx.Done()
 				return "", ctx.Err()
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			model := testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
-				return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "slow", Arguments: []byte(`{}`)}), nil
+			model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
+				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "slow", Arguments: []byte(`{}`)}), nil
 			})
 			session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTools(slow))
 			if err != nil {
@@ -167,8 +167,8 @@ func TestPromptReturnsTheSettledResultWhenItsCtxEnds(t *testing.T) {
 			defer func() { _ = session.Close(context.Background()) }()
 			ctx, cancel := tc.ctx()
 			defer cancel()
-			result, err := session.Prompt(ctx, core.UserMessage("go"))
-			if !core.IsCode(err, tc.code) {
+			result, err := session.Prompt(ctx, models.UserMessage("go"))
+			if !models.IsCode(err, tc.code) {
 				t.Fatalf("Prompt error = %v, want code %q", err, tc.code)
 			}
 			if result.Status != tc.status || result.RunID == "" {
@@ -185,8 +185,8 @@ func TestPromptReturnsTheSettledResultWhenItsCtxEnds(t *testing.T) {
 // acted: what a reasoning model returns when it plans at length.
 func truncated() testkit.Script {
 	return testkit.Script{
-		{Kind: core.ModelEventKindReasoningDelta, Text: "Let me think through every function first..."},
-		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonMaxTokens},
+		{Kind: models.ModelEventKindReasoningDelta, Text: "Let me think through every function first..."},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonMaxTokens},
 	}
 }
 
@@ -215,14 +215,14 @@ func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = agent.Close(context.Background()) }() // test teardown; the Run already settled
-			result, err := agent.Prompt(context.Background(), core.UserMessage("do the work"))
+			result, err := agent.Prompt(context.Background(), models.UserMessage("do the work"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if model.Calls() != tc.calls {
 				t.Fatalf("model calls = %d, want %d", model.Calls(), tc.calls)
 			}
-			if result.Status != gotato.RunStatusCompleted || result.FinalMessage == nil || core.TextOf(*result.FinalMessage) != tc.final {
+			if result.Status != gotato.RunStatusCompleted || result.FinalMessage == nil || models.TextOf(*result.FinalMessage) != tc.final {
 				t.Fatalf("result = %+v", result)
 			}
 			if tc.calls < 2 {
@@ -234,7 +234,7 @@ func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
 			request, _ := model.LastRequest()
 			last := request.Messages[len(request.Messages)-1]
 			want := `<notice kind="continue">` + gotato.TruncatedContinuationText + `</notice>`
-			if last.Role != core.RoleNotice || core.TextOf(last) != want {
+			if last.Role != models.RoleNotice || models.TextOf(last) != want {
 				t.Fatalf("last message before the continued turn = %+v", last)
 			}
 		})

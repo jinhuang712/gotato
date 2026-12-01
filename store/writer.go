@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -135,7 +135,7 @@ type WriteStats struct {
 func CreateWriter(ctx context.Context, store Records, r *record.Record, instance string, options ...WriterOption) (*Writer, error) {
 	config := newWriterConfig(options)
 	if r.Head() > 0 {
-		return nil, core.ErrorOf(core.CodeInvalidState, "store: the Record is stored already")
+		return nil, models.ErrorOf(models.CodeInvalidState, "store: the Record is stored already")
 	}
 	startWriting(r, instance)
 	if config.idle {
@@ -287,11 +287,11 @@ func (w *Writer) Len() int { return w.rec.Len() }
 func (w *Writer) LoadedTools() []string { return w.rec.LoadedTools() }
 
 // Messages implements gotato.Transcript.
-func (w *Writer) Messages() []core.Message { return w.rec.Messages() }
+func (w *Writer) Messages() []models.Message { return w.rec.Messages() }
 
 // Append implements gotato.Transcript. The Message is stored by the Event that
 // carries it, which the Session writes next.
-func (w *Writer) Append(message core.Message) error { return w.rec.Append(message) }
+func (w *Writer) Append(message models.Message) error { return w.rec.Append(message) }
 
 // Write implements gotato.Journal: it numbers events as the next Events of the
 // Record, writes them with everything the Record had queued, hands them to the
@@ -325,7 +325,7 @@ func StoredEvents(ctx context.Context, store Records, id string, after uint64, l
 	}
 	events := make([]gotato.Event, 0, len(entries))
 	for _, entry := range entries {
-		event, err := entry.Event(core.SessionID(id))
+		event, err := entry.Event(models.SessionID(id))
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +443,7 @@ func (w *Writer) count(entries []record.Entry, elapsed time.Duration, err error)
 // storeFailure reports a write that failed for another reason than a
 // conflict, keeping the store's error as its cause.
 func storeFailure(err error) error {
-	failure := core.ErrorOf(core.CodeStoreFailure, "the store could not write the Session's Record")
+	failure := models.ErrorOf(models.CodeStoreFailure, "the store could not write the Session's Record")
 	failure.Operation, failure.Cause = "store.Writer", err
 	return failure
 }
@@ -455,11 +455,11 @@ func storeFailure(err error) error {
 // pass as they are. notRun says that the call changed nothing, as a read does;
 // a Create that failed may have written the Record, so its outcome is unknown.
 func classifyStore(err error, notRun bool) error {
-	var coded *core.RuntimeError
+	var coded *models.RuntimeError
 	if errors.As(err, &coded) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	failure := core.ErrorOf(core.CodeStoreFailure, "the store could not read or create the Session's Record")
+	failure := models.ErrorOf(models.CodeStoreFailure, "the store could not read or create the Session's Record")
 	failure.Operation, failure.Cause, failure.NotRun = "store.Writer", err, notRun
 	return failure
 }

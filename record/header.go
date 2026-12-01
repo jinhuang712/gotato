@@ -3,7 +3,7 @@ package record
 import (
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Info is the listing view of a Record: the columns a store may index and a
@@ -17,7 +17,7 @@ type Info struct {
 	UpdatedAt time.Time         `json:"updated_at"`
 	Messages  int               `json:"messages"`
 	Runs      int               `json:"runs"`
-	Usage     core.Usage        `json:"usage"`
+	Usage     models.Usage      `json:"usage"`
 	Metadata  map[string]string `json:"metadata,omitempty"`
 }
 

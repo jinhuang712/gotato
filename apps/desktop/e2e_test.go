@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
@@ -53,19 +53,19 @@ func newDesk(t *testing.T) desk {
 }
 
 // toolCall builds one tool call of the scripted model.
-func toolCall(t *testing.T, id, tool string, args any) core.ToolCall {
+func toolCall(t *testing.T, id, tool string, args any) models.ToolCall {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return core.ToolCall{ID: core.ToolCallID(id), ToolID: tool, Arguments: raw}
+	return models.ToolCall{ID: models.ToolCallID(id), ToolID: tool, Arguments: raw}
 }
 
 // scriptedModel plays an Agent that reports its steps, reads a file, edits
 // it, checks it with a command, and answers. Its tool calls run the real
 // tools.
-func scriptedModel(t *testing.T) core.Model {
+func scriptedModel(t *testing.T) models.Model {
 	t.Helper()
 	steps := []contract.Step{{Label: "Read the note", State: contract.StepDone}, {Label: "Greet the world", State: contract.StepInProgress}}
 	return testkit.NewFakeModel(
@@ -102,12 +102,12 @@ func configure(t *testing.T, d desk, keys string) string {
 // startDaemon serves a local harness with the scripted model on a socket of
 // the desk, as `gotato-desktop daemon` does, and returns a Client of it and
 // a function that stops it.
-func startDaemon(t *testing.T, d desk, model core.Model) (*client.Client, func()) {
+func startDaemon(t *testing.T, d desk, model models.Model) (*client.Client, func()) {
 	t.Helper()
 	global := configure(t, d, "ANTHROPIC_API_KEY=test-key\n")
 	harness, err := local.New(local.Config{
 		DataDir: d.data, GlobalDir: global, Version: "test",
-		NewModel: func(string, string) (core.Model, error) { return model, nil },
+		NewModel: func(string, string) (models.Model, error) { return model, nil },
 	})
 	if err != nil {
 		t.Fatal(err)

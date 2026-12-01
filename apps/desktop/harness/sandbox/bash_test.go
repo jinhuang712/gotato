@@ -12,14 +12,14 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Stdout and stderr arrive together in order, and a zero exit adds no line.
 func TestBashOutputOrder(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "echo one; echo two >&2; echo three"})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := textOf(r); got != "one\ntwo\nthree\n" {
 		t.Fatalf("text = %q", got)
 	}
@@ -32,7 +32,7 @@ func TestBashOutputOrder(t *testing.T) {
 func TestBashExitCode(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "pwd; exit 3"})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := textOf(r); got != ws+"\n[exit code 3]" {
 		t.Fatalf("text = %q", got)
 	}
@@ -95,7 +95,7 @@ func waitGone(t *testing.T, pid int) {
 func TestBashTimeoutKillsChild(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "echo started; sleep 60 & echo $! > child.pid; wait", Timeout: 1})
-	wantStatus(t, r, core.ToolResultStatusFailed)
+	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "Timed out after 1 s.", "started")
 	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
 }
@@ -135,7 +135,7 @@ func TestBashProgressBeforeEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	mu.Lock()
 	defer mu.Unlock()
 	if got := strings.Join(pieces, ""); got != "first\nlast\n" {

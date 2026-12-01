@@ -15,9 +15,9 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -37,14 +37,14 @@ type Config struct {
 	Models Models
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// with Models.
-	NewModel func(model, effort string) (core.Model, error)
+	NewModel func(model, effort string) (models.Model, error)
 	// Tools are every tool of an Agent.
-	Tools []core.Tool
+	Tools []models.Tool
 	// ContextBuilder builds the Context. Nil is the runtime's default.
 	ContextBuilder gotato.ContextBuilder
 	// Pin is called when a Run is admitted, before it starts, and its release
 	// when the Run ends.
-	Pin func(session core.SessionID, workspace string) (release func(), err error)
+	Pin func(session models.SessionID, workspace string) (release func(), err error)
 	// Describe fills the rules, skills and problems of a Catalog for a
 	// workspace. Nil is none.
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
@@ -206,7 +206,7 @@ func (h *Harness) Leases() contract.Leases {
 }
 
 // Workspace is the directory a Session's tools work in.
-func (h *Harness) Workspace(session core.SessionID) (string, error) {
+func (h *Harness) Workspace(session models.SessionID) (string, error) {
 	f, err := h.facts(context.Background(), string(session))
 	if err != nil {
 		return "", err

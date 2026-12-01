@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -19,7 +19,7 @@ import (
 // RecapCheckConfig says how to run the Recap check (GOALS.md B12).
 type RecapCheckConfig struct {
 	// Model replaces the check's fake Model: the check on your own gateway.
-	Model core.Model
+	Model models.Model
 	// ModelName names the Model in the report.
 	ModelName string
 	// Store holds the Session. Nil uses a memory store.
@@ -63,9 +63,9 @@ type RecapReport struct {
 	Recap        string `json:"recap,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used, so a team
 	// sees whether it read the cache.
-	RecapUsage   *core.Usage `json:"recap_usage,omitempty"`
-	TokensBefore int         `json:"tokens_before"`
-	TokensAfter  int         `json:"tokens_after"`
+	RecapUsage   *models.Usage `json:"recap_usage,omitempty"`
+	TokensBefore int           `json:"tokens_before"`
+	TokensAfter  int           `json:"tokens_after"`
 }
 
 // RunRecapCheck plays the check: it runs the conversation on a Session, asks
@@ -129,8 +129,8 @@ func (r *recapRun) play(ctx context.Context, st store.Store) error {
 
 // newRecapRunner builds the Runner of the check, with the conversation's
 // Agent and the questions' Agent, and returns the questions' Agent name.
-func newRecapRunner(cfg RecapCheckConfig, check reftasks.RecapCheck, model core.Model, st store.Store) (*host.Runner, string, error) {
-	switchedOff := make([]core.Tool, len(check.Tools))
+func newRecapRunner(cfg RecapCheckConfig, check reftasks.RecapCheck, model models.Model, st store.Store) (*host.Runner, string, error) {
+	switchedOff := make([]models.Tool, len(check.Tools))
 	for i, tool := range check.Tools {
 		switchedOff[i] = toolOff{tool}
 	}
@@ -229,9 +229,9 @@ func answered(answer, want string) bool {
 
 // toolOff is a Tool with the same definition whose calls fail, for the
 // questions: the model cannot ask a tool again what the compaction dropped.
-type toolOff struct{ core.Tool }
+type toolOff struct{ models.Tool }
 
-// Execute implements core.Tool.
-func (toolOff) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{}, errors.New("the tools are switched off for this question")
+// Execute implements models.Tool.
+func (toolOff) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{}, errors.New("the tools are switched off for this question")
 }

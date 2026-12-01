@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -39,7 +39,7 @@ type CreateSessionRequest struct {
 	// with ErrReservedKey, before anything is written.
 	Metadata map[string]string
 	// Messages is the history the Session starts with.
-	Messages []core.Message
+	Messages []models.Message
 }
 
 // CreateSession creates and saves a Session bound to an Agent, and returns its
@@ -56,7 +56,7 @@ func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest
 	var options []record.Option
 	if request.ID != "" {
 		if strings.TrimSpace(request.ID) == "" {
-			return record.Info{}, core.ErrorOf(core.CodeInvalidArgument, "host: session ID is blank")
+			return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: session ID is blank")
 		}
 		options = append(options, record.WithID(request.ID))
 	}
@@ -138,7 +138,7 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 		if warm != nil {
 			r.unloaded(sessionID, warm.Agent, "deleted")
 		}
-		r.notice(SessionDeleted{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0)}, "")
+		r.notice(SessionDeleted{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0)}, "")
 		r.endSessionStreams(sessionID, record.ErrNotFound)
 		return nil
 	})
@@ -216,7 +216,7 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 // abortSession cancels the started Run for a Session, or the oldest Run still
 // waiting for its lock when none has started. With runID it cancels that Run
 // only, and nothing when it is not going here.
-func (r *Runner) abortSession(sessionID string, runID core.RunID) bool {
+func (r *Runner) abortSession(sessionID string, runID models.RunID) bool {
 	waiting := r.runs.Of(sessionID)
 	var chosen *runHandle
 	for _, handle := range waiting {

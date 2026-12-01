@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestFuncModelAnswersFromTheRequest(t *testing.T) {
-	echo, err := core.NewFuncTool("echo", "echo", func(_ context.Context, in struct {
+	echo, err := models.NewFuncTool("echo", "echo", func(_ context.Context, in struct {
 		Text string `json:"text"`
 	}) (string, error) {
 		return "echoed " + in.Text, nil
@@ -20,12 +20,12 @@ func TestFuncModelAnswersFromTheRequest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFuncModel(func(_ context.Context, req core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		if results := testkit.ToolResults(req); len(results) > 0 {
 			return testkit.Text("saw " + results[len(results)-1]), nil
 		}
 		if strings.Contains(testkit.UserText(req), "please echo") {
-			return testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "echo", Arguments: []byte(`{"text":"hi"}`)}), nil
+			return testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "echo", Arguments: []byte(`{"text":"hi"}`)}), nil
 		}
 		return testkit.Text("nothing to do"), nil
 	})
@@ -34,11 +34,11 @@ func TestFuncModelAnswersFromTheRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), core.UserMessage("please echo"))
+	result, err := agent.Prompt(context.Background(), models.UserMessage("please echo"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := core.TextOf(*result.FinalMessage); !strings.Contains(got, "echoed hi") {
+	if got := models.TextOf(*result.FinalMessage); !strings.Contains(got, "echoed hi") {
 		t.Fatalf("final = %q", got)
 	}
 	if model.Calls() != 2 || len(model.Requests()) != 2 {
@@ -48,12 +48,12 @@ func TestFuncModelAnswersFromTheRequest(t *testing.T) {
 
 func TestFuncModelErrorsAndCancellation(t *testing.T) {
 	boom := errors.New("provider down")
-	failing := testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) { return nil, boom })
-	if _, err := failing.Stream(context.Background(), core.ModelRequest{}); !errors.Is(err, boom) {
+	failing := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) { return nil, boom })
+	if _, err := failing.Stream(context.Background(), models.ModelRequest{}); !errors.Is(err, boom) {
 		t.Fatalf("error = %v", err)
 	}
 	gate := make(chan struct{})
-	blocking := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	blocking := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		select {
 		case <-gate:
 			return testkit.Text("released"), nil
@@ -63,21 +63,21 @@ func TestFuncModelErrorsAndCancellation(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := blocking.Stream(ctx, core.ModelRequest{}); !errors.Is(err, context.Canceled) {
+	if _, err := blocking.Stream(ctx, models.ModelRequest{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled call = %v", err)
 	}
 }
 
 func TestFuncModelGetsAnIsolatedRequest(t *testing.T) {
-	model := testkit.NewFuncModel(func(_ context.Context, req core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		req.Messages[0].Parts[0].Text = "mutated"
 		return testkit.Text("ok"), nil
 	})
-	req := core.ModelRequest{Messages: []core.Message{core.UserMessage("original")}}
+	req := models.ModelRequest{Messages: []models.Message{models.UserMessage("original")}}
 	if _, err := model.Stream(context.Background(), req); err != nil {
 		t.Fatal(err)
 	}
-	if got := core.TextOf(model.Requests()[0].Messages[0]); got != "original" {
+	if got := models.TextOf(model.Requests()[0].Messages[0]); got != "original" {
 		t.Fatalf("recorded request mutated to %q", got)
 	}
 }

@@ -7,20 +7,20 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The usage of the two Turns of usageRun.
 var (
-	firstUsage  = core.Usage{InputTokens: 1000, CacheWriteTokens: 800, OutputTokens: 50, TotalTokens: 1050}
-	secondUsage = core.Usage{InputTokens: 1200, CacheReadTokens: 800, CacheWriteTokens: 300, OutputTokens: 80, TotalTokens: 1280}
+	firstUsage  = models.Usage{InputTokens: 1000, CacheWriteTokens: 800, OutputTokens: 50, TotalTokens: 1050}
+	secondUsage = models.Usage{InputTokens: 1200, CacheReadTokens: 800, CacheWriteTokens: 300, OutputTokens: 80, TotalTokens: 1280}
 )
 
 // usageRun is one Run of two Turns. The first answers with a delta one tick
 // after its reply started, the second with a kept part two ticks after (a retry between).
 func usageRun(q *seq) []gotato.Event {
-	turn := func(n core.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
+	turn := func(n models.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
 	return []gotato.Event{
 		gotato.RunStarted{Header: q.stored()},
 		gotato.TurnStarted{Header: turn(1, q.stored())},
@@ -63,7 +63,7 @@ func TestLedgerRowsAndTotals(t *testing.T) {
 	if rate := timeline.CacheRate(total); math.Abs(rate-800.0/2200) > 1e-9 {
 		t.Errorf("cache rate = %v, want %v", rate, 800.0/2200)
 	}
-	if rate := timeline.CacheRate(core.Usage{}); rate != 0 {
+	if rate := timeline.CacheRate(models.Usage{}); rate != 0 {
 		t.Errorf("cache rate of nothing = %v", rate)
 	}
 }
@@ -116,7 +116,7 @@ func TestCostUsesTheTierOfThePrompt(t *testing.T) {
 		{100_001, (100_001*2 + 1000*10) / 1e6},
 		{300_000, (300_000*4 + 1000*20) / 1e6},
 	} {
-		u := core.Usage{InputTokens: c.input, OutputTokens: 1000}
+		u := models.Usage{InputTokens: c.input, OutputTokens: 1000}
 		if got := timeline.Cost(u, rates); math.Abs(got-c.want) > 1e-12 {
 			t.Errorf("cost of a %d-token prompt = %v, want %v", c.input, got, c.want)
 		}
@@ -128,8 +128,8 @@ func TestCostUsesTheTierOfThePrompt(t *testing.T) {
 // reasoning delta times the first piece too.
 func TestLedgerTimesEveryKindOfFirstPiece(t *testing.T) {
 	q := newSeq()
-	turn := func(n core.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
-	call := core.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
+	turn := func(n models.TurnNumber, h gotato.Header) gotato.Header { h.Turn = n; return h }
+	call := models.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
 	events := []gotato.Event{
 		gotato.RunStarted{Header: q.stored()},
 		gotato.TurnStarted{Header: turn(1, q.stored())},

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -23,7 +23,7 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 	if _, err := first.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, first, core.UserMessage("hi"))
+	journaltest.Commit(t, first, models.UserMessage("hi"))
 	// instance-a stops here, and never ends its Run.
 	id := first.Record().ID()
 	if _, err := store.OpenWriter(ctx, st, id, "instance-b"); err != nil {
@@ -52,8 +52,8 @@ func TestTakeoverEndsAnInterruptedRun(t *testing.T) {
 }
 
 // toolCallReply is an assistant reply that calls the demo tool twice.
-func toolCallReply() core.Message {
-	return core.Message{ID: "reply-1", Role: core.RoleAssistant, StopReason: core.StopReasonToolCalls, ToolCalls: []core.ToolCall{
+func toolCallReply() models.Message {
+	return models.Message{ID: "reply-1", Role: models.RoleAssistant, StopReason: models.StopReasonToolCalls, ToolCalls: []models.ToolCall{
 		{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{}`)},
 		{ID: "call-2", ToolID: "demo.echo", Arguments: []byte(`{}`)},
 	}}
@@ -66,7 +66,7 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, core.UserMessage("go"))
+	journaltest.Commit(t, writer, models.UserMessage("go"))
 	journaltest.Commit(t, writer, toolCallReply())
 	// call-1 started, then the instance stopped: call-2 never started.
 	if _, err := writer.Write(ctx, []gotato.Event{gotato.ToolStarted{Header: journaltest.Header(), MessageID: "reply-1", CallID: "call-1", ToolID: "demo.echo"}}); err != nil {
@@ -85,7 +85,7 @@ func TestOpeningAnswersToolCallsLeftWithoutResult(t *testing.T) {
 			t.Fatalf("messages = %+v, want both calls answered", messages)
 		}
 		stopped, notRun := messages[2].ToolResult, messages[3].ToolResult
-		if stopped == nil || stopped.CallID != "call-1" || !stopped.Executed || stopped.Status != core.ToolResultStatusFailed || stopped.SafeError != record.StoppedToolResult {
+		if stopped == nil || stopped.CallID != "call-1" || !stopped.Executed || stopped.Status != models.ToolResultStatusFailed || stopped.SafeError != record.StoppedToolResult {
 			t.Fatalf("call-1 answered with %+v", stopped)
 		}
 		if notRun == nil || notRun.CallID != "call-2" || notRun.Executed || notRun.SafeError != record.NotRunToolResult {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -80,7 +80,7 @@ func TestForkWithExplicitIDIsExclusive(t *testing.T) {
 		}
 		// A loser either finds the ID taken or is rejected while the winner
 		// holds the lock; neither may overwrite the winner.
-		if !errors.Is(err, host.ErrSessionExists) && !core.IsCode(err, core.CodeBusy) {
+		if !errors.Is(err, host.ErrSessionExists) && !models.IsCode(err, models.CodeBusy) {
 			t.Fatalf("unexpected fork err = %v", err)
 		}
 	}
@@ -116,11 +116,11 @@ func wantNotRunStoreFailure(t *testing.T, what string, err error) {
 	if err == nil {
 		t.Fatalf("%s succeeded, want a store failure", what)
 	}
-	if !core.IsCode(err, core.CodeStoreFailure) {
+	if !models.IsCode(err, models.CodeStoreFailure) {
 		t.Fatalf("%s = %v (%T), want code store_failure", what, err, err)
 	}
-	if !core.NotRun(err) || !core.Retryable(err) {
-		t.Fatalf("%s = %v: not_run=%v retryable=%v, want both", what, err, core.NotRun(err), core.Retryable(err))
+	if !models.NotRun(err) || !models.Retryable(err) {
+		t.Fatalf("%s = %v: not_run=%v retryable=%v, want both", what, err, models.NotRun(err), models.Retryable(err))
 	}
 }
 
@@ -196,10 +196,10 @@ func TestStoreAnswersKeepTheirCode(t *testing.T) {
 	ctx := context.Background()
 	store := &faultStore{parts: partsOf(memStore())}
 	runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}); !core.IsCode(err, core.CodeNotFound) {
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}); !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("Run on a missing Session = %v, want not_found", err)
 	}
-	if err := runner.DeleteSession(ctx, "missing"); !core.IsCode(err, core.CodeNotFound) {
+	if err := runner.DeleteSession(ctx, "missing"); !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("DeleteSession of a missing Session = %v, want not_found", err)
 	}
 }
@@ -252,7 +252,7 @@ func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
 	t.Cleanup(func() { _ = a.Close(context.Background()) })
 
 	called, finish := make(chan struct{}), make(chan struct{})
-	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		close(called)
 		select {
 		case <-finish:
@@ -337,7 +337,7 @@ func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
 	defer release()
 
 	err = b.DeleteSession(ctx, s.ID)
-	if !core.IsCode(err, host.CodeNotWriter) || !core.NotRun(err) {
+	if !models.IsCode(err, host.CodeNotWriter) || !models.NotRun(err) {
 		t.Fatalf("DeleteSession of a Session with a Run on another Instance = %v, want not_writer, not run", err)
 	}
 	release()
@@ -374,14 +374,14 @@ func TestRunOfASessionDeletedUnderItIsNotAStoreFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("a Run whose Session was deleted under it returned no error")
 	}
-	if core.IsCode(err, core.CodeStoreFailure) && !errors.Is(err, record.ErrNotFound) {
+	if models.IsCode(err, models.CodeStoreFailure) && !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("Run error = %v: a deleted Session is not a store failure", err)
 	}
-	if !core.IsCode(err, core.CodeNotFound) {
+	if !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("Run error = %v, want not_found", err)
 	}
-	if core.Retryable(err) || core.NotRun(err) {
-		t.Fatalf("Run error = %v: retryable=%v not_run=%v; the Run ran and a retry finds nothing", err, core.Retryable(err), core.NotRun(err))
+	if models.Retryable(err) || models.NotRun(err) {
+		t.Fatalf("Run error = %v: retryable=%v not_run=%v; the Run ran and a retry finds nothing", err, models.Retryable(err), models.NotRun(err))
 	}
 }
 
@@ -401,7 +401,7 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 	release, result := heldRun(t, a, model, s.ID)
 	defer release()
 	_, err = b.Compact(ctx, s.ID, record.CompactConfig{})
-	if !core.IsCode(err, core.CodeBusy) || !core.NotRun(err) {
+	if !models.IsCode(err, models.CodeBusy) || !models.NotRun(err) {
 		t.Fatalf("Compact of a Session with a Run on another Instance = %v, want busy, not run", err)
 	}
 	release()
@@ -418,7 +418,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	store := memStore()
 	started := make(chan struct{})
 	finish := make(chan struct{})
-	tool, err := core.NewFuncTool("slow", "slow tool", func(context.Context, struct{}) (string, error) {
+	tool, err := models.NewFuncTool("slow", "slow tool", func(context.Context, struct{}) (string, error) {
 		close(started)
 		<-finish
 		return "done", nil
@@ -426,10 +426,10 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "call-1", ToolID: "slow", Arguments: []byte(`{}`)}), testkit.Text("ok"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "call-1", ToolID: "slow", Arguments: []byte(`{}`)}), testkit.Text("ok"))
 	a, err := host.New(host.Config{
 		Store: store, Instance: "instance-a", Heartbeat: steadyLiveness,
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []core.Tool{tool}}), DefaultAgent: "echo",
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{tool}}), DefaultAgent: "echo",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -463,7 +463,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, message := range forked.Messages {
-		if text := core.TextOf(message); len(text) > 0 && containsStopped(text) {
+		if text := models.TextOf(message); len(text) > 0 && containsStopped(text) {
 			t.Fatalf("the Fork carries a false tool result: %q", text)
 		}
 	}

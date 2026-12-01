@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // testCatalog has two providers: one on the Anthropic wire with five models

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -43,11 +43,11 @@ func newFixture(t *testing.T) *fixture {
 }
 
 // commit stores m as committed minute minutes after 10:00 UTC.
-func (f *fixture) commit(m core.Message, minute int) core.Message {
+func (f *fixture) commit(m models.Message, minute int) models.Message {
 	f.t.Helper()
 	f.n++
 	if m.ID == "" {
-		m.ID = core.MessageID(fmt.Sprintf("m%02d", f.n))
+		m.ID = models.MessageID(fmt.Sprintf("m%02d", f.n))
 	}
 	if err := f.writer.Append(m); err != nil {
 		f.t.Fatal(err)
@@ -59,41 +59,41 @@ func (f *fixture) commit(m core.Message, minute int) core.Message {
 	return m
 }
 
-func (f *fixture) user(run, text string, minute int) core.Message {
-	m := core.UserMessage(text)
-	m.RunID = core.RunID(run)
+func (f *fixture) user(run, text string, minute int) models.Message {
+	m := models.UserMessage(text)
+	m.RunID = models.RunID(run)
 	return f.commit(m, minute)
 }
 
-func (f *fixture) reply(run, text string, minute int) core.Message {
-	m := core.AssistantMessage(text)
-	m.RunID = core.RunID(run)
-	m.StopReason = core.StopReasonEndTurn
+func (f *fixture) reply(run, text string, minute int) models.Message {
+	m := models.AssistantMessage(text)
+	m.RunID = models.RunID(run)
+	m.StopReason = models.StopReasonEndTurn
 	return f.commit(m, minute)
 }
 
 // calls commits an assistant Message of one Turn that calls the tools, each
 // given as "id tool arguments", and commits one result per call.
-func (f *fixture) calls(run, text string, minute int, statuses map[string]core.ToolResultStatus, calls ...string) {
+func (f *fixture) calls(run, text string, minute int, statuses map[string]models.ToolResultStatus, calls ...string) {
 	f.t.Helper()
-	m := core.Message{Role: core.RoleAssistant, RunID: core.RunID(run), StopReason: core.StopReasonToolCalls,
-		Parts: []core.ContentPart{{Kind: core.ContentKindReasoning, Text: "THINKING-" + run}}}
+	m := models.Message{Role: models.RoleAssistant, RunID: models.RunID(run), StopReason: models.StopReasonToolCalls,
+		Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "THINKING-" + run}}}
 	if text != "" {
-		m.Parts = append(m.Parts, core.ContentPart{Kind: core.ContentKindText, Text: text})
+		m.Parts = append(m.Parts, models.ContentPart{Kind: models.ContentKindText, Text: text})
 	}
 	for _, spec := range calls {
 		fields := strings.SplitN(spec, " ", 3)
-		m.ToolCalls = append(m.ToolCalls, core.ToolCall{ID: core.ToolCallID(fields[0]), ToolID: fields[1], Arguments: []byte(fields[2])})
+		m.ToolCalls = append(m.ToolCalls, models.ToolCall{ID: models.ToolCallID(fields[0]), ToolID: fields[1], Arguments: []byte(fields[2])})
 	}
 	f.commit(m, minute)
 	for _, call := range m.ToolCalls {
-		status := core.ToolResultStatusOK
+		status := models.ToolResultStatusOK
 		if s, ok := statuses[string(call.ID)]; ok {
 			status = s
 		}
-		result := core.Message{Role: core.RoleToolResult, RunID: core.RunID(run),
-			ToolResult: &core.ToolResult{CallID: call.ID, Status: status},
-			Parts:      []core.ContentPart{{Kind: core.ContentKindText, Text: "TOOLRESULT-" + string(call.ID)}}}
+		result := models.Message{Role: models.RoleToolResult, RunID: models.RunID(run),
+			ToolResult: &models.ToolResult{CallID: call.ID, Status: status},
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "TOOLRESULT-" + string(call.ID)}}}
 		f.commit(result, minute)
 	}
 }
@@ -122,7 +122,7 @@ func (f *fixture) reload() *record.Record {
 // the first two are closed by a default compaction, the third is its tail.
 func threeRuns(f *fixture) {
 	f.user("r1", "Some charges in last night's batch failed. Why?", 1)
-	f.calls("r1", "let me look", 2, map[string]core.ToolResultStatus{"c2": core.ToolResultStatusFailed},
+	f.calls("r1", "let me look", 2, map[string]models.ToolResultStatus{"c2": models.ToolResultStatusFailed},
 		`c1 payments.get_batch {"batch_id":"B-1"}`, `c2 logs.query {"order":"O-1"}`)
 	f.reply("r1", "3 of 412 failed.", 5)
 	f.user("r2", "Retry O-1", 40)
@@ -133,7 +133,7 @@ func threeRuns(f *fixture) {
 }
 
 // dump writes Messages as text, one block per Message and Part.
-func dump(messages []core.Message) string {
+func dump(messages []models.Message) string {
 	var b strings.Builder
 	for _, m := range messages {
 		b.WriteString("[" + string(m.Role) + "]\n")
@@ -169,7 +169,7 @@ func (l *live) segmentTokens() int {
 	return total
 }
 
-func encode(t *testing.T, messages []core.Message) string {
+func encode(t *testing.T, messages []models.Message) string {
 	t.Helper()
 	encoded, err := json.Marshal(messages)
 	if err != nil {
@@ -189,7 +189,7 @@ func whyOf(rcd *record.Record) []gotato.CompactionWhy {
 	return out
 }
 
-func (l *live) must(model core.Model, prompt string) {
+func (l *live) must(model models.Model, prompt string) {
 	l.t.Helper()
 	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != gotato.RunStatusCompleted {
 		l.t.Fatalf("%q: %+v, %v", prompt, result, err)
@@ -197,7 +197,7 @@ func (l *live) must(model core.Model, prompt string) {
 }
 
 // run plays one prompt with model and a tool that returns result.
-func (l *live) run(model core.Model, prompt, result string) (gotato.RunResult, error) {
+func (l *live) run(model models.Model, prompt, result string) (gotato.RunResult, error) {
 	l.t.Helper()
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(l.writer),
 		gotato.WithTools(testkit.NewFakeTool("demo.read", result)), gotato.WithExtension(l.auto))
@@ -205,7 +205,7 @@ func (l *live) run(model core.Model, prompt, result string) (gotato.RunResult, e
 		l.t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	return agent.Prompt(context.Background(), core.UserMessage(prompt))
+	return agent.Prompt(context.Background(), models.UserMessage(prompt))
 }
 
 func newLive(t *testing.T, compactor record.Compactor) *live {
@@ -228,7 +228,7 @@ type live struct {
 
 func answering(text string) testkit.Script {
 	script := testkit.Text(text)
-	script[len(script)-1].Usage = core.Usage{InputTokens: 100, OutputTokens: 10}
+	script[len(script)-1].Usage = models.Usage{InputTokens: 100, OutputTokens: 10}
 	return script
 }
 
@@ -238,10 +238,10 @@ func (m *stepModel) calls() int {
 	return len(m.requests)
 }
 
-func (m *stepModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *stepModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	request.Messages = append([]core.Message(nil), request.Messages...)
+	request.Messages = append([]models.Message(nil), request.Messages...)
 	m.requests = append(m.requests, request)
 	index := len(m.requests) - 1
 	if index >= len(m.steps) {
@@ -254,14 +254,14 @@ func (m *stepModel) Stream(ctx context.Context, request core.ModelRequest) (core
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *stepModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *stepModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // stepModel answers each call from steps: a refusal, or a Script. It records
 // the requests it received.
 type stepModel struct {
 	mu       sync.Mutex
 	steps    []any
-	requests []core.ModelRequest
+	requests []models.ModelRequest
 }
 
 func (refusal) ContextOverflow() bool { return true }
@@ -273,27 +273,27 @@ type refusal struct{}
 
 // toolConversation builds: user, assistant(tool_call), tool_result, assistant,
 // user, assistant — six Messages with a tool exchange in the middle.
-func toolConversation() []core.Message {
-	call := core.AssistantMessage("")
-	call.ToolCalls = []core.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
-	call.StopReason = core.StopReasonToolCalls
-	result := core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK}, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "r"}}}
-	messages := []core.Message{
-		core.UserMessage("u1"), call, result, core.AssistantMessage("a1"),
-		core.UserMessage("u2"), core.AssistantMessage("a2"),
+func toolConversation() []models.Message {
+	call := models.AssistantMessage("")
+	call.ToolCalls = []models.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
+	call.StopReason = models.StopReasonToolCalls
+	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "r"}}}
+	messages := []models.Message{
+		models.UserMessage("u1"), call, result, models.AssistantMessage("a1"),
+		models.UserMessage("u2"), models.AssistantMessage("a2"),
 	}
 	for i := range messages {
-		messages[i].ID = core.MessageID("m" + string(rune('1'+i)))
+		messages[i].ID = models.MessageID("m" + string(rune('1'+i)))
 	}
 	return messages
 }
 
-func (m errModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (m errModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	return nil, m.err
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m errModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m errModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type errModel struct{ err error }
 
@@ -357,20 +357,20 @@ func readBackOf(rcd *record.Record, log record.EntryLog, page int) record.ReadBa
 }
 
 // resultToolOf and segmentToolOf are read_result and read_segment of record.
-func resultToolOf(rcd *record.Record, log record.EntryLog, page int) core.Tool {
+func resultToolOf(rcd *record.Record, log record.EntryLog, page int) models.Tool {
 	return record.ResultTool(readBackOf(rcd, log, page))
 }
 
-func segmentToolOf(rcd *record.Record, log record.EntryLog, page int) core.Tool {
+func segmentToolOf(rcd *record.Record, log record.EntryLog, page int) models.Tool {
 	return record.SegmentTool(readBackOf(rcd, log, page))
 }
 
-func idMessage(id, role, text string) core.Message {
-	message := core.UserMessage(text)
+func idMessage(id, role, text string) models.Message {
+	message := models.UserMessage(text)
 	if role == "assistant" {
-		message = core.AssistantMessage(text)
+		message = models.AssistantMessage(text)
 	}
-	message.ID = core.MessageID(id)
+	message.ID = models.MessageID(id)
 	return message
 }
 

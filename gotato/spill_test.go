@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // testPage is the page of the test ReadBack: the line past which a result is
@@ -15,8 +15,8 @@ const testPage = 1 << 10
 // testReadBack is a ReadBack with a page of page bytes and no tool.
 type testReadBack struct{ page int }
 
-func (testReadBack) Tools(context.Context) ([]core.Tool, error) { return nil, nil }
-func (r testReadBack) PageBytes() int                           { return r.page }
+func (testReadBack) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
+func (r testReadBack) PageBytes() int                             { return r.page }
 
 // spillCtxJournal is a spill-keeping Journal that, like a real store, refuses a
 // write whose context has ended.
@@ -35,7 +35,7 @@ func (j *spillCtxJournal) Write(ctx context.Context, events []Event) ([]Event, e
 // its result is committed.
 type cancelAfterTool struct{ cancel context.CancelFunc }
 
-func (c cancelAfterTool) After(_ context.Context, result core.ToolResult) (core.ToolResult, error) {
+func (c cancelAfterTool) After(_ context.Context, result models.ToolResult) (models.ToolResult, error) {
 	c.cancel()
 	return result, nil
 }
@@ -52,9 +52,9 @@ func TestCanceledRunStillCommitsALargeToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	_, _ = session.Prompt(ctx, core.UserMessage("go"))
+	_, _ = session.Prompt(ctx, models.UserMessage("go"))
 	for _, m := range session.Transcript().Messages() {
-		if m.Role != core.RoleToolResult {
+		if m.Role != models.RoleToolResult {
 			continue
 		}
 		if m.ToolResult.Spilled == nil {
@@ -91,7 +91,7 @@ func TestSpilledSeqPointsAtTheSpilledEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var seq uint64

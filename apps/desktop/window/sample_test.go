@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
@@ -21,13 +21,13 @@ const sampleReply = "The window now only draws. Session state moved to `session.
 	"```go\nfunc (c *Chat) View(x *ui.Context) {\n\tui.Column(x).Fill().Children(c.rows)\n}\n```\n"
 
 // call builds one tool call of the sample Run from its arguments.
-func call(t *testing.T, id, tool string, args any) core.ToolCall {
+func call(t *testing.T, id, tool string, args any) models.ToolCall {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return core.ToolCall{ID: core.ToolCallID(id), ToolID: tool, Arguments: raw}
+	return models.ToolCall{ID: models.ToolCallID(id), ToolID: tool, Arguments: raw}
 }
 
 // fact builds a fake tool that answers text and carries facts in its result.
@@ -39,8 +39,8 @@ func fact(id, text string, facts map[string]string) *testkit.FakeTool {
 
 // sampleTools are fakes of the harness's tools with the facts the real ones
 // write.
-func sampleTools() []core.Tool {
-	return []core.Tool{
+func sampleTools() []models.Tool {
+	return []models.Tool{
 		testkit.NewFakeTool(contract.ToolUpdateSession, "Noted."),
 		fact(contract.ToolRead, "package window\n\n// Chat is the conversation view.\n", map[string]string{
 			contract.MetaPath: "/Users/sam/dev/gotato/apps/desktop/window/chat.go", contract.MetaLines: "1-310"}),
@@ -62,7 +62,7 @@ func sampleScripts(t *testing.T) []testkit.Script {
 		}
 		return update
 	}
-	thought := core.ModelEvent{Kind: core.ModelEventKindReasoningDelta,
+	thought := models.ModelEvent{Kind: models.ModelEventKindReasoningDelta,
 		Text: "The view holds the Session and reads its Events itself. Moving that out leaves View with drawing only."}
 	first := testkit.ToolCalls(
 		call(t, "c1", contract.ToolUpdateSession, steps(contract.StepInProgress, contract.StepPending, contract.StepPending)),
@@ -91,7 +91,7 @@ func sampleEvents(t *testing.T) []gotato.Event {
 		t.Fatal(err)
 	}
 	recorder := testkit.RecordEvents(session)
-	if _, err := session.Prompt(ctx, core.UserMessage("Split chat.go so the window only draws. Keep the tests green.")); err != nil {
+	if _, err := session.Prompt(ctx, models.UserMessage("Split chat.go so the window only draws. Keep the tests green.")); err != nil {
 		t.Fatal(err)
 	}
 	if err := session.Close(ctx); err != nil {

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -57,27 +57,27 @@ func layers(entries []record.Entry) map[gotato.EventKind]record.Layer {
 	return out
 }
 
-func runEvent(kind string, runID core.RunID, at time.Time) gotato.Event {
+func runEvent(kind string, runID models.RunID, at time.Time) gotato.Event {
 	hd := gotato.Header{Time: at, RunID: runID}
 	if kind == "start" {
 		return gotato.RunStarted{Header: hd}
 	}
-	return gotato.RunEnded{Header: hd, Status: gotato.RunStatusCompleted, Turns: 1, Usage: core.Usage{InputTokens: 10, OutputTokens: 2, TotalTokens: 12}}
+	return gotato.RunEnded{Header: hd, Status: gotato.RunStatusCompleted, Turns: 1, Usage: models.Usage{InputTokens: 10, OutputTokens: 2, TotalTokens: 12}}
 }
 
 func TestEntriesRebuildEveryChange(t *testing.T) {
 	ctx := context.Background()
-	r := record.New(record.WithRecordClock(fixedClock()), record.WithMessages(core.UserMessage("history")))
+	r := record.New(record.WithRecordClock(fixedClock()), record.WithMessages(models.UserMessage("history")))
 	record.StartLog(r)
 	var entries []record.Entry
 	entries = append(entries, record.TakePending(r)...)
 
-	journaltest.Commit(t, r, core.UserMessage("hi"))
+	journaltest.Commit(t, r, models.UserMessage("hi"))
 	r.Set("agent", "support")
 	if _, err := r.Write(ctx, []gotato.Event{runEvent("start", "run-1", time.Date(2026, 10, 17, 12, 0, 1, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, r, core.AssistantMessage("hello"))
+	journaltest.Commit(t, r, models.AssistantMessage("hello"))
 	if _, err := r.Write(ctx, []gotato.Event{runEvent("end", "run-1", time.Date(2026, 10, 17, 12, 0, 2, 0, time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 	}
 	// The window of Events a rebuilt Record keeps is typed and numbered by position.
 	for i, event := range rebuilt.Events() {
-		if event.Head().Number != uint64(i+1) || event.Head().SessionID != core.SessionID(r.ID()) {
+		if event.Head().Number != uint64(i+1) || event.Head().SessionID != models.SessionID(r.ID()) {
 			t.Fatalf("event %d = %s numbered %d for session %q", i, event.Kind(), event.Head().Number, event.Head().SessionID)
 		}
 	}
@@ -120,12 +120,12 @@ func TestEntriesRebuildEveryChange(t *testing.T) {
 func TestFactsAloneRebuildTheTranscript(t *testing.T) {
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
-	journaltest.Commit(t, r, core.UserMessage("hi"))
+	journaltest.Commit(t, r, models.UserMessage("hi"))
 	if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run-1", time.Now())}); err != nil {
 		t.Fatal(err)
 	}
 	r.Set("k", "v")
-	journaltest.Commit(t, r, core.AssistantMessage("hello"))
+	journaltest.Commit(t, r, models.AssistantMessage("hello"))
 	entries := record.TakePending(r)
 	var facts []record.Entry
 	for _, entry := range entries {
@@ -149,11 +149,11 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 	r := record.New(record.WithRecordClock(fixedClock()))
 	record.StartLog(r)
 	for _, text := range []string{"one", "two", "three"} {
-		journaltest.Commit(t, r, core.UserMessage(text))
+		journaltest.Commit(t, r, models.UserMessage(text))
 	}
-	summary := core.AssistantMessage("summary of one and two")
-	r.Checkpoint(gotato.CompactionWhyOnDemand, []core.Message{summary, core.UserMessage("three")}, &gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
-	journaltest.Commit(t, r, core.UserMessage("four"))
+	summary := models.AssistantMessage("summary of one and two")
+	r.Checkpoint(gotato.CompactionWhyOnDemand, []models.Message{summary, models.UserMessage("three")}, &gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
+	journaltest.Commit(t, r, models.UserMessage("four"))
 	entries := record.TakePending(r)
 
 	last := -1
@@ -178,7 +178,7 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 	}
 	for _, rebuilt := range []*record.Record{fromCheckpoint, whole} {
 		messages := rebuilt.Messages()
-		if len(messages) != 3 || core.TextOf(messages[0]) != "summary of one and two" || core.TextOf(messages[2]) != "four" {
+		if len(messages) != 3 || models.TextOf(messages[0]) != "summary of one and two" || models.TextOf(messages[2]) != "four" {
 			t.Fatalf("rebuilt Messages = %+v", messages)
 		}
 		if len(rebuilt.Compactions()) != 1 {
@@ -193,8 +193,8 @@ func TestCheckpointStandsInForEverythingBefore(t *testing.T) {
 func TestCompactionAppendsStartedThenOneCheckpoint(t *testing.T) {
 	r := record.New()
 	for _, text := range []string{"one", "two", "three", "four"} {
-		_ = r.Append(core.UserMessage(text))
-		_ = r.Append(core.AssistantMessage("ok " + text))
+		_ = r.Append(models.UserMessage(text))
+		_ = r.Append(models.AssistantMessage("ok " + text))
 	}
 	record.StartLog(r)
 	record.TakePending(r)
@@ -220,8 +220,8 @@ func TestUnknownKindIsRefused(t *testing.T) {
 	entries := record.TakePending(r)
 	entries = append(entries, record.Entry{Seq: uint64(len(entries) + 1), Kind: "from_the_future", Layer: record.LayerFact, Data: json.RawMessage(`{"kind":"from_the_future"}`)})
 	_, err := record.FromEntries(entries)
-	var runtimeErr *core.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != core.CodeNotSupported {
+	var runtimeErr *models.RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeNotSupported {
 		t.Fatalf("FromEntries = %v, want not_supported", err)
 	}
 }
@@ -229,8 +229,8 @@ func TestUnknownKindIsRefused(t *testing.T) {
 func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
 	r := record.New()
 	record.StartLog(r)
-	journaltest.Commit(t, r, core.UserMessage("hi"))
-	journaltest.Commit(t, r, core.UserMessage("again"))
+	journaltest.Commit(t, r, models.UserMessage("hi"))
+	journaltest.Commit(t, r, models.UserMessage("again"))
 	entries := record.TakePending(r)
 	if _, err := record.FromEntries(entries[1:]); err == nil {
 		t.Fatal("FromEntries accepted a log that does not start at a checkpoint")
@@ -244,7 +244,7 @@ func TestALogMustStartAtACheckpointInOrder(t *testing.T) {
 func TestUnstoredRecordKeepsNoPending(t *testing.T) {
 	r := record.New()
 	for range 100 {
-		journaltest.Commit(t, r, core.UserMessage("hi"))
+		journaltest.Commit(t, r, models.UserMessage("hi"))
 		if _, err := r.Write(context.Background(), []gotato.Event{runEvent("start", "run", time.Now())}); err != nil {
 			t.Fatal(err)
 		}
@@ -274,13 +274,13 @@ func TestSetSameValueAppendsNothing(t *testing.T) {
 func TestEntryIsTheStoredEvent(t *testing.T) {
 	r := record.New()
 	record.StartLog(r)
-	journaltest.Commit(t, r, core.UserMessage("hi"))
+	journaltest.Commit(t, r, models.UserMessage("hi"))
 	for _, entry := range record.TakePending(r) {
-		event, err := entry.Event(core.SessionID(r.ID()))
+		event, err := entry.Event(models.SessionID(r.ID()))
 		if err != nil {
 			t.Fatalf("Entry.Event(%s) = %v", entry.Kind, err)
 		}
-		if event.Kind() != entry.Kind || event.Head().Number != entry.Seq || event.Head().SessionID != core.SessionID(r.ID()) {
+		if event.Kind() != entry.Kind || event.Head().Number != entry.Seq || event.Head().SessionID != models.SessionID(r.ID()) {
 			t.Fatalf("Entry.Event(%+v) = %s numbered %d", entry, event.Kind(), event.Head().Number)
 		}
 		if layer, err := record.LayerOf(entry.Kind); err != nil || layer != entry.Layer {
@@ -292,17 +292,17 @@ func TestEntryIsTheStoredEvent(t *testing.T) {
 func TestForkRecordsWhereItBranched(t *testing.T) {
 	parent := record.New()
 	record.StartLog(parent)
-	journaltest.Commit(t, parent, core.UserMessage("hi"))
+	journaltest.Commit(t, parent, models.UserMessage("hi"))
 	head := record.TakePending(parent)
 	child := record.Fork(parent)
 	record.StartLog(child)
 	entries := record.TakePending(child)
-	event, err := entries[0].Event(core.SessionID(child.ID()))
+	event, err := entries[0].Event(models.SessionID(child.ID()))
 	created, isCreated := event.(gotato.SessionCreated)
 	if err != nil || !isCreated {
 		t.Fatalf("first entry = %v %v", event, err)
 	}
-	if created.ForkedFrom == nil || created.ForkedFrom.SessionID != core.SessionID(parent.ID()) || created.ForkedFrom.Number != head[len(head)-1].Seq || len(created.Messages) != 1 {
+	if created.ForkedFrom == nil || created.ForkedFrom.SessionID != models.SessionID(parent.ID()) || created.ForkedFrom.Number != head[len(head)-1].Seq || len(created.Messages) != 1 {
 		t.Fatalf("fork session_created = %+v", created)
 	}
 	rebuilt, err := record.FromEntries(entries)

@@ -15,11 +15,12 @@ import (
 )
 
 const (
-	rootModule    = "github.com/jinhuang712/gotato"
-	desktopModule = rootModule + "/apps/desktop"
-	llmModule     = rootModule + "/llm"
-	storeModule   = rootModule + "/store"
-	mygoModule    = "github.com/egoist/mygo"
+	rootModule     = "github.com/jinhuang712/gotato"
+	desktopModule  = rootModule + "/apps/desktop"
+	catalogModule  = rootModule + "/models/catalog"
+	providerModule = rootModule + "/models/provider"
+	storeModule    = rootModule + "/store"
+	mygoModule     = "github.com/egoist/mygo"
 )
 
 // storeImporters are the files of apps/desktop that may import the runtime's
@@ -41,8 +42,8 @@ var storeImporters = []string{
 // - timeline imports no client, window, harness/... or mygo; client imports no window,
 // harness/... or mygo; window imports no harness/...;
 // - the runtime's store package is imported only by the files of storeImporters and by tests;
-// - the package harness itself, apart from its tests, may import neither llm/... nor
-// harness/accounts: it reaches models through the interface it declares.
+// - the package harness itself, apart from its tests, may import neither models/catalog,
+// models/provider nor harness/accounts: it reaches models through the interface it declares.
 func boundaryProblems(rel string, imports []string) []string {
 	var problems []string
 	slash := filepath.ToSlash(rel)
@@ -71,7 +72,7 @@ func boundaryProblems(rel string, imports []string) []string {
 		if headless && (hasPrefixOrEq(path, desktopModule+"/window") || hasPrefixOrEq(path, "github.com/egoist/mygo")) {
 			problems = append(problems, rel+" imports "+path+"; the harness and headless command stay free of the window and UI toolkit")
 		}
-		if harnessRoot && (hasPrefixOrEq(path, llmModule) || hasPrefixOrEq(path, desktopModule+"/harness/accounts")) {
+		if harnessRoot && (hasPrefixOrEq(path, catalogModule) || hasPrefixOrEq(path, providerModule) || hasPrefixOrEq(path, desktopModule+"/harness/accounts")) {
 			problems = append(problems, rel+" imports "+path+"; the package harness reaches models through its Models interface")
 		}
 	}
@@ -139,11 +140,11 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		imports []string
 		want    int
 	}{
-		{"harness/accounts/setup.go", []string{rootModule + "/gotato", llmModule + "/provider"}, 0},
+		{"harness/accounts/setup.go", []string{rootModule + "/gotato", providerModule}, 0},
 		{"harness/local/local.go", []string{desktopModule + "/harness/accounts"}, 0},
 		{"harness/rig_test.go", []string{desktopModule + "/harness/accounts"}, 0},
-		{"harness/agents.go", []string{llmModule + "/provider"}, 1},
-		{"harness/agents.go", []string{llmModule + "/catalog"}, 1},
+		{"harness/agents.go", []string{providerModule}, 1},
+		{"harness/agents.go", []string{catalogModule}, 1},
 		{"harness/harness.go", []string{desktopModule + "/harness/accounts"}, 1},
 		{"cmd/gotato-desktop/main.go", []string{rootModule + "/gotato", desktopModule + "/window", "github.com/egoist/mygo"}, 0},
 		{"window/chat.go", []string{rootModule + "/internal/text"}, 1},

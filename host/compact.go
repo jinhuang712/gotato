@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/profile"
@@ -79,7 +79,7 @@ func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts recor
 // (RecapWriter.WithAgentModel), so an Agent turns the model's Recap on with
 // Recap: record.ModelRecap{}. A writer whose method panics is kept as it was:
 // its own failure is then the compaction's to drop, not the Runner's to crash on.
-func withAgentModel(writer record.RecapWriter, model core.Model) (out record.RecapWriter) {
+func withAgentModel(writer record.RecapWriter, model models.Model) (out record.RecapWriter) {
 	if writer == nil {
 		return nil
 	}
@@ -94,16 +94,16 @@ func withAgentModel(writer record.RecapWriter, model core.Model) (out record.Rec
 // recapContext returns what a Recap written by a model sends as its prefix:
 // the request the Agent's next model call would send for the Session now,
 // built by a live Session that is inspected and not run.
-func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) func(context.Context) (core.ModelRequest, error) {
-	return func(ctx context.Context) (core.ModelRequest, error) {
+func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) func(context.Context) (models.ModelRequest, error) {
+	return func(ctx context.Context) (models.ModelRequest, error) {
 		live, _, err := r.buildSession(ctx, spec, rec, buildConfig{})
 		if err != nil {
-			return core.ModelRequest{}, err
+			return models.ModelRequest{}, err
 		}
 		defer func() { _ = live.Close(context.Background()) }()
 		inspection, err := live.InspectContext(ctx)
 		if err != nil {
-			return core.ModelRequest{}, err
+			return models.ModelRequest{}, err
 		}
 		return inspection.Request, nil
 	}

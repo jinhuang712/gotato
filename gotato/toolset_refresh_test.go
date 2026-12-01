@@ -8,22 +8,22 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // flakySet is a ToolSet whose answer the test changes between Runs.
 type flakySet struct {
 	name  string
 	mu    sync.Mutex
-	tools []core.Tool
+	tools []models.Tool
 	err   error
 }
 
-func (s *flakySet) Spec() core.ToolSetSpec {
-	return core.ToolSetSpec{Name: s.name, Description: s.name + " tools"}
+func (s *flakySet) Spec() models.ToolSetSpec {
+	return models.ToolSetSpec{Name: s.name, Description: s.name + " tools"}
 }
 
-func (s *flakySet) Tools(context.Context) ([]core.Tool, error) {
+func (s *flakySet) Tools(context.Context) ([]models.Tool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
@@ -32,7 +32,7 @@ func (s *flakySet) Tools(context.Context) ([]core.Tool, error) {
 	return slices.Clone(s.tools), nil
 }
 
-func (s *flakySet) set(tools []core.Tool, err error) {
+func (s *flakySet) set(tools []models.Tool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.tools, s.err = tools, err
@@ -45,7 +45,7 @@ func runEvents(t *testing.T, agent *Session, text string) []Event {
 		t.Fatal(err)
 	}
 	defer func() { _ = sub.Close() }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage(text)); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage(text)); err != nil {
 		t.Fatal(err)
 	}
 	var events []Event
@@ -84,7 +84,7 @@ func goneTools(events []Event) []string {
 func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 	orders, _ := ordersSet()
 	down := &flakySet{name: "mail", err: errors.New("mail server is down")}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"names": []string{"orders.lookup"}}),
 		callTool("c1", "orders.lookup"),
 		finalScript("done"),
@@ -94,7 +94,7 @@ func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 	if got := unavailableStages(events); !slices.Equal(got, []string{"toolset:mail"}) {
 		t.Fatalf("warnings = %v", got)
 	}
-	description := descriptionOf(model, 0, core.SearchToolName)
+	description := descriptionOf(model, 0, models.SearchToolName)
 	if !strings.Contains(description, "mail — mail tools (unavailable now; no tools)") {
 		t.Fatalf("the catalog does not say mail is unavailable:\n%s", description)
 	}
@@ -107,15 +107,15 @@ func TestAToolSetThatFailsIsSkippedAndTheOthersWork(t *testing.T) {
 }
 
 func TestAToolAddedOrRemovedBetweenRunsIsSeenAtTheNextRun(t *testing.T) {
-	set := &flakySet{name: "files", tools: []core.Tool{&docTool{id: "read", description: "read a file"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
+	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
 	agent := newSearchSession(t, model, WithToolSet(set))
 	runEvents(t, agent, "one")
-	set.set([]core.Tool{&docTool{id: "read", description: "read a file"}, &docTool{id: "write", description: "write a file"}}, nil)
+	set.set([]models.Tool{&docTool{id: "read", description: "read a file"}, &docTool{id: "write", description: "write a file"}}, nil)
 	runEvents(t, agent, "two")
-	set.set([]core.Tool{&docTool{id: "write", description: "write a file"}}, nil)
+	set.set([]models.Tool{&docTool{id: "write", description: "write a file"}}, nil)
 	runEvents(t, agent, "three")
-	first, second, third := descriptionOf(model, 0, core.SearchToolName), descriptionOf(model, 1, core.SearchToolName), descriptionOf(model, 2, core.SearchToolName)
+	first, second, third := descriptionOf(model, 0, models.SearchToolName), descriptionOf(model, 1, models.SearchToolName), descriptionOf(model, 2, models.SearchToolName)
 	if !strings.Contains(first, "files.read") || strings.Contains(first, "files.write") {
 		t.Fatalf("first catalog:\n%s", first)
 	}
@@ -129,50 +129,50 @@ func TestAToolAddedOrRemovedBetweenRunsIsSeenAtTheNextRun(t *testing.T) {
 
 func TestAnUnchangedCatalogIsByteForByteTheSame(t *testing.T) {
 	set, _ := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b"), finalScript("c")}}
 	agent := newSearchSession(t, model, WithToolSet(set))
 	for _, text := range []string{"one", "two", "three"} {
 		runEvents(t, agent, text)
 	}
-	want := descriptionOf(model, 0, core.SearchToolName)
+	want := descriptionOf(model, 0, models.SearchToolName)
 	if want == "" {
 		t.Fatal("no catalog")
 	}
 	for i := 1; i < 3; i++ {
-		if got := descriptionOf(model, i, core.SearchToolName); got != want {
+		if got := descriptionOf(model, i, models.SearchToolName); got != want {
 			t.Fatalf("Run %d changed the catalog:\n%s\n---\n%s", i, want, got)
 		}
 	}
 }
 
 func TestALoadedToolThatVanishedIsUnloadedAtTheNextRun(t *testing.T) {
-	set := &flakySet{name: "files", tools: []core.Tool{&docTool{id: "read", description: "read a file"}, &docTool{id: "write", description: "write a file"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}, &docTool{id: "write", description: "write a file"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"names": []string{"files.read", "files.write"}}),
 		finalScript("loaded"),
 		finalScript("again"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set))
 	runEvents(t, agent, "one")
-	set.set([]core.Tool{&docTool{id: "write", description: "write a file"}}, nil)
+	set.set([]models.Tool{&docTool{id: "write", description: "write a file"}}, nil)
 	events := runEvents(t, agent, "two")
 	if got := goneTools(events); !slices.Equal(got, []string{"files.read"}) {
 		t.Fatalf("unloaded gone = %v", got)
 	}
-	if ids := model.toolIDs(2); !slices.Equal(ids, []string{"files.write", core.SearchToolName}) {
+	if ids := model.toolIDs(2); !slices.Equal(ids, []string{"files.write", models.SearchToolName}) {
 		t.Fatalf("tools offered after the unload = %v", ids)
 	}
 }
 
 func TestARecoveredToolSetComesBackWithItsLoadedTools(t *testing.T) {
-	set := &flakySet{name: "files", tools: []core.Tool{&docTool{id: "read", description: "read a file"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	set := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "read", description: "read a file"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"names": []string{"files.read"}}),
 		finalScript("loaded"),
 		finalScript("down"),
 		finalScript("up"),
 	}}
-	other := &describedSet{name: "mail", tools: []core.Tool{&docTool{id: "send", description: "send mail"}}}
+	other := &describedSet{name: "mail", tools: []models.Tool{&docTool{id: "send", description: "send mail"}}}
 	agent := newSearchSession(t, model, WithToolSet(set), WithToolSet(other))
 	runEvents(t, agent, "one")
 	set.set(nil, errors.New("down"))
@@ -186,7 +186,7 @@ func TestARecoveredToolSetComesBackWithItsLoadedTools(t *testing.T) {
 	if ids := model.toolIDs(2); slices.Contains(ids, "files.read") {
 		t.Fatalf("an unavailable ToolSet's tool is offered: %v", ids)
 	}
-	set.set([]core.Tool{&docTool{id: "read", description: "read a file"}}, nil)
+	set.set([]models.Tool{&docTool{id: "read", description: "read a file"}}, nil)
 	up := runEvents(t, agent, "three")
 	if got := unavailableStages(up); len(got) != 0 {
 		t.Fatalf("warnings after recovery = %v", got)
@@ -197,8 +197,8 @@ func TestARecoveredToolSetComesBackWithItsLoadedTools(t *testing.T) {
 }
 
 func TestToolSetsAreNotResolvedTwiceBeforeTheFirstRun(t *testing.T) {
-	set := &stubToolSet{name: "files", tools: []core.Tool{&namedTool{id: "read"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b")}}
+	set := &stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "read"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}
 	agent := newSearchSession(t, model, WithToolSet(set))
 	runEvents(t, agent, "one")
 	if set.calls != 1 {

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/testkit"
@@ -134,7 +134,7 @@ func TestSetMetadataRefusals(t *testing.T) {
 	if after := len(storedKinds(t, st, created.ID)); after != before {
 		t.Fatalf("a refused key wrote %d Events", after-before)
 	}
-	if err := runner.SetMetadata(ctx, "missing", map[string]string{"title": "Plans"}); !errors.Is(err, record.ErrNotFound) && !core.IsCode(err, core.CodeNotFound) {
+	if err := runner.SetMetadata(ctx, "missing", map[string]string{"title": "Plans"}); !errors.Is(err, record.ErrNotFound) && !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("SetMetadata of a missing Session = %v, want not found", err)
 	}
 	if err := runner.Drain(ctx); err != nil {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The tool_search task loads Tools every way search_tools allows and calls one
@@ -17,12 +17,12 @@ func TestToolSearchLoadsToolsEveryWay(t *testing.T) {
 	for _, message := range s.Messages() {
 		for _, call := range message.ToolCalls {
 			step := call.ToolID
-			if call.ToolID == core.SearchToolName {
+			if call.ToolID == models.SearchToolName {
 				step += string(call.Arguments)
 			}
 			steps = append(steps, step)
 		}
-		if message.ToolResult != nil && message.ToolResult.Status != core.ToolResultStatusOK {
+		if message.ToolResult != nil && message.ToolResult.Status != models.ToolResultStatusOK {
 			failed++
 		}
 	}

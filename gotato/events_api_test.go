@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -50,13 +50,13 @@ func TestSteerQueuedAcrossCloseIsDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := make(chan error, 1)
-	go func() { res <- s.Steer(context.Background(), core.UserMessage("late")) }()
+	go func() { res <- s.Steer(context.Background(), models.UserMessage("late")) }()
 	waitFor(t, j.entered, "steer write entered")
 	if err := s.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	close(j.release)
-	if err := <-res; !core.IsCode(err, core.CodeSessionClosed) {
+	if err := <-res; !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("Steer across Close = %v, want session_closed", err)
 	}
 	if !j.dropped("session_closed") {
@@ -78,7 +78,7 @@ func TestNoticeQueuedAcrossCloseIsDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(j.release)
-	if err := <-res; !core.IsCode(err, core.CodeSessionClosed) {
+	if err := <-res; !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("Notice across Close = %v, want session_closed", err)
 	}
 	if !j.dropped("session_closed") {
@@ -92,7 +92,7 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 	j := newHoldJournal(func(e gotato.Event) bool { _, ok := e.(gotato.RunEnded); return ok })
 	var mu sync.Mutex
 	var ctxErrs []error
-	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		mu.Lock()
 		ctxErrs = append(ctxErrs, ctx.Err())
 		mu.Unlock()
@@ -107,13 +107,13 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 	run1 := make(chan error, 1)
-	go func() { _, err := s.Prompt(context.Background(), core.UserMessage("one")); run1 <- err }()
+	go func() { _, err := s.Prompt(context.Background(), models.UserMessage("one")); run1 <- err }()
 	waitFor(t, j.entered, "run_ended write entered")
 	ierr := make(chan error, 1)
-	go func() { ierr <- s.Interrupt(context.Background(), core.UserMessage("stale")) }()
+	go func() { ierr <- s.Interrupt(context.Background(), models.UserMessage("stale")) }()
 	blockedIn(t, "(*Session).enqueueControl")
 	close(j.release)
-	if err := <-ierr; !core.IsCode(err, core.CodeInvalidState) {
+	if err := <-ierr; !models.IsCode(err, models.CodeInvalidState) {
 		t.Fatalf("Interrupt in the ending window = %v, want invalid_state", err)
 	}
 	if err := <-run1; err != nil {
@@ -122,7 +122,7 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 	if !j.dropped("run_ended") {
 		t.Fatal("the refused Interrupt has no message_dropped (run_ended)")
 	}
-	if _, err := s.Prompt(context.Background(), core.UserMessage("two")); err != nil {
+	if _, err := s.Prompt(context.Background(), models.UserMessage("two")); err != nil {
 		t.Fatal(err)
 	}
 	mu.Lock()
@@ -139,7 +139,7 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 	gate := make(chan struct{})
 	started := make(chan struct{})
 	var once sync.Once
-	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		once.Do(func() { close(started) })
 		select {
 		case <-gate:
@@ -156,21 +156,21 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 	defer func() { _ = s.Close(context.Background()) }()
 	done := make(chan gotato.RunResult, 1)
 	go func() {
-		r, _ := s.Prompt(context.Background(), core.UserMessage("hi"))
+		r, _ := s.Prompt(context.Background(), models.UserMessage("hi"))
 		done <- r
 	}()
 	waitFor(t, started, "model call started")
-	big := core.UserMessage(strings.Repeat("x", 4096))
+	big := models.UserMessage(strings.Repeat("x", 4096))
 	for name, err := range map[string]error{
 		"Steer":     s.Steer(context.Background(), big),
 		"FollowUp":  s.FollowUp(context.Background(), big),
 		"Interrupt": s.Interrupt(context.Background(), big),
 	} {
-		if !core.IsCode(err, core.CodeLimitExceeded) {
+		if !models.IsCode(err, models.CodeLimitExceeded) {
 			t.Errorf("%s of 4096 bytes = %v, want limit_exceeded", name, err)
 		}
 	}
-	if _, err := s.Notice(context.Background(), "k", strings.Repeat("x", 4096)); !core.IsCode(err, core.CodeLimitExceeded) {
+	if _, err := s.Notice(context.Background(), "k", strings.Repeat("x", 4096)); !models.IsCode(err, models.CodeLimitExceeded) {
 		t.Errorf("Notice of 4096 bytes = %v, want limit_exceeded", err)
 	}
 	close(gate)
@@ -194,8 +194,8 @@ func TestRequeueIntoAClosedSessionReturnsEveryMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := []gotato.Queued{
-		{Message: core.UserMessage("steer"), Source: gotato.MessageSourceSteer},
-		{Message: core.UserMessage("follow"), Source: gotato.MessageSourceFollowUp},
+		{Message: models.UserMessage("steer"), Source: gotato.MessageSourceSteer},
+		{Message: models.UserMessage("follow"), Source: gotato.MessageSourceFollowUp},
 	}
 	if rest := requeue(s, in); len(rest) != len(in) {
 		t.Fatalf("Requeue into a closed Session returned %d of %d messages as rest", len(rest), len(in))
@@ -301,7 +301,7 @@ func TestAFeedHonoursTheClassAnEventStates(t *testing.T) {
 // notice_queued Event until the test lets it go.
 type gatedJournal struct {
 	mu       sync.Mutex
-	messages []core.Message
+	messages []models.Message
 	last     uint64
 	entered  chan struct{}
 	release  chan struct{}
@@ -309,13 +309,13 @@ type gatedJournal struct {
 }
 
 func (j *gatedJournal) Len() int { j.mu.Lock(); defer j.mu.Unlock(); return len(j.messages) }
-func (j *gatedJournal) Messages() []core.Message {
+func (j *gatedJournal) Messages() []models.Message {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return append([]core.Message(nil), j.messages...)
+	return append([]models.Message(nil), j.messages...)
 }
 func (j *gatedJournal) Capabilities() gotato.Capabilities { return gotato.Capabilities{Journal: j} }
-func (j *gatedJournal) Append(m core.Message) error {
+func (j *gatedJournal) Append(m models.Message) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.messages = append(j.messages, m)
@@ -359,7 +359,7 @@ func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
 		first <- err
 	}()
 	<-journal.entered // the first notice has passed the check and waits in its write
-	other := gotato.PendingNotice{MessageID: "other", Kind: "k", Source: core.NoticeSourceService, Text: "other"}
+	other := gotato.PendingNotice{MessageID: "other", Kind: "k", Source: models.NoticeSourceService, Text: "other"}
 	rest := requeue(s, []gotato.Queued{other.Queued()})
 	close(journal.release)
 	if err := <-first; err != nil {

@@ -5,41 +5,41 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // estimateMessages is a history with every kind of Message estimateRequest
 // sorts and ForModel reduces.
-func estimateMessages() []core.Message {
-	tagged := func(tag, body string) core.ContentPart {
-		return core.ContentPart{Kind: core.ContentKindText, Text: "<" + tag + ">" + body + "</" + tag + ">", Metadata: map[string]string{MetaTag: tag}}
+func estimateMessages() []models.Message {
+	tagged := func(tag, body string) models.ContentPart {
+		return models.ContentPart{Kind: models.ContentKindText, Text: "<" + tag + ">" + body + "</" + tag + ">", Metadata: map[string]string{MetaTag: tag}}
 	}
-	return []core.Message{
-		{ID: "m1", Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "a <b> & \"c\" </segment> <recap>   café \xff"}}},
-		{ID: "m2", Role: core.RoleAssistant, Parts: []core.ContentPart{
-			{Kind: core.ContentKindReasoning, Text: "thinking <notice>", Signature: []byte{0, 1, 2, 255}},
-			{Kind: core.ContentKindText, Text: "I'll call", Metadata: map[string]string{"k": "v"}},
-		}, ToolCalls: []core.ToolCall{{ID: "c1", ToolID: "read", Arguments: []byte(`{"path":"<a>&b"}`), Signature: []byte("sig")}},
-			Usage: core.Usage{InputTokens: 12, OutputTokens: 3}, StopReason: core.StopReasonToolCalls, Model: "m"},
-		{ID: "m3", Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK, Content: []core.ContentPart{
-			{Kind: core.ContentKindText, Text: "result <tool_result> & more"},
-			{Kind: core.ContentKindJSON, Text: `{"x":"</segment>"}`},
-			{Kind: core.ContentKindImage, Data: []byte{1, 2, 3}, MIMEType: "image/png"},
+	return []models.Message{
+		{ID: "m1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "a <b> & \"c\" </segment> <recap>   café \xff"}}},
+		{ID: "m2", Role: models.RoleAssistant, Parts: []models.ContentPart{
+			{Kind: models.ContentKindReasoning, Text: "thinking <notice>", Signature: []byte{0, 1, 2, 255}},
+			{Kind: models.ContentKindText, Text: "I'll call", Metadata: map[string]string{"k": "v"}},
+		}, ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "read", Arguments: []byte(`{"path":"<a>&b"}`), Signature: []byte("sig")}},
+			Usage: models.Usage{InputTokens: 12, OutputTokens: 3}, StopReason: models.StopReasonToolCalls, Model: "m"},
+		{ID: "m3", Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{
+			{Kind: models.ContentKindText, Text: "result <tool_result> & more"},
+			{Kind: models.ContentKindJSON, Text: `{"x":"</segment>"}`},
+			{Kind: models.ContentKindImage, Data: []byte{1, 2, 3}, MIMEType: "image/png"},
 		}, Metadata: map[string]string{"m": "1"}, LoadedTools: []string{"a.b"}}},
-		{ID: "m4", Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c2", Status: core.ToolResultStatusFailed, SafeError: "bad <segment> input"}},
-		{ID: "m5", Role: core.RoleUser, Parts: []core.ContentPart{tagged(TagSegment, "closed stretch <x>")}},
-		{ID: "m6", Role: core.RoleUser, Parts: []core.ContentPart{tagged(TagRecap, "recap & so on")}},
-		{ID: "m7", Role: core.RoleAssistant, Parts: []core.ContentPart{tagged(TagToolCalls, "call lines")}},
-		newNotice(core.NoticeSourceService, `deploy "x" <y>`, "the build <b>broke</b>"),
-		{ID: "m8", Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "half a repl"}}, StopReason: core.StopReasonCutOff},
-		{ID: "m9", Role: core.RoleNotice, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "cut notice"}}, Notice: &core.NoticeInfo{Kind: "k"}, StopReason: core.StopReasonCutOff},
-		{ID: "m10", Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "done"}}},
+		{ID: "m4", Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c2", Status: models.ToolResultStatusFailed, SafeError: "bad <segment> input"}},
+		{ID: "m5", Role: models.RoleUser, Parts: []models.ContentPart{tagged(TagSegment, "closed stretch <x>")}},
+		{ID: "m6", Role: models.RoleUser, Parts: []models.ContentPart{tagged(TagRecap, "recap & so on")}},
+		{ID: "m7", Role: models.RoleAssistant, Parts: []models.ContentPart{tagged(TagToolCalls, "call lines")}},
+		newNotice(models.NoticeSourceService, `deploy "x" <y>`, "the build <b>broke</b>"),
+		{ID: "m8", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half a repl"}}, StopReason: models.StopReasonCutOff},
+		{ID: "m9", Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut notice"}}, Notice: &models.NoticeInfo{Kind: "k"}, StopReason: models.StopReasonCutOff},
+		{ID: "m10", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}},
 	}
 }
 
 // estimateByMessage is estimateRequest as it was first written: each Message
 // reduced by ForModel and marshaled on its own.
-func estimateByMessage(built ModelContext, request core.ModelRequest) ContextEstimate {
+func estimateByMessage(built ModelContext, request models.ModelRequest) ContextEstimate {
 	tools, _ := json.Marshal(request.Tools)
 	est := ContextEstimate{
 		System:   estimatedTokens(len(request.SystemInstructions)),
@@ -47,7 +47,7 @@ func estimateByMessage(built ModelContext, request core.ModelRequest) ContextEst
 	}
 	segments, history, results := 0, jsonBracketsBytes, 0
 	for _, message := range built.Messages {
-		sent := ForModel([]core.Message{message})
+		sent := ForModel([]models.Message{message})
 		if len(sent) == 0 {
 			continue
 		}
@@ -71,7 +71,7 @@ func estimateByMessage(built ModelContext, request core.ModelRequest) ContextEst
 // request a Turn sends, on any prefix of a history with every kind of Message.
 func TestEstimateContextKeepsItsNumbers(t *testing.T) {
 	messages := estimateMessages()
-	tools := []core.ToolSpec{{ID: "read", Description: "reads <a> & b"}}
+	tools := []models.ToolSpec{{ID: "read", Description: "reads <a> & b"}}
 	for n := 0; n <= len(messages); n++ {
 		built := ModelContext{SystemInstructions: "be <brief>", Messages: messages[:n]}
 		request, _ := assembleRequest(built, tools)
@@ -93,7 +93,7 @@ func TestEstimateContextKeepsItsNumbers(t *testing.T) {
 // TestContextBuiltKeepsItsEstimates: the context_built Event of a Turn carries
 // the estimates marshaling each Message on its own gives.
 func TestContextBuiltKeepsItsEstimates(t *testing.T) {
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "ok"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	transcript := &recordingTranscript{messages: estimateMessages()}
 	agent, err := NewSession(context.Background(), WithModel(model), WithInstruction("base <x>"), WithTranscript(transcript))
 	if err != nil {
@@ -108,13 +108,13 @@ func TestContextBuiltKeepsItsEstimates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("q")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("q")); err != nil {
 		t.Fatal(err)
 	}
 	// The Turn sends the history, then the prompt, with the instruction and
 	// tools the inspection shows.
-	turn := ModelContext{Messages: append(estimateMessages(), core.UserMessage("q"))}
-	want := estimateByMessage(turn, core.ModelRequest{SystemInstructions: inspection.Request.SystemInstructions, Tools: inspection.Request.Tools})
+	turn := ModelContext{Messages: append(estimateMessages(), models.UserMessage("q"))}
+	want := estimateByMessage(turn, models.ModelRequest{SystemInstructions: inspection.Request.SystemInstructions, Tools: inspection.Request.Tools})
 	for {
 		event, err := stream.Next(context.Background())
 		if err != nil {

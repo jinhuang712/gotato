@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -16,7 +16,7 @@ func TestWithSamplingReachesEveryModelCall(t *testing.T) {
 	agent, err := gotato.NewSession(
 		context.Background(),
 		gotato.WithModel(model),
-		gotato.WithSampling(core.Sampling{Temperature: &temperature, MaxTokens: 256, ReasoningEffort: "low"}),
+		gotato.WithSampling(models.Sampling{Temperature: &temperature, MaxTokens: 256, ReasoningEffort: "low"}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -24,7 +24,7 @@ func TestWithSamplingReachesEveryModelCall(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	temperature = 0.9 // the Session keeps its own copy
 
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 	request, ok := model.LastRequest()
@@ -41,32 +41,32 @@ func TestWithSamplingReachesEveryModelCall(t *testing.T) {
 // wrapper embeds it: a wrapper that embeds a Model forwards Config for free.
 type sampledModel struct{ *testkit.FakeModel }
 
-func (sampledModel) Config() core.ModelConfig {
+func (sampledModel) Config() models.ModelConfig {
 	temperature := 0.7
-	return core.ModelConfig{Name: "m", Sampling: core.Sampling{Temperature: &temperature, MaxTokens: 1000, ReasoningEffort: "medium"}}
+	return models.ModelConfig{Name: "m", Sampling: models.Sampling{Temperature: &temperature, MaxTokens: 1000, ReasoningEffort: "medium"}}
 }
 
-type wrapper struct{ core.Model }
+type wrapper struct{ models.Model }
 
 // The Model's Config.Sampling holds the defaults, and WithSampling overrides
 // them field by field: a field it leaves unset keeps the default, even when
 // the Model sits behind a wrapper.
 func TestWithSamplingOverridesTheModelsDefaultsFieldByField(t *testing.T) {
-	for name, wrap := range map[string]func(core.Model) core.Model{
-		"bare":    func(m core.Model) core.Model { return m },
-		"wrapped": func(m core.Model) core.Model { return wrapper{m} },
+	for name, wrap := range map[string]func(models.Model) models.Model{
+		"bare":    func(m models.Model) models.Model { return m },
+		"wrapped": func(m models.Model) models.Model { return wrapper{m} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := testkit.NewFakeModel(testkit.Text("done"))
 			override := 0.1
 			session, err := gotato.NewSession(context.Background(),
 				gotato.WithModel(wrap(sampledModel{fake})),
-				gotato.WithSampling(core.Sampling{Temperature: &override, MaxTokens: 64}))
+				gotato.WithSampling(models.Sampling{Temperature: &override, MaxTokens: 64}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			if _, err := session.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+			if _, err := session.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 				t.Fatal(err)
 			}
 			request, _ := fake.LastRequest()
@@ -88,21 +88,21 @@ func TestAModelWithNoConfigSendsNoDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+	if _, err := session.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
-	if request, _ := fake.LastRequest(); request.Sampling != (core.Sampling{}) {
+	if request, _ := fake.LastRequest(); request.Sampling != (models.Sampling{}) {
 		t.Fatalf("Sampling = %+v, want none", request.Sampling)
 	}
 }
 
 type panickingConfig struct{ *testkit.FakeModel }
 
-func (panickingConfig) Config() core.ModelConfig { panic("config exploded") }
+func (panickingConfig) Config() models.ModelConfig { panic("config exploded") }
 
 func TestAModelWhoseConfigPanicsFailsNewSessionInsteadOfCrashing(t *testing.T) {
 	_, err := gotato.NewSession(context.Background(), gotato.WithModel(panickingConfig{testkit.NewFakeModel()}))
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
 	}
 }
@@ -110,10 +110,10 @@ func TestAModelWhoseConfigPanicsFailsNewSessionInsteadOfCrashing(t *testing.T) {
 func TestWithCacheKeyReachesEveryModelCallAndLeavesThePrefixAlone(t *testing.T) {
 	// run plays a two-Turn Run and returns its requests and the prefix hash
 	// each Turn's context_built reported.
-	run := func(options ...gotato.SessionOption) ([]core.ModelRequest, []string) {
+	run := func(options ...gotato.SessionOption) ([]models.ModelRequest, []string) {
 		t.Helper()
 		model := testkit.NewFakeModel(
-			testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
 			testkit.Text("done"),
 		)
 		options = append(options, gotato.WithModel(model), gotato.WithTools(testkit.DemoEchoTool()))
@@ -123,7 +123,7 @@ func TestWithCacheKeyReachesEveryModelCallAndLeavesThePrefixAlone(t *testing.T) 
 		}
 		defer func() { _ = agent.Close(context.Background()) }()
 		recorder := testkit.RecordEvents(agent)
-		if _, err := agent.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
+		if _, err := agent.Prompt(context.Background(), models.UserMessage("hi")); err != nil {
 			t.Fatal(err)
 		}
 		var prefixes []string
@@ -152,7 +152,7 @@ func TestWithSamplingRejectsNegativeTemperature(t *testing.T) {
 	_, err := gotato.NewSession(
 		context.Background(),
 		gotato.WithModel(testkit.NewFakeModel(testkit.Text("done"))),
-		gotato.WithSampling(core.Sampling{Temperature: &temperature}),
+		gotato.WithSampling(models.Sampling{Temperature: &temperature}),
 	)
 	if err == nil {
 		t.Fatal("NewSession accepted a negative temperature")
@@ -164,7 +164,7 @@ func TestWithSamplingRefusesANonFiniteTemperature(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			temperature := value
 			agent, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}),
-				gotato.WithSampling(core.Sampling{Temperature: &temperature}))
+				gotato.WithSampling(models.Sampling{Temperature: &temperature}))
 			if err == nil {
 				_ = agent.Close(context.Background())
 				t.Fatalf("WithSampling accepted temperature %v", value)

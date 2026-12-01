@@ -10,8 +10,8 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -19,7 +19,7 @@ import (
 var fastRetry = retryPolicy{budget: 5 * time.Second, first: 10 * time.Millisecond, max: 40 * time.Millisecond}
 
 func echoText(text string) *testkit.FuncModel {
-	return testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) { return testkit.Text(text), nil })
+	return testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) { return testkit.Text(text), nil })
 }
 
 // deadWriter sets up instance A as the writer of a Session (a Run held open), with its endpoint

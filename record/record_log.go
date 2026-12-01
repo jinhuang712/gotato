@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // startLog turns the Record's log on, with the Record's current state as its
@@ -42,7 +42,7 @@ func (s *Record) startLog() {
 	}
 	created.Time = s.createdAt
 	if s.parentID != "" {
-		created.ForkedFrom = &gotato.ForkedFrom{SessionID: core.SessionID(s.parentID), Number: s.parentSeq}
+		created.ForkedFrom = &gotato.ForkedFrom{SessionID: models.SessionID(s.parentID), Number: s.parentSeq}
 	}
 	s.number(created)
 	for _, number := range s.used {
@@ -68,7 +68,7 @@ func (s *Record) takePending() ([]Entry, []gotato.Event, Header, error) {
 			return nil, nil, Header{}, err
 		}
 		if entry.Seq != s.head+uint64(i)+1 {
-			return nil, nil, Header{}, core.ErrorOf(core.CodeInternalInvariant, fmt.Sprintf("record: Event %d queued at position %d", entry.Seq, s.head+uint64(i)+1))
+			return nil, nil, Header{}, models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: Event %d queued at position %d", entry.Seq, s.head+uint64(i)+1))
 		}
 		entries[i] = entry
 	}
@@ -100,7 +100,7 @@ func (s *Record) Head() uint64 {
 // Nothing written before is rewritten: the Messages it replaces stay in the
 // store, and a load starts after them. It must not run while a Run is using
 // the Record.
-func (s *Record) checkpoint(why gotato.CompactionWhy, messages []core.Message, compaction *gotato.Compaction) {
+func (s *Record) checkpoint(why gotato.CompactionWhy, messages []models.Message, compaction *gotato.Compaction) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.messages = cloneMessages(messages)
@@ -122,9 +122,9 @@ func fromEntries(entries []Entry) (*Record, error) {
 // it may list.
 func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, error) {
 	if len(entries) == 0 || !entries[0].IsCheckpoint() {
-		return nil, core.ErrorOf(core.CodeInvalidArgument, "record: a log must start at a checkpoint")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: a log must start at a checkpoint")
 	}
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]gotato.Segment{}, positions: map[core.MessageID]gotato.MessagePosition{}}
+	s := &Record{eventLimit: defaultEventLimit, now: time.Now, metadata: map[string]string{}, retainRead: retain, closed: map[int]gotato.Segment{}, positions: map[models.MessageID]gotato.MessagePosition{}}
 	if err := applySegments(s, segments); err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 		return nil, err
 	}
 	if s.id == "" {
-		return nil, core.ErrorOf(core.CodeInvalidArgument, "record: checkpoint has no id")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: checkpoint has no id")
 	}
 	if err := s.resolveSegments(); err != nil {
 		return nil, err
@@ -153,7 +153,7 @@ func rebuildRecord(entries []Entry, retain bool, segments []Entry) (*Record, err
 func applySegments(s *Record, segments []Entry) error {
 	for _, entry := range segments {
 		if entry.Kind != gotato.EventKindSegmentClosed {
-			return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind))
+			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind))
 		}
 		if err := s.apply(entry); err != nil {
 			return err
@@ -166,7 +166,7 @@ func applySegments(s *Record, segments []Entry) error {
 func applyLog(s *Record, entries []Entry) error {
 	for i, entry := range entries {
 		if i > 0 && entry.Seq <= entries[i-1].Seq {
-			return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: entry %d follows entry %d", entry.Seq, entries[i-1].Seq))
+			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d follows entry %d", entry.Seq, entries[i-1].Seq))
 		}
 		if err := s.apply(entry); err != nil {
 			return err
@@ -181,10 +181,10 @@ func applyLog(s *Record, entries []Entry) error {
 func (s *Record) apply(entry Entry) error {
 	event, err := gotato.UnmarshalEvent(entry.Data)
 	if err != nil {
-		return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s): %v", entry.Seq, entry.Kind, err))
+		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: entry %d (%s): %v", entry.Seq, entry.Kind, err))
 	}
 	if _, unknown := event.(gotato.UnknownEvent); unknown {
-		return core.ErrorOf(core.CodeNotSupported, fmt.Sprintf("record: entry %d has unknown kind %q", entry.Seq, entry.Kind))
+		return models.ErrorOf(models.CodeNotSupported, fmt.Sprintf("record: entry %d has unknown kind %q", entry.Seq, entry.Kind))
 	}
 	event = withNumber(event, entry.Seq)
 	if !s.foldCheckpoint(event) && !s.foldMessage(event) && !s.foldRun(event) {
@@ -271,7 +271,7 @@ func (s *Record) foldRun(event gotato.Event) bool {
 	switch e := event.(type) {
 	case gotato.ToolStarted:
 		if s.started == nil {
-			s.started = map[core.ToolCallID]bool{}
+			s.started = map[models.ToolCallID]bool{}
 		}
 		s.started[e.CallID] = true
 	case gotato.ToolLoaded:
@@ -315,7 +315,7 @@ func (s *Record) foldSession(event gotato.Event) {
 // checkpointState is the state a Checkpoint (session_created or
 // compaction_ended) holds that restore sets.
 type checkpointState struct {
-	messages    []core.Message
+	messages    []models.Message
 	metadata    map[string]string
 	compactions []gotato.Compaction
 	loaded      []string
@@ -341,7 +341,7 @@ func (s *Record) restore(state checkpointState) {
 // restoreTotals sets the totals a Checkpoint holds. The Runs it counts that
 // the rebuild has not read are counted in baseRuns: all of them for a load that
 // starts at the Checkpoint, none for a rebuild of the whole log.
-func (s *Record) restoreTotals(runs int, usage core.Usage, lastRunEnd time.Time) {
+func (s *Record) restoreTotals(runs int, usage models.Usage, lastRunEnd time.Time) {
 	s.baseRuns = runs - len(s.runs)
 	s.usage = usage
 	s.lastRunEnd = lastRunEnd.UTC()
@@ -352,13 +352,13 @@ func (s *Record) restoreTotals(runs int, usage core.Usage, lastRunEnd time.Time)
 // and the positions of the Messages it keeps.
 func (s *Record) startContext(segments []int, tail []gotato.MessagePosition) {
 	s.used = slices.Clone(segments)
-	s.positions = map[core.MessageID]gotato.MessagePosition{}
+	s.positions = map[models.MessageID]gotato.MessagePosition{}
 	for _, position := range tail {
 		s.positions[position.ID] = position
 	}
 }
 
-func (s *Record) addMessage(message core.Message) {
+func (s *Record) addMessage(message models.Message) {
 	s.closeParts(message.ID)
 	s.messages = append(s.messages, message)
 }
@@ -378,21 +378,21 @@ func (s *Record) addPart(part replyPart) {
 
 // dropParts forgets the parts of the replies of a Run that ended. The caller
 // holds the lock.
-func (s *Record) dropParts(runID core.RunID) {
+func (s *Record) dropParts(runID models.RunID) {
 	s.openParts = slices.DeleteFunc(s.openParts, func(part replyPart) bool { return part.RunID == runID })
 }
 
 // closeParts ends the streaming replies whose Message never arrived, but the
 // one with ID committed, as cut-off replies with the text they streamed. The
 // caller holds the lock.
-func (s *Record) closeParts(committed core.MessageID) {
+func (s *Record) closeParts(committed models.MessageID) {
 	for _, part := range s.openParts {
 		if part.MessageID == committed || part.Text == "" {
 			continue
 		}
-		s.messages = append(s.messages, core.Message{
-			ID: part.MessageID, RunID: part.RunID, Role: core.RoleAssistant, StopReason: core.StopReasonCutOff,
-			Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: part.Text}},
+		s.messages = append(s.messages, models.Message{
+			ID: part.MessageID, RunID: part.RunID, Role: models.RoleAssistant, StopReason: models.StopReasonCutOff,
+			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: part.Text}},
 		})
 	}
 	s.openParts = nil
@@ -411,11 +411,11 @@ const (
 // with an unanswered call. A call that started is reported as stopped with an
 // unknown outcome, and one that never started as not run. Nothing is written
 // for them: every load works them out the same way, with the same IDs.
-func repair(messages []core.Message, started map[core.ToolCallID]bool) []core.Message {
-	var out []core.Message
+func repair(messages []models.Message, started map[models.ToolCallID]bool) []models.Message {
+	var out []models.Message
 	for i := 0; i < len(messages); {
 		message := messages[i]
-		if message.Role != core.RoleAssistant || len(message.ToolCalls) == 0 {
+		if message.Role != models.RoleAssistant || len(message.ToolCalls) == 0 {
 			if out != nil {
 				out = append(out, message)
 			}
@@ -434,13 +434,13 @@ func repair(messages []core.Message, started map[core.ToolCallID]bool) []core.Me
 // messages[i], the Tool Results right after it and a result for each missing
 // call to out, and returns out and the position to go on from. out stays nil
 // while nothing needed an answer.
-func repairCalls(out, messages []core.Message, i int, started map[core.ToolCallID]bool) ([]core.Message, int) {
+func repairCalls(out, messages []models.Message, i int, started map[models.ToolCallID]bool) ([]models.Message, int) {
 	missing, end := missingResults(messages, i)
 	if len(missing) == 0 && out == nil {
 		return nil, i + 1
 	}
 	if out == nil {
-		out = append(make([]core.Message, 0, len(messages)+len(missing)), messages[:i]...)
+		out = append(make([]models.Message, 0, len(messages)+len(missing)), messages[:i]...)
 	}
 	out = append(out, messages[i:end]...)
 	for _, call := range missing {
@@ -455,10 +455,10 @@ func repairCalls(out, messages []core.Message, i int, started map[core.ToolCallI
 
 // missingResults returns the calls of messages[i] that the Tool Results right
 // after it do not answer, and the position past those results.
-func missingResults(messages []core.Message, i int) (missing []core.ToolCall, end int) {
-	answered := map[core.ToolCallID]bool{}
+func missingResults(messages []models.Message, i int) (missing []models.ToolCall, end int) {
+	answered := map[models.ToolCallID]bool{}
 	end = i + 1
-	for ; end < len(messages) && messages[end].Role == core.RoleToolResult; end++ {
+	for ; end < len(messages) && messages[end].Role == models.RoleToolResult; end++ {
 		if result := messages[end].ToolResult; result != nil {
 			answered[result.CallID] = true
 		}
@@ -473,26 +473,26 @@ func missingResults(messages []core.Message, i int) (missing []core.ToolCall, en
 
 // stoppedResult is the failed result repair adds for a call that had started.
 // Its ID comes from the call's, so every load works out the same Message.
-func stoppedResult(call core.ToolCall) core.Message {
+func stoppedResult(call models.ToolCall) models.Message {
 	return repairResultWith(call, true, StoppedToolResult)
 }
 
 // notRunResult is the failed result repair adds for a call that had not
 // started, with an ID that comes from the call's, as stoppedResult's does.
-func notRunResult(call core.ToolCall) core.Message {
+func notRunResult(call models.ToolCall) models.Message {
 	return repairResultWith(call, false, notRunToolResult)
 }
 
 // repairResultWith is the failed result repair adds for a call, with the
 // text given; started says whether the call had started.
-func repairResultWith(call core.ToolCall, started bool, text string) core.Message {
-	return core.Message{
-		ID:    core.MessageID("repair-" + string(call.ID)),
-		Role:  core.RoleToolResult,
-		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
-		ToolResult: &core.ToolResult{
-			CallID: call.ID, Status: core.ToolResultStatusFailed, Executed: started, SafeError: text,
-			Content: []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
+func repairResultWith(call models.ToolCall, started bool, text string) models.Message {
+	return models.Message{
+		ID:    models.MessageID("repair-" + string(call.ID)),
+		Role:  models.RoleToolResult,
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		ToolResult: &models.ToolResult{
+			CallID: call.ID, Status: models.ToolResultStatusFailed, Executed: started, SafeError: text,
+			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
 		},
 	}
 }

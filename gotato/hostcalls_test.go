@@ -28,12 +28,12 @@ var hostFuncFields = []string{"filter", "labeled", "until", "verify", "toolFilte
 // "package/file.go:function" with the reason. The list may only shrink: an
 // entry that no longer matches a call fails the test.
 var hostCallAllowed = map[string]string{
-	"core/toolfunc.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
+	"models/toolfunc.go:Spec": "effectTool decorates a Tool: whoever calls its Spec guards the call, as for any Tool",
 }
 
 // hostCallPackages are the packages whose calls into host code the test
-// holds, by directory: gotato, and core, whose Tool decorators call a Tool.
-var hostCallPackages = map[string]string{"gotato": ".", "core": "../core"}
+// holds, by directory: gotato, and models, whose Tool decorators call a Tool.
+var hostCallPackages = map[string]string{"gotato": ".", "models": "../models"}
 
 // TestEveryHostCallIsGuarded holds each call into host code to the panic
 // boundary: a call whose receiver is one of hostInterfaces, or of a function
@@ -75,8 +75,8 @@ func checkHostCalls(t *testing.T, pkg, dir string, used map[string]bool) {
 	std := importer.ForCompiler(fset, "source", nil)
 	var imp importerFunc
 	imp = func(path string) (*types.Package, error) {
-		if path == modulePath+"/core" {
-			return checkDir(fset, "../core", imp)
+		if path == modulePath+"/models" {
+			return checkDir(fset, "../models", imp)
 		}
 		if path == modulePath+"/internal/text" {
 			return checkDir(fset, "../internal/text", imp)

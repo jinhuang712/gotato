@@ -1,0 +1,59 @@
+package wire
+
+import "github.com/jinhuang712/gotato/models"
+
+// This file holds the package's Extensions: the interfaces and function types a
+// team implements to extend Gotato, with the values they are given (decision
+// 058). gotato/extensions_test.go fails when an exported interface or function
+// type is declared in another file and is not listed there with a reason.
+
+// WireAPI is the first layer of a Client: how a request and its reply are
+// written on the wire. It holds the shape of one protocol and nothing else: a
+// wire never sends, retries or classifies, and nothing under it reads its
+// bytes, so the rule that a request only grows at its end (DESIGNS.md,
+// guideline 2) is the wire's own to keep.
+//
+// ChatCompletions, Responses and AnthropicMessages are the shipped wires. A
+// new protocol is one type outside Gotato, passed to New like these; it
+// reuses the Connection, the Retry and the Classifier as they are.
+//
+// A wire that also has a method Validate() error is checked by New once, so a
+// mistake in its settings is refused before the first call, not at it.
+type WireAPI interface { //nolint:revive // WireAPI is the name teams already write; under package wire it stutters on purpose
+	// Encode writes the request of one call: the body, the headers the wire
+	// itself sets, and the Decoder of its reply. It is called once per Stream,
+	// and the Request it returns is sent again as it is when the transport
+	// retries or the stream restarts.
+	Encode(Call) (*Request, error)
+}
+
+// Decoder turns the events of one reply into ModelEvents. It is never called
+// from two goroutines.
+type Decoder interface {
+	// Decode reads one Server-Sent Event of the reply. It returns the
+	// ModelEvents it yields, in order, and whether the reply is complete: after
+	// done the Client reads no more. An error ends the reply after the
+	// events returned with it. A Failure (the error an event of the stream
+	// carries) is classified by the Client's Classifier; any other error ends
+	// the Run as it is, as a protocol failure does.
+	//
+	// When the body ends between events, Decode is called once with an event
+	// whose End is set. A Decoder that can tell the reply was complete
+	// answers done, as a chat reply does after a finish reason without a
+	// closing [DONE]; one that cannot answers nothing, and the Client treats
+	// the reply as cut off and sends the request again.
+	Decode(SSEEvent) (events []models.ModelEvent, done bool, err error)
+}
+
+// Classifier says what a Failure means. DefaultClassifier is the one a Client
+// uses unless WithClassifier gives another. A team that only adds to it
+// wraps it:
+//
+//	func(f wire.Failure) wire.Verdict {
+//		v := wire.DefaultClassifier(f)
+//		if strings.Contains(f.Message, "request_too_big") {
+//			v.Overflow, v.Retryable = true, false
+//		}
+//		return v
+//	}
+type Classifier func(Failure) Verdict

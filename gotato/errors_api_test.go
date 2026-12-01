@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -19,9 +19,9 @@ func TestModelErrorTextStaysOffTheMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
-	_, err = s.Prompt(context.Background(), core.UserMessage("hi"))
-	var re *core.RuntimeError
-	if !errors.As(err, &re) || re.Code != core.CodeModelFailure {
+	_, err = s.Prompt(context.Background(), models.UserMessage("hi"))
+	var re *models.RuntimeError
+	if !errors.As(err, &re) || re.Code != models.CodeModelFailure {
 		t.Fatalf("err = %v", err)
 	}
 	if strings.Contains(re.Message, "secret-host") || strings.Contains(re.Error(), "secret-host") {
@@ -34,16 +34,16 @@ func TestModelErrorTextStaysOffTheMessage(t *testing.T) {
 
 type erroringModel struct{ err error }
 
-func (m erroringModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (m erroringModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	return nil, m.err
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m erroringModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m erroringModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type panicModel struct{ onStream bool }
 
-func (m panicModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (m panicModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	if m.onStream {
 		panic("boom-stream")
 	}
@@ -51,12 +51,12 @@ func (m panicModel) Stream(context.Context, core.ModelRequest) (core.ModelStream
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m panicModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m panicModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type panicStream struct{}
 
-func (panicStream) Recv(context.Context) (core.ModelEvent, error) { panic("boom-recv") }
-func (panicStream) Close() error                                  { panic("boom-close") }
+func (panicStream) Recv(context.Context) (models.ModelEvent, error) { panic("boom-recv") }
+func (panicStream) Close() error                                    { panic("boom-close") }
 
 // panicJournal is a Transcript and Journal that panics in Write or Append.
 type panicJournal struct {
@@ -73,7 +73,7 @@ func (j *panicJournal) Write(ctx context.Context, events []gotato.Event) ([]gota
 	return j.holdJournal.Write(ctx, events)
 }
 
-func (j *panicJournal) Append(m core.Message) error {
+func (j *panicJournal) Append(m models.Message) error {
 	if j.onAppend {
 		panic("boom-append")
 	}
@@ -86,16 +86,16 @@ func (j *panicJournal) Append(m core.Message) error {
 func TestPanicOfAModelJournalOrTranscriptFailsTheRun(t *testing.T) {
 	cases := []struct {
 		name    string
-		model   core.Model
+		model   models.Model
 		journal *panicJournal
-		code    core.ErrorCode
+		code    models.ErrorCode
 		message string
 		panics  string
 	}{
-		{"Stream", panicModel{onStream: true}, nil, core.CodeModelFailure, "Model panic", "boom-stream"},
-		{"Recv", panicModel{}, nil, core.CodeModelFailure, "Model panic", "boom-recv"},
-		{"Write", testkit.EchoModel{}, &panicJournal{holdJournal: newHoldJournal(nil), onWrite: true}, core.CodeStoreFailure, "Journal panic", "boom-write"},
-		{"Append", testkit.EchoModel{}, &panicJournal{holdJournal: newHoldJournal(nil), onAppend: true}, core.CodeInternalInvariant, "Transcript panic", "boom-append"},
+		{"Stream", panicModel{onStream: true}, nil, models.CodeModelFailure, "Model panic", "boom-stream"},
+		{"Recv", panicModel{}, nil, models.CodeModelFailure, "Model panic", "boom-recv"},
+		{"Write", testkit.EchoModel{}, &panicJournal{holdJournal: newHoldJournal(nil), onWrite: true}, models.CodeStoreFailure, "Journal panic", "boom-write"},
+		{"Append", testkit.EchoModel{}, &panicJournal{holdJournal: newHoldJournal(nil), onAppend: true}, models.CodeInternalInvariant, "Transcript panic", "boom-append"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -108,8 +108,8 @@ func TestPanicOfAModelJournalOrTranscriptFailsTheRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = s.Close(context.Background()) }()
-			result, err := s.Prompt(context.Background(), core.UserMessage("hi"))
-			var re *core.RuntimeError
+			result, err := s.Prompt(context.Background(), models.UserMessage("hi"))
+			var re *models.RuntimeError
 			if !errors.As(err, &re) || re.Code != c.code || re.Message != c.message {
 				t.Fatalf("err = %v, want %s %q", err, c.code, c.message)
 			}
@@ -125,20 +125,20 @@ func TestPanicOfAModelJournalOrTranscriptFailsTheRun(t *testing.T) {
 
 const privateText = "password=private-sentinel"
 
-type fixedSet struct{ tool core.Tool }
+type fixedSet struct{ tool models.Tool }
 
-func (s fixedSet) Spec() core.ToolSetSpec                     { return core.ToolSetSpec{Name: "catalog"} }
-func (s fixedSet) Tools(context.Context) ([]core.Tool, error) { return []core.Tool{s.tool}, nil }
+func (s fixedSet) Spec() models.ToolSetSpec                     { return models.ToolSetSpec{Name: "catalog"} }
+func (s fixedSet) Tools(context.Context) ([]models.Tool, error) { return []models.Tool{s.tool}, nil }
 
 type rawErrorSearcher struct{}
 
-func (rawErrorSearcher) Search(context.Context, string, []core.ToolSpec) ([]string, error) {
+func (rawErrorSearcher) Search(context.Context, string, []models.ToolSpec) ([]string, error) {
 	return nil, errors.New("private-backend " + privateText)
 }
 
 type panicSearcher struct{}
 
-func (panicSearcher) Search(context.Context, string, []core.ToolSpec) ([]string, error) {
+func (panicSearcher) Search(context.Context, string, []models.ToolSpec) ([]string, error) {
 	panic(privateText)
 }
 
@@ -149,7 +149,7 @@ func (publicSearchError) Public() string { return "the index is unavailable" }
 
 type publicErrorSearcher struct{}
 
-func (publicErrorSearcher) Search(context.Context, string, []core.ToolSpec) ([]string, error) {
+func (publicErrorSearcher) Search(context.Context, string, []models.ToolSpec) ([]string, error) {
 	return nil, publicSearchError{}
 }
 
@@ -164,17 +164,17 @@ func (panicStopper) Stop(context.Context, gotato.TurnSnapshot) (gotato.StopDecis
 func searchResultText(t *testing.T, searcher gotato.ToolSearcher) string {
 	t.Helper()
 	ctx := context.Background()
-	tool, err := core.NewFuncTool("lookup", "lookup", func(context.Context, struct{}) (string, error) { return "ok", nil })
+	tool, err := models.NewFuncTool("lookup", "lookup", func(context.Context, struct{}) (string, error) { return "ok", nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "search-call", ToolID: core.SearchToolName, Arguments: []byte(`{"queries":["lookup"]}`)}), testkit.Text("done"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "search-call", ToolID: models.SearchToolName, Arguments: []byte(`{"queries":["lookup"]}`)}), testkit.Text("done"))
 	s, err := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithToolSet(fixedSet{tool}), gotato.WithToolSearcher(searcher))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(ctx) }()
-	if _, err = s.Prompt(ctx, core.UserMessage("find tool")); err != nil {
+	if _, err = s.Prompt(ctx, models.UserMessage("find tool")); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range s.Transcript().Messages() {
@@ -208,17 +208,17 @@ func TestToolSearcherPublicErrorKeepsItsText(t *testing.T) {
 
 // A Tool that panics does not hand what it panicked with to the Model.
 func TestToolPanicTextStaysOutOfModelInput(t *testing.T) {
-	tool, err := core.NewFuncTool("probe", "a probe", func(context.Context, struct{}) (string, error) { panic(privateText) })
+	tool, err := models.NewFuncTool("probe", "a probe", func(context.Context, struct{}) (string, error) { panic(privateText) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "p1", ToolID: "probe", Arguments: []byte(`{}`)}), testkit.Text("done"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "p1", ToolID: "probe", Arguments: []byte(`{}`)}), testkit.Text("done"))
 	s, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTools(tool))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
-	if _, err = s.Prompt(context.Background(), core.UserMessage("probe")); err != nil {
+	if _, err = s.Prompt(context.Background(), models.UserMessage("probe")); err != nil {
 		t.Fatal(err)
 	}
 	req, ok := model.LastRequest()
@@ -240,8 +240,8 @@ func TestExtensionPanicTextStaysOnTheCause(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(ctx) }()
-	result, err := s.Prompt(ctx, core.UserMessage("hello"))
-	var failure *core.RuntimeError
+	result, err := s.Prompt(ctx, models.UserMessage("hello"))
+	var failure *models.RuntimeError
 	if err == nil || !errors.As(err, &failure) {
 		t.Fatalf("err = %v, result = %+v", err, result)
 	}
@@ -268,7 +268,7 @@ func (t *hostileTranscript) Len() int {
 	return t.holdJournal.Len()
 }
 
-func (t *hostileTranscript) Messages() []core.Message {
+func (t *hostileTranscript) Messages() []models.Message {
 	if t.panics == "Messages" {
 		panic("boom-messages")
 	}
@@ -303,21 +303,21 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 	cases := []struct {
 		name string
 		with func() []gotato.SessionOption
-		code core.ErrorCode
+		code models.ErrorCode
 		text string
 	}{
 		{"Len", func() []gotato.SessionOption {
 			return []gotato.SessionOption{gotato.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "Len"})}
-		}, core.CodeInternalInvariant, "Transcript panic"},
+		}, models.CodeInternalInvariant, "Transcript panic"},
 		{"Messages", func() []gotato.SessionOption {
 			return []gotato.SessionOption{gotato.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "Messages"})}
-		}, core.CodeInternalInvariant, "Transcript panic"},
+		}, models.CodeInternalInvariant, "Transcript panic"},
 		{"Capabilities", func() []gotato.SessionOption {
 			return []gotato.SessionOption{gotato.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "Capabilities"})}
-		}, core.CodeInternalInvariant, "Transcript panic"},
+		}, models.CodeInternalInvariant, "Transcript panic"},
 		{"WithRunStart", func() []gotato.SessionOption {
-			return []gotato.SessionOption{withRunStart(func(core.RunID) { panic("boom-start") })}
-		}, core.CodeExtensionFailure, "WithRunStart panic"},
+			return []gotato.SessionOption{withRunStart(func(models.RunID) { panic("boom-start") })}
+		}, models.CodeExtensionFailure, "WithRunStart panic"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -326,8 +326,8 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = s.Close(context.Background()) }()
-			result, err := s.Prompt(context.Background(), core.UserMessage("hi"))
-			var re *core.RuntimeError
+			result, err := s.Prompt(context.Background(), models.UserMessage("hi"))
+			var re *models.RuntimeError
 			if !errors.As(err, &re) || re.Code != c.code || re.Message != c.text {
 				t.Fatalf("err = %v, want %s %q", err, c.code, c.text)
 			}
@@ -342,7 +342,7 @@ func TestPanicInAHostReadFailsTheRun(t *testing.T) {
 func TestPanicInLoadedToolsFailsNewSession(t *testing.T) {
 	_, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}),
 		gotato.WithTranscript(&hostileTranscript{holdJournal: newHoldJournal(nil), panics: "LoadedTools"}))
-	if !core.IsCode(err, core.CodeInternalInvariant) {
+	if !models.IsCode(err, models.CodeInternalInvariant) {
 		t.Fatalf("err = %v", err)
 	}
 }

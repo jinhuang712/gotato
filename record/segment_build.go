@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
@@ -62,7 +62,7 @@ type CodeSegments struct {
 // Build implements Builder. It renders the closed Messages as Segment
 // info.Number. The Record freezes the rendered Messages when it closes the
 // Segment, so every instance sends the same bytes.
-func (c CodeSegments) Build(closed []core.Message, info SegmentInfo) (gotato.Segment, error) {
+func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (gotato.Segment, error) {
 	loc := info.Location
 	if loc == nil {
 		loc = time.UTC
@@ -72,7 +72,7 @@ func (c CodeSegments) Build(closed []core.Message, info SegmentInfo) (gotato.Seg
 
 	position := info.Position
 	if position == nil {
-		position = func(core.MessageID) (gotato.MessagePosition, bool) { return gotato.MessagePosition{}, false }
+		position = func(models.MessageID) (gotato.MessagePosition, bool) { return gotato.MessagePosition{}, false }
 	}
 	items := collect(closed, c.SegmentSettings, number, position)
 	limitLines(items, orDefault(c.ToolLines, defaultToolLines))
@@ -83,7 +83,7 @@ func (c CodeSegments) Build(closed []core.Message, info SegmentInfo) (gotato.Seg
 	}
 
 	var out messageList
-	out.add(core.RoleUser, taggedPart(gotato.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
+	out.add(models.RoleUser, taggedPart(gotato.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
 	for _, it := range items {
 		if !it.isCalls {
 			out.add(it.role, it.parts...)
@@ -92,7 +92,7 @@ func (c CodeSegments) Build(closed []core.Message, info SegmentInfo) (gotato.Seg
 		if len(it.lines) == 0 && it.overflow == "" {
 			continue
 		}
-		out.add(core.RoleAssistant, taggedPart(gotato.TagToolCalls, nil, callsText(it, loc)))
+		out.add(models.RoleAssistant, taggedPart(gotato.TagToolCalls, nil, callsText(it, loc)))
 	}
 	segment.Messages = out.messages
 	return segment, nil
@@ -114,7 +114,7 @@ func callsText(it item, loc *time.Location) string {
 // stamps reads from the positions of the closed Messages when the stretch
 // began and ended, and the range of Entries it covers: what the frame stamps
 // on a Segment, so every Segment is readable back by its number.
-func stamps(closed []core.Message, position func(core.MessageID) (gotato.MessagePosition, bool)) (from, to time.Time, source gotato.SegmentSource) {
+func stamps(closed []models.Message, position func(models.MessageID) (gotato.MessagePosition, bool)) (from, to time.Time, source gotato.SegmentSource) {
 	var first, last gotato.MessagePosition
 	for _, message := range closed {
 		p, ok := position(message.ID)
@@ -159,15 +159,15 @@ func widenEntries(first, last, p gotato.MessagePosition) (gotato.MessagePosition
 // messageList builds Messages, joining a Part to the last Message when it has
 // the same role, so user and assistant still take turns.
 type messageList struct {
-	messages []core.Message
+	messages []models.Message
 }
 
-func (l *messageList) add(role core.Role, parts ...core.ContentPart) {
+func (l *messageList) add(role models.Role, parts ...models.ContentPart) {
 	if n := len(l.messages); n > 0 && l.messages[n-1].Role == role {
 		l.messages[n-1].Parts = append(l.messages[n-1].Parts, parts...)
 		return
 	}
-	l.messages = append(l.messages, core.Message{Role: role, Parts: slices.Clone(parts)})
+	l.messages = append(l.messages, models.Message{Role: role, Parts: slices.Clone(parts)})
 }
 
 func headerAttrs(number int, segment gotato.Segment, loc *time.Location) [][2]string {
@@ -194,7 +194,7 @@ func headerText(info SegmentInfo) string {
 
 // collect walks the closed Messages in order and returns what a Segment keeps
 // of them.
-func collect(closed []core.Message, settings SegmentSettings, number int, position func(core.MessageID) (gotato.MessagePosition, bool)) []item {
+func collect(closed []models.Message, settings SegmentSettings, number int, position func(models.MessageID) (gotato.MessagePosition, bool)) []item {
 	c := collector{
 		results:  resultsByCall(closed),
 		argChars: orDefault(settings.ArgChars, defaultArgChars),
@@ -205,16 +205,16 @@ func collect(closed []core.Message, settings SegmentSettings, number int, positi
 	final := finalReplies(closed)
 	for i, message := range closed {
 		switch message.Role {
-		case core.RoleUser:
+		case models.RoleUser:
 			c.flush()
-			c.keep(core.RoleUser, message)
-		case core.RoleNotice:
+			c.keep(models.RoleUser, message)
+		case models.RoleNotice:
 			c.notice(message)
-		case core.RoleAssistant:
+		case models.RoleAssistant:
 			c.calls(message)
 			if final[i] {
 				c.flush()
-				c.keep(core.RoleAssistant, message)
+				c.keep(models.RoleAssistant, message)
 			}
 		}
 	}
@@ -225,18 +225,18 @@ func collect(closed []core.Message, settings SegmentSettings, number int, positi
 // collector holds what collect has kept so far, and the tool call lines not
 // yet written as an item.
 type collector struct {
-	results  map[core.ToolCallID]*core.ToolResult
+	results  map[models.ToolCallID]*models.ToolResult
 	argChars int
 	limit    int
 	number   int
-	position func(core.MessageID) (gotato.MessagePosition, bool)
+	position func(models.MessageID) (gotato.MessagePosition, bool)
 	items    []item
 	pending  []callLine
 }
 
 // resultsByCall maps each tool call's ID to its result among messages.
-func resultsByCall(messages []core.Message) map[core.ToolCallID]*core.ToolResult {
-	results := map[core.ToolCallID]*core.ToolResult{}
+func resultsByCall(messages []models.Message) map[models.ToolCallID]*models.ToolResult {
+	results := map[models.ToolCallID]*models.ToolResult{}
 	for i := range messages {
 		if r := messages[i].ToolResult; r != nil {
 			results[r.CallID] = r
@@ -255,29 +255,29 @@ func (c *collector) flush() {
 
 // keep writes the kept Parts of a Message as an item of role, with the ref of
 // the Message, when any are left.
-func (c *collector) keep(role core.Role, message core.Message) {
+func (c *collector) keep(role models.Role, message models.Message) {
 	if parts := keptParts(message.Parts, c.limit, c.number); len(parts) > 0 {
 		c.items = append(c.items, item{role: role, parts: append(parts, refPartOf(c.number, message.ID)...)})
 	}
 }
 
 // notice writes a service's notice as a user item.
-func (c *collector) notice(message core.Message) {
+func (c *collector) notice(message models.Message) {
 	// Gotato's own notices mattered only at the time: the Recap covers
 	// them. A service's stays word for word, because Gotato cannot tell
 	// whether it still applies.
-	if message.Notice == nil || message.Notice.Source != core.NoticeSourceService {
+	if message.Notice == nil || message.Notice.Source != models.NoticeSourceService {
 		return
 	}
 	c.flush()
 	if parts := keptParts(message.Parts, c.limit, c.number); len(parts) > 0 {
-		c.items = append(c.items, item{role: core.RoleUser, parts: []core.ContentPart{noticePart(message.Notice.Kind, parts)}})
+		c.items = append(c.items, item{role: models.RoleUser, parts: []models.ContentPart{noticePart(message.Notice.Kind, parts)}})
 	}
 }
 
 // calls adds a line for each tool call of an assistant Message, counting a
 // call the same as the one before it on that line.
-func (c *collector) calls(message core.Message) {
+func (c *collector) calls(message models.Message) {
 	var at time.Time
 	if p, ok := c.position(message.ID); ok {
 		at = p.Time.UTC()
@@ -298,11 +298,11 @@ func (c *collector) calls(message core.Message) {
 }
 
 // callLine is the line of one tool call, with the status of its result.
-func (c *collector) callLine(call core.ToolCall, at time.Time) gotato.ToolCallLine {
+func (c *collector) callLine(call models.ToolCall, at time.Time) gotato.ToolCallLine {
 	line := gotato.ToolCallLine{At: at, ToolID: call.ToolID, Args: cutArgs(call.Arguments, c.argChars), Status: statusUnanswered}
 	if r := c.results[call.ID]; r != nil {
 		line.Status = r.Status
-		if r.Status != core.ToolResultStatusOK {
+		if r.Status != models.ToolResultStatusOK {
 			line.Code = string(r.Status)
 		}
 	}
@@ -315,7 +315,7 @@ func sameCall(a, b gotato.ToolCallLine) bool {
 
 // noticePart is a service's notice as a Segment keeps it: its kind and its
 // text, with the text escaped like any other.
-func noticePart(kind string, parts []core.ContentPart) core.ContentPart {
+func noticePart(kind string, parts []models.ContentPart) models.ContentPart {
 	var body strings.Builder
 	for _, part := range parts {
 		if isText(part) {
@@ -328,11 +328,11 @@ func noticePart(kind string, parts []core.ContentPart) core.ContentPart {
 // finalReplies marks each Run's final reply: its last assistant Message
 // without tool calls that has text. A Message with no Run ID is grouped with
 // the Messages after the user Message before it.
-func finalReplies(messages []core.Message) map[int]bool {
+func finalReplies(messages []models.Message) map[int]bool {
 	groups := make([]string, len(messages))
 	anon := 0
 	for i, message := range messages {
-		if message.Role == core.RoleUser && message.RunID == "" {
+		if message.Role == models.RoleUser && message.RunID == "" {
 			anon++
 		}
 		if message.RunID != "" {
@@ -346,11 +346,11 @@ func finalReplies(messages []core.Message) map[int]bool {
 
 // lastPerGroup marks, for each group of groups, the last of messages in it that
 // is a reply without tool calls that has text and was not cut off.
-func lastPerGroup(messages []core.Message, groups []string) map[int]bool {
+func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 	final := map[int]bool{}
 	seen := map[string]bool{}
 	for i, message := range slices.Backward(messages) {
-		if message.Role != core.RoleAssistant || len(message.ToolCalls) > 0 || message.StopReason == core.StopReasonCutOff || strings.TrimSpace(core.TextOf(message)) == "" {
+		if message.Role != models.RoleAssistant || len(message.ToolCalls) > 0 || message.StopReason == models.StopReasonCutOff || strings.TrimSpace(models.TextOf(message)) == "" {
 			continue
 		}
 		if !seen[groups[i]] {
@@ -364,7 +364,7 @@ func lastPerGroup(messages []core.Message, groups []string) map[int]bool {
 // keptParts keeps the text of a Message word for word, cut at limit tokens
 // with a line that says so, and stands an image or a file in with a
 // placeholder. Reasoning is left out.
-func keptParts(parts []core.ContentPart, limit, number int) []core.ContentPart {
+func keptParts(parts []models.ContentPart, limit, number int) []models.ContentPart {
 	budget := limit * bytesPerToken
 	out, cut := cutParts(parts, budget)
 	if cut {
@@ -375,7 +375,7 @@ func keptParts(parts []core.ContentPart, limit, number int) []core.ContentPart {
 }
 
 // textBytes is the size of the text Parts of parts, in bytes.
-func textBytes(parts []core.ContentPart) int {
+func textBytes(parts []models.ContentPart) int {
 	total := 0
 	for _, part := range parts {
 		if isText(part) {
@@ -387,11 +387,11 @@ func textBytes(parts []core.ContentPart) int {
 
 // cutParts is keptParts without the line that says the text was cut: cut says
 // it was, past budget bytes.
-func cutParts(parts []core.ContentPart, budget int) (out []core.ContentPart, cut bool) {
+func cutParts(parts []models.ContentPart, budget int) (out []models.ContentPart, cut bool) {
 	used := 0
 	for _, part := range parts {
 		switch {
-		case part.Kind == core.ContentKindReasoning:
+		case part.Kind == models.ContentKindReasoning:
 			continue
 		case !isText(part):
 			out = append(out, placeholder(part))
@@ -400,10 +400,10 @@ func cutParts(parts []core.ContentPart, budget int) (out []core.ContentPart, cut
 			continue
 		}
 		if used+len(part.Text) > budget {
-			return append(out, core.ContentPart{Kind: part.Kind, Text: cutRunes(part.Text, budget-used)}), true
+			return append(out, models.ContentPart{Kind: part.Kind, Text: cutRunes(part.Text, budget-used)}), true
 		}
 		used += len(part.Text)
-		out = append(out, core.ContentPart{Kind: part.Kind, Text: part.Text})
+		out = append(out, models.ContentPart{Kind: part.Kind, Text: part.Text})
 	}
 	return out, false
 }

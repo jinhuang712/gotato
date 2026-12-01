@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -21,7 +21,7 @@ func checkEmptyEpoch(ctx context.Context, open Open) error {
 	store := open()
 	none := header("r1", 1, "")
 	none.Epoch = ""
-	if err := store.Create(ctx, "r1", []record.Entry{checkpoint(1, "a")}, none); !core.IsCode(err, core.CodeInvalidArgument) {
+	if err := store.Create(ctx, "r1", []record.Entry{checkpoint(1, "a")}, none); !models.IsCode(err, models.CodeInvalidArgument) {
 		return failf("Create with an empty Epoch returned %v, want invalid_argument: Header.Epoch is required", err)
 	}
 	if _, err := store.Load(ctx, "r1"); !errors.Is(err, record.ErrNotFound) {
@@ -32,7 +32,7 @@ func checkEmptyEpoch(ctx context.Context, open Open) error {
 	}
 	none = header("r1", 2, "")
 	none.Epoch = ""
-	if err := store.Append(ctx, "r1", 1, []record.Entry{fact(2, "a")}, none); !core.IsCode(err, core.CodeInvalidArgument) {
+	if err := store.Append(ctx, "r1", 1, []record.Entry{fact(2, "a")}, none); !models.IsCode(err, models.CodeInvalidArgument) {
 		return failf("Append with an empty Epoch returned %v, want invalid_argument: Header.Epoch is required", err)
 	}
 	log, err := store.Log(ctx, "r1", 0, 0)

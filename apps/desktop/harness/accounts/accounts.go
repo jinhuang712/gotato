@@ -9,16 +9,16 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/llm/catalog"
-	"github.com/jinhuang712/gotato/llm/provider"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // errNoProvider answers a change of a provider that does not exist.
-var errNoProvider = core.ErrorOf(core.CodeNotFound, "harness: no such provider")
+var errNoProvider = models.ErrorOf(models.CodeNotFound, "harness: no such provider")
 
 // errNoKey is the error of a model whose provider has no key.
-var errNoKey = core.ErrorOf(core.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
+var errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
 
 // Config is what an Accounts is built from.
 type Config struct {
@@ -120,7 +120,7 @@ func (a *Accounts) Choose(id, effort string) (model, chosen string, takes, ok bo
 // Model is the model of a whole ID and an effort on its provider. It reads
 // the providers and the person's files on each call, so a key written while
 // the Daemon runs serves the next Run.
-func (a *Accounts) Model(id, effort string) core.Model {
+func (a *Accounts) Model(id, effort string) models.Model {
 	return &providerModel{read: func() Setup { return a.read() }, id: id, effort: effort}
 }
 
@@ -232,14 +232,14 @@ func slug(name string) string {
 
 // invalid is the error of a request the Daemon refuses.
 func invalid(why string) error {
-	return core.ErrorOf(core.CodeInvalidArgument, "harness: "+why)
+	return models.ErrorOf(models.CodeInvalidArgument, "harness: "+why)
 }
 
 // failureOf is the runtime error of a failed change: a change the writers
 // refuse is the caller's, and its words name no key.
 func failureOf(err error) error {
 	if errors.Is(err, ErrInvalid) {
-		return core.ErrorOf(core.CodeInvalidArgument, err.Error())
+		return models.ErrorOf(models.CodeInvalidArgument, err.Error())
 	}
 	return err
 }
@@ -252,7 +252,7 @@ type providerModel struct {
 	id, effort string
 
 	mu    sync.Mutex
-	built core.Model
+	built models.Model
 	from  reached
 }
 
@@ -263,8 +263,8 @@ type reached struct {
 	window int
 }
 
-// Stream implements core.Model.
-func (m *providerModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (m *providerModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	current, err := m.current()
 	if err != nil {
 		return nil, err
@@ -274,7 +274,7 @@ func (m *providerModel) Stream(ctx context.Context, request core.ModelRequest) (
 
 // current is the Model as the files stand. It is built again only when
 // they changed it, so its connections are kept.
-func (m *providerModel) current() (core.Model, error) {
+func (m *providerModel) current() (models.Model, error) {
 	s := m.read()
 	found, ok := s.Find(m.id)
 	if !ok || !found.Account.Connected() {
@@ -296,5 +296,5 @@ func (m *providerModel) current() (core.Model, error) {
 	return built, nil
 }
 
-// Config implements core.Model.
-func (m *providerModel) Config() core.ModelConfig { return m.read().Describe(m.id, m.effort) }
+// Config implements models.Model.
+func (m *providerModel) Config() models.ModelConfig { return m.read().Describe(m.id, m.effort) }

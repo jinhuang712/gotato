@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // runCollecting plays one Prompt and returns the ToolLoaded and ToolUnloaded
@@ -23,7 +23,7 @@ func runCollecting(t *testing.T, agent *Session, text string) (loaded []ToolLoad
 		t.Fatal(err)
 	}
 	defer func() { _ = events.Close() }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage(text)); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage(text)); err != nil {
 		t.Fatal(err)
 	}
 	for {
@@ -42,7 +42,7 @@ func runCollecting(t *testing.T, agent *Session, text string) (loaded []ToolLoad
 
 func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 	set, tools := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}}),
 		callTool("c", "orders.lookup"),
 		finalScript("done"),
@@ -50,10 +50,10 @@ func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 	agent := newSearchSession(t, model, WithToolSet(set))
 	loads := runCollecting(t, agent, "find order 7")
 
-	if got := model.toolIDs(0); !slices.Equal(got, []string{core.SearchToolName}) {
+	if got := model.toolIDs(0); !slices.Equal(got, []string{models.SearchToolName}) {
 		t.Fatalf("first request tools = %v, want only search_tools", got)
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", core.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", models.SearchToolName}) {
 		t.Fatalf("second request tools = %v", got)
 	}
 	// Only the loaded tool joined: the list grows at its end of the sort order,
@@ -68,9 +68,9 @@ func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 		t.Fatalf("tool_loaded = %+v", loads)
 	}
 	// The description is the catalog, and it is the same bytes while tools load.
-	first := descriptionOf(model, 0, core.SearchToolName)
+	first := descriptionOf(model, 0, models.SearchToolName)
 	for request := 1; request < 3; request++ {
-		if got := descriptionOf(model, request, core.SearchToolName); got != first {
+		if got := descriptionOf(model, request, models.SearchToolName); got != first {
 			t.Fatalf("the catalog changed at request %d:\n%q\n%q", request, first, got)
 		}
 	}
@@ -82,12 +82,12 @@ func TestSearchToolLoadsByNameAndKeepsTheCatalogSteady(t *testing.T) {
 }
 
 func TestSearchToolLoadsTheTopThreeOfAQueryAndListsFiveMore(t *testing.T) {
-	var tools []core.Tool
+	var tools []models.Tool
 	for i := range 10 {
 		tools = append(tools, &docTool{id: fmt.Sprintf("t%02d", i), description: "reads the ledger entry"})
 	}
 	tools = append(tools, &docTool{id: "other", description: "sends mail"})
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"queries": []string{"ledger"}}),
 		finalScript("done"),
 	}}
@@ -102,14 +102,14 @@ func TestSearchToolLoadsTheTopThreeOfAQueryAndListsFiveMore(t *testing.T) {
 	if len(loads) != 3 || loads[0].Why != ToolLoadedWhyQuery {
 		t.Fatalf("tool_loaded = %+v", loads)
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"ops.t00", "ops.t01", "ops.t02", core.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{"ops.t00", "ops.t01", "ops.t02", models.SearchToolName}) {
 		t.Fatalf("tools after the query = %v", got)
 	}
 }
 
 func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
 	set, tools := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		callTool("c1", "orders.refund"),
 		callTool("c2", "orders.refund"),
 		finalScript("done"),
@@ -118,7 +118,7 @@ func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
 	loads := runCollecting(t, agent, "refund it")
 
 	result := resultOf(t, model, 1, "c1")
-	if result.Status != core.ToolResultStatusFailed || result.Executed {
+	if result.Status != models.ToolResultStatusFailed || result.Executed {
 		t.Fatalf("result = %+v, want a failed result that did not run", result)
 	}
 	if want := "orders.refund was not loaded, so this call did not run. It is loaded now; call it again."; !strings.Contains(textOfResult(result), want) {
@@ -135,7 +135,7 @@ func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
 		t.Fatalf("refund ran %d times, want once (the second call)", tools["refund"].runs.Load())
 	}
 	// A name no ToolSet carries is an unknown tool, and loads nothing.
-	model2 := &recordingModel{scripts: [][]core.ModelEvent{callTool("c", "orders.nothing"), finalScript("done")}}
+	model2 := &recordingModel{scripts: [][]models.ModelEvent{callTool("c", "orders.nothing"), finalScript("done")}}
 	agent2 := newSearchSession(t, model2, WithToolSet(set))
 	if loads := runCollecting(t, agent2, "x"); len(loads) != 0 {
 		t.Fatalf("an unknown tool loaded %+v", loads)
@@ -147,11 +147,11 @@ func TestACallToAnUnloadedCatalogToolLoadsItAndDoesNotRunIt(t *testing.T) {
 
 func TestTwoLoadsOfOneToolInABatchEmitOneFact(t *testing.T) {
 	set, _ := ordersSet()
-	call := func(id string) core.ModelEvent {
-		return core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: core.ToolCallID(id), ToolID: core.SearchToolName, Arguments: []byte(`{"names":["orders.lookup"]}`)}}
+	call := func(id string) models.ModelEvent {
+		return models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: models.SearchToolName, Arguments: []byte(`{"names":["orders.lookup"]}`)}}
 	}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
-		{call("a"), call("b"), {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
+	model := &recordingModel{scripts: [][]models.ModelEvent{
+		{call("a"), call("b"), {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -162,8 +162,8 @@ func TestTwoLoadsOfOneToolInABatchEmitOneFact(t *testing.T) {
 
 func TestTwoCallsToAnUnloadedToolInABatchLoadItOnce(t *testing.T) {
 	set, tools := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{
-		multiCallScript(core.ToolCall{ID: "a", ToolID: "orders.lookup", Arguments: []byte(`{}`)}, core.ToolCall{ID: "b", ToolID: "orders.lookup", Arguments: []byte(`{}`)}),
+	model := &recordingModel{scripts: [][]models.ModelEvent{
+		multiCallScript(models.ToolCall{ID: "a", ToolID: "orders.lookup", Arguments: []byte(`{}`)}, models.ToolCall{ID: "b", ToolID: "orders.lookup", Arguments: []byte(`{}`)}),
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(set))
@@ -173,31 +173,31 @@ func TestTwoCallsToAnUnloadedToolInABatchLoadItOnce(t *testing.T) {
 	if tools["lookup"].runs.Load() != 0 {
 		t.Fatalf("lookup ran %d times before it was loaded", tools["lookup"].runs.Load())
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", core.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{"orders.lookup", models.SearchToolName}) {
 		t.Fatalf("tools after the batch = %v", got)
 	}
 }
 
 // multiCallScript is a Model reply that asks for every call at once.
-func multiCallScript(calls ...core.ToolCall) []core.ModelEvent {
-	out := make([]core.ModelEvent, 0, len(calls)+1)
+func multiCallScript(calls ...models.ToolCall) []models.ModelEvent {
+	out := make([]models.ModelEvent, 0, len(calls)+1)
 	for i := range calls {
-		out = append(out, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &calls[i]})
+		out = append(out, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &calls[i]})
 	}
-	return append(out, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls})
+	return append(out, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls})
 }
 
 // failingSearcher fails every query.
 type failingSearcher struct{}
 
-func (failingSearcher) Search(context.Context, string, []core.ToolSpec) ([]string, error) {
+func (failingSearcher) Search(context.Context, string, []models.ToolSpec) ([]string, error) {
 	return nil, errors.New("index down")
 }
 
 // A search_tools call that fails loads nothing, even the Tools it named.
 func TestAFailedSearchLoadsNothing(t *testing.T) {
 	set, _ := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}, "queries": []string{"refund"}}),
 		finalScript("done"),
 	}}
@@ -205,10 +205,10 @@ func TestAFailedSearchLoadsNothing(t *testing.T) {
 	if loads := runCollecting(t, agent, "x"); len(loads) != 0 {
 		t.Fatalf("tool_loaded = %+v, want none", loads)
 	}
-	if result := resultOf(t, model, 1, "s"); result.Status != core.ToolResultStatusFailed || len(result.LoadedTools) != 0 {
+	if result := resultOf(t, model, 1, "s"); result.Status != models.ToolResultStatusFailed || len(result.LoadedTools) != 0 {
 		t.Fatalf("search result = %+v, want a failed result that loads nothing", result)
 	}
-	if got := model.toolIDs(1); !slices.Equal(got, []string{core.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{models.SearchToolName}) {
 		t.Fatalf("tools after the failed search = %v", got)
 	}
 }
@@ -219,7 +219,7 @@ type stuckSearcher struct {
 	once             sync.Once
 }
 
-func (s *stuckSearcher) Search(_ context.Context, _ string, _ []core.ToolSpec) ([]string, error) {
+func (s *stuckSearcher) Search(_ context.Context, _ string, _ []models.ToolSpec) ([]string, error) {
 	first := false
 	s.once.Do(func() { first = true })
 	if first {
@@ -234,7 +234,7 @@ func (s *stuckSearcher) Search(_ context.Context, _ string, _ []core.ToolSpec) (
 func TestALateSearchCannotLoadIntoTheNextRun(t *testing.T) {
 	set, _ := ordersSet()
 	searcher := &stuckSearcher{entered: make(chan struct{}), release: make(chan struct{})}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s1", map[string]any{"queries": []string{"refund"}}),
 		searchCall("s2", map[string]any{"names": []string{"orders.lookup"}}),
 		finalScript("done"),
@@ -242,14 +242,14 @@ func TestALateSearchCannotLoadIntoTheNextRun(t *testing.T) {
 	agent := newSearchSession(t, model, WithToolSet(set), WithToolSearcher(searcher))
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { <-searcher.entered; cancel() }()
-	if _, err := agent.Prompt(ctx, core.UserMessage("one")); err == nil {
+	if _, err := agent.Prompt(ctx, models.UserMessage("one")); err == nil {
 		t.Fatal("the canceled Run succeeded")
 	}
 	close(searcher.release)
 	// The abandoned worker returns after the Run; give it the time to act on
 	// the registry if it could.
 	deadline := time.Now().Add(200 * time.Millisecond)
-	for time.Now().Before(deadline) && slices.ContainsFunc(agent.tools.registry.candidates(), func(spec core.ToolSpec) bool { return spec.ID == "orders.refund" }) {
+	for time.Now().Before(deadline) && slices.ContainsFunc(agent.tools.registry.candidates(), func(spec models.ToolSpec) bool { return spec.ID == "orders.refund" }) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	runCollecting(t, agent, "two")
@@ -259,9 +259,9 @@ func TestALateSearchCannotLoadIntoTheNextRun(t *testing.T) {
 }
 
 // failOnCall is a PostToolUse Extension that fails on one call.
-type failOnCall struct{ id core.ToolCallID }
+type failOnCall struct{ id models.ToolCallID }
 
-func (f failOnCall) After(_ context.Context, result core.ToolResult) (core.ToolResult, error) {
+func (f failOnCall) After(_ context.Context, result models.ToolResult) (models.ToolResult, error) {
 	if result.CallID == f.id {
 		return result, errors.New("post hook down")
 	}
@@ -273,17 +273,17 @@ func (f failOnCall) After(_ context.Context, result core.ToolResult) (core.ToolR
 func TestALoadSurvivesAFailureLaterInItsBatch(t *testing.T) {
 	set, _ := ordersSet()
 	args, _ := json.Marshal(map[string]any{"names": []string{"orders.lookup"}})
-	model := &recordingModel{scripts: [][]core.ModelEvent{
-		multiCallScript(core.ToolCall{ID: "s", ToolID: core.SearchToolName, Arguments: args}, core.ToolCall{ID: "x", ToolID: "x", Arguments: []byte(`{}`)}),
+	model := &recordingModel{scripts: [][]models.ModelEvent{
+		multiCallScript(models.ToolCall{ID: "s", ToolID: models.SearchToolName, Arguments: args}, models.ToolCall{ID: "x", ToolID: "x", Arguments: []byte(`{}`)}),
 		finalScript("done"),
 	}}
-	agent := newSearchSession(t, model, WithToolSet(set), WithTools(&docTool{id: "x", effect: core.ToolEffectRead}), WithExtension(failOnCall{id: "x"}))
+	agent := newSearchSession(t, model, WithToolSet(set), WithTools(&docTool{id: "x", effect: models.ToolEffectRead}), WithExtension(failOnCall{id: "x"}))
 	events, err := agent.Subscribe(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = events.Close() }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("one")); err == nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("one")); err == nil {
 		t.Fatal("the Run with a failing PostToolUse succeeded")
 	}
 	var loads []string
@@ -310,7 +310,7 @@ func TestALoadSurvivesAFailureLaterInItsBatch(t *testing.T) {
 
 func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
 	set, _ := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("e", map[string]any{"toolset": "orders"}),
 		searchCall("l", map[string]any{"names": []string{"orders.list_open"}}),
 		finalScript("done"),
@@ -318,7 +318,7 @@ func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
 	agent := newSearchSession(t, model, WithFoldedToolSet(set))
 	loads := runCollecting(t, agent, "x")
 
-	catalog := descriptionOf(model, 0, core.SearchToolName)
+	catalog := descriptionOf(model, 0, models.SearchToolName)
 	if !strings.Contains(catalog, `orders — Order lookup and refunds (3 tools; pass toolset="orders" to list them)`) || strings.Contains(catalog, "orders.lookup") {
 		t.Fatalf("folded catalog = %q", catalog)
 	}
@@ -329,13 +329,13 @@ func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
 		}
 	}
 	// The expansion loaded nothing; the load by name did.
-	if got := model.toolIDs(1); !slices.Equal(got, []string{core.SearchToolName}) {
+	if got := model.toolIDs(1); !slices.Equal(got, []string{models.SearchToolName}) {
 		t.Fatalf("tools after the expansion = %v, want only search_tools", got)
 	}
 	if len(loads) != 1 || loads[0].ToolID != "orders.list_open" {
 		t.Fatalf("tool_loaded = %+v", loads)
 	}
-	if got := descriptionOf(model, 2, core.SearchToolName); got != catalog {
+	if got := descriptionOf(model, 2, models.SearchToolName); got != catalog {
 		t.Fatalf("catalog changed after a load:\n%q\n%q", catalog, got)
 	}
 	// An unknown ToolSet is reported, not an error.
@@ -346,7 +346,7 @@ func TestAFoldedToolSetShowsACountAndExpandsWithoutLoading(t *testing.T) {
 
 func TestAnActiveToolSetIsNeverInTheCatalog(t *testing.T) {
 	set, _ := ordersSet()
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent := newSearchSession(t, model, WithActiveToolSet(set))
 	runCollecting(t, agent, "x")
 	if got := model.toolIDs(0); !slices.Equal(got, []string{"orders.list_open", "orders.lookup", "orders.refund"}) {
@@ -357,7 +357,7 @@ func TestAnActiveToolSetIsNeverInTheCatalog(t *testing.T) {
 func TestAToolSwitchedOffForTheSessionIsNeverIndexedOrLoaded(t *testing.T) {
 	set, tools := ordersSet()
 	keep := func(id string) bool { return id != "orders.refund" }
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.refund"}, "queries": []string{"refund payment"}}),
 		callTool("c", "orders.refund"),
 		finalScript("done"),
@@ -365,7 +365,7 @@ func TestAToolSwitchedOffForTheSessionIsNeverIndexedOrLoaded(t *testing.T) {
 	agent := newSearchSession(t, model, WithToolSet(set), WithToolFilter(keep))
 	loads := runCollecting(t, agent, "x")
 
-	if catalog := descriptionOf(model, 0, core.SearchToolName); strings.Contains(catalog, "refund") && strings.Contains(catalog, "orders.refund") {
+	if catalog := descriptionOf(model, 0, models.SearchToolName); strings.Contains(catalog, "refund") && strings.Contains(catalog, "orders.refund") {
 		t.Fatalf("the catalog lists a switched-off tool: %s", catalog)
 	}
 	text := textOfResult(resultOf(t, model, 1, "s"))
@@ -379,13 +379,13 @@ func TestAToolSwitchedOffForTheSessionIsNeverIndexedOrLoaded(t *testing.T) {
 		t.Fatalf("call to a switched-off tool = %q", text)
 	}
 	// A Record that remembers the tool as loaded does not bring it back.
-	restored := newSearchSession(t, &recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}},
+	restored := newSearchSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}},
 		WithToolSet(set), WithToolFilter(keep), WithTranscript(&loadedNames{names: []string{"orders.refund", "orders.lookup"}}))
 	var ids []string
 	for _, spec := range restored.tools.registry.visibleSpecs() {
 		ids = append(ids, spec.ID)
 	}
-	if !slices.Equal(ids, []string{"orders.lookup", core.SearchToolName}) {
+	if !slices.Equal(ids, []string{"orders.lookup", models.SearchToolName}) {
 		t.Fatalf("restored tools = %v", ids)
 	}
 }
@@ -401,13 +401,13 @@ func (l *loadedNames) LoadedTools() []string { return l.names }
 func (l *loadedNames) Capabilities() Capabilities { return Capabilities{Loaded: l} }
 
 func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
-	build := func() core.ModelRequest {
+	build := func() models.ModelRequest {
 		set, _ := ordersSet()
-		other := &describedSet{name: "mail", tools: []core.Tool{&docTool{id: "send", description: "send mail"}}}
-		agent := newSearchSession(t, &recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}},
+		other := &describedSet{name: "mail", tools: []models.Tool{&docTool{id: "send", description: "send mail"}}}
+		agent := newSearchSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}},
 			WithToolSet(set), WithToolSet(other),
 			// A name nothing carries, and a tool of an active ToolSet, are left out.
-			WithActiveToolSet(&describedSet{name: "base", tools: []core.Tool{&docTool{id: "ping"}}}),
+			WithActiveToolSet(&describedSet{name: "base", tools: []models.Tool{&docTool{id: "ping"}}}),
 			WithTranscript(&loadedNames{names: []string{"orders.refund", "gone.tool", "base.ping", "mail.send", "orders.refund"}}))
 		inspection, err := agent.InspectContext(context.Background())
 		if err != nil {
@@ -425,7 +425,7 @@ func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
 	for _, spec := range a.Tools {
 		ids = append(ids, spec.ID)
 	}
-	if want := []string{"base.ping", "mail.send", "orders.refund", core.SearchToolName}; !slices.Equal(ids, want) {
+	if want := []string{"base.ping", "mail.send", "orders.refund", models.SearchToolName}; !slices.Equal(ids, want) {
 		t.Fatalf("tools = %v, want %v", ids, want)
 	}
 }
@@ -433,7 +433,7 @@ func TestEveryInstanceOffersTheSameToolsFromTheSameRecord(t *testing.T) {
 func TestACompactionNarrowsTheLoadedTools(t *testing.T) {
 	set, _ := ordersSet()
 	transcript := &loadedNames{names: []string{"orders.lookup", "orders.refund"}}
-	agent := newSearchSession(t, &recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}, WithToolSet(set), WithTranscript(transcript))
+	agent := newSearchSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}, WithToolSet(set), WithTranscript(transcript))
 	if got := agent.tools.registry.loaded; !slices.Equal(got, []string{"orders.lookup", "orders.refund"}) {
 		t.Fatalf("loaded = %v", got)
 	}
@@ -443,14 +443,14 @@ func TestACompactionNarrowsTheLoadedTools(t *testing.T) {
 	for _, spec := range agent.tools.registry.visibleSpecs() {
 		ids = append(ids, spec.ID)
 	}
-	if !slices.Equal(ids, []string{"orders.refund", core.SearchToolName}) {
+	if !slices.Equal(ids, []string{"orders.refund", models.SearchToolName}) {
 		t.Fatalf("tools after the sync = %v", ids)
 	}
 }
 
 type reverseSearcher struct{ queries []string }
 
-func (r *reverseSearcher) Search(_ context.Context, query string, tools []core.ToolSpec) ([]string, error) {
+func (r *reverseSearcher) Search(_ context.Context, query string, tools []models.ToolSpec) ([]string, error) {
 	r.queries = append(r.queries, query)
 	ids := make([]string, 0, len(tools))
 	for _, spec := range tools {
@@ -463,7 +463,7 @@ func (r *reverseSearcher) Search(_ context.Context, query string, tools []core.T
 func TestACustomToolSearcherDecidesWhatLoads(t *testing.T) {
 	set, _ := ordersSet()
 	searcher := &reverseSearcher{}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"queries": []string{"anything"}}),
 		finalScript("done"),
 	}}
@@ -475,13 +475,13 @@ func TestACustomToolSearcherDecidesWhatLoads(t *testing.T) {
 	if text := textOfResult(resultOf(t, model, 1, "s")); text != "Loaded: orders.refund, orders.lookup, orders.list_open." {
 		t.Fatalf("search result = %q (the custom order, without the unknown ID)", text)
 	}
-	if _, err := NewSession(context.Background(), WithModel(model), WithToolSearcher(nil)); !core.IsCode(err, core.CodeInvalidArgument) {
+	if _, err := NewSession(context.Background(), WithModel(model), WithToolSearcher(nil)); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("nil searcher = %v", err)
 	}
 }
 
 func TestBM25RanksTheBestMatchFirst(t *testing.T) {
-	specs := []core.ToolSpec{
+	specs := []models.ToolSpec{
 		{ID: "mail.send", Description: "Send an email message to a recipient"},
 		{ID: "orders.refund", Description: "Refund a payment for an order"},
 		{ID: "orders.lookup", Description: "Look up one order by its number"},
@@ -522,11 +522,11 @@ func TestBM25RanksTheBestMatchFirst(t *testing.T) {
 // requestModel keeps every whole ModelRequest it is sent.
 type requestModel struct {
 	mu       sync.Mutex
-	scripts  [][]core.ModelEvent
-	requests []core.ModelRequest
+	scripts  [][]models.ModelEvent
+	requests []models.ModelRequest
 }
 
-func (m *requestModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *requestModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	index := len(m.requests)
@@ -535,11 +535,11 @@ func (m *requestModel) Stream(_ context.Context, request core.ModelRequest) (cor
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *requestModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *requestModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestTheRequestNamesTheLoadedAndTheUnloadedCatalogTools(t *testing.T) {
 	set, _ := ordersSet()
-	model := &requestModel{scripts: [][]core.ModelEvent{
+	model := &requestModel{scripts: [][]models.ModelEvent{
 		searchCall("s", map[string]any{"names": []string{"orders.lookup"}}),
 		finalScript("done"),
 	}}
@@ -565,7 +565,7 @@ func TestTheRequestNamesTheLoadedAndTheUnloadedCatalogTools(t *testing.T) {
 	}
 }
 
-func unloadedIDs(request core.ModelRequest) []string {
+func unloadedIDs(request models.ModelRequest) []string {
 	var ids []string
 	for _, spec := range request.UnloadedTools {
 		ids = append(ids, spec.ID)
@@ -577,8 +577,8 @@ func unloadedIDs(request core.ModelRequest) []string {
 // loaded Tool, a search for it by name and a listing of the ToolSet all say so,
 // and search_tools stays offered.
 func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
-	set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("one"),
 		callTool("c2", "files.read"),
 		searchCall("c3", map[string]any{"names": []string{"files.read"}}),
@@ -590,7 +590,7 @@ func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
 	set.err = errors.New("down")
 	runCollecting(t, agent, "two")
 
-	if !slices.Contains(model.toolIDs(2), core.SearchToolName) {
+	if !slices.Contains(model.toolIDs(2), models.SearchToolName) {
 		t.Fatalf("tools = %v, want search_tools while files is unavailable", model.toolIDs(2))
 	}
 	call := resultOf(t, model, 3, "c2")
@@ -608,9 +608,9 @@ func TestTheModelReadsThatAToolSetIsUnavailable(t *testing.T) {
 // A search by name for a Tool the Model already sees, a root Tool or one of an
 // active ToolSet, says it is available, not that it was not found.
 func TestASearchForAVisibleToolSaysItIsAvailable(t *testing.T) {
-	files := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
-	act := &stubToolSet{name: "act", tools: []core.Tool{&docTool{id: "x"}}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	files := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
+	act := &stubToolSet{name: "act", tools: []models.Tool{&docTool{id: "x"}}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		searchCall("c1", map[string]any{"names": []string{"root1", "act.x"}}), finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithToolSet(files), WithActiveToolSet(act), WithTools(&docTool{id: "root1"}))

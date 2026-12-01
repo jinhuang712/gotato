@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func TestToolErrorTaskRecoversFromBothKindsOfFailure(t *testing.T) {
@@ -34,7 +34,7 @@ func TestOrderHistoryHasTheRequestedSize(t *testing.T) {
 		if len(history) != size {
 			t.Fatalf("OrderHistory(%d) has %d messages", size, len(history))
 		}
-		if last := history[len(history)-1]; last.Role != core.RoleAssistant || len(last.ToolCalls) != 0 {
+		if last := history[len(history)-1]; last.Role != models.RoleAssistant || len(last.ToolCalls) != 0 {
 			t.Fatalf("OrderHistory(%d) ends with %+v, want an answer", size, last)
 		}
 	}

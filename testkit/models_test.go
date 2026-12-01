@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -20,8 +20,8 @@ func TestFakeModelRepeatsLastScriptAndRecordsRequests(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	for i, want := range []string{"a", "b", "b"} {
-		result, err := agent.Prompt(context.Background(), core.UserMessage("q"))
-		if err != nil || core.TextOf(*result.FinalMessage) != want {
+		result, err := agent.Prompt(context.Background(), models.UserMessage("q"))
+		if err != nil || models.TextOf(*result.FinalMessage) != want {
 			t.Fatalf("call %d = %v %v", i, result.FinalMessage, err)
 		}
 	}
@@ -37,21 +37,21 @@ func TestReplayModelFailsWhenExhausted(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("1")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("1")); err != nil {
 		t.Fatal(err)
 	}
 	if model.Remaining() != 0 {
 		t.Fatalf("remaining = %d", model.Remaining())
 	}
-	result, err := agent.Prompt(context.Background(), core.UserMessage("2"))
-	if result.Status != gotato.RunStatusFailed || !errors.Is(err, io.ErrUnexpectedEOF) && !core.IsCode(err, core.CodeModelFailure) {
+	result, err := agent.Prompt(context.Background(), models.UserMessage("2"))
+	if result.Status != gotato.RunStatusFailed || !errors.Is(err, io.ErrUnexpectedEOF) && !models.IsCode(err, models.CodeModelFailure) {
 		t.Fatalf("exhausted replay: %+v %v", result, err)
 	}
 }
 
 func TestReplayModelExposesScriptExhausted(t *testing.T) {
 	model := testkit.NewReplayModel()
-	if _, err := model.Stream(context.Background(), core.ModelRequest{}); !errors.Is(err, testkit.ErrScriptExhausted) || !errors.Is(err, io.ErrUnexpectedEOF) {
+	if _, err := model.Stream(context.Background(), models.ModelRequest{}); !errors.Is(err, testkit.ErrScriptExhausted) || !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -60,7 +60,7 @@ func TestFakeModelBlockHonorsCancellation(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("x"))
 	block := make(chan struct{})
 	model.Block = block
-	stream, err := model.Stream(context.Background(), core.ModelRequest{})
+	stream, err := model.Stream(context.Background(), models.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestFakeModelBlockHonorsCancellation(t *testing.T) {
 
 func TestFakeModelWithoutScriptsFails(t *testing.T) {
 	model := testkit.NewFakeModel()
-	if _, err := model.Stream(context.Background(), core.ModelRequest{}); err == nil {
+	if _, err := model.Stream(context.Background(), models.ModelRequest{}); err == nil {
 		t.Fatal("FakeModel with no scripts returned a stream")
 	}
 }
@@ -89,7 +89,7 @@ func TestFakeModelRequestsAreIsolated(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("q")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("q")); err != nil {
 		t.Fatal(err)
 	}
 	requests := model.Requests()
@@ -97,7 +97,7 @@ func TestFakeModelRequestsAreIsolated(t *testing.T) {
 		t.Fatalf("requests = %+v", requests)
 	}
 	requests[0].Messages[0].Parts[0].Text = "mutated"
-	if core.TextOf(model.Requests()[0].Messages[0]) == "mutated" {
+	if models.TextOf(model.Requests()[0].Messages[0]) == "mutated" {
 		t.Fatal("mutating a returned request reached the recording")
 	}
 }
@@ -112,7 +112,7 @@ func TestReplayModelCountsItsRecordedCalls(t *testing.T) {
 func TestFakeModelDelayWaitsBeforeEachEvent(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("x"))
 	model.Delay = 30 * time.Millisecond
-	stream, err := model.Stream(context.Background(), core.ModelRequest{})
+	stream, err := model.Stream(context.Background(), models.ModelRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -20,7 +20,7 @@ type RecapCheck struct {
 	Name        string
 	Instruction string
 	// Tools are the Agent's Tools. They keep no state.
-	Tools []core.Tool
+	Tools []models.Tool
 	// Prompts are the conversation, one Run each, on one Session. The last
 	// is small talk with no Tool call, so the compaction's default tail (the
 	// latest Run) holds none of the facts.
@@ -29,7 +29,7 @@ type RecapCheck struct {
 	// compaction, each in a Run that is not saved.
 	Questions []recapQuestion
 	// Model plays the check. Nil in a live run, which brings its own.
-	Model core.Model
+	Model models.Model
 }
 
 // recapQuestion is one question and the fact that answers it.
@@ -91,14 +91,14 @@ var failedCharges = map[string]string{
 	"O-88502": `{"order":"O-88502","code":"gateway_timeout","at":"2026-10-18T23:41:07+08:00","processor_ref":"ref_Hv7755"}`,
 }
 
-func paymentsTools() []core.Tool {
-	batch, err := core.NewFuncTool("payments.get_batch", "Reads a payment batch.", func(_ context.Context, in struct {
+func paymentsTools() []models.Tool {
+	batch, err := models.NewFuncTool("payments.get_batch", "Reads a payment batch.", func(_ context.Context, in struct {
 		BatchID string `json:"batch_id" description:"the batch ID"`
 	}) (string, error) {
 		return fmt.Sprintf(`{"batch_id":%q,"charges":412,"succeeded":409,"failed":["O-88213","O-88347","O-88502"]}`, in.BatchID), nil
 	})
 	must(err)
-	logs, err := core.NewFuncTool("logs.query", "Reads the payment gateway's log lines of an order.", func(_ context.Context, in struct {
+	logs, err := models.NewFuncTool("logs.query", "Reads the payment gateway's log lines of an order.", func(_ context.Context, in struct {
 		Service string `json:"service,omitempty" description:"the service whose logs to read"`
 		Order   string `json:"order" description:"the order ID"`
 	}) (string, error) {
@@ -108,7 +108,7 @@ func paymentsTools() []core.Tool {
 		return "", fmt.Errorf("no log lines for order %s", in.Order)
 	})
 	must(err)
-	orders, err := core.NewFuncTool("orders.search", "Finds orders by ID.", func(_ context.Context, in struct {
+	orders, err := models.NewFuncTool("orders.search", "Finds orders by ID.", func(_ context.Context, in struct {
 		IDs []string `json:"ids" description:"order IDs"`
 	}) (string, error) {
 		amounts := map[string]int{"O-88213": amountO88213, "O-88347": amountO88347, "O-88502": amountO88502}
@@ -121,15 +121,15 @@ func paymentsTools() []core.Tool {
 		return "[" + strings.Join(parts, ",") + "]", nil
 	})
 	must(err)
-	retry, err := core.NewFuncTool("payments.retry", "Retries the failed charge of an order.", func(_ context.Context, in struct {
+	retry, err := models.NewFuncTool("payments.retry", "Retries the failed charge of an order.", func(_ context.Context, in struct {
 		Order string `json:"order" description:"the order ID"`
 	}) (string, error) {
 		return fmt.Sprintf(`{"order":%q,"status":"succeeded","charge_id":"C-5521"}`, in.Order), nil
 	})
 	must(err)
-	return []core.Tool{
-		core.ToolWithEffect(batch, core.ToolEffectRead), core.ToolWithEffect(logs, core.ToolEffectRead),
-		core.ToolWithEffect(orders, core.ToolEffectRead), core.ToolWithEffect(retry, core.ToolEffectWriteExternal),
+	return []models.Tool{
+		models.ToolWithEffect(batch, models.ToolEffectRead), models.ToolWithEffect(logs, models.ToolEffectRead),
+		models.ToolWithEffect(orders, models.ToolEffectRead), models.ToolWithEffect(retry, models.ToolEffectWriteExternal),
 	}
 }
 
@@ -144,45 +144,45 @@ func must(err error) {
 // holds, and writes a Recap that keeps the Tool Results (faithful) or does not.
 type paymentsModel struct{ faithful bool }
 
-// Stream implements core.Model.
-func (m paymentsModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (m paymentsModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	messages := request.Messages
 	last := len(messages) - 1
 	if last < 0 {
 		return playScript(testkit.Text("nothing to do")), nil
 	}
-	ask := core.TextOf(messages[last])
+	ask := models.TextOf(messages[last])
 	switch {
-	case messages[last].Role == core.RoleUser && strings.HasPrefix(ask, itext.RecapAskPrefix):
+	case messages[last].Role == models.RoleUser && strings.HasPrefix(ask, itext.RecapAskPrefix):
 		return playScript(testkit.Text(m.recap(messages))), nil
-	case messages[last].Role == core.RoleUser && strings.HasPrefix(ask, QuestionPrefix):
+	case messages[last].Role == models.RoleUser && strings.HasPrefix(ask, QuestionPrefix):
 		return playScript(testkit.Text(answerFrom(strings.TrimPrefix(ask, QuestionPrefix), requestText(messages)))), nil
-	case messages[last].Role == core.RoleToolResult:
+	case messages[last].Role == models.RoleToolResult:
 		return playScript(testkit.Text("Done.")), nil
 	case strings.Contains(ask, "Why?"):
 		return playScript(testkit.ToolCalls(
-			core.ToolCall{ID: "c1", ToolID: "payments.get_batch", Arguments: []byte(`{"batch_id":"B-20261018-07"}`)},
-			core.ToolCall{ID: "c2", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88213"}`)},
-			core.ToolCall{ID: "c3", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88347"}`)},
-			core.ToolCall{ID: "c4", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88502"}`)},
-			core.ToolCall{ID: "c5", ToolID: "orders.search", Arguments: []byte(`{"ids":["O-88213","O-88347","O-88502"]}`)},
+			models.ToolCall{ID: "c1", ToolID: "payments.get_batch", Arguments: []byte(`{"batch_id":"B-20261018-07"}`)},
+			models.ToolCall{ID: "c2", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88213"}`)},
+			models.ToolCall{ID: "c3", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88347"}`)},
+			models.ToolCall{ID: "c4", ToolID: "logs.query", Arguments: []byte(`{"order":"O-88502"}`)},
+			models.ToolCall{ID: "c5", ToolID: "orders.search", Arguments: []byte(`{"ids":["O-88213","O-88347","O-88502"]}`)},
 		)), nil
 	case strings.Contains(ask, "Retry"):
-		return playScript(testkit.ToolCalls(core.ToolCall{ID: "c6", ToolID: "payments.retry", Arguments: []byte(`{"order":"O-88502"}`)})), nil
+		return playScript(testkit.ToolCalls(models.ToolCall{ID: "c6", ToolID: "payments.retry", Arguments: []byte(`{"order":"O-88502"}`)})), nil
 	}
 	return playScript(testkit.Text("You are welcome.")), nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m paymentsModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m paymentsModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // recap writes the Recap, from the Tool Results in the request when faithful.
-func (m paymentsModel) recap(messages []core.Message) string {
+func (m paymentsModel) recap(messages []models.Message) string {
 	var b strings.Builder
 	b.WriteString("## What happened\n- Found why 3 charges of batch B-20261018-07 failed; retried O-88502 at the user's request.\n")
 	if m.faithful {
 		b.WriteString("## Key facts\n")
-		for _, result := range testkit.ToolResults(core.ModelRequest{Messages: messages}) {
+		for _, result := range testkit.ToolResults(models.ModelRequest{Messages: messages}) {
 			b.WriteString("- ")
 			b.WriteString(result)
 			b.WriteString("\n")
@@ -193,10 +193,10 @@ func (m paymentsModel) recap(messages []core.Message) string {
 }
 
 // requestText is every text a request holds: Messages and Tool Results.
-func requestText(messages []core.Message) string {
+func requestText(messages []models.Message) string {
 	var b strings.Builder
 	for _, message := range messages {
-		b.WriteString(core.TextOf(message))
+		b.WriteString(models.TextOf(message))
 		b.WriteString("\n")
 		if message.ToolResult != nil {
 			for _, part := range message.ToolResult.Content {

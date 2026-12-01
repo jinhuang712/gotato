@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -66,7 +66,7 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	options = append(options, gotato.WithToolSource(source), gotato.WithReadBack(r.readBack(spec, s)),
 		// A Tool switched off for the Session is never in the catalog, found or loaded.
 		gotato.WithToolFilter(source.active))
-	if spec.MaxEffect != core.ToolEffectUnspecified {
+	if spec.MaxEffect != models.ToolEffectUnspecified {
 		options = append(options, gotato.WithMaxEffect(spec.MaxEffect))
 	}
 	if spec.Limits != nil {
@@ -109,9 +109,9 @@ type unjournaled struct{ rec *record.Record }
 
 func (u unjournaled) Len() int { return u.rec.Len() }
 
-func (u unjournaled) Messages() []core.Message { return u.rec.Messages() }
+func (u unjournaled) Messages() []models.Message { return u.rec.Messages() }
 
-func (u unjournaled) Append(m core.Message) error { return u.rec.Append(m) }
+func (u unjournaled) Append(m models.Message) error { return u.rec.Append(m) }
 
 func (u unjournaled) LoadedTools() []string { return u.rec.LoadedTools() }
 

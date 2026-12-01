@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -22,15 +22,15 @@ func TestLoadedContextDoesNotAliasClosedSegments(t *testing.T) {
 	}
 	rec := writer.Record()
 	for _, id := range []string{"u1", "a1"} {
-		message := core.UserMessage("text " + id)
-		message.ID = core.MessageID(id)
+		message := models.UserMessage("text " + id)
+		message.ID = models.MessageID(id)
 		if err := rec.Append(message); err != nil {
 			t.Fatal(err)
 		}
 	}
 	segment := gotato.Segment{
 		From: time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC), To: time.Date(2026, 10, 24, 10, 0, 0, 0, time.UTC),
-		Messages: []core.Message{core.UserMessage("rendered")}, Recap: "recap",
+		Messages: []models.Message{models.UserMessage("rendered")}, Recap: "recap",
 	}
 	closed, err := rec.CloseWithoutCheckpoint(segment)
 	if err != nil {

@@ -3,7 +3,7 @@ package window
 import (
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
@@ -32,8 +32,8 @@ func TestRatesOf(t *testing.T) {
 		}
 	}
 	turns := []timeline.TurnUsage{
-		{Model: pricedModel, Usage: core.Usage{InputTokens: 10, OutputTokens: 1}},
-		{Model: "claude-opus-5-5", Usage: core.Usage{InputTokens: 10}},
+		{Model: pricedModel, Usage: models.Usage{InputTokens: 10, OutputTokens: 1}},
+		{Model: "claude-opus-5-5", Usage: models.Usage{InputTokens: 10}},
 	}
 	if _, ok := a.spent(turns); ok {
 		t.Error("a conversation with a request that has no rates has a cost")
@@ -44,10 +44,10 @@ func TestRatesOf(t *testing.T) {
 }
 
 func TestContextLines(t *testing.T) {
-	if got := cacheLine(core.Usage{}); got != "" {
+	if got := cacheLine(models.Usage{}); got != "" {
 		t.Errorf("cacheLine of nothing = %q", got)
 	}
-	if got := cacheLine(core.Usage{InputTokens: 4, CacheReadTokens: 3}); got != "75% of the input read from the cache" {
+	if got := cacheLine(models.Usage{InputTokens: 4, CacheReadTokens: 3}); got != "75% of the input read from the cache" {
 		t.Errorf("cacheLine = %q", got)
 	}
 }
@@ -58,7 +58,7 @@ func TestContextLines(t *testing.T) {
 // cache as expected says nothing.
 func TestReuseLine(t *testing.T) {
 	used := func(input, read, write uint64) timeline.TurnUsage {
-		return timeline.TurnUsage{Usage: core.Usage{InputTokens: input, CacheReadTokens: read, CacheWriteTokens: write}}
+		return timeline.TurnUsage{Usage: models.Usage{InputTokens: input, CacheReadTokens: read, CacheWriteTokens: write}}
 	}
 	first, grown := used(1000, 0, 1000), used(1200, 1000, 200)
 	for _, c := range []struct {

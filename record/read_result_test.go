@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -52,13 +52,13 @@ func newSpillFixture(t *testing.T, id string) *spillFixture {
 
 // call runs one prompt in which the model calls demo.read once (call ID id) and
 // then answers. The tool returns body.
-func (f *spillFixture) call(id, body string) []core.ModelRequest {
+func (f *spillFixture) call(id, body string) []models.ModelRequest {
 	f.t.Helper()
-	model := testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
-		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == core.RoleToolResult {
+	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
+		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == models.RoleToolResult {
 			return testkit.Text("done"), nil
 		}
-		return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
+		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
 	})
 	session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
 		gotato.WithTools(testkit.NewFakeTool("demo.read", body)),
@@ -67,14 +67,14 @@ func (f *spillFixture) call(id, body string) []core.ModelRequest {
 		f.t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go "+id))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go "+id))
 	if err != nil || result.Status != gotato.RunStatusCompleted {
 		f.t.Fatalf("Run = %+v, err = %v", result, err)
 	}
 	return model.Requests()
 }
 
-func resultOf(t *testing.T, rec *record.Record, call string) core.ToolResult {
+func resultOf(t *testing.T, rec *record.Record, call string) models.ToolResult {
 	t.Helper()
 	for _, message := range rec.Messages() {
 		if message.ToolResult != nil && string(message.ToolResult.CallID) == call {
@@ -82,10 +82,10 @@ func resultOf(t *testing.T, rec *record.Record, call string) core.ToolResult {
 		}
 	}
 	t.Fatalf("no Tool Result of call %s", call)
-	return core.ToolResult{}
+	return models.ToolResult{}
 }
 
-func textOf(result core.ToolResult) string {
+func textOf(result models.ToolResult) string {
 	var b strings.Builder
 	for _, part := range result.Content {
 		b.WriteString(part.Text)
@@ -101,9 +101,9 @@ func bigBody(size int) string {
 	return b.String()[:size-1] + "\n"
 }
 
-func readResult(t *testing.T, tool core.Tool, arguments string) (string, error) {
+func readResult(t *testing.T, tool models.Tool, arguments string) (string, error) {
 	t.Helper()
-	result, err := tool.Execute(context.Background(), core.ToolUse{Arguments: []byte(arguments)}, nil)
+	result, err := tool.Execute(context.Background(), models.ToolUse{Arguments: []byte(arguments)}, nil)
 	if err != nil {
 		return "", err
 	}
@@ -246,32 +246,32 @@ func TestAMultiMegabyteResultNoLongerFailsTheRun(t *testing.T) {
 // imageTool returns a long text and an image.
 type imageTool struct{}
 
-func (imageTool) Spec() core.ToolSpec {
-	return core.ToolSpec{ID: "demo.read", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`), Effect: core.ToolEffectRead}
+func (imageTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: "demo.read", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`), Effect: models.ToolEffectRead}
 }
 
-func (imageTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{Content: []core.ContentPart{
-		{Kind: core.ContentKindText, Text: strings.Repeat("a", record.DefaultPageBytes+10)},
-		{Kind: core.ContentKindImage, MIMEType: "image/png", Data: []byte("png")},
+func (imageTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{Content: []models.ContentPart{
+		{Kind: models.ContentKindText, Text: strings.Repeat("a", record.DefaultPageBytes+10)},
+		{Kind: models.ContentKindImage, MIMEType: "image/png", Data: []byte("png")},
 	}}, nil
 }
 
 // Only the text is spilled; an image stays in the Message where it was.
 func TestSpillKeepsThePartsThatAreNotText(t *testing.T) {
 	f := newSpillFixture(t, "image")
-	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)}), testkit.Text("done"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)}), testkit.Text("done"))
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer), gotato.WithTools(imageTool{}),
 		gotato.WithReadBack(readBackOf(f.writer.Record(), f.store, 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if result, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil || result.Status != gotato.RunStatusCompleted {
+	if result, err := agent.Prompt(context.Background(), models.UserMessage("go")); err != nil || result.Status != gotato.RunStatusCompleted {
 		t.Fatalf("Run = %+v, %v", result, err)
 	}
 	r := resultOf(t, f.writer.Record(), "c1")
-	if r.Spilled == nil || len(r.Content) != 2 || r.Content[1].Kind != core.ContentKindImage || string(r.Content[1].Data) != "png" {
+	if r.Spilled == nil || len(r.Content) != 2 || r.Content[1].Kind != models.ContentKindImage || string(r.Content[1].Data) != "png" {
 		t.Fatalf("result = %+v", r)
 	}
 }
@@ -286,24 +286,24 @@ func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
 
 	for i, ref := range []string{"result:x1", "result:nope", "garbage"} {
 		id := fmt.Sprintf("r%d", i)
-		model := testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
-			if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == core.RoleToolResult {
+		model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
+			if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == models.RoleToolResult {
 				return testkit.Text("done"), nil
 			}
-			return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(id), ToolID: "read_result", Arguments: fmt.Appendf(nil, `{"ref":%q}`, ref)}), nil
+			return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "read_result", Arguments: fmt.Appendf(nil, `{"ref":%q}`, ref)}), nil
 		})
 		agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
 			gotato.WithTools(resultToolOf(f.writer.Record(), f.store, 0)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		result, err := agent.Prompt(context.Background(), core.UserMessage("read "+ref))
+		result, err := agent.Prompt(context.Background(), models.UserMessage("read "+ref))
 		_ = agent.Close(context.Background())
 		if err != nil || result.Status != gotato.RunStatusCompleted {
 			t.Fatalf("%s: Run = %+v, err = %v", ref, result, err)
 		}
 		failed := resultOf(t, f.writer.Record(), id)
-		if failed.Status != core.ToolResultStatusFailed || !strings.Contains(failed.SafeError, "result:c1") {
+		if failed.Status != models.ToolResultStatusFailed || !strings.Contains(failed.SafeError, "result:c1") {
 			t.Errorf("%s: status %s, error %q: want a failure that lists result:c1", ref, failed.Status, failed.SafeError)
 		}
 	}
@@ -314,7 +314,7 @@ func TestARefOfNoResultOfThisSessionFailsAsAToolResult(t *testing.T) {
 func TestReadResultDeclaresReadAndItsInput(t *testing.T) {
 	tool := resultToolOf(record.New(), store.NewMemoryStore(), 0)
 	spec := tool.Spec()
-	if spec.ID != "read_result" || spec.Effect != core.ToolEffectRead || !strings.Contains(string(spec.InputSchema), `"ref"`) || !strings.Contains(string(spec.InputSchema), `"page"`) {
+	if spec.ID != "read_result" || spec.Effect != models.ToolEffectRead || !strings.Contains(string(spec.InputSchema), `"ref"`) || !strings.Contains(string(spec.InputSchema), `"page"`) {
 		t.Fatalf("spec = %+v", spec)
 	}
 }

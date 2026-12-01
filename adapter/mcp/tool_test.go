@@ -16,14 +16,14 @@ import (
 	"unicode/utf8"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // A cut at the byte limit must not split a rune: the text reaches the model.
 func TestFirstTextCutsOnARuneBoundary(t *testing.T) {
-	parts := []core.ContentPart{{Kind: core.ContentKindText, Text: "日本語"}}
+	parts := []models.ContentPart{{Kind: models.ContentKindText, Text: "日本語"}}
 	got := gmcp.FirstText(parts, 4)
 	if !utf8.ValidString(got) || got != "日" {
 		t.Fatalf("FirstText = %q, want %q", got, "日")
@@ -33,15 +33,15 @@ func TestFirstTextCutsOnARuneBoundary(t *testing.T) {
 func TestEffectComesFromAnnotations(t *testing.T) {
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
-			set := newSet(t, tc.make(t, newServer()), gmcp.WithToolEffect("bare", core.ToolEffectWriteLocal))
+			set := newSet(t, tc.make(t, newServer()), gmcp.WithToolEffect("bare", models.ToolEffectWriteLocal))
 			got := specs(t, set)
-			want := map[string]core.ToolEffect{
-				"get_order":   core.ToolEffectRead,
-				"update_note": core.ToolEffectWriteLocal,
-				"send_mail":   core.ToolEffectWriteExternal,
-				"delete_all":  core.ToolEffectDestructive, // destructive by default, closed world
-				"bare":        core.ToolEffectWriteLocal,  // the override
-				"echo":        core.ToolEffectRead,
+			want := map[string]models.ToolEffect{
+				"get_order":   models.ToolEffectRead,
+				"update_note": models.ToolEffectWriteLocal,
+				"send_mail":   models.ToolEffectWriteExternal,
+				"delete_all":  models.ToolEffectDestructive, // destructive by default, closed world
+				"bare":        models.ToolEffectWriteLocal,  // the override
+				"echo":        models.ToolEffectRead,
 			}
 			for name, effect := range want {
 				if got[name].Effect != effect {
@@ -50,13 +50,13 @@ func TestEffectComesFromAnnotations(t *testing.T) {
 			}
 		})
 	}
-	if gmcp.EffectOf(nil) != core.ToolEffectDestructive {
+	if gmcp.EffectOf(nil) != models.ToolEffectDestructive {
 		t.Error("a tool with no annotations must be destructive")
 	}
-	if gmcp.EffectOf(&sdk.ToolAnnotations{}) != core.ToolEffectDestructive {
+	if gmcp.EffectOf(&sdk.ToolAnnotations{}) != models.ToolEffectDestructive {
 		t.Error("annotations that declare nothing must be destructive")
 	}
-	if gmcp.EffectOf(&sdk.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(true)}) != core.ToolEffectRead {
+	if gmcp.EffectOf(&sdk.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: new(true)}) != models.ToolEffectRead {
 		t.Error("readOnlyHint wins")
 	}
 }
@@ -101,21 +101,21 @@ func TestContentMapsToParts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, tc.make(t, newServer()))
 			result := execute(t, set, "mixed", `{}`)
-			if result.Status != core.ToolResultStatusOK {
+			if result.Status != models.ToolResultStatusOK {
 				t.Fatalf("status = %s", result.Status)
 			}
-			kinds := make([]core.ContentKind, len(result.Content))
+			kinds := make([]models.ContentKind, len(result.Content))
 			for i, part := range result.Content {
 				kinds[i] = part.Kind
 			}
-			want := []core.ContentKind{
-				core.ContentKindText,  // hello
-				core.ContentKindImage, // png
-				core.ContentKindText,  // audio placeholder
-				core.ContentKindText,  // resource link
-				core.ContentKindText,  // embedded text resource
-				core.ContentKindText,  // embedded blob placeholder
-				core.ContentKindJSON,  // structuredContent; the text that repeated it is dropped
+			want := []models.ContentKind{
+				models.ContentKindText,  // hello
+				models.ContentKindImage, // png
+				models.ContentKindText,  // audio placeholder
+				models.ContentKindText,  // resource link
+				models.ContentKindText,  // embedded text resource
+				models.ContentKindText,  // embedded blob placeholder
+				models.ContentKindJSON,  // structuredContent; the text that repeated it is dropped
 			}
 			if !slices.Equal(kinds, want) {
 				t.Fatalf("kinds = %v, want %v", kinds, want)
@@ -161,10 +161,10 @@ func TestIsErrorIsAFailedResult(t *testing.T) {
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
 			result := execute(t, newSet(t, tc.make(t, newServer())), "fail", `{}`)
-			if result.Status != core.ToolResultStatusFailed {
+			if result.Status != models.ToolResultStatusFailed {
 				t.Fatalf("status = %s, want failed", result.Status)
 			}
-			if core.TextOf(core.Message{Parts: result.Content}) != "no such order" || result.SafeError != "no such order" {
+			if models.TextOf(models.Message{Parts: result.Content}) != "no such order" || result.SafeError != "no such order" {
 				t.Fatalf("result = %+v", result)
 			}
 		})
@@ -175,7 +175,7 @@ func TestArgumentsReachTheServer(t *testing.T) {
 	for _, tc := range allTransports {
 		t.Run(tc.name, func(t *testing.T) {
 			result := execute(t, newSet(t, tc.make(t, newServer())), "echo", `{"text":"hi"}`)
-			if got := core.TextOf(core.Message{Parts: result.Content}); got != "echo: hi" {
+			if got := models.TextOf(models.Message{Parts: result.Content}); got != "echo: hi" {
 				t.Fatalf("got %q", got)
 			}
 		})
@@ -254,8 +254,8 @@ func TestAToolThatAsksForInputEndsWithAFailedResult(t *testing.T) {
 					}
 					// The call ends at once: with a failed Tool Result the model
 					// reads, or with an error; never with a success or a wait.
-					result, err := tool.Execute(ctx, core.ToolUse{}, nil)
-					if err == nil && (result.Status != core.ToolResultStatusFailed || !strings.Contains(result.SafeError, "asked for input")) {
+					result, err := tool.Execute(ctx, models.ToolUse{}, nil)
+					if err == nil && (result.Status != models.ToolResultStatusFailed || !strings.Contains(result.SafeError, "asked for input")) {
 						t.Fatalf("not a clear failed result: %+v", result)
 					}
 					if ctx.Err() != nil {
@@ -285,12 +285,12 @@ func TestProgressNotificationsAreForwarded(t *testing.T) {
 				}
 				var mu sync.Mutex
 				var got []string
-				result, err := tool.Execute(ctx, core.ToolUse{}, func(text string) {
+				result, err := tool.Execute(ctx, models.ToolUse{}, func(text string) {
 					mu.Lock()
 					got = append(got, text)
 					mu.Unlock()
 				})
-				if err != nil || result.Status != core.ToolResultStatusOK {
+				if err != nil || result.Status != models.ToolResultStatusOK {
 					t.Fatalf("%v %+v", err, result)
 				}
 				// A notification may arrive just after the result: wait for both.
@@ -376,7 +376,7 @@ func TestAFailedCallHasFixedPublicText(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_, err := tool.Execute(ctx, core.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
+		_, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
 		var public gotato.PublicError
 		if !errors.As(err, &public) {
 			t.Fatalf("err = %v, want a PublicError", err)

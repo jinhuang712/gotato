@@ -14,7 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // mib is the bytes of a mebibyte.

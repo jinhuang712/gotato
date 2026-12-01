@@ -5,15 +5,15 @@ import (
 	"errors"
 	"math"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
 
 // notWriter answers a message for a Run that another Instance writes. It was
 // not run, and a retry at the writer may succeed. The address is the writer's
 // advertised one, absent when it advertises none.
-func notWriter(instance, address string) *core.RuntimeError {
+func notWriter(instance, address string) *models.RuntimeError {
 	e := errorOf(CodeNotWriter, "host: the session's run is going on another instance")
 	e.Details = map[string]string{"writer_instance": instance}
 	if address != "" {
@@ -26,7 +26,7 @@ func notWriter(instance, address string) *core.RuntimeError {
 // WriterOf returns the advertised address in a not_writer error, and whether
 // err is one. The address is empty when the writer advertises none.
 func WriterOf(err error) (address string, ok bool) {
-	var runtimeErr *core.RuntimeError
+	var runtimeErr *models.RuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.Code != CodeNotWriter {
 		return "", false
 	}
@@ -69,6 +69,6 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	if !state.Alive {
 		return nil
 	}
-	r.notice(RunRejected{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
+	r.notice(RunRejected{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
 	return notWriter(claim.Instance, state.Address)
 }

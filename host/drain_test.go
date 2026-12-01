@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -150,7 +150,7 @@ func checkCommittedAndReleased(t *testing.T, ctx context.Context, open func() st
 			t.Fatal(err)
 		}
 		messages := view.Messages()
-		if len(messages) != 2 || core.TextOf(messages[1]) != fmt.Sprintf("done: p%d", i) {
+		if len(messages) != 2 || models.TextOf(messages[1]) != fmt.Sprintf("done: p%d", i) {
 			t.Fatalf("Session %d = %d messages, want the prompt and its reply", i, len(messages))
 		}
 		if runs := view.Runs(); len(runs) != 1 || runs[0].Status != gotato.RunStatusCompleted {
@@ -397,7 +397,7 @@ func TestDrainReturnsAfterItsContextEvenForAToolThatIgnoresIt(t *testing.T) {
 	ctx := context.Background()
 	stuck := make(chan struct{})
 	started := make(chan struct{})
-	tool, err := core.NewFuncTool("stuck", "ignores its context", func(context.Context, struct{}) (string, error) {
+	tool, err := models.NewFuncTool("stuck", "ignores its context", func(context.Context, struct{}) (string, error) {
 		close(started)
 		<-stuck
 		return "late", nil
@@ -405,10 +405,10 @@ func TestDrainReturnsAfterItsContextEvenForAToolThatIgnoresIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "stuck", Arguments: []byte(`{}`)}), testkit.Text("ok"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "stuck", Arguments: []byte(`{}`)}), testkit.Text("ok"))
 	a, err := host.New(host.Config{
 		Store: memStore(), Heartbeat: steadyLiveness,
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []core.Tool{tool}}), DefaultAgent: "echo",
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{tool}}), DefaultAgent: "echo",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -442,7 +442,7 @@ func TestCompactRefusesWhileDraining(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = a.Compact(ctx, s.ID, record.CompactConfig{})
-	if !errors.Is(err, host.ErrDraining) || !core.NotRun(err) {
+	if !errors.Is(err, host.ErrDraining) || !models.NotRun(err) {
 		t.Fatalf("Compact while draining = %v, want ErrDraining, not run", err)
 	}
 }
@@ -500,14 +500,14 @@ type stubbornModel struct {
 	release chan struct{}
 }
 
-func (m *stubbornModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (m *stubbornModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	close(m.started)
 	<-m.release
-	return testkit.NewFakeModel(testkit.Text("late")).Stream(context.Background(), core.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text("late")).Stream(context.Background(), models.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *stubbornModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *stubbornModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // A model call that ignores its context keeps the Run going after Drain
 // stopped it; Drain still returns after the stop wait.

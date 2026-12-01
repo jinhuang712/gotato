@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The calls of a Context's size and inspection that only the host makes are not
@@ -63,7 +63,7 @@ type Report struct {
 	Metadata                  map[string]string   `json:"metadata,omitempty"`
 	Compactions               []gotato.Compaction `json:"compactions,omitempty"`
 	Context                   gotato.ModelContext `json:"context"`
-	Request                   core.ModelRequest   `json:"request"`
+	Request                   models.ModelRequest `json:"request"`
 }
 
 // reportOf describes the ContextInspection a gotato.Session returns from
@@ -93,7 +93,7 @@ func reportOf(inspection gotato.ContextInspection) Report {
 // describes the request that would be sent. It runs builder alone: no
 // Extension, no model options and no Tool catalog, so its PrefixHash equals a
 // Session's only when the Session has no catalog (see gotato.Session.InspectContext).
-func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato.ContextSnapshot, tools []core.ToolSpec) (Report, error) {
+func Inspect(ctx context.Context, builder gotato.ContextBuilder, snapshot gotato.ContextSnapshot, tools []models.ToolSpec) (Report, error) {
 	if builder == nil {
 		builder = gotato.FullHistoryContext()
 	}

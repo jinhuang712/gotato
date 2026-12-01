@@ -16,7 +16,7 @@
 //
 //	r := record.New()
 //	s, _ := gotato.NewSession(ctx, gotato.WithModel(model), gotato.WithTranscript(r))
-//	s.Prompt(ctx, core.UserMessage("hi"))
+//	s.Prompt(ctx, models.UserMessage("hi"))
 //
 // A compaction can close a stretch of history into a gotato.Segment: the
 // Record writes it once, and a Checkpoint lists the Segments the Context

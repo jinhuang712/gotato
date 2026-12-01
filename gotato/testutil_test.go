@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func storedEvent(number uint64) Event {
@@ -121,12 +121,12 @@ func (j *journalTranscript) shape() []string {
 }
 
 func echoToolModel(calls ...string) *testModel {
-	var first []core.ModelEvent
+	var first []models.ModelEvent
 	for _, id := range calls {
-		first = append(first, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: core.ToolCallID(id), ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}})
+		first = append(first, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}})
 	}
-	first = append(first, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls})
-	return &testModel{scripts: [][]core.ModelEvent{first, {{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	first = append(first, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls})
+	return &testModel{scripts: [][]models.ModelEvent{first, {{Kind: models.ModelEventKindTextDelta, Text: "done"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 }
 
 // recorder reads a Session's stream on its own goroutine.
@@ -184,8 +184,8 @@ func (r *recorder) events() []Event {
 // outside the span of that Run, between its run_started and its run_ended.
 func requireRunSpans(t *testing.T, events []Event) {
 	t.Helper()
-	open := map[core.RunID]bool{}
-	ended := map[core.RunID]bool{}
+	open := map[models.RunID]bool{}
+	ended := map[models.RunID]bool{}
 	for index, event := range events {
 		run := event.Head().RunID
 		switch {
@@ -215,14 +215,14 @@ func (r *recorder) kinds() []EventKind {
 // prove exactly which Turn a control Message reached the Model.
 type recordingModel struct {
 	mu       sync.Mutex
-	requests [][]core.Message
-	offered  [][]core.ToolSpec
-	scripts  [][]core.ModelEvent
+	requests [][]models.Message
+	offered  [][]models.ToolSpec
+	scripts  [][]models.ModelEvent
 	started  chan int
 	gate     chan struct{}
 }
 
-func (m *recordingModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *recordingModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	index := len(m.requests)
 	m.requests = append(m.requests, cloneMessages(request.Messages))
@@ -244,9 +244,9 @@ func (m *recordingModel) Stream(_ context.Context, request core.ModelRequest) (c
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *recordingModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *recordingModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m *recordingModel) transcript(call int) []core.Message {
+func (m *recordingModel) transcript(call int) []models.Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if call >= len(m.requests) {
@@ -274,24 +274,24 @@ func (m *recordingModel) calls() int {
 	return len(m.requests)
 }
 
-func containsUserText(messages []core.Message, text string) bool {
+func containsUserText(messages []models.Message, text string) bool {
 	for _, message := range messages {
-		if message.Role == core.RoleUser && strings.Contains(core.TextOf(message), text) {
+		if message.Role == models.RoleUser && strings.Contains(models.TextOf(message), text) {
 			return true
 		}
 	}
 	return false
 }
 
-func toolCallScript() []core.ModelEvent {
-	return []core.ModelEvent{
-		{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}},
-		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls},
+func toolCallScript() []models.ModelEvent {
+	return []models.ModelEvent{
+		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
 	}
 }
 
-func finalScript(text string) []core.ModelEvent {
-	return []core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: text}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}
+func finalScript(text string) []models.ModelEvent {
+	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: text}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}
 }
 
 func waitForCall(t *testing.T, started chan int, want int) {
@@ -316,15 +316,15 @@ type countingTool struct {
 	calls int
 }
 
-func (t *countingTool) Spec() core.ToolSpec {
-	return core.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
+func (t *countingTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
 }
 
-func (t *countingTool) Execute(_ context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *countingTool) Execute(_ context.Context, _ models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	t.mu.Lock()
 	t.calls++
 	t.mu.Unlock()
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "tool-ok"}}}, nil
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "tool-ok"}}}, nil
 }
 
 func (t *countingTool) count() int {
@@ -341,15 +341,15 @@ type namedTool struct {
 	seq     bool
 }
 
-func (t *namedTool) Spec() core.ToolSpec {
-	return core.ToolSpec{
+func (t *namedTool) Spec() models.ToolSpec {
+	return models.ToolSpec{
 		ID:          t.id,
 		Sequential:  t.seq,
 		InputSchema: []byte(`{"type":"object","properties":{},"additionalProperties":false}`),
 	}
 }
 
-func (t *namedTool) Execute(ctx context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *namedTool) Execute(ctx context.Context, _ models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	if t.tracker != nil {
 		t.tracker.enter()
 		defer t.tracker.leave()
@@ -361,10 +361,10 @@ func (t *namedTool) Execute(ctx context.Context, _ core.ToolUse, _ core.ToolProg
 		select {
 		case <-t.hold:
 		case <-ctx.Done():
-			return core.ToolResult{}, ctx.Err()
+			return models.ToolResult{}, ctx.Err()
 		}
 	}
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: t.id}}}, nil
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: t.id}}}, nil
 }
 
 type concurrencyTracker struct {
@@ -402,14 +402,14 @@ func (c *concurrencyTracker) peakValue() int {
 
 type stubToolSet struct {
 	name  string
-	tools []core.Tool
+	tools []models.Tool
 	err   error
 	calls int
 }
 
-func (s *stubToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: s.name} }
+func (s *stubToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: s.name} }
 
-func (s *stubToolSet) Tools(_ context.Context) ([]core.Tool, error) {
+func (s *stubToolSet) Tools(_ context.Context) ([]models.Tool, error) {
 	s.calls++
 	if s.err != nil {
 		return nil, s.err
@@ -420,58 +420,58 @@ func (s *stubToolSet) Tools(_ context.Context) ([]core.Tool, error) {
 // docTool is a Tool with a description that counts its runs.
 type docTool struct {
 	id, description string
-	effect          core.ToolEffect
+	effect          models.ToolEffect
 	runs            atomic.Int32
 }
 
-func (t *docTool) Spec() core.ToolSpec {
-	return core.ToolSpec{
+func (t *docTool) Spec() models.ToolSpec {
+	return models.ToolSpec{
 		ID: t.id, Description: t.description, Effect: t.effect,
 		InputSchema: []byte(`{"type":"object","properties":{},"additionalProperties":false}`),
 	}
 }
 
-func (t *docTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *docTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
 	t.runs.Add(1)
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ran " + t.id}}}, nil
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ran " + t.id}}}, nil
 }
 
 type describedSet struct {
 	name, description string
-	tools             []core.Tool
+	tools             []models.Tool
 }
 
-func (s *describedSet) Spec() core.ToolSetSpec {
-	return core.ToolSetSpec{Name: s.name, Description: s.description}
+func (s *describedSet) Spec() models.ToolSetSpec {
+	return models.ToolSetSpec{Name: s.name, Description: s.description}
 }
-func (s *describedSet) Tools(context.Context) ([]core.Tool, error) { return s.tools, nil }
+func (s *describedSet) Tools(context.Context) ([]models.Tool, error) { return s.tools, nil }
 
 func ordersSet() (*describedSet, map[string]*docTool) {
 	tools := map[string]*docTool{
-		"lookup": {id: "lookup", description: "Look up one order by its number", effect: core.ToolEffectRead},
-		"list":   {id: "list_open", description: "List the open orders of a customer", effect: core.ToolEffectRead},
-		"refund": {id: "refund", description: "Refund a payment for an order", effect: core.ToolEffectWriteExternal},
+		"lookup": {id: "lookup", description: "Look up one order by its number", effect: models.ToolEffectRead},
+		"list":   {id: "list_open", description: "List the open orders of a customer", effect: models.ToolEffectRead},
+		"refund": {id: "refund", description: "Refund a payment for an order", effect: models.ToolEffectWriteExternal},
 	}
 	return &describedSet{name: "orders", description: "Order lookup and refunds",
-		tools: []core.Tool{tools["lookup"], tools["list"], tools["refund"]}}, tools
+		tools: []models.Tool{tools["lookup"], tools["list"], tools["refund"]}}, tools
 }
 
-func searchCall(id string, arguments map[string]any) []core.ModelEvent {
+func searchCall(id string, arguments map[string]any) []models.ModelEvent {
 	encoded, _ := json.Marshal(arguments)
-	return []core.ModelEvent{
-		{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: core.ToolCallID(id), ToolID: core.SearchToolName, Arguments: encoded}},
-		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls},
+	return []models.ModelEvent{
+		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: models.SearchToolName, Arguments: encoded}},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
 	}
 }
 
-func callTool(id, toolID string) []core.ModelEvent {
-	return []core.ModelEvent{
-		{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: core.ToolCallID(id), ToolID: toolID, Arguments: []byte(`{}`)}},
-		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls},
+func callTool(id, toolID string) []models.ModelEvent {
+	return []models.ModelEvent{
+		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: toolID, Arguments: []byte(`{}`)}},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls},
 	}
 }
 
-func resultOf(t *testing.T, model *recordingModel, request int, callID string) core.ToolResult {
+func resultOf(t *testing.T, model *recordingModel, request int, callID string) models.ToolResult {
 	t.Helper()
 	model.mu.Lock()
 	defer model.mu.Unlock()
@@ -483,11 +483,11 @@ func resultOf(t *testing.T, model *recordingModel, request int, callID string) c
 		}
 	}
 	t.Fatalf("request %d holds no result for %s", request, callID)
-	return core.ToolResult{}
+	return models.ToolResult{}
 }
 
-func textOfResult(result core.ToolResult) string {
-	return core.TextOf(core.Message{Parts: result.Content})
+func textOfResult(result models.ToolResult) string {
+	return models.TextOf(models.Message{Parts: result.Content})
 }
 
 func descriptionOf(model *recordingModel, request int, id string) string {
@@ -501,7 +501,7 @@ func descriptionOf(model *recordingModel, request int, id string) string {
 	return ""
 }
 
-func newSearchSession(t *testing.T, model core.Model, options ...SessionOption) *Session {
+func newSearchSession(t *testing.T, model models.Model, options ...SessionOption) *Session {
 	t.Helper()
 	agent, err := NewSession(context.Background(), append([]SessionOption{WithModel(model)}, options...)...)
 	if err != nil {
@@ -514,7 +514,7 @@ func newSearchSession(t *testing.T, model core.Model, options ...SessionOption) 
 // recordingTranscript is an external Transcript that records appends.
 type recordingTranscript struct {
 	mu       sync.Mutex
-	messages []core.Message
+	messages []models.Message
 	appends  int
 }
 
@@ -524,7 +524,7 @@ func (t *recordingTranscript) Len() int {
 	return len(t.messages)
 }
 
-func (t *recordingTranscript) Messages() []core.Message {
+func (t *recordingTranscript) Messages() []models.Message {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return cloneMessages(t.messages)
@@ -533,7 +533,7 @@ func (t *recordingTranscript) Messages() []core.Message {
 // Capabilities declares nothing: a recordingTranscript stores no Events.
 func (t *recordingTranscript) Capabilities() Capabilities { return Capabilities{} }
 
-func (t *recordingTranscript) Append(message core.Message) error {
+func (t *recordingTranscript) Append(message models.Message) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.messages = append(t.messages, message)
@@ -544,19 +544,19 @@ func (t *recordingTranscript) Append(message core.Message) error {
 // bigTool returns a Result of size bytes of text.
 type bigTool struct{ size int }
 
-func (t bigTool) Spec() core.ToolSpec { return (&scriptedTool{}).Spec() }
-func (t bigTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: strings.Repeat("x", t.size)}}}, nil
+func (t bigTool) Spec() models.ToolSpec { return (&scriptedTool{}).Spec() }
+func (t bigTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", t.size)}}}, nil
 }
 
 type testStream struct {
 	mu     sync.Mutex
-	events []core.ModelEvent
+	events []models.ModelEvent
 	index  int
 	block  <-chan struct{}
 }
 
-func (s *testStream) Recv(ctx context.Context) (core.ModelEvent, error) {
+func (s *testStream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	s.mu.Lock()
 	block := s.block
 	s.mu.Unlock()
@@ -567,13 +567,13 @@ func (s *testStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 			s.block = nil
 			s.mu.Unlock()
 		case <-ctx.Done():
-			return core.ModelEvent{}, ctx.Err()
+			return models.ModelEvent{}, ctx.Err()
 		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.index >= len(s.events) {
-		return core.ModelEvent{}, io.EOF
+		return models.ModelEvent{}, io.EOF
 	}
 	event := s.events[s.index]
 	s.index++
@@ -584,13 +584,13 @@ func (s *testStream) Close() error { return nil }
 type testModel struct {
 	mu      sync.Mutex
 	calls   int
-	scripts [][]core.ModelEvent
+	scripts [][]models.ModelEvent
 	started chan struct{}
 	block   <-chan struct{}
-	last    core.ModelRequest
+	last    models.ModelRequest
 }
 
-func (m *testModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *testModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	index := m.calls
 	m.calls++
@@ -601,7 +601,7 @@ func (m *testModel) Stream(_ context.Context, request core.ModelRequest) (core.M
 		default:
 		}
 	}
-	var events []core.ModelEvent
+	var events []models.ModelEvent
 	if len(m.scripts) > 0 {
 		events = m.scripts[min(index, len(m.scripts)-1)]
 	}
@@ -611,21 +611,21 @@ func (m *testModel) Stream(_ context.Context, request core.ModelRequest) (core.M
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *testModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *testModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type scriptedTool struct {
 	calls int
 	mu    sync.Mutex
 }
 
-func (t *scriptedTool) Spec() core.ToolSpec {
-	return core.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
+func (t *scriptedTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
 }
-func (t *scriptedTool) Execute(_ context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *scriptedTool) Execute(_ context.Context, _ models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	t.mu.Lock()
 	t.calls++
 	t.mu.Unlock()
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "tool-ok"}}}, nil
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "tool-ok"}}}, nil
 }
 
 type toolModel struct {
@@ -633,21 +633,21 @@ type toolModel struct {
 	mu    sync.Mutex
 }
 
-func (m *toolModel) Stream(_ context.Context, _ core.ModelRequest) (core.ModelStream, error) {
+func (m *toolModel) Stream(_ context.Context, _ models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	call := m.calls
 	m.calls++
 	m.mu.Unlock()
 	if call == 0 {
-		return &testStream{events: []core.ModelEvent{{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}}}, nil
+		return &testStream{events: []models.ModelEvent{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}}}, nil
 	}
-	return &testStream{events: []core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: "final"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, nil
+	return &testStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "final"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *toolModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *toolModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m *testModel) lastRequest() core.ModelRequest {
+func (m *testModel) lastRequest() models.ModelRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.last

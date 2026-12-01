@@ -6,9 +6,9 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
@@ -160,7 +160,7 @@ func isNilStore(store SegmentStore) bool {
 // nothing in it can end its tag early and speak as the system (034); and every
 // ref in the shapes CodeSegments writes names a Message or a Tool call among the
 // closed Messages, so it stays readable (043).
-func checkSegment(built gotato.Segment, closed []core.Message) error {
+func checkSegment(built gotato.Segment, closed []models.Message) error {
 	if len(built.Messages) == 0 {
 		return fmt.Errorf("%w: the Segment has no Messages", ErrBadPart)
 	}
@@ -173,9 +173,9 @@ func checkSegment(built gotato.Segment, closed []core.Message) error {
 }
 
 // checkSegmentMessage is what checkSegment requires of Message i of a Segment.
-func checkSegmentMessage(i int, message core.Message) error {
+func checkSegmentMessage(i int, message models.Message) error {
 	switch {
-	case message.Role != core.RoleUser && message.Role != core.RoleAssistant:
+	case message.Role != models.RoleUser && message.Role != models.RoleAssistant:
 		return fmt.Errorf("%w: Message %d of the Segment has role %q, not user or assistant", ErrBadPart, i+1, message.Role)
 	case len(message.ToolCalls) > 0 || message.ToolResult != nil || message.Notice != nil:
 		return fmt.Errorf("%w: Message %d of the Segment holds a tool call, a tool result or a notice", ErrBadPart, i+1)
@@ -193,12 +193,12 @@ func checkSegmentMessage(i int, message core.Message) error {
 // checkTagged requires a Part marked MetaTag to be one of Gotato's four tags,
 // open and close, around text that holds no tag start or end: ForModel leaves
 // such a Part as it is, so that text is the only guard.
-func checkTagged(tag string, part core.ContentPart) error {
+func checkTagged(tag string, part models.ContentPart) error {
 	if !isTag(tag) {
 		return fmt.Errorf("a tagged Part names the tag %q, which is none of the four", tag)
 	}
 	closing := "</" + tag + ">"
-	if part.Kind != core.ContentKindText || !strings.HasPrefix(part.Text, "<"+tag) || !strings.HasSuffix(part.Text, closing) {
+	if part.Kind != models.ContentKindText || !strings.HasPrefix(part.Text, "<"+tag) || !strings.HasSuffix(part.Text, closing) {
 		return fmt.Errorf("a tagged Part is not text of the form <%s ...>...%s", tag, closing)
 	}
 	inner := strings.TrimSuffix(strings.TrimPrefix(part.Text, "<"), closing)
@@ -219,7 +219,7 @@ func isTag(tag string) bool {
 // checkRefs requires each ref the Segment's own parts carry to name something
 // the Segment closed: a user or assistant Message by its ID, a Tool call by
 // the ID of its call or of its result.
-func checkRefs(built gotato.Segment, closed []core.Message) error {
+func checkRefs(built gotato.Segment, closed []models.Message) error {
 	messages, calls := map[string]bool{}, map[string]bool{}
 	for _, message := range closed {
 		if message.ToolResult != nil {

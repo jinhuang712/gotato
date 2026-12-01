@@ -9,29 +9,29 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
-var recapTools = []core.ToolSpec{{ID: "payments.get_batch", Description: "reads a batch"}}
+var recapTools = []models.ToolSpec{{ID: "payments.get_batch", Description: "reads a batch"}}
 
 // contextOf returns the func that builds the request the next call would send
 // for the fixture's Record, and counts how often it is built.
-func (f *fixture) contextOf(calls *int) func(context.Context) (core.ModelRequest, error) {
-	return func(ctx context.Context) (core.ModelRequest, error) {
+func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelRequest, error) {
+	return func(ctx context.Context) (models.ModelRequest, error) {
 		if calls != nil {
 			*calls++
 		}
 		report, err := record.Inspect(ctx, nil, gotato.ContextSnapshot{SystemInstructions: "be brief", Messages: f.rec.Messages()}, recapTools)
 		if err != nil {
-			return core.ModelRequest{}, err
+			return models.ModelRequest{}, err
 		}
 		request := report.Request
 		request.CacheKey = "gotato-key"
-		request.CacheBreakpoints = []core.CacheBreakpoint{{After: core.CacheAnchorAfterSystem}, {After: core.CacheAnchorAfterMessage, Index: 1}}
+		request.CacheBreakpoints = []models.CacheBreakpoint{{After: models.CacheAnchorAfterSystem}, {After: models.CacheAnchorAfterMessage, Index: 1}}
 		request.Sampling.ReasoningEffort = "low"
 		return request, nil
 	}
@@ -46,7 +46,7 @@ func TestTheDemoModelAnswersTheRecapAndTheMergeAsk(t *testing.T) {
 	if _, err := writer.WriteMergeRecap(context.Background(), record.MergeRequest{Segments: segments}); err != nil {
 		t.Fatalf("merge ask: %v", err)
 	}
-	request := record.RecapRequest{Segment: 1, Context: &core.ModelRequest{Messages: []core.Message{core.UserMessage("hi")}}}
+	request := record.RecapRequest{Segment: 1, Context: &models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}}}
 	if _, err := writer.WriteRecap(context.Background(), request); err != nil {
 		t.Fatalf("recap ask: %v", err)
 	}
@@ -84,8 +84,8 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 		t.Errorf("MaxTokens = %d, want 8192", sent.Sampling.MaxTokens)
 	}
 	ask := sent.Messages[n]
-	text := core.TextOf(ask)
-	if ask.Role != core.RoleUser || len(ask.Parts) != 1 || ask.Parts[0].Metadata[gotato.MetaTag] != "" {
+	text := models.TextOf(ask)
+	if ask.Role != models.RoleUser || len(ask.Parts) != 1 || ask.Parts[0].Metadata[gotato.MetaTag] != "" {
 		t.Fatalf("ask = %+v", ask)
 	}
 	for _, want := range []string{"Write a recap of the messages after the last segment, from 2026-10-19 10:01", "as segment 1", "## What happened", "## Where it stands", "Do not call tools.", "copy IDs"} {
@@ -100,8 +100,8 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 	}
 	// Neither the ask nor the reply becomes a Message.
 	for _, m := range f.rec.Messages() {
-		if strings.Contains(core.TextOf(m), "Write a recap") {
-			t.Errorf("the ask or the reply was stored as a Message: %q", core.TextOf(m))
+		if strings.Contains(models.TextOf(m), "Write a recap") {
+			t.Errorf("the ask or the reply was stored as a Message: %q", models.TextOf(m))
 		}
 	}
 	// Only the Recap is kept, in the Segment.
@@ -122,7 +122,7 @@ func TestTheAskNamesTheLastSegmentAndTheZone(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text(goodRecap))
 	mustCompact(t, f.rec, record.Compactor{Location: zone, Recap: record.ModelRecap{Model: model}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
 	sent, _ := model.LastRequest()
-	text := core.TextOf(sent.Messages[len(sent.Messages)-1])
+	text := models.TextOf(sent.Messages[len(sent.Messages)-1])
 	if !strings.Contains(text, "Write a recap of the messages after the last segment, from 2026-10-19 18:50") || !strings.Contains(text, "as segment 2") {
 		t.Errorf("ask = %s", text)
 	}
@@ -145,20 +145,20 @@ func TestAValidRecapLandsEscapedInsideTheRecapTag(t *testing.T) {
 }
 
 func TestEachFailureRuleLeavesTheSegmentWithoutARecap(t *testing.T) {
-	usage := core.Usage{InputTokens: 900, OutputTokens: 40, TotalTokens: 940}
-	text := func(reply string, stop core.StopReason) testkit.Script {
-		return testkit.Script{{Kind: core.ModelEventKindTextDelta, Text: reply}, {Kind: core.ModelEventKindDone, StopReason: stop, Usage: usage}}
+	usage := models.Usage{InputTokens: 900, OutputTokens: 40, TotalTokens: 940}
+	text := func(reply string, stop models.StopReason) testkit.Script {
+		return testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: reply}, {Kind: models.ModelEventKindDone, StopReason: stop, Usage: usage}}
 	}
-	call := core.ToolCall{ID: "x", ToolID: "payments.get_batch", Arguments: []byte(`{}`)}
+	call := models.ToolCall{ID: "x", ToolID: "payments.get_batch", Arguments: []byte(`{}`)}
 	cases := map[string]testkit.Script{
-		"calls a tool":             {{Kind: core.ModelEventKindTextDelta, Text: goodRecap}, {Kind: core.ModelEventKindToolCall, ToolCall: &call}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls, Usage: usage}},
-		"cut off at the limit":     text(goodRecap, core.StopReasonMaxTokens),
-		"does not start with one":  text("Here is the recap.\n"+goodRecap, core.StopReasonEndTurn),
-		"another ## heading":       text(goodRecap+"## Summary\n- x\n", core.StopReasonEndTurn),
-		"no ## What happened":      text("## Key facts\n- x\n## Decisions\n- y\n", core.StopReasonEndTurn),
-		"starts with a wrong head": text("## Summary\n- x\n## What happened\n- y\n", core.StopReasonEndTurn),
-		"empty":                    text("  \n", core.StopReasonEndTurn),
-		"a heading in lower case":  text("## what happened\n- x\n", core.StopReasonEndTurn),
+		"calls a tool":             {{Kind: models.ModelEventKindTextDelta, Text: goodRecap}, {Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls, Usage: usage}},
+		"cut off at the limit":     text(goodRecap, models.StopReasonMaxTokens),
+		"does not start with one":  text("Here is the recap.\n"+goodRecap, models.StopReasonEndTurn),
+		"another ## heading":       text(goodRecap+"## Summary\n- x\n", models.StopReasonEndTurn),
+		"no ## What happened":      text("## Key facts\n- x\n## Decisions\n- y\n", models.StopReasonEndTurn),
+		"starts with a wrong head": text("## Summary\n- x\n## What happened\n- y\n", models.StopReasonEndTurn),
+		"empty":                    text("  \n", models.StopReasonEndTurn),
+		"a heading in lower case":  text("## what happened\n- x\n", models.StopReasonEndTurn),
 	}
 	for name, script := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -203,8 +203,8 @@ func TestAModelRecapNeedsTheContext(t *testing.T) {
 	if result.Compaction.Recap != "none" || model.Calls() != 0 {
 		t.Fatalf("recap = %q, model calls = %d; with no Context there is nothing to ask on", result.Compaction.Recap, model.Calls())
 	}
-	broken := func(context.Context) (core.ModelRequest, error) {
-		return core.ModelRequest{}, context.DeadlineExceeded
+	broken := func(context.Context) (models.ModelRequest, error) {
+		return models.ModelRequest{}, context.DeadlineExceeded
 	}
 	f = newFixture(t)
 	threeRuns(f)
@@ -238,8 +238,8 @@ func TestTheRecapOutputLimitIsConfigurable(t *testing.T) {
 func TestTheRecapsUsageIsRecorded(t *testing.T) {
 	f := newFixture(t)
 	threeRuns(f)
-	usage := core.Usage{InputTokens: 5000, CacheReadTokens: 4800, OutputTokens: 300, TotalTokens: 5300}
-	model := testkit.NewFakeModel(testkit.Script{{Kind: core.ModelEventKindTextDelta, Text: goodRecap}, {Kind: core.ModelEventKindUsage, Usage: usage}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}})
+	usage := models.Usage{InputTokens: 5000, CacheReadTokens: 4800, OutputTokens: 300, TotalTokens: 5300}
+	model := testkit.NewFakeModel(testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: goodRecap}, {Kind: models.ModelEventKindUsage, Usage: usage}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}})
 	result := mustCompact(t, f.rec, record.Compactor{Recap: record.ModelRecap{Model: model}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
 	if u := result.Compaction.RecapUsage; u == nil || *u != usage {
 		t.Fatalf("RecapUsage = %+v", u)
@@ -247,13 +247,13 @@ func TestTheRecapsUsageIsRecorded(t *testing.T) {
 }
 
 func TestTruncateRecapCutsOnRuneBoundary(t *testing.T) {
-	messages := []core.Message{core.UserMessage(strings.Repeat("é", 100))}
+	messages := []models.Message{models.UserMessage(strings.Repeat("é", 100))}
 	for limit := 1; limit < 140; limit++ {
 		summary, err := (record.TruncateRecap{MaxChars: limit}).WriteRecap(context.Background(), record.RecapRequest{Closed: messages})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if text := core.TextOf(summary); !utf8.ValidString(text) {
+		if text := models.TextOf(summary); !utf8.ValidString(text) {
 			t.Fatalf("limit %d produced invalid UTF-8: %q", limit, text)
 		}
 	}
@@ -263,19 +263,19 @@ type nilStreamModel struct{}
 
 // recapRequest is a RecapRequest with the Context of a small conversation.
 func recapRequest() record.RecapRequest {
-	context := core.ModelRequest{SystemInstructions: "be brief", Messages: toolConversation()}
+	context := models.ModelRequest{SystemInstructions: "be brief", Messages: toolConversation()}
 	return record.RecapRequest{Segment: 1, Closed: toolConversation(), Context: &context}
 }
 
 func TestModelRecapRejectsIncompleteStream(t *testing.T) {
-	model := testkit.NewFakeModel(testkit.Script{{Kind: core.ModelEventKindTextDelta, Text: "partial"}})
+	model := testkit.NewFakeModel(testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: "partial"}})
 	if _, err := (record.ModelRecap{Model: model}).WriteRecap(context.Background(), recapRequest()); err == nil {
 		t.Fatal("expected an error when the stream ends before ModelEventKindDone")
 	}
 }
 
 func TestModelRecapRejectsEmptySummary(t *testing.T) {
-	model := testkit.NewFakeModel(testkit.Script{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}})
+	model := testkit.NewFakeModel(testkit.Script{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}})
 	if _, err := (record.ModelRecap{Model: model}).WriteRecap(context.Background(), recapRequest()); err == nil {
 		t.Fatal("expected an error for an empty summary")
 	}
@@ -316,7 +316,7 @@ func TestARecapThatFailsLeavesTheSegmentWithoutOne(t *testing.T) {
 	for name, writer := range map[string]record.RecapWriter{
 		"error":  failingRecap{},
 		"empty":  fixedRecap{"   "},
-		"stream": record.ModelRecap{Model: testkit.NewFakeModel(testkit.Script{{Kind: core.ModelEventKindTextDelta, Text: "partial"}})},
+		"stream": record.ModelRecap{Model: testkit.NewFakeModel(testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: "partial"}})},
 	} {
 		f := newFixture(t)
 		threeRuns(f)
@@ -348,61 +348,61 @@ func TestACompactionStoppedDuringTheRecapWritesNothing(t *testing.T) {
 	}
 }
 
-func (failingRecap) Name() string                                   { return "failing" }
-func (w failingRecap) WithAgentModel(core.Model) record.RecapWriter { return w }
-func (failingRecap) Validate() error                                { return nil }
+func (failingRecap) Name() string                                     { return "failing" }
+func (w failingRecap) WithAgentModel(models.Model) record.RecapWriter { return w }
+func (failingRecap) Validate() error                                  { return nil }
 
-func (failingRecap) WriteRecap(context.Context, record.RecapRequest) (core.Message, error) {
-	return core.Message{}, errors.New("recap writer down")
+func (failingRecap) WriteRecap(context.Context, record.RecapRequest) (models.Message, error) {
+	return models.Message{}, errors.New("recap writer down")
 }
 
-func (nilStreamModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (nilStreamModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	return nil, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (nilStreamModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (nilStreamModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (fixedRecap) Name() string                                   { return "fixed" }
-func (w fixedRecap) WithAgentModel(core.Model) record.RecapWriter { return w }
-func (fixedRecap) Validate() error                                { return nil }
+func (fixedRecap) Name() string                                     { return "fixed" }
+func (w fixedRecap) WithAgentModel(models.Model) record.RecapWriter { return w }
+func (fixedRecap) Validate() error                                  { return nil }
 
-func (r fixedRecap) WriteRecap(context.Context, record.RecapRequest) (core.Message, error) {
-	return core.UserMessage(r.text), nil
+func (r fixedRecap) WriteRecap(context.Context, record.RecapRequest) (models.Message, error) {
+	return models.UserMessage(r.text), nil
 }
 
 // emptyRecap is a writer that succeeds with no text.
 type emptyRecap struct{}
 
-func (emptyRecap) Name() string                                   { return "empty" }
-func (w emptyRecap) WithAgentModel(core.Model) record.RecapWriter { return w }
-func (emptyRecap) Validate() error                                { return nil }
-func (emptyRecap) WriteRecap(context.Context, record.RecapRequest) (core.Message, error) {
-	return core.AssistantMessage("  "), nil
+func (emptyRecap) Name() string                                     { return "empty" }
+func (w emptyRecap) WithAgentModel(models.Model) record.RecapWriter { return w }
+func (emptyRecap) Validate() error                                  { return nil }
+func (emptyRecap) WriteRecap(context.Context, record.RecapRequest) (models.Message, error) {
+	return models.AssistantMessage("  "), nil
 }
 
 // panickingRecap is a writer that panics.
 type panickingRecap struct{}
 
-func (panickingRecap) Name() string                                   { return "panicking" }
-func (w panickingRecap) WithAgentModel(core.Model) record.RecapWriter { return w }
-func (panickingRecap) Validate() error                                { return nil }
-func (panickingRecap) WriteRecap(context.Context, record.RecapRequest) (core.Message, error) {
+func (panickingRecap) Name() string                                     { return "panicking" }
+func (w panickingRecap) WithAgentModel(models.Model) record.RecapWriter { return w }
+func (panickingRecap) Validate() error                                  { return nil }
+func (panickingRecap) WriteRecap(context.Context, record.RecapRequest) (models.Message, error) {
 	panic("writer bug")
 }
 
 // A Recap that is missing says why in Compaction.RecapError, and "no writer"
 // is told apart from "the writer failed".
 func TestAMissingRecapSaysWhy(t *testing.T) {
-	broken := func(context.Context) (core.ModelRequest, error) {
-		return core.ModelRequest{}, context.DeadlineExceeded
+	broken := func(context.Context) (models.ModelRequest, error) {
+		return models.ModelRequest{}, context.DeadlineExceeded
 	}
 	failing := testkit.NewFakeModel(testkit.Text("x"))
 	failing.Err = errors.New("provider down")
 	cases := []struct {
 		name    string
 		writer  record.RecapWriter
-		context func(*fixture) func(context.Context) (core.ModelRequest, error)
+		context func(*fixture) func(context.Context) (models.ModelRequest, error)
 		want    string
 		recap   string
 	}{
@@ -412,7 +412,7 @@ func TestAMissingRecapSaysWhy(t *testing.T) {
 		{"the reply is not a Recap", record.ModelRecap{Model: testkit.NewFakeModel(testkit.Text("Sure!"))}, nil, "model_protocol_failure", "none"},
 		{"the writer returns nothing", emptyRecap{}, nil, "empty_recap", "none"},
 		{"the writer panics", panickingRecap{}, nil, "model_failure", "none"},
-		{"the Context cannot be built", record.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(goodRecap))}, func(*fixture) func(context.Context) (core.ModelRequest, error) { return broken }, "deadline_exceeded", "none"},
+		{"the Context cannot be built", record.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(goodRecap))}, func(*fixture) func(context.Context) (models.ModelRequest, error) { return broken }, "deadline_exceeded", "none"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -495,18 +495,18 @@ func TestAnOverflowCompactionSkipsTheModelRecapAndSaysSo(t *testing.T) {
 // stalledModel answers with headers and then nothing.
 type stalledModel struct{}
 
-func (stalledModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+func (stalledModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
 	return stalledStream{}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (stalledModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (stalledModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 type stalledStream struct{}
 
-func (stalledStream) Recv(ctx context.Context) (core.ModelEvent, error) {
+func (stalledStream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	<-ctx.Done()
-	return core.ModelEvent{}, ctx.Err()
+	return models.ModelEvent{}, ctx.Err()
 }
 func (stalledStream) Close() error { return nil }
 

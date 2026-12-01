@@ -13,9 +13,9 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/llm/catalog"
-	"github.com/jinhuang712/gotato/llm/provider"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // newestShown is how many models of a connected provider are offered when
@@ -150,11 +150,11 @@ func (s Setup) Find(id string) (provider.Found, bool) { return provider.Find(s.r
 
 // New returns the Model of a model ID and an effort, on its provider's wire,
 // endpoint and key.
-func (s Setup) New(id, effort string) (core.Model, error) { return provider.New(s.reach, id, effort) }
+func (s Setup) New(id, effort string) (models.Model, error) { return provider.New(s.reach, id, effort) }
 
 // Describe is what the Model of a model ID and an effort says of itself, and
 // of an ID no provider has, its name and an unknown window.
-func (s Setup) Describe(id, effort string) core.ModelConfig {
+func (s Setup) Describe(id, effort string) models.ModelConfig {
 	return provider.Describe(s.reach, id, effort)
 }
 

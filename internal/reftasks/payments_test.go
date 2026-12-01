@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 )
 
@@ -17,7 +17,7 @@ func ask(t *testing.T, held string) map[string]string {
 	t.Helper()
 	check := reftasks.PaymentsRecapCheck()
 	s := record.New()
-	for _, message := range []core.Message{core.UserMessage(held), core.AssistantMessage("Noted.")} {
+	for _, message := range []models.Message{models.UserMessage(held), models.AssistantMessage("Noted.")} {
 		if err := s.Append(message); err != nil {
 			t.Fatal(err)
 		}
@@ -30,11 +30,11 @@ func ask(t *testing.T, held string) map[string]string {
 	answers := map[string]string{}
 	for _, want := range []string{"ref_Kq3910", "C-5521", "412", "23:41:07", "12900"} {
 		question := questionFor(t, want)
-		result, err := session.Prompt(context.Background(), core.UserMessage(reftasks.QuestionPrefix+question))
+		result, err := session.Prompt(context.Background(), models.UserMessage(reftasks.QuestionPrefix+question))
 		if err != nil {
 			t.Fatalf("%q: %v", question, err)
 		}
-		answers[want] = core.TextOf(*result.FinalMessage)
+		answers[want] = models.TextOf(*result.FinalMessage)
 	}
 	return answers
 }

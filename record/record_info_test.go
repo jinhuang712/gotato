@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -65,7 +65,7 @@ func TestRunTotalsSurviveASaveAndLoad(t *testing.T) {
 	}
 	if _, err := w.Write(ctx, []gotato.Event{
 		gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)},
-		gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Usage: core.Usage{InputTokens: 7}},
+		gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Usage: models.Usage{InputTokens: 7}},
 	}); err != nil {
 		t.Fatal(err)
 	}

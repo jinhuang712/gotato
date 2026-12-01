@@ -1,9 +1,9 @@
 package record
 
 import (
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/recordlink"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The calls that only the writer of a Record needs are not methods of the
@@ -15,8 +15,8 @@ import (
 // one (view, fromLoaded).
 func init() {
 	recordlink.StartWriting = func(s *Record, instance string) { s.startWriting(instance) }
-	recordlink.Attach = func(s *Record, instance string) (Claim, bool, core.RunID) { return s.attach(instance) }
-	recordlink.TakeOver = func(s *Record, instance string, why gotato.ClaimWhy, running core.RunID) {
+	recordlink.Attach = func(s *Record, instance string) (Claim, bool, models.RunID) { return s.attach(instance) }
+	recordlink.TakeOver = func(s *Record, instance string, why gotato.ClaimWhy, running models.RunID) {
 		s.takeOver(instance, why, running)
 	}
 	recordlink.Reclaim = func(s *Record) { s.reclaim() }

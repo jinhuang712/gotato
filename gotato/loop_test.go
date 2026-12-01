@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // hangModel plays scripts like recordingModel, except that the first call
@@ -14,9 +14,9 @@ import (
 // model call in flight to cut short.
 type hangModel struct {
 	mu       sync.Mutex
-	requests [][]core.Message
+	requests [][]models.Message
 	hanging  chan struct{}
-	scripts  [][]core.ModelEvent
+	scripts  [][]models.ModelEvent
 }
 
 type hangStream struct {
@@ -24,19 +24,19 @@ type hangStream struct {
 	hanging chan struct{}
 }
 
-func (s *hangStream) Recv(ctx context.Context) (core.ModelEvent, error) {
+func (s *hangStream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	if !s.sent {
 		s.sent = true
-		return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: "partial"}, nil
+		return models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "partial"}, nil
 	}
 	close(s.hanging)
 	<-ctx.Done()
-	return core.ModelEvent{}, ctx.Err()
+	return models.ModelEvent{}, ctx.Err()
 }
 
 func (s *hangStream) Close() error { return nil }
 
-func (m *hangModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *hangModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	index := len(m.requests)
@@ -48,24 +48,24 @@ func (m *hangModel) Stream(_ context.Context, request core.ModelRequest) (core.M
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *hangModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *hangModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m *hangModel) request(call int) []core.Message {
+func (m *hangModel) request(call int) []models.Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.requests[call]
 }
 
-func roles(messages []core.Message) []string {
+func roles(messages []models.Message) []string {
 	out := make([]string, 0, len(messages))
 	for _, message := range messages {
-		out = append(out, string(message.Role)+":"+core.TextOf(message))
+		out = append(out, string(message.Role)+":"+models.TextOf(message))
 	}
 	return out
 }
 
 func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
-	model := &hangModel{hanging: make(chan struct{}), scripts: [][]core.ModelEvent{finalScript("B done")}}
+	model := &hangModel{hanging: make(chan struct{}), scripts: [][]models.ModelEvent{finalScript("B done")}}
 	session, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 
 	done := make(chan RunResult, 1)
 	go func() {
-		result, runErr := session.Prompt(context.Background(), core.UserMessage("do A"))
+		result, runErr := session.Prompt(context.Background(), models.UserMessage("do A"))
 		if runErr != nil {
 			t.Error(runErr)
 		}
@@ -86,7 +86,7 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the model call never started")
 	}
-	if err := session.Interrupt(context.Background(), core.UserMessage("do B instead")); err != nil {
+	if err := session.Interrupt(context.Background(), models.UserMessage("do B instead")); err != nil {
 		t.Fatal(err)
 	}
 	var result RunResult
@@ -95,7 +95,7 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the interrupted Run did not settle")
 	}
-	if result.Status != RunStatusCompleted || core.TextOf(*result.FinalMessage) != "B done" {
+	if result.Status != RunStatusCompleted || models.TextOf(*result.FinalMessage) != "B done" {
 		t.Fatalf("result = %+v", result)
 	}
 	// The second call sees the user's words and the interrupt: a cut-off reply
@@ -122,8 +122,8 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 				kinds = append(kinds, e.Kind())
 			}
 		case ReplyCutOff:
-			if core.TextOf(e.Message) != "partial" {
-				t.Fatalf("cut-off reply = %q", core.TextOf(e.Message))
+			if models.TextOf(e.Message) != "partial" {
+				t.Fatalf("cut-off reply = %q", models.TextOf(e.Message))
 			}
 			kinds = append(kinds, e.Kind())
 		}
@@ -140,20 +140,20 @@ type blockingTool struct {
 	canceled bool
 }
 
-func (t *blockingTool) Spec() core.ToolSpec {
-	return core.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
+func (t *blockingTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: "demo.echo", InputSchema: []byte(`{"type":"object","required":["value"],"properties":{"value":{"type":"string"}},"additionalProperties":false}`)}
 }
 
-func (t *blockingTool) Execute(ctx context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *blockingTool) Execute(ctx context.Context, _ models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	close(t.started)
 	<-t.release
 	t.canceled = ctx.Err() != nil
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "tool-ok"}}}, nil
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "tool-ok"}}}, nil
 }
 
 func TestInterruptLetsARunningToolFinish(t *testing.T) {
 	tool := &blockingTool{started: make(chan struct{}), release: make(chan struct{})}
-	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(tool))
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestInterruptLetsARunningToolFinish(t *testing.T) {
 
 	done := make(chan RunResult, 1)
 	go func() {
-		result, runErr := session.Prompt(context.Background(), core.UserMessage("use the tool"))
+		result, runErr := session.Prompt(context.Background(), models.UserMessage("use the tool"))
 		if runErr != nil {
 			t.Error(runErr)
 		}
@@ -173,7 +173,7 @@ func TestInterruptLetsARunningToolFinish(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the tool never started")
 	}
-	if err := session.Interrupt(context.Background(), core.UserMessage("change of plans")); err != nil {
+	if err := session.Interrupt(context.Background(), models.UserMessage("change of plans")); err != nil {
 		t.Fatal(err)
 	}
 	close(tool.release)
@@ -190,7 +190,7 @@ func TestInterruptLetsARunningToolFinish(t *testing.T) {
 	}
 	// The tool's result lands first, and the interrupt follows it.
 	messages := model.transcript(1)
-	if len(messages) < 4 || messages[2].Role != core.RoleToolResult || core.TextOf(messages[3]) != "change of plans" {
+	if len(messages) < 4 || messages[2].Role != models.RoleToolResult || models.TextOf(messages[3]) != "change of plans" {
 		t.Fatalf("second request = %v", roles(messages))
 	}
 }
@@ -201,7 +201,7 @@ func TestInterruptWithoutARunIsInvalidState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if err := session.Interrupt(context.Background(), core.UserMessage("anyone there?")); !core.IsCode(err, core.CodeInvalidState) {
+	if err := session.Interrupt(context.Background(), models.UserMessage("anyone there?")); !models.IsCode(err, models.CodeInvalidState) {
 		t.Fatalf("Interrupt with no Run = %v", err)
 	}
 }
@@ -211,13 +211,13 @@ func TestInterruptWithoutARunIsInvalidState(t *testing.T) {
 // write is the end of the Run.
 func TestAbortAfterTheRunBeganToEndStoresNothing(t *testing.T) {
 	journal := &journalTranscript{}
-	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "hi"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}), WithTranscript(journal))
+	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hi"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 	s.run.endingHook = s.Abort
-	if _, err := s.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := s.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(100 * time.Millisecond) // an abort write in flight would land by now
@@ -258,15 +258,15 @@ func TestSteerHonorsItsContext(t *testing.T) {
 
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := session.Steer(ended, core.UserMessage("late")); !core.IsCode(err, core.CodeCanceled) || !core.NotRun(err) {
+	if err := session.Steer(ended, models.UserMessage("late")); !models.IsCode(err, models.CodeCanceled) || !models.NotRun(err) {
 		t.Fatalf("Steer with an ended ctx = %v, want canceled, NotRun", err)
 	}
 
 	ctx, cancelTimeout := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancelTimeout()
 	started := time.Now()
-	err = session.FollowUp(ctx, core.UserMessage("stalled"))
-	if !core.IsCode(err, core.CodeDeadlineExceeded) || time.Since(started) > 2*time.Second {
+	err = session.FollowUp(ctx, models.UserMessage("stalled"))
+	if !models.IsCode(err, models.CodeDeadlineExceeded) || time.Since(started) > 2*time.Second {
 		t.Fatalf("FollowUp over a stalled store = %v after %v, want deadline_exceeded", err, time.Since(started))
 	}
 }
@@ -295,14 +295,14 @@ func firstOfKind(events []Event, kind EventKind) int {
 // written: it is stored outside the Run, with no RunID, not under the Run's.
 func TestSteerBeforeRunStartedHasNoRun(t *testing.T) {
 	var s *Session
-	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b")}}),
-		withRunStart(func(core.RunID) { _ = s.Steer(context.Background(), core.UserMessage("s")) }))
+	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}),
+		withRunStart(func(models.RunID) { _ = s.Steer(context.Background(), models.UserMessage("s")) }))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 	rec := recordAll(t, s)
-	if _, err := s.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := s.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	events := rec.events()
@@ -318,14 +318,14 @@ func TestSteerBeforeRunStartedHasNoRun(t *testing.T) {
 // A Notice from the run-start hook is stored outside the Run, like a Steer.
 func TestNoticeBeforeRunStartedHasNoRun(t *testing.T) {
 	var s *Session
-	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("a")}}),
-		withRunStart(func(core.RunID) { _, _ = s.Notice(context.Background(), "k", "t") }))
+	s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}),
+		withRunStart(func(models.RunID) { _, _ = s.Notice(context.Background(), "k", "t") }))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 	rec := recordAll(t, s)
-	if _, err := s.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := s.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	events := rec.events()
@@ -341,14 +341,14 @@ func TestNoticeBeforeRunStartedHasNoRun(t *testing.T) {
 // A Steer whose write lands after the Run's run_ended does not name the Run.
 func TestSteerAfterRunEndedHasNoRun(t *testing.T) {
 	for range 200 {
-		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("a")}}))
+		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		rec := recordAll(t, s)
 		done := make(chan struct{})
-		s.run.endingHook = func() { go func() { _ = s.Steer(context.Background(), core.UserMessage("late")); close(done) }() }
-		if _, err := s.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+		s.run.endingHook = func() { go func() { _ = s.Steer(context.Background(), models.UserMessage("late")); close(done) }() }
+		if _, err := s.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		<-done
@@ -362,12 +362,12 @@ func TestSteerAfterRunEndedHasNoRun(t *testing.T) {
 func TestAbortBeforeRunStartedIsStoredAfterIt(t *testing.T) {
 	for range 300 {
 		var s *Session
-		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("a")}}), withRunStart(func(core.RunID) { s.Abort() }))
+		s, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}), withRunStart(func(models.RunID) { s.Abort() }))
 		if err != nil {
 			t.Fatal(err)
 		}
 		rec := recordAll(t, s)
-		res, _ := s.Prompt(context.Background(), core.UserMessage("go"))
+		res, _ := s.Prompt(context.Background(), models.UserMessage("go"))
 		events := rec.events()
 		started, aborted, ended := firstOfKind(events, EventKindRunStarted), firstOfKind(events, EventKindAbortRequested), firstOfKind(events, EventKindRunEnded)
 		if started < 0 || aborted < started || ended < aborted {

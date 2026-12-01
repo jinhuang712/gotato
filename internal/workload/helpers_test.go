@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/host"
@@ -59,7 +59,7 @@ func play(ctx context.Context, runner *host.Runner, task reftasks.Task) (string,
 
 // stored counts the Messages a store holds, leaving out the answers repair
 // adds when a Session is opened.
-func stored(messages []core.Message) int {
+func stored(messages []models.Message) int {
 	n := 0
 	for _, m := range messages {
 		if !strings.HasPrefix(string(m.ID), "repair-") {
@@ -71,10 +71,10 @@ func stored(messages []core.Message) int {
 
 // shape is a Message without what differs between two plays of one task:
 // its ID, its usage and its model.
-func shape(messages []core.Message) string {
+func shape(messages []models.Message) string {
 	var b strings.Builder
 	for _, m := range messages {
-		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, core.TextOf(m), core.ReasoningOf(m))
+		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, models.TextOf(m), models.ReasoningOf(m))
 		for _, call := range m.ToolCalls {
 			fmt.Fprintf(&b, "|call %s %s %s", call.ID, call.ToolID, call.Arguments)
 		}
@@ -89,9 +89,9 @@ func shape(messages []core.Message) string {
 var errCrashed = errors.New("the instance died")
 
 // decodeRequests reads the logged requests back into values.
-func decodeRequests(t *testing.T, sent [][]byte) []core.ModelRequest {
+func decodeRequests(t *testing.T, sent [][]byte) []models.ModelRequest {
 	t.Helper()
-	requests := make([]core.ModelRequest, len(sent))
+	requests := make([]models.ModelRequest, len(sent))
 	for i, b := range sent {
 		if err := json.Unmarshal(b, &requests[i]); err != nil {
 			t.Fatal(err)
@@ -148,7 +148,7 @@ func stripCacheControl(v any) any {
 // Tools they loaded and, when cacheKey is not empty, that cache key, as another
 // process or an earlier version would have left it, and returns its ID. It
 // writes through the store: the Runner's own calls refuse the keys it sets.
-func plantRecord(t *testing.T, st store.Store, agent, cacheKey string, messages []core.Message) string {
+func plantRecord(t *testing.T, st store.Store, agent, cacheKey string, messages []models.Message) string {
 	t.Helper()
 	metadata := map[string]string{host.ReservedPrefix + "agent": agent}
 	if cacheKey != "" {

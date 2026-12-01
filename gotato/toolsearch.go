@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Fixed counts of one search: the top matches of a query are loaded, and the
@@ -24,7 +24,7 @@ func WithToolSearcher(searcher ToolSearcher) SessionOption {
 			return err
 		}
 		if searcher == nil {
-			return runtimeError(core.CodeInvalidArgument, "WithToolSearcher", "ToolSearcher is nil", nil)
+			return runtimeError(models.CodeInvalidArgument, "WithToolSearcher", "ToolSearcher is nil", nil)
 		}
 		c.toolSearcher = searcher
 		return nil
@@ -39,7 +39,7 @@ type searchTool struct {
 
 func (t *searchTool) setDescription(text string) { t.description = text }
 
-func (t *searchTool) Spec() core.ToolSpec {
+func (t *searchTool) Spec() models.ToolSpec {
 	schema, _ := json.Marshal(map[string]any{
 		"type":                 "object",
 		"additionalProperties": false,
@@ -60,39 +60,39 @@ func (t *searchTool) Spec() core.ToolSpec {
 			},
 		},
 	})
-	return core.ToolSpec{
-		ID:          core.SearchToolName,
-		Name:        core.SearchToolName,
+	return models.ToolSpec{
+		ID:          models.SearchToolName,
+		Name:        models.SearchToolName,
 		Description: t.description,
 		Sequential:  true,
 		InputSchema: schema,
 		// It changes only which Tools the Model sees, and those Tools pass
 		// the Effect cap like any other, so it stays visible under every cap.
-		Effect: core.ToolEffectRead,
+		Effect: models.ToolEffectRead,
 	}
 }
 
-func (t *searchTool) Execute(ctx context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t *searchTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	var input struct {
 		Names   []string `json:"names"`
 		Queries []string `json:"queries"`
 		Toolset string   `json:"toolset"`
 	}
 	if err := json.Unmarshal(use.Arguments, &input); err != nil {
-		return core.ToolResult{}, runtimeError(core.CodeToolArgumentFailure, core.SearchToolName, "cannot decode search arguments", err)
+		return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.SearchToolName, "cannot decode search arguments", err)
 	}
 	if len(input.Names) == 0 && len(input.Queries) == 0 && strings.TrimSpace(input.Toolset) == "" {
-		return core.ToolResult{}, runtimeError(core.CodeToolArgumentFailure, core.SearchToolName, "pass names, queries or toolset", nil)
+		return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.SearchToolName, "pass names, queries or toolset", nil)
 	}
 	var outcome searchOutcome
 	outcome.byNames(t.registry, input.Names)
 	if err := outcome.byQueries(ctx, t.registry, input.Queries); err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	outcome.found = slices.DeleteFunc(outcome.found, func(id string) bool { return slices.Contains(outcome.loaded, id) })
-	return core.ToolResult{
-		Status:      core.ToolResultStatusOK,
-		Content:     []core.ContentPart{{Kind: core.ContentKindText, Text: outcome.text(t.registry, input.Toolset)}},
+	return models.ToolResult{
+		Status:      models.ToolResultStatusOK,
+		Content:     []models.ContentPart{{Kind: models.ContentKindText, Text: outcome.text(t.registry, input.Toolset)}},
 		LoadedTools: outcome.loaded,
 	}, nil
 }
@@ -181,8 +181,8 @@ func (o *searchOutcome) text(registry *toolRegistry, toolset string) string {
 // loadWhy says why a committed Tool Result of call loaded id: search_tools
 // loads by names when id is among the names it was passed, and by query
 // otherwise; any other result is a call to a Tool that was not loaded.
-func loadWhy(call core.ToolCall, id string) ToolLoadedWhy {
-	if call.ToolID != core.SearchToolName {
+func loadWhy(call models.ToolCall, id string) ToolLoadedWhy {
+	if call.ToolID != models.SearchToolName {
 		return ToolLoadedWhyCall
 	}
 	var input struct {

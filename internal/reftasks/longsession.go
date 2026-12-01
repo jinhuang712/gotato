@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -97,7 +97,7 @@ func LongSession(cfg LongSessionConfig) Task {
 		Name:        name,
 		Instruction: "You read the logs of a batch, one part at a time, and say when you are done.",
 		Prompts:     prompts,
-		Tools:       []core.Tool{logsRead(cfg.ResultBytes)},
+		Tools:       []models.Tool{logsRead(cfg.ResultBytes)},
 		Model:       longSessionModel{parts: cfg.PerRun - 1},
 		Window:      cfg.Window,
 		Recap:       cfg.Recap,
@@ -117,8 +117,8 @@ func LongSession(cfg LongSessionConfig) Task {
 
 // logsRead is the Tool of the long_session task: it returns resultBytes of log
 // lines for a part of a Run, the same every time. Its Effect is read.
-func logsRead(resultBytes int) core.Tool {
-	tool, err := core.NewFuncTool(LogsReadID, "Reads one part of a batch's log.",
+func logsRead(resultBytes int) models.Tool {
+	tool, err := models.NewFuncTool(LogsReadID, "Reads one part of a batch's log.",
 		func(_ context.Context, in struct {
 			Run  int `json:"run" description:"the run's number"`
 			Part int `json:"part" description:"the part of the log"`
@@ -133,7 +133,7 @@ func logsRead(resultBytes int) core.Tool {
 	if err != nil {
 		panic(err)
 	}
-	return core.ToolWithEffect(tool, core.ToolEffectRead)
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
 // bytesPerToken is the estimate of the size of a token, in bytes.
@@ -149,7 +149,7 @@ func tokensOf(n int) int { return (n + bytesPerToken - 1) / bytesPerToken }
 // RequestTokens estimates the tokens of a request the way the long_session
 // task's fake Model and the workload driver both count them: the bytes of its
 // instruction, Messages and Tools ÷ 4.
-func RequestTokens(request core.ModelRequest) int {
+func RequestTokens(request models.ModelRequest) int {
 	messages, _ := json.Marshal(gotato.ForModel(request.Messages))
 	tools, _ := json.Marshal(request.Tools)
 	return tokensOf(len(request.SystemInstructions) + len(messages) + len(tools))
@@ -165,8 +165,8 @@ var (
 
 type longSessionModel struct{ parts int }
 
-// Stream implements core.Model.
-func (m longSessionModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (m longSessionModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	script := m.play(request)
 	// The reply reports what a provider reports: the request's tokens in, the
 	// reply's out.
@@ -177,23 +177,23 @@ func (m longSessionModel) Stream(_ context.Context, request core.ModelRequest) (
 			out += tokensOf(len(event.ToolCall.Arguments))
 		}
 	}
-	script[len(script)-1].Usage = core.Usage{InputTokens: uint64(RequestTokens(request)), OutputTokens: uint64(out)}
+	script[len(script)-1].Usage = models.Usage{InputTokens: uint64(RequestTokens(request)), OutputTokens: uint64(out)}
 	return playScript(script), nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m longSessionModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m longSessionModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func (m longSessionModel) play(request core.ModelRequest) testkit.Script {
+func (m longSessionModel) play(request models.ModelRequest) testkit.Script {
 	if len(request.Messages) == 0 {
 		return testkit.Text("Nothing to do.")
 	}
 	last := request.Messages[len(request.Messages)-1]
 	text := promptText(last)
 	switch {
-	case last.Role == core.RoleUser && itext.IsRecapAsk(text):
+	case last.Role == models.RoleUser && itext.IsRecapAsk(text):
 		return testkit.Text(longRecap)
-	case last.Role == core.RoleToolResult && last.ToolResult != nil:
+	case last.Role == models.RoleToolResult && last.ToolResult != nil:
 		match := longCallID.FindStringSubmatch(string(last.ToolResult.CallID))
 		if match == nil {
 			return testkit.Text("I lost my place.")
@@ -217,8 +217,8 @@ func (m longSessionModel) play(request core.ModelRequest) testkit.Script {
 }
 
 func (m longSessionModel) read(run, part int) testkit.Script {
-	return testkit.ToolCalls(core.ToolCall{
-		ID:        core.ToolCallID(fmt.Sprintf("call-%d-%d", run, part)),
+	return testkit.ToolCalls(models.ToolCall{
+		ID:        models.ToolCallID(fmt.Sprintf("call-%d-%d", run, part)),
 		ToolID:    LogsReadID,
 		Arguments: fmt.Appendf(nil, `{"run":%d,"part":%d}`, run, part),
 	})

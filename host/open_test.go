@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -68,7 +68,7 @@ func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 	}
 	for _, refusal := range refusals {
 		result, err := runner.Run(ctx, refusal.request)
-		if !errors.Is(err, host.ErrOverloaded) || !core.IsCode(err, host.CodeOverloaded) {
+		if !errors.Is(err, host.ErrOverloaded) || !models.IsCode(err, host.CodeOverloaded) {
 			t.Fatalf("%s: err = %v, want ErrOverloaded", refusal.name, err)
 		}
 		if result.SessionID != "" || result.Result.RunID != "" {
@@ -163,12 +163,12 @@ func checkActivationRejections(t *testing.T, instance *testkit.EventRecorder, id
 	// both before counting them.
 	// The two refusals differ by Session: the new one names none. Wait is
 	// called again on the same Events, so count by what they name.
-	seen := map[core.SessionID]bool{}
+	seen := map[models.SessionID]bool{}
 	if !instance.Wait(5*time.Second, func(e gotato.Event) bool {
 		if r, ok := e.(host.RunRejected); ok {
 			seen[r.SessionID] = true
 		}
-		return len(seen) >= 2 && seen[core.SessionID(idleID)]
+		return len(seen) >= 2 && seen[models.SessionID(idleID)]
 	}) {
 		t.Fatalf("want two run_rejected Events, one for the idle Session; got %v", instance.Kinds())
 	}
@@ -301,7 +301,7 @@ func TestRunnerSessionsPagesAndNeedsALister(t *testing.T) {
 	if err != nil || len(rest.Infos) != 1 || rest.Next != "" {
 		t.Fatalf("second page = %+v, %v; want the last Session", rest, err)
 	}
-	if _, err := runner.Sessions(ctx, store.ListQuery{Cursor: "nonsense"}); !core.IsCode(err, core.CodeInvalidArgument) {
+	if _, err := runner.Sessions(ctx, store.ListQuery{Cursor: "nonsense"}); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("a cursor the store did not make = %v, want invalid_argument", err)
 	}
 
@@ -314,7 +314,7 @@ func TestRunnerSessionsPagesAndNeedsALister(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = hidden.Close(ctx) })
-	if _, err := hidden.Sessions(ctx, store.ListQuery{}); !core.IsCode(err, core.CodeNotSupported) {
+	if _, err := hidden.Sessions(ctx, store.ListQuery{}); !models.IsCode(err, models.CodeNotSupported) {
 		t.Fatalf("Sessions over Records that do not list = %v, want not_supported", err)
 	}
 }

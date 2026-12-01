@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Abort cancels the current Run, and writes an AbortRequested Event before the
@@ -53,9 +53,9 @@ func (a *Session) abort() bool {
 func (a *Session) admissionError(operation string) error {
 	switch a.Status() {
 	case SessionStatusClosing:
-		return runtimeError(core.CodeSessionClosing, operation, "Session is closing", nil)
+		return runtimeError(models.CodeSessionClosing, operation, "Session is closing", nil)
 	case SessionStatusClosed:
-		return runtimeError(core.CodeSessionClosed, operation, "Session is closed", nil)
+		return runtimeError(models.CodeSessionClosed, operation, "Session is closed", nil)
 	default:
 		return nil
 	}
@@ -121,7 +121,7 @@ func (a *Session) serve(cmd sessionCommand) (closing bool) {
 		return false
 	}
 	a.life.setStatus(SessionStatusBusy)
-	var prompt *core.Message
+	var prompt *models.Message
 	if cmd.kind == commandPrompt {
 		prompt = &cmd.message
 	}

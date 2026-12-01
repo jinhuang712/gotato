@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The waits between attempts to reconnect a Watch: the first, doubled after
@@ -69,10 +69,10 @@ func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 			return ctx.Err()
 		}
 		switch {
-		case IsCode(err, codeCannotResume), IsCode(err, string(core.CodeNotFound)) && wt.connected:
+		case IsCode(err, codeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
 			wt.reset()
 			continue
-		case IsCode(err, string(core.CodeNotFound)):
+		case IsCode(err, string(models.CodeNotFound)):
 			wt.state(ConnStateLost, err)
 			return err
 		}

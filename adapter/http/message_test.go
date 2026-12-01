@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
@@ -28,7 +28,7 @@ func transcript(t *testing.T, in *instance, id string) string {
 	}
 	var parts []string
 	for _, m := range rec.Messages {
-		parts = append(parts, string(m.Role)+":"+core.TextOf(m))
+		parts = append(parts, string(m.Role)+":"+models.TextOf(m))
 	}
 	return strings.Join(parts, "|")
 }

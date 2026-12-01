@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const editOriginal = "alpha\nbeta\ngamma\nbeta\ndelta\n"
@@ -24,7 +24,7 @@ func TestEditApplies(t *testing.T) {
 		{OldText: "delta\n", NewText: "delta\nepsilon\n"},
 		{OldText: "alpha", NewText: "ALPHA"},
 	}})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := textOf(r); got != "Edited f.txt (+2 -1)" {
 		t.Fatalf("text = %q", got)
 	}
@@ -46,18 +46,18 @@ func TestEditTakesOneReplacementWithoutAList(t *testing.T) {
 	path := filepath.Join(ws, "f.txt")
 	writeFile(t, path, editOriginal)
 	r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt", OldText: "alpha", NewText: "ALPHA"})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := readFile(t, path); got != "ALPHA\nbeta\ngamma\nbeta\ndelta\n" {
 		t.Fatalf("content = %q", got)
 	}
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt", OldText: "ALPHA", NewText: "one",
 		Edits: []contract.Replacement{{OldText: "gamma", NewText: "three"}}})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := readFile(t, path); got != "one\nbeta\nthree\nbeta\ndelta\n" {
 		t.Fatalf("content = %q", got)
 	}
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt"})
-	wantStatus(t, r, core.ToolResultStatusFailed)
+	wantStatus(t, r, models.ToolResultStatusFailed)
 }
 
 // Every refusal is a failed result naming the edit, and leaves the file
@@ -81,7 +81,7 @@ func TestEditRefusals(t *testing.T) {
 			path := filepath.Join(ws, "f.txt")
 			writeFile(t, path, editOriginal)
 			r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "f.txt", Edits: c.edits})
-			wantStatus(t, r, core.ToolResultStatusFailed)
+			wantStatus(t, r, models.ToolResultStatusFailed)
 			wantContains(t, r, c.want)
 			if readFile(t, path) != editOriginal {
 				t.Fatal("refused edit changed the file")
@@ -94,13 +94,13 @@ func TestEditRefusals(t *testing.T) {
 func TestEditMissingAndOutside(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "nope.txt", Edits: []contract.Replacement{{OldText: "a", NewText: "b"}}})
-	wantStatus(t, r, core.ToolResultStatusFailed)
+	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "not found")
 
 	outside := filepath.Join(t.TempDir(), "o.txt")
 	writeFile(t, outside, "a\n")
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: outside, Edits: []contract.Replacement{{OldText: "a", NewText: "b"}}})
-	wantStatus(t, r, core.ToolResultStatusFailed)
+	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "inside")
 	if readFile(t, outside) != "a\n" {
 		t.Fatal("outside file changed")

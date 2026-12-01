@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // --min-tokens skips a stretch too short to compact and says so; --keep-messages 0
@@ -93,12 +93,12 @@ func TestContextCompactRecapModelIsAChoice(t *testing.T) {
 			t.Errorf("%s: %+v, want recap %q", name, got, tc.recap)
 		}
 		var doc struct {
-			Messages []core.Message `json:"messages"`
+			Messages []models.Message `json:"messages"`
 		}
 		h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
 		hasRecap := false
 		for _, m := range doc.Messages {
-			text := core.TextOf(m)
+			text := models.TextOf(m)
 			hasRecap = hasRecap || strings.Contains(text, "<recap n=\"1\">")
 			if strings.Contains(text, itext.RecapAskPrefix) {
 				t.Errorf("%s: the ask was stored", name)

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // taskIDBytes is how many random bytes name a background task.
@@ -23,7 +23,7 @@ type Task struct {
 	// ID names the task.
 	ID string
 	// Session is the Session whose call started it.
-	Session core.SessionID
+	Session models.SessionID
 	// Command is the shell command it runs.
 	Command string
 	// PID is the process ID of its shell, which leads its process group.
@@ -47,7 +47,7 @@ type task struct {
 }
 
 // startTask starts command in ws as a background task of session.
-func (s *Sandbox) startTask(session core.SessionID, ws, command string) core.ToolResult {
+func (s *Sandbox) startTask(session models.SessionID, ws, command string) models.ToolResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// [LIVENESS] a closed Sandbox starts no task that nothing would stop.

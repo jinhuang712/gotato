@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const (
@@ -55,11 +55,11 @@ func (r ReadBack) PageBytes() int {
 // read_segment once the Context holds a Segment, which Originals says by also
 // listing them (Segments() []gotato.Segment, as OriginalsOf does). An
 // Originals that does not list them gets read_segment from the start.
-func (r ReadBack) Tools(context.Context) ([]core.Tool, error) {
+func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 	if r.Originals == nil {
-		return nil, core.ErrorOf(core.CodeInvalidArgument, "record: ReadBack has no Originals")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: ReadBack has no Originals")
 	}
-	tools := []core.Tool{r.resultTool()}
+	tools := []models.Tool{r.resultTool()}
 	if segments, listed := r.segments(); !listed || len(segments) > 0 {
 		tools = append(tools, r.segmentTool())
 	}

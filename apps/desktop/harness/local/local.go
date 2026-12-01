@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
@@ -39,7 +39,7 @@ type Config struct {
 	Socket string
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// on its provider.
-	NewModel func(model, effort string) (core.Model, error)
+	NewModel func(model, effort string) (models.Model, error)
 }
 
 // Local is a Harness with the services it was assembled from.
@@ -59,7 +59,7 @@ func New(cfg Config) (*Local, error) {
 	// the Harness is built after them.
 	l.sandbox, err = sandbox.New(sandbox.Config{
 		TaskDir:   tasks,
-		Workspace: func(session core.SessionID) (string, error) { return l.Workspace(session) },
+		Workspace: func(session models.SessionID) (string, error) { return l.Workspace(session) },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("local: start the sandbox: %w", err)
@@ -100,8 +100,8 @@ func taskDir(dataDir string) (string, error) {
 }
 
 // pinWith pins a workspace's snapshot for a Run.
-func pinWith(reg *registry.Registry) func(core.SessionID, string) (func(), error) {
-	return func(session core.SessionID, workspace string) (func(), error) {
+func pinWith(reg *registry.Registry) func(models.SessionID, string) (func(), error) {
+	return func(session models.SessionID, workspace string) (func(), error) {
 		_, release, err := reg.Pin(session, workspace)
 		return release, err
 	}

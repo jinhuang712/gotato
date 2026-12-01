@@ -7,7 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The sizes of the usage table, in points.
@@ -80,7 +80,7 @@ func (a *App) costCells(turns []timeline.TurnUsage) (rows [][]string, total []st
 
 // rowCells are the cells of a row before its cost: its name, the 4 counts
 // of tokens and the first token.
-func rowCells(name string, u core.Usage, firstToken string) []string {
+func rowCells(name string, u models.Usage, firstToken string) []string {
 	return append(append([]string{name}, usageNumbers(u)...), firstToken)
 }
 
@@ -102,7 +102,7 @@ func firstToken(d time.Duration) string {
 // usageNumbers are the 4 counts of tokens of a row. Input is what was sent
 // fresh, so the three input columns add up to the prompt: the model counts
 // the cached tokens inside InputTokens.
-func usageNumbers(u core.Usage) []string {
+func usageNumbers(u models.Usage) []string {
 	fresh := u.InputTokens - min(u.InputTokens, u.CacheReadTokens+u.CacheWriteTokens)
 	return []string{thousands(int(fresh)), thousands(int(u.CacheReadTokens)), thousands(int(u.CacheWriteTokens)), thousands(int(u.OutputTokens))}
 }

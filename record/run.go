@@ -4,21 +4,21 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // RunInfo is the per-Run record kept in a Record: what its RunStarted and
 // RunEnded Events say.
 type RunInfo struct {
-	RunID      core.RunID       `json:"run_id"`
+	RunID      models.RunID     `json:"run_id"`
 	Status     gotato.RunStatus `json:"status"`
 	Error      string           `json:"error,omitempty"`
 	StartedAt  time.Time        `json:"started_at"`
 	EndedAt    time.Time        `json:"ended_at,omitzero"`
 	Turns      uint32           `json:"turns"`
 	ToolCalls  uint32           `json:"tool_calls"`
-	Usage      core.Usage       `json:"usage"`
+	Usage      models.Usage     `json:"usage"`
 	StopReason string           `json:"stop_reason,omitempty"`
 	// RequestID is the caller's identifier of the request that started the
 	// Run (RunStarted.RequestID).
@@ -87,7 +87,7 @@ func (s *Record) endRun(run RunInfo) {
 
 // interruptRun ends a Run that started and never ended, because the writer
 // that ran it stopped, as failed with "interrupted".
-func (s *Record) interruptRun(runID core.RunID) {
+func (s *Record) interruptRun(runID models.RunID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	header := s.header()
@@ -99,7 +99,7 @@ func (s *Record) interruptRun(runID core.RunID) {
 }
 
 // Usage returns the aggregated usage across recorded Runs.
-func (s *Record) Usage() core.Usage {
+func (s *Record) Usage() models.Usage {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.usage

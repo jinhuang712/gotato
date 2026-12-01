@@ -13,10 +13,10 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/examples/larkbot/internal/fakelark"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -30,7 +30,7 @@ func TestTwoInstancesForwardToTheWriter(t *testing.T) {
 	}
 	started, release := make(chan struct{}), make(chan struct{})
 	a := newInstance(t, st, "pod-a", gatedModel(started, release))
-	b := newInstance(t, st, "pod-b", testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
+	b := newInstance(t, st, "pod-b", testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		t.Error("instance B must not call its model")
 		return testkit.Text("wrong"), nil
 	}))
@@ -78,8 +78,8 @@ func TestTwoInstancesForwardToTheWriter(t *testing.T) {
 	}
 	var users []string
 	for _, m := range rec.Messages {
-		if m.Role == core.RoleUser {
-			users = append(users, core.TextOf(m))
+		if m.Role == models.RoleUser {
+			users = append(users, models.TextOf(m))
 		}
 	}
 	if len(users) != 2 || users[0] != "first" || users[1] != "second" {
@@ -120,7 +120,7 @@ func TestFailedForwardTellsTheUserOnce(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
 	a := newInstance(t, st, "pod-a", gatedModel(started, release))
-	b := newInstance(t, st, "pod-b", testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
+	b := newInstance(t, st, "pod-b", testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("wrong"), nil
 	}))
 	b.bot.retry = retryPolicy{} // no retry: the failed forward is told at once
@@ -158,7 +158,7 @@ type larkInstance struct {
 	ackDelay  atomic.Int64 // ns to wait before answering /lark/event (events are processed first)
 }
 
-func newLarkInstance(t *testing.T, st storeParts, name, fakeURL string, model core.Model) *larkInstance {
+func newLarkInstance(t *testing.T, st storeParts, name, fakeURL string, model models.Model) *larkInstance {
 	t.Helper()
 	li := &larkInstance{}
 	srv := httptest.NewUnstartedServer(nil)
@@ -212,7 +212,7 @@ func newLarkInstance(t *testing.T, st storeParts, name, fakeURL string, model co
 }
 
 func slowModel(d time.Duration) *testkit.FuncModel {
-	return testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	return testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		select {
 		case <-time.After(d):
 		case <-ctx.Done():
@@ -230,8 +230,8 @@ func userTexts(t *testing.T, r *host.Runner, id string) []string {
 	}
 	var users []string
 	for _, m := range rec.Messages {
-		if m.Role == core.RoleUser {
-			users = append(users, core.TextOf(m))
+		if m.Role == models.RoleUser {
+			users = append(users, models.TextOf(m))
 		}
 	}
 	return users
@@ -338,7 +338,7 @@ func TestReplyOnTheInstanceWithoutTheRunIsForwarded(t *testing.T) {
 	h, _, start := newFake(t)
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	gated := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
+	gated := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		once.Do(func() { close(entered) })
 		select {
 		case <-release:
@@ -404,7 +404,7 @@ func seedPicking(n int, want ...int) int64 {
 // (same event, same message_id) that lands on the other instance is handled
 // again. This test documents today's behavior; it is not a goal.
 func TestRedeliveryToAnotherInstanceCurrentlyDuplicates(t *testing.T) {
-	setup := func(t *testing.T, model func() core.Model, picks ...int) (fl *fakelark.Server, a, b *larkInstance) {
+	setup := func(t *testing.T, model func() models.Model, picks ...int) (fl *fakelark.Server, a, b *larkInstance) {
 		st, _ := store.NewFileStore(t.TempDir())
 		h, _, start := newFake(t)
 		a = newLarkInstance(t, st, "pod-a", h.url, model())
@@ -416,7 +416,7 @@ func TestRedeliveryToAnotherInstanceCurrentlyDuplicates(t *testing.T) {
 	}
 
 	t.Run("run still going: the text is queued into the Run twice", func(t *testing.T) {
-		fl, a, b := setup(t, func() core.Model { return slowModel(1500 * time.Millisecond) }, 0, 1)
+		fl, a, b := setup(t, func() models.Model { return slowModel(1500 * time.Millisecond) }, 0, 1)
 		sent := fl.Deliver(context.Background(), "oc_x", "hello", "", "")
 		if sent.Redeliveries() != 1 || sent.Deliveries[0].Endpoint == sent.Deliveries[1].Endpoint {
 			t.Fatalf("scenario did not play: %+v", sent.Deliveries)
@@ -437,7 +437,7 @@ func TestRedeliveryToAnotherInstanceCurrentlyDuplicates(t *testing.T) {
 	})
 
 	t.Run("run already ended: a second Run and a second card", func(t *testing.T) {
-		fl, a, b := setup(t, func() core.Model { return slowModel(0) }, 0, 1)
+		fl, a, b := setup(t, func() models.Model { return slowModel(0) }, 0, 1)
 		sent := fl.Deliver(context.Background(), "oc_x", "hello", "", "")
 		if sent.Redeliveries() != 1 || sent.Deliveries[0].Endpoint == sent.Deliveries[1].Endpoint {
 			t.Fatalf("scenario did not play: %+v", sent.Deliveries)
@@ -455,7 +455,7 @@ func TestRedeliveryToAnotherInstanceCurrentlyDuplicates(t *testing.T) {
 	})
 
 	t.Run("the same instance catches the redelivery", func(t *testing.T) {
-		fl, a, b := setup(t, func() core.Model { return slowModel(0) }, 0, 0)
+		fl, a, b := setup(t, func() models.Model { return slowModel(0) }, 0, 0)
 		sent := fl.Deliver(context.Background(), "oc_x", "hello", "", "")
 		if sent.Redeliveries() != 1 || sent.Deliveries[0].Endpoint != sent.Deliveries[1].Endpoint {
 			t.Fatalf("scenario did not play: %+v", sent.Deliveries)

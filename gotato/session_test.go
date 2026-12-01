@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func TestSessionPromptEventsAndClose(t *testing.T) {
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "hello"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindTextDelta, Text: "hello"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -20,11 +20,11 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := agent.Prompt(context.Background(), core.UserMessage("hi"))
+	result, err := agent.Prompt(context.Background(), models.UserMessage("hi"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != RunStatusCompleted || core.TextOf(*result.FinalMessage) != "hello" {
+	if result.Status != RunStatusCompleted || models.TextOf(*result.FinalMessage) != "hello" {
 		t.Fatalf("unexpected result: %+v", result)
 	}
 	if result.Metrics.Turns != 1 || result.Metrics.TextBytes != uint64(len("hello")) {
@@ -33,7 +33,7 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 	if got := agent.Status(); got != SessionStatusIdle {
 		t.Fatalf("status after Run = %s", got)
 	}
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("again")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("again")); err != nil {
 		t.Fatal(err)
 	}
 	if err := agent.Close(context.Background()); err != nil {
@@ -42,7 +42,7 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 	if got := agent.Status(); got != SessionStatusClosed {
 		t.Fatalf("status after Close = %s", got)
 	}
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("closed")); !core.IsCode(err, core.CodeSessionClosed) {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("closed")); !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("expected closed error, got %v", err)
 	}
 
@@ -51,8 +51,8 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 	// Event: a duplicate or late terminal Event must fail this test.
 	var kinds []EventKind
 	var turnEnded *TurnEnded
-	terminals := map[core.RunID]int{}
-	lastKind := map[core.RunID]EventKind{}
+	terminals := map[models.RunID]int{}
+	lastKind := map[models.RunID]EventKind{}
 	for {
 		event, nextErr := stream.Next(context.Background())
 		if errors.Is(nextErr, io.EOF) {
@@ -108,7 +108,7 @@ func TestSessionPromptEventsAndClose(t *testing.T) {
 func TestSessionAbort(t *testing.T) {
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
-	model := &testModel{started: started, block: block, scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestSessionAbort(t *testing.T) {
 
 	resultCh := make(chan error, 1)
 	go func() {
-		_, promptErr := agent.Prompt(context.Background(), core.UserMessage("cancel me"))
+		_, promptErr := agent.Prompt(context.Background(), models.UserMessage("cancel me"))
 		resultCh <- promptErr
 	}()
 	select {
@@ -142,7 +142,7 @@ func TestSessionAbort(t *testing.T) {
 	agent.Abort()
 	select {
 	case err := <-resultCh:
-		if !core.IsCode(err, core.CodeCanceled) {
+		if !models.IsCode(err, models.CodeCanceled) {
 			t.Fatalf("prompt error = %v", err)
 		}
 	case <-time.After(time.Second):
@@ -153,20 +153,20 @@ func TestSessionAbort(t *testing.T) {
 func TestSessionSingleFlight(t *testing.T) {
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
-	model := &testModel{started: started, block: release, scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{started: started, block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	first := make(chan error, 1)
-	go func() { _, runErr := agent.Prompt(context.Background(), core.UserMessage("first")); first <- runErr }()
+	go func() { _, runErr := agent.Prompt(context.Background(), models.UserMessage("first")); first <- runErr }()
 	select {
 	case <-started:
 	case <-time.After(time.Second):
 		t.Fatal("Model was not called")
 	}
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("second")); !core.IsCode(err, core.CodeBusy) {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("second")); !models.IsCode(err, models.CodeBusy) {
 		t.Fatalf("expected busy, got %v", err)
 	}
 	close(release)
@@ -177,14 +177,14 @@ func TestSessionSingleFlight(t *testing.T) {
 
 func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 	release := make(chan struct{})
-	model := &testModel{block: release, scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
 	promptDone := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), core.UserMessage("blocking"))
+		_, runErr := agent.Prompt(context.Background(), models.UserMessage("blocking"))
 		promptDone <- runErr
 	}()
 	deadline := time.Now().Add(10 * time.Second)
@@ -219,9 +219,9 @@ func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 // A Tool Call's Signature is the adapter's: the Session stores it with the
 // call and sends it back on the next Turn unchanged.
 func TestToolCallSignatureIsStoredAndReplayed(t *testing.T) {
-	model := &testModel{scripts: [][]core.ModelEvent{
-		{{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`), Signature: []byte("item-1")}}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
-		{{Kind: core.ModelEventKindTextDelta, Text: "final"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
+	model := &testModel{scripts: [][]models.ModelEvent{
+		{{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`), Signature: []byte("item-1")}}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
+		{{Kind: models.ModelEventKindTextDelta, Text: "final"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
 	}}
 	transcript := &recordingTranscript{}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), WithTranscript(transcript))
@@ -229,7 +229,7 @@ func TestToolCallSignatureIsStoredAndReplayed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), core.UserMessage("use tool")); err != nil {
+	if _, err := agent.Prompt(context.Background(), models.UserMessage("use tool")); err != nil {
 		t.Fatal(err)
 	}
 	messages := transcript.Messages()
@@ -251,11 +251,11 @@ func TestSessionToolLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := agent.Prompt(context.Background(), core.UserMessage("use tool"))
+	result, err := agent.Prompt(context.Background(), models.UserMessage("use tool"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if core.TextOf(*result.FinalMessage) != "final" {
+	if models.TextOf(*result.FinalMessage) != "final" {
 		t.Fatalf("unexpected final message: %+v", result.FinalMessage)
 	}
 	tool.mu.Lock()
@@ -270,18 +270,18 @@ func TestSessionToolLoop(t *testing.T) {
 }
 
 func TestPromptRejectsBlankParts(t *testing.T) {
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	for _, message := range []core.Message{core.UserMessage(""), core.UserMessage("   "), {Role: core.RoleUser}} {
-		if _, err := agent.Prompt(context.Background(), message); !core.IsCode(err, core.CodeInvalidArgument) {
+	for _, message := range []models.Message{models.UserMessage(""), models.UserMessage("   "), {Role: models.RoleUser}} {
+		if _, err := agent.Prompt(context.Background(), message); !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Fatalf("Prompt(%+v) err = %v, want invalid_argument", message, err)
 		}
 	}
-	image := core.Message{Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindImage, Data: []byte{1, 2, 3}, MIMEType: "image/png"}}}
+	image := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindImage, Data: []byte{1, 2, 3}, MIMEType: "image/png"}}}
 	if _, err := agent.Prompt(context.Background(), image); err != nil {
 		t.Fatalf("image-only prompt rejected: %v", err)
 	}
@@ -300,12 +300,12 @@ func TestSharedFeedOverAPlainTranscriptContinuesItsNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = sub.Close() }()
-	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}), withFeed(feed))
+	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}), withFeed(feed))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
-	if _, err := s.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := s.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	if first := next(t, sub); first.Head().Number != 6 {
@@ -325,7 +325,7 @@ func TestRefusedContinueFreesAdmissionBeforeItAnswers(t *testing.T) {
 		if _, err := s.Continue(context.Background()); err == nil {
 			t.Fatal("Continue on an empty Session succeeded")
 		}
-		if _, err := s.InspectContext(context.Background()); core.IsCode(err, core.CodeBusy) {
+		if _, err := s.InspectContext(context.Background()); models.IsCode(err, models.CodeBusy) {
 			t.Fatalf("InspectContext after a refused Continue was busy (round %d)", i)
 		}
 	}

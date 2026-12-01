@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/runs"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Admission names the Run an Admitter is asked about.
@@ -148,7 +148,7 @@ func (r *Runner) endAdmission(release func()) func() {
 // answered as limit_exceeded. The Admitter's own error stays in the chain, for
 // errors.Is.
 func refusedByAdmitter(err error) error {
-	if typed, ok := errors.AsType[*core.RuntimeError](err); ok {
+	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
 		if typed.NotRun {
 			return err
 		}
@@ -156,7 +156,7 @@ func refusedByAdmitter(err error) error {
 		marked.NotRun, marked.Cause = true, err
 		return &marked
 	}
-	refused := core.ErrorOf(core.CodeLimitExceeded, "host: "+err.Error())
+	refused := models.ErrorOf(models.CodeLimitExceeded, "host: "+err.Error())
 	refused.NotRun, refused.Cause = true, err
 	return refused
 }

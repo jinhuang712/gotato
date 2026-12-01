@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // runState is what one Run counts as it goes, with the methods that end it.
@@ -14,10 +14,10 @@ type runState struct {
 	a       *Session
 	ctx     context.Context // the caller's, which the Run's last write uses
 	runCtx  context.Context // the Run's own, canceled by Abort
-	runID   core.RunID
+	runID   models.RunID
 	started time.Time
 
-	usage                  core.Usage
+	usage                  models.Usage
 	toolCalls              uint32
 	turns                  uint32
 	truncatedContinuations uint32
@@ -38,19 +38,19 @@ func (st *runState) metrics() RunMetrics {
 	}
 }
 
-func (st *runState) setTurn(turn core.TurnNumber) {
+func (st *runState) setTurn(turn models.TurnNumber) {
 	st.a.run.mu.Lock()
 	st.a.run.turn = turn
 	st.a.run.mu.Unlock()
 }
 
-func (st *runState) currentTurn() core.TurnNumber {
+func (st *runState) currentTurn() models.TurnNumber {
 	st.a.run.mu.Lock()
 	defer st.a.run.mu.Unlock()
 	return st.a.run.turn
 }
 
-func (st *runState) header(turn core.TurnNumber) Header {
+func (st *runState) header(turn models.TurnNumber) Header {
 	return NewHeader(st.a.def.id, st.runID, turn)
 }
 
@@ -58,7 +58,7 @@ func (st *runState) header(turn core.TurnNumber) Header {
 // end without exactly one RunEnded, so it is staged even when the Run
 // failed on a write: a Journal that has stopped refuses it too, and then
 // nothing was stored, and nothing is sent.
-func (st *runState) end(turn core.TurnNumber, result RunResult, extra func(*RunEnded)) *core.RuntimeError {
+func (st *runState) end(turn models.TurnNumber, result RunResult, extra func(*RunEnded)) *models.RuntimeError {
 	a := st.a
 	// From here on no Abort can start a write, and no Steer, FollowUp or
 	// Interrupt is taken into a queue (see sendControl): what is queued now is
@@ -102,15 +102,15 @@ func (st *runState) end(turn core.TurnNumber, result RunResult, extra func(*RunE
 
 // fail ends the Run with err: it closes the Tool calls left open, writes
 // RunEnded, and returns the failed result with err.
-func (st *runState) fail(err *core.RuntimeError) (RunResult, error) {
+func (st *runState) fail(err *models.RuntimeError) (RunResult, error) {
 	if err == nil {
-		err = runtimeError(core.CodeInternalInvariant, "Run", "nil terminal error", nil)
+		err = runtimeError(models.CodeInternalInvariant, "Run", "nil terminal error", nil)
 	}
 	result := RunResult{RunID: st.runID, Status: RunStatusFailed, Usage: st.usage, Metrics: st.metrics(), Error: err}
-	if errors.Is(err.Cause, context.Canceled) || err.Code == core.CodeCanceled {
+	if errors.Is(err.Cause, context.Canceled) || err.Code == models.CodeCanceled {
 		result.Status = RunStatusCanceled
 	}
-	if err.Code == core.CodeDeadlineExceeded {
+	if err.Code == models.CodeDeadlineExceeded {
 		result.Status = RunStatusDeadlineExceeded
 	}
 	turn := st.currentTurn()
@@ -123,7 +123,7 @@ func (st *runState) fail(err *core.RuntimeError) (RunResult, error) {
 // settle ends the Run as completed with assistant as its final Message, and
 // says so when a TurnStopper stopped it (decision). When the write that ends
 // it fails, the Run failed instead.
-func (st *runState) settle(turn core.TurnNumber, assistant core.Message, decision StopDecision) (RunResult, error) {
+func (st *runState) settle(turn models.TurnNumber, assistant models.Message, decision StopDecision) (RunResult, error) {
 	final := assistant.Clone()
 	result := RunResult{RunID: st.runID, Status: RunStatusCompleted, FinalMessage: &final, Usage: st.usage, Metrics: st.metrics()}
 	writeErr := st.end(turn, result, func(e *RunEnded) {
@@ -146,15 +146,15 @@ func (st *runState) settle(turn core.TurnNumber, assistant core.Message, decisio
 // reads its reply. The Model is called once, and once more when it refuses the
 // request as too long before any output and a TurnPreparer shortened it. A
 // non-nil failure is an error of the Run itself; modelErr is the Model's.
-func (st *runState) callModel(turn core.TurnNumber, runStart int) (assistant core.Message, usage core.Usage, modelErr *core.RuntimeError, failure *core.RuntimeError) {
+func (st *runState) callModel(turn models.TurnNumber, runStart int) (assistant models.Message, usage models.Usage, modelErr *models.RuntimeError, failure *models.RuntimeError) {
 	current, assembleErr := st.buildTurn(turn)
 	if assembleErr != nil {
-		return core.Message{}, core.Usage{}, nil, assembleErr
+		return models.Message{}, models.Usage{}, nil, assembleErr
 	}
 	// The Model is called here, once, and once more when it refuses the
 	// request as too long before any output and a TurnPreparer shortened it.
 	if _, failure = st.prepareCall(turn, runStart, &current, nil); failure != nil {
-		return core.Message{}, core.Usage{}, nil, failure
+		return models.Message{}, models.Usage{}, nil, failure
 	}
 	assistant, usage, modelErr, failure = st.callOnce(turn, &current)
 	// A refusal before any output is the one failure a shorter request
@@ -165,26 +165,26 @@ func (st *runState) callModel(turn core.TurnNumber, runStart int) (assistant cor
 	refused := modelErr
 	changed, failure := st.prepareCall(turn, runStart, &current, refused)
 	if failure != nil {
-		return core.Message{}, core.Usage{}, nil, failure
+		return models.Message{}, models.Usage{}, nil, failure
 	}
 	if !changed {
 		// Nothing shortened the request: the refusal stands.
-		return core.Message{}, core.Usage{}, refused, nil
+		return models.Message{}, models.Usage{}, refused, nil
 	}
 	return st.callOnce(turn, &current)
 }
 
 // refusedBeforeOutput reports whether modelErr refused the request as too long
 // before the reply had any output.
-func refusedBeforeOutput(modelErr *core.RuntimeError, assistant core.Message) bool {
-	return modelErr != nil && modelErr.Code == core.CodeContextOverflow &&
+func refusedBeforeOutput(modelErr *models.RuntimeError, assistant models.Message) bool {
+	return modelErr != nil && modelErr.Code == models.CodeContextOverflow &&
 		len(assistant.Parts) == 0 && len(assistant.ToolCalls) == 0
 }
 
 // prepareCall gives the TurnPreparers their chance before a model call, with
 // the refusal of the last call if any. When one rewrote the Transcript, it
 // builds current again and reports changed.
-func (st *runState) prepareCall(turn core.TurnNumber, runStart int, current *turnBuild, refused *core.RuntimeError) (changed bool, failure *core.RuntimeError) {
+func (st *runState) prepareCall(turn models.TurnNumber, runStart int, current *turnBuild, refused *models.RuntimeError) (changed bool, failure *models.RuntimeError) {
 	a := st.a
 	changed, prepareErr := st.prepareTurn(turn, runStart, current.request, asError(refused))
 	if prepareErr != nil || !changed {
@@ -209,16 +209,16 @@ func (st *runState) prepareCall(turn core.TurnNumber, runStart int, current *tur
 
 // callOnce writes the model call of current and calls the Model once. A
 // non-nil failure is an error of the Run itself; modelErr is the Model's.
-func (st *runState) callOnce(turn core.TurnNumber, current *turnBuild) (assistant core.Message, usage core.Usage, modelErr *core.RuntimeError, failure *core.RuntimeError) {
+func (st *runState) callOnce(turn models.TurnNumber, current *turnBuild) (assistant models.Message, usage models.Usage, modelErr *models.RuntimeError, failure *models.RuntimeError) {
 	a := st.a
 	contextBuilt := current.contextBuilt(st.header(turn))
 	// The model call is written before the Model is called, so a writer
 	// that can no longer write stops here, and the store's time stays out
 	// of the model's.
-	assistantID := core.MessageID(nextID("message"))
+	assistantID := models.MessageID(nextID("message"))
 	a.stage(contextBuilt, ReplyStarted{Header: st.header(turn), MessageID: assistantID})
 	if err := a.flush(st.runCtx); err != nil {
-		return core.Message{}, core.Usage{}, nil, err
+		return models.Message{}, models.Usage{}, nil, err
 	}
 	assistant, usage, modelErr = a.readAssistant(st.runCtx, st.runID, turn, assistantID, current.request)
 	st.usage = addUsage(st.usage, usage)
@@ -227,7 +227,7 @@ func (st *runState) callOnce(turn core.TurnNumber, current *turnBuild) (assistan
 
 // executeRun runs the one canonical Loop. A nil prompt is a Continue: the Run
 // appends no user Message and picks up the committed transcript as it stands.
-func (a *Session) executeRun(ctx context.Context, prompt *core.Message) (RunResult, error) {
+func (a *Session) executeRun(ctx context.Context, prompt *models.Message) (RunResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -257,7 +257,7 @@ func (a *Session) executeRun(ctx context.Context, prompt *core.Message) (RunResu
 			return st.fail(err)
 		}
 	}
-	for turn := core.TurnNumber(1); ; turn++ {
+	for turn := models.TurnNumber(1); ; turn++ {
 		if more, result, err := st.runTurn(turn, runStart); !more {
 			return result, err
 		}
@@ -268,8 +268,8 @@ func (a *Session) executeRun(ctx context.Context, prompt *core.Message) (RunResu
 // the function that unregisters it when the Run is over. failure is a panic in
 // the host's withRunStart function, which fails the Run once RunStarted is
 // stored.
-func (a *Session) beginRun(cancel context.CancelFunc) (core.RunID, func(), *core.RuntimeError) {
-	runID := core.RunID(nextID("run"))
+func (a *Session) beginRun(cancel context.CancelFunc) (models.RunID, func(), *models.RuntimeError) {
+	runID := models.RunID(nextID("run"))
 	a.run.mu.Lock()
 	a.run.id = runID
 	a.run.turn = 0
@@ -279,11 +279,11 @@ func (a *Session) beginRun(cancel context.CancelFunc) (core.RunID, func(), *core
 	a.run.stop = cancel
 	a.run.mu.Unlock()
 	a.run.inRun.Store(true)
-	var failure *core.RuntimeError
+	var failure *models.RuntimeError
 	if a.host.onRunStart != nil {
 		// [LIVENESS] a panic in the host's withRunStart function fails this Run, not the process.
 		if err := callHost("WithRunStart", func() error { a.host.onRunStart(runID); return nil }); err != nil {
-			failure = runtimeError(core.CodeExtensionFailure, "WithRunStart", PublicText(err, "withRunStart failed"), err)
+			failure = runtimeError(models.CodeExtensionFailure, "WithRunStart", PublicText(err, "withRunStart failed"), err)
 		}
 	}
 	return runID, func() {
@@ -301,10 +301,10 @@ func (a *Session) beginRun(cancel context.CancelFunc) (core.RunID, func(), *core
 }
 
 // commitPrompt commits the Prompt's user Message as the Run's first.
-func (st *runState) commitPrompt(prompt *core.Message) *core.RuntimeError {
+func (st *runState) commitPrompt(prompt *models.Message) *models.RuntimeError {
 	a := st.a
 	if prompt.ID == "" {
-		prompt.ID = core.MessageID(nextID("message"))
+		prompt.ID = models.MessageID(nextID("message"))
 	}
 	prompt.RunID = st.runID
 	if err := a.commitMessage(*prompt); err != nil {
@@ -316,13 +316,13 @@ func (st *runState) commitPrompt(prompt *core.Message) *core.RuntimeError {
 
 // failTurn ends the Run as failed by err. It is fail in the form runTurn
 // returns: the Run does not go on.
-func (st *runState) failTurn(err *core.RuntimeError) (bool, RunResult, error) {
+func (st *runState) failTurn(err *models.RuntimeError) (bool, RunResult, error) {
 	result, runErr := st.fail(err)
 	return false, result, runErr
 }
 
 // settleTurn ends the Run as completed with assistant as its final Message.
-func (st *runState) settleTurn(turn core.TurnNumber, assistant core.Message, decision StopDecision) (bool, RunResult, error) {
+func (st *runState) settleTurn(turn models.TurnNumber, assistant models.Message, decision StopDecision) (bool, RunResult, error) {
 	result, err := st.settle(turn, assistant, decision)
 	return false, result, err
 }
@@ -330,7 +330,7 @@ func (st *runState) settleTurn(turn core.TurnNumber, assistant core.Message, dec
 // runTurn runs one Turn: it builds the request, calls the Model, commits the
 // reply and runs the Tool calls it asks for. It reports more when the Run goes
 // on to another Turn; otherwise the Run has ended, with result and err.
-func (st *runState) runTurn(turn core.TurnNumber, runStart int) (more bool, result RunResult, err error) {
+func (st *runState) runTurn(turn models.TurnNumber, runStart int) (more bool, result RunResult, err error) {
 	a, runCtx := st.a, st.runCtx
 	if failure := contextFailure(runCtx, "turn"); failure != nil {
 		return st.failTurn(failure)
@@ -365,8 +365,8 @@ func (st *runState) runTurn(turn core.TurnNumber, runStart int) (more bool, resu
 
 	// A Message with Tool calls stopped for them, unless the output limit
 	// cut it off: StopReasonMaxTokens stays, so a TurnStopper sees the cut-off.
-	if len(t.assistant.ToolCalls) > 0 && t.assistant.StopReason != core.StopReasonMaxTokens {
-		t.assistant.StopReason = core.StopReasonToolCalls
+	if len(t.assistant.ToolCalls) > 0 && t.assistant.StopReason != models.StopReasonMaxTokens {
+		t.assistant.StopReason = models.StopReasonToolCalls
 	}
 	if commitErr := a.commitMessage(t.assistant); commitErr != nil {
 		return st.failTurn(asRuntimeError(commitErr))
@@ -387,7 +387,7 @@ func (st *runState) runTurn(turn core.TurnNumber, runStart int) (more bool, resu
 
 // prepareTurn gives the TurnPreparers their chance before a model call. It
 // reports whether one rewrote the Transcript.
-func (st *runState) prepareTurn(turn core.TurnNumber, runStart int, request core.ModelRequest, refusal error) (bool, *core.RuntimeError) {
+func (st *runState) prepareTurn(turn models.TurnNumber, runStart int, request models.ModelRequest, refusal error) (bool, *models.RuntimeError) {
 	a := st.a
 	if len(a.def.extensions.preparers) == 0 {
 		return false, nil
@@ -413,7 +413,7 @@ func (st *runState) prepareTurn(turn core.TurnNumber, runStart int, request core
 // Notices wait in the same queue and go in with them, in the order they
 // arrived. A notice never keeps a Run going: at settlement they are committed
 // only when a Steer or FollowUp is, and otherwise wait for the next Run.
-func (a *Session) consumeControl(ctx context.Context, runID core.RunID, turn core.TurnNumber, items *lease) (bool, *core.RuntimeError) {
+func (a *Session) consumeControl(ctx context.Context, runID models.RunID, turn models.TurnNumber, items *lease) (bool, *models.RuntimeError) {
 	// [DATA-LOSS] a message taken and not committed goes back to the queue, whatever stops the commits.
 	defer items.putBack()
 	injected := false
@@ -435,10 +435,10 @@ func (a *Session) consumeControl(ctx context.Context, runID core.RunID, turn cor
 // commitContinuation commits the Message of item, a control Message the Loop
 // continues with, and stores its MessageCommitted with the source that
 // produced it. taken is the lease the Message was taken under.
-func (a *Session) commitContinuation(ctx context.Context, runID core.RunID, turn core.TurnNumber, item control, taken *lease) *core.RuntimeError {
+func (a *Session) commitContinuation(ctx context.Context, runID models.RunID, turn models.TurnNumber, item control, taken *lease) *models.RuntimeError {
 	message, source := item.message, item.source
 	if message.ID == "" {
-		message.ID = core.MessageID(nextID("message"))
+		message.ID = models.MessageID(nextID("message"))
 	}
 	message.RunID = runID
 	if err := a.commitMessage(message); err != nil {
@@ -454,7 +454,7 @@ func (a *Session) commitContinuation(ctx context.Context, runID core.RunID, turn
 // committed, and settles it: it would fail again in the next Run, so it does
 // not go back to the queue. taken is nil for a message that never waited.
 // [FAILURE-CLASS] a message whose commit failed is dropped, not put back, or every Run that takes it fails on it.
-func (a *Session) dropUncommitted(runID core.RunID, turn core.TurnNumber, id core.MessageID, source MessageSource, taken *lease) {
+func (a *Session) dropUncommitted(runID models.RunID, turn models.TurnNumber, id models.MessageID, source MessageSource, taken *lease) {
 	if taken == nil {
 		return
 	}
@@ -466,7 +466,7 @@ func (a *Session) dropUncommitted(runID core.RunID, turn core.TurnNumber, id cor
 // terminal Event, and stores a MessageDropped for each. Nothing may continue
 // after RunEnded, so a leftover control Message must not silently reappear
 // inside the next Run.
-func (a *Session) discardControl(runID core.RunID, turn core.TurnNumber) {
+func (a *Session) discardControl(runID models.RunID, turn models.TurnNumber) {
 	for _, queued := range a.queue.drain(false) {
 		a.stage(MessageDropped{Header: NewHeader(a.def.id, runID, turn), MessageID: queued.message.ID, Source: queued.source, Why: "run_ended"})
 	}

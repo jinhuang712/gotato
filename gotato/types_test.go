@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func TestRunResultCloneIsolatesErrorDetails(t *testing.T) {
 	result := RunResult{
 		Status: RunStatusFailed,
-		Error:  &core.RuntimeError{Code: core.CodeToolExecutionFailure, Message: "boom", Details: map[string]string{"tool": "echo"}},
+		Error:  &models.RuntimeError{Code: models.CodeToolExecutionFailure, Message: "boom", Details: map[string]string{"tool": "echo"}},
 	}
 	clone := result.Clone()
 	clone.Error.Details["tool"] = "changed"
@@ -29,17 +29,17 @@ func TestOversizedToolResultIsAFailedResultNotAFailedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("status %q, err %v", result.Status, err)
 	}
-	var found *core.ToolResult
+	var found *models.ToolResult
 	for _, m := range session.Transcript().Messages() {
 		if m.ToolResult != nil {
 			found = m.ToolResult
 		}
 	}
-	if found == nil || found.Status != core.ToolResultStatusFailed || !found.Executed {
+	if found == nil || found.Status != models.ToolResultStatusFailed || !found.Executed {
 		t.Fatalf("tool result = %+v, want failed and executed", found)
 	}
 	if !strings.Contains(found.Content[0].Text, "too large") {
@@ -47,8 +47,8 @@ func TestOversizedToolResultIsAFailedResultNotAFailedRun(t *testing.T) {
 	}
 }
 
-func runIDsOf(messages []core.Message) map[core.RunID]int {
-	out := map[core.RunID]int{}
+func runIDsOf(messages []models.Message) map[models.RunID]int {
+	out := map[models.RunID]int{}
 	for _, message := range messages {
 		out[message.RunID]++
 	}
@@ -58,17 +58,17 @@ func runIDsOf(messages []core.Message) map[core.RunID]int {
 // Every Message a Run commits carries the Run's ID: the prompt, each reply,
 // and each tool result; a later Run's carry its own.
 func TestMessagesCarryTheRunThatCommittedThem(t *testing.T) {
-	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done"), finalScript("second")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("second")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	first, err := agent.Prompt(context.Background(), core.UserMessage("use tool"))
+	first, err := agent.Prompt(context.Background(), models.UserMessage("use tool"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := agent.Prompt(context.Background(), core.UserMessage("again"))
+	second, err := agent.Prompt(context.Background(), models.UserMessage("again"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestMessagesCarryTheRunThatCommittedThem(t *testing.T) {
 // A Steer and a FollowUp the Run takes in belong to that Run.
 func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 	model := &recordingModel{
-		scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
+		scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -108,14 +108,14 @@ func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		result, runErr := agent.Prompt(context.Background(), core.UserMessage("use tool"))
+		result, runErr := agent.Prompt(context.Background(), models.UserMessage("use tool"))
 		done <- outcome{result, runErr}
 	}()
 	waitForCall(t, model.started, 0)
-	if err := agent.Steer(context.Background(), core.UserMessage("prefer metric units")); err != nil {
+	if err := agent.Steer(context.Background(), models.UserMessage("prefer metric units")); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.FollowUp(context.Background(), core.UserMessage("and then summarize")); err != nil {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("and then summarize")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
@@ -130,9 +130,9 @@ func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 	steered := 0
 	for _, message := range agent.Transcript().Messages() {
 		if message.RunID != got.result.RunID {
-			t.Fatalf("%s Message %q has RunID %q, want the Run's %q", message.Role, core.TextOf(message), message.RunID, got.result.RunID)
+			t.Fatalf("%s Message %q has RunID %q, want the Run's %q", message.Role, models.TextOf(message), message.RunID, got.result.RunID)
 		}
-		if text := core.TextOf(message); text == "prefer metric units" || text == "and then summarize" {
+		if text := models.TextOf(message); text == "prefer metric units" || text == "and then summarize" {
 			steered++
 		}
 	}
@@ -143,16 +143,16 @@ func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 
 // The continuation the Loop writes after a cut-off Turn belongs to the Run.
 func TestContinuationMessageCarriesTheRun(t *testing.T) {
-	cut := []core.ModelEvent{{Kind: core.ModelEventKindReasoningDelta, Text: "thinking"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonMaxTokens}}
+	cut := []models.ModelEvent{{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonMaxTokens}}
 	limits := DefaultLimits()
 	limits.MaxTruncatedContinuations = 2
-	model := &recordingModel{scripts: [][]core.ModelEvent{cut, finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{cut, finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), core.UserMessage("work"))
+	result, err := agent.Prompt(context.Background(), models.UserMessage("work"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestContinuationMessageCarriesTheRun(t *testing.T) {
 		if message.RunID != result.RunID {
 			t.Fatalf("%s Message has RunID %q, want %q", message.Role, message.RunID, result.RunID)
 		}
-		found = found || core.TextOf(message) == TruncatedContinuationText
+		found = found || models.TextOf(message) == TruncatedContinuationText
 	}
 	if !found {
 		t.Fatal("no continuation Message in the Transcript")
@@ -171,14 +171,14 @@ func TestContinuationMessageCarriesTheRun(t *testing.T) {
 // History a Session starts with did not come from a Run: its RunID stays
 // empty, and the Run's own Messages carry the Run's.
 func TestHistoryOutsideARunHasNoRunID(t *testing.T) {
-	history := &memoryTranscript{messages: []core.Message{core.UserMessage("earlier"), core.AssistantMessage("earlier reply")}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("ok")}}
+	history := &memoryTranscript{messages: []models.Message{models.UserMessage("earlier"), models.AssistantMessage("earlier reply")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(history))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), core.UserMessage("now"))
+	result, err := agent.Prompt(context.Background(), models.UserMessage("now"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,11 +192,11 @@ func TestHistoryOutsideARunHasNoRunID(t *testing.T) {
 // request built from a transcript is the same bytes with or without it, and
 // the model sees nothing of it.
 func TestRunIDNeverReachesTheModel(t *testing.T) {
-	with := []core.Message{
-		{ID: "m1", RunID: "run-secret-1", Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "hi"}}},
-		{ID: "m2", RunID: "run-secret-1", Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "hello"}}},
+	with := []models.Message{
+		{ID: "m1", RunID: "run-secret-1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hi"}}},
+		{ID: "m2", RunID: "run-secret-1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},
 	}
-	without := []core.Message{with[0], with[1]}
+	without := []models.Message{with[0], with[1]}
 	without[0].RunID, without[1].RunID = "", ""
 
 	got, _ := json.Marshal(ForModel(with))
@@ -205,14 +205,14 @@ func TestRunIDNeverReachesTheModel(t *testing.T) {
 		t.Fatalf("ForModel kept the RunID:\n%s\nwant\n%s", got, want)
 	}
 
-	a := &recordingModel{scripts: [][]core.ModelEvent{finalScript("ok")}}
-	b := &recordingModel{scripts: [][]core.ModelEvent{finalScript("ok")}}
-	for model, history := range map[*recordingModel][]core.Message{a: with, b: without} {
-		agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(&memoryTranscript{messages: append([]core.Message(nil), history...)}))
+	a := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
+	b := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
+	for model, history := range map[*recordingModel][]models.Message{a: with, b: without} {
+		agent, err := NewSession(context.Background(), WithModel(model), WithTranscript(&memoryTranscript{messages: append([]models.Message(nil), history...)}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := agent.Prompt(context.Background(), core.UserMessage("next")); err != nil {
+		if _, err := agent.Prompt(context.Background(), models.UserMessage("next")); err != nil {
 			t.Fatal(err)
 		}
 		_ = agent.Close(context.Background())

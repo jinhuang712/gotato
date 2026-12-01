@@ -10,8 +10,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // assembleRequest lays out one ModelRequest from a built Context and the
@@ -36,7 +36,7 @@ import (
 // the one in ContextBuilt and in ContextInspection, covers them too, so it
 // differs from this one for such a Session. Without a catalog the two are the
 // same. To compare with a Session, use its own inspection (Session.InspectContext).
-func assembleRequest(built ModelContext, tools []core.ToolSpec) (core.ModelRequest, string) {
+func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
 	if hasTagMeta(built.Messages) {
@@ -45,20 +45,20 @@ func assembleRequest(built ModelContext, tools []core.ToolSpec) (core.ModelReque
 		}
 		system += TagsSentence
 	}
-	request := core.ModelRequest{
+	request := models.ModelRequest{
 		SystemInstructions: system,
 		Messages:           messages,
 		Tools:              cloneToolSpecs(tools),
 	}
 	sort.Slice(request.Tools, func(i, j int) bool { return request.Tools[i].ID < request.Tools[j].ID })
 	if request.SystemInstructions != "" {
-		request.CacheBreakpoints = append(request.CacheBreakpoints, core.CacheBreakpoint{After: core.CacheAnchorAfterSystem})
+		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterSystem})
 	}
 	if len(request.Tools) > 0 {
-		request.CacheBreakpoints = append(request.CacheBreakpoints, core.CacheBreakpoint{After: core.CacheAnchorAfterTools})
+		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterTools})
 	}
 	if len(messages) > 0 {
-		request.CacheBreakpoints = append(request.CacheBreakpoints, core.CacheBreakpoint{After: core.CacheAnchorAfterMessage, Index: len(messages) - 1})
+		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterMessage, Index: len(messages) - 1})
 	}
 	return request, prefixHash(request)
 }
@@ -74,15 +74,15 @@ func assembleRequest(built ModelContext, tools []core.ToolSpec) (core.ModelReque
 // value stays), Tool Result content and SafeError, so neither a
 // user, outside data nor the model's own words can speak as the system. A Part
 // marked MetaTag is Gotato's own tagged text and is left as it is.
-func ForModel(messages []core.Message) []core.Message {
-	out := make([]core.Message, 0, len(messages))
+func ForModel(messages []models.Message) []models.Message {
+	out := make([]models.Message, 0, len(messages))
 	for _, message := range messages {
-		if message.StopReason == core.StopReasonCutOff {
+		if message.StopReason == models.StopReasonCutOff {
 			continue
 		}
-		if message.Role == core.RoleNotice {
+		if message.Role == models.RoleNotice {
 			// A notice reaches the model as tagged text the system wrote.
-			out = append(out, core.Message{Role: core.RoleNotice, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: renderNotice(message)}}})
+			out = append(out, models.Message{Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: renderNotice(message)}}})
 			continue
 		}
 		out = append(out, messageForModel(message))
@@ -92,9 +92,9 @@ func ForModel(messages []core.Message) []core.Message {
 
 // messageForModel is message reduced to the fields a provider needs, with its
 // text escaped as ForModel says.
-func messageForModel(message core.Message) core.Message {
-	m := core.Message{Role: message.Role, ToolCalls: cloneToolCalls(message.ToolCalls)}
-	m.Parts = make([]core.ContentPart, 0, len(message.Parts))
+func messageForModel(message models.Message) models.Message {
+	m := models.Message{Role: message.Role, ToolCalls: cloneToolCalls(message.ToolCalls)}
+	m.Parts = make([]models.ContentPart, 0, len(message.Parts))
 	for _, part := range message.Parts {
 		if _, tagged := part.Metadata[MetaTag]; !tagged {
 			part.Text = escapePartText(part)
@@ -112,8 +112,8 @@ func messageForModel(message core.Message) core.Message {
 
 // toolResultForModel is a copy of source reduced to the fields a provider
 // needs, with its text escaped as ForModel says.
-func toolResultForModel(source *core.ToolResult) *core.ToolResult {
-	result := core.ToolResult{CallID: source.CallID, Status: source.Status, SafeError: text.EscapeTags(source.SafeError), LoadedTools: slices.Clone(source.LoadedTools)}
+func toolResultForModel(source *models.ToolResult) *models.ToolResult {
+	result := models.ToolResult{CallID: source.CallID, Status: source.Status, SafeError: text.EscapeTags(source.SafeError), LoadedTools: slices.Clone(source.LoadedTools)}
 	result.Content = cloneParts(source.Content)
 	for j := range result.Content {
 		if _, tagged := result.Content[j].Metadata[MetaTag]; !tagged {
@@ -127,18 +127,18 @@ func toolResultForModel(source *core.ToolResult) *core.ToolResult {
 // escapePartText escapes the text of a text or json Part. A json Part is sent
 // to the model as text, so it is escaped too, with the JSON escape for "<"
 // (backslash, u, 0, 0, 3, c) in place of "&lt;" so the JSON keeps its value.
-func escapePartText(part core.ContentPart) string {
+func escapePartText(part models.ContentPart) string {
 	switch part.Kind {
-	case core.ContentKindText:
+	case models.ContentKindText:
 		return text.EscapeTags(part.Text)
-	case core.ContentKindJSON:
+	case models.ContentKindJSON:
 		return text.EscapeTagsAs(part.Text, jsonLessThan)
 	}
 	return part.Text
 }
 
 // prefixHash hashes system + tools + messages[:len-1].
-func prefixHash(request core.ModelRequest) string {
+func prefixHash(request models.ModelRequest) string {
 	h := sha256.New()
 	h.Write([]byte(request.SystemInstructions))
 	h.Write([]byte{0})
@@ -163,7 +163,7 @@ func prefixHash(request core.ModelRequest) string {
 // buildContext runs the ContextBuilder under the same panic guard as an
 // Extension and falls back to the snapshot's system instructions when the
 // builder leaves them empty.
-func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *core.RuntimeError) {
+func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *models.RuntimeError) {
 	var built ModelContext
 	if err := guard("ContextBuilder", func() error {
 		result, failure := a.def.contextBuilder.Build(ctx, snapshot)
@@ -176,7 +176,7 @@ func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (M
 		built.SystemInstructions = snapshot.SystemInstructions
 	}
 	if built.Messages == nil {
-		built.Messages = []core.Message{}
+		built.Messages = []models.Message{}
 	}
 	return built, nil
 }
@@ -188,10 +188,10 @@ func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (M
 // The request is laid out for prompt caching: static system and tools first,
 // the append-only history last. A Turn and InspectContext both call it, so an
 // inspection shows the bytes a Turn sends.
-func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (ModelContext, core.ModelRequest, string, *core.RuntimeError) {
+func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (ModelContext, models.ModelRequest, string, *models.RuntimeError) {
 	built, err := a.buildContext(ctx, snapshot)
 	if err != nil {
-		return ModelContext{}, core.ModelRequest{}, "", err
+		return ModelContext{}, models.ModelRequest{}, "", err
 	}
 	if !a.def.extensions.empty() {
 		view := snapshot
@@ -199,7 +199,7 @@ func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (M
 		view.Messages = built.Messages
 		transformed, err := a.def.extensions.transformContext(ctx, view)
 		if err != nil {
-			return ModelContext{}, core.ModelRequest{}, "", err
+			return ModelContext{}, models.ModelRequest{}, "", err
 		}
 		built.Messages = transformed
 	}
@@ -238,14 +238,14 @@ func (e ContextEstimate) Total() int {
 // request: the instruction and the tools come from request, the Messages from
 // built, sorted by what they are. A Message is sized as the model receives it
 // (see ForModel).
-func estimateRequest(built ModelContext, request core.ModelRequest) ContextEstimate {
+func estimateRequest(built ModelContext, request models.ModelRequest) ContextEstimate {
 	return estimateContext(built, ForModel(built.Messages), request)
 }
 
 // estimateContext is estimateRequest with sent, the Messages of built as
 // ForModel reduces them: one for each Message of built that is not cut off, in
 // the same order.
-func estimateContext(built ModelContext, sent []core.Message, request core.ModelRequest) ContextEstimate {
+func estimateContext(built ModelContext, sent []models.Message, request models.ModelRequest) ContextEstimate {
 	tools, _ := json.Marshal(request.Tools)
 	est := ContextEstimate{
 		System:   estimatedTokens(len(request.SystemInstructions)),
@@ -259,7 +259,7 @@ func estimateContext(built ModelContext, sent []core.Message, request core.Model
 	next := 0
 	for i := range built.Messages {
 		message := &built.Messages[i]
-		if message.StopReason == core.StopReasonCutOff {
+		if message.StopReason == models.StopReasonCutOff {
 			continue
 		}
 		encoded.Reset()
@@ -289,7 +289,7 @@ func estimatedTokens(n int) int {
 
 // isSegmentMessage reports whether a Message renders a Segment: it holds a
 // Part of the segment, recap or tool_calls tag.
-func isSegmentMessage(message *core.Message) bool {
+func isSegmentMessage(message *models.Message) bool {
 	for _, part := range message.Parts {
 		switch part.Metadata[MetaTag] {
 		case TagSegment, TagRecap, TagToolCalls:
@@ -303,13 +303,13 @@ func isSegmentMessage(message *core.Message) bool {
 type turnBuild struct {
 	snapshot ContextSnapshot
 	built    ModelContext
-	request  core.ModelRequest
+	request  models.ModelRequest
 	prefix   string
 }
 
 // buildTurn makes the request of this Turn from the Transcript as it
 // stands. A TurnPreparer that rewrote the Transcript has it built again.
-func (st *runState) buildTurn(turn core.TurnNumber) (turnBuild, *core.RuntimeError) {
+func (st *runState) buildTurn(turn models.TurnNumber) (turnBuild, *models.RuntimeError) {
 	a := st.a
 	messages, failure := a.history.messages()
 	if failure != nil {

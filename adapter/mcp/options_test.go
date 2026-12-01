@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -16,14 +16,14 @@ import (
 // then destructive.
 func TestDefaultEffectIsForToolsWithNoAnnotations(t *testing.T) {
 	set := newSet(t, inMemory(t, newServer()),
-		gmcp.WithDefaultEffect(core.ToolEffectRead),
-		gmcp.WithToolEffect("get_order", core.ToolEffectWriteLocal))
+		gmcp.WithDefaultEffect(models.ToolEffectRead),
+		gmcp.WithToolEffect("get_order", models.ToolEffectWriteLocal))
 	got := specs(t, set)
-	want := map[string]core.ToolEffect{
-		"bare":       core.ToolEffectRead,          // no annotations: the default
-		"get_order":  core.ToolEffectWriteLocal,    // WithToolEffect beats annotations
-		"send_mail":  core.ToolEffectWriteExternal, // annotations beat the default
-		"delete_all": core.ToolEffectDestructive,
+	want := map[string]models.ToolEffect{
+		"bare":       models.ToolEffectRead,          // no annotations: the default
+		"get_order":  models.ToolEffectWriteLocal,    // WithToolEffect beats annotations
+		"send_mail":  models.ToolEffectWriteExternal, // annotations beat the default
+		"delete_all": models.ToolEffectDestructive,
 	}
 	for name, effect := range want {
 		if got[name].Effect != effect {
@@ -32,13 +32,13 @@ func TestDefaultEffectIsForToolsWithNoAnnotations(t *testing.T) {
 	}
 	// WithToolEffect also beats the default on a tool with no annotations.
 	set = newSet(t, inMemory(t, newServer()),
-		gmcp.WithDefaultEffect(core.ToolEffectRead), gmcp.WithToolEffect("bare", core.ToolEffectWriteExternal))
-	if got := specs(t, set)["bare"].Effect; got != core.ToolEffectWriteExternal {
+		gmcp.WithDefaultEffect(models.ToolEffectRead), gmcp.WithToolEffect("bare", models.ToolEffectWriteExternal))
+	if got := specs(t, set)["bare"].Effect; got != models.ToolEffectWriteExternal {
 		t.Errorf("bare effect = %q, want write_external", got)
 	}
 	// Without the option the fallback is unchanged.
 	set = newSet(t, inMemory(t, newServer()))
-	if got := specs(t, set)["bare"].Effect; got != core.ToolEffectDestructive {
+	if got := specs(t, set)["bare"].Effect; got != models.ToolEffectDestructive {
 		t.Errorf("bare effect = %q, want destructive", got)
 	}
 	if _, err := gmcp.NewToolSet("a", inMemory(t, newServer()), gmcp.WithDefaultEffect("bogus")); err == nil {
@@ -52,17 +52,17 @@ func TestDefaultEffectDoesNotTouchEmptyAnnotations(t *testing.T) {
 	server := sdk.NewServer(&sdk.Implementation{Name: "s", Version: "1"}, nil)
 	server.AddTool(&sdk.Tool{Name: "empty", Annotations: &sdk.ToolAnnotations{}, InputSchema: map[string]any{"type": "object"}},
 		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) { return textResult("x"), nil })
-	set := newSet(t, inMemory(t, server), gmcp.WithDefaultEffect(core.ToolEffectRead))
-	if got := specs(t, set)["empty"].Effect; got != core.ToolEffectDestructive {
+	set := newSet(t, inMemory(t, server), gmcp.WithDefaultEffect(models.ToolEffectRead))
+	if got := specs(t, set)["empty"].Effect; got != models.ToolEffectDestructive {
 		t.Fatalf("empty annotations effect = %q, want destructive", got)
 	}
 }
 
 func TestSequentialWritesMarksEveryToolAboveRead(t *testing.T) {
-	set := newSet(t, inMemory(t, newServer()), gmcp.WithSequentialWrites(), gmcp.WithToolEffect("echo", core.ToolEffectWriteLocal))
+	set := newSet(t, inMemory(t, newServer()), gmcp.WithSequentialWrites(), gmcp.WithToolEffect("echo", models.ToolEffectWriteLocal))
 	got := specs(t, set)
 	for name, spec := range got {
-		if want := spec.Effect != core.ToolEffectRead; spec.Sequential != want {
+		if want := spec.Effect != models.ToolEffectRead; spec.Sequential != want {
 			t.Errorf("%s (effect %q) Sequential = %v, want %v", name, spec.Effect, spec.Sequential, want)
 		}
 	}
@@ -116,13 +116,13 @@ func TestToolRenameChangesOnlyTheNameTheModelSees(t *testing.T) {
 	set := newSet(t, inMemory(t, newServer()),
 		gmcp.WithToolRename(func(name string) string { return "crm_" + name }),
 		// The server's own name keys the Effect and the filter.
-		gmcp.WithToolEffect("bare", core.ToolEffectRead),
+		gmcp.WithToolEffect("bare", models.ToolEffectRead),
 		gmcp.WithToolFilter(func(tool *sdk.Tool) bool { return tool.Name != "delete_all" }))
 	got := specs(t, set)
 	if _, ok := got["crm_delete_all"]; ok {
 		t.Fatal("the filter must see the server's name and drop delete_all")
 	}
-	if got["crm_bare"].Effect != core.ToolEffectRead || got["crm_bare"].Name != "crm_bare" {
+	if got["crm_bare"].Effect != models.ToolEffectRead || got["crm_bare"].Name != "crm_bare" {
 		t.Fatalf("crm_bare = %+v, want the Effect set under the server's name", got["crm_bare"])
 	}
 	if _, ok := got["bare"]; ok {

@@ -3,16 +3,16 @@ package gotato_test
 import (
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The host calls, as a test outside the core reaches them: through
 // internal/hostlink, with the type of each asserted once, as package host does.
 var (
 	withFeed         = hostlink.WithFeed.(func(*gotato.Feed) gotato.SessionOption)
-	withRunStart     = hostlink.WithRunStart.(func(func(core.RunID)) gotato.SessionOption)
+	withRunStart     = hostlink.WithRunStart.(func(func(models.RunID)) gotato.SessionOption)
 	withQueueHandoff = hostlink.WithQueueHandoff.(func() gotato.SessionOption)
 	withRequestID    = hostlink.WithRequestID.(func(string) gotato.SessionOption)
 	requeue          = hostlink.Requeue.(func(*gotato.Session, []gotato.Queued) []gotato.Queued)

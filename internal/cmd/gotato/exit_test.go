@@ -9,16 +9,16 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // defaultsOf says what an error of the code says about its request when it is
-// made: core.ErrorOf for the core's codes, the host package's own errors for its
+// made: models.ErrorOf for the core's codes, the host package's own errors for its
 // codes (not_writer is made with an address and is not run and retryable, as
 // draining and overloaded are).
-func defaultsOf(code core.ErrorCode) *core.RuntimeError {
-	var sentinel *core.RuntimeError
+func defaultsOf(code models.ErrorCode) *models.RuntimeError {
+	var sentinel *models.RuntimeError
 	switch code {
 	case host.CodeDraining:
 		errors.As(host.ErrDraining, &sentinel)
@@ -29,9 +29,9 @@ func defaultsOf(code core.ErrorCode) *core.RuntimeError {
 	case host.CodeAlreadyExists:
 		errors.As(host.ErrSessionExists, &sentinel)
 	case host.CodeNotWriter:
-		sentinel = &core.RuntimeError{Code: code, NotRun: true, Retryable: true}
+		sentinel = &models.RuntimeError{Code: code, NotRun: true, Retryable: true}
 	default:
-		sentinel = core.ErrorOf(code, "x")
+		sentinel = models.ErrorOf(code, "x")
 	}
 	return sentinel
 }
@@ -44,15 +44,15 @@ func TestRunbookErrorTableMatchesTheCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[core.ErrorCode]bool{}
+	seen := map[models.ErrorCode]bool{}
 	for line := range strings.SplitSeq(string(data), "\n") {
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
 		if len(cells) < 6 || !strings.HasPrefix(strings.TrimSpace(cells[0]), "`") {
 			continue
 		}
-		code := core.ErrorCode(strings.Trim(strings.TrimSpace(cells[0]), "`"))
+		code := models.ErrorCode(strings.Trim(strings.TrimSpace(cells[0]), "`"))
 		known := false
-		for _, c := range append(core.ErrorCodes(), host.ErrorCodes()...) {
+		for _, c := range append(models.ErrorCodes(), host.ErrorCodes()...) {
 			known = known || c == code
 		}
 		if !known {
@@ -79,7 +79,7 @@ func TestRunbookErrorTableMatchesTheCode(t *testing.T) {
 			t.Errorf("%s: the table says exit %s, the tool exits %d", code, cells[4], exitOfCode[code])
 		}
 	}
-	for _, code := range append(core.ErrorCodes(), host.ErrorCodes()...) {
+	for _, code := range append(models.ErrorCodes(), host.ErrorCodes()...) {
 		if !seen[code] {
 			t.Errorf("docs/runtime/RUNBOOK.md has no row for %s", code)
 		}

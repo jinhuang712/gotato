@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const (
@@ -355,7 +355,7 @@ func SubscribeUntil(done func(Event) bool) SubscribeOption {
 // before the Run starts.
 func SubscribeNextRun() []SubscribeOption {
 	var mu sync.Mutex
-	var run core.RunID
+	var run models.RunID
 	return []SubscribeOption{
 		SubscribeFilter(func(e Event) bool {
 			mu.Lock()

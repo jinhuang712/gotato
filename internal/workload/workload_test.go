@@ -5,9 +5,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -68,7 +68,7 @@ func TestReferenceWorkload(t *testing.T) {
 	// arguments, once in the tool.
 	failures := taskReport(t, report, "tool_error").Failures
 	if len(failures) != 2 ||
-		failures[0].Cause != workload.CauseModel || failures[0].Code != string(core.CodeToolArgumentFailure) ||
+		failures[0].Cause != workload.CauseModel || failures[0].Code != string(models.CodeToolArgumentFailure) ||
 		failures[1].Cause != workload.CauseTool || failures[1].Example != "order 7 not found" {
 		t.Fatalf("tool_error failures = %+v", failures)
 	}
@@ -113,9 +113,9 @@ func TestWorkloadOnAFileStore(t *testing.T) {
 
 // usageModel reports usage on every call, as a provider would: 1,000 input
 // tokens, 800 of them read from the cache, and 50 output tokens.
-type usageModel struct{ inner core.Model }
+type usageModel struct{ inner models.Model }
 
-func (m usageModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m usageModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	stream, err := m.inner.Stream(ctx, request)
 	if err != nil {
 		return nil, err
@@ -126,8 +126,8 @@ func (m usageModel) Stream(ctx context.Context, request core.ModelRequest) (core
 		if err != nil {
 			break
 		}
-		if event.Kind == core.ModelEventKindDone {
-			events = append(events, core.ModelEvent{Kind: core.ModelEventKindUsage, Usage: core.Usage{
+		if event.Kind == models.ModelEventKindDone {
+			events = append(events, models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: models.Usage{
 				InputTokens: 1000, CacheReadTokens: 800, OutputTokens: 50, TotalTokens: 1050,
 			}})
 		}
@@ -137,7 +137,7 @@ func (m usageModel) Stream(ctx context.Context, request core.ModelRequest) (core
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m usageModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m usageModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestCostAndCacheHitRate(t *testing.T) {
 	price := workload.Price{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
@@ -168,12 +168,12 @@ func TestCostAndCacheHitRate(t *testing.T) {
 // failingModel fails every call, as a provider that is down would.
 type failingModel struct{}
 
-func (failingModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
-	return nil, core.ErrorOf(core.CodeModelFailure, "provider unavailable")
+func (failingModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {
+	return nil, models.ErrorOf(models.CodeModelFailure, "provider unavailable")
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (failingModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (failingModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestFailedRunsAreAttributed(t *testing.T) {
 	report, err := workload.Run(context.Background(), workload.Config{Model: failingModel{}}, []reftasks.Task{reftasks.LookupTask()})
@@ -185,7 +185,7 @@ func TestFailedRunsAreAttributed(t *testing.T) {
 		t.Fatalf("report = %+v", report)
 	}
 	if failures[0].Kind != workload.KindCheck || failures[0].Cause != workload.CauseModel ||
-		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != string(core.CodeModelFailure) {
+		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != string(models.CodeModelFailure) {
 		t.Fatalf("failures = %+v", failures)
 	}
 }

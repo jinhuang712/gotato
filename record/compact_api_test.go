@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -79,7 +79,7 @@ ref msg:m09
 		t.Errorf("tagged Parts = %d, want the header, two tool_calls blocks and four refs", tagged)
 	}
 	// The kept tail is the latest Run, word for word, after the Segment.
-	if tail := f.rec.Tail(); len(tail) != 2 || core.TextOf(tail[0]) != "thanks" || core.TextOf(tail[1]) != "welcome" {
+	if tail := f.rec.Tail(); len(tail) != 2 || models.TextOf(tail[0]) != "thanks" || models.TextOf(tail[1]) != "welcome" {
 		t.Fatalf("tail = %+v", tail)
 	}
 	if segments[0].Source.FromNumber == 0 || segments[0].Source.ToNumber <= segments[0].Source.FromNumber {
@@ -182,10 +182,10 @@ func TestKeptTailStartsAtATurnSoACallKeepsItsResult(t *testing.T) {
 			continue
 		}
 		tail := f.rec.Tail()
-		if len(tail) > 0 && tail[0].Role == core.RoleToolResult {
+		if len(tail) > 0 && tail[0].Role == models.RoleToolResult {
 			t.Fatalf("keep %d: the tail starts on a tool result", keep)
 		}
-		open := map[core.ToolCallID]bool{}
+		open := map[models.ToolCallID]bool{}
 		for _, m := range tail {
 			for _, call := range m.ToolCalls {
 				open[call.ID] = true
@@ -216,15 +216,15 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 	// the Run before it is all that closes.
 	f := build()
 	result := mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
-	if !result.Replaced || core.TextOf(f.rec.Tail()[0]) != "second" || len(f.rec.Tail()) != 10 {
-		t.Fatalf("tail = %d Messages starting %q", len(f.rec.Tail()), core.TextOf(f.rec.Tail()[0]))
+	if !result.Replaced || models.TextOf(f.rec.Tail()[0]) != "second" || len(f.rec.Tail()) != 10 {
+		t.Fatalf("tail = %d Messages starting %q", len(f.rec.Tail()), models.TextOf(f.rec.Tail()[0]))
 	}
 	// A window of 800 tokens caps the tail at 200: only the latest Turns stay,
 	// from a Turn boundary.
 	f = build()
 	mustCompact(t, f.rec, record.Compactor{WindowTokens: 800}, record.CompactConfig{})
 	tail := f.rec.Tail()
-	if len(tail) == 0 || len(tail) >= 10 || tail[0].Role == core.RoleToolResult || core.TextOf(tail[len(tail)-1]) != "second answer" {
+	if len(tail) == 0 || len(tail) >= 10 || tail[0].Role == models.RoleToolResult || models.TextOf(tail[len(tail)-1]) != "second answer" {
 		t.Fatalf("capped tail = %d Messages: %+v", len(tail), tail)
 	}
 	if record.EstimateTokens(tail) > 200+record.EstimateTokens(tail[:1]) {
@@ -239,12 +239,12 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 	// KeepMessages and TailTokens override the default.
 	f = build()
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{KeepMessages: 1})
-	if tail := f.rec.Tail(); len(tail) != 1 || core.TextOf(tail[0]) != "second answer" {
+	if tail := f.rec.Tail(); len(tail) != 1 || models.TextOf(tail[0]) != "second answer" {
 		t.Fatalf("KeepMessages: 1 tail = %+v", tail)
 	}
 	f = build()
 	mustCompact(t, f.rec, record.Compactor{Cut: record.TailBudget{TailTokens: 150}}, record.CompactConfig{})
-	if tail := f.rec.Tail(); len(tail) == 0 || len(tail) >= 10 || tail[0].Role == core.RoleToolResult {
+	if tail := f.rec.Tail(); len(tail) == 0 || len(tail) >= 10 || tail[0].Role == models.RoleToolResult {
 		t.Fatalf("TailTokens tail = %d Messages", len(tail))
 	}
 }

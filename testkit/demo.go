@@ -6,19 +6,19 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // EchoModel answers "echo: <last user text>" and ends the Turn. It is the
 // CLI's default Model.
 type EchoModel struct{}
 
-// Stream implements core.Model.
-func (EchoModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (EchoModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	text := ""
 	for _, v := range slices.Backward(request.Messages) {
-		if v.Role == core.RoleUser {
+		if v.Role == models.RoleUser {
 			text = promptText(v)
 			break
 		}
@@ -27,7 +27,7 @@ func (EchoModel) Stream(_ context.Context, request core.ModelRequest) (core.Mode
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (EchoModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (EchoModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // DemoModel exercises the Tool loop deterministically: when the last user
 // text is "use-tool" and no tool result follows it, it calls demo.echo with
@@ -49,16 +49,16 @@ const demoBigBytes = 48 << 10
 // DemoToolID is the Tool DemoModel calls.
 const DemoToolID = "demo.echo"
 
-// Stream implements core.Model.
-func (DemoModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (DemoModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	lastUser := ""
 	hasToolResult := false
 	for _, message := range slices.Backward(request.Messages) {
 
-		if message.Role == core.RoleToolResult {
+		if message.Role == models.RoleToolResult {
 			hasToolResult = true
 		}
-		if message.Role == core.RoleUser && lastUser == "" {
+		if message.Role == models.RoleUser && lastUser == "" {
 			lastUser = promptText(message)
 			break
 		}
@@ -67,23 +67,23 @@ func (DemoModel) Stream(_ context.Context, request core.ModelRequest) (core.Mode
 		return &stream{events: Text(demoRecap)}, nil
 	}
 	if strings.TrimSpace(lastUser) == "use-tool" && !hasToolResult {
-		return &stream{events: ToolCalls(core.ToolCall{ID: "call-1", ToolID: DemoToolID, Arguments: []byte(`{"value":"from-tool"}`)})}, nil
+		return &stream{events: ToolCalls(models.ToolCall{ID: "call-1", ToolID: DemoToolID, Arguments: []byte(`{"value":"from-tool"}`)})}, nil
 	}
 	if strings.TrimSpace(lastUser) == "use-big-tool" && !hasToolResult {
 		value := strings.Repeat("demo line of a large tool result\n", demoBigBytes/33+1)
 		arguments, _ := json.Marshal(map[string]string{"value": value})
-		return &stream{events: ToolCalls(core.ToolCall{ID: "call-big", ToolID: DemoToolID, Arguments: arguments})}, nil
+		return &stream{events: ToolCalls(models.ToolCall{ID: "call-big", ToolID: DemoToolID, Arguments: arguments})}, nil
 	}
 	return &stream{events: Text("demo response: " + lastUser)}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (DemoModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (DemoModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // promptText returns the first text part of a Message: the user's prompt.
-func promptText(message core.Message) string {
+func promptText(message models.Message) string {
 	for _, part := range message.Parts {
-		if part.Kind == core.ContentKindText {
+		if part.Kind == models.ContentKindText {
 			return part.Text
 		}
 	}
@@ -91,8 +91,8 @@ func promptText(message core.Message) string {
 }
 
 // DemoEchoTool is the Tool DemoModel calls: it returns its "value" argument.
-func DemoEchoTool() core.Tool {
-	tool, err := core.NewFuncTool(DemoToolID, "Returns the value passed to it.", func(_ context.Context, in struct {
+func DemoEchoTool() models.Tool {
+	tool, err := models.NewFuncTool(DemoToolID, "Returns the value passed to it.", func(_ context.Context, in struct {
 		Value string `json:"value" description:"text to echo back"`
 	}) (string, error) {
 		return in.Value, nil
@@ -104,5 +104,5 @@ func DemoEchoTool() core.Tool {
 }
 
 // DemoModel and EchoModel each implement an Extension, which the compiler checks here.
-var _ core.Model = DemoModel{}
-var _ core.Model = EchoModel{}
+var _ models.Model = DemoModel{}
+var _ models.Model = EchoModel{}

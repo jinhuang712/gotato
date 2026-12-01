@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // testSession is the Session most tests run as.
-const testSession core.SessionID = "s1"
+const testSession models.SessionID = "s1"
 
 // waitFor is how long a test polls for a condition before it fails.
 const waitFor = 10 * time.Second
@@ -24,7 +24,7 @@ func newTestSandbox(t *testing.T) (*Sandbox, string) {
 	t.Helper()
 	ws := t.TempDir()
 	s, err := New(Config{
-		Workspace: func(core.SessionID) (string, error) { return ws, nil },
+		Workspace: func(models.SessionID) (string, error) { return ws, nil },
 		TaskDir:   filepath.Join(t.TempDir(), "tasks"),
 	})
 	if err != nil {
@@ -39,7 +39,7 @@ func newTestSandbox(t *testing.T) (*Sandbox, string) {
 }
 
 // tool returns the Sandbox tool with the given ID.
-func tool(t *testing.T, s *Sandbox, id string) core.Tool {
+func tool(t *testing.T, s *Sandbox, id string) models.Tool {
 	t.Helper()
 	for _, candidate := range s.Tools() {
 		if candidate.Spec().ID == id {
@@ -52,7 +52,7 @@ func tool(t *testing.T, s *Sandbox, id string) core.Tool {
 
 // call runs one tool call with args as its JSON arguments and fails the test
 // on a Go error.
-func call(t *testing.T, s *Sandbox, id string, args any) core.ToolResult {
+func call(t *testing.T, s *Sandbox, id string, args any) models.ToolResult {
 	t.Helper()
 	result, err := callWith(t, s, toolCall{id: id, args: args})
 	if err != nil {
@@ -65,14 +65,14 @@ func call(t *testing.T, s *Sandbox, id string, args any) core.ToolResult {
 // empty session is testSession.
 type toolCall struct {
 	ctx      context.Context
-	session  core.SessionID
+	session  models.SessionID
 	id       string
 	args     any
-	progress core.ToolProgressFunc
+	progress models.ToolProgressFunc
 }
 
 // callWith runs c and returns what the tool returned.
-func callWith(t *testing.T, s *Sandbox, c toolCall) (core.ToolResult, error) {
+func callWith(t *testing.T, s *Sandbox, c toolCall) (models.ToolResult, error) {
 	t.Helper()
 	raw, err := json.Marshal(c.args)
 	if err != nil {
@@ -84,15 +84,15 @@ func callWith(t *testing.T, s *Sandbox, c toolCall) (core.ToolResult, error) {
 	if c.session == "" {
 		c.session = testSession
 	}
-	use := core.ToolUse{SessionID: c.session, CallID: "c1", ToolID: c.id, Arguments: raw}
+	use := models.ToolUse{SessionID: c.session, CallID: "c1", ToolID: c.id, Arguments: raw}
 	return tool(t, s, c.id).Execute(c.ctx, use, c.progress)
 }
 
 // textOf joins the text parts of a result.
-func textOf(r core.ToolResult) string {
+func textOf(r models.ToolResult) string {
 	var b strings.Builder
 	for _, part := range r.Content {
-		if part.Kind == core.ContentKindText {
+		if part.Kind == models.ContentKindText {
 			b.WriteString(part.Text)
 		}
 	}
@@ -100,7 +100,7 @@ func textOf(r core.ToolResult) string {
 }
 
 // wantStatus fails the test when r does not have status.
-func wantStatus(t *testing.T, r core.ToolResult, status core.ToolResultStatus) {
+func wantStatus(t *testing.T, r models.ToolResult, status models.ToolResultStatus) {
 	t.Helper()
 	if r.Status != status {
 		t.Fatalf("status = %q, want %q; text:\n%s", r.Status, status, textOf(r))
@@ -108,7 +108,7 @@ func wantStatus(t *testing.T, r core.ToolResult, status core.ToolResultStatus) {
 }
 
 // wantContains fails the test when the result text lacks any of parts.
-func wantContains(t *testing.T, r core.ToolResult, parts ...string) {
+func wantContains(t *testing.T, r models.ToolResult, parts ...string) {
 	t.Helper()
 	text := textOf(r)
 	for _, part := range parts {

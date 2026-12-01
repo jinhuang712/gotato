@@ -3,7 +3,7 @@ package gotato
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // syncLoadedTools sets the loaded Tools to the ones a rewritten Transcript
@@ -34,7 +34,7 @@ func (a *Session) syncLoadedTools() error {
 // skipped with an ExtensionFailed Event; a loaded Tool its ToolSet no longer
 // carries is unloaded with a stored tool_unloaded Event (why: gone), which the
 // Record folds, so every instance that loads the Record offers the same Tools.
-func (a *Session) refreshToolSets(ctx context.Context, header Header) *core.RuntimeError {
+func (a *Session) refreshToolSets(ctx context.Context, header Header) *models.RuntimeError {
 	if len(a.tools.registry.sets) == 0 {
 		return nil
 	}
@@ -62,7 +62,7 @@ func (a *Session) refreshToolSets(ctx context.Context, header Header) *core.Runt
 	report := a.tools.registry.apply(results, kept, recorded)
 	a.tools.mu.Unlock()
 	for _, name := range report.unavailable {
-		a.stage(ExtensionFailed{Header: header, Stage: "toolset:" + name, Code: core.CodeToolResolutionFailure})
+		a.stage(ExtensionFailed{Header: header, Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
 	}
 	for _, id := range report.gone {
 		a.stage(ToolUnloaded{Header: header, ToolID: id, Why: ToolUnloadedWhyGone})
@@ -96,7 +96,7 @@ func (a *Session) refreshTools(ctx context.Context) (sourceErr, filterErr error)
 // refreshToolsInRun is refreshTools for a Run: a ToolSource that fails leaves
 // the last set in place and stores an ExtensionFailed Event, as a failing
 // ToolSet does. Only a ctx that ended, or a filter that failed, fails the Run.
-func (a *Session) refreshToolsInRun(ctx context.Context) *core.RuntimeError {
+func (a *Session) refreshToolsInRun(ctx context.Context) *models.RuntimeError {
 	sourceErr, filterErr := a.refreshTools(ctx)
 	if filterErr != nil {
 		return asRuntimeError(filterErr)

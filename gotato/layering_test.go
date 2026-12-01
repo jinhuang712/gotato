@@ -31,43 +31,46 @@ const modulePath = "github.com/jinhuang712/gotato"
 // never appear here.
 //
 // adapter/mcp and adapter/http are modules of their own, but they are shipped
-// packages, so they are held to the same table: adapter/mcp may import core
+// packages, so they are held to the same table: adapter/mcp may import models
 // and gotato and nothing else, and adapter/http the layers up to host.
+//
+// models, the vocabulary of a model call, and models/wire are the module
+// models, which imports nothing of this repository and holds that rule in its
+// own boundary test; here they are the lowest layer and a package beside the
+// layers that the rows name.
 var allowedImports = map[string][]string{
-	"core":            {},
-	"gotato":          {"core", "internal/hostlink", "internal/text", "ref"},
-	"record":          {"core", "gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
-	"store":           {"core", "gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"model":           {"core", "internal/text"},                                                                 // text.Cut: an error body is cut on a rune boundary
+	"gotato":          {"internal/hostlink", "internal/text", "models", "ref"},
+	"record":          {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "models", "ref"},
+	"store":           {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "models", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
 	"ref":             {},
-	"testkit":         {"core", "gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
-	"store/storetest": {"core", "gotato", "record", "store"},
+	"testkit":         {"gotato", "internal/hostlink", "internal/text", "models", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
+	"store/storetest": {"gotato", "models", "record", "store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"profile": {"core", "gotato", "internal/hostlink", "record", "store"},
-	"host":    {"core", "gotato", "internal/hostlink", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
+	"profile": {"gotato", "internal/hostlink", "models", "record", "store"},
+	"host":    {"gotato", "internal/hostlink", "models", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"host/internal/clock":           {},
 	"host/internal/clock/clocktest": {"host/internal/clock"}, // the clock a test moves by hand
-	"host/internal/heartbeat":       {"core", "host/internal/clock", "internal/text", "store"},
+	"host/internal/heartbeat":       {"host/internal/clock", "internal/text", "models", "store"},
 	"host/internal/runs":            {"host/internal/warm"},
 	"host/internal/warm":            {"host/internal/clock"},
-	"adapter/http":                  {"core", "gotato", "host", "record", "store"},
-	"adapter/mcp":                   {"core", "gotato"},
+	"adapter/http":                  {"gotato", "host", "models", "record", "store"},
+	"adapter/mcp":                   {"gotato", "models"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a
 // package imports its own layer and the ones before it, never one after it, so
 // store cannot import profile or host, record cannot import store, and gotato
-// cannot import any of them, nor core import gotato. A sub-package (host/internal/warm,
+// cannot import any of them, nor models import gotato. A sub-package (host/internal/warm,
 // store/storetest) is in the layer of its first path element.
-var layerOrder = []string{"ref", "core", "gotato", "record", "store", "profile", "host"}
+var layerOrder = []string{"ref", "models", "gotato", "record", "store", "profile", "host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
-var beside = []string{"model", "testkit"}
+var beside = []string{"models/wire", "models/catalog", "models/provider", "testkit"}
 
 // layerOf returns the position of pkg's layer in layerOrder, or -1 for a
 // package that is in none.
@@ -93,7 +96,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapter/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> gotato -> core -> ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> gotato -> models -> ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -101,7 +104,7 @@ func orderProblems(pkg string, imported []string) []string {
 
 // standardOnly lists the packages that may import the standard library alone
 // from outside this repository: the core, and the shared package it uses.
-var standardOnly = []string{"core", "gotato", "internal/text", "ref"}
+var standardOnly = []string{"gotato", "internal/text", "ref"}
 
 // TestLayering enforces plan/decisions/010 (a light library): dependencies point inward: every shipped
 // package imports only what allowedImports lists for it, the core and the
@@ -281,9 +284,9 @@ func TestOrderProblems(t *testing.T) {
 		{"store", []string{p("record"), p("gotato")}, 0},
 		{"store/storetest", []string{p("store"), p("record")}, 0},
 		{"record", []string{p("gotato"), p("ref"), p("internal/text")}, 0},
-		{"gotato", []string{p("core"), p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
-		{"core", []string{p("ref")}, 0},
-		{"model", []string{p("core")}, 0},
+		{"gotato", []string{p("models"), p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
+		{"models", []string{p("ref")}, 0},
+		{"models/wire", []string{p("models")}, 0},
 		{"adapter/http", []string{p("host"), p("store")}, 0},
 		{"store", []string{p("host")}, 1},
 		{"store", []string{p("profile")}, 1},
@@ -291,11 +294,11 @@ func TestOrderProblems(t *testing.T) {
 		{"gotato", []string{p("record")}, 1},
 		{"gotato", []string{p("store"), p("profile"), p("host")}, 3},
 		{"ref", []string{p("gotato")}, 1},
-		{"ref", []string{p("core")}, 1},
-		{"core", []string{p("gotato")}, 1},
-		{"core", []string{p("record"), p("host")}, 2},
+		{"ref", []string{p("models")}, 1},
+		{"models", []string{p("gotato")}, 1},
+		{"models", []string{p("record"), p("host")}, 2},
 		{"host/internal/warm", []string{p("host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
-		{"host", []string{p("model")}, 1},
+		{"host", []string{p("models/wire")}, 1},
 		{"profile", []string{p("adapter/http")}, 1},
 		{"record", []string{p("testkit")}, 1},
 	}

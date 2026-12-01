@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The nine Instance Events moved from the core to the host with their kinds,
@@ -29,7 +29,7 @@ func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
 		{host.SessionDeleted{Header: h}, "session_deleted", nil},
 		{host.SessionLoaded{Header: h, Messages: 3, ElapsedMS: 1.5, Failed: true}, "session_loaded", []string{"messages", "elapsed_ms", "failed"}},
 		{host.SessionSaved{Header: h, Messages: 3, ElapsedMS: 2.5, Writes: 2}, "session_saved", []string{"messages", "elapsed_ms", "writes"}},
-		{host.StoreWriteFailed{Header: h, Code: core.CodeStoreFailure}, "store_write_failed", []string{"code"}},
+		{host.StoreWriteFailed{Header: h, Code: models.CodeStoreFailure}, "store_write_failed", []string{"code"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {

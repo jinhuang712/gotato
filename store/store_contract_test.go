@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -42,7 +42,7 @@ func TestCheckID(t *testing.T) {
 		if c.ok && err != nil {
 			t.Errorf("CheckID(%q) = %v, want nil", c.id, err)
 		}
-		if !c.ok && (!errors.Is(err, store.ErrInvalidID) || !core.IsCode(err, core.CodeInvalidArgument)) {
+		if !c.ok && (!errors.Is(err, store.ErrInvalidID) || !models.IsCode(err, models.CodeInvalidArgument)) {
 			t.Errorf("CheckID(%q) = %v, want ErrInvalidID (invalid_argument)", c.id, err)
 		}
 	}
@@ -73,7 +73,7 @@ func TestCheckBatch(t *testing.T) {
 		if c.ok && err != nil {
 			t.Errorf("%s: CheckBatch = %v, want nil", c.name, err)
 		}
-		if !c.ok && !core.IsCode(err, core.CodeInvalidArgument) {
+		if !c.ok && !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Errorf("%s: CheckBatch = %v, want invalid_argument", c.name, err)
 		}
 	}
@@ -91,16 +91,16 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage := core.Usage{InputTokens: 7, OutputTokens: 3, TotalTokens: 10}
+	usage := models.Usage{InputTokens: 7, OutputTokens: 3, TotalTokens: 10}
 	ended := time.Date(2026, 10, 17, 1, 0, 0, 0, time.UTC)
 	runEnded := gotato.RunEnded{Header: gotato.NewHeader("", "run-0", 0), Status: gotato.RunStatusCompleted, Usage: usage}
 	runEnded.Time = ended
-	notice := gotato.NoticeQueued{Header: gotato.NewHeader("", "run-0", 0), MessageID: "n1", NoticeKind: "deploy", Source: core.NoticeSourceService, Text: "a deploy is under way"}
+	notice := gotato.NoticeQueued{Header: gotato.NewHeader("", "run-0", 0), MessageID: "n1", NoticeKind: "deploy", Source: models.NoticeSourceService, Text: "a deploy is under way"}
 	if _, err := writer.Write(ctx, []gotato.Event{gotato.RunStarted{Header: gotato.NewHeader("", "run-0", 0)}, notice, runEnded, gotato.RunStarted{Header: gotato.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, core.UserMessage("hi"))
-	if _, err := writer.Record().CloseSegment(gotato.CompactionWhyOnDemand, gotato.Segment{Messages: []core.Message{core.UserMessage("hi")}}, nil, nil); err != nil {
+	journaltest.Commit(t, writer, models.UserMessage("hi"))
+	if _, err := writer.Record().CloseSegment(gotato.CompactionWhyOnDemand, gotato.Segment{Messages: []models.Message{models.UserMessage("hi")}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := writer.Flush(ctx); err != nil {
@@ -186,7 +186,7 @@ func TestFileStoreListPages(t *testing.T) {
 	if want := []string{"r4", "r3", "r2", "r1", "r0"}; !slices.Equal(got, want) || pages != 3 {
 		t.Fatalf("paged %v in %d pages, want %v in 3", got, pages, want)
 	}
-	if _, err := st.List(ctx, store.ListQuery{Cursor: "not a cursor"}); !core.IsCode(err, core.CodeInvalidArgument) {
+	if _, err := st.List(ctx, store.ListQuery{Cursor: "not a cursor"}); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("List with a foreign Cursor = %v, want invalid_argument", err)
 	}
 	// A listing with no Limit is a page of the store's own size.

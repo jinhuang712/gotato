@@ -1,6 +1,6 @@
 // Package gatewayconf reads the gateway YAML file that Gotato's own command
 // line tools take (gotato --gateway-config, gotato-workload -gateway-config).
-// It is the one place a wire API's name maps to a model.WireAPI value: the
+// It is the one place a wire API's name maps to a wire.WireAPI value: the
 // model package keeps no names, no table of providers and no file format,
 // so a service builds its Client in Go, and only these tools read a file.
 //
@@ -17,8 +17,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
 )
 
 // The wire APIs a file can name, in the key `api`.
@@ -35,17 +35,17 @@ const (
 	defaultResponseHeaderTimeout = 60 * time.Second
 )
 
-// Config is what a gateway file stands for, in the arguments of model.New.
+// Config is what a gateway file stands for, in the arguments of wire.New.
 type Config struct {
-	Wire       model.WireAPI
-	Connection model.Connection
-	Model      core.ModelConfig
-	Options    []model.Option
+	Wire       wire.WireAPI
+	Connection wire.Connection
+	Model      models.ModelConfig
+	Options    []wire.Option
 }
 
 // New builds the Client the file describes.
-func (c Config) New() (*model.Client, error) {
-	return model.New(c.Wire, c.Connection, c.Model, c.Options...)
+func (c Config) New() (*wire.Client, error) {
+	return wire.New(c.Wire, c.Connection, c.Model, c.Options...)
 }
 
 // file is the on-disk format. Environment variables may be referenced as
@@ -61,19 +61,19 @@ type file struct {
 
 	// CacheKeyHeader is Connection's field of the same name; CacheKeyField,
 	// AnthropicVersion and DeferredTools are the wire's own options.
-	CacheKeyHeader   string             `yaml:"cache_key_header"`
-	CacheKeyField    string             `yaml:"cache_key_field"`
-	AnthropicVersion string             `yaml:"anthropic_version"`
-	DeferredTools    model.DeferredForm `yaml:"deferred_tools"`
+	CacheKeyHeader   string            `yaml:"cache_key_header"`
+	CacheKeyField    string            `yaml:"cache_key_field"`
+	AnthropicVersion string            `yaml:"anthropic_version"`
+	DeferredTools    wire.DeferredForm `yaml:"deferred_tools"`
 
 	// Model is the model's name, and the rest is what the model is: its
 	// facts (Window is a number or "unknown", and must be stated) and its
 	// default sampling.
-	Model           string      `yaml:"model"`
-	Window          core.Window `yaml:"window"`
-	CacheRetention  string      `yaml:"cache_retention"`
-	RoundReasoning  bool        `yaml:"round_reasoning"`
-	ThinkingBinding bool        `yaml:"thinking_binding"`
+	Model           string        `yaml:"model"`
+	Window          models.Window `yaml:"window"`
+	CacheRetention  string        `yaml:"cache_retention"`
+	RoundReasoning  bool          `yaml:"round_reasoning"`
+	ThinkingBinding bool          `yaml:"thinking_binding"`
 
 	Temperature      *float64 `yaml:"temperature"`
 	MaxTokens        uint32   `yaml:"max_tokens"`
@@ -81,22 +81,22 @@ type file struct {
 	ReasoningSummary string   `yaml:"reasoning_summary"`
 
 	// MaxRetries, RetryBackoff and MaxRetryWait are a Retry. A file that sets
-	// none keeps model.DefaultRetry, and max_retries: 0 turns retries off.
+	// none keeps wire.DefaultRetry, and max_retries: 0 turns retries off.
 	MaxRetries   *int   `yaml:"max_retries"`
 	RetryBackoff string `yaml:"retry_backoff"`
 	MaxRetryWait string `yaml:"max_retry_wait"`
 
 	// ConnectTimeout and ResponseHeaderTimeout are the arguments of
-	// model.NewHTTPClient, Go durations.
+	// wire.NewHTTPClient, Go durations.
 	ConnectTimeout        string `yaml:"connect_timeout"`
 	ResponseHeaderTimeout string `yaml:"response_header_timeout"`
 
 	// OverflowPhrases adds a team's own wording for "the request was too
-	// long" to model.DefaultClassifier.
+	// long" to wire.DefaultClassifier.
 	OverflowPhrases []string `yaml:"overflow_phrases"`
 }
 
-// Load reads a gateway file and checks it with model.New. Write ${NAME} in a
+// Load reads a gateway file and checks it with wire.New. Write ${NAME} in a
 // value to read it from the environment, and a key the format does not know is
 // an error. gateway.example.yaml, next to this file, lists every key with its
 // default; copy it as a starting point.
@@ -135,26 +135,26 @@ func Parse(data []byte) (Config, error) {
 }
 
 func (in file) config() (Config, error) {
-	wire, err := in.wire()
+	wireAPI, err := in.wire()
 	if err != nil {
 		return Config{}, err
 	}
 	config := Config{
-		Wire: wire,
-		Connection: model.Connection{
+		Wire: wireAPI,
+		Connection: wire.Connection{
 			Endpoint:       strings.TrimSpace(in.Endpoint),
 			APIKey:         in.APIKey,
 			CacheKeyHeader: strings.TrimSpace(in.CacheKeyHeader),
 			Headers:        in.Headers,
 		},
-		Model: core.ModelConfig{
+		Model: models.ModelConfig{
 			Name: in.Model,
-			Facts: core.ModelFacts{
+			Facts: models.ModelFacts{
 				Window:          in.Window,
 				RoundReasoning:  in.RoundReasoning,
 				ThinkingBinding: in.ThinkingBinding,
 			},
-			Sampling: core.Sampling{
+			Sampling: models.Sampling{
 				Temperature:      in.Temperature,
 				MaxTokens:        in.MaxTokens,
 				ReasoningEffort:  in.ReasoningEffort,
@@ -204,27 +204,27 @@ func (in file) durations() (fileDurations, error) {
 	return d, nil
 }
 
-// addOptions sets the HTTP client and appends the model.Options that the
+// addOptions sets the HTTP client and appends the wire.Options that the
 // retry, timeout and overflow keys of a file stand for.
 func (in file) addOptions(config *Config, d fileDurations) error {
 	if in.MaxRetries != nil || d.backoff != 0 || d.maxWait != 0 {
-		config.Options = append(config.Options, model.WithRetry(in.retry(d)))
+		config.Options = append(config.Options, wire.WithRetry(in.retry(d)))
 	}
 	if d.connect != 0 || d.header != 0 {
 		if d.connect < 0 || d.header < 0 {
 			return fmt.Errorf("connect_timeout and response_header_timeout cannot be negative")
 		}
-		config.Connection.HTTPClient = model.NewHTTPClient(withDefault(d.connect, defaultConnectTimeout), withDefault(d.header, defaultResponseHeaderTimeout))
+		config.Connection.HTTPClient = wire.NewHTTPClient(withDefault(d.connect, defaultConnectTimeout), withDefault(d.header, defaultResponseHeaderTimeout))
 	}
 	if phrases := cleanPhrases(in.OverflowPhrases); len(phrases) > 0 {
-		config.Options = append(config.Options, model.WithClassifier(withOverflowPhrases(model.DefaultClassifier, phrases)))
+		config.Options = append(config.Options, wire.WithClassifier(withOverflowPhrases(wire.DefaultClassifier, phrases)))
 	}
 	return nil
 }
 
-// retry is model.DefaultRetry with the retry keys the file sets.
-func (in file) retry(d fileDurations) model.Retry {
-	retry := model.DefaultRetry
+// retry is wire.DefaultRetry with the retry keys the file sets.
+func (in file) retry(d fileDurations) wire.Retry {
+	retry := wire.DefaultRetry
 	if in.MaxRetries != nil {
 		retry.Max = *in.MaxRetries
 	}
@@ -238,26 +238,26 @@ func (in file) retry(d fileDurations) model.Retry {
 }
 
 // wire maps the name of a wire API to its value, with the wire's own options.
-func (in file) wire() (model.WireAPI, error) {
+func (in file) wire() (wire.WireAPI, error) {
 	switch strings.TrimSpace(in.API) {
 	case "", APIChatCompletions:
 		if in.AnthropicVersion != "" {
 			return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
 		}
-		if in.DeferredTools != "" && in.DeferredTools != model.DeferredFormList {
+		if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
 			return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIChatCompletions)
 		}
-		return model.ChatCompletions{CacheKeyField: in.CacheKeyField}, nil
+		return wire.ChatCompletions{CacheKeyField: in.CacheKeyField}, nil
 	case APIResponses:
 		if in.AnthropicVersion != "" {
 			return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
 		}
-		return model.Responses{CacheKeyField: in.CacheKeyField, Deferred: in.DeferredTools}, nil
+		return wire.Responses{CacheKeyField: in.CacheKeyField, Deferred: in.DeferredTools}, nil
 	case APIAnthropicMessages:
 		if in.CacheKeyField != "" {
 			return nil, fmt.Errorf("cache_key_field is not supported by %s, which caches by cache_control", APIAnthropicMessages)
 		}
-		return model.AnthropicMessages{Version: in.AnthropicVersion, Deferred: in.DeferredTools}, nil
+		return wire.AnthropicMessages{Version: in.AnthropicVersion, Deferred: in.DeferredTools}, nil
 	}
 	return nil, fmt.Errorf("unsupported api %q (use %s, %s, or %s)", in.API, APIChatCompletions, APIResponses, APIAnthropicMessages)
 }
@@ -283,8 +283,8 @@ func cleanPhrases(phrases []string) []string {
 // withOverflowPhrases wraps a Classifier so that a refusal whose message, code
 // or type holds one of the phrases, matched without regard to case, is an
 // overflow too: a 400 or 413, or an error told in a 2xx response.
-func withOverflowPhrases(base model.Classifier, phrases []string) model.Classifier {
-	return func(f model.Failure) model.Verdict {
+func withOverflowPhrases(base wire.Classifier, phrases []string) wire.Classifier {
+	return func(f wire.Failure) wire.Verdict {
 		v := base(f)
 		if v.Overflow || (f.Status != 0 && f.Status != http.StatusBadRequest && f.Status != http.StatusRequestEntityTooLarge) {
 			return v
@@ -293,14 +293,14 @@ func withOverflowPhrases(base model.Classifier, phrases []string) model.Classifi
 			return v
 		}
 		// The limit the message names, if its wording is one the default reads.
-		limit := model.DefaultClassifier(model.Failure{Status: http.StatusBadRequest, Message: f.Message, Type: "context_length_exceeded"}).Limit
-		return model.Verdict{Overflow: true, Limit: limit}
+		limit := wire.DefaultClassifier(wire.Failure{Status: http.StatusBadRequest, Message: f.Message, Type: "context_length_exceeded"}).Limit
+		return wire.Verdict{Overflow: true, Limit: limit}
 	}
 }
 
 // holdsPhrase reports whether the message, code or type of a Failure holds
 // one of the phrases, matched without regard to case.
-func holdsPhrase(f model.Failure, phrases []string) bool {
+func holdsPhrase(f wire.Failure, phrases []string) bool {
 	for _, text := range []string{f.Message, f.Code, f.Type} {
 		lower := strings.ToLower(text)
 		for _, phrase := range phrases {

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/examples/larkbot/internal/fakelark"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -17,9 +17,9 @@ import (
 func pieces(n int, gap time.Duration) *testkit.FakeModel {
 	var s testkit.Script
 	for i := range n {
-		s = append(s, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: "p" + string(rune('0'+i)) + " "})
+		s = append(s, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "p" + string(rune('0'+i)) + " "})
 	}
-	s = append(s, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn})
+	s = append(s, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn})
 	m := testkit.NewFakeModel(s)
 	m.Delay = gap
 	return m
@@ -27,7 +27,7 @@ func pieces(n int, gap time.Duration) *testkit.FakeModel {
 
 const allPieces = "p0 p1 p2 p3 p4 p5 p6 p7"
 
-func streamingBot(t *testing.T, model core.Model, every time.Duration) (*fakelark.Server, *larkInstance) {
+func streamingBot(t *testing.T, model models.Model, every time.Duration) (*fakelark.Server, *larkInstance) {
 	t.Helper()
 	st, _ := store.NewFileStore(t.TempDir())
 	h, _, start := newFake(t)

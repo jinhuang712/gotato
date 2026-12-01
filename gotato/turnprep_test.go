@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // callModel answers each call from steps: an error is a refusal before any
@@ -16,10 +16,10 @@ import (
 type callModel struct {
 	mu       sync.Mutex
 	steps    []any
-	requests []core.ModelRequest
+	requests []models.ModelRequest
 }
 
-func (m *callModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *callModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.requests = append(m.requests, request)
@@ -30,14 +30,14 @@ func (m *callModel) Stream(_ context.Context, request core.ModelRequest) (core.M
 	switch step := m.steps[index].(type) {
 	case error:
 		return nil, step
-	case []core.ModelEvent:
+	case []models.ModelEvent:
 		return &testStream{events: step}, nil
 	}
 	return nil, errors.New("callModel: bad step")
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *callModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *callModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func (m *callModel) calls() int {
 	m.mu.Lock()
@@ -46,12 +46,12 @@ func (m *callModel) calls() int {
 }
 
 // editableTranscript is a Transcript a TurnPreparer can rewrite.
-type editableTranscript struct{ messages []core.Message }
+type editableTranscript struct{ messages []models.Message }
 
 func (t *editableTranscript) Len() int                   { return len(t.messages) }
-func (t *editableTranscript) Messages() []core.Message   { return t.messages }
+func (t *editableTranscript) Messages() []models.Message { return t.messages }
 func (t *editableTranscript) Capabilities() Capabilities { return Capabilities{} }
-func (t *editableTranscript) Append(message core.Message) error {
+func (t *editableTranscript) Append(message models.Message) error {
 	t.messages = append(t.messages, message)
 	return nil
 }
@@ -63,7 +63,7 @@ func (f preparerFunc) PrepareTurn(ctx context.Context, pending PendingTurn) (Tur
 	return f(ctx, pending)
 }
 
-func newPreparedSession(t *testing.T, model core.Model, transcript Transcript, preparer TurnPreparer, extra ...SessionOption) *Session {
+func newPreparedSession(t *testing.T, model models.Model, transcript Transcript, preparer TurnPreparer, extra ...SessionOption) *Session {
 	t.Helper()
 	options := []SessionOption{WithModel(model), WithTools(&countingTool{}), WithExtension(preparer)}
 	if transcript != nil {
@@ -81,7 +81,7 @@ func newPreparedSession(t *testing.T, model core.Model, transcript Transcript, p
 // request about to be sent, and where the Run started.
 func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
 	model := &callModel{steps: []any{toolCallScript(), finalScript("done")}}
-	transcript := &editableTranscript{messages: []core.Message{core.UserMessage("earlier"), core.AssistantMessage("answered")}}
+	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("earlier"), models.AssistantMessage("answered")}}
 	var seen []PendingTurn
 	preparer := preparerFunc(func(ctx context.Context, p PendingTurn) (TurnPrepared, error) {
 		if err := p.Flush(ctx); err != nil {
@@ -91,7 +91,7 @@ func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
 		return TurnPrepared{}, nil
 	})
 	session := newPreparedSession(t, model, transcript, preparer)
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
@@ -99,7 +99,7 @@ func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
 		t.Fatalf("preparer ran %d times for %d model calls, want 2 and 2", len(seen), model.calls())
 	}
 	for i, p := range seen {
-		if p.Turn != core.TurnNumber(i+1) || p.RunID != result.RunID || p.SessionID == "" || p.Overflow || p.RunStart != 2 {
+		if p.Turn != models.TurnNumber(i+1) || p.RunID != result.RunID || p.SessionID == "" || p.Overflow || p.RunStart != 2 {
 			t.Errorf("call %d: %+v", i, p)
 		}
 	}
@@ -108,7 +108,7 @@ func TestATurnPreparerRunsBeforeEveryModelCall(t *testing.T) {
 	if got := len(seen[0].Request.Messages); got != 3 {
 		t.Errorf("first request has %d Messages, want 3", got)
 	}
-	if got := len(seen[1].Request.Messages); got != 5 || seen[1].Request.Messages[4].Role != core.RoleToolResult {
+	if got := len(seen[1].Request.Messages); got != 5 || seen[1].Request.Messages[4].Role != models.RoleToolResult {
 		t.Errorf("second request has %d Messages, want 5 ending in the Tool Result", got)
 	}
 }
@@ -127,15 +127,15 @@ func TestATurnPreparerThatRewritesTheTranscriptHasTheRequestBuiltAgain(t *testin
 		if !ok {
 			return TurnPrepared{}, fmt.Errorf("the transcript is %T, want *editableTranscript", p.Transcript)
 		}
-		messages.messages = append([]core.Message{core.UserMessage("SEGMENT")}, messages.messages[len(messages.messages)-2:]...)
+		messages.messages = append([]models.Message{models.UserMessage("SEGMENT")}, messages.messages[len(messages.messages)-2:]...)
 		return TurnPrepared{Changed: true}, nil
 	})
 	session := newPreparedSession(t, model, transcript, preparer)
-	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	second := model.requests[1].Messages
-	if len(second) != 3 || core.TextOf(second[0]) != "SEGMENT" || second[2].Role != core.RoleToolResult {
+	if len(second) != 3 || models.TextOf(second[0]) != "SEGMENT" || second[2].Role != models.RoleToolResult {
 		t.Fatalf("second request = %+v, want the rewritten Transcript", second)
 	}
 }
@@ -144,7 +144,7 @@ func TestATurnPreparerThatRewritesTheTranscriptHasTheRequestBuiltAgain(t *testin
 // shorten the request, and the call is sent again.
 func TestARefusalAsTooLongIsRetriedOnceAfterAPreparerChangedTheTranscript(t *testing.T) {
 	model := &callModel{steps: []any{overflowError{overflow: true}, finalScript("fits")}}
-	transcript := &editableTranscript{messages: []core.Message{core.UserMessage("old"), core.AssistantMessage("older")}}
+	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
 	var calls []bool
 	preparer := preparerFunc(func(_ context.Context, p PendingTurn) (TurnPrepared, error) {
 		calls = append(calls, p.Overflow)
@@ -155,7 +155,7 @@ func TestARefusalAsTooLongIsRetriedOnceAfterAPreparerChangedTheTranscript(t *tes
 		return TurnPrepared{Changed: true}, nil
 	})
 	session := newPreparedSession(t, model, transcript, preparer)
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
@@ -178,7 +178,7 @@ func TestARefusalAsTooLongIsRetriedOnceAfterAPreparerChangedTheTranscript(t *tes
 func TestAPreparerIsGivenTheErrorThatRefusedTheRequest(t *testing.T) {
 	refusal := overflowError{overflow: true}
 	model := &callModel{steps: []any{refusal, finalScript("fits")}}
-	transcript := &editableTranscript{messages: []core.Message{core.UserMessage("old"), core.AssistantMessage("older")}}
+	transcript := &editableTranscript{messages: []models.Message{models.UserMessage("old"), models.AssistantMessage("older")}}
 	var refusals []error
 	preparer := preparerFunc(func(_ context.Context, p PendingTurn) (TurnPrepared, error) {
 		refusals = append(refusals, p.Refusal)
@@ -188,7 +188,7 @@ func TestAPreparerIsGivenTheErrorThatRefusedTheRequest(t *testing.T) {
 		return TurnPrepared{Changed: p.Overflow}, nil
 	})
 	session := newPreparedSession(t, model, transcript, preparer)
-	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var got overflowError
@@ -208,9 +208,9 @@ func TestASecondRefusalAsTooLongEndsTheRunWithContextOverflow(t *testing.T) {
 		return TurnPrepared{Changed: p.Overflow}, nil
 	})
 	session := newPreparedSession(t, model, nil, preparer)
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
-	if !core.IsCode(err, core.CodeContextOverflow) || result.Status != RunStatusFailed {
-		t.Fatalf("result = %+v, err = %v; want %s", result, err, core.CodeContextOverflow)
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
+	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != RunStatusFailed {
+		t.Fatalf("result = %+v, err = %v; want %s", result, err, models.CodeContextOverflow)
 	}
 	if model.calls() != 2 || overflows != 1 {
 		t.Fatalf("%d model calls and %d overflow chances, want 2 and 1", model.calls(), overflows)
@@ -234,8 +234,8 @@ func TestARefusalNoPreparerCanMendEndsTheRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), core.UserMessage("go"))
-			if !core.IsCode(err, core.CodeContextOverflow) || result.Status != RunStatusFailed || model.calls() != 1 {
+			result, err := session.Prompt(context.Background(), models.UserMessage("go"))
+			if !models.IsCode(err, models.CodeContextOverflow) || result.Status != RunStatusFailed || model.calls() != 1 {
 				t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 			}
 		})
@@ -247,19 +247,19 @@ func TestARefusalNoPreparerCanMendEndsTheRun(t *testing.T) {
 func TestATurnPreparerEndsTheRunWithItsError(t *testing.T) {
 	for name, tc := range map[string]struct {
 		err  error
-		want core.ErrorCode
+		want models.ErrorCode
 	}{
-		"limit":    {core.ErrorOf(core.CodeLimitExceeded, "past the ceiling"), core.CodeLimitExceeded},
-		"plain":    {errors.New("boom"), core.CodeExtensionFailure},
-		"canceled": {context.Canceled, core.CodeExtensionFailure},
+		"limit":    {models.ErrorOf(models.CodeLimitExceeded, "past the ceiling"), models.CodeLimitExceeded},
+		"plain":    {errors.New("boom"), models.CodeExtensionFailure},
+		"canceled": {context.Canceled, models.CodeExtensionFailure},
 	} {
 		t.Run(name, func(t *testing.T) {
 			model := &callModel{steps: []any{finalScript("never")}}
 			session := newPreparedSession(t, model, nil, preparerFunc(func(context.Context, PendingTurn) (TurnPrepared, error) {
 				return TurnPrepared{}, tc.err
 			}))
-			result, err := session.Prompt(context.Background(), core.UserMessage("go"))
-			if !core.IsCode(err, tc.want) || model.calls() != 0 {
+			result, err := session.Prompt(context.Background(), models.UserMessage("go"))
+			if !models.IsCode(err, tc.want) || model.calls() != 0 {
 				t.Fatalf("result = %+v, err = %v, %d calls; want %s before any call", result, err, model.calls(), tc.want)
 			}
 			if tc.err == context.Canceled && result.Status != RunStatusCanceled {
@@ -284,7 +284,7 @@ func TestAPreparerStoppedWithTheRunEndsItCanceled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := session.Prompt(ctx, core.UserMessage("go")); !core.IsCode(err, core.CodeCanceled) {
+	if _, err := session.Prompt(ctx, models.UserMessage("go")); !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("Prompt: %v", err)
 	}
 	wait, done := context.WithTimeout(context.Background(), 5*time.Second)
@@ -295,7 +295,7 @@ func TestAPreparerStoppedWithTheRunEndsItCanceled(t *testing.T) {
 			t.Fatalf("no RunEnded: %v", err)
 		}
 		if ended, ok := event.(RunEnded); ok {
-			if ended.Status != RunStatusCanceled || ended.Cause != core.CodeCanceled || model.calls() != 0 {
+			if ended.Status != RunStatusCanceled || ended.Cause != models.CodeCanceled || model.calls() != 0 {
 				t.Fatalf("RunEnded = %+v, %d calls; want canceled by the stop", ended, model.calls())
 			}
 			return

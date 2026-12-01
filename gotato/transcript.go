@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // check refuses a declaration that stores without what a Session needs of a
@@ -27,7 +27,7 @@ func (c Capabilities) check() error {
 	if len(missing) == 0 {
 		return nil
 	}
-	return runtimeError(core.CodeInvalidArgument, "WithTranscript", "the Transcript declares Durable without "+strings.Join(missing, ", "), nil)
+	return runtimeError(models.CodeInvalidArgument, "WithTranscript", "the Transcript declares Durable without "+strings.Join(missing, ", "), nil)
 }
 
 // memoryTranscript is the default Transcript: a private slice that lives and
@@ -36,7 +36,7 @@ func (c Capabilities) check() error {
 // slice.
 type memoryTranscript struct {
 	mu       sync.RWMutex
-	messages []core.Message
+	messages []models.Message
 }
 
 func (t *memoryTranscript) Len() int {
@@ -45,13 +45,13 @@ func (t *memoryTranscript) Len() int {
 	return len(t.messages)
 }
 
-func (t *memoryTranscript) Messages() []core.Message {
+func (t *memoryTranscript) Messages() []models.Message {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	return slices.Clone(t.messages)
 }
 
-func (t *memoryTranscript) Append(message core.Message) error {
+func (t *memoryTranscript) Append(message models.Message) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.messages = append(t.messages, message)

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // PublicError is an error whose text is safe to show the Model and every
@@ -39,7 +39,7 @@ func PublicText(err error, fallback string) string {
 // results list the Tools they loaded: search_tools, and the refusal of a call
 // to a Tool that was not loaded; the caller passes their LoadedTools in owned.
 // [DATA-LOSS] host code could name another call, say a call ran when it did not, point read_result at another Entry, or load a Tool.
-func ownResult(produced, owned core.ToolResult) core.ToolResult {
+func ownResult(produced, owned models.ToolResult) models.ToolResult {
 	produced.CallID = owned.CallID
 	produced.Executed = owned.Executed
 	produced.Code = owned.Code

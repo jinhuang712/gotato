@@ -4,21 +4,21 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Header is what every Event carries: when it happened and the Session it
 // concerns, if any. A stored Event also has its Number, and an Event of a Run
 // its Run and its Turn.
 type Header struct {
-	Time      time.Time      `json:"time"`
-	SessionID core.SessionID `json:"session_id,omitempty"`
+	Time      time.Time        `json:"time"`
+	SessionID models.SessionID `json:"session_id,omitempty"`
 	// Number is a stored Event's position in the Session's Record. A delta
 	// carries the Number of the stored Event it follows. An Instance Event
 	// has none.
-	Number uint64          `json:"number,omitempty"`
-	RunID  core.RunID      `json:"run_id,omitempty"`
-	Turn   core.TurnNumber `json:"turn,omitempty"`
+	Number uint64            `json:"number,omitempty"`
+	RunID  models.RunID      `json:"run_id,omitempty"`
+	Turn   models.TurnNumber `json:"turn,omitempty"`
 }
 
 // Head returns the Header; every Event type gets it by embedding Header.
@@ -28,7 +28,7 @@ func (h Header) Head() Header { return h }
 func (Header) isEvent() {}
 
 // NewHeader returns a Header stamped with the current time.
-func NewHeader(session core.SessionID, run core.RunID, turn core.TurnNumber) Header {
+func NewHeader(session models.SessionID, run models.RunID, turn models.TurnNumber) Header {
 	return Header{Time: time.Now(), SessionID: session, RunID: run, Turn: turn}
 }
 
@@ -38,7 +38,7 @@ func withNumber(event Event, number uint64) Event {
 }
 
 // withSession returns a copy of event whose SessionID is id, when it has none.
-func withSession(event Event, id core.SessionID) Event {
+func withSession(event Event, id models.SessionID) Event {
 	if event.Head().SessionID != "" || id == "" {
 		return event
 	}

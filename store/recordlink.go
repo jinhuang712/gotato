@@ -1,9 +1,9 @@
 package store
 
 import (
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/recordlink"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 )
 
@@ -14,8 +14,8 @@ import (
 // middle of a Run.
 var (
 	startWriting = recordlink.StartWriting.(func(*record.Record, string))
-	attach       = recordlink.Attach.(func(*record.Record, string) (record.Claim, bool, core.RunID))
-	takeOver     = recordlink.TakeOver.(func(*record.Record, string, gotato.ClaimWhy, core.RunID))
+	attach       = recordlink.Attach.(func(*record.Record, string) (record.Claim, bool, models.RunID))
+	takeOver     = recordlink.TakeOver.(func(*record.Record, string, gotato.ClaimWhy, models.RunID))
 	reclaim      = recordlink.Reclaim.(func(*record.Record))
 	release      = recordlink.Release.(func(*record.Record))
 	takePending  = recordlink.TakePending.(func(*record.Record) ([]record.Entry, []gotato.Event, record.Header, error))

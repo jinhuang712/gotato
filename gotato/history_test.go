@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The history part is read alone: no Session, no Run.
@@ -14,7 +14,7 @@ import (
 func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	for _, text := range []string{"one", "two", "three"} {
-		if err := h.commit(CoreLimits{}.withDefaults(), core.UserMessage(text)); err != nil {
+		if err := h.commit(CoreLimits{}.withDefaults(), models.UserMessage(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,14 +37,14 @@ func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	limits := CoreLimits{MaxMessages: 1}.withDefaults()
-	if err := h.commit(limits, core.UserMessage("first")); err != nil {
+	if err := h.commit(limits, models.UserMessage("first")); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.commit(limits, core.UserMessage("second")); err == nil {
+	if err := h.commit(limits, models.UserMessage("second")); err == nil {
 		t.Fatal("a Message past MaxMessages was committed")
 	}
 	// The closing results of a failed Run are exempt.
-	if err := h.commitUnbounded(core.UserMessage("closing")); err != nil {
+	if err := h.commitUnbounded(models.UserMessage("closing")); err != nil {
 		t.Fatalf("a commit that does not enforce was refused: %v", err)
 	}
 	if n, _ := h.len(); n != 2 {
@@ -57,17 +57,17 @@ func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	limits := CoreLimits{MaxMessageBytes: 1500}.withDefaults()
-	big := core.ToolResult{CallID: "call-1", Status: core.ToolResultStatusOK, Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: strings.Repeat("x", 6000)}}}
-	message := core.Message{ID: "m1", Role: core.RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
+	big := models.ToolResult{CallID: "call-1", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", 6000)}}}
+	message := models.Message{ID: "m1", Role: models.RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
 
 	committed, result, err := h.commitToolResult(limits, message, big)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != core.ToolResultStatusFailed || !result.Executed || !strings.Contains(result.SafeError, "too large") {
+	if result.Status != models.ToolResultStatusFailed || !result.Executed || !strings.Contains(result.SafeError, "too large") {
 		t.Fatalf("result = %+v, want the failed stand-in that keeps Executed", result)
 	}
-	if len(committed.Parts) != 1 || !strings.Contains(committed.Parts[0].Text, "too large") || committed.ToolResult.Status != core.ToolResultStatusFailed {
+	if len(committed.Parts) != 1 || !strings.Contains(committed.Parts[0].Text, "too large") || committed.ToolResult.Status != models.ToolResultStatusFailed {
 		t.Fatalf("committed Message = %+v", committed)
 	}
 	stored, _ := h.messages()
@@ -76,8 +76,8 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	}
 
 	// A result that fits is committed as it is.
-	small := core.ToolResult{CallID: "call-2", Status: core.ToolResultStatusOK, Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}
-	if _, got, err := h.commitToolResult(limits, core.Message{ID: "m2", Role: core.RoleToolResult, Parts: cloneParts(small.Content), ToolResult: cloneToolResultPtr(small)}, small); err != nil || got.Status != core.ToolResultStatusOK {
+	small := models.ToolResult{CallID: "call-2", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
+	if _, got, err := h.commitToolResult(limits, models.Message{ID: "m2", Role: models.RoleToolResult, Parts: cloneParts(small.Content), ToolResult: cloneToolResultPtr(small)}, small); err != nil || got.Status != models.ToolResultStatusOK {
 		t.Fatalf("a result that fits = %+v, %v", got, err)
 	}
 }

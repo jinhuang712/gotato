@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -129,7 +129,7 @@ func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) 
 // on another Instance, or was claimed or written first, and open looks again.
 func (r *Runner) openFailure(ctx context.Context, sessionID string, err error) error {
 	if (!errors.Is(err, errHolderBusy) && !errors.Is(err, store.ErrConflict)) || lapsed(err) {
-		if core.IsCode(err, core.CodeStoreFailure) {
+		if models.IsCode(err, models.CodeStoreFailure) {
 			// [LIVENESS] a Claim that landed with no Writer would hold the Session busy under this Instance for good.
 			r.markUnreleased(sessionID)
 		}
@@ -143,11 +143,11 @@ func (r *Runner) openFailure(ctx context.Context, sessionID string, err error) e
 func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWait) error {
 	remaining := wait.deadline.Sub(r.clock.Now())
 	if remaining <= 0 {
-		r.notice(RunRejected{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunRejected{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
 		return busyElsewhere(r.heartbeat.Wait)
 	}
 	if !wait.waited {
-		r.notice(RunWaiting{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunWaiting{Header: gotato.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
 	}
 	wait.waited = true
 	if err := clock.Sleep(ctx, r.clock, min(wait.pause, remaining)); err != nil {
@@ -160,7 +160,7 @@ func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWai
 // busyElsewhere refuses a Run on a Session that is running on another
 // Instance. It wraps ErrBusy, so errors.Is matches it, and says when to retry.
 func busyElsewhere(retryAfter time.Duration) error {
-	busy := core.ErrorOf(core.CodeBusy, "host: the session is running on another instance")
+	busy := models.ErrorOf(models.CodeBusy, "host: the session is running on another instance")
 	busy.Cause = ErrBusy
 	busy.Details = map[string]string{"retry_after_ms": strconv.FormatInt(retryAfter.Milliseconds(), 10)}
 	return busy

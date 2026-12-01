@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // awaitArrivals blocks until the named number of Tools are inside their
@@ -30,7 +30,7 @@ func awaitArrivals(t *testing.T, arrive chan string, count int) {
 
 func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
 	set := &stubToolSet{name: "files", err: errors.New("catalog is down")}
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithToolSet(set))
 	if err != nil {
 		t.Fatalf("a ToolSet that does not resolve failed NewSession: %v", err)
@@ -39,20 +39,20 @@ func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
 }
 
 func TestToolSetConstructionValidation(t *testing.T) {
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}
 	if _, err := NewSession(context.Background(), WithModel(model),
-		WithActiveToolSet(&stubToolSet{name: "files", tools: []core.Tool{&namedTool{id: "read"}}}),
-		WithActiveToolSet(&stubToolSet{name: "files", tools: []core.Tool{&namedTool{id: "write"}}}),
-	); !core.IsCode(err, core.CodeInvalidArgument) {
+		WithActiveToolSet(&stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "read"}}}),
+		WithActiveToolSet(&stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "write"}}}),
+	); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("duplicate ToolSet name = %v", err)
 	}
 	if _, err := NewSession(context.Background(), WithModel(model),
-		WithActiveToolSet(&stubToolSet{name: "files.deep", tools: []core.Tool{&namedTool{id: "read"}}}),
-	); !core.IsCode(err, core.CodeInvalidArgument) {
+		WithActiveToolSet(&stubToolSet{name: "files.deep", tools: []models.Tool{&namedTool{id: "read"}}}),
+	); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("dotted ToolSet name = %v", err)
 	}
 	// A ToolSet that returns a duplicate local Tool name is unavailable.
-	dup := &stubToolSet{name: "files", tools: []core.Tool{&namedTool{id: "read"}, &namedTool{id: "read"}}}
+	dup := &stubToolSet{name: "files", tools: []models.Tool{&namedTool{id: "read"}, &namedTool{id: "read"}}}
 	if agent, err := NewSession(context.Background(), WithModel(model), WithActiveToolSet(dup)); err != nil {
 		t.Fatalf("duplicate local Tool name = %v", err)
 	} else {
@@ -61,22 +61,22 @@ func TestToolSetConstructionValidation(t *testing.T) {
 		}
 		_ = agent.Close(context.Background())
 	}
-	if _, err := NewSession(context.Background(), WithModel(model), WithToolSet(nil)); !core.IsCode(err, core.CodeInvalidArgument) {
+	if _, err := NewSession(context.Background(), WithModel(model), WithToolSet(nil)); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("nil ToolSet = %v", err)
 	}
 }
 
-func parallelCallScript(ids ...string) []core.ModelEvent {
-	events := make([]core.ModelEvent, 0, len(ids)+1)
+func parallelCallScript(ids ...string) []models.ModelEvent {
+	events := make([]models.ModelEvent, 0, len(ids)+1)
 	for i, id := range ids {
-		events = append(events, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{
-			ID:        core.ToolCallID("call-" + id),
+		events = append(events, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{
+			ID:        models.ToolCallID("call-" + id),
 			ToolID:    id,
 			Arguments: []byte(`{}`),
 		}})
 		_ = i
 	}
-	return append(events, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls})
+	return append(events, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls})
 }
 
 func TestParallelToolsCommitInSourceOrder(t *testing.T) {
@@ -88,7 +88,7 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 	second := &namedTool{id: "fast", arrive: arrive, hold: fastRelease, tracker: tracker}
 	limits := defaultLimits()
 	limits.MaxParallelTools = 2
-	model := &recordingModel{scripts: [][]core.ModelEvent{parallelCallScript("slow", "fast"), finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("slow", "fast"), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(first, second), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 	// executor and had time to report; the stored ToolEnded Events must follow
 	// that completion order, while the Tool Results commit in source order.
 	var mu sync.Mutex
-	var ends, commits []core.ToolCallID
+	var ends, commits []models.ToolCallID
 	observed := make(chan error, 1)
 	go func() {
 		for {
@@ -132,7 +132,7 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), core.UserMessage("run both"))
+		_, runErr := agent.Prompt(context.Background(), models.UserMessage("run both"))
 		done <- runErr
 	}()
 	awaitArrivals(t, arrive, 2)
@@ -187,12 +187,12 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 	bRelease := make(chan struct{})
 	limits := defaultLimits()
 	limits.MaxParallelTools = 4
-	tools := []core.Tool{
+	tools := []models.Tool{
 		&namedTool{id: "a", arrive: arrive, hold: aRelease, tracker: tracker},
 		&namedTool{id: "guard", arrive: arrive, hold: guardRelease, tracker: tracker, seq: true},
 		&namedTool{id: "b", arrive: arrive, hold: bRelease, tracker: tracker},
 	}
-	model := &recordingModel{scripts: [][]core.ModelEvent{parallelCallScript("a", "guard", "b"), finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("a", "guard", "b"), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tools...), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), core.UserMessage("run"))
+		_, runErr := agent.Prompt(context.Background(), models.UserMessage("run"))
 		done <- runErr
 	}()
 
@@ -252,17 +252,17 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 
 type panicSpecToolSet struct{}
 
-func (panicSpecToolSet) Spec() core.ToolSetSpec { panic("broken Spec") }
+func (panicSpecToolSet) Spec() models.ToolSetSpec { panic("broken Spec") }
 
-func (panicSpecToolSet) Tools(context.Context) ([]core.Tool, error) { return nil, nil }
+func (panicSpecToolSet) Tools(context.Context) ([]models.Tool, error) { return nil, nil }
 
 func TestToolSetSpecPanicBecomesRuntimeError(t *testing.T) {
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}
 	_, err := NewSession(context.Background(), WithModel(model), WithActiveToolSet(panicSpecToolSet{}))
 	if err == nil {
 		t.Fatal("a panicking ToolSet.Spec did not fail NewSession")
 	}
-	if !core.IsCode(err, core.CodeExtensionFailure) {
+	if !models.IsCode(err, models.CodeExtensionFailure) {
 		t.Fatalf("ToolSet.Spec panic = %v, want extension_failure", err)
 	}
 }
@@ -273,13 +273,13 @@ func TestParallelWorkerBoundIsRespected(t *testing.T) {
 	release := make(chan struct{})
 	limits := defaultLimits()
 	limits.MaxParallelTools = 2
-	tools := []core.Tool{
+	tools := []models.Tool{
 		&namedTool{id: "one", arrive: arrive, hold: release, tracker: tracker},
 		&namedTool{id: "two", arrive: arrive, hold: release, tracker: tracker},
 		&namedTool{id: "three", arrive: arrive, hold: release, tracker: tracker},
 		&namedTool{id: "four", arrive: arrive, hold: release, tracker: tracker},
 	}
-	model := &recordingModel{scripts: [][]core.ModelEvent{parallelCallScript("one", "two", "three", "four"), finalScript("done")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("one", "two", "three", "four"), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tools...), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestParallelWorkerBoundIsRespected(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), core.UserMessage("run"))
+		_, runErr := agent.Prompt(context.Background(), models.UserMessage("run"))
 		done <- runErr
 	}()
 
@@ -317,9 +317,9 @@ func TestParallelWorkerBoundIsRespected(t *testing.T) {
 // blockingToolSet resolves only when its context ends.
 type blockingToolSet struct{ entered chan struct{} }
 
-func (blockingToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "slow"} }
+func (blockingToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: "slow"} }
 
-func (b blockingToolSet) Tools(ctx context.Context) ([]core.Tool, error) {
+func (b blockingToolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	close(b.entered)
 	<-ctx.Done()
 	return nil, ctx.Err()
@@ -331,7 +331,7 @@ func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := NewSession(ctx, WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}),
+		_, err := NewSession(ctx, WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}),
 			WithToolSet(set))
 		done <- err
 	}()
@@ -343,7 +343,7 @@ func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
 	cancel()
 	select {
 	case err := <-done:
-		if !core.IsCode(err, core.CodeCanceled) {
+		if !models.IsCode(err, models.CodeCanceled) {
 			t.Fatalf("err = %v, want canceled", err)
 		}
 	case <-time.After(3 * time.Second):
@@ -354,7 +354,7 @@ func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
 func TestNewSessionRefusesAnEndedContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := NewSession(ctx, WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}})); !core.IsCode(err, core.CodeCanceled) {
+	if _, err := NewSession(ctx, WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}})); !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("err = %v, want canceled", err)
 	}
 }
@@ -412,18 +412,18 @@ type barrierSet struct {
 	panics  bool
 }
 
-func (s *barrierSet) Spec() core.ToolSetSpec {
-	return core.ToolSetSpec{Name: s.name, Description: s.name + " tools"}
+func (s *barrierSet) Spec() models.ToolSetSpec {
+	return models.ToolSetSpec{Name: s.name, Description: s.name + " tools"}
 }
 
-func (s *barrierSet) Tools(context.Context) ([]core.Tool, error) {
+func (s *barrierSet) Tools(context.Context) ([]models.Tool, error) {
 	if err := s.barrier.arrive(); err != nil {
 		return nil, err
 	}
 	if s.panics {
 		panic("boom")
 	}
-	return []core.Tool{&docTool{id: "act", description: s.name + " action"}}, nil
+	return []models.Tool{&docTool{id: "act", description: s.name + " action"}}, nil
 }
 
 func barrierSets(n int, b *barrier) []*barrierSet {
@@ -446,7 +446,7 @@ func TestToolSetsResolveAtTheSameTimeAtNewSessionAndAtEveryRun(t *testing.T) {
 	const n = 12
 	b := newBarrier(n)
 	b.arm()
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}
 	agent := newSearchSession(t, model, withSets(barrierSets(n, b))...)
 	if got := unavailableStages(runEvents(t, agent, "one")); len(got) != 0 {
 		t.Fatalf("the first Run found unavailable ToolSets: %v", got)
@@ -460,7 +460,7 @@ func TestToolSetsResolveAtTheSameTimeAtNewSessionAndAtEveryRun(t *testing.T) {
 func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 	const n, runs = 8, 4
 	b := newBarrier(n)
-	var scripts [][]core.ModelEvent
+	var scripts [][]models.ModelEvent
 	for range runs {
 		scripts = append(scripts, finalScript("ok"))
 	}
@@ -470,7 +470,7 @@ func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 		b.arm()
 		runEvents(t, agent, fmt.Sprintf("run %d", i))
 	}
-	want := descriptionOf(model, 0, core.SearchToolName)
+	want := descriptionOf(model, 0, models.SearchToolName)
 	last := -1
 	for i := range n {
 		at := strings.Index(want, fmt.Sprintf("srv%02d — ", i))
@@ -480,7 +480,7 @@ func TestParallelResolutionKeepsTheCatalogBytesTheSame(t *testing.T) {
 		last = at
 	}
 	for i := 1; i < runs; i++ {
-		if got := descriptionOf(model, i, core.SearchToolName); got != want {
+		if got := descriptionOf(model, i, models.SearchToolName); got != want {
 			t.Fatalf("Run %d changed the catalog:\n%s\n---\n%s", i, want, got)
 		}
 	}
@@ -491,13 +491,13 @@ func TestAPanicInOneToolSetLeavesTheOthersResolved(t *testing.T) {
 	b.arm()
 	sets := barrierSets(3, b)
 	sets[1].panics = true
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}
 	agent := newSearchSession(t, model, withSets(sets)...)
 	b.disarm()
 	if got := unavailableStages(runEvents(t, agent, "one")); !slices.Equal(got, []string{"toolset:srv01"}) {
 		t.Fatalf("warnings = %v, want only srv01", got)
 	}
-	description := descriptionOf(model, 0, core.SearchToolName)
+	description := descriptionOf(model, 0, models.SearchToolName)
 	if !strings.Contains(description, "srv00.act") || !strings.Contains(description, "srv02.act") {
 		t.Fatalf("the other ToolSets are missing:\n%s", description)
 	}
@@ -513,9 +513,9 @@ type holdSet struct {
 	entered chan struct{}
 }
 
-func (s *holdSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: s.name} }
+func (s *holdSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: s.name} }
 
-func (s *holdSet) Tools(ctx context.Context) ([]core.Tool, error) {
+func (s *holdSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	if !s.armed.Load() {
 		return nil, nil
 	}
@@ -532,7 +532,7 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 	for i := range n {
 		opts = append(opts, WithToolSet(&holdSet{name: fmt.Sprintf("hold%d", i), armed: &armed, entered: entered}))
 	}
-	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("a"), finalScript("b")}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}}
 	agent := newSearchSession(t, model, opts...)
 	// The first Run uses NewSession's resolution; the second resolves again.
 	runEvents(t, agent, "one")
@@ -541,7 +541,7 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := agent.Prompt(ctx, core.UserMessage("two"))
+		_, err := agent.Prompt(ctx, models.UserMessage("two"))
 		done <- err
 	}()
 	for range n {
@@ -565,19 +565,19 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 // panicSpecTool is a Tool whose Spec panics.
 type panicSpecTool struct{}
 
-func (panicSpecTool) Spec() core.ToolSpec { panic("broken Tool Spec") }
+func (panicSpecTool) Spec() models.ToolSpec { panic("broken Tool Spec") }
 
-func (panicSpecTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{}, nil
+func (panicSpecTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{}, nil
 }
 
 // A ToolSet that returns a bad Tool, a typed nil or one whose Spec panics, is
 // unavailable as a whole; the process and the Session go on.
 func TestABadToolMakesItsToolSetUnavailable(t *testing.T) {
-	for name, bad := range map[string]core.Tool{"typed nil": (*docTool)(nil), "Spec panics": panicSpecTool{}} {
+	for name, bad := range map[string]models.Tool{"typed nil": (*docTool)(nil), "Spec panics": panicSpecTool{}} {
 		t.Run(name, func(t *testing.T) {
-			set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}, bad}}
-			model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
+			set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}, bad}}
+			model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}
 			agent, err := NewSession(context.Background(), WithModel(model), WithToolSet(set), WithTools(&docTool{id: "root"}))
 			if err != nil {
 				t.Fatalf("NewSession: %v", err)
@@ -599,13 +599,13 @@ type specCountingTool struct {
 	reads atomic.Int32
 }
 
-func (t *specCountingTool) Spec() core.ToolSpec {
+func (t *specCountingTool) Spec() models.ToolSpec {
 	t.reads.Add(1)
-	return core.ToolSpec{ID: t.id, Effect: core.ToolEffectRead}
+	return models.ToolSpec{ID: t.id, Effect: models.ToolEffectRead}
 }
 
-func (t *specCountingTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{}, nil
+func (t *specCountingTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{}, nil
 }
 
 // A Tool's Spec is read once, when the Tool is resolved: a root Tool at
@@ -613,8 +613,8 @@ func (t *specCountingTool) Execute(context.Context, core.ToolUse, core.ToolProgr
 func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
 	root := &specCountingTool{id: "root"}
 	listed := &specCountingTool{id: "read"}
-	set := &stubToolSet{name: "files", tools: []core.Tool{listed}}
-	model := &recordingModel{scripts: [][]core.ModelEvent{
+	set := &stubToolSet{name: "files", tools: []models.Tool{listed}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
 		callTool("c1", "root"), finalScript("one"),
 		searchCall("c2", map[string]any{"names": []string{"files.read"}}), finalScript("two"),
 	}}
@@ -624,7 +624,7 @@ func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	for _, text := range []string{"one", "two"} {
-		if _, err := agent.Prompt(context.Background(), core.UserMessage(text)); err != nil {
+		if _, err := agent.Prompt(context.Background(), models.UserMessage(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -641,7 +641,7 @@ func TestToolSpecIsReadWhenTheToolIsResolved(t *testing.T) {
 // A root Tool whose Spec panics fails NewSession with a code, not the process.
 func TestARootToolWhoseSpecPanicsFailsNewSession(t *testing.T) {
 	_, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(panicSpecTool{}))
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
 	}
 }
@@ -649,33 +649,33 @@ func TestARootToolWhoseSpecPanicsFailsNewSession(t *testing.T) {
 // aliasTool is a Tool whose ID and Name differ.
 type aliasTool struct{ id, name string }
 
-func (t aliasTool) Spec() core.ToolSpec {
-	return core.ToolSpec{ID: t.id, Name: t.name, Effect: core.ToolEffectRead}
+func (t aliasTool) Spec() models.ToolSpec {
+	return models.ToolSpec{ID: t.id, Name: t.name, Effect: models.ToolEffectRead}
 }
 
-func (t aliasTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
-	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ran " + t.id}}}, nil
+func (t aliasTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ran " + t.id}}}, nil
 }
 
 // A root Tool cannot take a name of the catalog: its ID or Name under an
 // installed ToolSet's namespace, or search_tools. NewSession refuses it.
 func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
-	for name, root := range map[string]core.Tool{
+	for name, root := range map[string]models.Tool{
 		"ID in a namespace":   aliasTool{id: "files.read"},
 		"Name in a namespace": aliasTool{id: "local_read", name: "files.read"},
-		"ID search_tools":     aliasTool{id: core.SearchToolName},
-		"Name search_tools":   aliasTool{id: "find", name: core.SearchToolName},
+		"ID search_tools":     aliasTool{id: models.SearchToolName},
+		"Name search_tools":   aliasTool{id: "find", name: models.SearchToolName},
 	} {
 		t.Run(name, func(t *testing.T) {
-			set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
+			set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 			_, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(root), WithToolSet(set))
-			if !core.IsCode(err, core.CodeInvalidArgument) {
+			if !models.IsCode(err, models.CodeInvalidArgument) {
 				t.Fatalf("err = %v, want invalid_argument", err)
 			}
 		})
 	}
 	// A dotted ID outside every namespace is a name of your own.
-	set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
+	set := &stubToolSet{name: "files", tools: []models.Tool{&docTool{id: "read"}}}
 	agent, err := NewSession(context.Background(), WithModel(&testModel{}), WithTools(aliasTool{id: "payments.get_batch"}), WithToolSet(set))
 	if err != nil {
 		t.Fatalf("a dotted ID of your own: %v", err)
@@ -687,15 +687,15 @@ func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
 // the Runs go on: an active ToolSet that grows the same name later does not
 // collide with it.
 func TestAToolSourceCannotTakeANameOfTheCatalog(t *testing.T) {
-	for name, taken := range map[string]core.Tool{
+	for name, taken := range map[string]models.Tool{
 		"namespace":    aliasTool{id: "files.read"},
-		"search_tools": aliasTool{id: core.SearchToolName},
+		"search_tools": aliasTool{id: models.SearchToolName},
 	} {
 		t.Run(name, func(t *testing.T) {
-			active := &flakySet{name: "files", tools: []core.Tool{&docTool{id: "write"}}}
-			listed := &flakySet{name: "docs", tools: []core.Tool{&docTool{id: "find"}}}
+			active := &flakySet{name: "files", tools: []models.Tool{&docTool{id: "write"}}}
+			listed := &flakySet{name: "docs", tools: []models.Tool{&docTool{id: "find"}}}
 			source := &dynamicSource{}
-			model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("one"), finalScript("two"), finalScript("three")}}
+			model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("one"), finalScript("two"), finalScript("three")}}
 			agent, err := NewSession(context.Background(), WithModel(model), WithToolSource(source), WithActiveToolSet(active), WithToolSet(listed))
 			if err != nil {
 				t.Fatal(err)
@@ -711,21 +711,21 @@ func TestAToolSourceCannotTakeANameOfTheCatalog(t *testing.T) {
 			if !slices.Equal(stages, []string{"toolsource/invalid_argument"}) {
 				t.Fatalf("warnings = %v, want the ToolSource refused", stages)
 			}
-			active.set([]core.Tool{&docTool{id: "write"}, &docTool{id: "read"}}, nil)
+			active.set([]models.Tool{&docTool{id: "write"}, &docTool{id: "read"}}, nil)
 			for _, text := range []string{"two", "three"} {
-				if _, err := agent.Prompt(context.Background(), core.UserMessage(text)); err != nil {
+				if _, err := agent.Prompt(context.Background(), models.UserMessage(text)); err != nil {
 					t.Fatalf("Run %q: %v", text, err)
 				}
 			}
 			ids := specIDs(agent.Tools())
-			if !slices.Equal(ids, []string{"files.read", "files.write", core.SearchToolName}) {
+			if !slices.Equal(ids, []string{"files.read", "files.write", models.SearchToolName}) {
 				t.Fatalf("Tools = %v", ids)
 			}
 		})
 	}
 }
 
-func specIDs(specs []core.ToolSpec) []string {
+func specIDs(specs []models.ToolSpec) []string {
 	ids := make([]string, 0, len(specs))
 	for _, spec := range specs {
 		ids = append(ids, spec.ID)

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // SessionStatus is where a live Session is in its life: created, idle while
@@ -47,7 +47,7 @@ func NewSession(ctx context.Context, options ...SessionOption) (*Session, error)
 		return nil, err
 	}
 	if cfg.model == nil {
-		return nil, runtimeError(core.CodeInvalidArgument, "NewSession", "a Model is required", nil)
+		return nil, runtimeError(models.CodeInvalidArgument, "NewSession", "a Model is required", nil)
 	}
 	cfg.limits = cfg.limits.withDefaults()
 	spillPage, err := cfg.installReadBack()
@@ -113,9 +113,9 @@ func (c *sessionConfig) apply(options []SessionOption) error {
 func (c *sessionConfig) overModelSampling() error {
 	// The Model's own sampling defaults sit under what WithSampling sets, so
 	// every request carries the whole of it.
-	var modelSampling core.Sampling
+	var modelSampling models.Sampling
 	if err := callHost("Model.Config", func() error { modelSampling = c.model.Config().Sampling; return nil }); err != nil {
-		return runtimeError(core.CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
+		return runtimeError(models.CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
 	}
 	c.sampling = samplingOver(c.sampling, modelSampling)
 	return nil
@@ -131,7 +131,7 @@ func (c *sessionConfig) transcriptCapabilities() (Capabilities, error) {
 	// every part a store needs, or it is refused here and not weeks later.
 	var caps Capabilities
 	if err := callHost("Transcript.Capabilities", func() error { caps = c.transcript.Capabilities(); return nil }); err != nil {
-		return Capabilities{}, runtimeError(core.CodeInvalidArgument, "NewSession", "the Transcript's Capabilities failed", err)
+		return Capabilities{}, runtimeError(models.CodeInvalidArgument, "NewSession", "the Transcript's Capabilities failed", err)
 	}
 	if err := caps.check(); err != nil {
 		return Capabilities{}, err
@@ -140,10 +140,10 @@ func (c *sessionConfig) transcriptCapabilities() (Capabilities, error) {
 }
 
 // sessionIDFor returns the ID the Transcript declares, or a new one.
-func sessionIDFor(caps Capabilities) core.SessionID {
-	id := core.SessionID(nextID("session"))
+func sessionIDFor(caps Capabilities) models.SessionID {
+	id := models.SessionID(nextID("session"))
 	if caps.ID != "" {
-		id = core.SessionID(caps.ID)
+		id = models.SessionID(caps.ID)
 	}
 	return id
 }
@@ -217,8 +217,8 @@ type Session struct {
 // the Context builder, the extensions, the limits, and the Sampling and cache
 // key every model call carries. Nothing changes it after NewSession.
 type sessionDef struct {
-	id          core.SessionID
-	model       core.Model
+	id          models.SessionID
+	model       models.Model
 	instruction string
 	extensions  extensionSet
 	limits      CoreLimits
@@ -227,7 +227,7 @@ type sessionDef struct {
 	spillPage int
 	// sampling is the Session's own override of the Model's default Sampling, and
 	// cacheKey is sent unchanged with every model call.
-	sampling       core.Sampling
+	sampling       models.Sampling
 	cacheKey       string
 	contextBuilder ContextBuilder
 }
@@ -235,7 +235,7 @@ type sessionDef struct {
 // sessionHost is what the host asked of the Session through options.
 type sessionHost struct {
 	// onRunStart is called with the ID of each Run as it starts (withRunStart).
-	onRunStart func(core.RunID)
+	onRunStart func(models.RunID)
 	// handoff keeps the messages still queued when a Run completes or fails,
 	// for the host to take (takeQueued); see withQueueHandoff.
 	handoff bool
@@ -256,7 +256,7 @@ const (
 type sessionCommand struct {
 	kind    sessionCommandKind
 	ctx     context.Context
-	message core.Message
+	message models.Message
 	result  chan promptResponse
 }
 
@@ -267,7 +267,7 @@ type promptResponse struct {
 }
 
 // ID is the Session's ID.
-func (a *Session) ID() core.SessionID { return a.def.id }
+func (a *Session) ID() models.SessionID { return a.def.id }
 
 // Status is where the Session is in its life. It reports
 // SessionStatusClosing as soon as Close is requested, until the Session is
@@ -310,7 +310,7 @@ func (a *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
 // CodeSessionClosed after Close. Canceling ctx aborts the Run, and Prompt
 // then returns the Run's settled result, with status canceled or
 // deadline_exceeded, once the Run has ended under ctx.
-func (a *Session) Prompt(ctx context.Context, message core.Message) (RunResult, error) {
+func (a *Session) Prompt(ctx context.Context, message models.Message) (RunResult, error) {
 	if err := validatePrompt(message); err != nil {
 		return RunResult{}, err
 	}
@@ -320,12 +320,12 @@ func (a *Session) Prompt(ctx context.Context, message core.Message) (RunResult, 
 // Continue runs the Loop without appending a user Message. It is valid only
 // when the committed transcript already ends in a Model-continuable state.
 func (a *Session) Continue(ctx context.Context) (RunResult, error) {
-	return a.submit(ctx, commandContinue, "Continue", core.Message{})
+	return a.submit(ctx, commandContinue, "Continue", models.Message{})
 }
 
 // submit takes the admission token, hands a command to the Session goroutine
 // and waits for its RunResult. Only one Run is admitted at a time (CodeBusy).
-func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation string, message core.Message) (RunResult, error) {
+func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation string, message models.Message) (RunResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -341,7 +341,7 @@ func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation
 	select {
 	case a.life.admission <- struct{}{}:
 	default:
-		return RunResult{}, runtimeError(core.CodeBusy, operation, "Session is already processing a Run", nil)
+		return RunResult{}, runtimeError(models.CodeBusy, operation, "Session is already processing a Run", nil)
 	}
 	releaseAdmission := true
 	defer func() {
@@ -381,7 +381,7 @@ func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation
 
 // notRunBeforeAdmission is the error of an operation whose ctx ended before
 // the Run was admitted: nothing ran and nothing was committed.
-func notRunBeforeAdmission(cause error, operation string) *core.RuntimeError {
+func notRunBeforeAdmission(cause error, operation string) *models.RuntimeError {
 	e := runtimeError(codeForContext(cause), operation, operation+" was canceled before admission", cause)
 	e.NotRun = true
 	return e
@@ -395,7 +395,7 @@ const settleGrace = 5 * time.Second
 func (a *Session) Transcript() Transcript { return a.history.transcript }
 
 // isDurable reports whether the Session's Events are stored.
-func (a *Session) isDurable() (stored bool, failure *core.RuntimeError) {
+func (a *Session) isDurable() (stored bool, failure *models.RuntimeError) {
 	caps, failure := a.history.capabilities()
 	return caps.Durable && failure == nil, failure
 }

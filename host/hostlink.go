@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -19,7 +19,7 @@ import (
 // the middle of a Run.
 var (
 	withFeed         = hostlink.WithFeed.(func(*gotato.Feed) gotato.SessionOption)
-	withRunStart     = hostlink.WithRunStart.(func(func(core.RunID)) gotato.SessionOption)
+	withRunStart     = hostlink.WithRunStart.(func(func(models.RunID)) gotato.SessionOption)
 	withQueueHandoff = hostlink.WithQueueHandoff.(func() gotato.SessionOption)
 	withRequestID    = hostlink.WithRequestID.(func(string) gotato.SessionOption)
 
@@ -35,7 +35,7 @@ var (
 	publish         = hostlink.Publish.(func(*gotato.Feed, gotato.Event))
 	publishLabeled  = hostlink.PublishLabeled.(func(*gotato.Feed, gotato.Event, string))
 
-	queueNotice          = hostlink.QueueNotice.(func(context.Context, *gotato.Session, core.Message) (uint64, error))
+	queueNotice          = hostlink.QueueNotice.(func(context.Context, *gotato.Session, models.Message) (uint64, error))
 	subscribeVerify      = hostlink.SubscribeVerify.(func(func(context.Context) error) gotato.SubscribeOption)
 	subscribeLabelFilter = hostlink.SubscribeLabelFilter.(func(func(gotato.Event, string) bool) gotato.SubscribeOption)
 )
@@ -62,10 +62,10 @@ var (
 // The calls of package record that only the host makes, handed over through
 // internal/hostlink in the same way and asserted here.
 var (
-	estimateTokens = hostlink.EstimateTokens.(func([]core.Message) int)
+	estimateTokens = hostlink.EstimateTokens.(func([]models.Message) int)
 	reportOf       = hostlink.ReportOf.(func(gotato.ContextInspection) record.Report)
 )
 
 // newNotice is the core's notice Message, handed over through
 // internal/hostlink in the same way and asserted here.
-var newNotice = hostlink.NewNotice.(func(core.NoticeSource, string, string) core.Message)
+var newNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)

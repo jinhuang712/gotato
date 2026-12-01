@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func delta(number uint64, text string) Event {
@@ -247,7 +247,7 @@ func TestMissingEventsEndTheStream(t *testing.T) {
 }
 
 func TestSubscribeDoesNotLeakGoroutines(t *testing.T) {
-	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -669,8 +669,8 @@ func TestHostFunctionPanicEndsOnlyThatSubscription(t *testing.T) {
 			for failure == nil {
 				_, failure = bad.Next(ctx)
 			}
-			var runtimeErr *core.RuntimeError
-			if !errors.As(failure, &runtimeErr) || runtimeErr.Code != core.CodeExtensionFailure {
+			var runtimeErr *models.RuntimeError
+			if !errors.As(failure, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
 				t.Fatalf("Next error = %v, want an extension_failure RuntimeError", failure)
 			}
 			if got := numbers(t, good, 2); !reflect.DeepEqual(got, []uint64{1, 2}) {
@@ -695,8 +695,8 @@ func TestEventSourcePanicEndsTheSubscription(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err = s.Next(ctx)
-	var runtimeErr *core.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != core.CodeExtensionFailure {
+	var runtimeErr *models.RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
 		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
 	}
 }
@@ -704,7 +704,7 @@ func TestEventSourcePanicEndsTheSubscription(t *testing.T) {
 // A filter that panics while a Session runs fails nothing: the Run ends, and
 // the Subscription reports it.
 func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
-	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}))
+	s, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -714,7 +714,7 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 	}
 	defer func() { _ = sub.Close() }()
 	done := make(chan error, 1)
-	go func() { _, err := s.Prompt(context.Background(), core.UserMessage("hi")); done <- err }()
+	go func() { _, err := s.Prompt(context.Background(), models.UserMessage("hi")); done <- err }()
 	select {
 	case err := <-done:
 		if err != nil {
@@ -726,8 +726,8 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err = sub.Next(ctx)
-	var runtimeErr *core.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != core.CodeExtensionFailure {
+	var runtimeErr *models.RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
 		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
 	}
 }
@@ -745,8 +745,8 @@ func TestVerifyPanicEndsTheSubscription(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err = s.Next(ctx)
-	var runtimeErr *core.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != core.CodeExtensionFailure {
+	var runtimeErr *models.RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Code != models.CodeExtensionFailure {
 		t.Fatalf("Next error = %v, want an extension_failure RuntimeError", err)
 	}
 }

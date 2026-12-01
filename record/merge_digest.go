@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The sizes of a digest built by code (mergeDigest): digestMaxBytes counts
@@ -126,12 +126,12 @@ func moreUsers(more int) string {
 func userTexts(segment gotato.Segment) []string {
 	var out []string
 	for _, message := range segment.Messages {
-		if message.Role != core.RoleUser {
+		if message.Role != models.RoleUser {
 			continue
 		}
 		var parts []string
 		for _, part := range message.Parts {
-			if _, tagged := part.Metadata[gotato.MetaTag]; !tagged && part.Kind == core.ContentKindText && strings.TrimSpace(part.Text) != "" {
+			if _, tagged := part.Metadata[gotato.MetaTag]; !tagged && part.Kind == models.ContentKindText && strings.TrimSpace(part.Text) != "" {
 				parts = append(parts, part.Text)
 			}
 		}

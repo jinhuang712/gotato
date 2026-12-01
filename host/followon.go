@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // followOn is a Run that follows another with the messages it left: the first
@@ -17,7 +17,7 @@ type followOn struct {
 
 // dropped is the message_dropped Event of each message the Run was to take,
 // with why.
-func (f *followOn) dropped(session core.SessionID, why string) []gotato.Event {
+func (f *followOn) dropped(session models.SessionID, why string) []gotato.Event {
 	events := make([]gotato.Event, 0, 1+len(f.rest))
 	for _, m := range append([]gotato.Queued{f.first}, f.rest...) {
 		events = append(events, gotato.MessageDropped{Header: gotato.NewHeader(session, "", 0), MessageID: m.Message.ID, Source: m.Source, Why: why})
@@ -48,7 +48,7 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []gotato.
 			// The messages came after the Run's own request, so its Timeout
 			// and Agent override are not theirs: the Agent's RunTimeout bounds
 			// the Run, and its Agent is the one the Record names.
-			request := RunRequest{SessionID: handle.sessionID, Prompt: core.TextOf(first.Message)}
+			request := RunRequest{SessionID: handle.sessionID, Prompt: models.TextOf(first.Message)}
 			// The result needs no caller: the following Run is seen in its Events and in the Record.
 			_, _ = r.serve(runCtx, runCtx, r.newRun(request, nil, handle, &followOn{first: first, rest: next[1:]}))
 			next = handle.takeNext()

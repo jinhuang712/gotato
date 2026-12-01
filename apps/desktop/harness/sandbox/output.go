@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The bounds of a command's output and of its progress reports.
@@ -31,7 +31,7 @@ const (
 // bytes not yet reported as progress.
 type output struct {
 	dir      string
-	progress core.ToolProgressFunc
+	progress models.ToolProgressFunc
 
 	mu     sync.Mutex
 	all    []byte   // every byte, until it spills to file
@@ -50,7 +50,7 @@ type output struct {
 
 // newOutput returns an output that keeps a cut output in dir and reports
 // progress to progress, which may be nil.
-func newOutput(dir string, progress core.ToolProgressFunc) *output {
+func newOutput(dir string, progress models.ToolProgressFunc) *output {
 	return &output{dir: dir, progress: progress}
 }
 

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/testkit"
@@ -39,28 +39,28 @@ const toolSearchInstruction = "You answer questions about orders, shipping and s
 // description, its Effect and the string arguments it reads.
 type toolSearchTool struct {
 	id, description string
-	effect          core.ToolEffect
+	effect          models.ToolEffect
 	args            []string
 }
 
 var toolSearchTools = map[string][]toolSearchTool{
 	ShopSetName: {
-		{"invoice", "Issues the invoice of an order and returns its number.", core.ToolEffectRead, []string{"order"}},
-		{"cancel", "Cancels an order that has not shipped yet.", core.ToolEffectWriteExternal, []string{"order"}},
-		{"history", "Lists the past orders of a customer by the customer ID.", core.ToolEffectRead, []string{"customer"}},
-		{"address", "Changes the delivery address of an order before it ships.", core.ToolEffectWriteExternal, []string{"order", "address"}},
+		{"invoice", "Issues the invoice of an order and returns its number.", models.ToolEffectRead, []string{"order"}},
+		{"cancel", "Cancels an order that has not shipped yet.", models.ToolEffectWriteExternal, []string{"order"}},
+		{"history", "Lists the past orders of a customer by the customer ID.", models.ToolEffectRead, []string{"customer"}},
+		{"address", "Changes the delivery address of an order before it ships.", models.ToolEffectWriteExternal, []string{"order", "address"}},
 	},
 	CarrierSetName: {
-		{"quote", "Quotes the price and transit time of shipping a parcel to a city.", core.ToolEffectRead, []string{"city", "kg"}},
-		{"track", "Follows a parcel by its tracking number and returns its last scan.", core.ToolEffectRead, []string{"tracking"}},
-		{"label", "Prints the label to stick on the box of an order.", core.ToolEffectWriteLocal, []string{"order"}},
+		{"quote", "Quotes the price and transit time of shipping a parcel to a city.", models.ToolEffectRead, []string{"city", "kg"}},
+		{"track", "Follows a parcel by its tracking number and returns its last scan.", models.ToolEffectRead, []string{"tracking"}},
+		{"label", "Prints the label to stick on the box of an order.", models.ToolEffectWriteLocal, []string{"order"}},
 	},
 	WarehouseSetName: {
-		{"stock", "Counts the units of an item on the shelves.", core.ToolEffectRead, []string{"sku"}},
-		{"reserve", "Holds units of an item for an order so nobody else can buy them.", core.ToolEffectWriteLocal, []string{"sku", "units"}},
-		{"restock", "Orders more units of an item from its supplier.", core.ToolEffectWriteExternal, []string{"sku", "units"}},
-		{"locations", "Lists the shelves where an item is stored.", core.ToolEffectRead, []string{"sku"}},
-		{"audit", "Starts a count of one shelf and reports the differences.", core.ToolEffectRead, []string{"shelf"}},
+		{"stock", "Counts the units of an item on the shelves.", models.ToolEffectRead, []string{"sku"}},
+		{"reserve", "Holds units of an item for an order so nobody else can buy them.", models.ToolEffectWriteLocal, []string{"sku", "units"}},
+		{"restock", "Orders more units of an item from its supplier.", models.ToolEffectWriteExternal, []string{"sku", "units"}},
+		{"locations", "Lists the shelves where an item is stored.", models.ToolEffectRead, []string{"sku"}},
+		{"audit", "Starts a count of one shelf and reports the differences.", models.ToolEffectRead, []string{"shelf"}},
 	},
 }
 
@@ -73,14 +73,14 @@ var toolSearchSetDescriptions = map[string]string{
 // toolSearchSet is a ToolSet of fixed Tools. It keeps no state.
 type toolSearchSet struct {
 	name  string
-	tools []core.Tool
+	tools []models.Tool
 }
 
-func (s toolSearchSet) Spec() core.ToolSetSpec {
-	return core.ToolSetSpec{Name: s.name, Description: toolSearchSetDescriptions[s.name]}
+func (s toolSearchSet) Spec() models.ToolSetSpec {
+	return models.ToolSetSpec{Name: s.name, Description: toolSearchSetDescriptions[s.name]}
 }
 
-func (s toolSearchSet) Tools(context.Context) ([]core.Tool, error) { return s.tools, nil }
+func (s toolSearchSet) Tools(context.Context) ([]models.Tool, error) { return s.tools, nil }
 
 // newToolSearchSet builds one ToolSet of the task. Each Tool returns its
 // string arguments with a fixed fact of its own, so a result is the same on
@@ -96,26 +96,26 @@ func newToolSearchSet(name string) toolSearchSet {
 			"type": "object", "additionalProperties": false, "required": def.args, "properties": props,
 		})
 		tool := toolSearchFunc{
-			spec: core.ToolSpec{ID: def.id, Description: def.description, InputSchema: schema},
+			spec: models.ToolSpec{ID: def.id, Description: def.description, InputSchema: schema},
 			fact: name + "." + def.id + " done",
 		}
-		set.tools = append(set.tools, core.ToolWithEffect(tool, def.effect))
+		set.tools = append(set.tools, models.ToolWithEffect(tool, def.effect))
 	}
 	return set
 }
 
 // toolSearchFunc is a Tool that echoes its arguments with a fixed fact.
 type toolSearchFunc struct {
-	spec core.ToolSpec
+	spec models.ToolSpec
 	fact string
 }
 
-func (t toolSearchFunc) Spec() core.ToolSpec { return t.spec }
+func (t toolSearchFunc) Spec() models.ToolSpec { return t.spec }
 
-func (t toolSearchFunc) Execute(_ context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t toolSearchFunc) Execute(_ context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	var in map[string]string
 	if err := json.Unmarshal(use.Arguments, &in); err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	out := map[string]string{"result": t.fact}
 	maps.Copy(out, in)
@@ -123,7 +123,7 @@ func (t toolSearchFunc) Execute(_ context.Context, use core.ToolUse, _ core.Tool
 		out["number"] = "INV-" + in["order"]
 	}
 	encoded, _ := json.Marshal(out)
-	return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindJSON, Text: string(encoded)}}}, nil
+	return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: string(encoded)}}}, nil
 }
 
 // ToolSearchToolSets returns the ToolSets the tool_search task adds to its
@@ -203,7 +203,7 @@ func ToolSearchTask() Task {
 		Name:        ToolSearchName,
 		Instruction: toolSearchInstruction,
 		Prompts:     toolSearchPrompts,
-		Tools:       []core.Tool{OrdersLookup()},
+		Tools:       []models.Tool{OrdersLookup()},
 		ToolSets:    ToolSearchToolSets(),
 		Model:       toolSearchModel{},
 		Check: func(answers []string) error {
@@ -224,15 +224,15 @@ func ToolSearchTask() Task {
 // say what is loaded, the Messages of the Run say what it has done.
 type toolSearchModel struct{}
 
-// Stream implements core.Model.
-func (toolSearchModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (toolSearchModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	return playScript(playToolSearch(request)), nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (toolSearchModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (toolSearchModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func playToolSearch(request core.ModelRequest) testkit.Script {
+func playToolSearch(request models.ModelRequest) testkit.Script {
 	prompt, _ := lastPrompt(request.Messages)
 	plan, ok := toolSearchPlans[prompt]
 	if !ok {
@@ -243,7 +243,7 @@ func playToolSearch(request core.ModelRequest) testkit.Script {
 	messages := sinceLastPrompt(request.Messages)
 	run := toolSearchRun{
 		calls:   toolCallsByID(messages),
-		results: map[core.ToolCallID]core.ToolResult{},
+		results: map[models.ToolCallID]models.ToolResult{},
 		visible: map[string]bool{},
 		n:       len(request.Messages) + 1,
 	}
@@ -265,17 +265,17 @@ func playToolSearch(request core.ModelRequest) testkit.Script {
 // toolSearchRun is what the Model reads from one request: the Run's calls
 // and their results, the Tools it sees, and the number of its next call.
 type toolSearchRun struct {
-	calls   map[core.ToolCallID]core.ToolCall
-	results map[core.ToolCallID]core.ToolResult
+	calls   map[models.ToolCallID]models.ToolCall
+	results map[models.ToolCallID]models.ToolResult
 	visible map[string]bool
 	n       int
 }
 
 // sinceLastPrompt returns what the Run has done so far: the calls after the
 // last prompt, with the results they got.
-func sinceLastPrompt(messages []core.Message) []core.Message {
+func sinceLastPrompt(messages []models.Message) []models.Message {
 	for i, v := range slices.Backward(messages) {
-		if v.Role == core.RoleUser {
+		if v.Role == models.RoleUser {
 			return messages[i+1:]
 		}
 	}
@@ -284,7 +284,7 @@ func sinceLastPrompt(messages []core.Message) []core.Message {
 
 // read fills r's results from the Run's messages and its visible Tools from
 // tools.
-func (r toolSearchRun) read(messages []core.Message, tools []core.ToolSpec) {
+func (r toolSearchRun) read(messages []models.Message, tools []models.ToolSpec) {
 	for _, message := range messages {
 		if message.ToolResult != nil {
 			r.results[message.ToolResult.CallID] = *message.ToolResult
@@ -316,7 +316,7 @@ func (r toolSearchRun) reach(need toolSearchNeed) testkit.Script {
 // succeeded returns the text of a call of tool that succeeded in the Run.
 func (r toolSearchRun) succeeded(tool string) (string, bool) {
 	for id, call := range r.calls {
-		if result, ok := r.results[id]; ok && call.ToolID == tool && result.Status == core.ToolResultStatusOK {
+		if result, ok := r.results[id]; ok && call.ToolID == tool && result.Status == models.ToolResultStatusOK {
 			return resultText(result), true
 		}
 	}
@@ -326,7 +326,7 @@ func (r toolSearchRun) succeeded(tool string) (string, bool) {
 // searched reports whether the Run called search_tools with value in key.
 func (r toolSearchRun) searched(key, value string) bool {
 	for _, call := range r.calls {
-		if call.ToolID != core.SearchToolName {
+		if call.ToolID != models.SearchToolName {
 			continue
 		}
 		var in map[string]json.RawMessage
@@ -349,13 +349,13 @@ func (r toolSearchRun) tried(tool string) bool {
 
 // call returns the Script that calls tool with arguments.
 func (r toolSearchRun) call(tool, arguments string) testkit.Script {
-	return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID("call-" + strconv.Itoa(r.n)), ToolID: tool, Arguments: []byte(arguments)})
+	return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + strconv.Itoa(r.n)), ToolID: tool, Arguments: []byte(arguments)})
 }
 
 // search returns the Script that calls search_tools with key set to value.
 func (r toolSearchRun) search(key string, value any) testkit.Script {
 	encoded, _ := json.Marshal(map[string]any{key: value})
-	return r.call(core.SearchToolName, string(encoded))
+	return r.call(models.SearchToolName, string(encoded))
 }
 
 // summarize turns a JSON result of string fields into "key=value" pairs in key
@@ -382,7 +382,7 @@ func summarize(text string) string {
 // order, which is what a Session that played them holds as long as it did not
 // compact. A Record built with record.WithMessages starts with no loaded
 // Tools, so a check that copies a Session's history to a new Record adds this.
-func WithLoadedToolsOf(messages []core.Message) record.Option {
+func WithLoadedToolsOf(messages []models.Message) record.Option {
 	var ids []string
 	for _, message := range messages {
 		if message.ToolResult == nil {

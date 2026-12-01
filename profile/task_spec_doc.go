@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // TaskSpecDoc is the stored shape of a TaskSpec, and the shape in which a
@@ -20,11 +20,11 @@ type TaskSpecDoc struct {
 	// of them; an empty list keeps none.
 	Tools    []string `json:"tools"`
 	ToolSets []string `json:"toolsets"`
-	// MaxEffect is a core.ToolEffect, such as "read".
+	// MaxEffect is a models.ToolEffect, such as "read".
 	MaxEffect string `json:"max_effect,omitempty"`
 	// RunTimeout is a Go duration, such as "10m".
-	RunTimeout string        `json:"run_timeout,omitempty"`
-	Sampling   core.Sampling `json:"sampling,omitzero"`
+	RunTimeout string          `json:"run_timeout,omitempty"`
+	Sampling   models.Sampling `json:"sampling,omitzero"`
 }
 
 // decodeTaskSpec reads the document stored under name as a TaskSpec; an empty
@@ -42,7 +42,7 @@ func decodeTaskSpec(name string, doc []byte) (TaskSpec, error) {
 	if d.Name != "" && d.Name != name {
 		return TaskSpec{}, invalid(fmt.Sprintf("TaskSpec %q: the document is named %q", name, d.Name))
 	}
-	t := TaskSpec{Name: name, Profile: d.Profile, Background: d.Background, Tools: d.Tools, ToolSets: d.ToolSets, MaxEffect: core.ToolEffect(d.MaxEffect), Sampling: d.Sampling}
+	t := TaskSpec{Name: name, Profile: d.Profile, Background: d.Background, Tools: d.Tools, ToolSets: d.ToolSets, MaxEffect: models.ToolEffect(d.MaxEffect), Sampling: d.Sampling}
 	if d.RunTimeout != "" {
 		var err error
 		if t.RunTimeout, err = time.ParseDuration(d.RunTimeout); err != nil {

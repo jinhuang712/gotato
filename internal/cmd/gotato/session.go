@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/host"
@@ -154,7 +154,7 @@ func (c *cli) sessionShow(args []string) int {
 		fmt.Fprintf(c.stdout, "forked from %s\n", doc.ParentID)
 	}
 	for _, message := range doc.Messages {
-		text := strings.TrimSpace(core.TextOf(message))
+		text := strings.TrimSpace(models.TextOf(message))
 		if len(message.ToolCalls) > 0 {
 			text += fmt.Sprintf(" [%d tool call(s)]", len(message.ToolCalls))
 		}

@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // A write creates missing directories and reports a new file.
 func TestWriteCreates(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "a/b/c.txt", Content: "one\ntwo\n"})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := textOf(r); got != "Wrote a/b/c.txt (+2 -0)" {
 		t.Fatalf("text = %q", got)
 	}
@@ -64,7 +64,7 @@ func TestWriteRefusesOutsideWorkspace(t *testing.T) {
 	}
 	for _, path := range []string{filepath.Join(outside, "x.txt"), "../x.txt", "escape/x.txt", "escape/new/x.txt"} {
 		r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: path, Content: "x"})
-		wantStatus(t, r, core.ToolResultStatusFailed)
+		wantStatus(t, r, models.ToolResultStatusFailed)
 		wantContains(t, r, ws, "inside")
 	}
 	entries, err := os.ReadDir(outside)
@@ -82,7 +82,7 @@ func TestWriteThroughLinkInside(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "link.txt", Content: "new\n"})
-	wantStatus(t, r, core.ToolResultStatusOK)
+	wantStatus(t, r, models.ToolResultStatusOK)
 	if readFile(t, target) != "new\n" {
 		t.Fatal("target not written")
 	}

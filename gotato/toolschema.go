@@ -6,23 +6,23 @@ import (
 	"math"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
-func validateToolSpec(spec core.ToolSpec) error {
+func validateToolSpec(spec models.ToolSpec) error {
 	if strings.TrimSpace(spec.ID) == "" {
-		return runtimeError(core.CodeInvalidArgument, "ToolSpec", "Tool ID is empty", nil)
+		return runtimeError(models.CodeInvalidArgument, "ToolSpec", "Tool ID is empty", nil)
 	}
 	if !spec.Effect.Valid() {
-		return runtimeError(core.CodeInvalidArgument, "ToolSpec", "unknown Effect "+string(spec.Effect), nil)
+		return runtimeError(models.CodeInvalidArgument, "ToolSpec", "unknown Effect "+string(spec.Effect), nil)
 	}
 	if spec.InputSchema != nil {
 		var schema map[string]any
 		if err := json.Unmarshal(spec.InputSchema, &schema); err != nil {
-			return runtimeError(core.CodeInvalidArgument, "ToolSpec", "invalid InputSchema", err)
+			return runtimeError(models.CodeInvalidArgument, "ToolSpec", "invalid InputSchema", err)
 		}
 		if schema == nil {
-			return runtimeError(core.CodeInvalidArgument, "ToolSpec", "InputSchema must be an object", nil)
+			return runtimeError(models.CodeInvalidArgument, "ToolSpec", "InputSchema must be an object", nil)
 		}
 	}
 	return nil

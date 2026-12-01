@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // AutoCompactor is a gotato.TurnPreparer that runs a Compactor over one
@@ -37,11 +37,11 @@ type AutoCompactor struct {
 
 // laterTurn is a Turn number past the first, as which PendingFor asks the
 // Trigger.
-const laterTurn core.TurnNumber = 2
+const laterTurn models.TurnNumber = 2
 
 type turnKey struct {
-	run  core.RunID
-	turn core.TurnNumber
+	run  models.RunID
+	turn models.TurnNumber
 }
 
 // AutoCompact creates an AutoCompactor that runs c over store.
@@ -124,7 +124,7 @@ func (a *AutoCompactor) checkCeiling(prepared gotato.TurnPrepared, dropped bool,
 	case !prepared.Changed:
 		why = "the Context is past the ceiling and there is nothing to compact"
 	}
-	return core.ErrorOf(core.CodeLimitExceeded, fmt.Sprintf("%s (about %d tokens, ceiling %d)", why, fresh, ceiling))
+	return models.ErrorOf(models.CodeLimitExceeded, fmt.Sprintf("%s (about %d tokens, ceiling %d)", why, fresh, ceiling))
 }
 
 // due asks the Trigger. One that panics, or says a compaction is due without
@@ -190,7 +190,7 @@ func (a *AutoCompactor) compactCall(pending gotato.PendingTurn, why gotato.Compa
 	// refused, and the ask would only make it longer: the writer gets no
 	// Context, and a Recap that needs one is skipped (Compaction.RecapError).
 	if !pending.Overflow && why != gotato.CompactionWhyOverflow {
-		call.context = func(context.Context) (core.ModelRequest, error) { return pending.Request, nil }
+		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
 	}
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
@@ -211,7 +211,7 @@ func overflowMergeError(pending gotato.PendingTurn, merge *MergeResult) error {
 	if pending.Overflow && merge != nil && merge.Error != "" {
 		// A merge that could not be written leaves the far past as it was:
 		// the caller is told, not left with a request that is refused again.
-		return core.ErrorOf(core.CodeContextOverflow,
+		return models.ErrorOf(models.CodeContextOverflow,
 			fmt.Sprintf("the provider refused the request as too long, the Segments alone pass their limit (about %d tokens, limit %d), and merging the oldest failed, so nothing was merged: %s",
 				merge.SegmentTokens, merge.BudgetTokens, merge.Error))
 	}
@@ -240,7 +240,7 @@ func (a *AutoCompactor) mergeOnly(ctx context.Context, pending gotato.PendingTur
 }
 
 // refusalLimit returns the limit in tokens that the error refusing a request
-// names, or 0 when it names none. model.Error reads it from the
+// names, or 0 when it names none. wire.Error reads it from the
 // provider's wording (ContextLimit).
 func refusalLimit(refusal error) int {
 	var named interface{ ContextLimit() int }
@@ -259,7 +259,7 @@ func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 // count toward the size as they do before a model call.
 // It asks the Trigger as a Turn after the first would, so a merge of Segments
 // past their budget is not pending.
-func (a *AutoCompactor) PendingFor(request core.ModelRequest) bool {
+func (a *AutoCompactor) PendingFor(request models.ModelRequest) bool {
 	ceiling := a.CeilingTokens()
 	if isNilStore(a.store) || ceiling <= 0 {
 		return false
@@ -286,10 +286,10 @@ func (a *AutoCompactor) CeilingTokens() int { return a.compactor.EffectiveCeilin
 // usage it is an estimate of everything, and overhead, the instruction and the
 // tools, which a reported input count already holds. A compaction clears the
 // usage of the Messages it keeps, so after it the size is estimated afresh.
-func (a *AutoCompactor) size(messages []core.Message, overhead int) int {
+func (a *AutoCompactor) size(messages []models.Message, overhead int) int {
 	for i, message := range slices.Backward(messages) {
 		usage := message.Usage
-		if message.Role == core.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
+		if message.Role == models.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
 			return int(usage.InputTokens+usage.OutputTokens) + estimateTokens(messages[i+1:])
 		}
 	}

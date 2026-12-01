@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -48,9 +48,9 @@ func viewOf(t *testing.T, st store.Store, id string) view {
 		line := fmt.Sprintf("%d %s", event.Head().Number, event.Kind())
 		switch e := event.(type) {
 		case gotato.MessageCommitted:
-			line += " " + core.TextOf(e.Message)
+			line += " " + models.TextOf(e.Message)
 		case gotato.ReplyEnded:
-			line += " " + core.TextOf(e.Message)
+			line += " " + models.TextOf(e.Message)
 		case gotato.RunEnded:
 			line += " " + string(e.Status)
 		case gotato.ToolEnded:
@@ -394,8 +394,8 @@ func TestConcurrentMessagesToOneSessionAreNeverInterleaved(t *testing.T) {
 	messages := rec.Messages()
 	landed := map[string]int{}
 	for i := 0; i+1 < len(messages); i += 2 {
-		prompt, replyText := core.TextOf(messages[i]), core.TextOf(messages[i+1])
-		if messages[i].Role != core.RoleUser || messages[i+1].Role != core.RoleAssistant || replyText != "echo: "+prompt {
+		prompt, replyText := models.TextOf(messages[i]), models.TextOf(messages[i+1])
+		if messages[i].Role != models.RoleUser || messages[i+1].Role != models.RoleAssistant || replyText != "echo: "+prompt {
 			t.Fatalf("Messages %d and %d are %q and %q: a Run was interleaved or cut", i, i+1, prompt, replyText)
 		}
 		landed[prompt]++
@@ -531,12 +531,12 @@ func checkAnsweredLanded(t *testing.T, c *cluster, answered map[string]map[strin
 		messages := view.Messages()
 		landed := map[string]int{}
 		for i, m := range messages {
-			if m.Role != core.RoleUser {
+			if m.Role != models.RoleUser {
 				continue
 			}
-			text := core.TextOf(m)
+			text := models.TextOf(m)
 			landed[text]++
-			if prompts[text] && (i+1 >= len(messages) || core.TextOf(messages[i+1]) != "echo: "+text) {
+			if prompts[text] && (i+1 >= len(messages) || models.TextOf(messages[i+1]) != "echo: "+text) {
 				t.Fatalf("the reply to %q does not follow it", text)
 			}
 		}
@@ -562,8 +562,8 @@ type holdModel struct {
 	started chan struct{}
 }
 
-func (m *holdModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
-	text := core.TextOf(request.Messages[len(request.Messages)-1])
+func (m *holdModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	text := models.TextOf(request.Messages[len(request.Messages)-1])
 	if text == "hold" {
 		m.started <- struct{}{}
 		select {
@@ -576,7 +576,7 @@ func (m *holdModel) Stream(ctx context.Context, request core.ModelRequest) (core
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *holdModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *holdModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // A full member refuses a Run on a Session it does not hold with a 503
 // marked not run, and the proxy sends that request once to another member,

@@ -7,22 +7,22 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // runtimeError builds a RuntimeError with the defaults of its code, as
 // ErrorOf does, and with the operation and the cause.
-func runtimeError(code core.ErrorCode, operation, message string, cause error) *core.RuntimeError {
-	e := core.ErrorOf(code, message)
+func runtimeError(code models.ErrorCode, operation, message string, cause error) *models.RuntimeError {
+	e := models.ErrorOf(code, message)
 	e.Operation, e.Cause = operation, cause
 	return e
 }
 
-func codeForContext(err error) core.ErrorCode {
+func codeForContext(err error) models.ErrorCode {
 	if errors.Is(err, context.DeadlineExceeded) {
-		return core.CodeDeadlineExceeded
+		return models.CodeDeadlineExceeded
 	}
-	return core.CodeCanceled
+	return models.CodeCanceled
 }
 
 var (
@@ -33,12 +33,12 @@ var (
 	// cannot resume (host.CodeCannotResume): the same string, so a transport
 	// answers both alike. The core states it as a string because the code is
 	// the host's.
-	ErrEventsLost = core.ErrorOf(core.ErrorCode("cannot_resume"), "gotato: the Events this subscriber missed are no longer available")
+	ErrEventsLost = models.ErrorOf(models.ErrorCode("cannot_resume"), "gotato: the Events this subscriber missed are no longer available")
 )
 
 // contextFailure returns the RuntimeError of an ended ctx, and nil while it
 // is live.
-func contextFailure(ctx context.Context, operation string) *core.RuntimeError {
+func contextFailure(ctx context.Context, operation string) *models.RuntimeError {
 	if err := ctx.Err(); err != nil {
 		return runtimeError(codeForContext(err), operation, err.Error(), err)
 	}
@@ -53,9 +53,9 @@ func contextFailure(ctx context.Context, operation string) *core.RuntimeError {
 // the ModelCallDeadline (limit, when positive) or at an Interrupt. A Model
 // that returns a context error of its own (an HTTP client timeout) while
 // neither ended has failed, and a timeout is retryable.
-func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.Duration) *core.RuntimeError {
+func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.Duration) *models.RuntimeError {
 	if err == nil {
-		return runtimeError(core.CodeModelFailure, "Model", "unknown Model failure", nil)
+		return runtimeError(models.CodeModelFailure, "Model", "unknown Model failure", nil)
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return classifyModelContextError(err, runCtx, modelCtx, limit)
@@ -66,7 +66,7 @@ func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.
 // classifyModelContextError classifies a context error a Model returned: the
 // caller's cancellation when a context of the call ended, a Model failure
 // otherwise.
-func classifyModelContextError(err error, runCtx, modelCtx context.Context, limit time.Duration) *core.RuntimeError {
+func classifyModelContextError(err error, runCtx, modelCtx context.Context, limit time.Duration) *models.RuntimeError {
 	// Only the text of a context that really ended is used: the Model's
 	// own error may carry what a client must not read, and stays on the
 	// Cause.
@@ -81,7 +81,7 @@ func classifyModelContextError(err error, runCtx, modelCtx context.Context, limi
 		}
 		return failure
 	}
-	failure := runtimeError(core.CodeModelFailure, "Model", PublicText(err, "model call failed"), err)
+	failure := runtimeError(models.CodeModelFailure, "Model", PublicText(err, "model call failed"), err)
 	// [FAILURE-CLASS] a timeout the Model returned while no context of the call ended is a retryable Model failure, not the caller's cancellation.
 	failure.Retryable = errors.Is(err, context.DeadlineExceeded)
 	return failure
@@ -89,22 +89,22 @@ func classifyModelContextError(err error, runCtx, modelCtx context.Context, limi
 
 // classifyModelFailure classifies an error a Model returned that is not a
 // context error.
-func classifyModelFailure(err error) *core.RuntimeError {
+func classifyModelFailure(err error) *models.RuntimeError {
 	// A Model that finds its reply broken (a stream that ends with a finish
 	// reason nobody knows), or a request it cannot send as set, says so with
 	// a code of its own, and the Run keeps it.
-	var coded *core.RuntimeError
-	if errors.As(err, &coded) && coded != nil && (coded.Code == core.CodeModelProtocolFailure || coded.Code == core.CodeNotSupported) {
+	var coded *models.RuntimeError
+	if errors.As(err, &coded) && coded != nil && (coded.Code == models.CodeModelProtocolFailure || coded.Code == models.CodeNotSupported) {
 		return coded
 	}
 	var overflow interface{ ContextOverflow() bool }
 	if errors.As(err, &overflow) && overflow.ContextOverflow() {
-		return runtimeError(core.CodeContextOverflow, "Model", PublicText(err, "the request is longer than the model accepts"), err)
+		return runtimeError(models.CodeContextOverflow, "Model", PublicText(err, "the request is longer than the model accepts"), err)
 	}
 	// [SECURITY] a Model's error can carry a host, a query or a secret, and Message reaches clients.
-	failure := runtimeError(core.CodeModelFailure, "Model", PublicText(err, "model call failed"), err)
+	failure := runtimeError(models.CodeModelFailure, "Model", PublicText(err, "model call failed"), err)
 	// A Model that knows the failure is transient (a rate limit, an overload,
-	// a broken stream) says so with `Retryable() bool`, as model.Error's
+	// a broken stream) says so with `Retryable() bool`, as wire.Error's
 	// Error does. The Model was called, so the request is not "not run".
 	var transient interface{ Retryable() bool }
 	// [FAILURE-CLASS] a Model failure is Retryable only when the Model says so.
@@ -117,7 +117,7 @@ func classifyModelFailure(err error) *core.RuntimeError {
 // asError returns failure as an error that is nil when failure is nil. Code
 // that holds a *RuntimeError and hands it on as an error goes through it, so
 // a nil failure never becomes a non-nil error (the typed-nil trap).
-func asError(failure *core.RuntimeError) error {
+func asError(failure *models.RuntimeError) error {
 	if failure == nil {
 		return nil
 	}
@@ -126,14 +126,14 @@ func asError(failure *core.RuntimeError) error {
 
 // asRuntimeError returns err as a *RuntimeError, wrapping any other error as
 // an internal invariant failure.
-func asRuntimeError(err error) *core.RuntimeError {
+func asRuntimeError(err error) *models.RuntimeError {
 	if err == nil {
 		return nil
 	}
-	if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
+	if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
 		return runtimeErr
 	}
-	return runtimeError(core.CodeInternalInvariant, "Core", PublicText(err, "internal error"), err)
+	return runtimeError(models.CodeInternalInvariant, "Core", PublicText(err, "internal error"), err)
 }
 
 // panicError is a panic of code the host supplied (a Model, a Journal, a

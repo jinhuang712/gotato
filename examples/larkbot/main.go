@@ -17,9 +17,9 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -265,7 +265,7 @@ func buildAgent(model string) (profile.AgentProfile, error) {
 		return profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Instruction: instruction, Limits: botLimits()}, nil
 	case "demo":
 		return profile.AgentProfile{Name: "demo", Model: testkit.DemoModel{}, ModelName: "demo", Instruction: instruction, Limits: botLimits(),
-			Tools: []core.Tool{testkit.DemoEchoTool()}}, nil
+			Tools: []models.Tool{testkit.DemoEchoTool()}}, nil
 	case "gateway":
 		path := os.Getenv("GOTATO_GATEWAY_CONFIG")
 		if path == "" {

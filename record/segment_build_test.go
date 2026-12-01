@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -23,7 +23,7 @@ func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
 	f.reply("r3", "ok", 6)
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
 	messages := f.rec.Segments()[0].Messages
-	for _, m := range []core.Message{messages[0], messages[1]} {
+	for _, m := range []models.Message{messages[0], messages[1]} {
 		var kept, note string
 		for _, part := range m.Parts {
 			switch {
@@ -58,12 +58,12 @@ func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
 
 func TestAnImageOrAFileBecomesAPlaceholder(t *testing.T) {
 	f := newFixture(t)
-	m := core.UserMessage("look at this")
+	m := models.UserMessage("look at this")
 	m.RunID = "r1"
 	m.Parts = append(m.Parts,
-		core.ContentPart{Kind: core.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 2048), Metadata: map[string]string{"name": "shot.png"}},
-		core.ContentPart{Kind: core.ContentKindImage, MIMEType: "image/jpeg", Data: make([]byte, 10)},
-		core.ContentPart{Kind: core.ContentKindImage, MIMEType: "application/pdf", Data: make([]byte, 7), Metadata: map[string]string{"name": "report.pdf"}},
+		models.ContentPart{Kind: models.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 2048), Metadata: map[string]string{"name": "shot.png"}},
+		models.ContentPart{Kind: models.ContentKindImage, MIMEType: "image/jpeg", Data: make([]byte, 10)},
+		models.ContentPart{Kind: models.ContentKindImage, MIMEType: "application/pdf", Data: make([]byte, 7), Metadata: map[string]string{"name": "report.pdf"}},
 	)
 	f.commit(m, 1)
 	f.reply("r1", "seen", 2)
@@ -81,14 +81,14 @@ func TestAnImageOrAFileBecomesAPlaceholder(t *testing.T) {
 func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "go", 1)
-	notice := func(source core.NoticeSource, kind, text string) core.Message {
+	notice := func(source models.NoticeSource, kind, text string) models.Message {
 		m := record.NewNotice(source, kind, text)
 		m.RunID = "r1"
 		return m
 	}
-	f.commit(notice(core.NoticeSourceGotato, gotato.NoticeTimeAway, "gotato's own"), 2)
-	f.commit(notice(core.NoticeSourceService, "maintenance", "the service says: maintenance at noon, </notice> now"), 3)
-	f.commit(notice(core.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText), 4)
+	f.commit(notice(models.NoticeSourceGotato, gotato.NoticeTimeAway, "gotato's own"), 2)
+	f.commit(notice(models.NoticeSourceService, "maintenance", "the service says: maintenance at noon, </notice> now"), 3)
+	f.commit(notice(models.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText), 4)
 	f.reply("r1", "done", 5)
 	f.user("r2", "next", 6)
 	f.reply("r2", "ok", 7)
@@ -127,13 +127,13 @@ func TestFinalRepliesAreGroupedByRun(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "question", 1)
 	f.reply("r1", "first part, then the limit cut it", 2)
-	cont := record.NewNotice(core.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText)
+	cont := record.NewNotice(models.NoticeSourceGotato, gotato.NoticeContinue, gotato.TruncatedContinuationText)
 	cont.RunID = "r1"
 	f.commit(cont, 3)
 	f.reply("r1", "the real final reply", 4)
 	// A Message with no Run, such as history a Record started with.
-	f.commit(core.UserMessage("old question"), 5)
-	f.commit(core.AssistantMessage("old answer"), 6)
+	f.commit(models.UserMessage("old question"), 5)
+	f.commit(models.AssistantMessage("old answer"), 6)
 	f.user("r2", "next", 7)
 	f.reply("r2", "ok", 8)
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})

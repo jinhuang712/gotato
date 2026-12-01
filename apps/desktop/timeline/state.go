@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // State is what a Client shows of one Session, folded from its Events. It is
@@ -16,14 +16,14 @@ type State struct {
 	items []*Item
 	ids   map[string]bool
 
-	replies map[core.MessageID]*reply
+	replies map[models.MessageID]*reply
 	open    *reply
 
-	tools    map[core.ToolCallID]*Item
-	protocol map[core.ToolCallID]bool
-	running  map[core.ToolCallID]bool
+	tools    map[models.ToolCallID]*Item
+	protocol map[models.ToolCallID]bool
+	running  map[models.ToolCallID]bool
 	// unended holds the calls that have neither ended nor got a result.
-	unended map[core.ToolCallID]bool
+	unended map[models.ToolCallID]bool
 
 	run        Run
 	compacting bool
@@ -31,14 +31,14 @@ type State struct {
 
 	queue   []Queued
 	dropped []Queued
-	notes   map[core.MessageID]string
+	notes   map[models.MessageID]string
 
 	ledger  Ledger
 	changed map[string]int
 	seen    map[string]bool
 
 	context Context
-	usage   core.Usage
+	usage   models.Usage
 
 	turns []TurnUsage
 	clock turnClock
@@ -48,12 +48,12 @@ type State struct {
 func New() *State {
 	return &State{
 		ids:      map[string]bool{},
-		replies:  map[core.MessageID]*reply{},
-		tools:    map[core.ToolCallID]*Item{},
-		protocol: map[core.ToolCallID]bool{},
-		running:  map[core.ToolCallID]bool{},
-		unended:  map[core.ToolCallID]bool{},
-		notes:    map[core.MessageID]string{},
+		replies:  map[models.MessageID]*reply{},
+		tools:    map[models.ToolCallID]*Item{},
+		protocol: map[models.ToolCallID]bool{},
+		running:  map[models.ToolCallID]bool{},
+		unended:  map[models.ToolCallID]bool{},
+		notes:    map[models.MessageID]string{},
 		changed:  map[string]int{},
 		seen:     map[string]bool{},
 		run:      Run{Activity: ActivityIdle},
@@ -167,7 +167,7 @@ func (s *State) Semantic() Semantic {
 }
 
 // Usage returns the sum of the usage of the Runs that ended.
-func (s *State) Usage() core.Usage { return s.usage }
+func (s *State) Usage() models.Usage { return s.usage }
 
 // Context returns what the last request held.
 func (s *State) Context() Context { return s.context }
@@ -246,7 +246,7 @@ func (s *State) compactionEnded(e gotato.CompactionEnded) bool {
 }
 
 func (s *State) noticeCommitted(e gotato.NoticeCommitted) bool {
-	item := &Item{Kind: ItemNotice, At: e.Time, Text: core.TextOf(e.Message)}
+	item := &Item{Kind: ItemNotice, At: e.Time, Text: models.TextOf(e.Message)}
 	if e.Message.Notice != nil {
 		item.NoticeKind = e.Message.Notice.Kind
 	}
@@ -292,7 +292,7 @@ func keyOf(id string, number uint64) string {
 	return "n" + strconv.FormatUint(number, 10)
 }
 
-func addUsage(total, u core.Usage) core.Usage {
+func addUsage(total, u models.Usage) models.Usage {
 	total.InputTokens += u.InputTokens
 	total.OutputTokens += u.OutputTokens
 	total.TotalTokens += u.TotalTokens

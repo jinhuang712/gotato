@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // DefaultRecapMaxTokens is the output limit of the model call that writes a
@@ -31,13 +31,13 @@ type TruncateRecap struct {
 func (TruncateRecap) Name() string { return "truncate" }
 
 // WithAgentModel implements RecapWriter: TruncateRecap uses no model.
-func (t TruncateRecap) WithAgentModel(core.Model) RecapWriter { return t }
+func (t TruncateRecap) WithAgentModel(models.Model) RecapWriter { return t }
 
 // Validate implements RecapWriter.
 func (TruncateRecap) Validate() error { return nil }
 
 // WriteRecap implements RecapWriter.
-func (t TruncateRecap) WriteRecap(_ context.Context, request RecapRequest) (core.Message, error) {
+func (t TruncateRecap) WriteRecap(_ context.Context, request RecapRequest) (models.Message, error) {
 	messages := request.Closed
 	limit := t.MaxChars
 	if limit <= 0 {
@@ -56,12 +56,12 @@ func (t TruncateRecap) WriteRecap(_ context.Context, request RecapRequest) (core
 		// and json.Marshal would then turn the invalid bytes into U+FFFD.
 		text = cutRunes(text, limit) + "…"
 	}
-	return core.UserMessage(text), nil
+	return models.UserMessage(text), nil
 }
 
 // truncateLine is the text TruncateRecap lists for message, or "".
-func truncateLine(message core.Message) string {
-	line := strings.TrimSpace(core.TextOf(message))
+func truncateLine(message models.Message) string {
+	line := strings.TrimSpace(models.TextOf(message))
 	if line == "" && message.ToolResult != nil {
 		line = "[tool " + string(message.ToolResult.Status) + "]"
 	}
@@ -84,7 +84,7 @@ func truncateLine(message core.Message) string {
 type ModelRecap struct {
 	// Model writes the Recap. A Runner fills it with the Agent's model when
 	// it is nil.
-	Model core.Model
+	Model models.Model
 	// MaxTokens is the output limit; 0 means DefaultRecapMaxTokens.
 	MaxTokens uint32
 	// Label is the writer's name in the compaction's record; the default is
@@ -100,7 +100,7 @@ type ModelRecap struct {
 // WithAgentModel implements RecapWriter: a ModelRecap that names no Model gets
 // the Agent's, so an Agent turns the model's Recap on with
 // Recap: record.ModelRecap{}. The copy leaves the caller's writer as it was.
-func (m ModelRecap) WithAgentModel(model core.Model) RecapWriter {
+func (m ModelRecap) WithAgentModel(model models.Model) RecapWriter {
 	if m.Model == nil {
 		m.Model = model
 	}
@@ -118,7 +118,7 @@ func (m ModelRecap) validate() error {
 		return ErrNoRecapModel
 	}
 	if m.Timeout < 0 {
-		return core.ErrorOf(core.CodeInvalidArgument, "record: ModelRecap.Timeout cannot be negative")
+		return models.ErrorOf(models.CodeInvalidArgument, "record: ModelRecap.Timeout cannot be negative")
 	}
 	return nil
 }
@@ -145,16 +145,16 @@ func (m ModelRecap) Name() string {
 // not modified. Only the output limit differs from the Context, since a Recap
 // needs room; the instruction, tools, Messages, cache hints and key are the
 // next call's own, byte for byte.
-func recapModelRequest(request RecapRequest, maxTokens uint32) (core.ModelRequest, error) {
+func recapModelRequest(request RecapRequest, maxTokens uint32) (models.ModelRequest, error) {
 	if request.Context == nil {
-		return core.ModelRequest{}, ErrNoRecapContext
+		return models.ModelRequest{}, ErrNoRecapContext
 	}
 	out := *request.Context
-	out.Messages = make([]core.Message, 0, len(request.Context.Messages)+1)
+	out.Messages = make([]models.Message, 0, len(request.Context.Messages)+1)
 	for _, message := range request.Context.Messages {
 		out.Messages = append(out.Messages, message.Clone())
 	}
-	out.Messages = append(out.Messages, core.UserMessage(recapAsk(request)))
+	out.Messages = append(out.Messages, models.UserMessage(recapAsk(request)))
 	if maxTokens == 0 {
 		maxTokens = DefaultRecapMaxTokens
 	}
@@ -307,13 +307,13 @@ func validateRecap(text string) (string, error) {
 // WriteRecap implements RecapWriter. It returns the Recap as an assistant
 // Message holding the model call's usage. When the call was made but its reply
 // fails the rules, the error comes with a Message that holds the usage only.
-func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (core.Message, error) {
+func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.Message, error) {
 	if err := m.validate(); err != nil {
-		return core.Message{}, err
+		return models.Message{}, err
 	}
 	request, err := recapModelRequest(recap, m.MaxTokens)
 	if err != nil {
-		return core.Message{}, err
+		return models.Message{}, err
 	}
 	return m.complete(ctx, request)
 }
@@ -322,57 +322,57 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (core.Me
 // merge: one user message, the ask with the Recaps of the Segments merged
 // below it. It holds no instruction, tools or earlier Messages, so it stays
 // small and cannot be refused as too long when the Context was.
-func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) core.ModelRequest {
+func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.ModelRequest {
 	if maxTokens == 0 {
 		maxTokens = DefaultRecapMaxTokens
 	}
-	return core.ModelRequest{
-		Messages: []core.Message{core.UserMessage(mergeRecapAsk(request))},
-		Sampling: core.Sampling{MaxTokens: maxTokens},
+	return models.ModelRequest{
+		Messages: []models.Message{models.UserMessage(mergeRecapAsk(request))},
+		Sampling: models.Sampling{MaxTokens: maxTokens},
 	}
 }
 
 // WriteMergeRecap implements MergeRecapWriter: the Agent's model writes one
 // Recap from the Recaps of the oldest Segments alone, under the
 // same frame.
-func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (core.Message, error) {
+func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (models.Message, error) {
 	if err := m.validate(); err != nil {
-		return core.Message{}, err
+		return models.Message{}, err
 	}
 	return m.complete(ctx, mergeRecapModelRequest(request, m.MaxTokens))
 }
 
 // complete sends request and reads the Recap from the reply.
-func (m ModelRecap) complete(ctx context.Context, request core.ModelRequest) (core.Message, error) {
+func (m ModelRecap) complete(ctx context.Context, request models.ModelRequest) (models.Message, error) {
 	ctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
 	stream, err := m.Model.Stream(ctx, request)
 	if err != nil {
-		return core.Message{}, err
+		return models.Message{}, err
 	}
 	if stream == nil {
-		return core.Message{}, errors.New("record: Model returned a nil stream")
+		return models.Message{}, errors.New("record: Model returned a nil stream")
 	}
 	defer func() { _ = stream.Close() }()
 	reply, err := readRecapReply(ctx, stream)
 	if err != nil {
-		return core.Message{}, err
+		return models.Message{}, err
 	}
 	if !reply.completed {
-		return core.Message{}, errors.New("record: model stream ended before ModelEventKindDone")
+		return models.Message{}, errors.New("record: model stream ended before ModelEventKindDone")
 	}
-	spent := core.Message{Role: core.RoleAssistant, Usage: reply.usage}
+	spent := models.Message{Role: models.RoleAssistant, Usage: reply.usage}
 	switch {
-	case reply.calledTool || reply.stop == core.StopReasonToolCalls:
+	case reply.calledTool || reply.stop == models.StopReasonToolCalls:
 		return spent, fmt.Errorf("%w: the reply called a tool", ErrBadRecap)
-	case reply.stop == core.StopReasonMaxTokens:
+	case reply.stop == models.StopReasonMaxTokens:
 		return spent, fmt.Errorf("%w: the reply was cut off at the output limit", ErrBadRecap)
 	}
 	text, err := validateRecap(reply.text)
 	if err != nil {
 		return spent, err
 	}
-	message := core.AssistantMessage(text)
+	message := models.AssistantMessage(text)
 	message.Usage = reply.usage
 	return message, nil
 }
@@ -381,14 +381,14 @@ func (m ModelRecap) complete(ctx context.Context, request core.ModelRequest) (co
 // why it stopped, whether it called a tool and whether it completed.
 type recapReply struct {
 	text       string
-	usage      core.Usage
-	stop       core.StopReason
+	usage      models.Usage
+	stop       models.StopReason
 	calledTool bool
 	completed  bool
 }
 
 // readRecapReply reads stream until it is done or ends.
-func readRecapReply(ctx context.Context, stream core.ModelStream) (recapReply, error) {
+func readRecapReply(ctx context.Context, stream models.ModelStream) (recapReply, error) {
 	var b strings.Builder
 	var reply recapReply
 	for !reply.completed {
@@ -399,7 +399,7 @@ func readRecapReply(ctx context.Context, stream core.ModelStream) (recapReply, e
 			}
 			return recapReply{}, err
 		}
-		if event.Kind == core.ModelEventKindTextDelta {
+		if event.Kind == models.ModelEventKindTextDelta {
 			b.WriteString(event.Text)
 			continue
 		}
@@ -410,13 +410,13 @@ func readRecapReply(ctx context.Context, stream core.ModelStream) (recapReply, e
 }
 
 // add takes in an event of the stream that is not text.
-func (r *recapReply) add(event core.ModelEvent) {
+func (r *recapReply) add(event models.ModelEvent) {
 	switch event.Kind {
-	case core.ModelEventKindToolCall:
+	case models.ModelEventKindToolCall:
 		r.calledTool = true
-	case core.ModelEventKindUsage:
+	case models.ModelEventKindUsage:
 		r.usage = event.Usage
-	case core.ModelEventKindDone:
+	case models.ModelEventKindDone:
 		r.completed = true
 		r.stop = event.StopReason
 		if event.Usage.TotalTokens != 0 || event.Usage.InputTokens != 0 || event.Usage.OutputTokens != 0 {

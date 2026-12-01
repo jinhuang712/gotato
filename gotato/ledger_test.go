@@ -7,17 +7,17 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // checkLedger asserts that every message that was queued (message_queued,
 // notice_queued) is closed exactly once, by a commit or a drop, and that no
 // message is refused after it was queued. It returns the ids still open.
-func checkLedger(t *testing.T, events []Event) (open []core.MessageID) {
+func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 	t.Helper()
-	state := map[core.MessageID]string{} // "queued", "closed"
-	var order []core.MessageID
-	closeOnce := func(id core.MessageID, how string) {
+	state := map[models.MessageID]string{} // "queued", "closed"
+	var order []models.MessageID
+	closeOnce := func(id models.MessageID, how string) {
 		switch state[id] {
 		case "queued":
 			state[id] = "closed"
@@ -59,7 +59,7 @@ func checkLedger(t *testing.T, events []Event) (open []core.MessageID) {
 func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	limits := defaultLimits()
 	limits.MaxSteerMessages = 1
-	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -67,14 +67,14 @@ func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	seen := recordAll(t, session)
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := session.Prompt(context.Background(), core.UserMessage("go"))
+		_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
 	var wg sync.WaitGroup
 	for range 32 {
 		wg.Go(func() {
-			_ = session.Steer(context.Background(), core.UserMessage("x"))
+			_ = session.Steer(context.Background(), models.UserMessage("x"))
 		})
 	}
 	wg.Wait()
@@ -107,7 +107,7 @@ func (j *failSteerJournal) Write(ctx context.Context, events []Event) ([]Event, 
 }
 
 // dropsOf returns the why of each message_dropped by message text.
-func dropWhys(events []Event, texts map[core.MessageID]string) map[string]string {
+func dropWhys(events []Event, texts map[models.MessageID]string) map[string]string {
 	out := map[string]string{}
 	for _, event := range events {
 		if dropped, ok := event.(MessageDropped); ok {
@@ -129,7 +129,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 				limits := defaultLimits()
 				// The prompt, the tool call and its result are three messages.
 				limits.MaxMessages = uint32(3 + fits)
-				model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+				model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 				options := []SessionOption{WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits)}
 				if handoff {
 					options = append(options, withQueueHandoff())
@@ -141,15 +141,15 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 				seen := recordAll(t, session)
 				done := make(chan error, 1)
 				go func() {
-					_, runErr := session.Prompt(context.Background(), core.UserMessage("go"))
+					_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
 					done <- runErr
 				}()
 				waitForCall(t, model.started, 0)
-				texts := map[core.MessageID]string{}
-				var ids []core.MessageID
+				texts := map[models.MessageID]string{}
+				var ids []models.MessageID
 				for i := range steers {
-					message := core.UserMessage(fmt.Sprintf("s%d", i))
-					message.ID = core.MessageID(fmt.Sprintf("steer-%d", i))
+					message := models.UserMessage(fmt.Sprintf("s%d", i))
+					message.ID = models.MessageID(fmt.Sprintf("steer-%d", i))
 					texts[message.ID] = fmt.Sprintf("s%d", i)
 					ids = append(ids, message.ID)
 					if err := session.Steer(context.Background(), message); err != nil {
@@ -157,7 +157,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 					}
 				}
 				model.gate <- struct{}{}
-				if runErr := <-done; !core.IsCode(runErr, core.CodeLimitExceeded) {
+				if runErr := <-done; !models.IsCode(runErr, models.CodeLimitExceeded) {
 					t.Fatalf("Run error = %v, want limit_exceeded", runErr)
 				}
 				failed, rest := ids[fits], ids[fits+1:]
@@ -208,18 +208,18 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 			limits := defaultLimits()
 			// The prompt, then the notices that fit.
 			limits.MaxMessages = uint32(1 + fits)
-			session := newNoticeSession(t, &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}, WithLimits(limits))
+			session := newNoticeSession(t, &recordingModel{scripts: [][]models.ModelEvent{finalScript("done")}}, WithLimits(limits))
 			seen := recordAll(t, session)
-			texts := map[core.MessageID]string{}
+			texts := map[models.MessageID]string{}
 			for i := range notices {
-				message := newNotice(core.NoticeSourceService, "k", fmt.Sprintf("n%d", i))
-				message.ID = core.MessageID(fmt.Sprintf("notice-%d", i))
+				message := newNotice(models.NoticeSourceService, "k", fmt.Sprintf("n%d", i))
+				message.ID = models.MessageID(fmt.Sprintf("notice-%d", i))
 				texts[message.ID] = fmt.Sprintf("n%d", i)
 				if _, err := session.queueNotice(context.Background(), message); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, err := session.Prompt(context.Background(), core.UserMessage("go")); !core.IsCode(err, core.CodeLimitExceeded) {
+			if _, err := session.Prompt(context.Background(), models.UserMessage("go")); !models.IsCode(err, models.CodeLimitExceeded) {
 				t.Fatalf("Run error = %v, want limit_exceeded", err)
 			}
 			waiting := session.takeQueued()
@@ -244,7 +244,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 // A message the Transcript took is committed, even when its Event could not be
 // written: it never goes back to the queue, or the next Run commits it twice.
 func TestACommittedMessageIsNeverPutBack(t *testing.T) {
-	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
+	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), withQueueHandoff(), WithTranscript(&failSteerJournal{}))
 	if err != nil {
 		t.Fatal(err)
@@ -252,12 +252,12 @@ func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 	defer func() { _ = session.Close(context.Background()) }()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := session.Prompt(context.Background(), core.UserMessage("go"))
+		_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
 	for _, text := range []string{"s0", "s1"} {
-		if err := session.Steer(context.Background(), core.UserMessage(text)); err != nil {
+		if err := session.Steer(context.Background(), models.UserMessage(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -266,7 +266,7 @@ func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 		t.Fatal("the Run did not fail")
 	}
 	left := session.takeQueued()
-	if len(left) != 1 || core.TextOf(left[0].Message) != "s1" {
+	if len(left) != 1 || models.TextOf(left[0].Message) != "s1" {
 		t.Fatalf("takeQueued = %+v, want only the message the Transcript did not take", left)
 	}
 }

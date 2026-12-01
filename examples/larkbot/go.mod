@@ -6,6 +6,7 @@ require (
 	github.com/jinhuang712/gotato v0.3.0
 	github.com/jinhuang712/gotato/adapter/http v0.0.0
 	github.com/jinhuang712/gotato/adapter/mcp v0.0.0
+	github.com/jinhuang712/gotato/models v0.0.0
 	github.com/larksuite/oapi-sdk-go/v3 v3.12.2
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	gopkg.in/yaml.v3 v3.0.1
@@ -29,3 +30,5 @@ replace github.com/jinhuang712/gotato => ../..
 replace github.com/jinhuang712/gotato/adapter/mcp => ../../adapter/mcp
 
 replace github.com/jinhuang712/gotato/adapter/http => ../../adapter/http
+
+replace github.com/jinhuang712/gotato/models => ../../models

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -41,7 +41,7 @@ func TestToolCallLinesCutArgumentsCollapseRepeatsAndCountPastTheCap(t *testing.T
 	f.user("r1", "go", 1)
 	f.calls("r1", "", 2, nil, `c1 db.q {"sql":"`+strings.Repeat("é", 300)+`"}`)
 	f.calls("r1", "", 3, nil, `c2 db.r {}`, `c3 db.r {}`, `c4 db.r {}`)
-	f.calls("r1", "", 4, map[string]core.ToolResultStatus{"c5": core.ToolResultStatusBlocked}, `c5 db.r {"x":1}`)
+	f.calls("r1", "", 4, map[string]models.ToolResultStatus{"c5": models.ToolResultStatusBlocked}, `c5 db.r {"x":1}`)
 	f.reply("r1", "done", 5)
 	f.user("r2", "next", 6)
 	f.reply("r2", "ok", 7)

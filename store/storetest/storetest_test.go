@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/store"
@@ -241,7 +241,7 @@ func (s columns) Append(ctx context.Context, id string, after uint64, entries []
 
 func TestTheSuiteCatchesAStoreThatDropsAField(t *testing.T) {
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records {
-		return columns{m, func(h *record.Header) { h.Info.Usage = core.Usage{} }}
+		return columns{m, func(h *record.Header) { h.Info.Usage = models.Usage{} }}
 	}))
 	if !mentions(problems, "every field of Header, Info and Entry is kept") {
 		t.Fatalf("problems = %v, want the field check to fail", problems)

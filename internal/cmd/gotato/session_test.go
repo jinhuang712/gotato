@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -23,7 +23,7 @@ type holdModel struct {
 	release chan struct{}
 }
 
-func (m *holdModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m *holdModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	m.started <- struct{}{}
 	select {
 	case <-m.release:
@@ -34,7 +34,7 @@ func (m *holdModel) Stream(ctx context.Context, request core.ModelRequest) (core
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *holdModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m *holdModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // outsideRun starts a Run on the harness's store from a Runner that is not the
 // CLI's, which advertises an address, and returns a function that ends it.
@@ -152,7 +152,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 		t.Fatalf("notice = %+v", queued)
 	}
 	var shown struct {
-		Messages []core.Message `json:"messages"`
+		Messages []models.Message `json:"messages"`
 	}
 	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
 	if len(shown.Messages) != 0 {
@@ -166,7 +166,7 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 	}
 	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
 	notice := shown.Messages[1]
-	if notice.Role != core.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" || notice.Notice.Source != core.NoticeSourceService || core.TextOf(notice) != "Order 42 was delivered." {
+	if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" || notice.Notice.Source != models.NoticeSourceService || models.TextOf(notice) != "Order 42 was delivered." {
 		t.Fatalf("the Record keeps %+v after the prompt", notice)
 	}
 	events := h.ok("events", "--session", created.ID)

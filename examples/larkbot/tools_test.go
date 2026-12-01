@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -80,7 +80,7 @@ func lastReply(t *testing.T, r *host.Runner, id, prompt string) string {
 		t.Fatal(err)
 	}
 	msgs := rec.Messages
-	return core.TextOf(msgs[len(msgs)-1])
+	return models.TextOf(msgs[len(msgs)-1])
 }
 
 // The export script calls the 1 MB export tool, whose result the core spills, and says it is done; a message

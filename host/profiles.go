@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 )
 
@@ -30,9 +30,9 @@ func (r *Runner) resolveTask(ctx context.Context, name string, value *profile.Ta
 	}
 	switch {
 	case name != "" && value != nil:
-		return nil, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
+		return nil, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
 	case agent != "":
-		return nil, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
+		return nil, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
 	}
 	var spec profile.TaskSpec
 	if value != nil {
@@ -104,12 +104,12 @@ func profileError(err error) error {
 	if errors.Is(err, profile.ErrNotRegistered) {
 		return ErrUnknownAgent
 	}
-	if typed, ok := errors.AsType[*core.RuntimeError](err); ok {
+	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
 		marked := *typed
 		marked.NotRun, marked.Cause = true, err
 		return &marked
 	}
-	refused := core.ErrorOf(core.CodeStoreFailure, fmt.Sprintf("host: %v", err))
+	refused := models.ErrorOf(models.CodeStoreFailure, fmt.Sprintf("host: %v", err))
 	refused.NotRun, refused.Cause = true, err
 	return refused
 }

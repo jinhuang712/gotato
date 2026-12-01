@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -59,18 +59,18 @@ func CheckID(id string) error {
 // before any write, so that all of them refuse the same batches the same way.
 func CheckBatch(after uint64, entries []record.Entry, h record.Header) error {
 	if h.Epoch == "" {
-		return core.ErrorOf(core.CodeInvalidArgument, "store: a write names the Record's epoch (Header.Epoch)")
+		return models.ErrorOf(models.CodeInvalidArgument, "store: a write names the Record's epoch (Header.Epoch)")
 	}
 	if len(entries) == 0 {
-		return core.ErrorOf(core.CodeInvalidArgument, "store: a write has no entries")
+		return models.ErrorOf(models.CodeInvalidArgument, "store: a write has no entries")
 	}
 	for i, entry := range entries {
 		if entry.Seq != after+uint64(i)+1 {
-			return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("store: entry %d of a write after %d has Seq %d", i, after, entry.Seq))
+			return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("store: entry %d of a write after %d has Seq %d", i, after, entry.Seq))
 		}
 	}
 	if after == 0 && (!entries[0].IsCheckpoint() || entries[0].Layer != record.LayerFact) {
-		return core.ErrorOf(core.CodeInvalidArgument, "store: a Record must start with a checkpoint")
+		return models.ErrorOf(models.CodeInvalidArgument, "store: a Record must start with a checkpoint")
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func afterCursor(infos []record.Info, cursor string) ([]record.Info, error) {
 		err = json.Unmarshal(raw, &after)
 	}
 	if err != nil {
-		return nil, core.ErrorOf(core.CodeInvalidArgument, "store: the list cursor is not one this store made")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "store: the list cursor is not one this store made")
 	}
 	i := sort.Search(len(infos), func(i int) bool {
 		if infos[i].UpdatedAt.Equal(after.At) {

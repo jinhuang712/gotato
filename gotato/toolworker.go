@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // runTool is one worker: it executes one planned Tool call and reports its
@@ -42,7 +42,7 @@ func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- too
 
 // toolExecution is what a Tool's Execute returned.
 type toolExecution struct {
-	result core.ToolResult
+	result models.ToolResult
 	err    error
 }
 
@@ -68,21 +68,21 @@ func awaitTool(ctx, toolCtx context.Context, done <-chan toolExecution) (execute
 
 // toolCallResult is the result of the call of plan, which executed: a call
 // past its ToolCallDeadline, a failed call, or the Tool's own result.
-func (a *Session) toolCallResult(ctx, toolCtx context.Context, plan toolPlan, executed toolExecution) core.ToolResult {
+func (a *Session) toolCallResult(ctx, toolCtx context.Context, plan toolPlan, executed toolExecution) models.ToolResult {
 	switch {
 	case executed.err != nil && ctx.Err() == nil && errors.Is(toolCtx.Err(), context.DeadlineExceeded):
-		text := fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", core.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline)
-		return core.ToolResult{CallID: plan.call.ID, Status: core.ToolResultStatusFailed, SafeError: text, Code: core.CodeDeadlineExceeded, Executed: true}
+		text := fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline)
+		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: text, Code: models.CodeDeadlineExceeded, Executed: true}
 	case executed.err != nil:
-		return core.ToolResult{CallID: plan.call.ID, Status: core.ToolResultStatusFailed, SafeError: toolErrorText(executed.err), Code: toolErrorCode(executed.err), Executed: true}
+		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: toolErrorText(executed.err), Code: toolErrorCode(executed.err), Executed: true}
 	}
-	owned := core.ToolResult{CallID: plan.call.ID, Executed: true}
+	owned := models.ToolResult{CallID: plan.call.ID, Executed: true}
 	if _, builtin := plan.tool.(*searchTool); builtin {
 		owned.LoadedTools = executed.result.LoadedTools
 	}
 	result := ownResult(executed.result, owned)
 	if result.Status == "" {
-		result.Status = core.ToolResultStatusOK
+		result.Status = models.ToolResultStatusOK
 	}
 	return result
 }
@@ -109,7 +109,7 @@ func newToolProgress(send func(text string)) func(text string) {
 
 // executeToolSafely runs a Tool and turns a panic into a failure of the call.
 // [LIVENESS] a panicking Tool would end the process instead of failing its call.
-func executeToolSafely(ctx context.Context, tool core.Tool, use core.ToolUse, progress core.ToolProgressFunc) (result core.ToolResult, err error) {
+func executeToolSafely(ctx context.Context, tool models.Tool, use models.ToolUse, progress models.ToolProgressFunc) (result models.ToolResult, err error) {
 	err = callHost("tool", func() (failure error) {
 		result, failure = tool.Execute(ctx, use, progress)
 		return failure
@@ -118,7 +118,7 @@ func executeToolSafely(ctx context.Context, tool core.Tool, use core.ToolUse, pr
 		// Match the Extension guard: a fixed, client-safe Message. What the
 		// Tool panicked with, and the stack, stay on the Cause for logs; the
 		// code stays in the text of the failed Result.
-		return core.ToolResult{}, runtimeError(core.CodeToolExecutionFailure, "Tool", panicked.Public(), errors.New(panicked.Error()))
+		return models.ToolResult{}, runtimeError(models.CodeToolExecutionFailure, "Tool", panicked.Public(), errors.New(panicked.Error()))
 	}
 	return result, err
 }
@@ -126,12 +126,12 @@ func executeToolSafely(ctx context.Context, tool core.Tool, use core.ToolUse, pr
 // toolErrorCode is the Code of a failed Tool Result for an error a Tool
 // returned: the Code of a RuntimeError it carries, otherwise
 // CodeToolExecutionFailure, the code its text starts with.
-func toolErrorCode(err error) core.ErrorCode {
-	var re *core.RuntimeError
+func toolErrorCode(err error) models.ErrorCode {
+	var re *models.RuntimeError
 	if errors.As(err, &re) && re != nil && re.Code != "" {
 		return re.Code
 	}
-	return core.CodeToolExecutionFailure
+	return models.CodeToolExecutionFailure
 }
 
 // toolErrorText is the text of an error a Tool returned, for its failed
@@ -145,8 +145,8 @@ func toolErrorText(err error) string {
 	if err == nil {
 		return ""
 	}
-	fallback := string(core.CodeToolExecutionFailure) + ": tool failed"
-	var re *core.RuntimeError
+	fallback := string(models.CodeToolExecutionFailure) + ": tool failed"
+	var re *models.RuntimeError
 	if errors.As(err, &re) && re != nil {
 		// Its Message is text its maker wrote to be read; a foreign error
 		// it wraps stays on the Cause, which Error does not print.

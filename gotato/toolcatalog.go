@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // toolCatalog is the catalog side of a toolRegistry: the installed ToolSets,
@@ -27,7 +27,7 @@ type toolCatalog struct {
 	// the locks when the catalog or the root surface is resolved (screen).
 	kept map[string]bool
 	// maxEffect hides every Tool above it; ToolEffectUnspecified means no cap.
-	maxEffect core.ToolEffect
+	maxEffect models.ToolEffect
 }
 
 // setStatus reports the ToolSet of state and its Tools the Effect cap lets
@@ -61,13 +61,13 @@ func installedToolSets(configs []toolSetConfig) ([]*toolSetState, error) {
 		// the same ToolSet and qualified Tool IDs never contain stray spaces.
 		spec.Name = strings.TrimSpace(spec.Name)
 		if spec.Name == "" {
-			return nil, runtimeError(core.CodeInvalidArgument, "ToolSet", "ToolSet name is empty", nil)
+			return nil, runtimeError(models.CodeInvalidArgument, "ToolSet", "ToolSet name is empty", nil)
 		}
 		if strings.Contains(spec.Name, ".") {
-			return nil, runtimeError(core.CodeInvalidArgument, "ToolSet", "ToolSet name cannot contain a dot: "+spec.Name, nil)
+			return nil, runtimeError(models.CodeInvalidArgument, "ToolSet", "ToolSet name cannot contain a dot: "+spec.Name, nil)
 		}
 		if names[spec.Name] {
-			return nil, runtimeError(core.CodeInvalidArgument, "ToolSet", "duplicate ToolSet name: "+spec.Name, nil)
+			return nil, runtimeError(models.CodeInvalidArgument, "ToolSet", "duplicate ToolSet name: "+spec.Name, nil)
 		}
 		names[spec.Name] = true
 		sets = append(sets, &toolSetState{set: entry.set, spec: spec, mode: entry.mode})
@@ -109,7 +109,7 @@ func (c *toolCatalog) screen(ids []string) (map[string]bool, error) {
 	})
 	// [FAILURE-CLASS] a filter that panics fails the Run, loudly, rather than change the Tool surface unseen.
 	if err != nil {
-		return nil, runtimeError(core.CodeExtensionFailure, "WithToolFilter", PublicText(err, "WithToolFilter failed"), err)
+		return nil, runtimeError(models.CodeExtensionFailure, "WithToolFilter", PublicText(err, "WithToolFilter failed"), err)
 	}
 	return kept, nil
 }
@@ -202,8 +202,8 @@ func (c *toolCatalog) known(ids []string) []string {
 }
 
 // hidden reports whether the Effect cap keeps a Tool from the Model.
-func (c *toolCatalog) hidden(spec core.ToolSpec) bool {
-	return c.maxEffect != core.ToolEffectUnspecified && !spec.Effect.Within(c.maxEffect)
+func (c *toolCatalog) hidden(spec models.ToolSpec) bool {
+	return c.maxEffect != models.ToolEffectUnspecified && !spec.Effect.Within(c.maxEffect)
 }
 
 // indexable reports whether the Model may find and load a catalog Tool: the

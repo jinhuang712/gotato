@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -62,12 +62,12 @@ func TestRunDisposesOfTheLiveSession(t *testing.T) {
 
 func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
 		testkit.Text("done"),
 	)
 	runner, st := newRunner(t,
 		profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}},
-		profile.AgentProfile{Name: "tools", Model: model, Instruction: "spec instruction", Tools: []core.Tool{testkit.DemoEchoTool()}},
+		profile.AgentProfile{Name: "tools", Model: model, Instruction: "spec instruction", Tools: []models.Tool{testkit.DemoEchoTool()}},
 	)
 	ctx := context.Background()
 	// A Session of an earlier version may still carry an instruction, a
@@ -93,7 +93,7 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 		t.Fatalf("tools = %+v", request.Tools)
 	}
 	for _, message := range request.Messages {
-		if strings.Contains(core.TextOf(message), "<panel>") {
+		if strings.Contains(models.TextOf(message), "<panel>") {
 			t.Fatalf("a request carries a panel: %+v", message)
 		}
 	}
@@ -260,7 +260,7 @@ func TestCanceledRunKeepsItsRunID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	started := make(chan core.RunID, 1)
+	started := make(chan models.RunID, 1)
 	done := make(chan host.RunResponse, 1)
 	go func() {
 		result, _ := runner.StreamRun(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}, func(event gotato.Event) error {
@@ -343,7 +343,7 @@ func TestRunContinueWithAPromptIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "hi", Continue: true})
-	if !core.IsCode(err, core.CodeInvalidArgument) || !core.NotRun(err) {
+	if !models.IsCode(err, models.CodeInvalidArgument) || !models.NotRun(err) {
 		t.Fatalf("err = %v, want invalid_argument that did not run", err)
 	}
 }
@@ -396,20 +396,20 @@ func ExampleRunner_Run() {
 	// echo: again
 }
 
-// roundModel stands for a model.Client of a recognized Claude or OpenAI
+// roundModel stands for a wire.Client of a recognized Claude or OpenAI
 // provider, which is sent only the current Round's reasoning.
 type roundModel struct{ *testkit.FakeModel }
 
-func (roundModel) Config() core.ModelConfig {
-	return core.ModelConfig{Facts: core.ModelFacts{RoundReasoning: true}}
+func (roundModel) Config() models.ModelConfig {
+	return models.ModelConfig{Facts: models.ModelFacts{RoundReasoning: true}}
 }
 
 func thinkingReply(text string) testkit.Script {
 	return testkit.Script{
-		{Kind: core.ModelEventKindReasoningDelta, Text: "plan"},
-		{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: []byte(`{"type":"thinking","signature":"sig"}`)},
-		{Kind: core.ModelEventKindTextDelta, Text: text},
-		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn},
+		{Kind: models.ModelEventKindReasoningDelta, Text: "plan"},
+		{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: []byte(`{"type":"thinking","signature":"sig"}`)},
+		{Kind: models.ModelEventKindTextDelta, Text: text},
+		{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn},
 	}
 }
 
@@ -422,7 +422,7 @@ func storedReasoning(t *testing.T, st store.Store, id string) int {
 	count := 0
 	for _, message := range s.Messages() {
 		for _, part := range message.Parts {
-			if part.Kind == core.ContentKindReasoning {
+			if part.Kind == models.ContentKindReasoning {
 				count++
 			}
 		}
@@ -436,7 +436,7 @@ func storedReasoning(t *testing.T, st store.Store, id string) int {
 func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing.T) {
 	ctx := context.Background()
 	for _, round := range []bool{false, true} {
-		model := func() core.Model {
+		model := func() models.Model {
 			fake := testkit.NewFakeModel(thinkingReply("a"))
 			if round {
 				return roundModel{fake}
@@ -481,7 +481,7 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 		// A ceiling of one token can never be met, so the Run ends after its
 		// compaction; the compaction is what this checks. The window of 4000
 		// tokens leaves the tail its 70.
-		if !core.IsCode(err, core.CodeLimitExceeded) || !third.Compacted {
+		if !models.IsCode(err, models.CodeLimitExceeded) || !third.Compacted {
 			t.Fatalf("round=%v: the third Run did not compact first: %+v, %v", round, third, err)
 		}
 		// The kept tail is u2 and its reply.
@@ -495,8 +495,8 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 	}
 }
 
-func asks(model *testkit.FuncModel) []core.ModelRequest {
-	var out []core.ModelRequest
+func asks(model *testkit.FuncModel) []models.ModelRequest {
+	var out []models.ModelRequest
 	for _, request := range model.Requests() {
 		if isAsk(request) {
 			out = append(out, request)
@@ -569,14 +569,14 @@ func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T
 		t.Errorf("Segment Recap = %q", got)
 	}
 	for _, m := range rec.Messages() {
-		if strings.Contains(core.TextOf(m), itext.RecapAskPrefix) {
-			t.Errorf("the ask was stored: %q", core.TextOf(m))
+		if strings.Contains(models.TextOf(m), itext.RecapAskPrefix) {
+			t.Errorf("the ask was stored: %q", models.TextOf(m))
 		}
 	}
 }
 
 func TestAFailedModelRecapKeepsTheSegmentWithoutOne(t *testing.T) {
-	model := testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("Sure, here you go: nothing."), nil
 	})
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "ops", Model: model, Compact: record.Compactor{Recap: record.ModelRecap{}}})

@@ -4,21 +4,21 @@ import (
 	"maps"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // turnRun is one Turn as it goes: what its reply cost and said.
 type turnRun struct {
-	turn      core.TurnNumber
+	turn      models.TurnNumber
 	started   time.Time
-	assistant core.Message
-	usage     core.Usage
+	assistant models.Message
+	usage     models.Usage
 	text      uint64 // bytes of text in the reply
 	reasoning uint64 // bytes of reasoning in the reply
 }
 
 // turnEnded is the TurnEnded Event of the Turn, which stopped for stop.
-func (t *turnRun) turnEnded(st *runState, stop core.StopReason) TurnEnded {
+func (t *turnRun) turnEnded(st *runState, stop models.StopReason) TurnEnded {
 	return TurnEnded{
 		Header: st.header(t.turn), StopReason: stop, Usage: t.usage,
 		ElapsedMS: millis(time.Since(t.started)), TextBytes: t.text, ReasoningBytes: t.reasoning,
@@ -27,15 +27,15 @@ func (t *turnRun) turnEnded(st *runState, stop core.StopReason) TurnEnded {
 
 // afterModelError settles a Turn whose Model call failed: an Interrupt cut it
 // short and the Run goes on, or the Run fails with the Model's error.
-func (t *turnRun) afterModelError(st *runState, modelErr *core.RuntimeError) (bool, RunResult, error) {
+func (t *turnRun) afterModelError(st *runState, modelErr *models.RuntimeError) (bool, RunResult, error) {
 	a, hd := st.a, st.header
-	if modelErr.Code == core.CodeCanceled && st.runCtx.Err() == nil && a.queue.interrupting() {
+	if modelErr.Code == models.CodeCanceled && st.runCtx.Err() == nil && a.queue.interrupting() {
 		// An Interrupt cut the call short: the text it had sent is kept as
 		// a Cut-off reply, and the Interrupt starts the next Turn.
-		if t.assistant.StopReason == core.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
+		if t.assistant.StopReason == models.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
 			a.stage(ReplyCutOff{Header: hd(t.turn), Message: t.assistant.Clone(), Cause: modelErr.Code})
 		}
-		a.stage(t.turnEnded(st, core.StopReasonCutOff))
+		a.stage(t.turnEnded(st, models.StopReasonCutOff))
 		if _, controlErr := a.consumeControl(st.runCtx, st.runID, t.turn, a.queue.takeBetweenTurns()); controlErr != nil {
 			return st.failTurn(controlErr)
 		}
@@ -43,7 +43,7 @@ func (t *turnRun) afterModelError(st *runState, modelErr *core.RuntimeError) (bo
 	}
 	// The text the Model sent before its stream broke is committed, so the
 	// Transcript keeps it; the Run still fails as it did.
-	if t.assistant.StopReason == core.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
+	if t.assistant.StopReason == models.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
 		// The Run fails with the model's error either way; a cut-off reply
 		// that cannot be written fails the Run's last write.
 		a.stage(ReplyCutOff{Header: hd(t.turn), Message: t.assistant.Clone(), Cause: modelErr.Code})
@@ -80,11 +80,11 @@ func (t *turnRun) endAnswerTurn(st *runState, replyNumber uint64) (bool, RunResu
 	// A Turn cut off at the output limit before any Tool Call is not an
 	// answer: the Model ran out of room, often while reasoning. Within the
 	// configured bound the Run continues instead of settling on it.
-	if assistant.StopReason == core.StopReasonMaxTokens && st.truncatedContinuations < a.def.limits.MaxTruncatedContinuations {
+	if assistant.StopReason == models.StopReasonMaxTokens && st.truncatedContinuations < a.def.limits.MaxTruncatedContinuations {
 		st.truncatedContinuations++
 		// A notice, not a user Message: it starts no Round, so the
 		// reasoning of the cut reply stays in the request.
-		notice := newNotice(core.NoticeSourceGotato, NoticeContinue, TruncatedContinuationText)
+		notice := newNotice(models.NoticeSourceGotato, NoticeContinue, TruncatedContinuationText)
 		notice.Notice.CausedBy = replyNumber
 		if err := a.commitNotice(st.runCtx, st.runID, turn, control{message: notice, source: MessageSourceNotice, kind: kindNotice}, nil); err != nil {
 			return st.failTurn(err)
@@ -102,10 +102,10 @@ func (t *turnRun) endToolTurn(st *runState) (bool, RunResult, error) {
 	if failure != nil {
 		return st.failTurn(failure)
 	}
-	turnEnded := t.turnEnded(st, core.StopReasonToolCalls)
+	turnEnded := t.turnEnded(st, models.StopReasonToolCalls)
 	turnEnded.ToolCalls, turnEnded.Tools = len(assistant.ToolCalls), toolOutcomes
 	a.stage(turnEnded)
-	decision, stopErr := t.stopTurn(st, settledResults, core.StopReasonToolCalls)
+	decision, stopErr := t.stopTurn(st, settledResults, models.StopReasonToolCalls)
 	if stopErr != nil {
 		return st.failTurn(stopErr)
 	}
@@ -123,7 +123,7 @@ func (t *turnRun) endToolTurn(st *runState) (bool, RunResult, error) {
 // boundary is the safe boundary after a Turn when the Run goes on: Steer
 // applies. Cancellation is checked first so a queued continuation is never
 // committed to a Run that is already ending.
-func (t *turnRun) boundary(st *runState) (bool, *core.RuntimeError) {
+func (t *turnRun) boundary(st *runState) (bool, *models.RuntimeError) {
 	if err := contextFailure(st.runCtx, "continuation"); err != nil {
 		return false, err
 	}
@@ -132,7 +132,7 @@ func (t *turnRun) boundary(st *runState) (bool, *core.RuntimeError) {
 
 // settlementBoundary is boundary when the Run is settling: Steer and FollowUp
 // apply.
-func (t *turnRun) settlementBoundary(st *runState) (bool, *core.RuntimeError) {
+func (t *turnRun) settlementBoundary(st *runState) (bool, *models.RuntimeError) {
 	if err := contextFailure(st.runCtx, "continuation"); err != nil {
 		return false, err
 	}
@@ -143,7 +143,7 @@ func (t *turnRun) settlementBoundary(st *runState) (bool, *core.RuntimeError) {
 // source order, runs them in groups, commits their results in source order
 // and commits the Tools they loaded. It returns what the calls came to. A
 // non-nil failure is an error of the Run.
-func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settledResults []core.ToolResult, failure *core.RuntimeError) {
+func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settledResults []models.ToolResult, failure *models.RuntimeError) {
 	a := st.a
 	// Preflight is source ordered: resolve, validate, and run the Pre
 	// chain before any executor starts.
@@ -158,7 +158,7 @@ func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settle
 		plans:          plans,
 		outcomes:       t.settleBlocked(st, plans),
 		toolOutcomes:   make([]ToolOutcome, 0, len(plans)),
-		settledResults: make([]core.ToolResult, 0, len(plans)),
+		settledResults: make([]models.ToolResult, 0, len(plans)),
 	}
 	// Execution may be sequential or bounded parallel. Completion Events
 	// follow actual completion order; commitment stays source ordered.
@@ -179,11 +179,11 @@ func (t *turnRun) runToolBatch(st *runState) (toolOutcomes []ToolOutcome, settle
 
 // settleBlocked returns the outcomes of the batch, holding those of the
 // blocked calls of plans, and stages their ToolEnded.
-func (t *turnRun) settleBlocked(st *runState, plans []toolPlan) map[int]core.ToolResult {
+func (t *turnRun) settleBlocked(st *runState, plans []toolPlan) map[int]models.ToolResult {
 	a, hd, turn := st.a, st.header, t.turn
 	// A blocked Tool is already settled at preflight: it ends without
 	// having started.
-	outcomes := make(map[int]core.ToolResult, len(plans))
+	outcomes := make(map[int]models.ToolResult, len(plans))
 	st.batch.outcomes = outcomes
 	for i := range plans {
 		if plans[i].blocked {
@@ -196,7 +196,7 @@ func (t *turnRun) settleBlocked(st *runState, plans []toolPlan) map[int]core.Too
 
 // runGroup runs one group of the calls of plans and adds what they came to
 // to outcomes.
-func (t *turnRun) runGroup(st *runState, plans []toolPlan, group []int, outcomes map[int]core.ToolResult) *core.RuntimeError {
+func (t *turnRun) runGroup(st *runState, plans []toolPlan, group []int, outcomes map[int]models.ToolResult) *models.RuntimeError {
 	a, runCtx, hd, turn := st.a, st.runCtx, st.header, t.turn
 	// The calls are written before they run, so a crash during them
 	// leaves calls that are known to have started.
@@ -217,15 +217,15 @@ func (t *turnRun) runGroup(st *runState, plans []toolPlan, group []int, outcomes
 // gathers what they came to.
 type toolCommits struct {
 	plans          []toolPlan
-	outcomes       map[int]core.ToolResult
+	outcomes       map[int]models.ToolResult
 	committed      int // the calls whose results are committed
 	toolOutcomes   []ToolOutcome
-	settledResults []core.ToolResult
+	settledResults []models.ToolResult
 }
 
 // upTo commits the results of the calls of the Turn turn before end that
 // are not committed yet.
-func (c *toolCommits) upTo(st *runState, turn core.TurnNumber, end int) *core.RuntimeError {
+func (c *toolCommits) upTo(st *runState, turn models.TurnNumber, end int) *models.RuntimeError {
 	for ; c.committed < end; c.committed++ {
 		toolResult, err := st.commitResult(turn, c.committed, c.plans[c.committed].call, c.outcomes[c.committed])
 		if err != nil {
@@ -239,7 +239,7 @@ func (c *toolCommits) upTo(st *runState, turn core.TurnNumber, end int) *core.Ru
 }
 
 // stopTurn asks the TurnStoppers whether the Run stops after this Turn.
-func (t *turnRun) stopTurn(st *runState, results []core.ToolResult, reason core.StopReason) (StopDecision, *core.RuntimeError) {
+func (t *turnRun) stopTurn(st *runState, results []models.ToolResult, reason models.StopReason) (StopDecision, *models.RuntimeError) {
 	return st.a.def.extensions.stopTurn(st.runCtx, TurnSnapshot{
 		SessionID: st.a.def.id, RunID: st.runID, Turn: t.turn, Assistant: t.assistant.Clone(), ToolResults: results, StopReason: reason,
 	})

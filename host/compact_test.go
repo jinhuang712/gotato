@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
@@ -21,8 +21,8 @@ type windowedEcho struct {
 	window int
 }
 
-func (m windowedEcho) Config() core.ModelConfig {
-	return core.ModelConfig{Facts: core.ModelFacts{Window: core.WindowTokens(m.window)}}
+func (m windowedEcho) Config() models.ModelConfig {
+	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(m.window)}}
 }
 
 // A compaction on demand takes what the call leaves unset from the Agent: its
@@ -53,10 +53,10 @@ func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	segments := rec.Segments()
-	if len(segments) != 1 || !strings.Contains(core.TextOf(segments[0].Messages[0]), "+08:00") {
+	if len(segments) != 1 || !strings.Contains(models.TextOf(segments[0].Messages[0]), "+08:00") {
 		t.Fatalf("Segments = %+v, want times in the Agent's zone", segments)
 	}
-	if tail := rec.Tail(); len(tail) != 2 || core.TextOf(tail[0]) != "three" {
+	if tail := rec.Tail(); len(tail) != 2 || models.TextOf(tail[0]) != "three" {
 		t.Fatalf("tail = %+v, want the latest Run", tail)
 	}
 }

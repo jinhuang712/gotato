@@ -10,17 +10,17 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // maxBody is the largest request body the Daemon's routes read.
 const maxBody = 1 << 20
 
 // errNoTask answers a stop of a task that does not exist.
-var errNoTask = core.ErrorOf(core.CodeNotFound, "harness: no such task")
+var errNoTask = models.ErrorOf(models.CodeNotFound, "harness: no such task")
 
 // errNoRoute answers a path no route of the Daemon serves.
-var errNoRoute = core.ErrorOf(core.CodeNotFound, "harness: no such route")
+var errNoRoute = models.ErrorOf(models.CodeNotFound, "harness: no such route")
 
 // Handler serves the Daemon's routes and the routes of the runtime's HTTP
 // contract that a Client calls, listed in the contract package; every other
@@ -80,7 +80,7 @@ func (h *Harness) answerCatalog(w http.ResponseWriter, r *http.Request) {
 func (h *Harness) refreshCatalog(w http.ResponseWriter, r *http.Request) {
 	if err := h.models.Refresh(r.Context()); err != nil {
 		// [FAILURE-CLASS] a failed fetch changed nothing, and its words name only the public source.
-		writeError(w, &core.RuntimeError{Code: core.CodeModelFailure, Message: err.Error(), NotRun: true, Retryable: true})
+		writeError(w, &models.RuntimeError{Code: models.CodeModelFailure, Message: err.Error(), NotRun: true, Retryable: true})
 		return
 	}
 	h.hub.send(contract.NoticeCatalog)
@@ -146,16 +146,16 @@ type errorBody struct {
 
 // writeError answers with err, with the status the runtime gives its code.
 func writeError(w http.ResponseWriter, err error) {
-	body := errorBody{Message: err.Error(), NotRun: core.NotRun(err), Retryable: core.Retryable(err)}
+	body := errorBody{Message: err.Error(), NotRun: models.NotRun(err), Retryable: models.Retryable(err)}
 	status := httpapi.StatusFor(err)
-	if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
+	if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
 		body.Code = string(runtimeErr.Code)
 		if body.Code == contract.CodeNoKey {
 			status = http.StatusBadRequest
 		}
 	}
 	if isNotFound(err) {
-		status, body.Code = http.StatusNotFound, string(core.CodeNotFound)
+		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)
 	}
 	// [SECURITY] a 5xx keeps store and file details in the log, out of the answer.
 	if status >= http.StatusInternalServerError && !body.NotRun {
@@ -178,7 +178,7 @@ func decode(w http.ResponseWriter, r *http.Request, into any) bool {
 	decoder := json.NewDecoder(io.LimitReader(r.Body, maxBody))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil && !errors.Is(err, io.EOF) {
-		writeError(w, core.ErrorOf(core.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
 		return false
 	}
 	return true

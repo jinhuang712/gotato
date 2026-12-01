@@ -1,6 +1,6 @@
 // Package gotato is the Gotato Core: the live Session, its Loop and the
 // contracts it runs against. The values of one agent (a Message, a Model and
-// its request, a Tool, a RuntimeError) are declared in package core, and a
+// its request, a Tool, a RuntimeError) are declared in package models, and a
 // caller names them there.
 //
 // NewSession builds a Session from an Agent's parts, given as options. Prompt
@@ -18,7 +18,7 @@
 //	    return err
 //	}
 //	defer s.Close(ctx)
-//	result, err := s.Prompt(ctx, core.UserMessage("hello"))
+//	result, err := s.Prompt(ctx, models.UserMessage("hello"))
 //
 // Steer and FollowUp add the user's words to a Run in flight. What is not the
 // user's words goes in as a notice, a Message of its own kind (RoleNotice):
@@ -98,5 +98,5 @@
 // refer to each other: a Session emits Events and runs Tools, and its Events
 // carry the Session's own values. The values they share with a program that
 // only calls a model (a Message, a Model, a Tool) refer to nothing above them,
-// so they live below, in core.
+// so they live below, in models.
 package gotato

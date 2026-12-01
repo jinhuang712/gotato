@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
+	"github.com/jinhuang712/gotato/models/wiretest"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/ref"
@@ -39,12 +39,12 @@ var compactingTurns = func() int {
 // windowedLogging gives the long_session Model its window, and keeps the JSON
 // of every request it received, in order.
 type windowedLogging struct {
-	inner  core.Model
+	inner  models.Model
 	window int
 	log    *requestLog
 }
 
-func (m windowedLogging) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m windowedLogging) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	b, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -54,11 +54,11 @@ func (m windowedLogging) Stream(ctx context.Context, request core.ModelRequest) 
 }
 
 // Config states the window, so the Runner takes the default ceiling from it.
-func (m windowedLogging) Config() core.ModelConfig {
-	return core.ModelConfig{Facts: core.ModelFacts{Window: core.WindowTokens(m.window)}}
+func (m windowedLogging) Config() models.ModelConfig {
+	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(m.window)}}
 }
 
-func longRunner(t *testing.T, st store.Store, task reftasks.Task, model core.Model, instance string) *host.Runner {
+func longRunner(t *testing.T, st store.Store, task reftasks.Task, model models.Model, instance string) *host.Runner {
 	t.Helper()
 	agent := profile.AgentProfile{Name: task.Name, Model: model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits}
 	if task.Recap {
@@ -125,7 +125,7 @@ func segmentTexts(t *testing.T, st store.Store, id string) map[string]bool {
 
 // leadingSegments returns the JSON of the Messages a request opens with that
 // are a Segment's.
-func leadingSegments(t *testing.T, request core.ModelRequest, segments map[string]bool) []string {
+func leadingSegments(t *testing.T, request models.ModelRequest, segments map[string]bool) []string {
 	t.Helper()
 	var out []string
 	for _, message := range request.Messages {
@@ -183,9 +183,9 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			segments := segmentTexts(t, st, id)
 			// The requests that ask for a Recap are not Turns: they are the Context
 			// with an ask after it, and their own options.
-			var requests []core.ModelRequest
+			var requests []models.ModelRequest
 			for _, request := range decodeRequests(t, sent) {
-				last := core.TextOf(request.Messages[len(request.Messages)-1])
+				last := models.TextOf(request.Messages[len(request.Messages)-1])
 				if !itext.IsRecapAsk(last) {
 					requests = append(requests, request)
 				}
@@ -245,11 +245,11 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 }
 
 // isReadSegmentAdded says next is prev with read_segment added.
-func isReadSegmentAdded(prev, next []core.ToolSpec) bool {
+func isReadSegmentAdded(prev, next []models.ToolSpec) bool {
 	if len(next) != len(prev)+1 {
 		return false
 	}
-	rest := make([]core.ToolSpec, 0, len(prev))
+	rest := make([]models.ToolSpec, 0, len(prev))
 	for _, spec := range next {
 		if spec.ID != ref.ReadSegment {
 			rest = append(rest, spec)
@@ -319,40 +319,40 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 // with the model bridge for each wire API, with the facts of a Claude model, an
 // OpenAI model and a DeepSeek model.
 
-// wireEncoder encodes requests with a model.Client, as it would send them.
+// wireEncoder encodes requests with a wire.Client, as it would send them.
 type wireEncoder struct {
 	api  wireName
 	mu   sync.Mutex
 	last map[string]any
 	key  string
-	send func(core.ModelRequest)
+	send func(models.ModelRequest)
 }
 
 // wireName is the name of a wire API as the fake model endpoint spells it.
 type wireName string
 
 const (
-	apiAnthropic wireName = fakemodel.APIAnthropic
-	apiResponses wireName = fakemodel.APIResponses
-	apiChat      wireName = fakemodel.APIChat
+	apiAnthropic wireName = wiretest.APIAnthropic
+	apiResponses wireName = wiretest.APIResponses
+	apiChat      wireName = wiretest.APIChat
 )
 
 // wireKind is a wire API with the model that speaks it: the facts are what a
 // provider's rules used to be.
 type wireKind struct {
 	api   wireName
-	wire  model.WireAPI
+	wire  wire.WireAPI
 	path  string
-	model core.ModelConfig
+	model models.ModelConfig
 }
 
 var wireKinds = []wireKind{
-	{apiAnthropic, model.AnthropicMessages{}, "/v1/messages", core.ModelConfig{Name: "claude-sonnet-5-5", Facts: core.ModelFacts{
-		Window: core.WindowUnknown(), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true}}},
-	{apiResponses, model.Responses{}, "/v1/responses", core.ModelConfig{Name: "gpt-6.1-sol", Facts: core.ModelFacts{
-		Window: core.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
-	{apiChat, model.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", core.ModelConfig{Name: "deepseek-reasoner", Facts: core.ModelFacts{
-		Window: core.WindowUnknown()}}},
+	{apiAnthropic, wire.AnthropicMessages{}, "/v1/messages", models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{
+		Window: models.WindowUnknown(), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true}}},
+	{apiResponses, wire.Responses{}, "/v1/responses", models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{
+		Window: models.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
+	{apiChat, wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{
+		Window: models.WindowUnknown()}}},
 }
 
 func newWireEncoder(t *testing.T, kind wireKind) *wireEncoder {
@@ -367,11 +367,11 @@ func newWireEncoder(t *testing.T, kind wireKind) *wireEncoder {
 		w.Header().Set("Content-Type", "text/event-stream")
 	}))
 	t.Cleanup(server.Close)
-	client, err := model.New(kind.wire, model.Connection{Endpoint: server.URL + kind.path, APIKey: "k", CacheKeyHeader: "X-Cache-Key"}, kind.model)
+	client, err := wire.New(kind.wire, wire.Connection{Endpoint: server.URL + kind.path, APIKey: "k", CacheKeyHeader: "X-Cache-Key"}, kind.model)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.send = func(request core.ModelRequest) {
+	e.send = func(request models.ModelRequest) {
 		stream, err := client.Stream(context.Background(), request)
 		if err != nil {
 			t.Fatal(err)
@@ -396,7 +396,7 @@ type wireRequest struct {
 	marks []int
 }
 
-func (e *wireEncoder) encode(t *testing.T, request core.ModelRequest) wireRequest {
+func (e *wireEncoder) encode(t *testing.T, request models.ModelRequest) wireRequest {
 	t.Helper()
 	e.send(request)
 	e.mu.Lock()
@@ -481,7 +481,7 @@ func marked(v any) bool {
 // blocks counts the elements of the first n Messages of a request on their own.
 // An element is a content block (Anthropic) or an item (the others), so the
 // count does not depend on how the wire API joins neighbouring Messages.
-func (e *wireEncoder) blocks(t *testing.T, request core.ModelRequest, n int) int {
+func (e *wireEncoder) blocks(t *testing.T, request models.ModelRequest, n int) int {
 	t.Helper()
 	if n == 0 {
 		return 0
@@ -501,7 +501,7 @@ type pairKind struct {
 	before, after, kept int
 }
 
-func classifyPair(t *testing.T, prev, next core.ModelRequest, segments map[string]bool) pairKind {
+func classifyPair(t *testing.T, prev, next models.ModelRequest, segments map[string]bool) pairKind {
 	t.Helper()
 	extends := len(next.Messages) >= len(prev.Messages)
 	for i := 0; extends && i < len(prev.Messages); i++ {
@@ -558,9 +558,9 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			store := memStore()
 			id, sent := playLongAcross(t, store, task, nil)
 			segments := segmentTexts(t, store, id)
-			var requests []core.ModelRequest
+			var requests []models.ModelRequest
 			for _, request := range decodeRequests(t, sent) {
-				last := core.TextOf(request.Messages[len(request.Messages)-1])
+				last := models.TextOf(request.Messages[len(request.Messages)-1])
 				if !itext.IsRecapAsk(last) {
 					requests = append(requests, request)
 				}
@@ -601,7 +601,7 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 type wirePair struct {
 	enc              *wireEncoder
 	name             string
-	prevReq, nextReq core.ModelRequest
+	prevReq, nextReq models.ModelRequest
 	prev, next       wireRequest
 	kind             pairKind
 }
@@ -694,7 +694,7 @@ func (w wirePair) checkBreakpoints(t *testing.T) {
 		return
 	}
 	for _, point := range w.nextReq.CacheBreakpoints {
-		if point.After != core.CacheAnchorAfterMessage {
+		if point.After != models.CacheAnchorAfterMessage {
 			continue
 		}
 		end := w.enc.blocks(t, w.nextReq, point.Index+1) - 1

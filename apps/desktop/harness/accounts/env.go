@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // Settings is what the person states in contract.ModelsFile.

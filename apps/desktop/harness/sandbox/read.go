@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const (
@@ -32,12 +32,12 @@ var imageExtensions = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp",
 type readTool struct{ s *Sandbox }
 
 // Spec describes read.
-func (t readTool) Spec() core.ToolSpec { return cloneSpec(t.s.specs[0]) }
+func (t readTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[0]) }
 
 // Execute reads one window of a text file.
-func (t readTool) Execute(ctx context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
+func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	var args contract.ReadArgs
 	ws, failure := t.s.prepare(use, &args)
@@ -211,7 +211,7 @@ func nextLine(r *bufio.Reader) (fileLine, error) {
 }
 
 // cloneSpec copies spec so a caller cannot change the Sandbox's.
-func cloneSpec(spec core.ToolSpec) core.ToolSpec {
+func cloneSpec(spec models.ToolSpec) models.ToolSpec {
 	spec.InputSchema = slices.Clone(spec.InputSchema)
 	return spec
 }

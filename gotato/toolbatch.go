@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // toolPlan is one preflighted Tool Call. Preflight is always source ordered,
@@ -17,14 +17,14 @@ import (
 // how the batch executes.
 type toolPlan struct {
 	index      int
-	call       core.ToolCall
-	tool       core.Tool
-	use        core.ToolUse
+	call       models.ToolCall
+	tool       models.Tool
+	use        models.ToolUse
 	sequential bool
 	// blocked marks a call settled at preflight without executing: blocked
 	// by a PreToolUse extension, or rejected as unknown or invalid.
 	blocked bool
-	result  core.ToolResult
+	result  models.ToolResult
 }
 
 // openBatch is the Tool batch of a committed assistant Message whose calls do
@@ -32,10 +32,10 @@ type toolPlan struct {
 // calls from next on are the open ones. outcomes holds what is known of them
 // by source index.
 type openBatch struct {
-	turn     core.TurnNumber
-	calls    []core.ToolCall
+	turn     models.TurnNumber
+	calls    []models.ToolCall
 	next     int
-	outcomes map[int]core.ToolResult
+	outcomes map[int]models.ToolResult
 }
 
 // closeOpenCalls commits a closing result for every open call of a Run that
@@ -44,27 +44,27 @@ type openBatch struct {
 // The closing results are exempt from the Message and transcript limits,
 // because the Run may be ending on one of them. A call keeps Executed true when
 // its executor's outcome had already arrived.
-func (a *Session) closeOpenCalls(runID core.RunID, batch *openBatch, cause *core.RuntimeError, status RunStatus) {
+func (a *Session) closeOpenCalls(runID models.RunID, batch *openBatch, cause *models.RuntimeError, status RunStatus) {
 	if batch.next >= len(batch.calls) {
 		*batch = openBatch{}
 		return
 	}
-	resultStatus := core.ToolResultStatusFailed
+	resultStatus := models.ToolResultStatusFailed
 	if status == RunStatusCanceled || status == RunStatusDeadlineExceeded {
-		resultStatus = core.ToolResultStatusCanceled
+		resultStatus = models.ToolResultStatusCanceled
 	}
 	text := fmt.Sprintf("%s: the Run ended before this call's result was committed", cause.Code)
 	for i := batch.next; i < len(batch.calls); i++ {
 		call := batch.calls[i]
 		outcome, known := batch.outcomes[i]
-		result := core.ToolResult{
+		result := models.ToolResult{
 			CallID:    call.ID,
 			Status:    resultStatus,
-			Content:   []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
+			Content:   []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
 			SafeError: text,
 			Executed:  known && outcome.Executed,
 		}
-		message := core.Message{ID: core.MessageID(nextID("message")), RunID: runID, Role: core.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
+		message := models.Message{ID: models.MessageID(nextID("message")), RunID: runID, Role: models.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
 		if err := a.history.commitUnbounded(message); err != nil {
 			break
 		}
@@ -76,15 +76,15 @@ func (a *Session) closeOpenCalls(runID core.RunID, batch *openBatch, cause *core
 // rejectedPlan settles a call the Model got wrong as a failed, unexecuted
 // Tool Result carrying a message the Model can act on. loaded lists the Tools
 // the call loaded, if any.
-func (a *Session) rejectedPlan(index int, call core.ToolCall, code core.ErrorCode, message string, loaded ...string) toolPlan {
+func (a *Session) rejectedPlan(index int, call models.ToolCall, code models.ErrorCode, message string, loaded ...string) toolPlan {
 	return toolPlan{
 		index:   index,
 		call:    call,
 		blocked: true,
-		result: core.ToolResult{
+		result: models.ToolResult{
 			CallID:      call.ID,
-			Status:      core.ToolResultStatusFailed,
-			Content:     []core.ContentPart{{Kind: core.ContentKindText, Text: message}},
+			Status:      models.ToolResultStatusFailed,
+			Content:     []models.ContentPart{{Kind: models.ContentKindText, Text: message}},
 			SafeError:   message,
 			Code:        code,
 			Executed:    false,
@@ -99,16 +99,16 @@ func (a *Session) rejectedPlan(index int, call core.ToolCall, code core.ErrorCod
 // be so; any other name is an unknown tool.
 func (a *Session) unresolvedToolText(id string) string {
 	if set := a.tools.registry.unavailableSet(id); set != "" {
-		return fmt.Sprintf("%s: tool %q is in ToolSet %q, which is unavailable now; try again in a later Run", core.CodeToolResolutionFailure, id, set)
+		return fmt.Sprintf("%s: tool %q is in ToolSet %q, which is unavailable now; try again in a later Run", models.CodeToolResolutionFailure, id, set)
 	}
 	if effect, capped := a.tools.registry.cappedEffect(id); capped {
-		if effect == core.ToolEffectUnspecified {
+		if effect == models.ToolEffectUnspecified {
 			effect = "unspecified, which counts as destructive"
 		}
 		return fmt.Sprintf("%s: tool %q is not allowed in this Session (its effect is %s; the Session's maximum is %s); available tools: %s",
-			core.CodeToolResolutionFailure, id, effect, a.tools.registry.maxEffect, a.visibleToolIDs())
+			models.CodeToolResolutionFailure, id, effect, a.tools.registry.maxEffect, a.visibleToolIDs())
 	}
-	return fmt.Sprintf("%s: unknown tool %q; available tools: %s", core.CodeToolResolutionFailure, id, a.visibleToolIDs())
+	return fmt.Sprintf("%s: unknown tool %q; available tools: %s", models.CodeToolResolutionFailure, id, a.visibleToolIDs())
 }
 
 // visibleToolIDs lists the Tools the Model was shown this Turn, for the
@@ -133,7 +133,7 @@ type toolSignal struct {
 	index  int
 	update bool
 	text   string
-	result core.ToolResult
+	result models.ToolResult
 }
 
 // parallelWorkers turns the configured bound into a worker count. Zero and one
@@ -182,14 +182,14 @@ func groupPlans(plans []toolPlan, workers int) [][]int {
 // results commit in source order later.
 func (a *Session) executeToolGroup(
 	ctx context.Context,
-	runID core.RunID,
-	turn core.TurnNumber,
+	runID models.RunID,
+	turn models.TurnNumber,
 	plans []toolPlan,
 	group []int,
-) map[int]core.ToolResult {
+) map[int]models.ToolResult {
 	run := &toolGroupRun{
 		a: a, ctx: ctx, runID: runID, turn: turn, plans: plans, group: group,
-		outcomes: make(map[int]core.ToolResult, len(group)),
+		outcomes: make(map[int]models.ToolResult, len(group)),
 		launched: time.Now(),
 	}
 	// A Run canceled before this group started never launches it: a Tool that
@@ -219,17 +219,17 @@ const signalsPerCall = 4
 type toolGroupRun struct {
 	a        *Session
 	ctx      context.Context
-	runID    core.RunID
-	turn     core.TurnNumber
+	runID    models.RunID
+	turn     models.TurnNumber
 	plans    []toolPlan
 	group    []int
-	outcomes map[int]core.ToolResult
+	outcomes map[int]models.ToolResult
 	launched time.Time
 }
 
 // settle records one outcome and stages its ToolEnded as the outcome becomes
 // known. Commitment happens later, in assistant source order.
-func (g *toolGroupRun) settle(index int, result core.ToolResult) {
+func (g *toolGroupRun) settle(index int, result models.ToolResult) {
 	g.outcomes[index] = result
 	call := g.plans[index].call
 	g.a.stage(ToolEnded{Header: NewHeader(g.a.def.id, g.runID, g.turn), CallID: call.ID, ToolID: call.ToolID, Status: result.Status, Code: result.Code, Executed: result.Executed, ElapsedMS: millis(time.Since(g.launched))})
@@ -239,19 +239,19 @@ func (g *toolGroupRun) settle(index int, result core.ToolResult) {
 // canceled. started says whether their executors were started: a started Tool
 // may have carried out its side effect before it saw the cancellation, so it
 // is recorded as executed, with its outcome unknown.
-func (g *toolGroupRun) cancelRest(started bool) map[int]core.ToolResult {
+func (g *toolGroupRun) cancelRest(started bool) map[int]models.ToolResult {
 	for _, index := range g.group {
 		if _, done := g.outcomes[index]; done {
 			continue
 		}
-		g.settle(index, core.ToolResult{CallID: g.plans[index].call.ID, Status: core.ToolResultStatusCanceled, SafeError: safeError(g.ctx.Err()), Executed: started})
+		g.settle(index, models.ToolResult{CallID: g.plans[index].call.ID, Status: models.ToolResultStatusCanceled, SafeError: safeError(g.ctx.Err()), Executed: started})
 	}
 	return g.outcomes
 }
 
 // collect waits for the workers' signals until every call of the group has an
 // outcome, or the Run is canceled.
-func (g *toolGroupRun) collect(signals chan toolSignal) map[int]core.ToolResult {
+func (g *toolGroupRun) collect(signals chan toolSignal) map[int]models.ToolResult {
 	for len(g.outcomes) < len(g.group) {
 		select {
 		case <-g.ctx.Done():
@@ -294,9 +294,9 @@ func (g *toolGroupRun) handle(signal toolSignal) {
 
 // canceledOutcome marks an outcome that arrived after the Run was canceled.
 // The Tool ran, so Executed stays true.
-func canceledOutcome(ctx context.Context, result core.ToolResult) core.ToolResult {
+func canceledOutcome(ctx context.Context, result models.ToolResult) models.ToolResult {
 	if ctx.Err() != nil {
-		result.Status = core.ToolResultStatusCanceled
+		result.Status = models.ToolResultStatusCanceled
 		if result.SafeError == "" {
 			result.SafeError = safeError(ctx.Err())
 		}
@@ -306,7 +306,7 @@ func canceledOutcome(ctx context.Context, result core.ToolResult) core.ToolResul
 
 // preflightTools resolves, validates, and runs the Pre chain over every Tool
 // Call in source order.
-func (a *Session) preflightTools(ctx context.Context, runID core.RunID, turn core.TurnNumber, calls []core.ToolCall, toolCalls *uint32) ([]toolPlan, *core.RuntimeError) {
+func (a *Session) preflightTools(ctx context.Context, runID models.RunID, turn models.TurnNumber, calls []models.ToolCall, toolCalls *uint32) ([]toolPlan, *models.RuntimeError) {
 	plans := make([]toolPlan, 0, len(calls))
 	for sourceIndex, call := range calls {
 		*toolCalls++
@@ -331,7 +331,7 @@ func (a *Session) preflightTools(ctx context.Context, runID core.RunID, turn cor
 // planCall resolves the Tool of call and validates its arguments, and returns
 // its plan. When the call cannot run, the plan is the rejected one and valid
 // is false.
-func (a *Session) planCall(runID core.RunID, turn core.TurnNumber, sourceIndex int, call core.ToolCall) (plan toolPlan, valid bool) {
+func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceIndex int, call models.ToolCall) (plan toolPlan, valid bool) {
 	// A call the Model got wrong (an unknown Tool, malformed or
 	// schema-invalid arguments) settles as a failed Tool Result the Model
 	// can read and correct; it never ends the Run (GOALS.md O8: every
@@ -341,23 +341,23 @@ func (a *Session) planCall(runID core.RunID, turn core.TurnNumber, sourceIndex i
 		// A catalog Tool the Model has not loaded does not run: it is
 		// loaded now, and the Model calls it again.
 		if status := a.tools.registry.loadable(call.ToolID); status == loadOK || status == loadAlready {
-			return a.rejectedPlan(sourceIndex, call, core.CodeToolNotLoaded, fmt.Sprintf("%s was not loaded, so this call did not run. It is loaded now; call it again.", call.ToolID), call.ToolID), false
+			return a.rejectedPlan(sourceIndex, call, models.CodeToolNotLoaded, fmt.Sprintf("%s was not loaded, so this call did not run. It is loaded now; call it again.", call.ToolID), call.ToolID), false
 		}
-		return a.rejectedPlan(sourceIndex, call, core.CodeToolResolutionFailure, a.unresolvedToolText(call.ToolID)), false
+		return a.rejectedPlan(sourceIndex, call, models.CodeToolResolutionFailure, a.unresolvedToolText(call.ToolID)), false
 	}
 	if !json.Valid(call.Arguments) {
-		return a.rejectedPlan(sourceIndex, call, core.CodeToolArgumentFailure, fmt.Sprintf("%s: arguments for %s are not valid JSON", core.CodeToolArgumentFailure, call.ToolID)), false
+		return a.rejectedPlan(sourceIndex, call, models.CodeToolArgumentFailure, fmt.Sprintf("%s: arguments for %s are not valid JSON", models.CodeToolArgumentFailure, call.ToolID)), false
 	}
 	spec := entry.spec
 	if err := validateToolSchema(spec.InputSchema, call.Arguments); err != nil {
-		return a.rejectedPlan(sourceIndex, call, core.CodeToolArgumentFailure, fmt.Sprintf("%s: %s: %v", core.CodeToolArgumentFailure, call.ToolID, err)), false
+		return a.rejectedPlan(sourceIndex, call, models.CodeToolArgumentFailure, fmt.Sprintf("%s: %s: %v", models.CodeToolArgumentFailure, call.ToolID, err)), false
 	}
 	return toolPlan{
 		index:      sourceIndex,
 		call:       call,
 		tool:       entry.tool,
 		sequential: spec.Sequential,
-		use: core.ToolUse{
+		use: models.ToolUse{
 			SessionID:   a.def.id,
 			RunID:       runID,
 			Turn:        turn,
@@ -384,36 +384,36 @@ func safeError(err error) string {
 // extensions make of it (afterToolUse), what is spilled (spillResult), its
 // Message in the history (commitResultMessage), its Events (stageResult) and
 // their write (flushResult). It returns the result as it was committed.
-func (st *runState) commitResult(turn core.TurnNumber, index int, call core.ToolCall, outcome core.ToolResult) (core.ToolResult, *core.RuntimeError) {
+func (st *runState) commitResult(turn models.TurnNumber, index int, call models.ToolCall, outcome models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	result, err := st.afterToolUse(outcome)
 	if err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	if result, err = st.spillResult(turn, call, result); err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	message, result, err := st.commitResultMessage(result)
 	if err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	st.batch.next = index + 1
 	st.stageResult(turn, call, message, result)
 	if err := st.flushResult(); err != nil {
-		return core.ToolResult{}, err
+		return models.ToolResult{}, err
 	}
 	return result, nil
 }
 
 // afterToolUse runs the Post-Tool-Use extensions, which see executed, blocked,
 // failed and canceled outcomes alike, in reverse installation order.
-func (st *runState) afterToolUse(outcome core.ToolResult) (core.ToolResult, *core.RuntimeError) {
+func (st *runState) afterToolUse(outcome models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	return st.a.def.extensions.afterTool(st.runCtx, outcome)
 }
 
 // spillResult moves a result too large for the Model's context out to the
 // Record (decision 040). The Tool already ran: a canceled Run still stores its
 // body.
-func (st *runState) spillResult(turn core.TurnNumber, call core.ToolCall, result core.ToolResult) (core.ToolResult, *core.RuntimeError) {
+func (st *runState) spillResult(turn models.TurnNumber, call models.ToolCall, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	spillCtx, cancel := finalContext(st.runCtx)
 	defer cancel()
 	return st.a.spill(spillCtx, st.runID, turn, call.ToolID, result)
@@ -422,12 +422,12 @@ func (st *runState) spillResult(turn core.TurnNumber, call core.ToolCall, result
 // commitResultMessage commits the Tool Result Message to the history. A result
 // too large for one Message is replaced by one that says why its output is
 // missing, and the Run goes on.
-func (st *runState) commitResultMessage(result core.ToolResult) (core.Message, core.ToolResult, *core.RuntimeError) {
+func (st *runState) commitResultMessage(result models.ToolResult) (models.Message, models.ToolResult, *models.RuntimeError) {
 	a := st.a
-	message := core.Message{ID: core.MessageID(nextID("message")), RunID: st.runID, Role: core.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
+	message := models.Message{ID: models.MessageID(nextID("message")), RunID: st.runID, Role: models.RoleToolResult, Parts: cloneParts(result.Content), ToolResult: cloneToolResultPtr(result)}
 	message, result, err := a.history.commitToolResult(a.def.limits, message, result)
 	if err != nil {
-		return core.Message{}, core.ToolResult{}, asRuntimeError(err)
+		return models.Message{}, models.ToolResult{}, asRuntimeError(err)
 	}
 	return message, result, nil
 }
@@ -437,7 +437,7 @@ func (st *runState) commitResultMessage(result core.ToolResult) (core.Message, c
 // lists it commits, and its ToolLoaded goes in the same write, so the Record
 // never says "Loaded" for a Tool it does not hold as loaded. The tools lock
 // serializes the visibility write with Session.Tools.
-func (st *runState) stageResult(turn core.TurnNumber, call core.ToolCall, message core.Message, result core.ToolResult) {
+func (st *runState) stageResult(turn models.TurnNumber, call models.ToolCall, message models.Message, result models.ToolResult) {
 	a, hd := st.a, st.header
 	a.stage(ToolResultCommitted{Header: hd(turn), Message: message.Clone(), CallID: call.ID, Status: result.Status})
 	for _, id := range result.LoadedTools {
@@ -452,7 +452,7 @@ func (st *runState) stageResult(turn core.TurnNumber, call core.ToolCall, messag
 
 // flushResult writes the Events of the result. It is committed in memory
 // already, so a canceled Run still stores it.
-func (st *runState) flushResult() *core.RuntimeError {
+func (st *runState) flushResult() *models.RuntimeError {
 	flushCtx, cancel := finalContext(st.runCtx)
 	defer cancel()
 	return st.a.flush(flushCtx)

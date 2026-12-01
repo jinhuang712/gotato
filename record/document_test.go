@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -16,7 +16,7 @@ import (
 
 func TestLoadRejectsFutureSchema(t *testing.T) {
 	_, err := record.FromDocument(record.Document{ID: "x", SchemaVersion: record.SchemaVersion + 1})
-	if !core.IsCode(err, core.CodeNotSupported) {
+	if !models.IsCode(err, models.CodeNotSupported) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -24,7 +24,7 @@ func TestLoadRejectsFutureSchema(t *testing.T) {
 func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 	var events []gotato.Event
 	for i := 1; i <= record.DefaultEventLimit+2; i++ {
-		events = append(events, gotato.TurnStarted{Number: uint64(i), Turn: core.TurnNumber(i)})
+		events = append(events, gotato.TurnStarted{Number: uint64(i), Turn: models.TurnNumber(i)})
 	}
 	doc := record.Document{ID: "x", SchemaVersion: record.SchemaVersion, Events: events}
 	s, err := record.FromDocument(doc)
@@ -69,21 +69,21 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	}
 }
 
-func runMessage(id, role, text string, runID core.RunID) core.Message {
+func runMessage(id, role, text string, runID models.RunID) models.Message {
 	message := idMessage(id, role, text)
 	message.RunID = runID
 	return message
 }
 
-func runIDs(messages []core.Message) []core.RunID {
-	out := make([]core.RunID, len(messages))
+func runIDs(messages []models.Message) []models.RunID {
+	out := make([]models.RunID, len(messages))
 	for i, message := range messages {
 		out[i] = message.RunID
 	}
 	return out
 }
 
-func sameRunIDs(t *testing.T, label string, got []core.Message, want ...core.RunID) {
+func sameRunIDs(t *testing.T, label string, got []models.Message, want ...models.RunID) {
 	t.Helper()
 	have := runIDs(got)
 	if len(have) != len(want) {
@@ -170,7 +170,7 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 
 // A Message written before RunID existed has none, and loads without error.
 func TestMessageWithoutRunIDLoadsEmpty(t *testing.T) {
-	var message core.Message
+	var message models.Message
 	if err := json.Unmarshal([]byte(`{"id":"m1","role":"user","parts":[{"kind":"text","text":"old"}]}`), &message); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestCutOffReplyRebuiltFromPartsKeepsItsRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := view.Messages()
-	if len(messages) != 1 || messages[0].StopReason != core.StopReasonCutOff || messages[0].RunID != "run-x" {
+	if len(messages) != 1 || messages[0].StopReason != models.StopReasonCutOff || messages[0].RunID != "run-x" {
 		t.Fatalf("rebuilt Messages = %+v, want one cut-off reply of run-x", messages)
 	}
 }

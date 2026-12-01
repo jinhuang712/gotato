@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -56,15 +56,15 @@ var largeExport = sync.OnceValue(func() string {
 // LargeExport is a Tool that returns a JSON export of about 1 MB, a result the
 // core spills, to test spilling and read_result. It takes no argument and keeps
 // no state. Its Effect is read.
-func LargeExport() core.Tool {
+func LargeExport() models.Tool {
 	tool := testkit.NewFakeTool(LargeExportID, largeExport())
-	return core.ToolWithEffect(exportTool{tool}, core.ToolEffectRead)
+	return models.ToolWithEffect(exportTool{tool}, models.ToolEffectRead)
 }
 
 // exportTool is a FakeTool with the export's description.
 type exportTool struct{ *testkit.FakeTool }
 
-func (t exportTool) Spec() core.ToolSpec {
+func (t exportTool) Spec() models.ToolSpec {
 	spec := t.FakeTool.Spec()
 	spec.Description = "Exports every order of the shop as JSON."
 	return spec

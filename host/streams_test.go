@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -82,7 +82,7 @@ func TestStreamSessionRefusesAPositionItCannotResume(t *testing.T) {
 	}
 	// The epoch of another Record.
 	_, err = runner.StreamSession(ctx, id, host.StreamFrom{After: 2, RecordEpoch: "another"})
-	if !errors.Is(err, host.ErrCannotResume) || !core.IsCode(err, host.CodeCannotResume) {
+	if !errors.Is(err, host.ErrCannotResume) || !models.IsCode(err, host.CodeCannotResume) {
 		t.Fatalf("a wrong epoch: %v, want ErrCannotResume", err)
 	}
 	// A position the Record has not reached.
@@ -237,7 +237,7 @@ func replyOf(ctx context.Context, sub gotato.Subscription) (string, error) {
 		switch e := event.(type) {
 		case gotato.ReplyEnded:
 			if e.ToolCalls == 0 {
-				reply = core.TextOf(e.Message)
+				reply = models.TextOf(e.Message)
 			}
 		case gotato.RunEnded:
 			return reply, nil

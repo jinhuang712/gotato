@@ -9,8 +9,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -27,11 +27,11 @@ type Journaled interface {
 func Header() gotato.Header { return gotato.NewHeader("", "", 0) }
 
 // MessageEvent is the Event that carries a Message into the Transcript.
-func MessageEvent(message core.Message) gotato.Event {
+func MessageEvent(message models.Message) gotato.Event {
 	switch {
-	case message.Role == core.RoleUser:
+	case message.Role == models.RoleUser:
 		return gotato.MessageCommitted{Header: Header(), Message: message, Source: gotato.MessageSourcePrompt}
-	case message.Role == core.RoleToolResult && message.ToolResult != nil:
+	case message.Role == models.RoleToolResult && message.ToolResult != nil:
 		return gotato.ToolResultCommitted{Header: Header(), Message: message, CallID: message.ToolResult.CallID, Status: message.ToolResult.Status}
 	default:
 		return gotato.ReplyEnded{Header: Header(), Message: message, StopReason: message.StopReason, ToolCalls: len(message.ToolCalls)}
@@ -40,7 +40,7 @@ func MessageEvent(message core.Message) gotato.Event {
 
 // Commit puts a Message in the Transcript and writes the Event that stores it,
 // as a live Session does, and returns the numbered Events written.
-func Commit(t *testing.T, j Journaled, message core.Message) []gotato.Event {
+func Commit(t *testing.T, j Journaled, message models.Message) []gotato.Event {
 	t.Helper()
 	if err := j.Append(message); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func StoredKinds(t *testing.T, st store.Records, id string, after uint64) []gota
 
 // RunSession runs one Prompt of a Session over the Record, with the model and
 // the demo echo Tool, and returns its result.
-func RunSession(t *testing.T, s *record.Record, model core.Model, prompt string) gotato.RunResult {
+func RunSession(t *testing.T, s *record.Record, model models.Model, prompt string) gotato.RunResult {
 	t.Helper()
 	agent, err := gotato.NewSession(
 		context.Background(),
@@ -86,7 +86,7 @@ func RunSession(t *testing.T, s *record.Record, model core.Model, prompt string)
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), core.UserMessage(prompt))
+	result, err := agent.Prompt(context.Background(), models.UserMessage(prompt))
 	if err != nil {
 		t.Fatal(err)
 	}

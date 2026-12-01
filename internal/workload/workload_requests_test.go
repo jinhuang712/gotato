@@ -11,11 +11,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/ref"
 	"github.com/jinhuang712/gotato/store"
@@ -28,7 +28,7 @@ import (
 //   - O2, the same Record gives the same request: TestSameRecordSameRequest.
 //   - O3, no unplanned change to the prefix: TestRequestOnlyGrowsAtItsEnd.
 //
-// A "request" is the JSON of the core.ModelRequest the model got, the
+// A "request" is the JSON of the models.ModelRequest the model got, the
 // value every provider encoder starts from. It holds the system instruction,
 // the Messages as they go to the model (Message IDs, usage and the
 // Executed flag are runtime fields and are not in it), the Tool specs, the
@@ -36,11 +36,11 @@ import (
 
 // loggingModel passes every request to inner, and keeps its JSON first.
 type loggingModel struct {
-	inner core.Model
+	inner models.Model
 	log   *requestLog
 }
 
-func (m loggingModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m loggingModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	b, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -50,20 +50,20 @@ func (m loggingModel) Stream(ctx context.Context, request core.ModelRequest) (co
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m loggingModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m loggingModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // reasoningModel makes every reply of inner carry reasoning, with an artifact
 // as a provider would sign it, so a Session holds reasoning in every Round.
-type reasoningModel struct{ inner core.Model }
+type reasoningModel struct{ inner models.Model }
 
-func (m reasoningModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+func (m reasoningModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	stream, err := m.inner.Stream(ctx, request)
 	if err != nil {
 		return nil, err
 	}
 	events := testkit.Script{
-		{Kind: core.ModelEventKindReasoningDelta, Text: fmt.Sprintf("thinking about %d messages", len(request.Messages))},
-		{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: fmt.Appendf(nil, "signature-%d", len(request.Messages))},
+		{Kind: models.ModelEventKindReasoningDelta, Text: fmt.Sprintf("thinking about %d messages", len(request.Messages))},
+		{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: fmt.Appendf(nil, "signature-%d", len(request.Messages))},
 	}
 	for {
 		event, err := stream.Recv(ctx)
@@ -76,7 +76,7 @@ func (m reasoningModel) Stream(ctx context.Context, request core.ModelRequest) (
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m reasoningModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (m reasoningModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // playOptions change how playAcross plays a task.
 type playOptions struct {
@@ -179,7 +179,7 @@ func TestSameRecordSameRequest(t *testing.T) {
 
 			identical := 0
 			for turn, want := range sent {
-				var request core.ModelRequest
+				var request models.ModelRequest
 				if err := json.Unmarshal(want, &request); err != nil {
 					t.Fatal(err)
 				}
@@ -249,7 +249,7 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 				if withReasoning {
 					reasoned := 0
 					for _, m := range final.Messages() {
-						if m.Role == core.RoleAssistant && core.ReasoningOf(m) != "" {
+						if m.Role == models.RoleAssistant && models.ReasoningOf(m) != "" {
 							reasoned++
 						}
 					}
@@ -300,13 +300,13 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 // load and unload (GOALS.md → O3 → Tools that load).
 
 // hasCatalog says the request is a Session's with a catalog of loadable Tools.
-func hasCatalog(request core.ModelRequest) bool {
+func hasCatalog(request models.ModelRequest) bool {
 	return len(request.LoadedTools) > 0 || len(request.UnloadedTools) > 0
 }
 
 // catalogOf returns, by ID, the JSON of every catalog Tool of a request,
 // loaded or not.
-func catalogOf(t *testing.T, request core.ModelRequest) map[string]string {
+func catalogOf(t *testing.T, request models.ModelRequest) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	for _, spec := range request.Tools {
@@ -322,7 +322,7 @@ func catalogOf(t *testing.T, request core.ModelRequest) map[string]string {
 
 // loadsBetween returns the IDs the Tool Results of the Messages next adds to
 // prev list as loaded.
-func loadsBetween(prev, next core.ModelRequest) []string {
+func loadsBetween(prev, next models.ModelRequest) []string {
 	var ids []string
 	for _, message := range next.Messages[min(len(prev.Messages), len(next.Messages)):] {
 		if message.ToolResult != nil {
@@ -343,12 +343,12 @@ func loadsBetween(prev, next core.ModelRequest) []string {
 // are not in the catalog are the same. What differs is which catalog Tools are
 // loaded, and the loaded ones of the later request are the earlier ones and
 // those the Tool Results added between the two request list as loaded, no more.
-func checkToolLoading(t *testing.T, pair string, prev, next core.ModelRequest) {
+func checkToolLoading(t *testing.T, pair string, prev, next models.ModelRequest) {
 	t.Helper()
 	if before, after := catalogOf(t, prev), catalogOf(t, next); fmt.Sprint(before) != fmt.Sprint(after) {
 		t.Errorf("%s: the catalog changed\nbefore: %v\n after: %v", pair, before, after)
 	}
-	plain := func(request core.ModelRequest) []string {
+	plain := func(request models.ModelRequest) []string {
 		var out []string
 		for _, spec := range request.Tools {
 			if !slices.Contains(request.LoadedTools, spec.ID) {
@@ -371,7 +371,7 @@ func checkToolLoading(t *testing.T, pair string, prev, next core.ModelRequest) {
 
 // wireBodies encodes every request with the model bridge for one wire API and
 // deferred form, as the model bridge would send it, and returns the JSON bodies and the form the Client used.
-func wireBodies(t *testing.T, api wireName, form model.DeferredForm, requests []core.ModelRequest) ([]map[string]json.RawMessage, model.DeferredForm) {
+func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []models.ModelRequest) ([]map[string]json.RawMessage, wire.DeferredForm) {
 	t.Helper()
 	var mu sync.Mutex
 	var bodies []map[string]json.RawMessage
@@ -386,18 +386,18 @@ func wireBodies(t *testing.T, api wireName, form model.DeferredForm, requests []
 	}))
 	defer server.Close()
 	// Chat Completions has only the list form.
-	var wire model.WireAPI
+	var wireAPI wire.WireAPI
 	path := "/v1/chat/completions"
 	used := form
 	switch api {
 	case apiAnthropic:
-		wire, path = model.AnthropicMessages{Deferred: form}, "/v1/messages"
+		wireAPI, path = wire.AnthropicMessages{Deferred: form}, "/v1/messages"
 	case apiResponses:
-		wire, path = model.Responses{Deferred: form}, "/v1/responses"
+		wireAPI, path = wire.Responses{Deferred: form}, "/v1/responses"
 	default:
-		wire, used = model.ChatCompletions{}, model.DeferredFormList
+		wireAPI, used = wire.ChatCompletions{}, wire.DeferredFormList
 	}
-	client, err := model.New(wire, model.Connection{Endpoint: server.URL + path, APIKey: "k"}, core.ModelConfig{Name: "m", Facts: core.ModelFacts{Window: core.WindowUnknown()}})
+	client, err := wire.New(wireAPI, wire.Connection{Endpoint: server.URL + path, APIKey: "k"}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,43 +476,43 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 	for _, task := range reftasks.ReferenceTasks() {
 		_, sent := playAcross(t, memStore(), task, playOptions{})
 		requests := decodeRequests(t, sent)
-		for _, wire := range wires {
-			for _, form := range []model.DeferredForm{model.DeferredFormNative, model.DeferredFormList} {
-				if wire.api == apiChat && form == model.DeferredFormNative {
+		for _, wireAPI := range wires {
+			for _, form := range []wire.DeferredForm{wire.DeferredFormNative, wire.DeferredFormList} {
+				if wireAPI.api == apiChat && form == wire.DeferredFormNative {
 					continue // Chat Completions has no native form.
 				}
-				t.Run(task.Name+"/"+string(wire.api)+"/"+string(form), func(t *testing.T) {
-					bodies, used := wireBodies(t, wire.api, form, requests)
+				t.Run(task.Name+"/"+string(wireAPI.api)+"/"+string(form), func(t *testing.T) {
+					bodies, used := wireBodies(t, wireAPI.api, form, requests)
 					changed := 0
 					for n := 1; n < len(bodies); n++ {
 						prev, next := bodies[n-1], bodies[n]
 						pair := fmt.Sprintf("requests %d and %d", n, n+1)
-						if wire.system != "" && !bytes.Equal(prev[wire.system], next[wire.system]) {
+						if wireAPI.system != "" && !bytes.Equal(prev[wireAPI.system], next[wireAPI.system]) {
 							t.Errorf("%s: the instruction changed", pair)
 						}
 						loaded := len(loadsBetween(requests[n-1], requests[n])) > 0
-						same := bytes.Equal(prev[wire.tools], next[wire.tools])
+						same := bytes.Equal(prev[wireAPI.tools], next[wireAPI.tools])
 						switch {
-						case used == model.DeferredFormNative && !same:
-							t.Errorf("%s: the tool list changed in the native form\nbefore: %s\n after: %s", pair, prev[wire.tools], next[wire.tools])
-						case used == model.DeferredFormList && same == loaded:
+						case used == wire.DeferredFormNative && !same:
+							t.Errorf("%s: the tool list changed in the native form\nbefore: %s\n after: %s", pair, prev[wireAPI.tools], next[wireAPI.tools])
+						case used == wire.DeferredFormList && same == loaded:
 							t.Errorf("%s: the tool list unchanged = %t, but a Tool loaded = %t", pair, same, loaded)
 						}
 						if !same {
 							changed++
-							before, after := elementsOf(t, prev[wire.tools]), elementsOf(t, next[wire.tools])
+							before, after := elementsOf(t, prev[wireAPI.tools]), elementsOf(t, next[wireAPI.tools])
 							for _, tool := range before {
 								if !slices.Contains(after, tool) {
 									t.Errorf("%s: a Tool left the list: %.100s", pair, tool)
 								}
 							}
 						}
-						before, after := elementsOf(t, prev[wire.messages]), elementsOf(t, next[wire.messages])
+						before, after := elementsOf(t, prev[wireAPI.messages]), elementsOf(t, next[wireAPI.messages])
 						if len(after) < len(before) || !slices.Equal(before, after[:len(before)]) {
 							t.Errorf("%s: the Messages of the earlier request do not come first, byte for byte", pair)
 						}
 					}
-					if task.Name == reftasks.ToolSearchName && used == model.DeferredFormList && changed == 0 {
+					if task.Name == reftasks.ToolSearchName && used == wire.DeferredFormList && changed == 0 {
 						t.Errorf("the list form never changed its tool list while Tools loaded")
 					}
 				})
@@ -523,7 +523,7 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 
 // compactingToolSearch plays the tool_search task with an explicit compaction
 // after Run 5, and returns the Session's ID, the store and the requests.
-func compactingToolSearch(t *testing.T) (store.Store, string, []core.ModelRequest) {
+func compactingToolSearch(t *testing.T) (store.Store, string, []models.ModelRequest) {
 	t.Helper()
 	st := memStore()
 	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
@@ -575,7 +575,7 @@ func TestToolSearchRequestAcrossACompaction(t *testing.T) {
 				t.Errorf("%s: %s is still loaded after the compaction unloaded it", pair, id)
 			}
 		}
-		withoutSegment := func(request core.ModelRequest) map[string]string {
+		withoutSegment := func(request models.ModelRequest) map[string]string {
 			catalog := catalogOf(t, request)
 			delete(catalog, ref.ReadSegment)
 			return catalog

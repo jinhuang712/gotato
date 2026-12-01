@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // Event is something that happened to a Session or an Instance, as a value of
@@ -117,10 +117,10 @@ const (
 // Compaction records one replacement of a Message prefix by a summary, so an
 // application can always tell what was compacted and what replaced it.
 type Compaction struct {
-	At               time.Time      `json:"at"`
-	ReplacedMessages int            `json:"replaced_messages"`
-	FromMessageID    core.MessageID `json:"from_message_id,omitempty"`
-	ToMessageID      core.MessageID `json:"to_message_id,omitempty"`
+	At               time.Time        `json:"at"`
+	ReplacedMessages int              `json:"replaced_messages"`
+	FromMessageID    models.MessageID `json:"from_message_id,omitempty"`
+	ToMessageID      models.MessageID `json:"to_message_id,omitempty"`
 	// Recap names what wrote the Recap, or "none" when the Segment
 	// has none.
 	Recap string `json:"recap"`
@@ -149,7 +149,7 @@ type Compaction struct {
 	TokensAfter   int `json:"tokens_after,omitempty"`
 	CeilingTokens int `json:"ceiling_tokens,omitempty"`
 	// RecapUsage is what the model call that wrote the Recap used.
-	RecapUsage *core.Usage `json:"recap_usage,omitempty"`
+	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 	// LoadedTools are the loaded Tools the compaction kept loaded.
 	LoadedTools []string `json:"loaded_tools,omitempty"`
 }
@@ -157,16 +157,16 @@ type Compaction struct {
 // ForkedFrom names the Session a new Session was forked from, and the
 // position of its Record the fork branches at.
 type ForkedFrom struct {
-	SessionID core.SessionID `json:"session_id"`
-	Number    uint64         `json:"number"`
+	SessionID models.SessionID `json:"session_id"`
+	Number    uint64           `json:"number"`
 }
 
 // ToolOutcome is how one Tool call of a Turn ended.
 type ToolOutcome struct {
-	ToolID   string                `json:"tool_id"`
-	CallID   core.ToolCallID       `json:"call_id"`
-	Status   core.ToolResultStatus `json:"status"`
-	Executed bool                  `json:"executed"`
+	ToolID   string                  `json:"tool_id"`
+	CallID   models.ToolCallID       `json:"call_id"`
+	Status   models.ToolResultStatus `json:"status"`
+	Executed bool                    `json:"executed"`
 }
 
 // ---- Runs and replies -------------------------------------------------------
@@ -187,17 +187,17 @@ type RunEnded struct {
 	Header
 	Status RunStatus `json:"status"`
 	// Cause is the error code that ended a Run that did not complete.
-	Cause core.ErrorCode `json:"cause,omitempty"`
+	Cause models.ErrorCode `json:"cause,omitempty"`
 	// StoppedByExtension is set when a TurnStopper ended the Run; StopReason
 	// is the reason it gave.
-	StoppedByExtension bool       `json:"stopped_by_extension,omitempty"`
-	StopReason         string     `json:"stop_reason,omitempty"`
-	Turns              uint32     `json:"turns"`
-	ToolCalls          uint32     `json:"tool_calls"`
-	Usage              core.Usage `json:"usage"`
-	ElapsedMS          float64    `json:"elapsed_ms"`
-	TextBytes          uint64     `json:"text_bytes,omitempty"`
-	ReasoningBytes     uint64     `json:"reasoning_bytes,omitempty"`
+	StoppedByExtension bool         `json:"stopped_by_extension,omitempty"`
+	StopReason         string       `json:"stop_reason,omitempty"`
+	Turns              uint32       `json:"turns"`
+	ToolCalls          uint32       `json:"tool_calls"`
+	Usage              models.Usage `json:"usage"`
+	ElapsedMS          float64      `json:"elapsed_ms"`
+	TextBytes          uint64       `json:"text_bytes,omitempty"`
+	ReasoningBytes     uint64       `json:"reasoning_bytes,omitempty"`
 }
 
 // TurnStarted is published when a Turn starts.
@@ -206,13 +206,13 @@ type TurnStarted struct{ Header }
 // TurnEnded is published when a Turn ends, with its usage.
 type TurnEnded struct {
 	Header
-	StopReason     core.StopReason `json:"stop_reason"`
-	Usage          core.Usage      `json:"usage"`
-	ElapsedMS      float64         `json:"elapsed_ms"`
-	TextBytes      uint64          `json:"text_bytes"`
-	ReasoningBytes uint64          `json:"reasoning_bytes"`
-	ToolCalls      int             `json:"tool_calls"`
-	Tools          []ToolOutcome   `json:"tools,omitempty"`
+	StopReason     models.StopReason `json:"stop_reason"`
+	Usage          models.Usage      `json:"usage"`
+	ElapsedMS      float64           `json:"elapsed_ms"`
+	TextBytes      uint64            `json:"text_bytes"`
+	ReasoningBytes uint64            `json:"reasoning_bytes"`
+	ToolCalls      int               `json:"tool_calls"`
+	Tools          []ToolOutcome     `json:"tools,omitempty"`
 }
 
 // ContextBuilt is published when a Turn's Context is built, with its prefix
@@ -247,40 +247,40 @@ type ContextBuilt struct {
 // is refused before any output has no reply_ended of its own.
 type ReplyStarted struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
+	MessageID models.MessageID `json:"message_id"`
 }
 
 // ReplyEnded is published when the model's reply ends, with the Message it
 // committed, the model that answered and why it stopped.
 type ReplyEnded struct {
 	Header
-	Message    core.Message    `json:"message"`
-	Model      string          `json:"model,omitempty"`
-	StopReason core.StopReason `json:"stop_reason"`
-	ToolCalls  int             `json:"tool_calls"`
+	Message    models.Message    `json:"message"`
+	Model      string            `json:"model,omitempty"`
+	StopReason models.StopReason `json:"stop_reason"`
+	ToolCalls  int               `json:"tool_calls"`
 }
 
 // TextDelta is published for a piece of the reply's text. A delta is sent and
 // never stored.
 type TextDelta struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Text      string         `json:"text"`
+	MessageID models.MessageID `json:"message_id"`
+	Text      string           `json:"text"`
 }
 
 // ReasoningDelta is published for a piece of the reply's reasoning.
 type ReasoningDelta struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Text      string         `json:"text"`
+	MessageID models.MessageID `json:"message_id"`
+	Text      string           `json:"text"`
 }
 
 // ReplyCutOff is published when the reply's stream breaks, and the text so far
 // is kept as a Cut-off reply.
 type ReplyCutOff struct {
 	Header
-	Message core.Message   `json:"message"`
-	Cause   core.ErrorCode `json:"cause,omitempty"`
+	Message models.Message   `json:"message"`
+	Cause   models.ErrorCode `json:"cause,omitempty"`
 }
 
 // ReplyPartKept is published with the text and reasoning a streaming reply has
@@ -288,9 +288,9 @@ type ReplyCutOff struct {
 // so that a crash loses at most the last part.
 type ReplyPartKept struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Text      string         `json:"text,omitempty"`
-	Reasoning string         `json:"reasoning,omitempty"`
+	MessageID models.MessageID `json:"message_id"`
+	Text      string           `json:"text,omitempty"`
+	Reasoning string           `json:"reasoning,omitempty"`
 }
 
 // ModelRetried is published when the model bridge calls the model again.
@@ -307,38 +307,38 @@ type ModelRetried struct {
 // runs, so a call that started is known to have started.
 type ToolStarted struct {
 	Header
-	MessageID core.MessageID  `json:"message_id,omitempty"`
-	CallID    core.ToolCallID `json:"call_id"`
-	ToolID    string          `json:"tool_id"`
+	MessageID models.MessageID  `json:"message_id,omitempty"`
+	CallID    models.ToolCallID `json:"call_id"`
+	ToolID    string            `json:"tool_id"`
 }
 
 // ToolEnded is published when a Tool ends, with its status and how long it ran.
 type ToolEnded struct {
 	Header
-	CallID core.ToolCallID       `json:"call_id"`
-	ToolID string                `json:"tool_id"`
-	Status core.ToolResultStatus `json:"status"`
+	CallID models.ToolCallID       `json:"call_id"`
+	ToolID string                  `json:"tool_id"`
+	Status models.ToolResultStatus `json:"status"`
 	// Code is the Code of the Tool Result when the call failed; see ToolResult.
-	Code      core.ErrorCode `json:"code,omitempty"`
-	Executed  bool           `json:"executed"`
-	ElapsedMS float64        `json:"elapsed_ms"`
+	Code      models.ErrorCode `json:"code,omitempty"`
+	Executed  bool             `json:"executed"`
+	ElapsedMS float64          `json:"elapsed_ms"`
 }
 
 // ToolProgress is published when a Tool reports its own progress. It is sent
 // and never stored.
 type ToolProgress struct {
 	Header
-	CallID core.ToolCallID `json:"call_id"`
-	Text   string          `json:"text"`
+	CallID models.ToolCallID `json:"call_id"`
+	Text   string            `json:"text"`
 }
 
 // ToolResultCommitted is published when a Tool Result enters the Transcript, in
 // the order the model asked.
 type ToolResultCommitted struct {
 	Header
-	Message core.Message          `json:"message"`
-	CallID  core.ToolCallID       `json:"call_id"`
-	Status  core.ToolResultStatus `json:"status"`
+	Message models.Message          `json:"message"`
+	CallID  models.ToolCallID       `json:"call_id"`
+	Status  models.ToolResultStatus `json:"status"`
 }
 
 // ToolResultSpilled is published when a Tool Result over one page is stored in
@@ -348,8 +348,8 @@ type ToolResultCommitted struct {
 // Events a Record retains, get it without the Body, whose size stays in Bytes.
 type ToolResultSpilled struct {
 	Header
-	CallID core.ToolCallID `json:"call_id"`
-	ToolID string          `json:"tool_id"`
+	CallID models.ToolCallID `json:"call_id"`
+	ToolID string            `json:"tool_id"`
 	// Bytes is the size of the body, in bytes of text.
 	Bytes int `json:"bytes"`
 	// Body is the text of the Tool Result, whole. The text Parts of a result
@@ -416,16 +416,16 @@ type ToolUnloaded struct {
 // point in the Run.
 type MessageQueued struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Source    MessageSource  `json:"source"`
+	MessageID models.MessageID `json:"message_id"`
+	Source    MessageSource    `json:"source"`
 }
 
 // MessageCommitted is published when a user Message enters the Transcript, with
 // where it came from: the prompt, a Steer, a FollowUp or an Interrupt.
 type MessageCommitted struct {
 	Header
-	Message core.Message  `json:"message"`
-	Source  MessageSource `json:"source"`
+	Message models.Message `json:"message"`
+	Source  MessageSource  `json:"source"`
 }
 
 // NoticeQueued is published when a notice from a service or an extension waits
@@ -433,12 +433,12 @@ type MessageCommitted struct {
 // rebuilt from the Event.
 type NoticeQueued struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
+	MessageID models.MessageID `json:"message_id"`
 	// NoticeKind is the notice's kind (Message.Notice.Kind); the Event's own
 	// kind is in `kind`.
-	NoticeKind string            `json:"notice_kind"`
-	Source     core.NoticeSource `json:"source"`
-	Text       string            `json:"text"`
+	NoticeKind string              `json:"notice_kind"`
+	Source     models.NoticeSource `json:"source"`
+	Text       string              `json:"text"`
 }
 
 // NoticeCommitted is published when a notice enters the Transcript, right
@@ -447,8 +447,8 @@ type NoticeQueued struct {
 // in Message.Notice.CausedBy.
 type NoticeCommitted struct {
 	Header
-	Message core.Message `json:"message"`
-	Queued  uint64       `json:"queued,omitempty"`
+	Message models.Message `json:"message"`
+	Queued  uint64         `json:"queued,omitempty"`
 }
 
 // MessageDropped is published when a waiting message is dropped. Why says why:
@@ -459,9 +459,9 @@ type NoticeCommitted struct {
 // Session over writes the drop).
 type MessageDropped struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Source    MessageSource  `json:"source"`
-	Why       string         `json:"why"`
+	MessageID models.MessageID `json:"message_id"`
+	Source    MessageSource    `json:"source"`
+	Why       string           `json:"why"`
 }
 
 // MessageRejected is published when a message is refused: Why is queue_full
@@ -469,9 +469,9 @@ type MessageDropped struct {
 // CoreLimits.MaxMessageBytes.
 type MessageRejected struct {
 	Header
-	MessageID core.MessageID `json:"message_id"`
-	Source    MessageSource  `json:"source"`
-	Why       string         `json:"why"`
+	MessageID models.MessageID `json:"message_id"`
+	Source    MessageSource    `json:"source"`
+	Why       string           `json:"why"`
 }
 
 // AbortRequested is published when an Abort arrives. The Run's RunEnded
@@ -512,7 +512,7 @@ type SessionCreated struct {
 	// the number still means the Event it saw.
 	RecordEpoch string            `json:"record_epoch,omitempty"`
 	ForkedFrom  *ForkedFrom       `json:"forked_from,omitempty"`
-	Messages    []core.Message    `json:"messages,omitempty"`
+	Messages    []models.Message  `json:"messages,omitempty"`
 	Metadata    map[string]string `json:"metadata,omitempty"`
 	// Compactions is the compaction history a fork inherits.
 	Compactions []Compaction `json:"compactions,omitempty"`
@@ -528,9 +528,9 @@ type SessionCreated struct {
 	// Runs, Usage and LastRunEnd are the Record's totals it starts from: the
 	// Runs it counts, its usage and when its last Run ended. A fork inherits
 	// the usage alone.
-	Runs       int        `json:"runs,omitempty"`
-	Usage      core.Usage `json:"usage,omitzero"`
-	LastRunEnd time.Time  `json:"last_run_end,omitzero"`
+	Runs       int          `json:"runs,omitempty"`
+	Usage      models.Usage `json:"usage,omitzero"`
+	LastRunEnd time.Time    `json:"last_run_end,omitzero"`
 }
 
 // MetadataChanged is published when a setting in the Session's metadata
@@ -551,10 +551,10 @@ type CompactionStarted struct {
 // what a Record keeps of it, so the next Run on any instance can queue it
 // again (record.Record.PendingNotices).
 type PendingNotice struct {
-	MessageID core.MessageID    `json:"message_id"`
-	Kind      string            `json:"kind"`
-	Source    core.NoticeSource `json:"source"`
-	Text      string            `json:"text"`
+	MessageID models.MessageID    `json:"message_id"`
+	Kind      string              `json:"kind"`
+	Source    models.NoticeSource `json:"source"`
+	Text      string              `json:"text"`
 	// Number is the number of its notice_queued Event.
 	Number uint64 `json:"number"`
 }
@@ -571,7 +571,7 @@ type CompactionEnded struct {
 	Why        CompactionWhy     `json:"why"`
 	Compaction *Compaction       `json:"compaction,omitempty"`
 	History    []Compaction      `json:"history,omitempty"`
-	Messages   []core.Message    `json:"messages"`
+	Messages   []models.Message  `json:"messages"`
 	Metadata   map[string]string `json:"metadata,omitempty"`
 	// LoadedTools are the Tools the model had loaded, in the order it did, as a
 	// Checkpoint keeps them.
@@ -585,12 +585,12 @@ type CompactionEnded struct {
 	Tail []MessagePosition `json:"tail,omitempty"`
 	// Runs, Usage and LastRunEnd are the Record's totals so far: the Runs it
 	// counts (the one in flight too), its usage and when its last Run ended.
-	Runs       int        `json:"runs,omitempty"`
-	Usage      core.Usage `json:"usage,omitzero"`
-	LastRunEnd time.Time  `json:"last_run_end,omitzero"`
+	Runs       int          `json:"runs,omitempty"`
+	Usage      models.Usage `json:"usage,omitzero"`
+	LastRunEnd time.Time    `json:"last_run_end,omitzero"`
 	// Running is the Run in flight when the Checkpoint was written, if any: a
 	// compaction between the Turns of a Run writes one.
-	Running core.RunID `json:"running,omitempty"`
+	Running models.RunID `json:"running,omitempty"`
 	// Notices are the notices queued and neither committed nor dropped.
 	Notices []PendingNotice `json:"notices,omitempty"`
 }
@@ -607,8 +607,8 @@ type SegmentClosed struct {
 // CompactionFailed is published when a compaction fails.
 type CompactionFailed struct {
 	Header
-	Why   CompactionWhy  `json:"why"`
-	Cause core.ErrorCode `json:"cause,omitempty"`
+	Why   CompactionWhy    `json:"why"`
+	Cause models.ErrorCode `json:"cause,omitempty"`
 }
 
 // SessionUnloaded is published when the Session leaves this Instance's memory,
@@ -632,8 +632,8 @@ type SessionUnloaded struct {
 // tool_resolution_failure.
 type ExtensionFailed struct {
 	Header
-	Stage string         `json:"stage"`
-	Code  core.ErrorCode `json:"code,omitempty"`
+	Stage string           `json:"stage"`
+	Code  models.ErrorCode `json:"code,omitempty"`
 }
 
 // EventsSkipped is published when an Instance's stream falls behind and skips

@@ -6,38 +6,38 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestToolWithEffectSetsSpecAndKeepsBehavior(t *testing.T) {
 	inner := testkit.NewFakeTool("fs.read", "contents")
-	tool := core.ToolWithEffect(inner, core.ToolEffectRead)
-	if got := tool.Spec(); got.Effect != core.ToolEffectRead || got.ID != "fs.read" {
+	tool := models.ToolWithEffect(inner, models.ToolEffectRead)
+	if got := tool.Spec(); got.Effect != models.ToolEffectRead || got.ID != "fs.read" {
 		t.Fatalf("Spec = %+v", got)
 	}
-	res, err := tool.Execute(context.Background(), core.ToolUse{}, nil)
-	if err != nil || inner.Calls() != 1 || core.TextOf(core.Message{Parts: res.Content}) != "contents" {
+	res, err := tool.Execute(context.Background(), models.ToolUse{}, nil)
+	if err != nil || inner.Calls() != 1 || models.TextOf(models.Message{Parts: res.Content}) != "contents" {
 		t.Fatalf("Execute = %+v, %v, calls %d", res, err, inner.Calls())
 	}
 }
 
 func TestUnknownEffectIsRejected(t *testing.T) {
-	tool := core.ToolWithEffect(testkit.NewFakeTool("x", "ok"), core.ToolEffect("mutate"))
+	tool := models.ToolWithEffect(testkit.NewFakeTool("x", "ok"), models.ToolEffect("mutate"))
 	_, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.NewFakeModel()), gotato.WithTools(tool))
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("NewSession with an unknown effect = %v, want CodeInvalidArgument", err)
 	}
 }
 
 // ceiling blocks every call above its effect.
 type ceiling struct {
-	max  core.ToolEffect
-	seen []core.ToolEffect
+	max  models.ToolEffect
+	seen []models.ToolEffect
 }
 
-func (c *ceiling) Before(_ context.Context, use core.ToolUse) (gotato.PreToolDecision, error) {
+func (c *ceiling) Before(_ context.Context, use models.ToolUse) (gotato.PreToolDecision, error) {
 	c.seen = append(c.seen, use.Effect)
 	if !use.Effect.Within(c.max) {
 		return gotato.PreToolDecision{Block: true, Reason: "above the effect ceiling"}, nil
@@ -50,22 +50,22 @@ func TestPreToolUseSeesEffect(t *testing.T) {
 	read := testkit.NewFakeTool("read", "ok")
 	push := testkit.NewFakeTool("push", "pushed")
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)},
-			core.ToolCall{ID: "c2", ToolID: "push", Arguments: []byte(`{}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)},
+			models.ToolCall{ID: "c2", ToolID: "push", Arguments: []byte(`{}`)}),
 		testkit.Text("done"),
 	)
-	policy := &ceiling{max: core.ToolEffectWriteLocal}
+	policy := &ceiling{max: models.ToolEffectWriteLocal}
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model),
-		gotato.WithTools(core.ToolWithEffect(read, core.ToolEffectRead), core.ToolWithEffect(push, core.ToolEffectWriteExternal)),
+		gotato.WithTools(models.ToolWithEffect(read, models.ToolEffectRead), models.ToolWithEffect(push, models.ToolEffectWriteExternal)),
 		gotato.WithExtension(policy))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(ctx) }()
-	if _, err := agent.Prompt(ctx, core.UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(ctx, models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
-	if len(policy.seen) != 2 || policy.seen[0] != core.ToolEffectRead || policy.seen[1] != core.ToolEffectWriteExternal {
+	if len(policy.seen) != 2 || policy.seen[0] != models.ToolEffectRead || policy.seen[1] != models.ToolEffectWriteExternal {
 		t.Fatalf("effects seen by PreToolUse = %v", policy.seen)
 	}
 	if read.Calls() != 1 || push.Calls() != 0 {
@@ -74,16 +74,16 @@ func TestPreToolUseSeesEffect(t *testing.T) {
 }
 
 // effectLevels is every Effect a tool can declare, the empty one included.
-var effectLevels = []core.ToolEffect{core.ToolEffectRead, core.ToolEffectWriteLocal, core.ToolEffectWriteExternal, core.ToolEffectDestructive, core.ToolEffectUnspecified}
+var effectLevels = []models.ToolEffect{models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal, models.ToolEffectDestructive, models.ToolEffectUnspecified}
 
-func effectToolID(effect core.ToolEffect) string {
-	if effect == core.ToolEffectUnspecified {
+func effectToolID(effect models.ToolEffect) string {
+	if effect == models.ToolEffectUnspecified {
 		return "unspecified"
 	}
 	return string(effect)
 }
 
-func specIDs(specs []core.ToolSpec) []string {
+func specIDs(specs []models.ToolSpec) []string {
 	ids := make([]string, 0, len(specs))
 	for _, spec := range specs {
 		ids = append(ids, spec.ID)
@@ -92,8 +92,8 @@ func specIDs(specs []core.ToolSpec) []string {
 }
 
 // toolResultsByCall maps each tool result in a request to its call.
-func toolResultsByCall(request core.ModelRequest) map[core.ToolCallID]core.ToolResult {
-	out := map[core.ToolCallID]core.ToolResult{}
+func toolResultsByCall(request models.ModelRequest) map[models.ToolCallID]models.ToolResult {
+	out := map[models.ToolCallID]models.ToolResult{}
 	for _, msg := range request.Messages {
 		if msg.ToolResult != nil {
 			out[msg.ToolResult.CallID] = *msg.ToolResult
@@ -108,17 +108,17 @@ func toolResultsByCall(request core.ModelRequest) map[core.ToolCallID]core.ToolR
 // fails as a call to a tool this Session does not allow, which does not name it as available.
 func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 	ctx := context.Background()
-	for _, ceiling := range []core.ToolEffect{core.ToolEffectRead, core.ToolEffectWriteLocal, core.ToolEffectWriteExternal, core.ToolEffectDestructive} {
+	for _, ceiling := range []models.ToolEffect{models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal, models.ToolEffectDestructive} {
 		t.Run(string(ceiling), func(t *testing.T) {
-			fakes := map[core.ToolEffect]*testkit.FakeTool{}
-			var tools []core.Tool
-			var calls []core.ToolCall
+			fakes := map[models.ToolEffect]*testkit.FakeTool{}
+			var tools []models.Tool
+			var calls []models.ToolCall
 			var want []string
 			for _, effect := range effectLevels {
 				id := effectToolID(effect)
 				fakes[effect] = testkit.NewFakeTool(id, "ran "+id)
-				tools = append(tools, core.ToolWithEffect(fakes[effect], effect))
-				calls = append(calls, core.ToolCall{ID: core.ToolCallID("call-" + id), ToolID: id, Arguments: []byte(`{}`)})
+				tools = append(tools, models.ToolWithEffect(fakes[effect], effect))
+				calls = append(calls, models.ToolCall{ID: models.ToolCallID("call-" + id), ToolID: id, Arguments: []byte(`{}`)})
 				if effect.Within(ceiling) {
 					want = append(want, id)
 				}
@@ -140,7 +140,7 @@ func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 			if got := specIDs(inspection.Request.Tools); !slices.Equal(got, want) {
 				t.Fatalf("inspected request tools = %v, want %v", got, want)
 			}
-			result, err := agent.Prompt(ctx, core.UserMessage("call every tool"))
+			result, err := agent.Prompt(ctx, models.UserMessage("call every tool"))
 			if err != nil || result.Status != gotato.RunStatusCompleted {
 				t.Fatalf("Prompt = %+v, %v", result, err)
 			}
@@ -156,9 +156,9 @@ func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 			results := toolResultsByCall(requests[1])
 			for _, effect := range effectLevels {
 				id := effectToolID(effect)
-				res := results[core.ToolCallID("call-"+id)]
+				res := results[models.ToolCallID("call-"+id)]
 				if effect.Within(ceiling) {
-					if fakes[effect].Calls() != 1 || res.Status != core.ToolResultStatusOK {
+					if fakes[effect].Calls() != 1 || res.Status != models.ToolResultStatusOK {
 						t.Errorf("%s within %s: calls %d, result %+v", id, ceiling, fakes[effect].Calls(), res)
 					}
 					continue
@@ -167,7 +167,7 @@ func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 					t.Errorf("%s above %s ran %d times", id, ceiling, fakes[effect].Calls())
 				}
 				_, available, found := strings.Cut(res.SafeError, "available tools:")
-				if res.Status != core.ToolResultStatusFailed || res.Executed || !strings.Contains(res.SafeError, "not allowed in this Session") || !found {
+				if res.Status != models.ToolResultStatusFailed || res.Executed || !strings.Contains(res.SafeError, "not allowed in this Session") || !found {
 					t.Errorf("%s above %s: result %+v, want a failed not-allowed result", id, ceiling, res)
 				}
 				if strings.Contains(available, id) {
@@ -179,28 +179,28 @@ func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 }
 
 // opsToolSet is a ToolSet whose tools the test chooses.
-type opsToolSet struct{ tools []core.Tool }
+type opsToolSet struct{ tools []models.Tool }
 
-func (s opsToolSet) Spec() core.ToolSetSpec                     { return core.ToolSetSpec{Name: "ops"} }
-func (s opsToolSet) Tools(context.Context) ([]core.Tool, error) { return s.tools, nil }
+func (s opsToolSet) Spec() models.ToolSetSpec                     { return models.ToolSetSpec{Name: "ops"} }
+func (s opsToolSet) Tools(context.Context) ([]models.Tool, error) { return s.tools, nil }
 
 func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 	ctx := context.Background()
 	lookup := testkit.NewFakeTool("lookup", "found")
 	push := testkit.NewFakeTool("push", "pushed")
-	set := opsToolSet{tools: []core.Tool{core.ToolWithEffect(lookup, core.ToolEffectRead), core.ToolWithEffect(push, core.ToolEffectWriteExternal)}}
+	set := opsToolSet{tools: []models.Tool{models.ToolWithEffect(lookup, models.ToolEffectRead), models.ToolWithEffect(push, models.ToolEffectWriteExternal)}}
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(core.ToolCall{ID: "a", ToolID: core.SearchToolName, Arguments: []byte(`{"names":["ops.lookup","ops.push"],"queries":["push"]}`)}),
-		testkit.ToolCalls(core.ToolCall{ID: "b", ToolID: "ops.lookup", Arguments: []byte(`{}`)},
-			core.ToolCall{ID: "c", ToolID: "ops.push", Arguments: []byte(`{}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "a", ToolID: models.SearchToolName, Arguments: []byte(`{"names":["ops.lookup","ops.push"],"queries":["push"]}`)}),
+		testkit.ToolCalls(models.ToolCall{ID: "b", ToolID: "ops.lookup", Arguments: []byte(`{}`)},
+			models.ToolCall{ID: "c", ToolID: "ops.push", Arguments: []byte(`{}`)}),
 		testkit.Text("done"),
 	)
-	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithToolSet(set), gotato.WithMaxEffect(core.ToolEffectRead))
+	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithToolSet(set), gotato.WithMaxEffect(models.ToolEffectRead))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(ctx) }()
-	if _, err := agent.Prompt(ctx, core.UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(ctx, models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	requests := model.Requests()
@@ -208,7 +208,7 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 		t.Fatalf("model calls = %d, want 3", len(requests))
 	}
 	// The search tool declares read, so even the lowest cap keeps it.
-	if got := specIDs(requests[0].Tools); !slices.Equal(got, []string{core.SearchToolName}) {
+	if got := specIDs(requests[0].Tools); !slices.Equal(got, []string{models.SearchToolName}) {
 		t.Fatalf("first request tools = %v, want only the search tool", got)
 	}
 	catalog := requests[0].Tools[0].Description
@@ -217,30 +217,30 @@ func TestEffectCapKeepsAToolOfAToolSetOutOfTheIndex(t *testing.T) {
 	}
 	// The cap comes first: the tool is not found by name or by query, and is not loaded.
 	found := toolResultsByCall(requests[1])["a"]
-	text := core.TextOf(core.Message{Parts: found.Content})
+	text := models.TextOf(models.Message{Parts: found.Content})
 	if !strings.Contains(text, "Loaded: ops.lookup.") || !strings.Contains(text, "Not found: ops.push.") || !strings.Contains(text, "No tool matches: push") {
 		t.Fatalf("search result = %q", text)
 	}
-	if got := specIDs(requests[1].Tools); !slices.Equal(got, []string{"ops.lookup", core.SearchToolName}) {
+	if got := specIDs(requests[1].Tools); !slices.Equal(got, []string{"ops.lookup", models.SearchToolName}) {
 		t.Fatalf("tools after the load = %v, want [ops.lookup search_tools]", got)
 	}
 	if lookup.Calls() != 1 || push.Calls() != 0 {
 		t.Fatalf("calls: lookup %d, push %d; want 1, 0", lookup.Calls(), push.Calls())
 	}
-	if res := toolResultsByCall(requests[2])["c"]; res.Status != core.ToolResultStatusFailed || !strings.Contains(res.SafeError, "not allowed in this Session") {
+	if res := toolResultsByCall(requests[2])["c"]; res.Status != models.ToolResultStatusFailed || !strings.Contains(res.SafeError, "not allowed in this Session") {
 		t.Fatalf("hidden ToolSet tool result = %+v", res)
 	}
 }
 
 func TestNoEffectCapOffersEveryTool(t *testing.T) {
-	var tools []core.Tool
+	var tools []models.Tool
 	var want []string
 	for _, effect := range effectLevels {
-		tools = append(tools, core.ToolWithEffect(testkit.NewFakeTool(effectToolID(effect), "ok"), effect))
+		tools = append(tools, models.ToolWithEffect(testkit.NewFakeTool(effectToolID(effect), "ok"), effect))
 		want = append(want, effectToolID(effect))
 	}
 	slices.Sort(want)
-	for _, extra := range [][]gotato.SessionOption{nil, {gotato.WithMaxEffect(core.ToolEffectUnspecified)}} {
+	for _, extra := range [][]gotato.SessionOption{nil, {gotato.WithMaxEffect(models.ToolEffectUnspecified)}} {
 		options := append([]gotato.SessionOption{gotato.WithModel(testkit.NewFakeModel()), gotato.WithTools(tools...)}, extra...)
 		agent, err := gotato.NewSession(context.Background(), options...)
 		if err != nil {
@@ -255,7 +255,7 @@ func TestNoEffectCapOffersEveryTool(t *testing.T) {
 
 func TestWithMaxEffectRejectsAnUnknownEffect(t *testing.T) {
 	_, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.NewFakeModel()), gotato.WithMaxEffect("mutate"))
-	if !core.IsCode(err, core.CodeInvalidArgument) {
+	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("WithMaxEffect(mutate) = %v, want CodeInvalidArgument", err)
 	}
 }
@@ -268,27 +268,27 @@ func TestEffectCapRefusalNamesTheCap(t *testing.T) {
 	danger := testkit.NewFakeTool("delete_file", "deleted")
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(
-			core.ToolCall{ID: "capped", ToolID: "delete_file", Arguments: []byte(`{}`)},
-			core.ToolCall{ID: "typo", ToolID: "delete_fiel", Arguments: []byte(`{}`)},
+			models.ToolCall{ID: "capped", ToolID: "delete_file", Arguments: []byte(`{}`)},
+			models.ToolCall{ID: "typo", ToolID: "delete_fiel", Arguments: []byte(`{}`)},
 		),
 		testkit.Text("done"),
 	)
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model),
-		gotato.WithTools(core.ToolWithEffect(danger, core.ToolEffectDestructive)),
-		gotato.WithMaxEffect(core.ToolEffectRead))
+		gotato.WithTools(models.ToolWithEffect(danger, models.ToolEffectDestructive)),
+		gotato.WithMaxEffect(models.ToolEffectRead))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(ctx) }()
-	if result, err := agent.Prompt(ctx, core.UserMessage("go")); err != nil || result.Status != gotato.RunStatusCompleted {
+	if result, err := agent.Prompt(ctx, models.UserMessage("go")); err != nil || result.Status != gotato.RunStatusCompleted {
 		t.Fatalf("Prompt = %+v, %v", result, err)
 	}
 	results := toolResultsByCall(model.Requests()[1])
 	capped, typo := results["capped"], results["typo"]
-	if capped.Status != core.ToolResultStatusFailed || capped.Executed || danger.Calls() != 0 {
+	if capped.Status != models.ToolResultStatusFailed || capped.Executed || danger.Calls() != 0 {
 		t.Fatalf("capped result = %+v, calls %d", capped, danger.Calls())
 	}
-	if !strings.Contains(capped.SafeError, string(core.CodeToolResolutionFailure)) || !strings.Contains(capped.SafeError, "not allowed in this Session") || strings.Contains(capped.SafeError, "unknown tool") {
+	if !strings.Contains(capped.SafeError, string(models.CodeToolResolutionFailure)) || !strings.Contains(capped.SafeError, "not allowed in this Session") || strings.Contains(capped.SafeError, "unknown tool") {
 		t.Errorf("capped SafeError = %q, want the code and that the tool is not allowed here", capped.SafeError)
 	}
 	if !strings.Contains(typo.SafeError, "unknown tool") {

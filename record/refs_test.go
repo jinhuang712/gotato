@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/store"
@@ -57,16 +57,16 @@ func TestASegmentCarriesRefsThatReadBackTheOriginals(t *testing.T) {
 func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "go", 1)
-	call := core.Message{Role: core.RoleAssistant, RunID: "r1", StopReason: core.StopReasonToolCalls,
-		ToolCalls: []core.ToolCall{{ID: "big1", ToolID: "demo.read", Arguments: []byte(`{}`)}}}
+	call := models.Message{Role: models.RoleAssistant, RunID: "r1", StopReason: models.StopReasonToolCalls,
+		ToolCalls: []models.ToolCall{{ID: "big1", ToolID: "demo.read", Arguments: []byte(`{}`)}}}
 	f.commit(call, 2)
 	body := bigBody(record.DefaultPageBytes - 1000) // under one page: not spilled
-	f.commit(core.Message{Role: core.RoleToolResult, RunID: "r1", ToolResult: &core.ToolResult{CallID: "big1", Status: core.ToolResultStatusOK},
-		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: body}}}, 3)
+	f.commit(models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{CallID: "big1", Status: models.ToolResultStatusOK},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: body}}}, 3)
 	long := strings.Repeat("word ", 5000) // 25000 bytes, past the 8000 a Segment keeps
-	f.commit(func() core.Message {
-		m := core.AssistantMessage(long)
-		m.RunID, m.StopReason, m.ID = "r1", core.StopReasonEndTurn, "final1"
+	f.commit(func() models.Message {
+		m := models.AssistantMessage(long)
+		m.RunID, m.StopReason, m.ID = "r1", models.StopReasonEndTurn, "final1"
 		return m
 	}(), 4)
 	f.user("r2", "next", 5)
@@ -120,9 +120,9 @@ func TestARefIntoPrunedEntriesReadsAsRemoved(t *testing.T) {
 // A Segment written before refs has none, and still renders; a digest of it
 // names the Segment by its number only.
 func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
-	old := gotato.Segment{Number: 1, Messages: []core.Message{
-		{Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "hello"}}},
-		{Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{gotato.MetaTag: gotato.TagToolCalls}}}},
+	old := gotato.Segment{Number: 1, Messages: []models.Message{
+		{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hello"}}},
+		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>\n10:02 a.b {} → ok\n</tool_calls>", Metadata: map[string]string{gotato.MetaTag: gotato.TagToolCalls}}}},
 	}}
 	digest := record.MergeDigest([]gotato.Segment{old}, nil)
 	if !strings.Contains(digest, "Segment 1") || strings.Contains(digest, "Refs:") {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -15,13 +15,13 @@ import (
 )
 
 // callPaged is spillFixture.call with a ReadBack whose page is page bytes.
-func (f *spillFixture) callPaged(id, body string, page int) []core.ModelRequest {
+func (f *spillFixture) callPaged(id, body string, page int) []models.ModelRequest {
 	f.t.Helper()
-	model := testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
-		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == core.RoleToolResult {
+	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
+		if len(testkit.ToolResults(request)) > 0 && request.Messages[len(request.Messages)-1].Role == models.RoleToolResult {
 			return testkit.Text("done"), nil
 		}
-		return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
+		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(id), ToolID: "demo.read", Arguments: []byte(`{}`)}), nil
 	})
 	session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(f.writer),
 		gotato.WithTools(testkit.NewFakeTool("demo.read", body)),
@@ -30,7 +30,7 @@ func (f *spillFixture) callPaged(id, body string, page int) []core.ModelRequest 
 		f.t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go "+id))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go "+id))
 	if err != nil || result.Status != gotato.RunStatusCompleted {
 		f.t.Fatalf("Run = %+v, err = %v", result, err)
 	}

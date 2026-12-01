@@ -1,7 +1,7 @@
 // Command refservice is the reference service that GOALS.md B10 (startup
 // time) and C1 (footprint) measure: the smallest program a team would write
 // to embed Gotato in a Go service. It imports the core, the Runner, a file
-// store, the HTTP handler and a model from package model, and nothing else.
+// store, the HTTP handler and a model from package wire, and nothing else.
 package main
 
 import (
@@ -18,9 +18,9 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -57,8 +57,8 @@ func run(addr, storeDir, endpoint, modelName string) error {
 	if err != nil {
 		return err
 	}
-	m, err := model.New(model.ChatCompletions{}, model.Connection{Endpoint: endpoint},
-		core.ModelConfig{Name: modelName, Facts: core.ModelFacts{Window: core.WindowUnknown()}})
+	m, err := wire.New(wire.ChatCompletions{}, wire.Connection{Endpoint: endpoint},
+		models.ModelConfig{Name: modelName, Facts: models.ModelFacts{Window: models.WindowUnknown()}})
 	if err != nil {
 		return err
 	}

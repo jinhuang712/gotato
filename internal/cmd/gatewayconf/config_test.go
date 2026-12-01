@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/model"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
 )
 
 // base is the smallest valid file; tests append keys to it.
@@ -174,11 +174,11 @@ func TestDurationsAreParsedAndRefusedWhenWrong(t *testing.T) {
 func TestWindowForms(t *testing.T) {
 	endpoint := "endpoint: https://gw.example.com/v1/chat/completions\nmodel: m\n"
 	config, err := Parse([]byte(endpoint + "window: 200000\n"))
-	if err != nil || config.Model.Facts.Window != core.WindowTokens(200000) {
+	if err != nil || config.Model.Facts.Window != models.WindowTokens(200000) {
 		t.Fatalf("number: %+v, %v", config.Model.Facts.Window, err)
 	}
 	config, err = Parse([]byte(endpoint + "window: unknown\n"))
-	if err != nil || config.Model.Facts.Window != core.WindowUnknown() {
+	if err != nil || config.Model.Facts.Window != models.WindowUnknown() {
 		t.Fatalf("unknown: %+v, %v", config.Model.Facts.Window, err)
 	}
 	if _, err := Parse([]byte(endpoint)); err == nil || !strings.Contains(err.Error(), "Window") {
@@ -194,15 +194,15 @@ func TestWindowForms(t *testing.T) {
 func TestWireNamesMapToWires(t *testing.T) {
 	for _, tc := range []struct {
 		extra string
-		want  model.WireAPI
+		want  wire.WireAPI
 	}{
-		{"", model.ChatCompletions{}},
-		{"api: openai-chat-completions\ncache_key_field: prompt_cache_key\n", model.ChatCompletions{CacheKeyField: "prompt_cache_key"}},
-		{"api: openai-chat-completions\ndeferred_tools: list\n", model.ChatCompletions{}},
-		{"api: openai-responses\ndeferred_tools: list\n", model.Responses{Deferred: model.DeferredFormList}},
-		{"api: openai-responses\ncache_key_field: prompt_cache_key\n", model.Responses{CacheKeyField: "prompt_cache_key"}},
-		{"api: anthropic-messages\n", model.AnthropicMessages{}},
-		{"api: anthropic-messages\nanthropic_version: 2023-06-01\ndeferred_tools: native\n", model.AnthropicMessages{Version: "2023-06-01", Deferred: model.DeferredFormNative}},
+		{"", wire.ChatCompletions{}},
+		{"api: openai-chat-completions\ncache_key_field: prompt_cache_key\n", wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}},
+		{"api: openai-chat-completions\ndeferred_tools: list\n", wire.ChatCompletions{}},
+		{"api: openai-responses\ndeferred_tools: list\n", wire.Responses{Deferred: wire.DeferredFormList}},
+		{"api: openai-responses\ncache_key_field: prompt_cache_key\n", wire.Responses{CacheKeyField: "prompt_cache_key"}},
+		{"api: anthropic-messages\n", wire.AnthropicMessages{}},
+		{"api: anthropic-messages\nanthropic_version: 2023-06-01\ndeferred_tools: native\n", wire.AnthropicMessages{Version: "2023-06-01", Deferred: wire.DeferredFormNative}},
 	} {
 		config, err := Parse([]byte(base + tc.extra))
 		if err != nil {
@@ -266,7 +266,7 @@ func reply(t *testing.T, failure func(w http.ResponseWriter)) (*httptest.Server,
 	return server, &calls
 }
 
-func clientFor(t *testing.T, server *httptest.Server, extra string) *model.Client {
+func clientFor(t *testing.T, server *httptest.Server, extra string) *wire.Client {
 	t.Helper()
 	config, err := Parse([]byte("endpoint: " + server.URL + "/v1/chat/completions\nmodel: m\nwindow: 200000\n" + extra))
 	if err != nil {
@@ -279,11 +279,11 @@ func clientFor(t *testing.T, server *httptest.Server, extra string) *model.Clien
 	return client
 }
 
-func streamOnce(t *testing.T, client *model.Client) error {
+func streamOnce(t *testing.T, client *wire.Client) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	stream, err := client.Stream(ctx, core.ModelRequest{})
+	stream, err := client.Stream(ctx, models.ModelRequest{})
 	if err == nil {
 		_ = stream.Close()
 	}
@@ -301,7 +301,7 @@ func TestRetryKeysMapToARetry(t *testing.T) {
 	// max_retries: 0 is off.
 	server, calls = reply(t, tooManyRequests)
 	err := streamOnce(t, clientFor(t, server, "max_retries: 0\n"))
-	var gerr *model.Error
+	var gerr *wire.Error
 	if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusTooManyRequests || calls.Load() != 1 {
 		t.Fatalf("retries off: err = %v, attempts = %d", err, calls.Load())
 	}
@@ -341,7 +341,7 @@ func TestOverflowPhrasesWrapTheDefaultClassifier(t *testing.T) {
 	} {
 		server, _ := reply(t, refuse(tc.message))
 		err := streamOnce(t, clientFor(t, server, extra))
-		var gerr *model.Error
+		var gerr *wire.Error
 		if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusBadRequest || gerr.Overflow != tc.overflow {
 			t.Errorf("%s: err = %#v, want overflow %v", tc.name, err, tc.overflow)
 		}

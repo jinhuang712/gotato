@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/ref"
 )
 
@@ -42,15 +42,15 @@ type readSegmentInput struct {
 // in any Tool Result, so neither a user nor a tool can speak as the assistant
 // or the system in it. It is cut into pages of PageBytes. When the store no
 // longer holds the Messages (the team pruned it), the result says so.
-func (r ReadBack) segmentTool() core.Tool {
-	tool, err := core.NewFuncTool(ref.ReadSegment,
+func (r ReadBack) segmentTool() models.Tool {
+	tool, err := models.NewFuncTool(ref.ReadSegment,
 		"Returns the messages of a segment of this conversation word for word, tool calls and tool results included, as they were before the segment was closed or merged. "+
 			"Use it when a recap leaves out a detail you need, such as an ID or a number a tool returned.",
 		r.readSegment)
 	if err != nil {
 		panic(err)
 	}
-	return core.ToolWithEffect(tool, core.ToolEffectRead)
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
 }
 
 // segmentRef says where one Segment's originals are.
@@ -152,7 +152,7 @@ func (r ReadBack) findRef(segment int) (*segmentRef, error) {
 
 // readOriginals reads the Messages of the Segment numbered segment back from
 // the Originals, and whether they are all there; none when they were removed.
-func (r ReadBack) readOriginals(ctx context.Context, segment int) ([]core.Message, bool, error) {
+func (r ReadBack) readOriginals(ctx context.Context, segment int) ([]models.Message, bool, error) {
 	messages, complete, err := r.Originals.Segment(ctx, segment)
 	switch {
 	case errors.Is(err, ErrNoOriginal):
@@ -194,8 +194,8 @@ func escapeLine(line string) string {
 // renderOriginals writes Messages as lines with a prefix on the first line of
 // each, such as `[user] text`, with the text lines after it escaped. A line
 // longer than maxLine bytes is cut into lines of that length.
-func renderOriginals(messages []core.Message, maxLine int) []string {
-	callTool := map[core.ToolCallID]string{}
+func renderOriginals(messages []models.Message, maxLine int) []string {
+	callTool := map[models.ToolCallID]string{}
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			callTool[call.ID] = call.ToolID
@@ -203,7 +203,7 @@ func renderOriginals(messages []core.Message, maxLine int) []string {
 	}
 	out := originalLines{maxLine: maxLine}
 	for _, message := range messages {
-		if message.Role == core.RoleToolResult {
+		if message.Role == models.RoleToolResult {
 			out.toolResult(message, callTool)
 			continue
 		}
@@ -232,13 +232,13 @@ func (o *originalLines) emit(label, body string) {
 }
 
 // toolResult writes a tool result Message under the name of the tool its call named.
-func (o *originalLines) toolResult(message core.Message, callTool map[core.ToolCallID]string) {
+func (o *originalLines) toolResult(message models.Message, callTool map[models.ToolCallID]string) {
 	if message.ToolResult == nil {
 		return
 	}
 	result := message.ToolResult
 	label := "[tool " + toolLabel(callTool[result.CallID], string(result.CallID))
-	if result.Status != core.ToolResultStatusOK {
+	if result.Status != models.ToolResultStatusOK {
 		label += " " + oneLine(string(result.Status))
 	}
 	label += "]"
@@ -246,7 +246,7 @@ func (o *originalLines) toolResult(message core.Message, callTool map[core.ToolC
 }
 
 // message writes each Part with text under its role, then each tool call.
-func (o *originalLines) message(message core.Message) {
+func (o *originalLines) message(message models.Message) {
 	for _, part := range message.Parts {
 		body := textOfPart(part)
 		if body == "" {
@@ -265,7 +265,7 @@ func (o *originalLines) message(message core.Message) {
 
 // toolResultText is the text of a Tool Result Message: its content, or its
 // Parts when it has no content, and the error text a failed call left.
-func toolResultText(message core.Message) string {
+func toolResultText(message models.Message) string {
 	result := message.ToolResult
 	if result == nil {
 		return ""
@@ -300,9 +300,9 @@ func toolLabel(toolID, callID string) string {
 
 // textOfPart is the text of a Part, with a placeholder for an image or a file;
 // reasoning has none.
-func textOfPart(part core.ContentPart) string {
+func textOfPart(part models.ContentPart) string {
 	switch {
-	case part.Kind == core.ContentKindReasoning:
+	case part.Kind == models.ContentKindReasoning:
 		return ""
 	case isText(part):
 		return part.Text

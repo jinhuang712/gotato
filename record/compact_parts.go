@@ -3,8 +3,8 @@ package record
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // CeilingTrigger is the default Trigger: a compaction is due when the provider
@@ -46,7 +46,7 @@ type TailBudget struct {
 const tailWindowDivisor = 4
 
 // Cut implements Cutter.
-func (t TailBudget) Cut(stretch []core.Message, info CutInfo) int {
+func (t TailBudget) Cut(stretch []models.Message, info CutInfo) int {
 	if t.KeepMessages > 0 {
 		return turnCut(stretch, len(stretch)-t.KeepMessages)
 	}

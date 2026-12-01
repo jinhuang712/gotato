@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -52,7 +52,7 @@ func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
 			}
 		}
 		for _, m := range rec.Messages {
-			got.messages = append(got.messages, string(m.Role)+": "+core.TextOf(m))
+			got.messages = append(got.messages, string(m.Role)+": "+models.TextOf(m))
 		}
 		for _, r := range model.Requests() {
 			got.instructions = append(got.instructions, r.SystemInstructions)
@@ -90,12 +90,12 @@ func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
 func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *testing.T) {
 	ctx := context.Background()
 	reg := profile.NewRegistry(nil)
-	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{Name: "writer", Model: testkit.NewFakeModel(testkit.Text("x")), MaxEffect: core.ToolEffectRead}); err != nil {
+	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{Name: "writer", Model: testkit.NewFakeModel(testkit.Text("x")), MaxEffect: models.ToolEffectRead}); err != nil {
 		t.Fatal(err)
 	}
 	for _, spec := range []profile.TaskSpec{
 		{Name: "job", Profile: "writer", Background: "B"},
-		{Name: "wide", Profile: "writer", MaxEffect: core.ToolEffectDestructive},
+		{Name: "wide", Profile: "writer", MaxEffect: models.ToolEffectDestructive},
 	} {
 		if err := reg.RegisterTaskSpecInline(spec); err != nil {
 			t.Fatal(err)
@@ -107,11 +107,11 @@ func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *te
 		"agent":   {Task: "job", Agent: "writer"},
 		"unknown": {Task: "nobody"},
 		"widens":  {Task: "wide"},
-		"carried": {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", MaxEffect: core.ToolEffectDestructive}},
+		"carried": {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", MaxEffect: models.ToolEffectDestructive}},
 	} {
 		_, err := runner.CreateSession(ctx, request)
-		var typed *core.RuntimeError
-		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != core.CodeInvalidArgument {
+		var typed *models.RuntimeError
+		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != models.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 		if name == "unknown" && !errors.Is(err, host.ErrUnknownTask) {
@@ -125,7 +125,7 @@ func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *te
 		t.Fatal(err)
 	}
 	_, err := runner.CreateSession(ctx, host.CreateSessionRequest{Task: "job", ID: "job-2026-11-03"})
-	if !errors.Is(err, host.ErrSessionExists) || !core.IsCode(err, host.CodeAlreadyExists) {
+	if !errors.Is(err, host.ErrSessionExists) || !models.IsCode(err, host.CodeAlreadyExists) {
 		t.Fatalf("a retried create = %v, want already_exists", err)
 	}
 	if page, err := runner.Sessions(ctx, store.ListQuery{}); err != nil || len(page.Infos) != 1 {

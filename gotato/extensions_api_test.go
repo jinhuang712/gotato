@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -27,12 +27,12 @@ func (m maxTurns) Stop(_ context.Context, turn gotato.TurnSnapshot) (gotato.Stop
 // request holds answerAfter results, then with a final reply. Zero never
 // answers.
 func callsUntil(answerAfter int) *testkit.FuncModel {
-	return testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
+	return testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		n := len(testkit.ToolResults(request))
 		if answerAfter > 0 && n >= answerAfter {
 			return testkit.Text("done"), nil
 		}
-		return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(fmt.Sprintf("call-%d", n)), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
+		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprintf("call-%d", n)), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
 	})
 }
 
@@ -49,7 +49,7 @@ func ExampleTurnStopper() {
 		panic(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	fmt.Println(result.Status, result.Metrics.Turns, err)
 	// Output: completed 3 <nil>
 }
@@ -62,7 +62,7 @@ func TestARunEndsByTheModelsReplyWhateverItsLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	if err != nil || result.Status != gotato.RunStatusCompleted || result.Metrics.Turns != 151 {
 		t.Fatalf("result = %+v, err = %v; want completed after 151 Turns", result, err)
 	}
@@ -74,21 +74,21 @@ func TestARunEndsByItsCtx(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ctx  func() (context.Context, context.CancelFunc)
-		code core.ErrorCode
+		code models.ErrorCode
 	}{
 		{"deadline", func() (context.Context, context.CancelFunc) {
 			return context.WithTimeout(context.Background(), 50*time.Millisecond)
-		}, core.CodeDeadlineExceeded},
+		}, models.CodeDeadlineExceeded},
 		{"abort", func() (context.Context, context.CancelFunc) {
 			ctx, cancel := context.WithCancel(context.Background())
 			time.AfterFunc(50*time.Millisecond, cancel)
 			return ctx, cancel
-		}, core.CodeCanceled},
+		}, models.CodeCanceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			model := testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
+			model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 				time.Sleep(10 * time.Millisecond)
-				return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
+				return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint(time.Now().UnixNano())), ToolID: "lookup", Arguments: []byte(`{}`)}), nil
 			})
 			session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTools(testkit.NewFakeTool("lookup", "found")))
 			if err != nil {
@@ -97,8 +97,8 @@ func TestARunEndsByItsCtx(t *testing.T) {
 			defer func() { _ = session.Close(context.Background()) }()
 			ctx, cancel := tc.ctx()
 			defer cancel()
-			_, err = session.Prompt(ctx, core.UserMessage("go"))
-			if !core.IsCode(err, tc.code) {
+			_, err = session.Prompt(ctx, models.UserMessage("go"))
+			if !models.IsCode(err, tc.code) {
 				t.Fatalf("Prompt error = %v, want code %q", err, tc.code)
 			}
 		})
@@ -119,7 +119,7 @@ func TestALargeToolResultNoLongerFailsTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("go"))
 	if err != nil || result.Status != gotato.RunStatusCompleted {
 		t.Fatalf("result = %+v, err = %v; want completed", result, err)
 	}

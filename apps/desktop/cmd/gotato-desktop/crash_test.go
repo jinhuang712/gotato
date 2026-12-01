@@ -20,9 +20,9 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
-	"github.com/jinhuang712/gotato/llm/catalog"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -123,8 +123,8 @@ func crashHome(t *testing.T, provider string) (home, workspace string) {
 			t.Fatal(err)
 		}
 	}
-	models := `{"default": {"model": "anthropic/claude-haiku-5-5"}, "providers": {"anthropic": {"endpoint": "` + provider + `/v1/messages"}}}`
-	files := map[string]string{contract.ModelsFile: models, contract.KeyFile: "ANTHROPIC_API_KEY=test-key\n"}
+	byName := `{"default": {"model": "anthropic/claude-haiku-5-5"}, "providers": {"anthropic": {"endpoint": "` + provider + `/v1/messages"}}}`
+	files := map[string]string{contract.ModelsFile: byName, contract.KeyFile: "ANTHROPIC_API_KEY=test-key\n"}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
@@ -221,7 +221,7 @@ func storedEvents(t *testing.T, home, session string) []gotato.Event {
 }
 
 // interruptedResults returns the stored results of the call.
-func interruptedResults(events []gotato.Event, call core.ToolCallID) []gotato.ToolResultCommitted {
+func interruptedResults(events []gotato.Event, call models.ToolCallID) []gotato.ToolResultCommitted {
 	var out []gotato.ToolResultCommitted
 	for _, e := range events {
 		if r, ok := e.(gotato.ToolResultCommitted); ok && r.CallID == call {
@@ -338,10 +338,10 @@ func checkInterrupted(t *testing.T, events []gotato.Event) {
 		t.Fatalf("the Session holds %d results of the call, want 1; its Events: %v", len(results), kinds(events))
 	}
 	result := results[0].Message.ToolResult
-	if result == nil || result.Status != core.ToolResultStatusFailed || !result.Executed {
+	if result == nil || result.Status != models.ToolResultStatusFailed || !result.Executed {
 		t.Fatalf("the interrupted result is %+v", result)
 	}
-	if text := core.TextOf(results[0].Message); text != harness.InterruptedToolResult {
+	if text := models.TextOf(results[0].Message); text != harness.InterruptedToolResult {
 		t.Fatalf("the interrupted result says %q", text)
 	}
 	var ended *gotato.RunEnded

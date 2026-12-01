@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // sessionEvents is the Session's Events: where they are kept, in what order
@@ -64,7 +64,7 @@ func (a *Session) stage(events ...Event) {
 // flush writes the staged Events, and then sends them (see
 // sessionEvents.sendStored). A failed write fails the Run: nothing that was not
 // stored is sent.
-func (a *Session) flush(ctx context.Context) *core.RuntimeError {
+func (a *Session) flush(ctx context.Context) *models.RuntimeError {
 	if len(a.events.staged) == 0 {
 		return nil
 	}
@@ -75,7 +75,7 @@ func (a *Session) flush(ctx context.Context) *core.RuntimeError {
 
 // flushNumbered is flush that also returns the number of the last staged Event
 // of the given kind, 0 when it wrote none.
-func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *core.RuntimeError) {
+func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *models.RuntimeError) {
 	if len(a.events.staged) == 0 {
 		return 0, nil
 	}
@@ -96,14 +96,14 @@ func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *c
 
 // writeNow writes Events of their own, between steps: a queued message, an
 // Abort. Their Header names no Run (see nowHeader). It is safe to call from any goroutine.
-func (a *Session) writeNow(ctx context.Context, events ...Event) *core.RuntimeError {
+func (a *Session) writeNow(ctx context.Context, events ...Event) *models.RuntimeError {
 	return a.write(ctx, events)
 }
 
 // write keeps events in the Journal and sends every Event it wrote, under one
 // lock, so that Events are sent in the order of their numbers. When the host's
 // Journal sends them, it has done so by the time Write returns.
-func (a *Session) write(ctx context.Context, events []Event) *core.RuntimeError {
+func (a *Session) write(ctx context.Context, events []Event) *models.RuntimeError {
 	_, err := a.writeEvents(ctx, events)
 	return err
 }
@@ -116,7 +116,7 @@ func (a *Session) write(ctx context.Context, events []Event) *core.RuntimeError 
 // the open Run and its Turn as it is numbered, or left without a Run when none
 // is open, so that no Event of a Run falls outside its run_started and
 // run_ended, whichever goroutine wrote it.
-func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *core.RuntimeError) {
+func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *models.RuntimeError) {
 	a.events.mu.Lock()
 	defer a.events.mu.Unlock()
 	events = a.openSpan(events)
@@ -184,7 +184,7 @@ func (a *Session) send(event Event) {
 
 // deltaHeader is the Header of a delta: the Number is that of the last stored
 // Event, which the delta follows.
-func (a *Session) deltaHeader(runID core.RunID, turn core.TurnNumber) Header {
+func (a *Session) deltaHeader(runID models.RunID, turn models.TurnNumber) Header {
 	header := NewHeader(a.def.id, runID, turn)
 	header.Number = a.events.last.Load()
 	return header
@@ -192,7 +192,7 @@ func (a *Session) deltaHeader(runID core.RunID, turn core.TurnNumber) Header {
 
 // reportExtension stores an ExtensionFailed Event for an advisory extension
 // that failed during a Run, on the Session goroutine.
-func (a *Session) reportExtension(stage string, failure *core.RuntimeError) {
+func (a *Session) reportExtension(stage string, failure *models.RuntimeError) {
 	if !a.run.inRun.Load() {
 		return
 	}

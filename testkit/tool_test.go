@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestFakeToolUsesAreIsolated(t *testing.T) {
 	tool := testkit.NewFakeTool("fake", "result")
-	use := core.ToolUse{Arguments: []byte(`{"x":1}`)}
+	use := models.ToolUse{Arguments: []byte(`{"x":1}`)}
 	if _, err := tool.Execute(context.Background(), use, nil); err != nil {
 		t.Fatal(err)
 	}

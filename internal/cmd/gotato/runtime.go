@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/cmd/gatewayconf"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -53,7 +53,7 @@ func (c *cli) timeAwayAfter(flags modelFlags) (time.Duration, error) {
 	}
 	d, err := time.ParseDuration(value)
 	if err != nil || d <= 0 {
-		return 0, core.ErrorOf(core.CodeInvalidArgument, "--time-away takes a positive duration such as 2h, or off")
+		return 0, models.ErrorOf(models.CodeInvalidArgument, "--time-away takes a positive duration such as 2h, or off")
 	}
 	return d, nil
 }
@@ -70,14 +70,14 @@ func (c *cli) gatewayConfigPath(flags modelFlags) string {
 
 // builtinTools is the Tool surface every CLI agent offers. Tools are optional
 // capabilities; a Session may deactivate any of them.
-func builtinTools() []core.Tool {
-	now, err := core.NewFuncTool("time.now", "Returns the current time in RFC 3339 format.", func(context.Context, struct{}) (string, error) {
+func builtinTools() []models.Tool {
+	now, err := models.NewFuncTool("time.now", "Returns the current time in RFC 3339 format.", func(context.Context, struct{}) (string, error) {
 		return time.Now().UTC().Format(time.RFC3339), nil
 	})
 	if err != nil {
 		panic(err)
 	}
-	return []core.Tool{testkit.DemoEchoTool(), now}
+	return []models.Tool{testkit.DemoEchoTool(), now}
 }
 
 // cliRuntime is the CLI's host.Runner plus the diagnostics gathered while
@@ -143,7 +143,7 @@ func (c *cli) newRuntime(flags modelFlags) (*cliRuntime, error) {
 // agentProfiles is the AgentProfiles of the CLI: echo, demo, those the tests
 // add, and gateway when its YAML loads. When it does not, the reason is kept in
 // gatewayErr.
-func (rt *cliRuntime) agentProfiles(tools []core.Tool, testAgents []profile.AgentProfile) []profile.AgentProfile {
+func (rt *cliRuntime) agentProfiles(tools []models.Tool, testAgents []profile.AgentProfile) []profile.AgentProfile {
 	agents := []profile.AgentProfile{
 		{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Instruction: defaultInstruction, Tools: tools},
 		{Name: "demo", Model: testkit.DemoModel{}, ModelName: "demo", Instruction: defaultInstruction, Tools: tools},
@@ -179,12 +179,12 @@ func (rt *cliRuntime) registerAgents(agents []profile.AgentProfile) error {
 // by name and their Tools once each.
 func catalogOf(agents []profile.AgentProfile) (*profile.Catalog, error) {
 	// The Catalog holds what a stored variant of these AgentProfiles may name.
-	models := map[string]core.Model{}
-	var tools []core.Tool
+	byName := map[string]models.Model{}
+	var tools []models.Tool
 	seen := map[string]bool{}
 	for _, agent := range agents {
 		if agent.ModelName != "" {
-			models[agent.ModelName] = agent.Model
+			byName[agent.ModelName] = agent.Model
 		}
 		for _, tool := range agent.Tools {
 			if id := tool.Spec().ID; !seen[id] {
@@ -193,7 +193,7 @@ func catalogOf(agents []profile.AgentProfile) (*profile.Catalog, error) {
 			}
 		}
 	}
-	return profile.NewCatalog(models, tools, nil)
+	return profile.NewCatalog(byName, tools, nil)
 }
 
 // resolveAgent validates a --model value against the registered agents. An
@@ -211,24 +211,24 @@ func (rt *cliRuntime) resolveAgent(name string, env func(string) string) (string
 	if name == "gateway" && rt.gatewayErr != nil {
 		return "", fmt.Errorf("gateway config %s: %w", rt.gatewayCfg, rt.gatewayErr)
 	}
-	return "", core.ErrorOf(core.CodeInvalidArgument, "unknown model "+name+" (use echo, demo, or gateway)")
+	return "", models.ErrorOf(models.CodeInvalidArgument, "unknown model "+name+" (use echo, demo, or gateway)")
 }
 
 // runOutcome is the JSON shape of the run command.
 type runOutcome struct {
-	SessionID    string             `json:"session_id"`
-	RunID        core.RunID         `json:"run_id"`
-	Status       gotato.RunStatus   `json:"status"`
-	Agent        string             `json:"agent"`
-	Model        string             `json:"model"`
-	Compacted    bool               `json:"compacted"`
-	FinalText    string             `json:"final_text,omitempty"`
-	FinalMessage *core.Message      `json:"final_message,omitempty"`
-	Usage        core.Usage         `json:"usage"`
-	Metrics      gotato.RunMetrics  `json:"metrics"`
-	Error        *core.RuntimeError `json:"error,omitempty"`
-	Messages     int                `json:"messages"`
-	Events       int                `json:"events"`
+	SessionID    string               `json:"session_id"`
+	RunID        models.RunID         `json:"run_id"`
+	Status       gotato.RunStatus     `json:"status"`
+	Agent        string               `json:"agent"`
+	Model        string               `json:"model"`
+	Compacted    bool                 `json:"compacted"`
+	FinalText    string               `json:"final_text,omitempty"`
+	FinalMessage *models.Message      `json:"final_message,omitempty"`
+	Usage        models.Usage         `json:"usage"`
+	Metrics      gotato.RunMetrics    `json:"metrics"`
+	Error        *models.RuntimeError `json:"error,omitempty"`
+	Messages     int                  `json:"messages"`
+	Events       int                  `json:"events"`
 	// RecordEpoch is the Session's Record epoch, for resuming its stream.
 	RecordEpoch string `json:"record_epoch,omitempty"`
 }

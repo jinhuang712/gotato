@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -180,7 +180,7 @@ func (c *cli) setToolActive(ctx context.Context, rt *cliRuntime, sub, sessionID 
 	}
 	entry, err := rt.runner.SetToolActive(ctx, sessionID, positionals[0], sub == "activate")
 	if err != nil {
-		if core.IsCode(err, core.CodeInvalidArgument) {
+		if models.IsCode(err, models.CodeInvalidArgument) {
 			return c.fail(ExitNotFound, err.Error())
 		}
 		return c.failErr(err)

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -76,14 +76,14 @@ func TestCreateWriterAndOpenWriterClassifyStoreErrors(t *testing.T) {
 	ctx := context.Background()
 	mem := store.NewMemoryStore()
 	_, err := store.CreateWriter(ctx, failingStore{MemoryStore: mem, create: true}, record.New(record.WithID("x")), "a")
-	if !core.IsCode(err, core.CodeStoreFailure) || !errors.Is(err, errDisk) {
+	if !models.IsCode(err, models.CodeStoreFailure) || !errors.Is(err, errDisk) {
 		t.Fatalf("CreateWriter error = %v, want store_failure that keeps its cause", err)
 	}
 	if _, err := store.CreateWriter(ctx, mem, record.New(record.WithID("y")), "a", store.WithIdle()); err != nil {
 		t.Fatal(err)
 	}
 	_, err = store.OpenWriter(ctx, failingStore{MemoryStore: mem, load: true}, "y", "a")
-	if !core.IsCode(err, core.CodeStoreFailure) || !errors.Is(err, errDisk) {
+	if !models.IsCode(err, models.CodeStoreFailure) || !errors.Is(err, errDisk) {
 		t.Fatalf("OpenWriter error = %v, want store_failure", err)
 	}
 	// The sentinels and the caller's own context pass through.

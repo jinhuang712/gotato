@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // SchemaVersion is the persisted document version written by stores.
@@ -23,10 +23,10 @@ type Document struct {
 	RecordEpoch string              `json:"record_epoch,omitempty"`
 	CreatedAt   time.Time           `json:"created_at"`
 	UpdatedAt   time.Time           `json:"updated_at"`
-	Messages    []core.Message      `json:"messages"`
+	Messages    []models.Message    `json:"messages"`
 	Runs        []RunInfo           `json:"runs,omitempty"`
 	Events      []gotato.Event      `json:"events,omitempty"`
-	Usage       core.Usage          `json:"usage"`
+	Usage       models.Usage        `json:"usage"`
 	Compactions []gotato.Compaction `json:"compactions,omitempty"`
 	Metadata    map[string]string   `json:"metadata,omitempty"`
 	// LoadedTools are the Tools the model loaded (Record.LoadedTools).
@@ -96,10 +96,10 @@ func FromDocument(doc Document) (*Record, error) {
 		doc.SchemaVersion = SchemaVersion
 	}
 	if doc.SchemaVersion > SchemaVersion {
-		return nil, core.ErrorOf(core.CodeNotSupported, "record: unsupported schema_version")
+		return nil, models.ErrorOf(models.CodeNotSupported, "record: unsupported schema_version")
 	}
 	if doc.ID == "" {
-		return nil, core.ErrorOf(core.CodeInvalidArgument, "record: document has no id")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document has no id")
 	}
 	s := &Record{
 		id:          doc.ID,
@@ -115,7 +115,7 @@ func FromDocument(doc Document) (*Record, error) {
 		loaded:      slices.Clone(doc.LoadedTools),
 		eventLimit:  defaultEventLimit,
 		closed:      map[int]gotato.Segment{},
-		positions:   map[core.MessageID]gotato.MessagePosition{},
+		positions:   map[models.MessageID]gotato.MessagePosition{},
 		now:         time.Now,
 		retainRead:  true,
 	}
@@ -141,8 +141,8 @@ func FromDocument(doc Document) (*Record, error) {
 	return s, nil
 }
 
-func cloneMessages(messages []core.Message) []core.Message {
-	out := make([]core.Message, len(messages))
+func cloneMessages(messages []models.Message) []models.Message {
+	out := make([]models.Message, len(messages))
 	for i, message := range messages {
 		out[i] = message.Clone()
 	}

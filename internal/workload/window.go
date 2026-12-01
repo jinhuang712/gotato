@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/record"
 )
 
@@ -63,7 +63,7 @@ var turnsReported = []int{1, 10, 100, 1000, 2000}
 // windowModel gives a fake Model a window, counts every request against it,
 // and refuses one over it as a provider would, before any output.
 type windowModel struct {
-	core.Model
+	models.Model
 	window int
 
 	mu     sync.Mutex
@@ -75,22 +75,22 @@ type windowSeries struct {
 	over, recapAsks, recapOver, largest int
 }
 
-func newWindowModel(model core.Model, window int) *windowModel {
+func newWindowModel(model models.Model, window int) *windowModel {
 	return &windowModel{Model: model, window: window, series: map[string]*windowSeries{}}
 }
 
 // Config gives the Runner the Model's window, so it takes the default ceiling
 // from it.
-func (m *windowModel) Config() core.ModelConfig {
-	return core.ModelConfig{Facts: core.ModelFacts{Window: core.WindowTokens(m.window)}}
+func (m *windowModel) Config() models.ModelConfig {
+	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(m.window)}}
 }
 
-// Stream implements core.Model.
-func (m *windowModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (m *windowModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	tokens := reftasks.RequestTokens(request)
 	recap := false
 	if n := len(request.Messages); n > 0 {
-		text := core.TextOf(request.Messages[n-1])
+		text := models.TextOf(request.Messages[n-1])
 		recap = itext.IsRecapAsk(text)
 	}
 	m.mu.Lock()

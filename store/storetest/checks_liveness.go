@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -118,7 +118,7 @@ func checkBeatInvalidID(ctx context.Context, open OpenLiveness, _ livenessConfig
 	st := open()
 	for _, id := range []string{"", "a/b", "..", ".hidden", "a\x00b", "a\xffb"} {
 		err := st.Beat(ctx, store.InstanceRow{ID: id}, time.Hour)
-		if !errors.Is(err, store.ErrInvalidID) || !core.IsCode(err, core.CodeInvalidArgument) {
+		if !errors.Is(err, store.ErrInvalidID) || !models.IsCode(err, models.CodeInvalidArgument) {
 			return failf("Beat with the Instance ID %q = %v, want ErrInvalidID (invalid_argument): call store.CheckID first", id, err)
 		}
 	}

@@ -15,7 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness"
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -49,7 +49,7 @@ type started struct {
 // start serves a Daemon on a fresh harness and waits for its socket.
 func start(ctx context.Context, t *testing.T) started {
 	t.Helper()
-	h, err := harness.New(harness.Config{NewModel: func(string, string) (core.Model, error) {
+	h, err := harness.New(harness.Config{NewModel: func(string, string) (models.Model, error) {
 		return testkit.NewFakeModel(testkit.Text("done")), nil
 	}})
 	if err != nil {
@@ -204,7 +204,7 @@ func TestSocketsRemovesStaleFiles(t *testing.T) {
 // A Daemon that was killed leaves its socket behind; the next Daemon to
 // start in the directory removes it.
 func TestAStartingDaemonRemovesTheSocketOfADeadOne(t *testing.T) {
-	h, err := harness.New(harness.Config{NewModel: func(string, string) (core.Model, error) {
+	h, err := harness.New(harness.Config{NewModel: func(string, string) (models.Model, error) {
 		return testkit.NewFakeModel(testkit.Text("done")), nil
 	}})
 	if err != nil {

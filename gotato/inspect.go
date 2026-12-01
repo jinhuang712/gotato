@@ -3,7 +3,7 @@ package gotato
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // ContextInspection is the request a Session's next Turn would send, built
@@ -15,7 +15,7 @@ type ContextInspection struct {
 	// MessageConverter Extensions.
 	Context ModelContext `json:"context"`
 	// Request is what the Model would receive, model options included.
-	Request core.ModelRequest `json:"request"`
+	Request models.ModelRequest `json:"request"`
 	// PrefixHash is the hash a context_built Event reports for this request.
 	PrefixHash string `json:"prefix_hash"`
 }
@@ -46,7 +46,7 @@ func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error)
 	select {
 	case a.life.admission <- struct{}{}:
 	default:
-		return ContextInspection{}, runtimeError(core.CodeBusy, "InspectContext", "Session is processing a Run", nil)
+		return ContextInspection{}, runtimeError(models.CodeBusy, "InspectContext", "Session is processing a Run", nil)
 	}
 	defer func() { <-a.life.admission }()
 	sourceErr, filterErr := a.refreshTools(ctx)

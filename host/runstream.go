@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -24,16 +24,16 @@ type runStream struct {
 // Run's stream ends at.
 type tracker struct {
 	mu    sync.Mutex
-	runID core.RunID
+	runID models.RunID
 }
 
-func (t *tracker) set(id core.RunID) {
+func (t *tracker) set(id models.RunID) {
 	t.mu.Lock()
 	t.runID = id
 	t.mu.Unlock()
 }
 
-func (t *tracker) get() core.RunID {
+func (t *tracker) get() models.RunID {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.runID
@@ -86,16 +86,16 @@ func deliver(ctx context.Context, sub gotato.Subscription, sink func(gotato.Even
 // text can name paths and hosts, and Events reach clients.
 func loadedEvent(sessionID string, messages int, elapsed time.Duration, err error) SessionLoaded {
 	return SessionLoaded{
-		Header:    gotato.NewHeader(core.SessionID(sessionID), "", 0),
+		Header:    gotato.NewHeader(models.SessionID(sessionID), "", 0),
 		Messages:  messages,
 		ElapsedMS: float64(elapsed) / float64(time.Millisecond),
 		Failed:    err != nil,
 	}
 }
 
-func savedEvent(sessionID string, runID core.RunID, messages int, stats store.WriteStats, err error) SessionSaved {
+func savedEvent(sessionID string, runID models.RunID, messages int, stats store.WriteStats, err error) SessionSaved {
 	return SessionSaved{
-		Header:    gotato.NewHeader(core.SessionID(sessionID), runID, 0),
+		Header:    gotato.NewHeader(models.SessionID(sessionID), runID, 0),
 		Messages:  messages,
 		ElapsedMS: float64(stats.Elapsed) / float64(time.Millisecond),
 		Writes:    stats.Writes,

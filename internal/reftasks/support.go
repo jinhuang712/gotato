@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 )
 
@@ -121,18 +121,18 @@ func findSupportOrder(id string) (supportOrder, bool) {
 
 // SupportTools returns the support case's Tools. They keep no state: the
 // refund ID is derived from the order and the item.
-func SupportTools() []core.Tool {
-	return []core.Tool{
-		core.ToolWithEffect(customerOrdersTool(), core.ToolEffectRead),
-		core.ToolWithEffect(orderDetailsTool(), core.ToolEffectRead),
-		core.ToolWithEffect(policySearchTool(), core.ToolEffectRead),
-		core.ToolWithEffect(orderRefundTool(), core.ToolEffectWriteExternal),
+func SupportTools() []models.Tool {
+	return []models.Tool{
+		models.ToolWithEffect(customerOrdersTool(), models.ToolEffectRead),
+		models.ToolWithEffect(orderDetailsTool(), models.ToolEffectRead),
+		models.ToolWithEffect(policySearchTool(), models.ToolEffectRead),
+		models.ToolWithEffect(orderRefundTool(), models.ToolEffectWriteExternal),
 	}
 }
 
 // customerOrdersTool lists a customer's orders.
-func customerOrdersTool() core.Tool {
-	listOrders, err := core.NewFuncTool(CustomerOrdersID, "Lists a customer's orders with the date each was placed and its status.",
+func customerOrdersTool() models.Tool {
+	listOrders, err := models.NewFuncTool(CustomerOrdersID, "Lists a customer's orders with the date each was placed and its status.",
 		func(_ context.Context, in struct {
 			CustomerID string `json:"customer_id" description:"the customer ID, such as C-1042"`
 		}) (map[string]any, error) {
@@ -152,8 +152,8 @@ func customerOrdersTool() core.Tool {
 }
 
 // orderDetailsTool reads one order.
-func orderDetailsTool() core.Tool {
-	getOrder, err := core.NewFuncTool(OrderDetailsID, "Reads one order: its items with SKU and price, delivery, shipping and payment.",
+func orderDetailsTool() models.Tool {
+	getOrder, err := models.NewFuncTool(OrderDetailsID, "Reads one order: its items with SKU and price, delivery, shipping and payment.",
 		func(_ context.Context, in struct {
 			ID string `json:"id" description:"the order ID, such as A-1234"`
 		}) (supportOrder, error) {
@@ -170,8 +170,8 @@ func orderDetailsTool() core.Tool {
 }
 
 // policySearchTool returns the refund policy.
-func policySearchTool() core.Tool {
-	searchPolicy, err := core.NewFuncTool(PolicySearchID, "Searches the support policies and returns the section that applies.",
+func policySearchTool() models.Tool {
+	searchPolicy, err := models.NewFuncTool(PolicySearchID, "Searches the support policies and returns the section that applies.",
 		func(_ context.Context, in struct {
 			Query string `json:"query" description:"what the policy should cover, such as damaged item refund"`
 		}) (map[string]string, error) {
@@ -184,8 +184,8 @@ func policySearchTool() core.Tool {
 }
 
 // orderRefundTool refunds one item of an order, if the policy allows it.
-func orderRefundTool() core.Tool {
-	refund, err := core.NewFuncTool(OrderRefundID, "Refunds one item of an order to the original payment method, if the policy allows it.",
+func orderRefundTool() models.Tool {
+	refund, err := models.NewFuncTool(OrderRefundID, "Refunds one item of an order to the original payment method, if the policy allows it.",
 		func(_ context.Context, in struct {
 			OrderID string `json:"order_id" description:"the order ID"`
 			SKU     string `json:"sku" description:"the SKU of the item to refund"`
@@ -247,23 +247,23 @@ type supportModel struct{}
 
 var customerID = regexp.MustCompile(`\bC-\d+\b`)
 
-// Stream implements core.Model.
-func (supportModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
+// Stream implements models.Model.
+func (supportModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	return playScript(playSupport(request)), nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (supportModel) Config() core.ModelConfig { return core.ModelConfig{} }
+func (supportModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // supportCaller returns the function that makes the tool call of turn n.
 func supportCaller(n int) func(toolID string, arguments any) testkit.Script {
 	return func(toolID string, arguments any) testkit.Script {
 		encoded, _ := json.Marshal(arguments)
-		return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID("call-" + strconv.Itoa(n)), ToolID: toolID, Arguments: encoded})
+		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + strconv.Itoa(n)), ToolID: toolID, Arguments: encoded})
 	}
 }
 
-func playSupport(request core.ModelRequest) testkit.Script {
+func playSupport(request models.ModelRequest) testkit.Script {
 	prompt, results := lastPrompt(request.Messages)
 	calls := toolCallsByID(request.Messages)
 	call := supportCaller(len(request.Messages) + 1)
@@ -271,7 +271,7 @@ func playSupport(request core.ModelRequest) testkit.Script {
 		return call(CustomerOrdersID, map[string]string{"customer_id": customerID.FindString(prompt)})
 	}
 	last := results[len(results)-1]
-	if last.Status != core.ToolResultStatusOK {
+	if last.Status != models.ToolResultStatusOK {
 		return testkit.Text("I could not finish the case: " + last.SafeError)
 	}
 	switch calls[last.CallID].ToolID {
@@ -288,7 +288,7 @@ func playSupport(request core.ModelRequest) testkit.Script {
 }
 
 // supportOpenNewest reads the most recent order of the listed ones.
-func supportOpenNewest(call func(string, any) testkit.Script, listing core.ToolResult) testkit.Script {
+func supportOpenNewest(call func(string, any) testkit.Script, listing models.ToolResult) testkit.Script {
 	var listed struct {
 		Orders []supportOrder `json:"orders"`
 	}
@@ -302,7 +302,7 @@ func supportOpenNewest(call func(string, any) testkit.Script, listing core.ToolR
 
 // supportRefundDamaged refunds the item of the order read that the prompt
 // names.
-func supportRefundDamaged(call func(string, any) testkit.Script, prompt string, results []core.ToolResult, calls map[core.ToolCallID]core.ToolCall) testkit.Script {
+func supportRefundDamaged(call func(string, any) testkit.Script, prompt string, results []models.ToolResult, calls map[models.ToolCallID]models.ToolCall) testkit.Script {
 	var order supportOrder
 	for _, result := range results {
 		if calls[result.CallID].ToolID == OrderDetailsID {
@@ -318,7 +318,7 @@ func supportRefundDamaged(call func(string, any) testkit.Script, prompt string, 
 }
 
 // supportReportRefund answers with the refund the last result describes.
-func supportReportRefund(last core.ToolResult) testkit.Script {
+func supportReportRefund(last models.ToolResult) testkit.Script {
 	var refund struct {
 		RefundID string  `json:"refund_id"`
 		OrderID  string  `json:"order_id"`
@@ -332,8 +332,8 @@ func supportReportRefund(last core.ToolResult) testkit.Script {
 
 // toolCallsByID indexes the tool calls the model made, so a tool result can
 // be traced to the tool that produced it.
-func toolCallsByID(messages []core.Message) map[core.ToolCallID]core.ToolCall {
-	calls := map[core.ToolCallID]core.ToolCall{}
+func toolCallsByID(messages []models.Message) map[models.ToolCallID]models.ToolCall {
+	calls := map[models.ToolCallID]models.ToolCall{}
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
 			calls[call.ID] = call

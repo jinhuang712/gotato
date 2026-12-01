@@ -15,8 +15,8 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -91,7 +91,7 @@ func TestEachToolCallCarriesTheTokenOfItsOwnCaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var echo core.Tool
+	var echo models.Tool
 	for _, tool := range tools {
 		if tool.Spec().ID == "echo" {
 			echo = tool
@@ -101,7 +101,7 @@ func TestEachToolCallCarriesTheTokenOfItsOwnCaller(t *testing.T) {
 		t.Fatal("no echo tool")
 	}
 	for _, user := range []string{"bob", "alice", "bob", "carol"} {
-		if _, err := echo.Execute(as(user), core.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
+		if _, err := echo.Execute(as(user), models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,16 +138,16 @@ func TestARunsToolCallCarriesTheTokenOfItsUser(t *testing.T) {
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithHTTPClient(client)))
 	for _, user := range []string{"alice", "bob", "alice"} {
 		model := testkit.NewFakeModel(
-			testkit.ToolCalls(core.ToolCall{ID: "s1", ToolID: core.SearchToolName, Arguments: []byte(`{"queries":["echo"]}`)}),
-			testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "crm.echo", Arguments: []byte(`{"text":"hi"}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "s1", ToolID: models.SearchToolName, Arguments: []byte(`{"queries":["echo"]}`)}),
+			testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "crm.echo", Arguments: []byte(`{"text":"hi"}`)}),
 			testkit.Text("done"),
 		)
-		session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(core.ToolEffectRead))
+		session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(models.ToolEffectRead))
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(context.WithValue(context.Background(), userKey{}, user), 20*time.Second)
-		result, err := session.Prompt(ctx, core.UserMessage("echo"))
+		result, err := session.Prompt(ctx, models.UserMessage("echo"))
 		cancel()
 		_ = session.Close(context.Background())
 		if err != nil || result.Status != gotato.RunStatusCompleted {
@@ -218,7 +218,7 @@ func TestAnHTTPServerThatRestartsIsReachedAgain(t *testing.T) {
 // restartedHTTPServer returns a ToolSet that has resolved its tools against a
 // server, and restarts that server on the same address as a new process, which
 // knows none of the old sessions.
-func restartedHTTPServer(t *testing.T) (*gmcp.ToolSet, []core.Tool) {
+func restartedHTTPServer(t *testing.T) (*gmcp.ToolSet, []models.Tool) {
 	t.Helper()
 	server := newServer()
 	first := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
@@ -269,7 +269,7 @@ func TestTheFirstCallAfterAServerRestartSucceeds(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if _, err := tool.Execute(ctx, core.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
+		if _, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
 			t.Fatalf("the first call after the restart failed: %v", err)
 		}
 		return
@@ -349,7 +349,7 @@ func TestACustomHTTPClientCarriesItsHeaderOnEveryRequest(t *testing.T) {
 	client := &http.Client{Transport: headerTransport{"Authorization", "Bearer secret"}}
 	set := newSet(t, gmcp.StreamableHTTP(httpServer.URL, gmcp.WithHTTPClient(client)))
 	result := execute(t, set, "echo", `{"text":"hi"}`)
-	if got := core.TextOf(core.Message{Parts: result.Content}); got != "echo: hi" {
+	if got := models.TextOf(models.Message{Parts: result.Content}); got != "echo: hi" {
 		t.Fatalf("got %q", got)
 	}
 	mu.Lock()
