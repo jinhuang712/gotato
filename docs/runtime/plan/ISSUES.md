@@ -10,7 +10,8 @@ Issues
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-└── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
+├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
+└── ⬜ I6: Three goals of the model layer have no check yet [P2 · test]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -67,3 +68,14 @@ Issues
 - found: while the example was removed.
 - next: rebuild the scenarios on the reference service (`bench/refservice`), which is already the smallest service around Gotato, when the goals they played are next measured.
 - related: [F14.6: Test kit](../FEATURES.md#f146-test-kit)
+
+## I6: Three goals of the model layer have no check yet
+
+- status: ⬜ open
+- priority: P2
+- type: test
+- created: 2026-12-01
+- description: The model layer became a module of its own on 2026-12-01, and its wants were written into the proposal with four goals. One is held by a test ([R3: The model layer depends on nothing else of Gotato](GOALS.md#r3-the-model-layer-depends-on-nothing-else-of-gotato)). The other three are not: no wire API has been written outside the package `wire` with its exported names alone ([O12: A wire API written outside the repository](GOALS.md#o12-a-wire-api-written-outside-the-repository)), no benchmark measures a call of the layer apart from a Session ([M5: What the model layer adds to a call](GOALS.md#m5-what-the-model-layer-adds-to-a-call)), and the program that takes the layer alone was built by hand, with no script that builds it again ([B14: Size of a program by the parts it takes](GOALS.md#b14-size-of-a-program-by-the-parts-it-takes)).
+- found: while the wants of the model layer were written down.
+- next: add a test module that requires `models` alone and writes a wire API there; add the benchmark to the module `models`; put the build of the model-call program in a script under `scripts/`.
+- related: [O12: A wire API written outside the repository](GOALS.md#o12-a-wire-api-written-outside-the-repository), [M5: What the model layer adds to a call](GOALS.md#m5-what-the-model-layer-adds-to-a-call), [B14: Size of a program by the parts it takes](GOALS.md#b14-size-of-a-program-by-the-parts-it-takes), [F7.8: Replace a layer](../FEATURES.md#f78-replace-a-layer)

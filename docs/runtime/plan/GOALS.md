@@ -1,6 +1,6 @@
 # Gotato — Goals
 
-GOALS.md turns the wants in [PROPOSAL.md](../PROPOSAL.md) into checks, and keeps the last result of each with its date. Every goal serves a want of the proposal and a guideline of [DESIGNS.md](../DESIGNS.md); ⭐ marks a core goal, one that serves a guarantee of the design. A goal stands all the time, and its check runs at the end of a checkpoint or before a release, never for a small change. [ROADMAP.md](ROADMAP.md) says when each goal first runs, and [TODO.md](TODO.md) holds what is open about a check. Four wants of the proposal have no goal on purpose: "Your storage and your telemetry", "Any model provider", "One loop and no workflow language" and "Tools that check themselves". Each is a feature or a refusal in [FEATURES.md](../FEATURES.md), and none is checked by a goal.
+GOALS.md turns the wants in [PROPOSAL.md](../PROPOSAL.md) into checks, and keeps the last result of each with its date. Every goal serves a want of the proposal and a guideline of [DESIGNS.md](../DESIGNS.md); ⭐ marks a core goal, one that serves a guarantee of the design. A goal stands all the time, and its check runs at the end of a checkpoint or before a release, never for a small change. [ROADMAP.md](ROADMAP.md) says when each goal first runs, and [TODO.md](TODO.md) holds what is open about a check. Five wants of the proposal have no goal on purpose: "Your storage and your telemetry", "Any model provider", "A catalog you can leave unused", "One loop and no workflow language" and "Tools that check themselves". Each is a feature or a refusal in [FEATURES.md](../FEATURES.md), and none is checked by a goal.
 
 An ID never changes, and its letter names its kind: O an objective, M a measure, B a benchmark, C a comparison and R a constraint. A new goal takes the next number of its kind.
 
@@ -37,12 +37,14 @@ Goals
 │   ├── ✅ O8: No failures caused by Gotato — 0 Runs and 0 tool calls
 │   ├── ✅ O9: Context fidelity — inspection shows the request a Turn sends
 │   ├── ✅ O10: Effect cap holds — no tool above the cap reaches the model
-│   └── ✅ O11: Breaking changes are written down — each has a before and after entry
+│   ├── ✅ O11: Breaking changes are written down — each has a before and after entry
+│   └── ⬜ O12: A wire API written outside the repository — no program outside has written one
 ├── Measures
 │   ├── ⬜ M1: Context size and cost per Turn by the Session's age ⭐ — size measured, cost not
 │   ├── ⬜ M2: The first request after an idle return ⭐ — not measured
 │   ├── ⬜ M3: Cost of a compaction — tokens measured, time and cost not
-│   └── ⬜ M4: Time to a first agent — not measured
+│   ├── ⬜ M4: Time to a first agent — not measured
+│   └── ⬜ M5: What the model layer adds to a call — not measured
 ├── Benchmarks
 │   ├── ✅ B1: Cache hit rate ⭐ — 0.93 to 0.99 on long Sessions
 │   ├── ✅ B2: Token cost per task — $0.0008 to $0.030 a play
@@ -56,12 +58,14 @@ Goals
 │   ├── ✅ B10: Startup time — 10 to 13 ms
 │   ├── ✅ B11: Concurrent Runs per instance — between 2 and 4
 │   ├── ⬜ B12: The Recap keeps the facts ⭐ — not measured
-│   └── ✅ B13: What a user learns — 987 exported names against 880 in 0.2.0, 272 of them calls
+│   ├── ✅ B13: What a user learns — 987 exported names against 880 in 0.2.0, 272 of them calls
+│   └── ⬜ B14: Size of a program by the parts it takes — a first reading by hand, 9.5 MB for a model call
 ├── Comparisons
 │   └── ✅ C1: Footprint — 9.1 MB against 14.8 MB
 └── Constraints
     ├── ✅ R1: Each package imports only the layers below it
-    └── ✅ R2: A Session runs in a small main with no server or database
+    ├── ✅ R2: A Session runs in a small main with no server or database
+    └── ✅ R3: The model layer depends on nothing else of Gotato
 ```
 
 ## Goals
@@ -168,6 +172,14 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Status:** ✅ Checked on 2026-11-27 for 0.3.0. Every exported name of the shipped packages of 0.2.0 (1,564 names), every HTTP route and body and every Event kind and field was compared with the code: `apidiff` for the packages that kept their path, and by name and shape for those that were renamed or split. Each break has an entry under Unreleased, two of them after this review (the fields the create and fork answers dropped, and one more removed name), and the HTTP contract version is `"2"`.
 
+#### O12: A wire API written outside the repository
+
+**Want:** [Each layer replaced](../PROPOSAL.md#its-model-layer-stands-alone), under [Each layer does one job, and each default can be replaced](../DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced).
+
+**Acceptance:** a wire API is written as one type in a Go module that requires the module `models` and nothing else of Gotato. A Model built on it with `wire.New` plays a conversation with a tool call against a fake endpoint, and it uses the connection, the retry and the meaning of an error as they ship.
+
+**Status:** ⬜ not checked. The three shipped wire APIs are in the package `wire` itself, and so is every test of them, so nothing yet proves that the exported names are enough.
+
 ### Measures
 
 #### M1: Context size and cost per Turn by the Session's age ⭐
@@ -231,6 +243,24 @@ taken out       = tokens removed from the Context / compactions  tokens
 
 ```
 M4 = the time from `go get` to the first answer over HTTP    minutes, per developer
+```
+
+**Last value:** not measured. The first measurement sets the reference.
+
+#### M5: What the model layer adds to a call
+
+The time and the memory the model layer spends on one call, with no agent above it. [B6: Time added before the first token](#b6-time-added-before-the-first-token) holds the same time for a whole Session, where the layer's share cannot be told apart.
+
+**Want:** [A call costs what the provider costs](../PROPOSAL.md#its-model-layer-stands-alone), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
+
+**How:** a benchmark in the module `models` that calls a Model built by `wire.New` against the fake provider of `models/wiretest`, for each of the three wire APIs. No such benchmark exists yet.
+
+**Formula:**
+
+```
+before the request = time from Stream to the request leaving             ms per call
+per event          = time from an event's bytes arriving to its Recv     ms per event
+allocations        = bytes and allocations of one call                   per call
 ```
 
 **Last value:** not measured. The first measurement sets the reference.
@@ -425,7 +455,7 @@ B12 = questions answered correctly after the compaction / 5        a share, set 
 
 The terms, the exported names and the settings a user meets, which is how [Keep subtracting](../DESIGNS.md#5-keep-subtracting) measures weight. It is watched and never fails, and a rise is a reason to review with the questions of *Keeping it small* in AGENTS.md.
 
-**Want:** [A small footprint](../PROPOSAL.md#it-fits-into-your-service), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
+**Want:** [A small footprint](../PROPOSAL.md#it-fits-into-your-service) and [A small vocabulary](../PROPOSAL.md#its-model-layer-stands-alone), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
 
 **Problem set:** GLOSSARY.md and the shipped packages, which are every package of the module `models`, of the root module and of the two adapters, outside `internal/` and `bench/`. The count is `go run ./internal/cmd/gotato-weight`, which takes a checkout's root to count an older release.
 
@@ -445,6 +475,23 @@ settings = exported fields of a struct named …Config or …Policy + exported f
 ```
 
 **Last score:** on 2026-11-27, 121 terms, 987 exported names and 75 settings. Of the names, 52 are Extensions, which a team implements, and 261 are Events, 54 errors and 100 values, which a user reads; 169 are types; 79 are implementations, the methods Gotato's own Stores, Record, Writer, parts and models have because they implement an Extension; and 272 are calls, the functions and methods a user has to learn, which *Keep subtracting* watches first. 0.2.0 declared neither Extensions nor Events in one place, so its 880 names cannot be split the same way. The totals stand against 76, 880 and 102 in 0.2.0 (1,055 names and 83 settings on 2026-11-03, before the names only another layer calls went behind internal links, decision 057; 1,028 and 81 before the names with none of the three reasons of decision 059 were taken back). The core package `gotato` holds 471 of the names (490 in 0.2.0), and the rise comes from the layers that replaced `session`, `service` and `gateway`: `record` 134, `host` 127, `store` 72 and `profile` 32. The terms of 0.2.0 were counted in its own glossary, whose tables had another form, so they compare only roughly.
+
+#### B14: Size of a program by the parts it takes
+
+The binary of a program that takes the model layer alone, and of one that embeds an agent. It is watched and never fails: like the footprint, it has no limit.
+
+**Want:** [Taken by itself](../PROPOSAL.md#its-model-layer-stands-alone), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
+
+**Problem set:** two programs built for the same machine without cgo. The first calls a model through `wire.New`, reads the reply and prints it, and requires the module `models` alone. The second is the reference service, `bench/refservice`. No script in `scripts/` builds the first yet, so the reading below was taken by hand.
+
+**Formula:**
+
+```
+B14 = bytes of each binary, not stripped                          MB
+      modules the first program requires, by `go list -m all`     a count
+```
+
+**Last score:** on 2026-12-01, on darwin/arm64 with Go 1.27.4: 9.5 MB for the model call, which requires one module, `models`, and 12.7 MB for the reference service. [C1: Footprint](#c1-footprint) measures the reference service stripped, so its number is not this one.
 
 ### Comparisons
 
@@ -497,3 +544,13 @@ On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 **How:** the examples of the package `core` (`core/example_test.go`, `core/example_session_test.go`), which run with a Model written in the example and with a fake model endpoint.
 
 **Status:** ✅ 2026-11-27.
+
+#### R3: The model layer depends on nothing else of Gotato
+
+**Want:** [Taken by itself](../PROPOSAL.md#its-model-layer-stands-alone), under [Each layer does one job, and each default can be replaced](../DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced).
+
+**Condition:** the module `models` requires no other module, so it builds on the standard library alone. No file of it imports a package of this repository outside `models/...`. Its vocabulary, the package at the module's root, imports no package that reads or writes, and `models/provider` reads no file.
+
+**How:** `TestBoundaries` in `models/boundary_test.go` for the imports, and the module's `go.mod`, which names no requirement, for the rest: an import from outside the standard library would not build.
+
+**Status:** ✅ 2026-12-01.

@@ -146,7 +146,6 @@ Gotato should behave like any other library in the service: easy to add, safe to
 - **One build and one deploy:** Gotato arrives with `go get` and goes through the CI/CD the team already runs.
 - **A small footprint:** the core depends on the Go standard library alone, and what the rest adds is measured against Google ADK for Go.
 - **Your storage and your telemetry:** Gotato defines stable shapes for a Session and the Events it reports, and an adapter maps them onto the database and the telemetry stack you run.
-- **Any model provider:** a vendor that speaks a supported wire API works through configuration alone.
 - **Common endpoints:** a Go API and an optional HTTP API let a bot, a job or another service talk to a Session like any other API.
 
 ### It runs on many pods
@@ -170,6 +169,17 @@ you:     store · model provider · tools · MCP servers · auth · telemetry
 - **You see what the model sees:** you can inspect each request exactly as it is sent.
 - **Safe tools without a sandbox:** an Agent can use only the tools it names and none above its highest allowed Effect, which says how much a tool can change.
 - **Tools that check themselves:** each tool checks its own arguments, since no approval step stands in front of it.
+
+### Its model layer stands alone
+
+The part that talks to a model is of use to a program that runs no agent, so it is a layer of its own at the bottom.
+
+- **Taken by itself:** the model layer is a Go module that depends on the standard library and on nothing else of Gotato, so a program that only calls a model takes it alone.
+- **A small vocabulary:** a Message, a Model, a Tool, an error with its code and the reading of one reply are what such a program learns.
+- **Any model provider:** a vendor that speaks a supported wire API works through configuration alone.
+- **A call costs what the provider costs:** each event of a reply is handed on as it arrives, and what the layer adds to a call is measured apart from the agent above it.
+- **Each layer replaced:** the wire API, the connection, the retry and the meaning of an error each have a default you can replace, and a new wire API is one type written outside this repository.
+- **A catalog you can leave unused:** a catalog of providers and their models ships with the layer and refreshes on demand.
 
 ### It stays stable
 
