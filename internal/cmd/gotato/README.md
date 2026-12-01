@@ -2,7 +2,7 @@
 
 `gotato` is a small command-line tool for the maintainers of this repository. It drives a `host.Runner` in-process, the same object `gotato serve` exposes over HTTP, so it exercises the real behavior of the packages by hand and in tests. It is not shipped and has no contract: its commands, flags, JSON fields and exit codes change freely. It carries no runtime logic of its own; a behavior it needs lives in a package first.
 
-It is a Go module of its own (it runs `serve`, which needs `adapter/http`), with a `replace` to the root module and to `adapter/http`. Build and run it from its directory, `internal/cmd/gotato`: `go run . doctor --json` runs it, and `go build -o "$(mktemp -d)/gotato" .` builds it outside the tree.
+It is a Go module of its own (it runs `serve`, which needs `adapters/http`), with a `replace` to the root module and to `adapters/http`. Build and run it from its directory, `internal/cmd/gotato`: `go run . doctor --json` runs it, and `go build -o "$(mktemp -d)/gotato" .` builds it outside the tree.
 
 ## Conventions
 
@@ -34,7 +34,7 @@ Run `gotato <command> --help` for the flags.
 | `context inspect\|build\|compact <id>` | see what the model would receive, and compact the Session |
 | `tools list\|describe\|active\|activate\|deactivate` | list and switch the tools of a Session |
 | `events --session <id> [--kind K]` | the Session's Events, one per line |
-| `serve [--addr HOST:PORT]` | serves the Runner over HTTP (`adapter/http`) |
+| `serve [--addr HOST:PORT]` | serves the Runner over HTTP (`adapters/http`) |
 | `doctor` | checks the store, the models, the gateway configuration and the tools |
 
 ## A smoke run

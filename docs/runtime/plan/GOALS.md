@@ -13,7 +13,7 @@ Every number is measured on this repository's own workloads.
 | Reference workload | eight scripted tasks with fake models, run in CI: `lookup`, `conversation` (10 Runs), `tool_error`, `support_case` (5 Turns of the model's own choosing), `tool_search` (tools that load and unload), and `history_10`, `history_100` and `history_1000` (a lookup in a Session of that many messages). They come from `reftasks.ReferenceTasks` and are played through a Runner by `internal/workload` |
 | Long session | `long_session` and `long_session_recap`: 100 Runs of 20 Turns on one Session, each Turn reading a 20 KB log, against a fake model with a 128K-token window. It plays only when named, with `go run ./internal/cmd/gotato-workload -tasks long_session` |
 | Live run | the reference tasks against a real provider with a fixed model and its price, on demand with `go run ./internal/cmd/gotato-workload -live`, because CI has no provider credentials |
-| Fault injection | a store that fails or an instance that dies at a chosen write, and several instances over one store with random kills, in the tests of `internal/workload`, `host` and `adapter/http` |
+| Fault injection | a store that fails or an instance that dies at a chosen write, and several instances over one store with random kills, in the tests of `internal/workload`, `host` and `adapters/http` |
 | Reference service | `bench/refservice`, the smallest service a team would write around Gotato; it gives startup, footprint and resident memory |
 
 - A benchmark is tracked against the previous release, and its 0.2.0 value is the reference.
@@ -97,7 +97,7 @@ After a crash, another instance rebuilds what the dead one had written.
   - Each request is compared with the one before it, field by field, with the earlier Messages first byte for byte (`TestRequestOnlyGrowsAtItsEnd`).
 - The same requests are encoded for the three wire APIs in the native and the list form (`TestWireRequestOnlyGrowsAtItsEnd`).
   - The JSON bodies are compared, and the cache marks are the one allowed difference.
-- `internal/fakemodel` is played with the `reasoning` quirk on every reply.
+- `models/wiretest` is played with the `reasoning` quirk on every reply.
   - Consecutive requests are compared as the fake recorded them.
 - `long_session` as 30 Runs is compared across compactions and merges.
   - It runs on the `ModelRequest` and on the encoded bodies of the three wire APIs.
@@ -132,7 +132,7 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Want:** [Common endpoints](../PROPOSAL.md#it-fits-into-your-service), under [A failure stays local](../DESIGNS.md#4-a-failure-stays-local).
 
-**Acceptance:** over HTTP, 100% of streams end with a final event, 100% of replies cut by the output limit say so, and a client that disconnects mid-stream still gets its Run settled as canceled and saved with its prompt (`adapter/http/handler_conn_test.go`, and `TestStreamDisconnectSettlesAndSavesTheRun` in `internal/workload`).
+**Acceptance:** over HTTP, 100% of streams end with a final event, 100% of replies cut by the output limit say so, and a client that disconnects mid-stream still gets its Run settled as canceled and saved with its prompt (`adapters/http/handler_conn_test.go`, and `TestStreamDisconnectSettlesAndSavesTheRun` in `internal/workload`).
 
 **Status:** ✅ 2026-11-27.
 
@@ -484,7 +484,7 @@ On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **Condition:** the core and the shared package of `internal/` import only the standard library. Every other shipped package imports only what its layer allows, in the order of the layers that specs/ARCHITECTURE.md gives. The module root holds no Go code.
 
-**How:** `TestLayering` in `gotato/layering_test.go`, which fails on an edge the table does not list and on an entry no code uses.
+**How:** `TestLayering` in `core/layering_test.go`, which fails on an edge the table does not list and on an entry no code uses.
 
 **Status:** ✅ 2026-11-27.
 
@@ -492,8 +492,8 @@ On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **Want:** [One build and one deploy](../PROPOSAL.md#it-fits-into-your-service), under [Stay inside the boundary](../DESIGNS.md#6-stay-inside-the-boundary).
 
-**Condition:** `gotato.NewSession` with a model and nothing else runs a Prompt to a settled result in the same process, with the conversation in memory; no server, daemon, store or network is needed.
+**Condition:** `core.NewSession` with a model and nothing else runs a Prompt to a settled result in the same process, with the conversation in memory; no server, daemon, store or network is needed.
 
-**How:** the examples in `gotato/example_test.go`, which run with `testkit.EchoModel` and a fake model endpoint.
+**How:** the examples in `core/example_test.go`, which run with `testkit.EchoModel` and a fake model endpoint.
 
 **Status:** ✅ 2026-11-27.

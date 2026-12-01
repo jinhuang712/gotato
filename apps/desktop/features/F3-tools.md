@@ -47,7 +47,7 @@ Rather than bloating the environment toolset (file and content search run direct
 
 - `update_session`: updates semantic `Title`, `Status`, and structured step `Progress` ([F2.8](F2-sessions-and-workspaces.md#f28-self-reporting-sessions)).
 - `load_skill`: loads an on-demand `SKILL.md` body from the pinned RCU `CatalogSnapshot` ([F4.2](F4-configuration.md#f42-skills)).
-- `spawn_agent`, `send_message`, `read_agent`: orchestrates child `gotato.Session` instances over flat Runtime metadata ([F2.9](F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
+- `spawn_agent`, `send_message`, `read_agent`: orchestrates child `core.Session` instances over flat Runtime metadata ([F2.9](F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
 
 - **Design**:
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
@@ -78,7 +78,7 @@ The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Servi
 
 ## F3.5: MCP servers
 
-The person configures external MCP servers and resources once; the Daemon's `MCP Pool Service` (via `adapter/mcp`) maintains one shared connection per server across all active Sessions and sub-agents (`R4`). When configuration changes, the RCU `Service Registry` reuses unchanged MCP connections across snapshots and drains retired connections gracefully only after every active Run holding the previous snapshot settles.
+The person configures external MCP servers and resources once; the Daemon's `MCP Pool Service` (via `adapters/mcp`) maintains one shared connection per server across all active Sessions and sub-agents (`R4`). When configuration changes, the RCU `Service Registry` reuses unchanged MCP connections across snapshots and drains retired connections gracefully only after every active Run holding the previous snapshot settles.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

@@ -11,7 +11,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 - **Next (in parallel):**
   - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests).
   - **Harness & `/eval/` track (`🟨 CP3`):** owed: [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
-  - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapter/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
+  - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapters/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
 - **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which screens the UI spec locks for the first release](TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers-that-disagree-combine), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
 
@@ -289,7 +289,7 @@ Open: [How two layers that disagree combine](TODO.md#p2discussion-how-two-layers
 
 **Status**: ⬜
 
-Brings shared MCP Servers & Resources into the harness through `adapter/mcp`, wired with RCU snapshot diffing and ref-counted Connection Draining.
+Brings shared MCP Servers & Resources into the harness through `adapters/mcp`, wired with RCU snapshot diffing and ref-counted Connection Draining.
 
 **Delivers** (1):
 
@@ -368,7 +368,7 @@ Open: [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-d
 
 **Status**: ⬜
 
-Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`), per-PID Unix socket + `adapter/http` SSE (`after_seq`) transport, zero-downtime `NotWriter` / Safe-Point draining upgrades, conversation-only left sidebar with `SettingsPanel` (`S6`), 30m/cold-cache `Set Aside` + lease-based Daemon exit, Shared Orchestration Multi-Agent delegation (`spawn_agent`, `send_message`, `read_agent`, `Notice` wakeup), and Objective vs Semantic state (`update_session` via Runtime `I3`). Multi-Workspace sidebar trees (`F2.1`) and manual `Done`/`Archived` groups stay deferred past v0.1.
+Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`), per-PID Unix socket + `adapters/http` SSE (`after_seq`) transport, zero-downtime `NotWriter` / Safe-Point draining upgrades, conversation-only left sidebar with `SettingsPanel` (`S6`), 30m/cold-cache `Set Aside` + lease-based Daemon exit, Shared Orchestration Multi-Agent delegation (`spawn_agent`, `send_message`, `read_agent`, `Notice` wakeup), and Objective vs Semantic state (`update_session` via Runtime `I3`). Multi-Workspace sidebar trees (`F2.1`) and manual `Done`/`Archived` groups stay deferred past v0.1.
 
 **Delivers** (8):
 

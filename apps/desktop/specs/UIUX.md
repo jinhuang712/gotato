@@ -130,7 +130,7 @@ Toggleable via `⌘I`, header button, or clicking `ContextRing`. Shows live ledg
 - **Files:** Read/attached/referenced paths with mode badges.
 - **Skills (`F4.2`):** Loaded `SKILL.md` skills with scope layer (`Global`/`Workspace`/`Folder`).
 - **MCP servers (`F3.5`):** Pooled server dots (`connected`/`draining`/`error`) + active tool count + RCU ref state.
-- **Sub-agents:** Child `gotato.Session`s linked via `Session.Metadata` (`DESIGNS.md → 7`), showing title, objective activity dot, cost, and click-to-open with `SubAgentBreadcrumb`.
+- **Sub-agents:** Child `core.Session`s linked via `Session.Metadata` (`DESIGNS.md → 7`), showing title, objective activity dot, cost, and click-to-open with `SubAgentBreadcrumb`.
 - **Background tasks:** Running/completed shell jobs (`PID`, command, elapsed time, `Stop` button).
 
 ### 4. Responsive breakpoints

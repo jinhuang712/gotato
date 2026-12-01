@@ -72,7 +72,7 @@ An error carries two answers from the runtime, over HTTP as headers and in the b
 
 Send a request to another instance only when it is both not run and retryable, except `not_writer`, which goes to the address in the `Gotato-Writer` header. `Retry-After` is sent only when a Run found its Session busy on another instance, after the wait (5 seconds by default). The status follows the code, never the other way: a code has the same status on every route.
 
-This is the one table of every error code. "By cause" means the place that makes the error decides. The HTTP column is the status `adapter/http` gives, and the exit column is the test CLI's.
+This is the one table of every error code. "By cause" means the place that makes the error decides. The HTTP column is the status `adapters/http` gives, and the exit column is the test CLI's.
 
 | Code | Not run | Retryable | HTTP | Exit | Produced by | Do |
 |---|---|---|---|---|---|---|

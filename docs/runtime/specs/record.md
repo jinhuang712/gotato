@@ -10,7 +10,7 @@ A Session has to outlive its Instance, so Gotato keeps what happened in a Record
 
 ## The Record in memory
 
-`record.Record` is the in-memory form of one Session's log, and the one a live Session commits to. It is a `gotato.Transcript` and a `gotato.Journal`: it holds the committed Messages, the Segments, the loaded Tools, the metadata and the Events, and every change queues an Entry. A Writer (in `store.md`) takes the queued Entries and writes them as one batch. The Writer rebuilds a Record from what a store returned, or from a whole log, through `internal/recordlink`, so those calls are not the record package's API; `Fork` builds one from another Record. `Snapshot` gives a `Document`, a copy with no way to write, for export and tests. A Record also has an identity as a log, its Record epoch, chosen when it is created, so a number means the same Event only within one epoch.
+`record.Record` is the in-memory form of one Session's log, and the one a live Session commits to. It is a `core.Transcript` and a `core.Journal`: it holds the committed Messages, the Segments, the loaded Tools, the metadata and the Events, and every change queues an Entry. A Writer (in `store.md`) takes the queued Entries and writes them as one batch. The Writer rebuilds a Record from what a store returned, or from a whole log, through `internal/recordlink`, so those calls are not the record package's API; `Fork` builds one from another Record. `Snapshot` gives a `Document`, a copy with no way to write, for export and tests. A Record also has an identity as a log, its Record epoch, chosen when it is created, so a number means the same Event only within one epoch.
 
 ## Facts and log entries
 

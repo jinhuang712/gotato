@@ -144,7 +144,7 @@ Every Session combines an authoritative **Code State Machine** with sparse **Age
 
 Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent`, `send_message`, `read_agent`) managed by the Daemon's Shared Orchestration Layer:
 
-- **Flat Runtime identity:** Main and Sub Sessions are identical `gotato.Session` instances; parent/child lineage, roles, and aggregation state live strictly in `Session.Metadata` ([DESIGNS.md → 7](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)).
+- **Flat Runtime identity:** Main and Sub Sessions are identical `core.Session` instances; parent/child lineage, roles, and aggregation state live strictly in `Session.Metadata` ([DESIGNS.md → 7](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)).
 - **Clean Context & asynchronous Notice wakeup:** Sub-agents launch with a clean isolated Context seeded by an explicit `brief` and references, share the Sandbox and MCP Pool, accept standard `Steer`/`Interrupt`/`Abort` controls, and wake their parent cleanly upon completion via Gotato `Notice`.
 
 - **Design**:

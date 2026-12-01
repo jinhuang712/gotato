@@ -12,7 +12,7 @@ This group extends Gotato Desktop beyond a single laptop Daemon and beyond built
 
 ## F7.1: Local and remote Sessions in one window
 
-Because the native desktop window (`window/`) already acts as a pure Client talking HTTP/1.1 + JSON + SSE (`after_seq`) to local per-PID Unix sockets via `adapter/http`, adding a remote Daemon or cloud cluster endpoint differs mainly in `DialContext` (HTTPS + authentication) and connection management. The person works with long-running server Sessions beside local Sessions inside one interface.
+Because the native desktop window (`window/`) already acts as a pure Client talking HTTP/1.1 + JSON + SSE (`after_seq`) to local per-PID Unix sockets via `adapters/http`, adding a remote Daemon or cloud cluster endpoint differs mainly in `DialContext` (HTTPS + authentication) and connection management. The person works with long-running server Sessions beside local Sessions inside one interface.
 
 - **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:

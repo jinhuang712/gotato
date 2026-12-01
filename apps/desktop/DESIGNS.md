@@ -95,7 +95,7 @@ It costs manual memory-flush buttons, trusting timeout thresholds and lease acco
 
 ## 7. Gotato Runtime through its public API only
 
-`apps/desktop` lives in its own Go module using only Gotato Runtime's public packages, verified on every test run by import boundary tests barring internal runtime packages. Orchestration hierarchies (`Sub-agents`), semantic session state (`Title`, `Status`, `Progress`), and shared sandboxes stay in application composition over flat `gotato.Session` metadata rather than leaking application role types into the core library. Missing runtime primitives are designed cleanly into the root module first under runtime rules.
+`apps/desktop` lives in its own Go module using only Gotato Runtime's public packages, verified on every test run by import boundary tests barring internal runtime packages. Orchestration hierarchies (`Sub-agents`), semantic session state (`Title`, `Status`, `Progress`), and shared sandboxes stay in application composition over flat `core.Session` metadata rather than leaking application role types into the core library. Missing runtime primitives are designed cleanly into the root module first under runtime rules.
 
 It costs keeping cross-cutting abstractions honest instead of taking shortcuts across internal packages in the same checkout.
 

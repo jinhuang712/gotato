@@ -9,7 +9,7 @@ Each level fakes one more layer, so a test picks the cheapest one that still exe
 ```text
  level                     what is fake                      what is real               lives in
  a fake Model              the model, in process             the Loop, tools, Record    testkit/          ships
- a fake provider           the provider, over HTTP           the model bridge too       internal/fakemodel/
+ a fake provider           the provider, over HTTP           the model bridge too       models/wiretest/
  the reference workload    the model, per task               the host, the store,       internal/reftasks/,
                                                              several instances          internal/workload/
 ```

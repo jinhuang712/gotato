@@ -1,6 +1,6 @@
 # HTTP API
 
-A bot, a job or another service should reach a Session like any other API, with no Go code of its own. The HTTP API is a protocol adapter over the host: every route maps onto one host call, the host's errors become statuses and headers, and Events become server-sent events. It adds no Agent semantics, and it is a Go module of its own, so a service that does not serve HTTP carries none of it. It is the `adapter/http/` part of the [map](ARCHITECTURE.md).
+A bot, a job or another service should reach a Session like any other API, with no Go code of its own. The HTTP API is a protocol adapter over the host: every route maps onto one host call, the host's errors become statuses and headers, and Events become server-sent events. It adds no Agent semantics, and it is a Go module of its own, so a service that does not serve HTTP carries none of it. It is the `adapters/http/` part of the [map](ARCHITECTURE.md).
 
 ## One handler over one host
 

@@ -6,7 +6,7 @@ The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](..
 
 ## Now & Next
 
-- **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapter/http`, and `adapter/mcp`.
+- **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`.
 - **What drives the next runtime work:** Fixes and missing public-API capabilities surfaced by `apps/desktop` ([../../../apps/desktop/plan/ROADMAP.md](../../../apps/desktop/plan/ROADMAP.md)) or cloud service use.
 - **Open issues:** 3 items in [ISSUES.md](ISSUES.md) (`I1` live goals driver, `I2` `lookup` 0.01 ms per-Turn overhead, `I3` mid-Run custom app events/metadata in `Record`).
 - **Open discussions:** none in [TODO.md](TODO.md).
@@ -213,7 +213,7 @@ Each break of 0.3.0 has its before-and-after entry, the shipped packages, the HT
 
 **Status:** ✅ 2026-11-29
 
-The Unreleased entries became the 0.3.0 entry of 2026-11-29. CI passed on the release commit in all six modules, and the root and both adapters were tagged `v0.3.0` on that commit, as the release procedure in CONTRIBUTING.md says; it is the first tag of `adapter/http`. A new module with an empty module cache got all three through proxy.golang.org, and the example of the getting-started tutorial ran on them.
+The Unreleased entries became the 0.3.0 entry of 2026-11-29. CI passed on the release commit in all six modules, and the root and both adapters were tagged `v0.3.0` on that commit, as the release procedure in CONTRIBUTING.md says; it is the first tag of `adapters/http`. A new module with an empty module cache got all three through proxy.golang.org, and the example of the getting-started tutorial ran on them.
 
 **Exit criteria:**
 

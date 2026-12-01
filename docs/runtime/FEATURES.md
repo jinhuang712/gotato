@@ -2048,7 +2048,7 @@ You test agents without a network or a paid model, and measure Gotato on a fixed
 
 **Status:** ✅
 
-A program that only calls a model imports `core` and `model` and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `core.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
+A program that only calls a model imports `core` and `model` and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `models.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
 
 - **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md), [specs/model.md](specs/model.md)
@@ -2058,7 +2058,7 @@ A program that only calls a model imports `core` and `model` and nothing of the 
 
 - A job that needs one answer from a model links the bridge and the values, 9.5 MB with no package of the Session in it.
 
-- `core.WithModelRetryReporter` tells the program of a repeated call.
+- `models.WithModelRetryReporter` tells the program of a repeated call.
 - The Loop that runs Tools until the model answers is the Session's: a program that wants it builds a Session in memory.
 
 ## When something fails

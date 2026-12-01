@@ -110,7 +110,7 @@ An Instance proves it is alive with one row, however many Sessions it holds. `Be
 
 ## The Writer
 
-A Writer writes one Record's Entries to a Store as the Instance that holds its Claim. Every change to the Record queues an Entry, and `Flush` writes what is queued in one write. It is also a `gotato.Transcript` and a `gotato.Journal`, so a live Session that is given it writes the Events of each Step as they happen, and gets them back numbered.
+A Writer writes one Record's Entries to a Store as the Instance that holds its Claim. Every change to the Record queues an Entry, and `Flush` writes what is queued in one write. It is also a `core.Transcript` and a `core.Journal`, so a live Session that is given it writes the Events of each Step as they happen, and gets them back numbered.
 
 ```text
  CreateWriter   a new Record: write session_created with the first Claim            Create
@@ -147,7 +147,7 @@ A write goes to a temporary file, is synced, and is then linked to its name. Lin
 
 ## Proving an adapter
 
-`store/storetest` has one suite for each Extension: `RunRecords`, `RunLiveness`, `RunLister` and `RunDefinitions`. An adapter runs the ones it implements from its own tests. The suites check the rules above by their failure messages: an append is all or nothing, a position is written once, the epoch is checked before the position, a load racing appends is one read, the Header comes back as it was written, an expired row never returns, and concurrent saves of one key leave one whole document. A liveness test moves the store's clock with `WithAdvance` and never sleeps. The suite is a package of its own so that importing `testkit` does not link the `testing` package into a program.
+`runtime/store/storetest` has one suite for each Extension: `RunRecords`, `RunLiveness`, `RunLister` and `RunDefinitions`. An adapter runs the ones it implements from its own tests. The suites check the rules above by their failure messages: an append is all or nothing, a position is written once, the epoch is checked before the position, a load racing appends is one read, the Header comes back as it was written, an expired row never returns, and concurrent saves of one key leave one whole document. A liveness test moves the store's clock with `WithAdvance` and never sleeps. The suite is a package of its own so that importing `testkit` does not link the `testing` package into a program.
 
 ## What this buys you
 - A SQL or document database keeps the contract with one conditional insert for Records and one renewable row for each Instance.

@@ -1,6 +1,6 @@
 # bench/refservice
 
-The reference service that [GOALS.md](../../docs/runtime/plan/GOALS.md) measures for [B8: Memory per task](../../docs/runtime/plan/GOALS.md#b8-memory-per-task), [B10: Startup time](../../docs/runtime/plan/GOALS.md#b10-startup-time) and [C1: Footprint](../../docs/runtime/plan/GOALS.md#c1-footprint): the smallest program a team would write to embed Gotato in its own Go service. It is a nested Go module, so the root `go test ./...` does not build it; it requires the root module and `adapter/http` (a module of its own), both by `replace`.
+The reference service that [GOALS.md](../../docs/runtime/plan/GOALS.md) measures for [B8: Memory per task](../../docs/runtime/plan/GOALS.md#b8-memory-per-task), [B10: Startup time](../../docs/runtime/plan/GOALS.md#b10-startup-time) and [C1: Footprint](../../docs/runtime/plan/GOALS.md#c1-footprint): the smallest program a team would write to embed Gotato in its own Go service. It is a nested Go module, so the root `go test ./...` does not build it; it requires the root module and `adapters/http` (a module of its own), both by `replace`.
 
 Each measure has one command, run from the repository root:
 

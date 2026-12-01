@@ -12,7 +12,7 @@ A Run does many things, and a caller wants to watch them: a UI that shows the re
 An Event is any type that embeds a Header, and its kind decides where it lives.
 
 ```text
- gotato.Event      sealed: a type is an Event by embedding Header and stating its Kind and Class
+ core.Event      sealed: a type is an Event by embedding Header and stating its Kind and Class
  Header            time   session_id   number   run_id   turn
 
  stored    run_started  reply_ended  tool_started ...   number = its Entry's position   ─▶ the Record
@@ -24,16 +24,16 @@ Sealing means a caller switches on the type and reads checked fields, and no out
 
 ## An Event states its own class
 
-An Event type says where it lives with its own `Class()`, beside `Kind()`, and no table of the core holds the answer ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). So the Events of the core and the Events of the service are the same kind of thing, and so is an Event of a host's own: it embeds `gotato.Header`, states `Kind()` and `Class()`, and needs no `MarshalJSON`.
+An Event type says where it lives with its own `Class()`, beside `Kind()`, and no table of the core holds the answer ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). So the Events of the core and the Events of the service are the same kind of thing, and so is an Event of a host's own: it embeds `core.Header`, states `Kind()` and `Class()`, and needs no `MarshalJSON`.
 
 ```text
- gotato.MarshalEvent(e)      any Event ─▶ {"kind": e.Kind(), ...its fields}      one flat object, kind first
- gotato.UnmarshalEvent(raw)  a kind the core defines ─▶ its type
+ core.MarshalEvent(e)      any Event ─▶ {"kind": e.Kind(), ...its fields}      one flat object, kind first
+ core.UnmarshalEvent(raw)  a kind the core defines ─▶ its type
                              any other kind (the service's, a host's, a later version's) ─▶ UnknownEvent
  UnknownEvent                keeps the JSON; MarshalEvent writes the same bytes back; its class is empty
 ```
 
-The core defines the Events a Session makes: every stored Event, the deltas, and the two Instance Events it publishes itself, `session_unloaded` (on Close, and the Runner publishes the same type when it evicts a warm Session) and `events_skipped`. The nine that only a Runner publishes (`run_requested`, `run_waiting`, `run_rejected`, `session_fenced`, `liveness_lapsed`, `session_deleted`, `session_loaded`, `session_saved`, `store_write_failed`) are types of `host` with the same kinds and fields, so a client of the HTTP API sees no difference. A Go program that reads the Instance stream switches on `host.RunRejected` and the others; `gotato.UnmarshalEvent` reads them as an `UnknownEvent`, because Gotato ships no Go client that needs more ([decision 026: No machine, client or catalog](../plan/decisions/026-gotato-ships-no-machine-no-client-and-no-tool-catalog.md)). `adapter/http` writes every Event with `MarshalEvent`.
+The core defines the Events a Session makes: every stored Event, the deltas, and the two Instance Events it publishes itself, `session_unloaded` (on Close, and the Runner publishes the same type when it evicts a warm Session) and `events_skipped`. The nine that only a Runner publishes (`run_requested`, `run_waiting`, `run_rejected`, `session_fenced`, `liveness_lapsed`, `session_deleted`, `session_loaded`, `session_saved`, `store_write_failed`) are types of `host` with the same kinds and fields, so a client of the HTTP API sees no difference. A Go program that reads the Instance stream switches on `host.RunRejected` and the others; `core.UnmarshalEvent` reads them as an `UnknownEvent`, because Gotato ships no Go client that needs more ([decision 026: No machine, client or catalog](../plan/decisions/026-gotato-ships-no-machine-no-client-and-no-tool-catalog.md)). `adapters/http` writes every Event with `MarshalEvent`.
 
 ## An Event's Run is stamped when it is numbered
 

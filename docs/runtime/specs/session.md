@@ -59,7 +59,7 @@ A value that a layer owns is set only through that layer. The table is the whole
 | the TaskSpec a Session was opened for | the Runner | `RunRequest.Task`, `RunRequest.TaskSpec`, `CreateSessionRequest.Task`, `CreateSessionRequest.TaskSpec` | a `gotato.task_spec` key: `ErrReservedKey` |
 | a tool switched off for a Session | the Runner | `Runner.SetToolActive` | a `gotato.tool.<id>` key: `ErrReservedKey` |
 | the prompt cache key | the Runner | `Runner.Fork` | a `gotato.cache_key` key: `ErrReservedKey` |
-| a single-valued option of a live Session | `gotato.Session` | one `WithTranscript`, `WithInstruction`, `WithMaxEffect`, `WithToolFilter`, `WithSampling`, ... | the option given twice: `NewSession` fails, naming it |
+| a single-valued option of a live Session | `core.Session` | one `WithTranscript`, `WithInstruction`, `WithMaxEffect`, `WithToolFilter`, `WithSampling`, ... | the option given twice: `NewSession` fails, naming it |
 | what a Transcript stores | the Transcript | `Transcript.Capabilities()` | a wrapper that hides the Journal while it says `Durable`: `NewSession` fails |
 | the stored Record | the Runner and its Writer | `CreateSession`, `Run`, `Fork`; they answer values (`record.Info`, `record.Document`) | `Runner.Store()` is gone, and a value returned has no `Set` |
 
@@ -67,7 +67,7 @@ Every metadata key that starts with `gotato.` (`host.ReservedPrefix`) is the Run
 
 ## Where the Agent comes from
 
-In code the Agent of the picture above is a `profile.AgentProfile`, and a job that runs again is a `profile.TaskSpec` that only narrows one. The Runner looks the AgentProfile up by name each time it builds a live Session, so a replaced definition reaches the Sessions built after it and never a Run in flight, and it builds every `SessionOption` from the profile's typed fields. A Session opened for a TaskSpec keeps the spec in its metadata under `gotato.task_spec`, and its `gotato.agent` is the spec's profile. Registration, narrowing and the stored documents are in `profile.md`. The core itself needs none of this: a program that calls `gotato.NewSession` gives the same parts as options.
+In code the Agent of the picture above is a `profile.AgentProfile`, and a job that runs again is a `profile.TaskSpec` that only narrows one. The Runner looks the AgentProfile up by name each time it builds a live Session, so a replaced definition reaches the Sessions built after it and never a Run in flight, and it builds every `SessionOption` from the profile's typed fields. A Session opened for a TaskSpec keeps the spec in its metadata under `gotato.task_spec`, and its `gotato.agent` is the spec's profile. Registration, narrowing and the stored documents are in `profile.md`. The core itself needs none of this: a program that calls `core.NewSession` gives the same parts as options.
 
 ## Run, Turn and Round
 

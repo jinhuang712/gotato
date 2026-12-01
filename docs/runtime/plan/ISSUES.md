@@ -1,6 +1,6 @@
 # Runtime Issues
 
-Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`gotato`, `record`, `store`, `profile`, `host`, `model`, `adapter/http`, `adapter/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md).
+Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`gotato`, `record`, `store`, `profile`, `host`, `model`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md).
 
 ## Summary
 
@@ -40,7 +40,7 @@ Issues
 - priority: P2
 - type: feature-gap
 - created: 2026-11-29
-- description: Applications built over Gotato Runtime (such as `apps/desktop` or cloud multi-agent services) maintain semantic state (`Title`, `Status`, `Progress`) and application-level observations that update mid-Run while tools execute. Without a generic runtime primitive, an application must run a second store/stream beside `record.Record` and `adapter/http` SSE, splitting resumable timeline replay (`after_seq`). Gotato Runtime needs a thin, semantics-free primitive to commit a generic application custom Event (or mid-Run `Session.Metadata` delta) into `record.Record` and publish it over existing `Subscription` / SSE streams — keeping `gotato` free of any `Subagent`, `Progress`, or UI types (`F2.4`, `AGENTS.md`).
+- description: Applications built over Gotato Runtime (such as `apps/desktop` or cloud multi-agent services) maintain semantic state (`Title`, `Status`, `Progress`) and application-level observations that update mid-Run while tools execute. Without a generic runtime primitive, an application must run a second store/stream beside `record.Record` and `adapters/http` SSE, splitting resumable timeline replay (`after_seq`). Gotato Runtime needs a thin, semantics-free primitive to commit a generic application custom Event (or mid-Run `Session.Metadata` delta) into `record.Record` and publish it over existing `Subscription` / SSE streams — keeping `gotato` free of any `Subagent`, `Progress`, or UI types (`F2.4`, `AGENTS.md`).
 - found: while designing Client–Daemon state persistence and `update_session` for `apps/desktop` (`decision 006`).
 - next: design the minimal public-API shape (`Extension` or method on `Session` / `host.Runner`) under `AGENTS.md` *Keeping it small*, add store/SSE serialization and `storetest` coverage, and verify `Record` replay / compaction safety (`O1`, `O3`).
 - related: [F2.4: Your own metadata](../FEATURES.md#f24-your-own-metadata), [F10: Events](../FEATURES.md#f10-events)
@@ -51,7 +51,7 @@ Issues
 - priority: P2
 - type: docs
 - created: 2026-12-01
-- description: Since 0.3.0 the values of an agent moved to the package `core`, every module needs Go 1.27.4, and the module `llm` joined ([decision 061](decisions/061-gotato-is-cut-by-who-deploys-it.md), [decision 062](decisions/062-the-libraries-release-as-one-train-on-the-newest-go.md)). Three kinds of text were left as 0.3.0 has them, on purpose or for want of a measurement. The install guide ([../README.md](../README.md)) and the coding-agent skill tell a reader to pin `v0.3.0`, so their examples name `gotato.Message` and Go 1.24, which is right for that tag and wrong for `main`. The goals carry numbers measured on 0.3.0: [B13: What a user learns](GOALS.md#b13-what-a-user-learns) counts 987 exported names, and [C1: Footprint](GOALS.md#c1-footprint) sets a minimum Go of 1.24 below the compared toolkit's 1.26.6, which no longer holds. And the documents say "the core" for the package `gotato`, beside a package now named `core` ([Whether one agent runs without the live Session](TODO.md#p2discussion-whether-one-agent-runs-without-the-live-session)).
+- description: Since 0.3.0 the values of an agent moved to the package `core`, every module needs Go 1.27.4, and the module `llm` joined ([decision 061](decisions/061-gotato-is-cut-by-who-deploys-it.md), [decision 062](decisions/062-the-libraries-release-as-one-train-on-the-newest-go.md)). Three kinds of text were left as 0.3.0 has them, on purpose or for want of a measurement. The install guide ([../README.md](../README.md)) and the coding-agent skill tell a reader to pin `v0.3.0`, so their examples name `models.Message` and Go 1.24, which is right for that tag and wrong for `main`. The goals carry numbers measured on 0.3.0: [B13: What a user learns](GOALS.md#b13-what-a-user-learns) counts 987 exported names, and [C1: Footprint](GOALS.md#c1-footprint) sets a minimum Go of 1.24 below the compared toolkit's 1.26.6, which no longer holds. And the documents say "the core" for the package `gotato`, beside a package now named `core` ([Whether one agent runs without the live Session](TODO.md#p2discussion-whether-one-agent-runs-without-the-live-session)).
 - found: while the layers were cut on 2026-12-01.
 - next: at the 0.4.0 release, move the install guide and the skill to `core.` names and Go 1.27.4, and measure B13 and C1 again; settle what "the core" names before then.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)

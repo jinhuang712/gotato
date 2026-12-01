@@ -8,19 +8,19 @@ Gotato Desktop (`apps/desktop`) separates a native Go UI Client from a decoupled
   clients                 cmd/gotato-desktop (window/)     cmd/gotato-run (JSONL)     Remote HTTPS clients
                                 │                                  │                          │
   transport                     └──────────────────────────────────┴──────────────────────────┘
-                                HTTP/1.1 + JSON + SSE (after_seq) via adapter/http
+                                HTTP/1.1 + JSON + SSE (after_seq) via adapters/http
                                 Local: ~/.gotato/run/daemon-<pid>.sock (0600) · Remote: HTTPS + auth
                                                                    │
   daemon cluster          cmd/gotato-desktop daemon ──► harness/ (in-process logical services locally;
                             ├── Session & Orchestration Service   multi-service ready in cloud)
                             ├── Service Registry (RCU atomic.Pointer + RefCount Connection Draining)
-                            ├── MCP Pool Service (Shared MCP Servers & Resources via adapter/mcp)
+                            ├── MCP Pool Service (Shared MCP Servers & Resources via adapters/mcp)
                             ├── Shared Sandbox / Execution Service (read, write, edit, bash, bg tasks)
                             ├── Store Service (Record persistence, Liveness, Claim/Epoch, snapshots)
                             └── Model Gateway (model bridge)
                                                                    │
   public API boundary                                              ▼  (checked by boundary_test.go)
-                          Gotato Runtime (gotato, record, store, profile, model, host, adapter/http, adapter/mcp)
+                          Gotato Runtime (gotato, record, store, profile, model, host, adapters/http, adapters/mcp)
 ```
 
 `cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). The table lists the packages of `apps/desktop` and what each holds.
@@ -61,9 +61,9 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 | **Entry points** | `cmd/gotato-desktop/`, `cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, JSONL output | Business logic, tool loops, state machines |
 | **Client Window** | `window/` | Native Go UI views (`mygo/ui`), scroll/selection state, composer draft, SSE reconnect UI, projection of streamed + settled events | Tool execution, MCP connections, Session ownership, config parsing |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn_agent`/`send_message`/`read_agent`, parent/child metadata (`Session.Metadata`), `Notice` completion wakeups, Objective State Machine + Semantic State reconciliation, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
-| **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapter/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
+| **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`), background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
-| **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapter/http` SSE transport, a person's keys and choices over the providers of `llm` | UI-specific state; custom runtime forks; knowledge of a provider |
+| **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `llm` | UI-specific state; custom runtime forks; knowledge of a provider |
 | **Gotato Runtime** | `../..` (root module) | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |
 
 ## Daemon lifecycle, upgrades, and thermodynamics
@@ -79,7 +79,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 2. **Objective code state vs Agent semantic state (`006`):**
    - **Code State Machine (0 token cost, always authoritative):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), `Changed files` / `Files` / `Skills` / `MCP servers` / `Sub-agents` / `Background tasks`, and exact `tokens`/`cost`/`latency` telemetry.
    - **Agent Semantic State (`update_session`):** Optional unified tool reporting `Title`, `Status`, and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]` with percentages computed by code). Trivial turns skip it, and code automatically reconciles stale semantic state when Runs stop or fail. Both persist on the unified Record/SSE stream once Gotato Runtime adds generic mid-Run app events (Runtime `I3`).
-3. **Multi-agent orchestration (`006`):** `spawn_agent`, `send_message`, and `read_agent` create and drive ordinary `gotato.Session` instances with parent/child lineage stored in `Session.Metadata`. Sub-agents start with fresh isolated context plus an explicit brief/references and notify their parent asynchronously via Gotato `Notice`.
+3. **Multi-agent orchestration (`006`):** `spawn_agent`, `send_message`, and `read_agent` create and drive ordinary `core.Session` instances with parent/child lineage stored in `Session.Metadata`. Sub-agents start with fresh isolated context plus an explicit brief/references and notify their parent asynchronously via Gotato `Notice`.
 4. **Crash recovery boundary (`006`):** Planned stops or upgrades drain to Safe Points cleanly. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code appends an explicit interrupted `ToolResult` noting unknown external side effects for any dangling `ToolCallStarted` in `Record` and hands recovery judgment back to the model rather than attempting blind automatic tool replay.
 
 ## Testing architecture

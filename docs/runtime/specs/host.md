@@ -101,7 +101,7 @@ The copy holds no Claim, so another Instance can take the Session over at any ti
 
 ## A Runner is built from parts
 
-A Runner does seven jobs, and each is a part with its own lock and file, called in order ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). The parts that guard the Instance are under `host/internal/`, so no part reaches into another.
+A Runner does seven jobs, and each is a part with its own lock and file, called in order ([decision 048: Parts with one job](../plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md)). The parts that guard the Instance are under `runtime/host/internal/`, so no part reaches into another.
 
 ```text
  Runner
