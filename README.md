@@ -19,9 +19,8 @@ What we stand for:
 - **Durable on day 1.** Every step is written to your store before the next begins.
 - **Hot reload.** A changed rule, skill or tool counts at the next Run, with no restart.
 - **Pluggable extensions.** The model, the store, the tools and the Context are interfaces with defaults you replace.
-- **An entirely Go-native desktop app.** Its window is drawn with [MyGo](https://github.com/egoist/mygo), a UI toolkit in pure Go, with no cgo and no webview.
+- **An entirely Go-native desktop app.** No cgo and no webview.
 - **Light, and nearly free to run in parallel.** One more Session starts no process.
-- **Any model, by configuration.** A provider that speaks a supported wire API needs no code.
 
 Gotato is four things in one repository, each usable without the ones above it:
 
@@ -36,7 +35,7 @@ This page states what Gotato commits to, and one rough comparison beside it. Not
 
 ### The desktop app
 
-A native window over the harness, for a person who works with agents all day. It is built on [MyGo](https://github.com/egoist/mygo), which draws native windows from Go with no cgo and no browser engine.
+A native window over the harness, for a person who works with agents all day.
 
 - **Minimal.** It is one executable with no cgo and no webview, and every screen is native UI drawn in Go. It has four built-in tools (read, write, edit and a shell), no approval prompts, and no state for a person to tidy by hand.
 - **Light.** One more Session starts no process: a Session is a goroutine while it works and a record on disk while it waits. An idle Session leaves memory and comes back whole, and the Daemon exits when nothing holds it. Its memory and idle CPU are measured beside other desktop agent apps, and the readings are published as they are.
@@ -135,3 +134,5 @@ The repository holds eight Go modules, each on the newest stable Go. The first f
 ## License
 
 Gotato is licensed under the [Apache License 2.0](LICENSE).
+
+<sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
