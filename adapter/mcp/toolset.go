@@ -1,5 +1,5 @@
 // Package mcp supplies the tools of an MCP server to a Gotato Session as a
-// gotato.ToolSet. One server is one ToolSet; its tools are "<name>.<tool>".
+// core.ToolSet. One server is one ToolSet; its tools are "<name>.<tool>".
 //
 // The adapter is a Go module of its own, on the official MCP Go SDK, so a
 // service that does not use MCP carries none of it. It builds tools only:
@@ -49,7 +49,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -58,10 +58,10 @@ type ToolSetOption func(*config)
 
 type config struct {
 	description string
-	effects     map[string]gotato.ToolEffect
+	effects     map[string]core.ToolEffect
 	// defaultEffect is the Effect of a tool with no annotations, when
 	// hasDefaultEffect.
-	defaultEffect    gotato.ToolEffect
+	defaultEffect    core.ToolEffect
 	hasDefaultEffect bool
 	filter           func(*sdk.Tool) bool
 	rename           func(string) string
@@ -92,7 +92,7 @@ func WithDescription(text string) ToolSetOption {
 
 // WithToolEffect sets the Effect of one tool (by its name on the server),
 // replacing the one its annotations give.
-func WithToolEffect(tool string, effect gotato.ToolEffect) ToolSetOption {
+func WithToolEffect(tool string, effect core.ToolEffect) ToolSetOption {
 	return func(c *config) { c.effects[tool] = effect }
 }
 
@@ -102,7 +102,7 @@ func WithToolEffect(tool string, effect gotato.ToolEffect) ToolSetOption {
 // annotations, then WithDefaultEffect, then destructive. A server that sends
 // no annotations hides every tool under WithMaxEffect unless this sets one;
 // set it only for a server whose tools you know.
-func WithDefaultEffect(effect gotato.ToolEffect) ToolSetOption {
+func WithDefaultEffect(effect core.ToolEffect) ToolSetOption {
 	return func(c *config) { c.defaultEffect, c.hasDefaultEffect = effect, true }
 }
 
@@ -141,7 +141,7 @@ func WithListCache(ttl time.Duration) ToolSetOption {
 	return func(c *config) { c.cacheTTL = ttl }
 }
 
-// ToolSet is an MCP server as a gotato.ToolSet. Make one with NewToolSet and
+// ToolSet is an MCP server as a core.ToolSet. Make one with NewToolSet and
 // install it with gotato.WithToolSet or WithFoldedToolSet. It is safe for
 // concurrent use.
 type ToolSet struct {
@@ -168,7 +168,7 @@ type ToolSet struct {
 	connecting *connectAttempt
 
 	cacheMu  sync.Mutex
-	cached   []gotato.Tool
+	cached   []core.Tool
 	cachedAt time.Time
 	// cachedGen is the gen the kept list was read at.
 	cachedGen uint64
@@ -194,7 +194,7 @@ func (s *ToolSet) Skipped() []SkippedTool {
 	return slices.Clone(s.skipped)
 }
 
-var _ gotato.ToolSet = (*ToolSet)(nil)
+var _ core.ToolSet = (*ToolSet)(nil)
 
 // NewToolSet makes the ToolSet of one MCP server. It does not connect: the
 // first resolution does, so a server that is down makes the ToolSet
@@ -208,7 +208,7 @@ func NewToolSet(name string, transport Transport, options ...ToolSetOption) (*To
 		return nil, errors.New("mcp: transport is nil")
 	}
 	s := &ToolSet{name: name, transport: transport, cfg: config{
-		effects:        map[string]gotato.ToolEffect{},
+		effects:        map[string]core.ToolEffect{},
 		connectTimeout: DefaultConnectTimeout,
 	}}
 	for _, option := range options {
@@ -235,15 +235,15 @@ func NewToolSet(name string, transport Transport, options ...ToolSetOption) (*To
 	return s, nil
 }
 
-// Spec implements gotato.ToolSet.
-func (s *ToolSet) Spec() gotato.ToolSetSpec {
+// Spec implements core.ToolSet.
+func (s *ToolSet) Spec() core.ToolSetSpec {
 	description := s.cfg.description
 	if description == "" {
 		if text := s.instructions.Load(); text != nil {
 			description = firstParagraph(*text)
 		}
 	}
-	return gotato.ToolSetSpec{Name: s.name, Description: description}
+	return core.ToolSetSpec{Name: s.name, Description: description}
 }
 
 // firstParagraph is the first paragraph of a server's instructions on one
@@ -275,12 +275,12 @@ func (s *ToolSet) forwardProgress(_ context.Context, req *sdk.ProgressNotificati
 			text += fmt.Sprintf("/%g", req.Params.Total)
 		}
 	}
-	report.(gotato.ToolProgressFunc)(text)
+	report.(core.ToolProgressFunc)(text)
 }
 
-// Tools implements gotato.ToolSet: it lists the server's tools. A failure
+// Tools implements core.ToolSet: it lists the server's tools. A failure
 // leaves the ToolSet unavailable for the Run that asked.
-func (s *ToolSet) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (s *ToolSet) Tools(ctx context.Context) ([]core.Tool, error) {
 	if tools, ok := s.fromCache(); ok {
 		return tools, nil
 	}
@@ -290,7 +290,7 @@ func (s *ToolSet) Tools(ctx context.Context) ([]gotato.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	tools := make([]gotato.Tool, 0, len(listed))
+	tools := make([]core.Tool, 0, len(listed))
 	var skipped []SkippedTool
 	seen := make(map[string]bool, len(listed))
 	offered := make(map[string]bool, len(listed))
@@ -332,7 +332,7 @@ func callRename(rename func(string) string, name string) (renamed string, panick
 	return rename(name), false
 }
 
-func (s *ToolSet) fromCache() ([]gotato.Tool, bool) {
+func (s *ToolSet) fromCache() ([]core.Tool, bool) {
 	if s.cfg.cacheTTL <= 0 {
 		return nil, false
 	}

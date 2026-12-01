@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -38,10 +38,10 @@ func memberRunner(t *testing.T, st store.Store, task reftasks.Task, instance str
 
 // shape is a Message without what differs between two plays of one task:
 // its ID, its usage and its model.
-func shape(messages []gotato.Message) string {
+func shape(messages []core.Message) string {
 	var b strings.Builder
 	for _, m := range messages {
-		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, gotato.TextOf(m), gotato.ReasoningOf(m))
+		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, core.TextOf(m), core.ReasoningOf(m))
 		for _, call := range m.ToolCalls {
 			fmt.Fprintf(&b, "|call %s %s %s", call.ID, call.ToolID, call.Arguments)
 		}

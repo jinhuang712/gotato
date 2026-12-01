@@ -54,8 +54,8 @@ var allowedImports = map[string][]string{
 	"host/internal/heartbeat":       {"core", "host/internal/clock", "internal/text", "store"},
 	"host/internal/runs":            {"host/internal/warm"},
 	"host/internal/warm":            {"host/internal/clock"},
-	"adapter/http":                  {"gotato", "host", "record", "store"},
-	"adapter/mcp":                   {"gotato"},
+	"adapter/http":                  {"core", "gotato", "host", "record", "store"},
+	"adapter/mcp":                   {"core", "gotato"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a

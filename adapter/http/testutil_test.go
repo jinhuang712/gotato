@@ -12,7 +12,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/profile"
@@ -29,7 +29,7 @@ func newServer(t *testing.T) (*httptest.Server, *host.Runner) {
 		Store: memStore(),
 	}, []profile.AgentProfile{
 		{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"},
-		{Name: "demo", Model: testkit.DemoModel{}, ModelName: "demo", Tools: []gotato.Tool{testkit.DemoEchoTool()}},
+		{Name: "demo", Model: testkit.DemoModel{}, ModelName: "demo", Tools: []core.Tool{testkit.DemoEchoTool()}},
 	}...))
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ type gate struct {
 	release chan struct{}
 }
 
-func (g *gate) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (g *gate) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	if len(request.Messages) == 1 {
 		g.started <- struct{}{}
 		select {
@@ -92,7 +92,7 @@ func (g *gate) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (g *gate) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (g *gate) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // instance is one server over a Runner, on a store it shares.
 type instance struct {
@@ -102,7 +102,7 @@ type instance struct {
 }
 
 // newInstance starts an instance that advertises no address.
-func newInstance(t *testing.T, st store.Store, name string, model gotato.Model, options ...httpapi.Option) *instance {
+func newInstance(t *testing.T, st store.Store, name string, model core.Model, options ...httpapi.Option) *instance {
 	t.Helper()
 	in := &instance{server: httptest.NewUnstartedServer(nil)}
 	return in.start(t, host.Config{Store: st, Instance: name}, model, options)
@@ -110,7 +110,7 @@ func newInstance(t *testing.T, st store.Store, name string, model gotato.Model, 
 
 // newAdvertisedInstance starts an instance that advertises its own address, so
 // another instance can forward to it.
-func newAdvertisedInstance(t *testing.T, st store.Store, name string, model gotato.Model, options ...httpapi.Option) *instance {
+func newAdvertisedInstance(t *testing.T, st store.Store, name string, model core.Model, options ...httpapi.Option) *instance {
 	t.Helper()
 	in := &instance{server: httptest.NewUnstartedServer(nil)}
 	address := "http://" + in.server.Listener.Addr().String()
@@ -118,7 +118,7 @@ func newAdvertisedInstance(t *testing.T, st store.Store, name string, model gota
 }
 
 // start runs the instance's server over a Runner made from cfg.
-func (in *instance) start(t *testing.T, cfg host.Config, model gotato.Model, options []httpapi.Option) *instance {
+func (in *instance) start(t *testing.T, cfg host.Config, model core.Model, options []httpapi.Option) *instance {
 	t.Helper()
 	cfg.Heartbeat = host.Heartbeat{TTL: 5 * time.Second, Wait: 3 * time.Second}
 	runner, err := host.New(workload.WithAgents(cfg, []profile.AgentProfile{{Name: "echo", Model: model}}...))

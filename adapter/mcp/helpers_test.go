@@ -12,6 +12,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -135,7 +136,7 @@ func newSet(t *testing.T, transport gmcp.Transport, options ...gmcp.ToolSetOptio
 	return set
 }
 
-func specs(t *testing.T, set *gmcp.ToolSet) map[string]gotato.ToolSpec {
+func specs(t *testing.T, set *gmcp.ToolSet) map[string]core.ToolSpec {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -143,14 +144,14 @@ func specs(t *testing.T, set *gmcp.ToolSet) map[string]gotato.ToolSpec {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]gotato.ToolSpec{}
+	out := map[string]core.ToolSpec{}
 	for _, tool := range tools {
 		out[tool.Spec().ID] = tool.Spec()
 	}
 	return out
 }
 
-func execute(t *testing.T, set *gmcp.ToolSet, name, arguments string) gotato.ToolResult {
+func execute(t *testing.T, set *gmcp.ToolSet, name, arguments string) core.ToolResult {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -160,7 +161,7 @@ func execute(t *testing.T, set *gmcp.ToolSet, name, arguments string) gotato.Too
 	}
 	for _, tool := range tools {
 		if tool.Spec().ID == name {
-			result, err := tool.Execute(ctx, gotato.ToolUse{Arguments: []byte(arguments)}, nil)
+			result, err := tool.Execute(ctx, core.ToolUse{Arguments: []byte(arguments)}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -168,5 +169,5 @@ func execute(t *testing.T, set *gmcp.ToolSet, name, arguments string) gotato.Too
 		}
 	}
 	t.Fatalf("no tool %q", name)
-	return gotato.ToolResult{}
+	return core.ToolResult{}
 }

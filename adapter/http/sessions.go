@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/record"
@@ -77,7 +78,7 @@ func (h *Handler) listSessions(w http.ResponseWriter, r *http.Request) {
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil || limit < 0 {
-			writeFailure(w, gotato.ErrorOf(gotato.CodeInvalidArgument, "limit must be a non-negative integer"))
+			writeFailure(w, core.ErrorOf(core.CodeInvalidArgument, "limit must be a non-negative integer"))
 			return
 		}
 		q.Limit = limit
@@ -160,7 +161,7 @@ func (h *Handler) compact(w http.ResponseWriter, r *http.Request) {
 	}
 	// [CONTRACT] a negative bound is refused, not read as compact everything.
 	if in.KeepMessages < 0 || in.MinTokens < 0 {
-		writeFailure(w, gotato.ErrorOf(gotato.CodeInvalidArgument, "keep_messages and min_tokens cannot be negative"))
+		writeFailure(w, core.ErrorOf(core.CodeInvalidArgument, "keep_messages and min_tokens cannot be negative"))
 		return
 	}
 	result, err := h.runner.Compact(r.Context(), r.PathValue("id"), record.CompactConfig{KeepMessages: in.KeepMessages, MinTokens: in.MinTokens})

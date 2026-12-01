@@ -102,7 +102,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 )
 
@@ -219,7 +219,7 @@ func New(runner *host.Runner, options ...Option) *Handler {
 // same name, for the client to send next time.
 const SessionIDHeader = "session-id"
 
-// NotRunHeader marks an answer whose request did not run (gotato.NotRun), on
+// NotRunHeader marks an answer whose request did not run (core.NotRun), on
 // any status: 503 for a draining or overloaded Instance, 409 for a busy
 // Session, 404 for a Session that does not exist, 400 for a request refused
 // before it ran. It says the request is safe to send again without running it
@@ -229,7 +229,7 @@ const SessionIDHeader = "session-id"
 const NotRunHeader = "Gotato-Not-Run"
 
 // RetryableHeader marks an answer to a request that may succeed when sent
-// again later (gotato.Retryable): a busy Session, a draining or overloaded
+// again later (core.Retryable): a busy Session, a draining or overloaded
 // Instance, a store failure. It is absent for a 400 or a 404, which fail the
 // same everywhere. A request worth sending to another Instance is one marked
 // both not run and retryable, except not_writer, whose retry goes to the
@@ -301,9 +301,9 @@ func (h *Handler) ready(w http.ResponseWriter, _ *http.Request) {
 
 func (h *Handler) agents(w http.ResponseWriter, r *http.Request) {
 	names := h.runner.AgentProfiles()
-	caps := map[string]gotato.ToolEffect{}
+	caps := map[string]core.ToolEffect{}
 	for _, name := range names {
-		if spec, err := h.runner.AgentProfile(r.Context(), name); err == nil && spec.MaxEffect != gotato.ToolEffectUnspecified {
+		if spec, err := h.runner.AgentProfile(r.Context(), name); err == nil && spec.MaxEffect != core.ToolEffectUnspecified {
 			caps[name] = spec.MaxEffect
 		}
 	}

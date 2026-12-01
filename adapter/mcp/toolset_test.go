@@ -17,6 +17,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapter/mcp"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -205,7 +206,7 @@ func TestANewConnectionRefreshesAKeptList(t *testing.T) {
 		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 			return textResult("late"), nil
 		})
-	var echo gotato.Tool
+	var echo core.Tool
 	for _, tool := range tools {
 		if tool.Spec().ID == "echo" {
 			echo = tool
@@ -215,7 +216,7 @@ func TestANewConnectionRefreshesAKeptList(t *testing.T) {
 	// it; the next connects again.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		_, err := echo.Execute(context.Background(), gotato.ToolUse{Arguments: []byte(`{}`)}, nil)
+		_, err := echo.Execute(context.Background(), core.ToolUse{Arguments: []byte(`{}`)}, nil)
 		if err == nil {
 			break
 		}
@@ -261,7 +262,7 @@ func TestACanceledContextEndsTheCall(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		_, err := tools[0].Execute(ctx, gotato.ToolUse{Arguments: []byte(`{}`)}, nil)
+		_, err := tools[0].Execute(ctx, core.ToolUse{Arguments: []byte(`{}`)}, nil)
 		done <- err
 	}()
 	<-entered
@@ -294,7 +295,7 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	recorder := testkit.RecordEvents(session)
-	if _, err := session.Prompt(context.Background(), gotato.UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var stages []string
@@ -305,9 +306,9 @@ func TestAServerThatIsDownIsSkippedWithAWarning(t *testing.T) {
 		t.Fatalf("warnings = %v", stages)
 	}
 	request := model.Requests()[0]
-	var search gotato.ToolSpec
+	var search core.ToolSpec
 	for _, spec := range request.Tools {
-		if spec.ID == gotato.SearchToolName {
+		if spec.ID == core.SearchToolName {
 			search = spec
 		}
 	}
@@ -323,16 +324,16 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			set := newSet(t, tc.make(t, newServer()))
 			model := testkit.NewFakeModel(
-				testkit.ToolCalls(gotato.ToolCall{ID: "s1", ToolID: gotato.SearchToolName, Arguments: []byte(`{"queries":["look up an order"]}`)}),
-				testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "crm.get_order", Arguments: []byte(`{"id":"1"}`)}),
+				testkit.ToolCalls(core.ToolCall{ID: "s1", ToolID: core.SearchToolName, Arguments: []byte(`{"queries":["look up an order"]}`)}),
+				testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "crm.get_order", Arguments: []byte(`{"id":"1"}`)}),
 				testkit.Text("the order is 1"),
 			)
-			session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(gotato.ToolEffectRead))
+			session, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithFoldedToolSet(set), gotato.WithMaxEffect(core.ToolEffectRead))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), gotato.UserMessage("what is order 1?"))
+			result, err := session.Prompt(context.Background(), core.UserMessage("what is order 1?"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -359,7 +360,7 @@ func TestARunCallsAnMCPToolThroughSearch(t *testing.T) {
 			var output string
 			for _, message := range requests[2].Messages {
 				if message.ToolResult != nil && message.ToolResult.CallID == "c1" {
-					output = gotato.TextOf(message)
+					output = core.TextOf(message)
 				}
 			}
 			if output != "order 1" {
@@ -379,7 +380,7 @@ func TestOneConnectionServesManySessions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := session.Prompt(context.Background(), gotato.UserMessage("go")); err != nil {
+		if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		_ = session.Close(context.Background())
@@ -550,7 +551,7 @@ func TestABadEntryInTheToolListLosesOnlyThatEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
-	if _, err := s.Prompt(context.Background(), gotato.UserMessage("hi")); err != nil {
+	if _, err := s.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 	// With a good tool in the catalog the model is offered search_tools; a

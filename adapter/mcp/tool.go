@@ -11,15 +11,16 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// tool is one MCP tool as a gotato.Tool.
+// tool is one MCP tool as a core.Tool.
 type tool struct {
 	set  *ToolSet
 	name string
-	spec gotato.ToolSpec
+	spec core.ToolSpec
 }
 
 // newTool makes the tool for t. name is what the Model sees; the Effect, the
@@ -33,10 +34,10 @@ func newTool(set *ToolSet, t *sdk.Tool, name string) *tool {
 	default:
 		effect = effectOf(t.Annotations)
 	}
-	return &tool{set: set, name: t.Name, spec: gotato.ToolSpec{
+	return &tool{set: set, name: t.Name, spec: core.ToolSpec{
 		ID:           name,
 		Name:         name,
-		Sequential:   set.cfg.sequentialWrites && effect != gotato.ToolEffectRead,
+		Sequential:   set.cfg.sequentialWrites && effect != core.ToolEffectRead,
 		Description:  t.Description,
 		InputSchema:  slimSchema(t.Name, t.InputSchema),
 		OutputSchema: slimSchema(t.Name, t.OutputSchema),
@@ -44,12 +45,12 @@ func newTool(set *ToolSet, t *sdk.Tool, name string) *tool {
 	}}
 }
 
-func (t *tool) Spec() gotato.ToolSpec { return t.spec }
+func (t *tool) Spec() core.ToolSpec { return t.spec }
 
 // Execute calls the tool on the server. The Run's ctx cancels the call. A
 // protocol or transport failure is an error; a result the server marks
 // isError is a failed Tool Result the model reads.
-func (t *tool) Execute(ctx context.Context, use gotato.ToolUse, progress gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (t *tool) Execute(ctx context.Context, use core.ToolUse, progress core.ToolProgressFunc) (core.ToolResult, error) {
 	params := &sdk.CallToolParams{Name: t.name}
 	if len(bytes.TrimSpace(use.Arguments)) > 0 {
 		params.Arguments = json.RawMessage(use.Arguments)
@@ -64,7 +65,7 @@ func (t *tool) Execute(ctx context.Context, use gotato.ToolUse, progress gotato.
 	for attempt := 0; ; attempt++ {
 		session, err := t.set.connect(ctx)
 		if err != nil {
-			return gotato.ToolResult{}, err
+			return core.ToolResult{}, err
 		}
 		result, err := session.CallTool(ctx, params)
 		if err == nil {
@@ -74,13 +75,13 @@ func (t *tool) Execute(ctx context.Context, use gotato.ToolUse, progress gotato.
 		if attempt == 0 && errors.Is(err, sdk.ErrSessionMissing) && ctx.Err() == nil {
 			continue
 		}
-		return gotato.ToolResult{}, t.callFailure(err)
+		return core.ToolResult{}, t.callFailure(err)
 	}
 }
 
 // trackProgress registers progress for params under a new token and returns
 // the function that removes it.
-func (t *tool) trackProgress(params *sdk.CallToolParams, progress gotato.ToolProgressFunc) func() {
+func (t *tool) trackProgress(params *sdk.CallToolParams, progress core.ToolProgressFunc) func() {
 	// A server sends progress only to a call that carries a token.
 	token := fmt.Sprintf("gotato-%d", t.set.tokens.Add(1))
 	params.SetProgressToken(token)
@@ -98,10 +99,10 @@ func (t *tool) callFailure(err error) callError {
 
 // resultOrNeedsInput converts result, or is the failed Tool Result of a call
 // that asked for input.
-func resultOrNeedsInput(result *sdk.CallToolResult) gotato.ToolResult {
+func resultOrNeedsInput(result *sdk.CallToolResult) core.ToolResult {
 	if result.NeedsInput() {
-		return gotato.ToolResult{Status: gotato.ToolResultStatusFailed, SafeError: needsInput,
-			Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: needsInput}}}
+		return core.ToolResult{Status: core.ToolResultStatusFailed, SafeError: needsInput,
+			Content: []core.ContentPart{{Kind: core.ContentKindText, Text: needsInput}}}
 	}
 	return convertResult(result)
 }
@@ -131,20 +132,20 @@ const needsInput = "the MCP tool asked for input in the middle of the call (elic
 //	not destructive, closed world      write_local
 //	not destructive, open world        write_external
 //	anything else                      destructive
-func effectOf(a *sdk.ToolAnnotations) gotato.ToolEffect {
+func effectOf(a *sdk.ToolAnnotations) core.ToolEffect {
 	if a == nil {
-		return gotato.ToolEffectDestructive
+		return core.ToolEffectDestructive
 	}
 	if a.ReadOnlyHint {
-		return gotato.ToolEffectRead
+		return core.ToolEffectRead
 	}
 	if a.DestructiveHint == nil || *a.DestructiveHint {
-		return gotato.ToolEffectDestructive
+		return core.ToolEffectDestructive
 	}
 	if a.OpenWorldHint == nil || *a.OpenWorldHint {
-		return gotato.ToolEffectWriteExternal
+		return core.ToolEffectWriteExternal
 	}
-	return gotato.ToolEffectWriteLocal
+	return core.ToolEffectWriteLocal
 }
 
 // slimSchema drops what costs tokens in every request and tells the model
@@ -242,10 +243,10 @@ func slimList(value any) {
 //   - isError makes the Tool Result failed; its content is what the model reads.
 //   - _meta, on the result and on a content block, is copied as strings, without
 //     the gotato.MetaTag key, so a server cannot write tagged text as the system.
-func convertResult(result *sdk.CallToolResult) gotato.ToolResult {
-	out := gotato.ToolResult{Status: gotato.ToolResultStatusOK, Metadata: metaStrings(result.Meta)}
+func convertResult(result *sdk.CallToolResult) core.ToolResult {
+	out := core.ToolResult{Status: core.ToolResultStatusOK, Metadata: metaStrings(result.Meta)}
 	if result.IsError {
-		out.Status = gotato.ToolResultStatusFailed
+		out.Status = core.ToolResultStatusFailed
 	}
 	structured := structuredPart(result)
 	for _, content := range result.Content {
@@ -253,7 +254,7 @@ func convertResult(result *sdk.CallToolResult) gotato.ToolResult {
 		if !ok {
 			continue
 		}
-		if structured != nil && part.Kind == gotato.ContentKindText && sameJSON(part.Text, structured.Text) {
+		if structured != nil && part.Kind == core.ContentKindText && sameJSON(part.Text, structured.Text) {
 			continue
 		}
 		out.Content = append(out.Content, part)
@@ -261,7 +262,7 @@ func convertResult(result *sdk.CallToolResult) gotato.ToolResult {
 	if structured != nil {
 		out.Content = append(out.Content, *structured)
 	}
-	if out.Status == gotato.ToolResultStatusFailed {
+	if out.Status == core.ToolResultStatusFailed {
 		out.SafeError = firstText(out.Content, safeErrorLimit)
 		if out.SafeError == "" {
 			out.SafeError = "the MCP tool reported an error"
@@ -275,7 +276,7 @@ const safeErrorLimit = 200
 
 // structuredPart is the JSON Part of result's structuredContent, or nil when
 // it has none or cannot be encoded.
-func structuredPart(result *sdk.CallToolResult) *gotato.ContentPart {
+func structuredPart(result *sdk.CallToolResult) *core.ContentPart {
 	if result.StructuredContent == nil {
 		return nil
 	}
@@ -283,15 +284,15 @@ func structuredPart(result *sdk.CallToolResult) *gotato.ContentPart {
 	if err != nil {
 		return nil
 	}
-	return &gotato.ContentPart{Kind: gotato.ContentKindJSON, Text: string(encoded)}
+	return &core.ContentPart{Kind: core.ContentKindJSON, Text: string(encoded)}
 }
 
-func convertContent(content sdk.Content) (gotato.ContentPart, bool) {
+func convertContent(content sdk.Content) (core.ContentPart, bool) {
 	switch c := content.(type) {
 	case *sdk.TextContent:
-		return gotato.ContentPart{Kind: gotato.ContentKindText, Text: c.Text, Metadata: metaStrings(c.Meta)}, true
+		return core.ContentPart{Kind: core.ContentKindText, Text: c.Text, Metadata: metaStrings(c.Meta)}, true
 	case *sdk.ImageContent:
-		return gotato.ContentPart{Kind: gotato.ContentKindImage, Data: c.Data, MIMEType: c.MIMEType, Metadata: metaStrings(c.Meta)}, true
+		return core.ContentPart{Kind: core.ContentKindImage, Data: c.Data, MIMEType: c.MIMEType, Metadata: metaStrings(c.Meta)}, true
 	case *sdk.AudioContent:
 		return placeholder(fmt.Sprintf("[audio content, %s, %d bytes, not shown]", orUnknown(c.MIMEType), len(c.Data)), c.Meta), true
 	case *sdk.ResourceLink:
@@ -299,7 +300,7 @@ func convertContent(content sdk.Content) (gotato.ContentPart, bool) {
 	case *sdk.EmbeddedResource:
 		return convertEmbedded(c)
 	case nil:
-		return gotato.ContentPart{}, false
+		return core.ContentPart{}, false
 	default:
 		return placeholder(fmt.Sprintf("[%T content, not shown]", content), nil), true
 	}
@@ -322,23 +323,23 @@ func resourceLinkLine(c *sdk.ResourceLink) string {
 
 // convertEmbedded maps an embedded resource to a Part; it is false for one
 // with no resource.
-func convertEmbedded(c *sdk.EmbeddedResource) (gotato.ContentPart, bool) {
+func convertEmbedded(c *sdk.EmbeddedResource) (core.ContentPart, bool) {
 	if c.Resource == nil {
-		return gotato.ContentPart{}, false
+		return core.ContentPart{}, false
 	}
 	r := c.Resource
 	switch {
 	case r.Text != "":
 		return placeholder("[resource "+r.URI+"]\n"+r.Text, c.Meta), true
 	case strings.HasPrefix(r.MIMEType, "image/") && len(r.Blob) > 0:
-		return gotato.ContentPart{Kind: gotato.ContentKindImage, Data: r.Blob, MIMEType: r.MIMEType, Metadata: metaStrings(c.Meta)}, true
+		return core.ContentPart{Kind: core.ContentKindImage, Data: r.Blob, MIMEType: r.MIMEType, Metadata: metaStrings(c.Meta)}, true
 	default:
 		return placeholder(fmt.Sprintf("[embedded resource: %s, %s, %d bytes, not shown]", r.URI, orUnknown(r.MIMEType), len(r.Blob)), c.Meta), true
 	}
 }
 
-func placeholder(text string, meta sdk.Meta) gotato.ContentPart {
-	return gotato.ContentPart{Kind: gotato.ContentKindText, Text: text, Metadata: metaStrings(meta)}
+func placeholder(text string, meta sdk.Meta) core.ContentPart {
+	return core.ContentPart{Kind: core.ContentKindText, Text: text, Metadata: metaStrings(meta)}
 }
 
 func orUnknown(mime string) string {
@@ -387,9 +388,9 @@ func sameJSON(a, b string) bool {
 	return reflect.DeepEqual(left, right)
 }
 
-func firstText(parts []gotato.ContentPart, limit int) string {
+func firstText(parts []core.ContentPart, limit int) string {
 	for _, part := range parts {
-		if part.Kind == gotato.ContentKindText && part.Text != "" {
+		if part.Kind == core.ContentKindText && part.Text != "" {
 			return cutText(strings.TrimSpace(part.Text), limit)
 		}
 	}

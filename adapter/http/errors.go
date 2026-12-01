@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/store"
 )
@@ -40,44 +40,44 @@ type errorResponse struct {
 
 // statusOfCode is the HTTP status of each ErrorCode. Every code is listed, so
 // a new one cannot be left to a default by accident; the test over
-// gotato.ErrorCodes fails when one is missing.
-var statusOfCode = map[gotato.ErrorCode]int{
-	gotato.CodeInvalidArgument:  http.StatusBadRequest,
-	gotato.CodeNotSupported:     http.StatusBadRequest,
-	gotato.CodeNotFound:         http.StatusNotFound,
-	gotato.CodeSessionClosed:    http.StatusConflict,
-	gotato.CodeSessionClosing:   http.StatusConflict,
-	gotato.CodeInvalidState:     http.StatusConflict,
-	gotato.CodeBusy:             http.StatusConflict,
-	gotato.CodeConflict:         http.StatusConflict,
-	host.CodeCannotResume:       http.StatusConflict,
-	host.CodeNotWriter:          http.StatusConflict,
-	host.CodeAlreadyExists:      http.StatusConflict,
-	gotato.CodeStoreFailure:     http.StatusServiceUnavailable,
-	host.CodeOverloaded:         http.StatusServiceUnavailable,
-	host.CodeDraining:           http.StatusServiceUnavailable,
-	gotato.CodeLimitExceeded:    http.StatusTooManyRequests,
-	gotato.CodeContextOverflow:  http.StatusUnprocessableEntity,
-	gotato.CodeDeadlineExceeded: http.StatusGatewayTimeout,
+// core.ErrorCodes fails when one is missing.
+var statusOfCode = map[core.ErrorCode]int{
+	core.CodeInvalidArgument:  http.StatusBadRequest,
+	core.CodeNotSupported:     http.StatusBadRequest,
+	core.CodeNotFound:         http.StatusNotFound,
+	core.CodeSessionClosed:    http.StatusConflict,
+	core.CodeSessionClosing:   http.StatusConflict,
+	core.CodeInvalidState:     http.StatusConflict,
+	core.CodeBusy:             http.StatusConflict,
+	core.CodeConflict:         http.StatusConflict,
+	host.CodeCannotResume:     http.StatusConflict,
+	host.CodeNotWriter:        http.StatusConflict,
+	host.CodeAlreadyExists:    http.StatusConflict,
+	core.CodeStoreFailure:     http.StatusServiceUnavailable,
+	host.CodeOverloaded:       http.StatusServiceUnavailable,
+	host.CodeDraining:         http.StatusServiceUnavailable,
+	core.CodeLimitExceeded:    http.StatusTooManyRequests,
+	core.CodeContextOverflow:  http.StatusUnprocessableEntity,
+	core.CodeDeadlineExceeded: http.StatusGatewayTimeout,
 	// A Run that was aborted answers 200 with its canceled result; canceled
 	// reaches a status only when the caller left before anything ran, so the
 	// status is seen in the server's log, not by a client.
-	gotato.CodeCanceled:              http.StatusRequestTimeout,
-	gotato.CodeModelFailure:          http.StatusInternalServerError,
-	gotato.CodeModelProtocolFailure:  http.StatusInternalServerError,
-	gotato.CodeToolResolutionFailure: http.StatusInternalServerError,
-	gotato.CodeToolArgumentFailure:   http.StatusInternalServerError,
-	gotato.CodeToolExecutionFailure:  http.StatusInternalServerError,
-	gotato.CodeToolNotLoaded:         http.StatusInternalServerError,
-	gotato.CodeExtensionFailure:      http.StatusInternalServerError,
-	gotato.CodeInternalInvariant:     http.StatusInternalServerError,
+	core.CodeCanceled:              http.StatusRequestTimeout,
+	core.CodeModelFailure:          http.StatusInternalServerError,
+	core.CodeModelProtocolFailure:  http.StatusInternalServerError,
+	core.CodeToolResolutionFailure: http.StatusInternalServerError,
+	core.CodeToolArgumentFailure:   http.StatusInternalServerError,
+	core.CodeToolExecutionFailure:  http.StatusInternalServerError,
+	core.CodeToolNotLoaded:         http.StatusInternalServerError,
+	core.CodeExtensionFailure:      http.StatusInternalServerError,
+	core.CodeInternalInvariant:     http.StatusInternalServerError,
 }
 
 // StatusFor maps a runtime error to an HTTP status. It translates the error's
 // code; it decides nothing about whether the request ran or may be retried,
 // which the error says itself.
 func StatusFor(err error) int {
-	var runtimeErr *gotato.RuntimeError
+	var runtimeErr *core.RuntimeError
 	switch {
 	case errors.As(err, &runtimeErr):
 		if status, ok := statusOfCode[runtimeErr.Code]; ok {
@@ -95,8 +95,8 @@ func StatusFor(err error) int {
 // was not saved carry: the code and whether a retry may succeed. It returns
 // the error's RuntimeError too, when it has one, for the fields that only a
 // failure adds.
-func codedBody(err error) (out errorResponse, runtimeErr *gotato.RuntimeError) {
-	out.Retryable = gotato.Retryable(err)
+func codedBody(err error) (out errorResponse, runtimeErr *core.RuntimeError) {
+	out.Retryable = core.Retryable(err)
 	if errors.As(err, &runtimeErr) {
 		out.Code = string(runtimeErr.Code)
 	}
@@ -108,7 +108,7 @@ func codedBody(err error) (out errorResponse, runtimeErr *gotato.RuntimeError) {
 func failureOf(err error) errorResponse {
 	status := StatusFor(err)
 	out, runtimeErr := codedBody(err)
-	out.NotRun = gotato.NotRun(err)
+	out.NotRun = core.NotRun(err)
 	if runtimeErr != nil {
 		out.RecordEpoch = runtimeErr.Details["record_epoch"]
 		out.Writer = runtimeErr.Details["writer"]
@@ -145,14 +145,14 @@ func notSaved(err error) errorResponse {
 // writeFailure answers a failed Run or request: the status and body of the
 // error, and the headers a client or load balancer acts on.
 func writeFailure(w http.ResponseWriter, err error) {
-	if gotato.NotRun(err) {
+	if core.NotRun(err) {
 		w.Header().Set(NotRunHeader, "true")
 	}
-	if gotato.Retryable(err) {
+	if core.Retryable(err) {
 		w.Header().Set(RetryableHeader, "true")
 	}
 	// A Session busy on another Instance says when to retry.
-	if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
+	if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
 		if writer := runtimeErr.Details["writer"]; writer != "" && runtimeErr.Code == host.CodeNotWriter {
 			w.Header().Set(WriterHeader, writer)
 		}
@@ -183,7 +183,7 @@ func writeError(w http.ResponseWriter, status int, err error) {
 	}
 	switch status {
 	case http.StatusBadRequest:
-		resp.Code = string(gotato.CodeInvalidArgument)
+		resp.Code = string(core.CodeInvalidArgument)
 	case http.StatusRequestEntityTooLarge:
 		resp.Code = codeBodyTooLarge
 	case http.StatusBadGateway:

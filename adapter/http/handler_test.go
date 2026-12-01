@@ -18,6 +18,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -292,7 +293,7 @@ func TestAgentsReportMaxEffect(t *testing.T) {
 		Store: memStore(),
 	}, []profile.AgentProfile{
 		{Name: "open", Model: testkit.EchoModel{}},
-		{Name: "reader", Model: testkit.EchoModel{}, MaxEffect: gotato.ToolEffectRead},
+		{Name: "reader", Model: testkit.EchoModel{}, MaxEffect: core.ToolEffectRead},
 	}...))
 	if err != nil {
 		t.Fatal(err)
@@ -384,12 +385,12 @@ func TestInternalErrorsDoNotLeakStoreDetails(t *testing.T) {
 
 type overflowingModel struct{}
 
-func (overflowingModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
+func (overflowingModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	return nil, overflowErr{}
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (overflowingModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (overflowingModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 type overflowErr struct{}
 
@@ -426,7 +427,7 @@ func TestContextOverflowRunReportsItsCodeAndMapsTo422(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", status, body)
 	}
 	// The same error, returned as a call's error, is 422.
-	if got := httpapi.StatusFor(gotato.ErrorOf(gotato.CodeContextOverflow, "prompt is too long")); got != http.StatusUnprocessableEntity {
+	if got := httpapi.StatusFor(core.ErrorOf(core.CodeContextOverflow, "prompt is too long")); got != http.StatusUnprocessableEntity {
 		t.Fatalf("StatusFor(context_overflow) = %d, want 422", got)
 	}
 }
@@ -449,7 +450,7 @@ func TestForwardDoesNotFollowARedirectOutOfTheAllowList(t *testing.T) {
 
 	store := memStore()
 	entered, release := make(chan struct{}), make(chan struct{})
-	slow := testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	slow := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		close(entered)
 		select {
 		case <-release:
@@ -755,7 +756,7 @@ func TestListSessionsNeedsAStoreThatLists(t *testing.T) {
 	}
 	server := httptest.NewServer(httpapi.New(runner))
 	t.Cleanup(server.Close)
-	if _, err := runner.Sessions(context.Background(), store.ListQuery{}); !gotato.IsCode(err, gotato.CodeNotSupported) {
+	if _, err := runner.Sessions(context.Background(), store.ListQuery{}); !core.IsCode(err, core.CodeNotSupported) {
 		t.Fatalf("Runner.Sessions = %v, want not_supported", err)
 	}
 	status, body := call(t, server, http.MethodGet, "/v1/sessions", nil)

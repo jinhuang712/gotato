@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
@@ -30,18 +31,18 @@ import (
 // hangingModel streams nothing until its call ends, as a slow provider does.
 type hangingModel struct{}
 
-func (hangingModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
+func (hangingModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	return hangingStream{}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (hangingModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (hangingModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 type hangingStream struct{}
 
-func (hangingStream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
+func (hangingStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	<-ctx.Done()
-	return gotato.ModelEvent{}, ctx.Err()
+	return core.ModelEvent{}, ctx.Err()
 }
 
 func (hangingStream) Close() error { return nil }
@@ -92,7 +93,7 @@ func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
 			if runs[0].Status != gotato.RunStatusCanceled {
 				t.Fatalf("run = %+v, want canceled", runs[0])
 			}
-			if messages := view.Messages; len(messages) != 1 || gotato.TextOf(messages[0]) != "hello?" {
+			if messages := view.Messages; len(messages) != 1 || core.TextOf(messages[0]) != "hello?" {
 				t.Fatalf("messages = %+v, want the prompt kept", messages)
 			}
 			return
@@ -109,7 +110,7 @@ type gatedModel struct {
 	gate, started chan struct{}
 }
 
-func (m gatedModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m gatedModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	close(m.started)
 	select {
 	case <-m.gate:
@@ -120,7 +121,7 @@ func (m gatedModel) Stream(ctx context.Context, request gotato.ModelRequest) (go
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m gatedModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m gatedModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // A Run on a Session that runs on another instance waits, then answers 409
 // with Retry-After.
@@ -267,16 +268,16 @@ func TestSSEClientThatStopsReadingDoesNotSlowTheRun(t *testing.T) {
 // Turn, and a Session of it.
 func bulkRunSession(t *testing.T, calls int) (*host.Runner, record.Info) {
 	t.Helper()
-	uses := make([]gotato.ToolCall, calls)
+	uses := make([]core.ToolCall, calls)
 	for i := range uses {
-		uses[i] = gotato.ToolCall{ID: gotato.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
+		uses[i] = core.ToolCall{ID: core.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
 	}
 	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: memStore(),
 	}, []profile.AgentProfile{{
 		Name:  "bulk",
 		Model: testkit.NewFakeModel(testkit.ToolCalls(uses...), testkit.Text("done")),
-		Tools: []gotato.Tool{testkit.NewFakeTool("lookup", "found")},
+		Tools: []core.Tool{testkit.NewFakeTool("lookup", "found")},
 	}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -390,18 +391,18 @@ type drainGate struct {
 	started chan struct{}
 }
 
-func (m *drainGate) Stream(ctx context.Context, _ gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *drainGate) Stream(ctx context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	m.started <- struct{}{}
 	select {
 	case <-m.gate:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return testkit.NewFakeModel(testkit.Text("finished")).Stream(ctx, gotato.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text("finished")).Stream(ctx, core.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *drainGate) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *drainGate) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // startedModel reports each call of a hanging model as it starts.
 type startedModel struct {
@@ -409,13 +410,13 @@ type startedModel struct {
 	started chan struct{}
 }
 
-func (m startedModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m startedModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.started <- struct{}{}
 	return m.hangingModel.Stream(ctx, request)
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m startedModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m startedModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // sseFrame is one server-sent event.
 type sseFrame struct {
