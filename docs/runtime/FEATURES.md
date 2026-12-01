@@ -154,13 +154,9 @@ Features
 
 ## F1: Runs
 
-**Status:** ✅
-
 You define an Agent once and run it. A message goes in, the Loop calls the model and the tools it asks for until the model answers, and a settled result comes out. While it works you can change its course from any instance.
 
 ### F1.1: Run an Agent
-
-**Status:** ✅
 
 A Run is one pass of the Loop over a Session, from a message to the model's final answer. In a small program you run a Session directly; in a service you run it through the host or an HTTP request.
 
@@ -175,19 +171,13 @@ A Run is one pass of the Loop over a Session, from a message to the model's fina
 
 #### F1.1.1: Prompt
 
-**Status:** ✅
-
 A Prompt sends one message and returns when the Run settles.
 
 #### F1.1.2: Continue
 
-**Status:** ✅
-
 A Continue resumes the Loop with no new message, for a Run that stopped before the model answered. A request that sets both a prompt and continue is refused, since the prompt would be dropped without a word.
 
 ### F1.2: A settled result
-
-**Status:** ✅
 
 Every Run that starts ends with one of four statuses: `completed`, `failed`, `canceled` or `deadline_exceeded`. The result carries the final message, why the model stopped and the token usage.
 
@@ -206,8 +196,6 @@ Every Run that starts ends with one of four statuses: `completed`, `failed`, `ca
 - In a service the result and an error come together: the error says whether the request succeeded as a whole, and a result with a Session means a Run started and settled.
 
 ### F1.3: How a Run ends
-
-**Status:** ✅
 
 A Run ends when the model gives its final answer, or earlier for one of a few named reasons.
 
@@ -232,8 +220,6 @@ A Run ends when the model gives its final answer, or earlier for one of a few na
 
 ### F1.4: A Run's deadline
 
-**Status:** ✅
-
 A Run stops through its context. In a service an Agent has a Run timeout, 30 minutes by default, and negative means none. A task may shorten it ([F3.3.1: A task only narrows](#f331-a-task-only-narrows)), and a request's own timeout wins.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
@@ -248,8 +234,6 @@ A Run stops through its context. In a service an Agent has a Run timeout, 30 min
 - A request may not set a negative timeout; only an Agent may say "no deadline".
 
 ### F1.5: Steer a Run in flight
-
-**Status:** ✅
 
 While a Run works you can change its course without starting over, from any instance. A message either joins the Run in flight or, when none is going, starts a new one.
 
@@ -270,31 +254,21 @@ While a Run works you can change its course without starting over, from any inst
 
 #### F1.5.1: Steer
 
-**Status:** ✅
-
 A Steer is taken at the next Turn boundary. Up to 8 may wait; one more is refused with `limit_exceeded`.
 
 #### F1.5.2: Follow up
-
-**Status:** ✅
 
 A Follow up is taken where the Run would otherwise settle, and its Turns count as Turns of the same Run. Up to 4 may wait.
 
 #### F1.5.3: Interrupt
 
-**Status:** ✅
-
 An Interrupt takes effect at once. The model call in flight is canceled and its text kept as a Cut-off reply, a tool in flight finishes, and the message starts the next Turn of the same Run. A write cut in half by a tool can leave half a side effect, so a tool is never cut. It shares the Steer queue.
 
 #### F1.5.4: Stop
 
-**Status:** ✅
-
 A Stop cancels everything in flight, tools included, and each tool decides how to stop safely. The Run settles `canceled`. A Stop with no Run anywhere fails with `invalid_state`, and naming the Run makes a retry safe.
 
 ### F1.6: Messages outlive their Run
-
-**Status:** ✅
 
 A message the instance accepted is not lost because its Run ended. It becomes a following Run on the same Session, in the order accepted, and the first caller gets the first Run's result.
 
@@ -310,8 +284,6 @@ A message the instance accepted is not lost because its Run ended. It becomes a 
 - A message the writer accepted but had not saved is lost if the writer dies; the caller sees the stream end and sends it again.
 
 ### F1.7: Limits
-
-**Status:** ✅
 
 Each limit guards a real failure, a zero value means its default, and one past a queue's bound is refused with `limit_exceeded`.
 
@@ -334,8 +306,6 @@ Each limit guards a real failure, a zero value means its default, and one past a
 
 ### F1.8: Your code panics
 
-**Status:** ✅
-
 No call into your code can end the process or hold a lock of Gotato's. A panic costs the step it happened in.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -352,8 +322,6 @@ No call into your code can end the process or hold a lock of Gotato's. A panic c
 
 ### F1.9: Usage
 
-**Status:** ✅
-
 Every Run reports its token usage, cache reads and writes included. Gotato keeps no price table and reports no money.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
@@ -369,13 +337,9 @@ Every Run reports its token usage, cache reads and writes included. Gotato keeps
 
 ## F2: Sessions
 
-**Status:** ✅
-
 A Session is one conversation that runs an Agent. It keeps every Message, a record of each Run, its usage, its Events and every compaction, as its Record in the store.
 
 ### F2.1: Create a Session
-
-**Status:** ✅
 
 You create a Session with your own ID or a generated one, your metadata and a starting history. It answers a summary of the new Session.
 
@@ -393,8 +357,6 @@ You create a Session with your own ID or a generated one, your metadata and a st
 
 ### F2.2: Fork a Session
 
-**Status:** ✅
-
 A fork starts a new Session from another's history and records the parent and the position.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
@@ -411,8 +373,6 @@ A fork starts a new Session from another's history and records the parent and th
 
 ### F2.3: One Run at a time
 
-**Status:** ✅
-
 A Session runs one Run at a time. A second Run on a busy Session is refused with `busy` (HTTP 409), or waits, as the host's busy policy says.
 
 - **Design:** [11 A Session has one writer at a time](DESIGNS.md#11-a-session-has-one-writer-at-a-time)
@@ -427,8 +387,6 @@ A Session runs one Run at a time. A second Run on a busy Session is refused with
 - A message for the Run in flight is not a second Run ([F1.5: Steer a Run in flight](#f15-steer-a-run-in-flight)).
 
 ### F2.4: Your own metadata
-
-**Status:** ✅
 
 A Session holds your own fields, such as a chat ID or an owner, as metadata. The keys Gotato owns start with `gotato.`, and a caller that sets one is refused.
 
@@ -447,8 +405,6 @@ A Session holds your own fields, such as a chat ID or an owner, as metadata. The
 
 ### F2.5: Delete a Session
 
-**Status:** ✅
-
 Deleting a Session removes its Record. A Record created again under the same ID is a new Record, so an old writer is refused and an old stream ends.
 
 - **Design:** [1 The store is the only truth](DESIGNS.md#1-the-store-is-the-only-truth)
@@ -464,8 +420,6 @@ Deleting a Session removes its Record. A Record created again under the same ID 
 
 ### F2.6: Read a Session
 
-**Status:** ✅
-
 You read a Session's Record, its stored Events, and its summary, on any instance, straight from the store.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
@@ -478,13 +432,9 @@ You read a Session's Record, its stored Events, and its summary, on any instance
 
 ## F3: Agent profiles and tasks
 
-**Status:** ✅
-
 A host registers the Agents it runs as profiles, and the jobs that run again as tasks, from code or from a store of its own. The core runs without them.
 
 ### F3.1: Agent profiles
-
-**Status:** ✅
 
 A profile is the whole definition of a kind of Agent: its name, model, instruction, tools and tool sets, Effect cap, Sampling, extensions, Context builder, limits, compaction parts, read-back tool and Run timeout. How a host keeps its Sessions, such as the warm time, is the host's own setting.
 
@@ -502,25 +452,17 @@ A profile is the whole definition of a kind of Agent: its name, model, instructi
 
 #### F3.1.1: Register inline
 
-**Status:** ✅
-
 A profile written in your code is registered as a value. Only an inline profile can carry Go values: extensions, tool sources and compaction parts.
 
 #### F3.1.2: Register from a store
-
-**Status:** ✅
 
 A profile kept in your database is registered by name, and read from the store each time a Session is built. A stored profile is data only: a model name, tool and tool set names, numbers and text. It chooses from what your code offers in a name catalog and never adds to it; a name the catalog lacks is refused. The documents are kept by [F8.8: Keep definitions](#f88-keep-definitions).
 
 #### F3.1.3: Replace a profile
 
-**Status:** ✅
-
 A replaced profile reaches new and rebuilt Sessions, never a Run in flight.
 
 ### F3.2: A default Agent
-
-**Status:** ✅
 
 The host names the profile a request runs when it names none. With no default, such a request fails as an unknown Agent.
 
@@ -535,8 +477,6 @@ The host names the profile a request runs when it names none. With no default, s
 - A Run may name another registered Agent, which binds the Session to it from then on and repairs a Session whose stored Agent was dropped.
 
 ### F3.3: Task specs
-
-**Status:** ✅
 
 A task is a job that runs again, such as a report each morning: a name, its profile, a background text, and bounds that only narrow the profile.
 
@@ -554,31 +494,21 @@ A task is a job that runs again, such as a report each morning: a name, its prof
 
 #### F3.3.1: A task only narrows
 
-**Status:** ✅
-
 A task's tools and tool sets are some of its profile's, its Effect cap is no higher, its timeout no longer and its output limit no higher. Its other Sampling fields may differ. A task that widens its profile is refused with the bound named, and the check runs again each time the Session is built.
 
 #### F3.3.2: Run a task
-
-**Status:** ✅
 
 Running a task opens a new Session of its profile. The background is added once, after the instruction, so it is part of the cached prefix and never repeated.
 
 #### F3.3.3: Open a task Session with your own ID
 
-**Status:** ✅
-
 A create may name a task instead of an Agent, and the Session is then run by its ID like any other. An ID you derive, such as the job and the day, makes the create safe to retry: a second create is `already_exists` and makes no second Session.
 
 #### F3.3.4: A task Session keeps its spec
 
-**Status:** ✅
-
 The Record keeps the task as it was when the Session opened, so every instance builds the Session the same after the registered task changes. A task Session runs its task's profile and refuses another Agent.
 
 ### F3.4: List Agents and tasks
-
-**Status:** ✅
 
 The host lists the registered profiles with their Effect caps, and the registered tasks with the profile each runs, sorted by name.
 
@@ -594,13 +524,9 @@ The host lists the registered profiles with their Effect caps, and the registere
 
 ## F4: Context
 
-**Status:** ✅
-
 On every Turn Gotato builds what the model sees from the Session, in a fixed order so the provider can reuse its cached prefix. You can replace how it is built, and inspect it exactly as it is sent.
 
 ### F4.1: Built every Turn
-
-**Status:** ✅
 
 The Context is a value built from the Record on every Turn: the instruction, then the tools, then the Segments and the Transcript. It is never edited in place.
 
@@ -618,8 +544,6 @@ The Context is a value built from the Record on every Turn: the instruction, the
 
 ### F4.2: Laid out for the cache
 
-**Status:** ✅
-
 What never changes comes first and what grows comes last, and a change Gotato makes itself is appended at the end instead of rewritten at the top. A provider then serves most of each request from its cache.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
@@ -635,19 +559,13 @@ What never changes comes first and what grows comes last, and a change Gotato ma
 
 #### F4.2.1: Cache markers
 
-**Status:** ✅
-
 On the Anthropic wire, cache markers go after the system part, after the tools and on the last message; up to the last four are kept.
 
 #### F4.2.2: A cache key
 
-**Status:** ✅
-
 A cache key rides on every request, so a provider serves one conversation from one cache. In a service it is a hash of the Session ID, and a fork keeps its parent's.
 
 ### F4.3: Reasoning goes back for the current Round
-
-**Status:** ✅
 
 When the model's facts say the provider takes back only the current Round's reasoning, Gotato sends the reasoning of the current Round and drops the earlier, at the moment a new Round begins.
 
@@ -662,8 +580,6 @@ When the model's facts say the provider takes back only the current Round's reas
 - Without the fact every reasoning artifact is sent, which a provider accepts.
 
 ### F4.4: Notices
-
-**Status:** ✅
 
 Gotato, your service or an extension sometimes has to tell the model something that is not the user's words. A notice is a message of its own kind, so the model does not take it for the user and no new Round begins.
 
@@ -684,25 +600,17 @@ Gotato, your service or an extension sometimes has to tell the model something t
 
 #### F4.4.1: Your own notice
 
-**Status:** ✅
-
 You send a notice with a kind of your own and its text. The call answers at once with the notice's number (HTTP 202) and never waits for the model. Your notice survives its writer: the next Run on any instance queues it again. An empty kind or text, or one of Gotato's own kinds, is refused with `invalid_argument`; a full queue or a notice over the message limit is refused with `limit_exceeded`.
 
 #### F4.4.2: The continue notice
-
-**Status:** ✅
 
 When a reply stops at the output limit, the Run asks the model to go on, up to the number of times you allow; it is off by default.
 
 #### F4.4.3: The time-away notice
 
-**Status:** ✅
-
 When a message starts a Run after 30 minutes idle, the model is told how long the user was away and the time now. The host sets the threshold, and a negative value turns it off. Gotato's own notices are not kept: a leftover is dropped with its Run, and the time away is worked out again from the last Run's end.
 
 ### F4.5: Your own Context
-
-**Status:** ✅
 
 Retrieval, a window, or any other way to choose what the model sees is your own Context builder, set on the Agent.
 
@@ -715,8 +623,6 @@ Retrieval, a window, or any other way to choose what the model sees is your own 
 - A team adds the three most relevant documents to each request with a builder of its own.
 
 ### F4.6: Inspect the next request
-
-**Status:** ✅
 
 You can see the request the next Turn would send, built as a Run builds it, without calling the model.
 
@@ -735,13 +641,9 @@ You can see the request the next Turn would send, built as a Run builds it, with
 
 ## F5: Compaction
 
-**Status:** ✅
-
 A Session can live for weeks, and a long Run can outgrow the window. Compaction works in two levels: it closes what came since the last Checkpoint into a Segment, and when the Segments grow past their budget it merges the oldest. Nothing moved out of the model's view becomes unreadable.
 
 ### F5.1: Close a Segment
-
-**Status:** ✅
 
 A compaction closes what came since the last Checkpoint, less a kept tail, into one Segment, and appends a Checkpoint that lists the Segments the Context uses.
 
@@ -757,19 +659,13 @@ A compaction closes what came since the last Checkpoint, less a kept tail, into 
 
 #### F5.1.1: The Record is never rewritten
 
-**Status:** ✅
-
 The Messages a compaction covers stay in the Record; they are no longer loaded into the Context.
 
 #### F5.1.2: A Segment is written once
 
-**Status:** ✅
-
 A Segment never changes after it is closed, so the cached prefix before the newest Segment holds.
 
 #### F5.1.3: What a Segment keeps
-
-**Status:** ✅
 
 Code builds the Segment, so what it keeps never depends on a model.
 
@@ -782,19 +678,13 @@ Code builds the Segment, so what it keeps never depends on a model.
 
 #### F5.1.4: The Recap
 
-**Status:** ✅
-
 The Recap ends a Segment: what happened, the key facts, the decisions, what is still open and where it stands. It is the one part a model writes, the Agent's own on the cached prefix. It is off by default, and a team turns it on only after its own check on its model endpoint passes. A Segment with no Recap, or one whose Recap broke the rules, is kept without one, and the compaction says why. Not yet run against a real model.
 
 #### F5.1.5: The kept tail
 
-**Status:** ✅
-
 The latest Run's Turns stay as they were after the Segments, up to 20K tokens and at most a quarter of the window, so a compaction always frees room. The cut falls on a Turn boundary, so a tool call keeps its result, and the tail always holds at least the latest Turn. When the provider takes back only the current Round's reasoning, the kept tail loses its reasoning.
 
 ### F5.2: Merge Segments
-
-**Status:** ✅
 
 Segments have a token budget. Past it, the oldest merge into one Segment, so a Session of any age still fits.
 
@@ -808,31 +698,21 @@ Segments have a token budget. Past it, the oldest merge into one Segment, so a S
 
 #### F5.2.1: The Segment budget
 
-**Status:** ✅
-
 The budget is half the ceiling, or 32K tokens with no ceiling.
 
 #### F5.2.2: The merged Segment
-
-**Status:** ✅
 
 The merged Segment always opens the Context and is named by the range it stands for, such as 1-3. A merge replaces two or more of the oldest Segments, by default enough to bring them under half the budget.
 
 #### F5.2.3: A Recap of the Recaps
 
-**Status:** ✅
-
 The merged Segment's Recap is written by the model from the Recaps alone, or by code as a digest when no model writes it.
 
 #### F5.2.4: The one rewrite of what was sent
 
-**Status:** ✅
-
 A merge changes the start of the Context, so the next request is read at full price once. This is the cost of a Session that never outgrows the window, paid rarely and at a known moment.
 
 ### F5.3: Read back
-
-**Status:** ✅
 
 Nothing moved out of the model's view is unreadable. The model reads any Segment back in full, and any message or tool result by its reference. A merged Segment's originals stay readable by their own numbers.
 
@@ -850,8 +730,6 @@ Nothing moved out of the model's view is unreadable. The model reads any Segment
 
 ### F5.4: The ceiling
 
-**Status:** ✅
-
 The ceiling is the size a Context may reach: the model's window less the larger of 10% of it and 16K tokens, unless the Agent sets its own. It is a hard line, not a cost knob.
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view), [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -868,8 +746,6 @@ The ceiling is the size a Context may reach: the model's window less the larger 
 
 ### F5.5: When it runs
 
-**Status:** ✅
-
 Each compaction records why it ran.
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view)
@@ -882,37 +758,25 @@ Each compaction records why it ran.
 
 #### F5.5.1: Past the ceiling
 
-**Status:** ✅
-
 Before any model call, mid-Run included, a Context past the ceiling is compacted, and merged too when that brings the Segments past their budget.
 
 #### F5.5.2: After a refusal as too long
-
-**Status:** ✅
 
 When the provider refuses a request as too long before any output, the Session compacts and sends the call again, once per Turn.
 
 #### F5.5.3: When idle
 
-**Status:** ✅
-
 A warm Session idle until five minutes before its prompt cache or its warm time would end is compacted, when at least 20K tokens came since the last Checkpoint; below that we consider the model call to cost more than it saves. It runs outside any Run, and a message that arrives cancels it. It is on by default and can be turned off.
 
 #### F5.5.4: Past the Segment budget
-
-**Status:** ✅
 
 At the start of a Run, when the Segments are past their budget and there is nothing new to close, the Session merges alone.
 
 #### F5.5.5: On demand
 
-**Status:** ✅
-
 You compact a Session by a call, keeping a number of recent messages, or only when enough has come since the last Checkpoint. It answers that it did nothing when there is nothing to close or too little. During a drain it is refused as `draining`.
 
 ### F5.6: Replace a part
-
-**Status:** ✅
 
 When to compact, where to cut, how a Segment reads, who writes the Recap and how many Segments merge are parts a team can replace. The frame that writes the batch and keeps the guarantees is fixed.
 
@@ -929,13 +793,9 @@ When to compact, where to cut, how a Segment reads, who writes the Recap and how
 
 ## F6: Tools
 
-**Status:** ✅
-
 A tool is one thing an Agent can do, and each declares how much it can change: its Effect. The tools a Session offers can change while it runs.
 
 ### F6.1: A Go function as a tool
-
-**Status:** ✅
 
 A Go function becomes a tool, its input schema comes from the Go type, and every call is checked against it before the tool runs.
 
@@ -950,8 +810,6 @@ A Go function becomes a tool, its input schema comes from the Go type, and every
 - A tool learns the Session a call belongs to, so an extension that asks a person knows which conversation to ask in.
 
 ### F6.2: Effect and the cap
-
-**Status:** ✅
 
 Every tool declares its Effect: `read`, `write_local`, `write_external` or `destructive`, and a tool that declares none counts as destructive. An Agent may set a cap, and a tool above it is never seen.
 
@@ -969,8 +827,6 @@ Every tool declares its Effect: `read`, `write_local`, `write_external` or `dest
 
 ### F6.3: Mistakes go back to the model
 
-**Status:** ✅
-
 An unknown tool, arguments that are not valid JSON or fail the schema, and a tool's own error come back to the model as a failed result, and the Run goes on.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -986,8 +842,6 @@ An unknown tool, arguments that are not valid JSON or fail the schema, and a too
 
 ### F6.4: Tools in parallel
 
-**Status:** ✅
-
 Tools run one at a time by default. With a higher limit, up to that many run at once, and their results keep the order the model asked for. A tool marked sequential always runs alone.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -999,8 +853,6 @@ Tools run one at a time by default. With a higher limit, up to that many run at 
 - A team lets three read tools run together and keeps its write tools sequential.
 
 ### F6.5: Tool sets
-
-**Status:** ✅
 
 A tool set is a group of tools with a name, a description and one source, such as an MCP server. Its tools are named `<set>.<tool>`, and the namespace is the set's.
 
@@ -1018,8 +870,6 @@ A tool set is a group of tools with a name, a description and one source, such a
 
 #### F6.5.1: Three install modes
 
-**Status:** ✅
-
 | Mode | What the model sees |
 |---|---|
 | active | every tool of the set, always |
@@ -1028,19 +878,13 @@ A tool set is a group of tools with a name, a description and one source, such a
 
 #### F6.5.2: A set that fails
 
-**Status:** ✅
-
 A tool set that fails to resolve is skipped whole. The catalog keeps its description marked unavailable, the other tools work, and a warning comes once per Run while it stays down.
 
 #### F6.5.3: Switch a tool per Session
 
-**Status:** ✅
-
 A host switches one tool on or off for one Session, without touching the Agent. A tool switched off is never in the catalog, found or loaded. It is a Go call; over HTTP there is no tool listing or switch.
 
 ### F6.6: Tool search
-
-**Status:** ✅
 
 A service can offer hundreds of tools. The model reads a catalog and loads the tools it needs one by one, so the request grows only by those.
 
@@ -1061,8 +905,6 @@ A service can offer hundreds of tools. The model reads a catalog and loads the t
 
 ### F6.7: Large results
 
-**Status:** ✅
-
 A text result over one page is kept whole in the Record, and the model gets a preview and a reference and reads the rest in pages.
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view)
@@ -1081,13 +923,9 @@ A text result over one page is kept whole in the Record, and the model gets a pr
 
 ## F7: Model
 
-**Status:** ✅
-
 A provider is configuration, not code. The model bridge has four layers, each with a default a team can replace, and any vendor that speaks a supported wire API works without new code.
 
 ### F7.1: Three wire APIs
-
-**Status:** ✅
 
 Gotato speaks Chat Completions, Responses and Anthropic Messages, each implemented once. A connection is an endpoint, a key and headers; an empty key sends none, so a local server works.
 
@@ -1104,8 +942,6 @@ Gotato speaks Chat Completions, Responses and Anthropic Messages, each implement
 - Gotato sends no cache markers on the chat wire, so a gain there needs something between you and the model to add them.
 
 ### F7.2: State a model's facts
-
-**Status:** ✅
 
 The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it.
 
@@ -1128,8 +964,6 @@ The model bridge reads nothing from an address or a name. The team states what a
 
 ### F7.3: Sampling
 
-**Status:** ✅
-
 Temperature, the output limit and reasoning settings are set per Agent, under the model's own defaults field by field. A task may lower the output limit ([F3.3.1: A task only narrows](#f331-a-task-only-narrows)).
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
@@ -1144,8 +978,6 @@ Temperature, the output limit and reasoning settings are set per Agent, under th
 - The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent.
 
 ### F7.4: Retries
-
-**Status:** ✅
 
 A call is sent again when no response came, on 429 except a hard quota, on 500, 502, 503, 504 or 529, or when the error says rate-limited, overloaded or unavailable. A provider's wait wins over the backoff.
 
@@ -1164,8 +996,6 @@ A call is sent again when no response came, on 429 except a hard quota, on 500, 
 
 ### F7.5: A request refused as too long
 
-**Status:** ✅
-
 A 400 or 413 that says the request is too long, or a stop for the context window mid-reply, is recognized as `context_overflow`. The Session compacts and tries once more ([F5.5.2: After a refusal as too long](#f552-after-a-refusal-as-too-long)).
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view)
@@ -1177,8 +1007,6 @@ A 400 or 413 that says the request is too long, or a stop for the context window
 - A team's provider words its refusal differently, and the team adds the wording to the default classifier.
 
 ### F7.6: Recover a cut stream
-
-**Status:** ✅
 
 A reply cut off partway does not fail the Run. A stream cut after some output is asked for again, the way one cut before any output is.
 
@@ -1196,8 +1024,6 @@ A reply cut off partway does not fail the Run. A stream cut after some output is
 
 ### F7.7: Prompt cache retention
 
-**Status:** ✅
-
 The team states how long its provider keeps the prompt cache, once, on the model. Gotato asks the provider for that cache and times idle compaction by it.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
@@ -1214,8 +1040,6 @@ The team states how long its provider keeps the prompt cache, once, on the model
 - Gotato does not refresh a warm Session's cache.
 
 ### F7.8: Replace a layer
-
-**Status:** ✅
 
 Each layer of the bridge has a default a team can replace.
 
@@ -1236,13 +1060,9 @@ Each layer of the bridge has a default a team can replace.
 
 ## F8: Store
 
-**Status:** ✅
-
 Every Session is saved to a store as its Record, an append-only log. The store is the truth, and an instance's memory is a cache.
 
 ### F8.1: Memory store
-
-**Status:** ✅
 
 The memory store keeps Records in the process, for tests and short-lived programs.
 
@@ -1255,8 +1075,6 @@ The memory store keeps Records in the process, for tests and short-lived program
 - A developer tests an agent with the memory store and no setup.
 
 ### F8.2: File store
-
-**Status:** ✅
 
 The file store keeps Records on local disk for one process, and a crash never tears a write.
 
@@ -1272,8 +1090,6 @@ The file store keeps Records on local disk for one process, and a crash never te
 - Its liveness uses the local clock, so one directory shared across machines needs synced clocks.
 
 ### F8.3: Your own store
-
-**Status:** ✅
 
 A team backs the store with the database it already runs. The contract is two Extensions, Records and Liveness, and each call is one ordinary conditional write or read.
 
@@ -1291,8 +1107,6 @@ A team backs the store with the database it already runs. The contract is two Ex
 
 ### F8.4: Conformance suite
 
-**Status:** ✅
-
 A suite runs every rule of the contract against an adapter, with several handles standing for several instances.
 
 - **Design:** [1 The store is the only truth](DESIGNS.md#1-the-store-is-the-only-truth)
@@ -1307,8 +1121,6 @@ A suite runs every rule of the contract against an adapter, with several handles
 - Its own tests check that it fails adapters that break a rule.
 
 ### F8.5: An append-only Record
-
-**Status:** ✅
 
 Every step is appended as it happens, at a position the store never gives twice. A compaction appends a Checkpoint, and a load reads from the last one.
 
@@ -1325,8 +1137,6 @@ Every step is appended as it happens, at a position the store never gives twice.
 
 ### F8.6: Session IDs
 
-**Status:** ✅
-
 A Session ID is at most 100 bytes of valid UTF-8 with no control character, slash, backslash, `..` or leading dot. Every store refuses another with `invalid_argument`.
 
 - **Design:** [1 The store is the only truth](DESIGNS.md#1-the-store-is-the-only-truth)
@@ -1340,8 +1150,6 @@ A Session ID is at most 100 bytes of valid UTF-8 with no control character, slas
 - A store may refuse more: the file store spells uppercase and non-ASCII characters in the directory name and refuses a name past 200 bytes.
 
 ### F8.7: List Sessions
-
-**Status:** ✅
 
 A store with a lister gives a page of Session summaries, most recently updated first, with a cursor for the next.
 
@@ -1359,8 +1167,6 @@ A store with a lister gives a page of Session summaries, most recently updated f
 
 ### F8.8: Keep definitions
 
-**Status:** ✅
-
 An optional store keeps profile and task documents by kind and name, and knows nothing of what they mean ([F3.1.2: Register from a store](#f312-register-from-a-store)).
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
@@ -1375,13 +1181,9 @@ An optional store keeps profile and task documents by kind and name, and knows n
 
 ## F9: Many instances
 
-**Status:** ✅
-
 A host runs Sessions inside your service on as many instances as you run. Any instance answers a request as if it were the only one, and no Session is bound to an instance. Gotato builds no network between instances: your load balancer routes.
 
 ### F9.1: Every step saved as it happens
-
-**Status:** ✅
 
 The prompt, a model call before it is made, a streaming reply every second or 4 KiB, the reply, tools before they run and each tool result are written as they happen. A crash loses at most the step in flight.
 
@@ -1397,8 +1199,6 @@ The prompt, a model call before it is made, a streaming reply every second or 4 
 
 ### F9.2: One writer per Session
 
-**Status:** ✅
-
 One instance writes a Session at a time, through a claim in the store. A second instance that tries stops before it calls the model.
 
 - **Design:** [11 A Session has one writer at a time](DESIGNS.md#11-a-session-has-one-writer-at-a-time)
@@ -1413,8 +1213,6 @@ One instance writes a Session at a time, through a claim in the store. A second 
 
 ### F9.3: Takeover
 
-**Status:** ✅
-
 When a Session's writer is gone or idle, any instance claims it, loads it from the last Checkpoint and serves the request.
 
 - **Design:** [8 No instance is special](DESIGNS.md#8-no-instance-is-special), [11 A Session has one writer at a time](DESIGNS.md#11-a-session-has-one-writer-at-a-time)
@@ -1428,8 +1226,6 @@ When a Session's writer is gone or idle, any instance claims it, loads it from t
 - A Session whose writer died waits until the dead instance's row expires, 10 s by default.
 
 ### F9.4: Instance liveness
-
-**Status:** ✅
 
 Each instance keeps one row in the store, timed by the store's clock. When the row expires, the instance's claims end with no write, so its Sessions are free.
 
@@ -1447,8 +1243,6 @@ Each instance keeps one row in the store, timed by the store's clock. When the r
 
 ### F9.5: A request on the wrong instance
 
-**Status:** ✅
-
 Your load balancer should send every request for a Session to its writer, by a consistent hash on the `session-id` header. When it misses, the request still runs once.
 
 - **Design:** [8 No instance is special](DESIGNS.md#8-no-instance-is-special), [11 A Session has one writer at a time](DESIGNS.md#11-a-session-has-one-writer-at-a-time)
@@ -1461,19 +1255,13 @@ Your load balancer should send every request for a Session to its writer, by a c
 
 #### F9.5.1: A new Run
 
-**Status:** ✅
-
 A Run for a Session in use by its live writer waits for the release up to a bound, 5 s by default, then claims it. Past the bound it answers 409 with a retry time.
 
 #### F9.5.2: A message for a Run elsewhere
 
-**Status:** ✅
-
 A Steer, Follow up, Interrupt, notice or Stop for a Run another instance writes is answered `not_writer`, not run and retryable, with the writer's address when the host has one. With no Run going the instance takes the Session over instead. Gotato never connects to the address itself; over HTTP it can forward ([F12.5: Forward to the writer](#f125-forward-to-the-writer)).
 
 ### F9.6: Warm Sessions
-
-**Status:** ✅
 
 After a Run the Session stays in memory with no claim, for 60 idle minutes by default. Before each Run the instance checks the stored head and reloads if another instance wrote since.
 
@@ -1490,8 +1278,6 @@ After a Run the Session stays in memory with no claim, for 60 idle minutes by de
 
 ### F9.7: The memory limit
 
-**Status:** ✅
-
 The instance counts the Sessions it holds in memory, warm ones included. Past the limit the longest idle is evicted first, and a Run is refused only when every live Session is running.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -1506,8 +1292,6 @@ The instance counts the Sessions it holds in memory, warm ones included. Past th
 - Up to 10,000 warm Sessions are kept by default: at 100 Messages each they hold about 430 MB, which GOALS.md keeps as measured.
 
 ### F9.8: Admission
-
-**Status:** ✅
 
 The host asks your rule whether a Run may start, with the caller's context and the instance's counts. Its default is no limit; a simple limit on Runs at once is built in.
 
@@ -1526,8 +1310,6 @@ The host asks your rule whether a Run may start, with the caller's context and t
 
 ### F9.9: Drain
 
-**Status:** ✅
-
 On a stop signal, or a call from your endpoint, the instance stops taking new Runs and lets every Run finish, save and release.
 
 - **Design:** [8 No instance is special](DESIGNS.md#8-no-instance-is-special)
@@ -1544,13 +1326,9 @@ On a stop signal, or a call from your endpoint, the instance stops taking new Ru
 
 ## F10: Events
 
-**Status:** ✅
-
 Every step of a Session is an Event, so you can watch, log or measure it. A Session never waits for a reader.
 
 ### F10.1: The Record is the Event log
-
-**Status:** ✅
 
 A stored Event is an entry of the Record, and its number is its position there, so every instance reads the same number. It reaches subscribers only after it is written.
 
@@ -1579,8 +1357,6 @@ A stored Event is an entry of the Record, and its number is its position there, 
 
 ### F10.2: Subscribe to a Session
 
-**Status:** ✅
-
 A subscriber follows a Session from any stored Event's number, first from the Record and then live, across Runs and on any instance.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
@@ -1597,8 +1373,6 @@ A subscriber follows a Session from any stored Event's number, first from the Re
 
 ### F10.3: A subscriber that falls behind
 
-**Status:** ✅
-
 A slow subscriber never slows the Run. It catches up from the Record by number and rejoins live, so it never misses a stored Event; only partial text can be skipped, and the Run's result has the final text.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -1610,8 +1384,6 @@ A slow subscriber never slows the Run. It catches up from the Record by number a
 - A browser on a slow network falls behind a long answer, and still shows every step.
 
 ### F10.4: Watch an instance
-
-**Status:** ✅
 
 An instance's stream carries every Event of every Session on it, plus the instance's own: requests that arrive, wait or are refused, claims lost, liveness lapsed, Sessions loaded, saved, unloaded or deleted, and store writes that failed.
 
@@ -1628,8 +1400,6 @@ An instance's stream carries every Event of every Session on it, plus the instan
 
 ### F10.5: Events a later version adds
 
-**Status:** ✅
-
 A kind a later version adds reads back as an unknown Event, so an older reader never fails on a newer Record.
 
 - **Design:** [12 The contract is versioned, and a break is written down](DESIGNS.md#12-the-contract-is-versioned-and-a-break-is-written-down)
@@ -1642,13 +1412,9 @@ A kind a later version adds reads back as an unknown Event, so an older reader n
 
 ## F11: Extensions
 
-**Status:** ✅
-
 Extensions add behavior at fixed points of the Loop without forking it. Each runs on the Run's goroutine, so a slow extension slows the Run. An error from one ends the Run, keeping a Gotato code or `extension_failure`. There is no observer stage: a service reads Events.
 
 ### F11.1: Before a model call
-
-**Status:** ✅
 
 Before every model call, with no tool call open, an extension may rewrite the Transcript. Automatic compaction is one.
 
@@ -1662,8 +1428,6 @@ Before every model call, with no tool call open, an extension may rewrite the Tr
 
 ### F11.2: Shape what the model sees
 
-**Status:** ✅
-
 After the Context is built and before it is sent, an extension may change it, and another may change how Messages are converted for the model.
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
@@ -1675,8 +1439,6 @@ After the Context is built and before it is sent, an extension may change it, an
 - A team masks customer emails in every request.
 
 ### F11.3: Before a tool
-
-**Status:** ✅
 
 Before a tool runs, an extension may refuse the call, and the model reads why.
 
@@ -1690,8 +1452,6 @@ Before a tool runs, an extension may refuse the call, and the model reads why.
 
 ### F11.4: After a tool
 
-**Status:** ✅
-
 After a tool runs, an extension sees the call and its result.
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
@@ -1703,8 +1463,6 @@ After a tool runs, an extension sees the call and its result.
 - A team counts the calls of each tool for its own report.
 
 ### F11.5: At a Turn's end
-
-**Status:** ✅
 
 At the end of a Turn an extension may stop the Run, and records why.
 
@@ -1718,8 +1476,6 @@ At the end of a Turn an extension may stop the Run, and records why.
 
 ### F11.6: Advisory extensions
 
-**Status:** ✅
-
 An extension marked advisory may fail without failing the Run; its failure is stored with the stage. One whose own advisory check panics counts as blocking.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
@@ -1732,13 +1488,9 @@ An extension marked advisory may fail without failing the Run; its failure is st
 
 ## F12: HTTP API
 
-**Status:** ✅
-
 A bot, a job or another service talks to Sessions like any other API. The handler is an optional adapter in a module of its own that you mount on your own mux, and it only translates the host's calls and errors. Authentication, logging and access control are yours: wrap the handler.
 
 ### F12.1: Routes
-
-**Status:** ✅
 
 Every host call has a route.
 
@@ -1765,8 +1517,6 @@ Every host call has a route.
 - The body is capped at 1 MiB.
 
 ### F12.2: Status codes and errors
-
-**Status:** ✅
 
 A Run that settles failed, canceled or past its deadline still answers 200 with the outcome in the body. Only problems with the request itself use other statuses.
 
@@ -1799,8 +1549,6 @@ A Run that settles failed, canceled or past its deadline still answers 200 with 
 
 ### F12.3: Stream a Run
 
-**Status:** ✅
-
 A streamed Run sends each Event as a server-sent event and ends with the Run's result.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
@@ -1818,8 +1566,6 @@ A streamed Run sends each Event as a server-sent event and ends with the Run's r
 
 ### F12.4: Watch a Session and resume
 
-**Status:** ✅
-
 A Session's stream sends the stored Events after a number, then the live ones across Runs, on any instance. A client that drops reconnects with the last number it saw.
 
 - **Design:** [8 No instance is special](DESIGNS.md#8-no-instance-is-special)
@@ -1835,8 +1581,6 @@ A Session's stream sends the stored Events after a number, then the live ones ac
 - A drain ends a stream with a reconnect and a short wait spread between clients; any other end is an error with no reconnect.
 
 ### F12.5: Forward to the writer
-
-**Status:** ✅
 
 When you turn it on, the handler forwards a message, notice or Stop for a Run on another instance to the writer, only to addresses your rule accepts.
 
@@ -1854,13 +1598,9 @@ When you turn it on, the handler forwards a message, notice or Stop for a Run on
 
 ## F13: MCP adapter
 
-**Status:** ✅
-
 Tools a team already runs as MCP servers reach a Session as a tool set. The adapter is a module of its own, and no core package imports it. A server is one tool set, and its tools are `<server>.<tool>`.
 
 ### F13.1: Connect a server
-
-**Status:** ✅
 
 A server connects over streamable HTTP, used without state so any instance can make any call, or as a subprocess shared by the instance's Sessions.
 
@@ -1879,8 +1619,6 @@ A server connects over streamable HTTP, used without state so any instance can m
 
 ### F13.2: Effect from the server's annotations
 
-**Status:** ✅
-
 A tool's Effect comes from the server's annotations: read-only is `read`, non-destructive in a closed world is `write_local`, non-destructive in an open world is `write_external`, and anything else is `destructive`.
 
 - **Design:** [7 What an Agent may do is read from its definition](DESIGNS.md#7-what-an-agent-may-do-is-read-from-its-definition)
@@ -1897,8 +1635,6 @@ A tool's Effect comes from the server's annotations: read-only is `read`, non-de
 
 ### F13.3: Authentication per call
 
-**Status:** ✅
-
 Authentication is your HTTP client: a fixed header, a refreshing token or mutual TLS. A round tripper can send the end user's token on each call, though the connection is shared.
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
@@ -1910,8 +1646,6 @@ Authentication is your HTTP client: a fixed header, a refreshing token or mutual
 - A team calls a server as the user who asked, with that user's token.
 
 ### F13.4: Filter and rename tools
-
-**Status:** ✅
 
 A team leaves a tool out, or changes only the name the model sees, before the model sees either. The adapter reports the tools it left out and why.
 
@@ -1926,8 +1660,6 @@ A team leaves a tool out, or changes only the name the model sees, before the mo
 - A rename changes only the model's name; the Effect, the filter and the call to the server use the server's own.
 
 ### F13.5: Results and progress
-
-**Status:** ✅
 
 A server's result becomes what the model reads: text, images, structured content as JSON, and one line for what cannot be shown. A server's error is a failed result the model reads.
 
@@ -1946,13 +1678,9 @@ A server's result becomes what the model reads: text, images, structured content
 
 ## F14: Library
 
-**Status:** ✅
-
 Gotato is a library you add with `go get`, and it builds, tests and deploys with your service.
 
 ### F14.1: Runs with no server or database
-
-**Status:** ✅
 
 A small program builds an agent with a model and nothing else, and runs it in-process; a server, a daemon and a database are all optional.
 
@@ -1966,8 +1694,6 @@ A small program builds an agent with a model and nothing else, and runs it in-pr
 
 ### F14.2: Layers that import only downward
 
-**Status:** ✅
-
 Each package is one layer and imports only the layers below it, and a test fails when the order breaks. The core imports only the standard library and `models`, the vocabulary it shares with a model, which is a module of its own and imports the standard library alone.
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
@@ -1979,8 +1705,6 @@ Each package is one layer and imports only the layers below it, and a test fails
 - A developer uses the core alone and never pulls in the host or a store.
 
 ### F14.3: Modules you opt into
-
-**Status:** ✅
 
 The model layer (`models`), the HTTP and MCP adapters and the harness are modules of their own. No core package imports an adapter or the harness, and `models` requires no other module of this repository. The root module depends on `models` and on one YAML library, which only the test tools use.
 
@@ -1996,8 +1720,6 @@ The model layer (`models`), the HTTP and MCP adapters and the harness are module
 
 ### F14.4: A small footprint
 
-**Status:** ✅
-
 A program that imports the agent, the host, the file store, the HTTP handler and the model bridge and does nothing else links a small fraction of the modules and packages that Google ADK for Go needs, into a smaller binary. GOALS.md keeps the measurement and its date.
 
 - **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
@@ -2010,8 +1732,6 @@ A program that imports the agent, the host, the file store, the HTTP handler and
 
 ### F14.5: A versioned contract
 
-**Status:** ✅
-
 The Go API, the HTTP contract and the shape of a saved Session change only through versioned breaks, each with a before-and-after note. The health route reports the HTTP contract version.
 
 - **Design:** [12 The contract is versioned, and a break is written down](DESIGNS.md#12-the-contract-is-versioned-and-a-break-is-written-down)
@@ -2023,8 +1743,6 @@ The Go API, the HTTP contract and the shape of a saved Session change only throu
 - A team upgrades and reads a before-and-after note for every break.
 
 ### F14.6: Test kit
-
-**Status:** ✅
 
 Two parts ship for your own tests: a fake provider that plays each wire API over HTTP, and the suite that proves a store adapter. The rest is Gotato's own kit, in `internal/`, with which it tests itself without a network or a paid model and measures itself on a fixed workload; a program outside the repository does not import it, and tests its agent on a Model of a few lines.
 
@@ -2046,8 +1764,6 @@ Two parts ship for your own tests: a fake provider that plays each wire API over
 - A live run against a paid model runs on demand, never in CI.
 
 ### F14.7: A model call with no Session
-
-**Status:** ✅
 
 A program that only calls a model requires the module `models` alone (`models` and `models/wire`) and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `models.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
 
