@@ -1,12 +1,10 @@
 # Context
 
-The model never reads the Transcript directly. On every Turn Gotato builds a Context, the model's view of the Session, and sends that. The aim is a request that only grows at its end, so the provider's prompt cache keeps hitting, and that the model can always reach what was left out, through a tool.
-
-The Context is built in the core, package `core`: the `ContextBuilder`, the layout of the request, the tags, the Notices and the spill belong to the Loop that sends it. What it is built from is the Transcript, which in a service is a Record, and package `record` supplies the Segments, the compaction that closes them and the read-back tools (`record.md`, `compaction.md`). This spec is a thread through those two layers of the [map](ARCHITECTURE.md).
+The model never reads the Transcript directly. On every Turn Gotato builds a Context, the model's view of the Session, and sends that. The aim is a request that only grows at its end, so the provider's prompt cache keeps hitting, and that the model can always reach what was left out, through a tool. The Context is built in the package `core`, from the Transcript, which in a service is a Record (`record.md`, `compaction.md`). This spec is a thread through those two layers of the [map](ARCHITECTURE.md).
 
 ## TL;DR
 - A `ContextBuilder` turns the Transcript into the Context on every Turn; the default shows the whole committed history, and nothing is committed back.
-- The request is laid out static first: system, tools, then Messages. A cache breakpoint sits at the end of each of the three, when it is there, and a Notice or a new Message is only ever appended.
+- The request is laid out static first: system, tools, then Messages. A cache breakpoint sits at the end of each of the three, and a Notice or a new Message is only ever appended.
 - Big Tool Results and old Segments leave the Context but not the Record: the model reads them back with `read_result` and `read_segment`.
 
 ## One Turn builds one request
@@ -25,7 +23,7 @@ The Loop builds the request from the Transcript just before it calls the model, 
  7 context_built Event, then the request goes to the Model
 ```
 
-Each Turn starts from the Transcript, so the Context is a fresh value every time and never a thing that is edited. The builder picks the Messages, the Extensions may reshape them, and neither result is written back. Step 6 is the one safe moment to rewrite the Transcript, which is how a compaction happens. If it did rewrite, steps 2 to 5 run again. If the provider refuses the request as too long, step 6 runs once more with that refusal.
+The Context is a fresh value every Turn and never a thing that is edited: the builder picks the Messages, the Extensions may reshape them, and neither result is written back. Step 6 is the one safe moment to rewrite the Transcript, which is how a compaction happens. If the provider refuses the request as too long, step 6 runs once more with that refusal.
 
 ## The request, top to bottom
 
@@ -47,15 +45,15 @@ The request is a stack with the most stable content on top and the newest on the
    prefix hash = everything above, except the last Message
 ```
 
-The provider's cache matches on a prefix, so what changes least goes first. A breakpoint is placed only where its part exists: no system text means no first breakpoint, and no tools no second. Two Turns with the same prefix hash share a cacheable prefix, and the hash is in every `context_built` Event and in an inspection. A Session with a tool catalog adds the lists of loaded and unloaded tools to what the hash covers. Both also carry an estimate in tokens of each part of the request (`estimate_system_tokens`, `estimate_tool_defs_tokens`, `estimate_segments_tokens`, `estimate_history_tokens`, `estimate_tool_results_tokens`; bytes over 4, the same rule as `approx_tokens`), and `gotato context inspect` prints them with each one's share in percent. A Record written before they existed reads them as 0. The tags sentence appears only once a Message holds text that Gotato wrote, so a Session without Notices or Segments sends no such sentence. Nothing that changes each Turn is added, not even the time: a fact the model needs now comes from a tool. The one time the model is told is the `time_away` Notice, which is appended once and kept as a Message.
+The provider's cache matches on a prefix, so what changes least goes first. Two Turns with the same prefix hash share a cacheable prefix, and the hash is in every `context_built` Event and in an inspection. Nothing that changes each Turn is added, not even the time: a fact the model needs now comes from a tool. The one time the model is told is the `time_away` Notice, which is appended once and kept as a Message.
 
 ## The cache key and the markers
 
 Two things on the request help the provider find its cache: a key that names the conversation, and markers that say where a cached prefix ends.
 
-The key rides on every request, so a provider that shards its cache serves one conversation from one place. In a service the host sets it to a hash of the Session ID, `gotato-` and 32 hex digits, because an ID the caller chose may name a user or a tenant and the key leaves the service. A fork keeps its parent's key, so its first Turn reads the parent's cached prefix. A program without a host sets its own with `WithCacheKey`. Where the key goes on the wire, a body field or a header, is the model bridge's (`model.md`).
+The key rides on every request, so a provider that shards its cache serves one conversation from one place. In a service the host sets it to a hash of the Session ID, because an ID the caller chose may name a user or a tenant and the key leaves the service. A fork keeps its parent's key, so its first Turn reads the parent's cached prefix.
 
-The markers are the three breakpoints of the stack above. On the Anthropic wire they become `cache_control` marks, and when the model takes back only the current Round's reasoning the bridge adds one more where the current Round starts: leaving the last Round's reasoning out changes the request at its first thinking block, and this mark keeps the prefix before it readable from the cache. The provider takes at most four marks, so the last four are kept. The other wires cache by prefix and the key, with no marks.
+The markers are the three breakpoints of the stack above. On the Anthropic wire they become `cache_control` marks, and when the model takes back only the current Round's reasoning the bridge adds one more where the current Round starts, which keeps the prefix before it readable from the cache. The other wires cache by prefix and the key, with no marks.
 
 ## What a Message looks like on the wire
 
@@ -74,7 +72,7 @@ Before it is sent, each Message is cut down to what a provider needs, and its te
  └────────────────────────┘            └────────────────────────┘
 ```
 
-Runtime fields such as IDs and usage would differ between Instances, so they never reach the prompt bytes. Four tags belong to Gotato: `notice`, `segment`, `tool_calls` and `recap`. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system. Only Gotato's own tagged text passes as it is. A reply cut off mid-stream is kept in the Record but not shown to the model, which sees what it saw before that reply began.
+Runtime fields would differ between Instances, so they never reach the prompt bytes. Four tags belong to Gotato: `notice`, `segment`, `tool_calls` and `recap`. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system.
 
 ## A Notice joins at the end
 
@@ -87,31 +85,24 @@ A Notice is a Message of its own kind. It waits in a queue, and goes in right be
                                └─ appended at the end, never in the middle
 ```
 
-The queue is shared with Steers, so Notices and Steers go in the order they arrived. A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends two of its own: `continue`, after a reply hit the output limit when `Limits.MaxTruncatedContinuations` allows a continuation (it is off by default), and `time_away`, after a long pause (a host sets how long with `Config.TimeAwayAfter`, 30 minutes by default). A service names its own kinds.
-
-On the wire a Notice is `<notice kind="…">text</notice>`, with the kind and the text escaped, in a user turn on every wire API: joined to the user Message it follows, or as a user message of its own when there is none to join, such as after an assistant reply. The Record keeps it as a Notice, so it starts no Round there either. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance queues every Notice the Record holds as queued and not committed, in order. Gotato's own Notices are not kept that way: a leftover is dropped with its Run, and `time_away` is worked out again.
+A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends two of its own, `continue` after a reply hit the output limit and `time_away` after a long pause, and a service names its own kinds. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance commits it.
 
 `time_away` follows four rules, so every Instance writes the same one:
 
 - It follows only a message that starts a Run, never a Continue.
 - The idle time is read from the Record: from the end of the last Run to now, so a Session evicted or loaded elsewhere gets it the same.
 - A Session that never finished a Run gets none.
-- Its text says the time away in the largest whole unit that fits, minutes, hours or days, and the time now in RFC 3339, in the compaction's time zone (UTC by default).
+- Its text says the time away in the largest whole unit that fits, and the time now, in the compaction's time zone.
 
 ## A big result stays out
 
-A Tool Result over one page is written to the Record first, and the request keeps only its start: a preview and a ref, `result:<call_id>`, in a Message written once, so the bytes already sent never change. The model reads the rest a page at a time with `read_result`. How a result is spilled, and the one page size the preview and the read tools share, are in `tools.md`.
+A Tool Result over one page is written to the Record first, and the request keeps only its start: a preview and a ref, in a Message written once, so the bytes already sent never change. The model reads the rest a page at a time with `read_result`. How a result is spilled is in `tools.md`.
 
 ## Your own builder, and an inspection
 
-The default `ContextBuilder` sends the whole committed history from the last Checkpoint: the Segments, then the Messages. A team that wants retrieval, a window or any other choice of what the model sees writes its own and sets it on the Agent. It receives the Transcript's Messages and returns the Messages to send; it writes nothing back, so it cannot lose history, and the next Turn builds again from the same Record.
+A team that wants retrieval, a window or any other choice of what the model sees writes its own `ContextBuilder` and sets it on the Agent. It writes nothing back, so it cannot lose history, and the next Turn builds again from the same Record.
 
-An inspection builds the request the next Turn would send, through steps 1 to 5 above with the Agent's extensions and tools, and returns it without calling the model. It reports the prefix hash, the token estimate of each part and whether the next Run compacts first. It builds as a Run's first Turn does, so it cannot know a tool the model will load later in that Run, and it runs the extensions and tool sources, which must therefore have no side effects. During a Run it is refused as `busy`, since the Transcript is changing under it.
-
-## What this buys you
-- The cache keeps hitting: the top of the request is the same from Turn to Turn, and only the end grows.
-- Any Instance builds the same request from the Record, and an inspection shows the bytes a Turn would send.
-- A large result or an old stretch of history costs a few tokens, and the whole of it is one tool call away.
+An inspection builds the request the next Turn would send, through steps 1 to 5 above, and returns it without calling the model. It runs the extensions and tool sources, which must therefore have no side effects, and it cannot know a tool the model will load later in that Run. During a Run it is refused as `busy`, since the Transcript is changing under it.
 
 ## See also
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [FEATURES.md](../FEATURES.md) ([F4: Context](../FEATURES.md#f4-context), [F6.7: Large results](../FEATURES.md#f67-large-results)), decisions [006: The request is laid out for the cache](../plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md), [007: The Context is a built value](../plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md), [029: Reasoning for the current Round](../plan/decisions/029-reasoning-goes-back-for-the-current-round.md), [031: Notices](../plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md) and [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [F4: Context](../FEATURES.md#f4-context) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [006: The request is laid out for the cache](../plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md), [007: The Context is a built value](../plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md), [029: Reasoning for the current Round](../plan/decisions/029-reasoning-goes-back-for-the-current-round.md), [031: Notices](../plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md) and [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md).
