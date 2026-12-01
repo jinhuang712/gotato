@@ -34,7 +34,8 @@ const modulePath = "github.com/jinhuang712/gotato"
 // packages, so they are held to the same table: adapter/mcp may import the core
 // and nothing else, and adapter/http the layers up to host.
 var allowedImports = map[string][]string{
-	"gotato":          {"internal/hostlink", "internal/text", "ref"},
+	"core":            {},
+	"gotato":          {"core", "internal/hostlink", "internal/text", "ref"},
 	"record":          {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
 	"store":           {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
 	"model":           {"gotato", "internal/text"},                                                       // text.Cut: an error body is cut on a rune boundary
@@ -60,9 +61,9 @@ var allowedImports = map[string][]string{
 // layerOrder is the order of the layers of decision 050, from the lowest: a
 // package imports its own layer and the ones before it, never one after it, so
 // store cannot import profile or host, record cannot import store, and gotato
-// cannot import any of them. A sub-package (host/internal/warm,
+// cannot import any of them, nor core import gotato. A sub-package (host/internal/warm,
 // store/storetest) is in the layer of its first path element.
-var layerOrder = []string{"ref", "gotato", "record", "store", "profile", "host"}
+var layerOrder = []string{"ref", "core", "gotato", "record", "store", "profile", "host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
@@ -92,7 +93,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapter/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> gotato -> ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> gotato -> core -> ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -100,7 +101,7 @@ func orderProblems(pkg string, imported []string) []string {
 
 // standardOnly lists the packages that may import the standard library alone
 // from outside this repository: the core, and the shared package it uses.
-var standardOnly = []string{"gotato", "internal/text", "ref"}
+var standardOnly = []string{"core", "gotato", "internal/text", "ref"}
 
 // TestLayering enforces plan/decisions/010 (a light library): dependencies point inward: every shipped
 // package imports only what allowedImports lists for it, the core and the
@@ -280,7 +281,8 @@ func TestOrderProblems(t *testing.T) {
 		{"store", []string{p("record"), p("gotato")}, 0},
 		{"store/storetest", []string{p("store"), p("record")}, 0},
 		{"record", []string{p("gotato"), p("ref"), p("internal/text")}, 0},
-		{"gotato", []string{p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
+		{"gotato", []string{p("core"), p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
+		{"core", []string{p("ref")}, 0},
 		{"model", []string{p("gotato")}, 0},
 		{"adapter/http", []string{p("host"), p("store")}, 0},
 		{"store", []string{p("host")}, 1},
@@ -289,6 +291,9 @@ func TestOrderProblems(t *testing.T) {
 		{"gotato", []string{p("record")}, 1},
 		{"gotato", []string{p("store"), p("profile"), p("host")}, 3},
 		{"ref", []string{p("gotato")}, 1},
+		{"ref", []string{p("core")}, 1},
+		{"core", []string{p("gotato")}, 1},
+		{"core", []string{p("record"), p("host")}, 2},
 		{"host/internal/warm", []string{p("host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
 		{"host", []string{p("model")}, 1},
 		{"profile", []string{p("adapter/http")}, 1},

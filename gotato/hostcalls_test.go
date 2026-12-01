@@ -58,6 +58,9 @@ func TestEveryHostCallIsGuarded(t *testing.T) {
 		if path == modulePath+"/internal/text" {
 			return checkDir(fset, "../internal/text", imp)
 		}
+		if path == modulePath+"/core" {
+			return checkDir(fset, "../core", imp)
+		}
 		if path == modulePath+"/internal/hostlink" {
 			return checkDir(fset, "../internal/hostlink", imp)
 		}
