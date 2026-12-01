@@ -195,6 +195,17 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] What the logo looks like
+
+- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- description: The repository has one logo, the image at the head of its front page, drawn when Gotato was a library alone. The app has no icon of its own: its bundle names none, so the Dock and the window switcher show the system's blank one. The maintainer wants a logo designed, and it has to serve both places: the front page and an app icon that reads at 16 pixels.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- next: Candidates come side by side on one sheet, each shown at the front page's size and as an app icon; the pick then goes into the bundle that `scripts/desktop-app.sh` builds.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
