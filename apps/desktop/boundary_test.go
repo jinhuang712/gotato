@@ -24,14 +24,14 @@ const (
 
 // storeImporters are the files of apps/desktop that may import the runtime's
 // store package, apart from test files. The harness reaches the runtime through
-// host.Runner; the first file builds the stores and the other three are
-// detours that open a Record or a Writer themselves. The list is meant to
-// shrink, never to grow.
+// host.Runner: harness.go builds the stores the Runner is given, sessions.go
+// names a type the Runner's own API takes, and recover.go is a detour that
+// opens a Record and a Writer itself. The list is meant to shrink, never
+// to grow.
 var storeImporters = []string{
 	"harness/harness.go",  // builds the stores the runtime and the harness share
-	"harness/prompt.go",   // reads whether the last Run of a Session stored its end
 	"harness/recover.go",  // settles the calls a stopped Daemon left open
-	"harness/sessions.go", // reads a Session's metadata and writes its title outside a Run
+	"harness/sessions.go", // names store.ListQuery, which Runner.Sessions takes
 }
 
 // boundaryProblems reports any forbidden import found in a file of apps/desktop:
@@ -166,7 +166,8 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"window/chat.go", []string{desktopModule + "/client", desktopModule + "/timeline", "github.com/egoist/mygo/ui"}, 0},
 		{"window/chat.go", []string{desktopModule + "/harness"}, 1},
 		{"window/chat.go", []string{desktopModule + "/harness/accounts"}, 1},
-		{"harness/prompt.go", []string{storeModule}, 0},
+		{"harness/recover.go", []string{storeModule}, 0},
+		{"harness/prompt.go", []string{storeModule}, 1},
 		{"harness/accounts/setup.go", []string{storeModule}, 1},
 		{"window/chat.go", []string{storeModule}, 1},
 		{"harness/newfile.go", []string{storeModule}, 1},

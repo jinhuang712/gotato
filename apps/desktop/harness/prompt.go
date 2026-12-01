@@ -13,7 +13,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
-	"github.com/jinhuang712/gotato/store"
 )
 
 // titleRunes is the most characters of a prompt a title takes.
@@ -197,15 +196,14 @@ func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 	return err
 }
 
-// lastRunEnded reports whether the store says the last Run of the Session
-// ended.
+// lastRunEnded reports whether the Session's Record, read through the
+// Runner, says the last Run of the Session ended.
 func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
-	// [WORKAROUND] the runtime cannot say whether the last Run of a Session has stored its end, so this opens the Record to wait for that Run to let go; the detour goes when the runtime answers that or admits the next Run once that end is stored.
-	rec, err := store.Open(ctx, h.records, id)
+	doc, err := h.runner.Record(ctx, id)
 	if err != nil {
 		return false
 	}
-	runs := rec.Runs()
+	runs := doc.Runs
 	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
 }
 

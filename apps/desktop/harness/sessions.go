@@ -80,11 +80,11 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 	if ok {
 		return *cached, nil
 	}
-	rec, err := store.Open(ctx, h.records, id)
+	doc, err := h.runner.Record(ctx, id)
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOf(rec.Metadata())), nil
+	return h.remember(id, factsOf(doc.Metadata)), nil
 }
 
 // infoOf is the list entry of a Session.
@@ -189,10 +189,6 @@ func isNotFound(err error) bool {
 	return errors.Is(err, record.ErrNotFound) || core.IsCode(err, core.CodeNotFound)
 }
 
-// titleWriter is the Instance name the Harness stores a title under, apart
-// from the Runner's own.
-const titleWriter = "desktop-title"
-
 // storeTitle writes the title the Agent reported or the person gave into
 // the Session's metadata once its Run has ended, so the title outlives the
 // Daemon. It changes nothing when no title waits or the write is refused:
@@ -216,16 +212,7 @@ func (h *Harness) storeTitle(id string) {
 
 // writeMetadata writes metadata into a Session that no Run holds.
 func (h *Harness) writeMetadata(id string, update map[string]string) error {
-	ctx := context.WithoutCancel(h.ctx)
-	// [WORKAROUND] the runtime has no way to write a Session's metadata outside a Run; the detour goes when it has one.
-	writer, err := store.OpenWriter(ctx, h.records, id, titleWriter)
-	if err != nil {
-		return fmt.Errorf("harness: open session %s to write its title: %w", id, err)
-	}
-	for key, value := range update {
-		writer.Record().Set(key, value)
-	}
-	if err := writer.Release(ctx); err != nil {
+	if err := h.runner.SetMetadata(context.WithoutCancel(h.ctx), id, update); err != nil {
 		return fmt.Errorf("harness: write the title of session %s: %w", id, err)
 	}
 	return nil
