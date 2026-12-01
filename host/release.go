@@ -7,7 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // releaseSet holds the Sessions whose release write failed. The Claim still

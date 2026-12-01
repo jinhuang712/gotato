@@ -19,7 +19,7 @@ import (
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // Config is what a Harness is built from.

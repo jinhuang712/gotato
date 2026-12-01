@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // What the cluster tests (cluster_test.go, instances_test.go) share: several

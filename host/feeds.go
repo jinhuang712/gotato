@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // feedSet is the Runner's Feeds: the Instance's own stream, and the Feeds of

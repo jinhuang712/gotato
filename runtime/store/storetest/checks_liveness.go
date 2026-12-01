@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 func checkLiveness(ctx context.Context, open OpenLiveness, _ livenessConfig) error {

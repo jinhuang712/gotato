@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // recapTokensCap is the largest --recap-max-tokens passed on, so the value fits the Recap's uint32 limit.

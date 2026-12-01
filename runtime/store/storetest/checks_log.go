@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 const ruleOneRead = "Load must read the Record in one read: its Entries, its position and its Header all come from the same write"

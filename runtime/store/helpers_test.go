@@ -10,7 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // fakeClock is a clock a test moves by hand, for a store that times rows.

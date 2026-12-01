@@ -12,7 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // agentKey is the Session metadata key that names a Session's Agent, which the

@@ -29,7 +29,7 @@ import (
 
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // closeTimeout is how long Runner.Close may take to remove its Liveness row.

@@ -5,7 +5,7 @@ import (
 
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // InspectConfig overrides what one inspection shows, as a what-if: it changes

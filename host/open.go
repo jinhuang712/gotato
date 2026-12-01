@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/host/internal/warm"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // holderCheck runs before this Runner claims a Session another Instance

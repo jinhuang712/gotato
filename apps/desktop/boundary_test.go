@@ -19,7 +19,7 @@ const (
 	desktopModule  = rootModule + "/apps/desktop"
 	catalogModule  = rootModule + "/models/catalog"
 	providerModule = rootModule + "/models/provider"
-	storeModule    = rootModule + "/store"
+	storeModule    = rootModule + "/runtime/store"
 	mygoModule     = "github.com/egoist/mygo"
 )
 

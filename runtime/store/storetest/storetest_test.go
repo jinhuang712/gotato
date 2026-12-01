@@ -12,8 +12,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/store"
-	"github.com/jinhuang712/gotato/store/storetest"
+	"github.com/jinhuang712/gotato/runtime/store"
+	"github.com/jinhuang712/gotato/runtime/store/storetest"
 )
 
 // recordsOf is a Backing whose handles are wrapped by wrap, all on one

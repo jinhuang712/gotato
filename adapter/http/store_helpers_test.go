@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // claimOf is the Claim that the facts of a stored Session last name, read

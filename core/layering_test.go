@@ -39,25 +39,25 @@ const modulePath = "github.com/jinhuang712/gotato"
 // own boundary test; here they are the lowest layer and a package beside the
 // layers that the rows name.
 var allowedImports = map[string][]string{
-	"core":            {"internal/hostlink", "internal/text", "models", "core/ref"},
-	"runtime/record":  {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "core/ref"},
-	"store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"core/ref":        {},
-	"testkit":         {"core", "internal/hostlink", "internal/text", "models", "runtime/record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
-	"store/storetest": {"core", "models", "runtime/record", "store"},
+	"core":                    {"internal/hostlink", "internal/text", "models", "core/ref"},
+	"runtime/record":          {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "core/ref"},
+	"runtime/store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"core/ref":                {},
+	"testkit":                 {"core", "internal/hostlink", "internal/text", "models", "runtime/record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
+	"runtime/store/storetest": {"core", "models", "runtime/record", "runtime/store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"profile": {"core", "internal/hostlink", "models", "runtime/record", "store"},
-	"host":    {"core", "internal/hostlink", "models", "profile", "runtime/record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
+	"profile": {"core", "internal/hostlink", "models", "runtime/record", "runtime/store"},
+	"host":    {"core", "internal/hostlink", "models", "profile", "runtime/record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "runtime/store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"host/internal/clock":           {},
 	"host/internal/clock/clocktest": {"host/internal/clock"}, // the clock a test moves by hand
-	"host/internal/heartbeat":       {"host/internal/clock", "internal/text", "models", "store"},
+	"host/internal/heartbeat":       {"host/internal/clock", "internal/text", "models", "runtime/store"},
 	"host/internal/runs":            {"host/internal/warm"},
 	"host/internal/warm":            {"host/internal/clock"},
-	"adapter/http":                  {"core", "host", "models", "runtime/record", "store"},
+	"adapter/http":                  {"core", "host", "models", "runtime/record", "runtime/store"},
 	"adapter/mcp":                   {"core", "models"},
 }
 
@@ -67,7 +67,7 @@ var allowedImports = map[string][]string{
 // cannot import any of them, nor models import core. A sub-package (host/internal/warm,
 // store/storetest) is in the layer of the longest entry that is its path or a
 // prefix of it, so core/ref is a layer of its own below core.
-var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "store", "profile", "host"}
+var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "profile", "host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
@@ -258,9 +258,9 @@ func TestLayeringProblems(t *testing.T) {
 		contains string
 	}{
 		{"exact", []string{"fmt", p("core"), "gopkg.in/yaml.v3"}, []string{"core"}, 0, ""},
-		{"edge outside the table", []string{p("core"), p("store")}, []string{"core"}, 1, "extend the table"},
+		{"edge outside the table", []string{p("core"), p("runtime/store")}, []string{"core"}, 1, "extend the table"},
 		{"test tool", []string{p("internal/reftasks")}, []string{}, 1, "internal/reftasks"},
-		{"stale entry", []string{p("core")}, []string{"core", "store"}, 1, "remove the entry"},
+		{"stale entry", []string{p("core")}, []string{"core", "runtime/store"}, 1, "remove the entry"},
 	}
 	for _, tc := range cases {
 		got := layeringProblems("pkg", tc.imported, tc.allowed)
@@ -285,20 +285,20 @@ func TestOrderProblems(t *testing.T) {
 		imported []string
 		want     int
 	}{
-		{"host", []string{p("profile"), p("store"), p("runtime/record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
-		{"profile", []string{p("store"), p("runtime/record"), p("core")}, 0},
-		{"store", []string{p("runtime/record"), p("core")}, 0},
-		{"store/storetest", []string{p("store"), p("runtime/record")}, 0},
+		{"host", []string{p("profile"), p("runtime/store"), p("runtime/record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
+		{"profile", []string{p("runtime/store"), p("runtime/record"), p("core")}, 0},
+		{"runtime/store", []string{p("runtime/record"), p("core")}, 0},
+		{"runtime/store/storetest", []string{p("runtime/store"), p("runtime/record")}, 0},
 		{"runtime/record", []string{p("core"), p("core/ref"), p("internal/text")}, 0},
 		{"core", []string{p("models"), p("core/ref"), p("internal/hostlink"), p("internal/text")}, 0},
 		{"models", []string{p("core/ref")}, 0},
 		{"models/wire", []string{p("models")}, 0},
-		{"adapter/http", []string{p("host"), p("store")}, 0},
-		{"store", []string{p("host")}, 1},
-		{"store", []string{p("profile")}, 1},
-		{"runtime/record", []string{p("store")}, 1},
+		{"adapter/http", []string{p("host"), p("runtime/store")}, 0},
+		{"runtime/store", []string{p("host")}, 1},
+		{"runtime/store", []string{p("profile")}, 1},
+		{"runtime/record", []string{p("runtime/store")}, 1},
 		{"core", []string{p("runtime/record")}, 1},
-		{"core", []string{p("store"), p("profile"), p("host")}, 3},
+		{"core", []string{p("runtime/store"), p("profile"), p("host")}, 3},
 		{"core/ref", []string{p("core")}, 1},
 		{"core/ref", []string{p("models")}, 1},
 		{"models", []string{p("core")}, 1},

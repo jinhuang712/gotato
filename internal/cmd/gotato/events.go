@@ -2,7 +2,7 @@ package main
 
 import (
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 func (c *cli) cmdEvents(args []string) int {

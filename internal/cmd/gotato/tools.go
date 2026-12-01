@@ -7,7 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // toolView renders a Tool for the CLI with the schema as JSON, not bytes.

@@ -7,7 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // storeValue is a value that is both Extensions of a Store.

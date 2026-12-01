@@ -41,7 +41,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // Open returns a new handle on one backing store of Records. Every handle must

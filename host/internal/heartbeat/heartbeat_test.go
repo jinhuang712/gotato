@@ -10,7 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/host/internal/clock/clocktest"
-	"github.com/jinhuang712/gotato/store"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // flaky is a Liveness store a test can make refuse a renewal.

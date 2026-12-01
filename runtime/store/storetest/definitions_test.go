@@ -3,8 +3,8 @@ package storetest_test
 import (
 	"testing"
 
-	"github.com/jinhuang712/gotato/store"
-	"github.com/jinhuang712/gotato/store/storetest"
+	"github.com/jinhuang712/gotato/runtime/store"
+	"github.com/jinhuang712/gotato/runtime/store/storetest"
 )
 
 func TestMemoryDefinitions(t *testing.T) {
