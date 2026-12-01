@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // RecapCheck is the payments example of GOALS.md B12: an operations

@@ -20,6 +20,7 @@ const (
 	catalogModule  = rootModule + "/models/catalog"
 	providerModule = rootModule + "/models/provider"
 	storeModule    = rootModule + "/runtime/store"
+	testkitModule  = rootModule + "/internal/testkit"
 	mygoModule     = "github.com/egoist/mygo"
 )
 
@@ -36,7 +37,8 @@ var storeImporters = []string{
 }
 
 // boundaryProblems reports any forbidden import found in a file of apps/desktop:
-// - no package under apps/desktop may import gotato's internal/ packages;
+// - no package under apps/desktop may import gotato's internal/ packages, with one
+// exception: a _test.go file may import internal/testkit, and nothing else under internal/;
 // - no package under harness/ or cmd/gotato-run/ may import the window package or mygo;
 // - contract imports no package of this repository;
 // - timeline imports no client, window, harness/... or mygo; client imports no window,
@@ -66,7 +68,8 @@ func boundaryProblems(rel string, imports []string) []string {
 		if hasPrefixOrEq(path, storeModule) && !strings.HasSuffix(slash, "_test.go") && !slices.Contains(storeImporters, slash) {
 			problems = append(problems, rel+" imports "+path+"; the harness reaches the runtime through host.Runner, and storeImporters is meant to shrink")
 		}
-		if hasPrefixOrEq(path, rootModule+"/internal") {
+		testKit := path == testkitModule && strings.HasSuffix(slash, "_test.go")
+		if hasPrefixOrEq(path, rootModule+"/internal") && !testKit {
 			problems = append(problems, rel+" imports "+path+"; apps/desktop may use Gotato through its public API only")
 		}
 		if headless && (hasPrefixOrEq(path, desktopModule+"/window") || hasPrefixOrEq(path, "github.com/egoist/mygo")) {
@@ -84,8 +87,9 @@ func hasPrefixOrEq(path, prefix string) bool {
 }
 
 // TestBoundaries enforces that apps/desktop imports only the public API of the
-// Gotato runtime (never internal/) and that the harness and headless command
-// remain independent of the native window and UI toolkit.
+// Gotato runtime (never internal/, apart from internal/testkit in a test) and
+// that the harness and headless command remain independent of the native
+// window and UI toolkit.
 func TestBoundaries(t *testing.T) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
@@ -149,6 +153,11 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"cmd/gotato-desktop/main.go", []string{rootModule + "/core", desktopModule + "/window", "github.com/egoist/mygo"}, 0},
 		{"window/chat.go", []string{rootModule + "/internal/text"}, 1},
 		{"harness/accounts/setup.go", []string{rootModule + "/internal/hostlink"}, 1},
+		{"harness/rig_test.go", []string{testkitModule}, 0},
+		{"window/chat_test.go", []string{testkitModule, rootModule + "/core"}, 0},
+		{"harness/rig.go", []string{testkitModule}, 1},
+		{"harness/rig_test.go", []string{rootModule + "/internal/text"}, 1},
+		{"harness/rig_test.go", []string{testkitModule + "/sub"}, 1},
 		{"harness/accounts/setup.go", []string{desktopModule + "/window"}, 1},
 		{"harness/accounts/setup.go", []string{"github.com/egoist/mygo/ui"}, 1},
 		{"cmd/gotato-run/main.go", []string{desktopModule + "/window"}, 1},

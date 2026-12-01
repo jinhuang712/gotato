@@ -43,7 +43,6 @@ var allowedImports = map[string][]string{
 	"runtime/record":          {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "core/ref"},
 	"runtime/store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"}, // text.NewID: a removed Record's tomb is named with a random identifier
 	"core/ref":                {},
-	"testkit":                 {"core", "internal/hostlink", "internal/text", "models", "runtime/record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"runtime/store/storetest": {"core", "models", "runtime/record", "runtime/store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
@@ -71,7 +70,7 @@ var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runti
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
-var beside = []string{"models/wire", "models/catalog", "models/provider", "testkit"}
+var beside = []string{"models/wire", "models/catalog", "models/provider", "internal/testkit"}
 
 // layerOf returns the position of pkg's layer in layerOrder, or -1 for a
 // package that is in none.
@@ -112,6 +111,11 @@ func orderProblems(pkg string, imported []string) []string {
 // from outside this repository: the core, and the shared package it uses.
 var standardOnly = []string{"core", "internal/text", "core/ref"}
 
+// sharedInternal are the shared packages of internal/, the only ones a row of
+// allowedImports may name: every other package under internal/, the test kit
+// internal/testkit among them, is a test tool.
+var sharedInternal = []string{"internal/hostlink", "internal/recordlink", "internal/text"}
+
 // TestLayering enforces plan/decisions/010 (a light library): dependencies point inward: every shipped
 // package imports only what allowedImports lists for it, the core and the
 // shared package of internal/ use the standard library alone, and the module
@@ -133,6 +137,11 @@ func TestLayering(t *testing.T) {
 	}
 
 	for rel, allowed := range allowedImports {
+		for _, dep := range allowed {
+			if strings.HasPrefix(dep, "internal/") && !slices.Contains(sharedInternal, dep) {
+				t.Errorf("allowedImports lets %s import %s, a test tool of internal/ (such as internal/testkit) that no shipped package may import", rel, dep)
+			}
+		}
 		imported := importsOf(t, filepath.Join(root, filepath.FromSlash(rel)))
 		for _, problem := range layeringProblems(rel, imported, allowed) {
 			t.Error(problem)
@@ -260,6 +269,7 @@ func TestLayeringProblems(t *testing.T) {
 		{"exact", []string{"fmt", p("core"), "gopkg.in/yaml.v3"}, []string{"core"}, 0, ""},
 		{"edge outside the table", []string{p("core"), p("runtime/store")}, []string{"core"}, 1, "extend the table"},
 		{"test tool", []string{p("internal/reftasks")}, []string{}, 1, "internal/reftasks"},
+		{"test kit", []string{p("internal/testkit")}, []string{}, 1, "internal/testkit"},
 		{"stale entry", []string{p("core")}, []string{"core", "runtime/store"}, 1, "remove the entry"},
 	}
 	for _, tc := range cases {
@@ -306,7 +316,7 @@ func TestOrderProblems(t *testing.T) {
 		{"runtime/host/internal/warm", []string{p("runtime/host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host
 		{"runtime/host", []string{p("models/wire")}, 1},
 		{"runtime/profile", []string{p("adapter/http")}, 1},
-		{"runtime/record", []string{p("testkit")}, 1},
+		{"runtime/record", []string{p("internal/testkit")}, 1},
 	}
 	for _, tc := range cases {
 		if got := orderProblems(tc.pkg, tc.imported); len(got) != tc.want {

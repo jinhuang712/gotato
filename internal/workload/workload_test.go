@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/store"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 func taskReport(t *testing.T, report workload.Report, name string) workload.TaskReport {

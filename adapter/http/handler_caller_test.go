@@ -17,11 +17,11 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // callerKey is the private key a service puts the caller under in the

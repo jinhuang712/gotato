@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 
 	"github.com/jinhuang712/gotato/core"
 )

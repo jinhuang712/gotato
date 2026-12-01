@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // tinyWire is a wire API a team could write outside the package: a made-up

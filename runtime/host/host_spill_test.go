@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // A fork inherits the Messages of its parent, and with them the refs of the

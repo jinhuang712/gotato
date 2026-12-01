@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestTheRecapCheckScoresAFaithfulRecapAtOneHundredPercent(t *testing.T) {

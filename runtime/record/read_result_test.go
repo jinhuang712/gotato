@@ -14,8 +14,8 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/store"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // spillPreviewBytes is the preview a spilled result keeps by default.

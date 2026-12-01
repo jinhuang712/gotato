@@ -16,8 +16,8 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 func transcript(t *testing.T, in *instance, id string) string {

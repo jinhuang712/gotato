@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/testkit"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // The tests of the frame (decision 046): fake parts that break each rule, run

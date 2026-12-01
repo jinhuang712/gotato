@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // Journaled is what a Record and a Writer both are: a Transcript that keeps the

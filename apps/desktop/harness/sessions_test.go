@@ -12,7 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/testkit"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // A new Session's workspace is an existing directory, cleaned and absolute;

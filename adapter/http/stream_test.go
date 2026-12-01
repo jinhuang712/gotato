@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // A refusal that happens before the Run holds its Session answers on the

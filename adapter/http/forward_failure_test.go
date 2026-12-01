@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/testkit"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 type failingTransport struct{}

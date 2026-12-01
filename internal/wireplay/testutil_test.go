@@ -11,10 +11,10 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // The calls of the core that a Session makes and the tests here make as it

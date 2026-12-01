@@ -15,8 +15,8 @@ import (
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/accounts"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // waitFor is how long a test polls for a state before it fails.

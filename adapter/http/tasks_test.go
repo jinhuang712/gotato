@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // taskServer serves a Runner with two AgentProfiles and the TaskSpecs "morning"

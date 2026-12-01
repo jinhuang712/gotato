@@ -13,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/testkit"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 var recapTools = []models.ToolSpec{{ID: "payments.get_batch", Description: "reads a batch"}}

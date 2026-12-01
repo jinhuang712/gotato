@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // A Session needs only a Model. Prompt returns when the Run settles.

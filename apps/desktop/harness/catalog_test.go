@@ -10,8 +10,8 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // catalogOf reads the Catalog.

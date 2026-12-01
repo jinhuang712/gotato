@@ -14,9 +14,9 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/store"
 	"github.com/jinhuang712/gotato/runtime/store/storetest"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // List reads a Record's summary from its last write alone. A damaged write in

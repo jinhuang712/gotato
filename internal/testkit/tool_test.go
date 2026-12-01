@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 func TestFakeToolUsesAreIsolated(t *testing.T) {

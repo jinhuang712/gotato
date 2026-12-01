@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // Notice on a draining Runner must be host.ErrDraining.

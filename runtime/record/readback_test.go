@@ -11,7 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/testkit"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // callPaged is spillFixture.call with a ReadBack whose page is page bytes.

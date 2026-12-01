@@ -7,8 +7,8 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // waitFor bounds how long the test waits for the recorder to see run_ended.

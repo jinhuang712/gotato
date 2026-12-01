@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/testkit"
 )
 
 // LargeExportID is the ID of the tool LargeExport returns.
