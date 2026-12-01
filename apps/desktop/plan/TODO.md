@@ -290,6 +290,54 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] How a person jumps upward in a conversation
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: A pill, "Jump to latest", shows once the person scrolled up, and one click goes back to the end. Nothing goes the other way: to reach an earlier message the person scrolls. The maintainer wants a button that jumps upward. Open: where one press lands (the start of the reply in view, the person's message before it, or the top of the conversation), whether a second press goes one stop further, where the button sits beside the pill that exists, and which key does the same.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+- next: Settle where one press lands; [What a faint outline beside the conversation shows](#p2discussion-what-a-faint-outline-beside-the-conversation-shows) moves by the same stops.
+
+---
+
+### [P2][DISCUSSION] How scrolling and folding move
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: The conversation follows a reply until the person scrolls up, and scrolls as the toolkit's list does. Work that is over folds to one line, "Worked for" and how long: its chevron turns, and its lines grow into view and shrink away. The maintainer wants the scrolling made better, and the motion of that fold and of the others like it worked on. Open: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move. None of it has been seen on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)); the frame times are measured offscreen only.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
+- next: The maintainer names what feels wrong on the screen; each motion is then changed one at a time.
+
+---
+
+### [P2][DISCUSSION] Whether the progress stays unfolded
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: The progress is the checklist above the composer. On 2026-11-30 the maintainer picked it as expanded by default. The window unfolds it while a Run goes and folds it to one line once the Run settles, unless the person turned that around. The maintainer wants it not folded by default. Open: whether it stays unfolded after the Run settles too, which the request reads as, and what then takes it away once its steps are all done.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
+- next: The maintainer confirms that a settled Run keeps its progress unfolded; the window then follows.
+
+---
+
+### [P2][DISCUSSION] What a faint outline beside the conversation shows
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: A long conversation has no map: the person scrolls, or finds a word with Command+F. The maintainer wants a faint outline on the left of the conversation, to move through it. Open: what an entry is (each message of the person, each Run, each heading of a reply), how faint it is and when it shows (always, on hover, or only past some length), what a click does, and how it sits beside the left sidebar, which lists the conversations.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+- next: Settle what an entry is; candidates then come side by side on one sheet.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
