@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/ref"
 )
 
 // noOriginal is an ErrNoOriginal that adds what a model can read instead, in

@@ -11,9 +11,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/ref"
 )
 
 // renderLine writes a tool call as one line. The arguments are quoted as text

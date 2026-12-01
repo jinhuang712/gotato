@@ -6,9 +6,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/ref"
 )
 
 // A Tool Result whose text is longer than one page is spilled: its full text

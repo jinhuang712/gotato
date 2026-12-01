@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
@@ -23,7 +24,6 @@ import (
 	"github.com/jinhuang712/gotato/models/wiretest"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
-	"github.com/jinhuang712/gotato/ref"
 	"github.com/jinhuang712/gotato/store"
 )
 

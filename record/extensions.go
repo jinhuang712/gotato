@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/ref"
 )
 
 // This file holds the package's Extensions: the interfaces and function types a

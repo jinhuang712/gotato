@@ -39,10 +39,10 @@ const modulePath = "github.com/jinhuang712/gotato"
 // own boundary test; here they are the lowest layer and a package beside the
 // layers that the rows name.
 var allowedImports = map[string][]string{
-	"core":            {"internal/hostlink", "internal/text", "models", "ref"},
-	"record":          {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "ref"},
+	"core":            {"internal/hostlink", "internal/text", "models", "core/ref"},
+	"record":          {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "core/ref"},
 	"store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"ref":             {},
+	"core/ref":        {},
 	"testkit":         {"core", "internal/hostlink", "internal/text", "models", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
 	"store/storetest": {"core", "models", "record", "store"},
 	// profile is optional: the definitions a host runs, and where they come from
@@ -65,8 +65,9 @@ var allowedImports = map[string][]string{
 // package imports its own layer and the ones before it, never one after it, so
 // store cannot import profile or host, record cannot import store, and core
 // cannot import any of them, nor models import core. A sub-package (host/internal/warm,
-// store/storetest) is in the layer of its first path element.
-var layerOrder = []string{"ref", "models", "core", "record", "store", "profile", "host"}
+// store/storetest) is in the layer of the longest entry that is its path or a
+// prefix of it, so core/ref is a layer of its own below core.
+var layerOrder = []string{"core/ref", "models", "core", "record", "store", "profile", "host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapter/ is one of them.
@@ -75,8 +76,13 @@ var beside = []string{"models/wire", "models/catalog", "models/provider", "testk
 // layerOf returns the position of pkg's layer in layerOrder, or -1 for a
 // package that is in none.
 func layerOf(pkg string) int {
-	first, _, _ := strings.Cut(pkg, "/")
-	return slices.Index(layerOrder, first)
+	rank, longest := -1, 0
+	for i, layer := range layerOrder {
+		if (pkg == layer || strings.HasPrefix(pkg, layer+"/")) && len(layer) > longest {
+			rank, longest = i, len(layer)
+		}
+	}
+	return rank
 }
 
 // orderProblems returns one message for each import of pkg that points up the
@@ -96,7 +102,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapter/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> core -> models -> ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down host -> profile -> store -> record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -104,7 +110,7 @@ func orderProblems(pkg string, imported []string) []string {
 
 // standardOnly lists the packages that may import the standard library alone
 // from outside this repository: the core, and the shared package it uses.
-var standardOnly = []string{"core", "internal/text", "ref"}
+var standardOnly = []string{"core", "internal/text", "core/ref"}
 
 // TestLayering enforces plan/decisions/010 (a light library): dependencies point inward: every shipped
 // package imports only what allowedImports lists for it, the core and the
@@ -279,13 +285,13 @@ func TestOrderProblems(t *testing.T) {
 		imported []string
 		want     int
 	}{
-		{"host", []string{p("profile"), p("store"), p("record"), p("core"), p("ref"), p("host/internal/warm")}, 0},
+		{"host", []string{p("profile"), p("store"), p("record"), p("core"), p("core/ref"), p("host/internal/warm")}, 0},
 		{"profile", []string{p("store"), p("record"), p("core")}, 0},
 		{"store", []string{p("record"), p("core")}, 0},
 		{"store/storetest", []string{p("store"), p("record")}, 0},
-		{"record", []string{p("core"), p("ref"), p("internal/text")}, 0},
-		{"core", []string{p("models"), p("ref"), p("internal/hostlink"), p("internal/text")}, 0},
-		{"models", []string{p("ref")}, 0},
+		{"record", []string{p("core"), p("core/ref"), p("internal/text")}, 0},
+		{"core", []string{p("models"), p("core/ref"), p("internal/hostlink"), p("internal/text")}, 0},
+		{"models", []string{p("core/ref")}, 0},
 		{"models/wire", []string{p("models")}, 0},
 		{"adapter/http", []string{p("host"), p("store")}, 0},
 		{"store", []string{p("host")}, 1},
@@ -293,8 +299,8 @@ func TestOrderProblems(t *testing.T) {
 		{"record", []string{p("store")}, 1},
 		{"core", []string{p("record")}, 1},
 		{"core", []string{p("store"), p("profile"), p("host")}, 3},
-		{"ref", []string{p("core")}, 1},
-		{"ref", []string{p("models")}, 1},
+		{"core/ref", []string{p("core")}, 1},
+		{"core/ref", []string{p("models")}, 1},
 		{"models", []string{p("core")}, 1},
 		{"models", []string{p("record"), p("host")}, 2},
 		{"host/internal/warm", []string{p("host")}, 0}, // the layer itself: the table of allowedImports keeps parts from importing their host

@@ -3,7 +3,7 @@ package ref_test
 import (
 	"testing"
 
-	"github.com/jinhuang712/gotato/ref"
+	"github.com/jinhuang712/gotato/core/ref"
 )
 
 func TestRefForm(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/ref"
 )
 
 // Compactor is the frame of a compaction: it runs its parts in order and alone
