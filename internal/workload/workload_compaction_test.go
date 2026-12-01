@@ -341,7 +341,7 @@ const (
 // provider's rules used to be.
 type wireKind struct {
 	api   wireName
-	wire  wire.WireAPI
+	wire  wire.API
 	path  string
 	model models.ModelConfig
 }

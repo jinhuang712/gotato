@@ -41,7 +41,7 @@ func (w AnthropicMessages) Validate() error {
 	return err
 }
 
-// Encode implements WireAPI. The model's facts steer three things: with
+// Encode implements API. The model's facts steer three things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history
 // and a cache marker is added where the last Round started; with
 // ThinkingBinding the request asks the provider to drop a thinking block whose
@@ -374,4 +374,4 @@ func anthropicCacheMarker(ttl string) anthropicBlock {
 }
 
 // AnthropicMessages implements this Extension, which the compiler checks here.
-var _ WireAPI = AnthropicMessages{}
+var _ API = AnthropicMessages{}

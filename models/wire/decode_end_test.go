@@ -29,7 +29,7 @@ func decodeAll(t *testing.T, decoder Decoder, lines []string) (events []models.M
 	return append(events, got...), done, err
 }
 
-func newDecoderFor(api API) Decoder {
+func newDecoderFor(api apiKind) Decoder {
 	switch api {
 	case APIResponses:
 		return newResponsesDecoder(nil)
@@ -75,7 +75,7 @@ func TestChatDecodeEndWithoutAFinishReasonIsACut(t *testing.T) {
 // The Responses and Anthropic replies each have a terminal event of their own;
 // the End before it is a cut, and the decoder neither completes nor fails.
 func TestOtherWiresTreatEndBeforeTheirTerminalEventAsACut(t *testing.T) {
-	for _, api := range []API{APIResponses, APIAnthropicMessages} {
+	for _, api := range []apiKind{APIResponses, APIAnthropicMessages} {
 		lines := textReply[api]
 		_, done, err := decodeAll(t, newDecoderFor(api), lines[:len(lines)-1])
 		if done || err != nil {
@@ -112,7 +112,7 @@ func TestAChatReplyWithoutDONECompletesWithoutARestart(t *testing.T) {
 // terminal event are cut, and the request is sent again. The first attempt is
 // cut before any event reaches the caller, so the restart is transparent.
 func TestOtherWiresRestartAReplyThatEndsBeforeItsTerminalEvent(t *testing.T) {
-	for _, api := range []API{APIResponses, APIAnthropicMessages} {
+	for _, api := range []apiKind{APIResponses, APIAnthropicMessages} {
 		var calls atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			if calls.Add(1) == 1 {

@@ -20,7 +20,7 @@ type headerServer struct {
 	last http.Header
 }
 
-func newHeaderServer(t *testing.T, api API) *headerServer {
+func newHeaderServer(t *testing.T, api apiKind) *headerServer {
 	t.Helper()
 	s := &headerServer{}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +41,7 @@ func (s *headerServer) header() http.Header {
 
 // clientSetup is the wire, Connection and model a test builds a Client from.
 type clientSetup struct {
-	wire  WireAPI
+	wire  API
 	conn  Connection
 	model models.ModelConfig
 }
@@ -71,7 +71,7 @@ func hello() models.ModelRequest {
 // none (a keyless local server).
 func TestAPIKeyIsPlacedByTheWire(t *testing.T) {
 	for _, tc := range []struct {
-		api        API
+		api        apiKind
 		key        string
 		authHeader string
 		want       string

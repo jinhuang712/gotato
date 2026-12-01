@@ -386,7 +386,7 @@ func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []m
 	}))
 	defer server.Close()
 	// Chat Completions has only the list form.
-	var wireAPI wire.WireAPI
+	var wireAPI wire.API
 	path := "/v1/chat/completions"
 	used := form
 	switch api {

@@ -130,7 +130,7 @@ func (f Found) Conn() Conn {
 // build is the Model of f at an effort.
 func (f Found) build(effort string) (models.Model, error) {
 	conn := f.Conn()
-	var wireAPI wire.WireAPI
+	var wireAPI wire.API
 	switch conn.Wire {
 	case catalog.WireAnthropicMessages:
 		wireAPI = wire.AnthropicMessages{Version: DefaultVersion}

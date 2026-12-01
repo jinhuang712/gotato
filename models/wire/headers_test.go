@@ -155,7 +155,7 @@ func TestChatAnthropicStyleCacheUsage(t *testing.T) {
 // TestRequestHeadersReachEveryWireAPI: per-request and configured headers go
 // out on every wire API, and none of them replaces authentication.
 func TestRequestHeadersReachEveryWireAPI(t *testing.T) {
-	for _, api := range []API{APIChatCompletions, APIResponses, APIAnthropicMessages} {
+	for _, api := range []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages} {
 		t.Run(string(api), func(t *testing.T) {
 			var seen http.Header
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

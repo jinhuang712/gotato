@@ -22,7 +22,7 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 	negative, nan := -1.0, math.NaN()
 	for _, tc := range []struct {
 		name  string
-		wire  WireAPI
+		wire  API
 		conn  Connection
 		model models.ModelConfig
 		opts  []Option
@@ -85,7 +85,7 @@ func TestNewAcceptsTheMinimumAndTheDefaultsAreWhatTheDocsSay(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Valid cache key fields, and "none", are accepted.
-	for _, wire := range []WireAPI{ChatCompletions{CacheKeyField: "prompt_cache_key"}, ChatCompletions{CacheKeyField: "none"}, Responses{CacheKeyField: "none"}, Responses{CacheKeyField: "session_hint"}, Responses{Deferred: DeferredFormList}, AnthropicMessages{Deferred: DeferredFormList}} {
+	for _, wire := range []API{ChatCompletions{CacheKeyField: "prompt_cache_key"}, ChatCompletions{CacheKeyField: "none"}, Responses{CacheKeyField: "none"}, Responses{CacheKeyField: "session_hint"}, Responses{Deferred: DeferredFormList}, AnthropicMessages{Deferred: DeferredFormList}} {
 		if _, err := New(wire, Connection{Endpoint: newTestEndpoint}, statedModel()); err != nil {
 			t.Errorf("%+v: %v", wire, err)
 		}

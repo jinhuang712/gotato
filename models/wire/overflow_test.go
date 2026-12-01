@@ -24,7 +24,7 @@ func refusingServer(status int, body string, calls *atomic.Int32) *httptest.Serv
 func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 	cases := []struct {
 		name   string
-		api    API
+		api    apiKind
 		status int
 		body   string
 		want   bool

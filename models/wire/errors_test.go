@@ -53,7 +53,7 @@ func TestErrorIsPublicAndKeepsTheTransportCauseHidden(t *testing.T) {
 // sends the request again once the stream has started.
 var streamErrorCases = []struct {
 	name      string
-	api       API
+	api       apiKind
 	frames    []string
 	retryable bool
 }{

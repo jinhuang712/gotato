@@ -72,7 +72,7 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 	apis := []struct {
 		name  string
-		wire  wire.WireAPI
+		wire  wire.API
 		reply func(t *testing.T, w http.ResponseWriter)
 	}{
 		{"chat completions", wire.ChatCompletions{}, func(_ *testing.T, w http.ResponseWriter) {

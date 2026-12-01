@@ -7,7 +7,7 @@ import "github.com/jinhuang712/gotato/models"
 // 058). gotato/extensions_test.go fails when an exported interface or function
 // type is declared in another file and is not listed there with a reason.
 
-// WireAPI is the first layer of a Client: how a request and its reply are
+// API is the first layer of a Client: how a request and its reply are
 // written on the wire. It holds the shape of one protocol and nothing else: a
 // wire never sends, retries or classifies, and nothing under it reads its
 // bytes, so the rule that a request only grows at its end (DESIGNS.md,
@@ -19,7 +19,7 @@ import "github.com/jinhuang712/gotato/models"
 //
 // A wire that also has a method Validate() error is checked by New once, so a
 // mistake in its settings is refused before the first call, not at it.
-type WireAPI interface { //nolint:revive // WireAPI is the name teams already write; under package wire it stutters on purpose
+type API interface {
 	// Encode writes the request of one call: the body, the headers the wire
 	// itself sets, and the Decoder of its reply. It is called once per Stream,
 	// and the Request it returns is sent again as it is when the transport

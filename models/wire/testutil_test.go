@@ -31,19 +31,19 @@ func collectEvents(t *testing.T, stream models.ModelStream) ([]models.ModelEvent
 	}
 }
 
-// API names a wire in the tests, so a table can be keyed by it.
-type API string
+// apiKind names a wire in the tests, so a table can be keyed by it.
+type apiKind string
 
 const (
-	APIChatCompletions   API = "chat"
-	APIResponses         API = "responses"
-	APIAnthropicMessages API = "anthropic"
+	APIChatCompletions   apiKind = "chat"
+	APIResponses         apiKind = "responses"
+	APIAnthropicMessages apiKind = "anthropic"
 )
 
-var wireAPIs = []API{APIChatCompletions, APIResponses, APIAnthropicMessages}
+var wireAPIs = []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages}
 
 // wireOf is the shipped wire value for an API name, with its default settings.
-func wireOf(api API) WireAPI {
+func wireOf(api apiKind) API {
 	switch api {
 	case APIResponses:
 		return Responses{}
@@ -62,7 +62,7 @@ func modelOf(facts models.ModelFacts) models.ModelConfig {
 }
 
 // endpointPaths are the paths the fake model endpoint serves each wire on.
-var endpointPaths = map[API]string{
+var endpointPaths = map[apiKind]string{
 	APIChatCompletions:   "/v1/chat/completions",
 	APIResponses:         "/v1/responses",
 	APIAnthropicMessages: "/v1/messages",
@@ -70,7 +70,7 @@ var endpointPaths = map[API]string{
 
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
 // a short retry backoff unless opts say otherwise.
-func newClientFor(t *testing.T, wire WireAPI, endpoint string, model models.ModelConfig, opts ...Option) *Client {
+func newClientFor(t *testing.T, wire API, endpoint string, model models.ModelConfig, opts ...Option) *Client {
 	t.Helper()
 	client, err := New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]Option{WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
 	if err != nil {
@@ -80,7 +80,7 @@ func newClientFor(t *testing.T, wire WireAPI, endpoint string, model models.Mode
 }
 
 // textReply scripts, per wire API, a reply that answers "ok" and stops.
-var textReply = map[API][]string{
+var textReply = map[apiKind][]string{
 	APIChatCompletions: {
 		`{"choices":[{"delta":{"content":"ok"}}]}`,
 		`{"choices":[{"delta":{},"finish_reason":"stop"}]}`,
@@ -128,7 +128,7 @@ func newFake(t *testing.T, wire fakeWire, opts ...wiretest.Option) (*wiretest.Se
 
 type fakeWire struct {
 	name  string
-	wire  WireAPI
+	wire  API
 	model models.ModelConfig
 	path  string
 }
@@ -236,7 +236,7 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 
 // wireEncoders encode a request as each wire does by default (native deferred
 // tools where the wire has them).
-var wireEncoders = map[API]func(models.ModelConfig, models.ModelRequest) ([]byte, map[string]string, error){
+var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]byte, map[string]string, error){
 	APIChatCompletions: encodeChatRequest,
 	APIResponses: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
 		return encodeResponsesRequest(model, request, true)

@@ -30,7 +30,7 @@ func (w ChatCompletions) Validate() error {
 // not replace either.
 var chatReservedFields = []string{"tool_choice", "parallel_tool_calls", "max_completion_tokens", "response_format", "stop", "n", "user", "metadata", "store"}
 
-// Encode implements WireAPI. The model's facts steer one thing: with
+// Encode implements API. The model's facts steer one thing: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history.
 // The Chat Completions API has no native form of deferred tools, so a Session
 // with a catalog gets the tools loaded so far, and the list grows when one
@@ -493,4 +493,4 @@ func chatStopReason(reason string) (stop models.StopReason, ok bool) {
 }
 
 // ChatCompletions implements this Extension, which the compiler checks here.
-var _ WireAPI = ChatCompletions{}
+var _ API = ChatCompletions{}

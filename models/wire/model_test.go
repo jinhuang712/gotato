@@ -47,7 +47,7 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 	cases := []struct {
 		name   string
-		api    API
+		api    apiKind
 		frames []string
 	}{
 		{"chat unknown finish_reason", APIChatCompletions, []string{

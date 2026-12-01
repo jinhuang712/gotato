@@ -134,7 +134,7 @@ func TestTransportErrorMessageDoesNotNameTheEndpoint(t *testing.T) {
 // message surfaced. The retry class is the table of mid-stream errors: an
 // authentication error is not sent again, an overload is.
 func TestA200WithAJSONErrorBodySurfacesTheProvidersError(t *testing.T) {
-	for _, api := range []API{APIChatCompletions, APIResponses, APIAnthropicMessages} {
+	for _, api := range []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages} {
 		for _, tc := range []struct {
 			name, body string
 			retryable  bool

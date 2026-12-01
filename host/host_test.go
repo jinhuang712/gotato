@@ -172,7 +172,7 @@ func TestDrainCancelsToolSetResolution(t *testing.T) {
 // wireSetup is a wire API, its path on the fake endpoint and the model that
 // speaks it. The window is unknown: the tests set the ceiling in the policy.
 type wireSetup struct {
-	wire  wire.WireAPI
+	wire  wire.API
 	path  string
 	model models.ModelConfig
 }

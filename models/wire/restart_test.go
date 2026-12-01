@@ -18,7 +18,7 @@ import (
 
 // testClient is a Client for a wire over an endpoint that sends again up to max
 // times with a 1ms backoff; 0 is no retry.
-func testClient(wire WireAPI, endpoint string, max int) (*Client, error) {
+func testClient(wire API, endpoint string, max int) (*Client, error) {
 	retry := Retry{}
 	if max > 0 {
 		retry = Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}

@@ -52,7 +52,7 @@ type bodyEncoder func(*Client, models.ModelRequest) ([]byte, error)
 
 // encodersByAPI encode a request through the Client's own wire, as Stream does
 // before it sends.
-func encodersByAPI() map[API]bodyEncoder {
+func encodersByAPI() map[apiKind]bodyEncoder {
 	encode := func(c *Client, r models.ModelRequest) ([]byte, error) {
 		encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: r, APIKey: "k", Header: http.Header{}})
 		if err != nil {
@@ -60,12 +60,12 @@ func encodersByAPI() map[API]bodyEncoder {
 		}
 		return encoded.Body, nil
 	}
-	return map[API]bodyEncoder{APIAnthropicMessages: encode, APIResponses: encode, APIChatCompletions: encode}
+	return map[apiKind]bodyEncoder{APIAnthropicMessages: encode, APIResponses: encode, APIChatCompletions: encode}
 }
 
 // deferredWire is the wire for an API with a Deferred form. Chat Completions
 // has no such setting: it has only the list form.
-func deferredWire(api API, form DeferredForm) WireAPI {
+func deferredWire(api apiKind, form DeferredForm) API {
 	switch api {
 	case APIResponses:
 		return Responses{Deferred: form}
@@ -86,7 +86,7 @@ func rawTools(t *testing.T, body []byte) []byte {
 	return envelope.Tools
 }
 
-func newDeferredClient(t *testing.T, api API, form DeferredForm) *Client {
+func newDeferredClient(t *testing.T, api apiKind, form DeferredForm) *Client {
 	t.Helper()
 	return newClientFor(t, deferredWire(api, form), "https://gw.example.com"+endpointPaths[api], modelOf(models.ModelFacts{}))
 }
@@ -141,21 +141,21 @@ func TestDeferredToolsDefaultsPerWireAPI(t *testing.T) {
 		{"list", false},
 	}
 	for _, c := range cases {
-		for _, api := range []API{APIAnthropicMessages, APIResponses} {
+		for _, api := range []apiKind{APIAnthropicMessages, APIResponses} {
 			native, err := deferredForm(deferredWire(api, c.form))
 			if err != nil || native != c.native {
 				t.Errorf("%s with %q: native = %v, err = %v, want %v", api, c.form, native, err, c.native)
 			}
 		}
 	}
-	for _, api := range []API{APIAnthropicMessages, APIResponses} {
+	for _, api := range []apiKind{APIAnthropicMessages, APIResponses} {
 		if _, err := New(deferredWire(api, "hosted"), Connection{Endpoint: "https://gw.example.com" + endpointPaths[api]}, modelOf(models.ModelFacts{})); err == nil {
 			t.Fatalf("%s: an unknown form must be refused", api)
 		}
 	}
 }
 
-func deferredForm(wire WireAPI) (bool, error) {
+func deferredForm(wire API) (bool, error) {
 	switch w := wire.(type) {
 	case Responses:
 		return w.Deferred.native()

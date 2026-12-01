@@ -36,7 +36,7 @@ const (
 var wireAPIs = []API{APIChatCompletions, APIResponses, APIAnthropicMessages}
 
 // wireOf is the shipped wire value for an API name, with its default settings.
-func wireOf(api API) wire.WireAPI {
+func wireOf(api API) wire.API {
 	switch api {
 	case APIResponses:
 		return wire.Responses{}
@@ -63,7 +63,7 @@ var endpointPaths = map[API]string{
 
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
 // a short retry backoff unless opts say otherwise.
-func newClientFor(t *testing.T, wireAPI wire.WireAPI, endpoint string, model models.ModelConfig, opts ...wire.Option) *wire.Client {
+func newClientFor(t *testing.T, wireAPI wire.API, endpoint string, model models.ModelConfig, opts ...wire.Option) *wire.Client {
 	t.Helper()
 	client, err := wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]wire.Option{wire.WithRetry(wire.Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
 	if err != nil {
@@ -131,7 +131,7 @@ func newFakeSession(t *testing.T, client *wire.Client, opts ...gotato.SessionOpt
 
 type fakeWire struct {
 	name  string
-	wire  wire.WireAPI
+	wire  wire.API
 	model models.ModelConfig
 	path  string
 }

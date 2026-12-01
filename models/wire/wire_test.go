@@ -317,7 +317,7 @@ func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T)
 	}
 }
 
-// wireFunc is a WireAPI of one function.
+// wireFunc is an API of one function.
 type wireFunc func(Call) (*Request, error)
 
 func (f wireFunc) Encode(call Call) (*Request, error) { return f(call) }

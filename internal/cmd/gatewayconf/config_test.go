@@ -194,7 +194,7 @@ func TestWindowForms(t *testing.T) {
 func TestWireNamesMapToWires(t *testing.T) {
 	for _, tc := range []struct {
 		extra string
-		want  wire.WireAPI
+		want  wire.API
 	}{
 		{"", wire.ChatCompletions{}},
 		{"api: openai-chat-completions\ncache_key_field: prompt_cache_key\n", wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}},

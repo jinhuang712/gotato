@@ -51,7 +51,7 @@ func recordingServer(t *testing.T) (*httptest.Server, func() []sent) {
 func TestCacheKeyIsSentAsConfigured(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
-		wire      WireAPI
+		wire      API
 		cacheHead string
 		key       string
 		wantField string // the body field that carries the key, or ""
@@ -149,13 +149,13 @@ func TestCacheKeyHeaderSurvivesARestart(t *testing.T) {
 // it in the request, such as the model: New refuses it.
 func TestCacheKeyFieldRefusesAFieldTheRequestAlreadySends(t *testing.T) {
 	server, _ := recordingServer(t)
-	withField := func(api API, field string) WireAPI {
+	withField := func(api apiKind, field string) API {
 		if api == APIResponses {
 			return Responses{CacheKeyField: field}
 		}
 		return ChatCompletions{CacheKeyField: field}
 	}
-	reserved := map[API][]string{
+	reserved := map[apiKind][]string{
 		APIChatCompletions: {"model", "stream", "messages", "tools", "stream_options", "temperature", "max_tokens", "tool_choice", "Model"},
 		APIResponses:       {"model", "stream", "input", "store", "instructions", "include", "tool_choice", "reasoning", "prompt_cache_options", "max_output_tokens"},
 	}
@@ -168,7 +168,7 @@ func TestCacheKeyFieldRefusesAFieldTheRequestAlreadySends(t *testing.T) {
 		}
 	}
 	// The names a cache key may use stay allowed.
-	for api, name := range map[API]string{APIChatCompletions: "prompt_cache_key", APIResponses: "prompt_cache_key"} {
+	for api, name := range map[apiKind]string{APIChatCompletions: "prompt_cache_key", APIResponses: "prompt_cache_key"} {
 		if _, err := New(withField(api, name), Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(models.ModelFacts{})); err != nil {
 			t.Errorf("%s: %q refused: %v", api, name, err)
 		}

@@ -18,7 +18,7 @@ const effortField = "reasoning_effort"
 // effort; this wire can go once it sends one itself.
 type chatWithEffort struct{ wire.ChatCompletions }
 
-// Encode implements wire.WireAPI: it encodes the call with no effort, then
+// Encode implements wire.API: it encodes the call with no effort, then
 // adds the effort to the body.
 func (w chatWithEffort) Encode(call wire.Call) (*wire.Request, error) {
 	effort := call.Request.Sampling.ReasoningEffort

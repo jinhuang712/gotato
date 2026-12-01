@@ -15,7 +15,7 @@ import (
 
 // replayedArguments returns the arguments of every Tool Call an encoded
 // request sends back, in the form each wire API carries them.
-func replayedArguments(t *testing.T, api API, body []byte) []string {
+func replayedArguments(t *testing.T, api apiKind, body []byte) []string {
 	t.Helper()
 	var arguments []string
 	switch api {
@@ -185,7 +185,7 @@ func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
 func TestReasoningSettingsAreSentOrRefused(t *testing.T) {
 	cases := []struct {
 		name    string
-		api     API
+		api     apiKind
 		config  models.Sampling
 		refused bool
 	}{

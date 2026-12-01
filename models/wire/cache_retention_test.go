@@ -10,7 +10,7 @@ import (
 
 // sentCacheTTL returns the cache ttl an encoded request asks for, and fails
 // when an Anthropic request's markers disagree.
-func sentCacheTTL(t *testing.T, api API, body string) string {
+func sentCacheTTL(t *testing.T, api apiKind, body string) string {
 	t.Helper()
 	switch api {
 	case APIAnthropicMessages:

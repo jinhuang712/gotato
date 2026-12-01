@@ -58,7 +58,7 @@ func (w Responses) cacheKeyField() string {
 	return w.CacheKeyField
 }
 
-// Encode implements WireAPI. The model's facts steer two things: with
+// Encode implements API. The model's facts steer two things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history,
 // and with a CacheRetention of 30 minutes, the one retention this API
 // takes, the request asks for it with prompt_cache_options. A retention of
@@ -418,4 +418,4 @@ func splitResponsesCallID(id string) (callID, itemID string) {
 }
 
 // Responses implements this Extension, which the compiler checks here.
-var _ WireAPI = Responses{}
+var _ API = Responses{}

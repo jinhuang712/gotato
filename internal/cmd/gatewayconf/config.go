@@ -1,6 +1,6 @@
 // Package gatewayconf reads the gateway YAML file that Gotato's own command
 // line tools take (gotato --gateway-config, gotato-workload -gateway-config).
-// It is the one place a wire API's name maps to a wire.WireAPI value: the
+// It is the one place a wire API's name maps to a wire.API value: the
 // model package keeps no names, no table of providers and no file format,
 // so a service builds its Client in Go, and only these tools read a file.
 //
@@ -37,7 +37,7 @@ const (
 
 // Config is what a gateway file stands for, in the arguments of wire.New.
 type Config struct {
-	Wire       wire.WireAPI
+	Wire       wire.API
 	Connection wire.Connection
 	Model      models.ModelConfig
 	Options    []wire.Option
@@ -238,7 +238,7 @@ func (in file) retry(d fileDurations) wire.Retry {
 }
 
 // wire maps the name of a wire API to its value, with the wire's own options.
-func (in file) wire() (wire.WireAPI, error) {
+func (in file) wire() (wire.API, error) {
 	switch strings.TrimSpace(in.API) {
 	case "", APIChatCompletions:
 		if in.AnthropicVersion != "" {

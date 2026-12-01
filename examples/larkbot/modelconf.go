@@ -40,7 +40,7 @@ func loadModel(path string) (*wire.Client, models.ModelConfig, error) {
 	if err := decoder.Decode(&in); err != nil {
 		return nil, models.ModelConfig{}, err
 	}
-	var wireAPI wire.WireAPI
+	var wireAPI wire.API
 	switch strings.TrimSpace(in.API) {
 	case "", "openai-chat-completions":
 		wireAPI = wire.ChatCompletions{}

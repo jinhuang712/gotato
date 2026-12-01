@@ -2,7 +2,7 @@
 // built from four layers a team can replace, over one description of the
 // model.
 //
-//   - the wire API, a WireAPI, writes a request and reads its reply:
+//   - the wire API, an API, writes a request and reads its reply:
 //     ChatCompletions, Responses and AnthropicMessages are shipped, and a new
 //     protocol is one type outside Gotato;
 //   - the Connection says where to send it and as whom, with the timeouts
@@ -59,7 +59,7 @@ func WithClassifier(classifier Classifier) Option {
 // Client is a models.Model that streams from one endpoint over one wire API.
 // It keeps no per-request state, so one Client serves many concurrent Runs.
 type Client struct {
-	wire       WireAPI
+	wire       API
 	conn       Connection
 	httpClient *http.Client
 	model      models.ModelConfig
@@ -76,7 +76,7 @@ type Client struct {
 // other fact may be left out. A team that omits RoundReasoning sends the
 // provider more reasoning than it takes, and one that omits CacheRetention
 // gets the provider's default retention; a provider accepts both.
-func New(wire WireAPI, conn Connection, model models.ModelConfig, opts ...Option) (*Client, error) {
+func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*Client, error) {
 	if err := checkWire(wire); err != nil {
 		return nil, err
 	}
@@ -102,8 +102,8 @@ func New(wire WireAPI, conn Connection, model models.ModelConfig, opts ...Option
 	return &Client{wire: wire, conn: conn, httpClient: client, model: model, retry: retry, classify: set.classify}, nil
 }
 
-// checkWire refuses a missing WireAPI, and one whose Validate refuses it.
-func checkWire(wire WireAPI) error {
+// checkWire refuses a missing API, and one whose Validate refuses it.
+func checkWire(wire API) error {
 	if wire == nil {
 		return fmt.Errorf("model: a WireAPI is required (use model.ChatCompletions{}, model.Responses{} or model.AnthropicMessages{})")
 	}
