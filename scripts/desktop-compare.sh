@@ -87,7 +87,7 @@ one_cli() { # name run command...
 cli() {
 	: >"$out/compare-cli.jsonl"
 	local bin="$work/gotato-run" run
-	(cd "$root/apps/desktop" && CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato-run)
+	(cd "$root/harness" && CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato-run)
 	for run in $(seq "$runs"); do
 		GOTATO_MODEL=anthropic/claude-haiku-5-5 one_cli gotato "$run" "$bin" "$task"
 		if command -v claude >/dev/null; then
