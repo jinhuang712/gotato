@@ -172,6 +172,29 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] How the right sidebar is rebuilt
+
+- checkpoint: [CP4.4](ROADMAP.md#cp44-inspection)
+- description: The right sidebar is the Overview pane: the context with its cache rate and cost, the changed files, the files read, the skills and the background tasks. The maintainer wants it rebuilt, and what it holds and how it is laid out are both open.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
+- next: The maintainer says what the rebuilt pane is for; the layouts then come side by side on one sheet, one open point at a time.
+
+---
+
+### [P2][DISCUSSION] What a status bar shows
+
+- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- description: The window has no status bar. The maintainer wants one designed: what it shows (candidates are the Daemon's state, the Run in flight, the model and effort, the context and the cost), where it sits, and what it takes over from the composer's foot and the Overview pane.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- next: Settle what it shows first, together with [How the right sidebar is rebuilt](#p2discussion-how-the-right-sidebar-is-rebuilt), since the two share their content; the layouts then come side by side on one sheet.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.

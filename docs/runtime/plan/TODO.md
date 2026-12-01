@@ -4,7 +4,13 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ## Open discussions
 
-*(none)*
+### [P2][DISCUSSION] A soft and a hard compaction, beside the compaction of today
+
+- description: Today a Session compacts in one way: it closes old Messages into a Segment behind a Checkpoint, for one of six reasons (past its budget, past its ceiling, on an overflow, before the provider's cache expires, before it leaves memory, or on demand). The maintainer wants this looked at again as a soft compaction and a hard compaction beside that one. What each of the two means, and what it would change in the request the model receives, is the first point to settle.
+- created: 2026-12-01
+- status: open
+- found: in the review of 2026-12-01
+- related: [F5: Compaction](../FEATURES.md#f5-compaction)
 
 ## Ideas & deferred
 
