@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // reply is a whole Anthropic Messages stream that says "pong".

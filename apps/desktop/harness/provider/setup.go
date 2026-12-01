@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // newestShown is how many models of a connected provider are offered when
@@ -254,8 +254,20 @@ func (a Account) All() []contract.ModelInfo {
 func (f Found) Info() contract.ModelInfo {
 	return contract.ModelInfo{
 		ID: f.ID, Name: cmp.Or(f.Model.Name, f.Name), Provider: cmp.Or(f.Account.Name, f.Account.ID),
-		WindowTokens: f.Window, Efforts: f.Efforts, Rates: f.Rates,
+		WindowTokens: f.Window, Efforts: f.Efforts, Rates: ratesOf(f.Rates),
 	}
+}
+
+// ratesOf is the catalog's rates as the catalog route lists them.
+func ratesOf(r *catalog.Rates) *contract.Rates {
+	if r == nil {
+		return nil
+	}
+	out := &contract.Rates{Input: r.Input, CacheRead: r.CacheRead, CacheWrite: r.CacheWrite, Output: r.Output}
+	for _, t := range r.Tiers {
+		out.Tiers = append(out.Tiers, contract.RateTier(t))
+	}
+	return out
 }
 
 // Providers are every provider as the catalog route lists them.

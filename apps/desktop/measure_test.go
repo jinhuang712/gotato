@@ -16,7 +16,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // The measures run only when measureEnv is set. They start the program

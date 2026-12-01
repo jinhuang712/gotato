@@ -14,7 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/gotato"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // mib is the bytes of a mebibyte.
@@ -44,6 +44,18 @@ func heapNow(t *testing.T, name string) float64 {
 	return float64(m.HeapAlloc) / mib
 }
 
+// ratesOf is the catalog's rates as the Daemon lists them.
+func ratesOf(r *catalog.Rates) *contract.Rates {
+	if r == nil {
+		return nil
+	}
+	out := &contract.Rates{Input: r.Input, CacheRead: r.CacheRead, CacheWrite: r.CacheWrite, Output: r.Output}
+	for _, t := range r.Tiers {
+		out.Tiers = append(out.Tiers, contract.RateTier(t))
+	}
+	return out
+}
+
 // embeddedDaemon is a fake Daemon that lists every provider of the
 // catalog the app ships, and answers each with all its models.
 func embeddedDaemon() (*modelsDaemon, string, int) {
@@ -58,7 +70,7 @@ func embeddedDaemon() (*modelsDaemon, string, int) {
 		var models []contract.ShownModel
 		for mid, m := range p.Models {
 			models = append(models, contract.ShownModel{ID: id + "/" + mid, Name: m.Name,
-				Provider: p.Name, WindowTokens: m.Window, Efforts: m.Efforts, Rates: m.Rates})
+				Provider: p.Name, WindowTokens: m.Window, Efforts: m.Efforts, Rates: ratesOf(m.Rates)})
 		}
 		d.models[id], total = models, total+len(models)
 		if len(models) > len(d.models[biggest]) {

@@ -7,8 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
 
 // source reads the small copy of the source in testdata.
@@ -72,14 +70,14 @@ func TestFromModelsDevKeepsTheFacts(t *testing.T) {
 	}
 	want := Model{
 		Name: "Claude A", Window: 200000, Output: 64000, Efforts: []string{"low", "high"}, Released: "2026-10-01",
-		Rates: &contract.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5, Tiers: []contract.RateTier{
+		Rates: &Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5, Tiers: []RateTier{
 			{AboveTokens: 100000, Input: 2, CacheRead: 0.2, CacheWrite: 1.25, Output: 10},
 		}},
 	}
 	if got := models["claude-a"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("claude-a = %+v %+v, want %+v %+v", got, got.Rates, want, want.Rates)
 	}
-	if got := c.Providers["deepseek"].Models["deepseek-flash"].Rates; got == nil || !reflect.DeepEqual(*got, contract.Rates{Input: 0.1, Output: 0.2}) {
+	if got := c.Providers["deepseek"].Models["deepseek-flash"].Rates; got == nil || !reflect.DeepEqual(*got, Rates{Input: 0.1, Output: 0.2}) {
 		t.Errorf("deepseek rates = %+v, want input and output only", got)
 	}
 }

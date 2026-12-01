@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
 
 // SourceURL is the open catalog the facts come from.
@@ -230,17 +228,17 @@ func Endpoint(wire Wire, base string) string {
 
 // ratesOf is the Rates of the source's prices, nil when it names none. A
 // tier takes the base price of a price it does not name.
-func ratesOf(cost *devCost) *contract.Rates {
+func ratesOf(cost *devCost) *Rates {
 	if cost == nil || cost.Input == nil || cost.Output == nil {
 		return nil
 	}
-	rates := cost.over(contract.Rates{})
+	rates := cost.over(Rates{})
 	for _, t := range cost.Tiers {
 		if t.Tier.Type != tierContext || t.Tier.Size <= 0 {
 			continue
 		}
 		tier := t.over(rates)
-		rates.Tiers = append(rates.Tiers, contract.RateTier{
+		rates.Tiers = append(rates.Tiers, RateTier{
 			AboveTokens: t.Tier.Size, Input: tier.Input, CacheRead: tier.CacheRead, CacheWrite: tier.CacheWrite, Output: tier.Output,
 		})
 	}
@@ -248,8 +246,8 @@ func ratesOf(cost *devCost) *contract.Rates {
 }
 
 // over is base with every price r names put over it.
-func (r devRates) over(base contract.Rates) contract.Rates {
-	out := contract.Rates{Input: base.Input, CacheRead: base.CacheRead, CacheWrite: base.CacheWrite, Output: base.Output}
+func (r devRates) over(base Rates) Rates {
+	out := Rates{Input: base.Input, CacheRead: base.CacheRead, CacheWrite: base.CacheWrite, Output: base.Output}
 	for _, p := range []struct {
 		from *float64
 		to   *float64

@@ -14,9 +14,9 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/client"
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // firstRunWait is how long the test waits for the Daemon to end.

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // testCatalog has two providers: one on the Anthropic wire with five models
@@ -178,9 +178,9 @@ func TestTheDefaultIsTheCheapestModelOffered(t *testing.T) {
 	c := catalog.Catalog{Providers: map[string]catalog.Provider{"p": {
 		Name: "P", Env: []string{"P_KEY"}, Wire: catalog.WireAnthropicMessages, Endpoint: "https://p.test/v1/messages",
 		Models: map[string]catalog.Model{
-			"dear":   {Name: "Dear", Released: "2026-03-01", Rates: &contract.Rates{Input: 8, Output: 40}},
-			"cheap":  {Name: "Cheap", Released: "2026-02-01", Rates: &contract.Rates{Input: 0.1, Output: 0.5}},
-			"middle": {Name: "Middle", Released: "2026-01-01", Rates: &contract.Rates{Input: 2, Output: 10}},
+			"dear":   {Name: "Dear", Released: "2026-03-01", Rates: &catalog.Rates{Input: 8, Output: 40}},
+			"cheap":  {Name: "Cheap", Released: "2026-02-01", Rates: &catalog.Rates{Input: 0.1, Output: 0.5}},
+			"middle": {Name: "Middle", Released: "2026-01-01", Rates: &catalog.Rates{Input: 2, Output: 10}},
 		},
 	}}}
 	s := Read(c, t.TempDir(), env{"P_KEY": "k"}.get)

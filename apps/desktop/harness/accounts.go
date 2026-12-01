@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
 	"github.com/jinhuang712/gotato/apps/desktop/harness/provider"
 	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // The routes of this file change the person's key file and models file.

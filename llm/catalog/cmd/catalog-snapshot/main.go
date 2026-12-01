@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jinhuang712/gotato/apps/desktop/harness/catalog"
+	"github.com/jinhuang712/gotato/llm/catalog"
 )
 
 // snapshotMode is the permission of the written snapshot: readable by all,

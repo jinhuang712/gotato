@@ -14,8 +14,6 @@ import (
 	"io"
 	"maps"
 	"sync"
-
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 )
 
 // Wire is the protocol a provider is spoken to in, one of the runtime's model
@@ -67,7 +65,7 @@ type Model struct {
 	// that takes no effort.
 	Efforts []string `json:"efforts,omitempty"`
 	// Rates are the model's prices. Nil is not known.
-	Rates *contract.Rates `json:"rates,omitempty"`
+	Rates *Rates `json:"rates,omitempty"`
 	// Wire and Endpoint are the model's own, when they differ from its
 	// provider's.
 	Wire     Wire   `json:"wire,omitempty"`
@@ -75,6 +73,28 @@ type Model struct {
 	// Released is the day the model came out, as YYYY-MM-DD, which orders
 	// the newest first.
 	Released string `json:"released,omitempty"`
+}
+
+// Rates are the prices of a model, in US dollars per million tokens: input
+// sent fresh, input read from the prompt cache, input written to it, and
+// output. A request whose prompt is larger than a tier's AboveTokens is
+// priced at that tier's rates.
+type Rates struct {
+	Input      float64    `json:"input"`
+	CacheRead  float64    `json:"cache_read"`
+	CacheWrite float64    `json:"cache_write"`
+	Output     float64    `json:"output"`
+	Tiers      []RateTier `json:"tiers,omitempty"`
+}
+
+// RateTier is the prices of a request whose prompt is larger than
+// AboveTokens.
+type RateTier struct {
+	AboveTokens int     `json:"above_tokens"`
+	Input       float64 `json:"input"`
+	CacheRead   float64 `json:"cache_read"`
+	CacheWrite  float64 `json:"cache_write"`
+	Output      float64 `json:"output"`
 }
 
 // Over returns p with every fact o states put over it. A model o names is
