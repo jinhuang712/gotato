@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/testkit"
@@ -12,14 +13,14 @@ import (
 
 // declaredTranscript is a Transcript whose declaration a test chooses.
 type declaredTranscript struct {
-	messages []gotato.Message
+	messages []core.Message
 	caps     gotato.Capabilities
 }
 
 func (t *declaredTranscript) Len() int                          { return len(t.messages) }
-func (t *declaredTranscript) Messages() []gotato.Message        { return t.messages }
+func (t *declaredTranscript) Messages() []core.Message          { return t.messages }
 func (t *declaredTranscript) Capabilities() gotato.Capabilities { return t.caps }
-func (t *declaredTranscript) Append(m gotato.Message) error {
+func (t *declaredTranscript) Append(m core.Message) error {
 	t.messages = append(t.messages, m)
 	return nil
 }
@@ -45,7 +46,7 @@ func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}), gotato.WithTranscript(&declaredTranscript{caps: c.caps}))
-			if !gotato.IsCode(err, gotato.CodeInvalidArgument) || !strings.Contains(err.Error(), "without "+c.missing) {
+			if !core.IsCode(err, core.CodeInvalidArgument) || !strings.Contains(err.Error(), "without "+c.missing) {
 				t.Fatalf("err = %v, want invalid_argument naming %q", err, c.missing)
 			}
 		})
@@ -58,7 +59,7 @@ func TestNewSessionRefusesDurableWithoutJournalEventsAndLoaded(t *testing.T) {
 func TestNewSessionRefusesAWrapperThatHidesTheJournalWhileDurable(t *testing.T) {
 	inner := &declaredTranscript{caps: gotato.Capabilities{Durable: true}}
 	_, err := gotato.NewSession(context.Background(), gotato.WithModel(testkit.EchoModel{}), gotato.WithTranscript(hidingWrapper{inner}))
-	if !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("err = %v, want invalid_argument", err)
 	}
 
@@ -79,7 +80,7 @@ func TestNewSessionAcceptsATranscriptThatStoresNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close(context.Background()) }()
-	if _, err := s.Prompt(context.Background(), gotato.UserMessage("hi")); err != nil {
+	if _, err := s.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -105,16 +106,16 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 	}{
 		{"WithModel", func() gotato.SessionOption { return gotato.WithModel(testkit.EchoModel{}) }},
 		{"WithInstruction", func() gotato.SessionOption { return gotato.WithInstruction("x") }},
-		{"WithSampling", func() gotato.SessionOption { return gotato.WithSampling(gotato.Sampling{}) }},
+		{"WithSampling", func() gotato.SessionOption { return gotato.WithSampling(core.Sampling{}) }},
 		{"WithCacheKey", func() gotato.SessionOption { return gotato.WithCacheKey("k") }},
-		{"WithMaxEffect", func() gotato.SessionOption { return gotato.WithMaxEffect(gotato.ToolEffectRead) }},
+		{"WithMaxEffect", func() gotato.SessionOption { return gotato.WithMaxEffect(core.ToolEffectRead) }},
 		{"WithLimits", func() gotato.SessionOption { return gotato.WithLimits(gotato.CoreLimits{}) }},
 		{"WithContextBuilder", func() gotato.SessionOption { return gotato.WithContextBuilder(gotato.FullHistoryContext()) }},
 		{"WithToolFilter", func() gotato.SessionOption { return gotato.WithToolFilter(func(string) bool { return true }) }},
 		{"WithTranscript", func() gotato.SessionOption { return gotato.WithTranscript(&declaredTranscript{}) }},
 		{"WithFeed", func() gotato.SessionOption { return withFeed(newFeed(nil)) }},
 		{"WithRequestID", func() gotato.SessionOption { return withRequestID("r") }},
-		{"WithRunStart", func() gotato.SessionOption { return withRunStart(func(gotato.RunID) {}) }},
+		{"WithRunStart", func() gotato.SessionOption { return withRunStart(func(core.RunID) {}) }},
 		{"WithQueueHandoff", func() gotato.SessionOption { return withQueueHandoff() }},
 	}
 	for _, c := range cases {
@@ -128,7 +129,7 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 				_ = s.Close(context.Background())
 				t.Fatal("NewSession built a Session with the option given twice")
 			}
-			if !gotato.IsCode(err, gotato.CodeInvalidArgument) || !strings.Contains(err.Error(), c.name+" was given twice") {
+			if !core.IsCode(err, core.CodeInvalidArgument) || !strings.Contains(err.Error(), c.name+" was given twice") {
 				t.Fatalf("err = %v, want invalid_argument naming %s", err, c.name)
 			}
 		})

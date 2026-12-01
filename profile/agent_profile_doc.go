@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -34,9 +35,9 @@ type AgentProfileDoc struct {
 	// Tools are Tool IDs and ToolSets names, in the Catalog.
 	Tools    []string     `json:"tools,omitempty"`
 	ToolSets []ToolSetRef `json:"toolsets,omitempty"`
-	// MaxEffect is a gotato.ToolEffect, such as "write_local".
-	MaxEffect string          `json:"max_effect,omitempty"`
-	Sampling  gotato.Sampling `json:"sampling,omitzero"`
+	// MaxEffect is a core.ToolEffect, such as "write_local".
+	MaxEffect string        `json:"max_effect,omitempty"`
+	Sampling  core.Sampling `json:"sampling,omitzero"`
 	// RunTimeout is a Go duration, such as "10m". Empty is the default and a
 	// negative one means no deadline.
 	RunTimeout string `json:"run_timeout,omitempty"`
@@ -78,7 +79,7 @@ func decodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile
 	if err != nil {
 		return AgentProfile{}, err
 	}
-	p := AgentProfile{Name: name, Model: model, ModelName: d.Model, Instruction: d.Instruction, MaxEffect: gotato.ToolEffect(d.MaxEffect), Sampling: d.Sampling, Limits: d.Limits}
+	p := AgentProfile{Name: name, Model: model, ModelName: d.Model, Instruction: d.Instruction, MaxEffect: core.ToolEffect(d.MaxEffect), Sampling: d.Sampling, Limits: d.Limits}
 	if err := decodeToolRefs(&p, d, catalog); err != nil {
 		return AgentProfile{}, err
 	}

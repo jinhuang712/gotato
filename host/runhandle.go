@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -14,7 +15,7 @@ type runHandle struct {
 	sessionID string
 
 	mu      sync.Mutex
-	runID   gotato.RunID
+	runID   core.RunID
 	abort   func()
 	cancel  context.CancelFunc
 	stopped bool
@@ -68,7 +69,7 @@ func (h *runHandle) abortIfStopped() {
 }
 
 // attachRunID records the RunID the Session assigned. The first one wins.
-func (h *runHandle) attachRunID(runID gotato.RunID) {
+func (h *runHandle) attachRunID(runID core.RunID) {
 	h.mu.Lock()
 	if h.runID == "" {
 		h.runID = runID
@@ -232,12 +233,12 @@ func (h *runHandle) hasLive() bool {
 
 // send puts the message in the live Session's queue, or fails with
 // invalid_state when the Run has no live Session any more.
-func (h *runHandle) send(ctx context.Context, kind MessageKind, message gotato.Message) error {
+func (h *runHandle) send(ctx context.Context, kind MessageKind, message core.Message) error {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	live := h.live
 	if live == nil {
-		return gotato.ErrorOf(gotato.CodeInvalidState, "host: the run is over")
+		return core.ErrorOf(core.CodeInvalidState, "host: the run is over")
 	}
 	switch kind {
 	case MessageKindFollowUp:

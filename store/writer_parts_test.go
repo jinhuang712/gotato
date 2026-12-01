@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -25,32 +26,32 @@ type stallStream struct {
 	sent chan struct{}
 }
 
-func (m stallModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m stallModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	return &stallStream{sent: m.sent}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m stallModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m stallModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
-func (s *stallStream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
+func (s *stallStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	s.n++
 	if s.n <= 3 {
-		return gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: strings.Repeat("x", 3000)}, nil
+		return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: strings.Repeat("x", 3000)}, nil
 	}
 	if s.n == 4 {
 		close(s.sent)
 	}
 	<-ctx.Done()
-	return gotato.ModelEvent{}, ctx.Err()
+	return core.ModelEvent{}, ctx.Err()
 }
 
 func (s *stallStream) Close() error { return nil }
 
-func cutOffTexts(messages []gotato.Message) []string {
+func cutOffTexts(messages []core.Message) []string {
 	var out []string
 	for _, message := range messages {
-		if message.StopReason == gotato.StopReasonCutOff {
-			out = append(out, gotato.TextOf(message))
+		if message.StopReason == core.StopReasonCutOff {
+			out = append(out, core.TextOf(message))
 		}
 	}
 	return out
@@ -79,7 +80,7 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = live.Prompt(runCtx, gotato.UserMessage("hi"))
+		_, _ = live.Prompt(runCtx, core.UserMessage("hi"))
 	}()
 	<-sent
 	waitStored(t, st, rec.ID(), gotato.EventKindReplyPartKept, 1)
@@ -160,7 +161,7 @@ func TestUnstoredRecordKeepsNoReplyParts(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = live.Prompt(runCtx, gotato.UserMessage("hi"))
+		_, _ = live.Prompt(runCtx, core.UserMessage("hi"))
 	}()
 	<-sent
 	cancel()
@@ -213,7 +214,7 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, gotato.UserMessage("question"))
+	journaltest.Commit(t, writer, core.UserMessage("question"))
 	for _, text := range []string{"half an ", "answer"} {
 		if _, err := writer.Write(ctx, []gotato.Event{gotato.ReplyPartKept{Header: journaltest.Header(), MessageID: "reply-1", Text: text}}); err != nil {
 			t.Fatal(err)
@@ -224,13 +225,13 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, next, gotato.UserMessage("again"))
+	journaltest.Commit(t, next, core.UserMessage("again"))
 	view, err := store.View(ctx, st, writer.ID())
 	if err != nil {
 		t.Fatal(err)
 	}
 	messages := view.Messages()
-	if len(messages) != 3 || messages[1].StopReason != gotato.StopReasonCutOff || gotato.TextOf(messages[1]) != "half an answer" || gotato.TextOf(messages[2]) != "again" {
+	if len(messages) != 3 || messages[1].StopReason != core.StopReasonCutOff || core.TextOf(messages[1]) != "half an answer" || core.TextOf(messages[2]) != "again" {
 		t.Fatalf("view = %+v, want the cut-off reply between the two prompts", messages)
 	}
 	// The parts are facts: the takeover read them and wrote the Cut-off
@@ -246,14 +247,14 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 
 type blockModel struct{ started chan struct{} }
 
-func (m blockModel) Stream(ctx context.Context, _ gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m blockModel) Stream(ctx context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	close(m.started)
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m blockModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m blockModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // A reply that a limit refuses leaves parts of its text and no Message. When a
 // later Run crashes, the load that reads the log for that Run rebuilds only the
@@ -277,7 +278,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, _ := first.Prompt(ctx, gotato.UserMessage("p1")); result.Status != gotato.RunStatusFailed {
+	if result, _ := first.Prompt(ctx, core.UserMessage("p1")); result.Status != gotato.RunStatusFailed {
 		t.Fatalf("the first Run is %s, want failed on the Message limit", result.Status)
 	}
 	_ = first.Close(ctx)
@@ -299,7 +300,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = live.Prompt(runCtx, gotato.UserMessage("p2"))
+		_, _ = live.Prompt(runCtx, core.UserMessage("p2"))
 	}()
 	<-started
 	waitStored(t, st, rec.ID(), gotato.EventKindTurnStarted, turnsBefore+1)
@@ -314,7 +315,7 @@ func TestRefusedReplyPartsDoNotReappearAfterACrash(t *testing.T) {
 	if err := taken.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for name, messages := range map[string][]gotato.Message{"OpenWriter": taken.Record().Messages()} {
+	for name, messages := range map[string][]core.Message{"OpenWriter": taken.Record().Messages()} {
 		if got := cutOffTexts(messages); len(got) != 0 {
 			t.Fatalf("%s brought back %d refused replies: %v", name, len(got), messages)
 		}

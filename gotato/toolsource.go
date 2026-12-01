@@ -6,13 +6,15 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // WithToolSource installs a dynamic Tool source.
 func WithToolSource(source ToolSource) SessionOption {
 	return func(c *sessionConfig) error {
 		if source == nil {
-			return runtimeError(CodeInvalidArgument, "WithToolSource", "source is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithToolSource", "source is nil", nil)
 		}
 		c.toolSources = append(c.toolSources, source)
 		return nil
@@ -23,7 +25,7 @@ func WithToolSource(source ToolSource) SessionOption {
 // sorted by ID. While the Session is idle it is the set its next Turn offers;
 // during a Run it reflects the set of the most recent Turn and the Tools loaded
 // since, each from the moment the Tool Result that loads it commits.
-func (a *Session) Tools() []ToolSpec {
+func (a *Session) Tools() []core.ToolSpec {
 	a.tools.mu.Lock()
 	defer a.tools.mu.Unlock()
 	specs := a.tools.registry.visibleSpecs()
@@ -44,7 +46,7 @@ type ToolSetStatus struct {
 
 // ToolSetTool is one Tool of an installed ToolSet.
 type ToolSetTool struct {
-	Spec ToolSpec `json:"spec"`
+	Spec core.ToolSpec `json:"spec"`
 	// Loaded is true when the Tool is loaded (a fact of the Transcript) or its
 	// ToolSet is installed active. A Tool the filter refuses is still Loaded;
 	// it is just not offered.
@@ -68,7 +70,7 @@ func (r *toolRegistry) hasSources() bool { return len(r.sources) > 0 }
 // one source. It asks them concurrently and takes no lock, as resolveAll does:
 // a ToolSource may be slow. The Tools keep the order of the ToolSources.
 func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) {
-	supplied := make([][]Tool, len(r.sources))
+	supplied := make([][]core.Tool, len(r.sources))
 	failures := make([]error, len(r.sources))
 	var wg sync.WaitGroup
 	for i, source := range r.sources {
@@ -87,7 +89,7 @@ func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) 
 		if failure := contextFailure(ctx, "ToolSource"); failure != nil {
 			return nil, failure
 		}
-		return nil, runtimeError(CodeToolResolutionFailure, "ToolSource", PublicText(sourceErr, "ToolSource failed"), sourceErr)
+		return nil, runtimeError(core.CodeToolResolutionFailure, "ToolSource", PublicText(sourceErr, "ToolSource failed"), sourceErr)
 	}
 	return intake("ToolSource", slices.Concat(supplied...), r.rootTools, r.rootName)
 }
@@ -97,14 +99,14 @@ func (r *toolRegistry) collectSources(ctx context.Context) ([]toolEntry, error) 
 // namespace of an installed ToolSet. A dotted name of your own, outside every
 // namespace, is allowed.
 // [CONTRACT] a name the Model calls resolves to one Tool: a root Tool can neither collide with a ToolSet's Tool nor capture a call meant for it.
-func (r *toolRegistry) rootName(spec ToolSpec) error {
+func (r *toolRegistry) rootName(spec core.ToolSpec) error {
 	for _, name := range []string{spec.ID, spec.Name} {
-		if name == SearchToolName {
-			return runtimeError(CodeInvalidArgument, "Tool", "Tool name "+SearchToolName+" is reserved", nil)
+		if name == core.SearchToolName {
+			return runtimeError(core.CodeInvalidArgument, "Tool", "Tool name "+core.SearchToolName+" is reserved", nil)
 		}
 		for _, state := range r.sets {
 			if strings.HasPrefix(name, state.spec.Name+".") {
-				return runtimeError(CodeInvalidArgument, "Tool", "Tool name "+name+" is in the namespace of ToolSet "+state.spec.Name, nil)
+				return runtimeError(core.CodeInvalidArgument, "Tool", "Tool name "+name+" is in the namespace of ToolSet "+state.spec.Name, nil)
 			}
 		}
 	}

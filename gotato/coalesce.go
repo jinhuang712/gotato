@@ -2,6 +2,8 @@ package gotato
 
 import (
 	"strings"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // coalesceDeltas merges the Parts that streamed deltas produced into one Part
@@ -10,11 +12,11 @@ import (
 // Reasoning block closes when its signature arrives
 // (ModelEventKindReasoningDone), so a following Reasoning delta starts a new
 // block. Other Parts are kept as is.
-func coalesceDeltas(parts []ContentPart) []ContentPart {
+func coalesceDeltas(parts []core.ContentPart) []core.ContentPart {
 	if len(parts) <= 1 {
 		return parts
 	}
-	c := deltaCoalescer{out: make([]ContentPart, 0, len(parts)), open: -1}
+	c := deltaCoalescer{out: make([]core.ContentPart, 0, len(parts)), open: -1}
 	for _, part := range parts {
 		c.add(part)
 	}
@@ -25,7 +27,7 @@ func coalesceDeltas(parts []ContentPart) []ContentPart {
 // deltaCoalescer holds the Parts coalesceDeltas has built so far and the
 // text of the block still receiving deltas.
 type deltaCoalescer struct {
-	out  []ContentPart
+	out  []core.ContentPart
 	text strings.Builder
 	open int // index in out of the block still receiving deltas
 }
@@ -41,7 +43,7 @@ func (c *deltaCoalescer) flush() {
 
 // add appends part to the open block when it continues it, and as a Part of
 // its own otherwise.
-func (c *deltaCoalescer) add(part ContentPart) {
+func (c *deltaCoalescer) add(part core.ContentPart) {
 	mergeable := mergeableDelta(part)
 	if c.open >= 0 && mergeable && part.Kind == c.out[c.open].Kind {
 		c.text.WriteString(part.Text)
@@ -61,6 +63,6 @@ func (c *deltaCoalescer) add(part ContentPart) {
 
 // mergeableDelta reports whether part is a plain text or reasoning delta that
 // can join the block before it.
-func mergeableDelta(part ContentPart) bool {
-	return (part.Kind == ContentKindText || part.Kind == ContentKindReasoning) && part.Data == nil && part.MIMEType == "" && part.Metadata == nil
+func mergeableDelta(part core.ContentPart) bool {
+	return (part.Kind == core.ContentKindText || part.Kind == core.ContentKindReasoning) && part.Data == nil && part.MIMEType == "" && part.Metadata == nil
 }

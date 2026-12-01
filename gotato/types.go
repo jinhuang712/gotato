@@ -58,16 +58,16 @@ type ContentPart = core.ContentPart
 type Message = core.Message
 
 // UserMessage returns a user Message of one text Part.
-func UserMessage(text string) Message { return core.UserMessage(text) }
+func UserMessage(text string) core.Message { return core.UserMessage(text) }
 
 // AssistantMessage returns an assistant Message of one text Part.
-func AssistantMessage(text string) Message { return core.AssistantMessage(text) }
+func AssistantMessage(text string) core.Message { return core.AssistantMessage(text) }
 
 // TextOf returns what a message says: its text Parts, in order.
-func TextOf(m Message) string { return core.TextOf(m) }
+func TextOf(m core.Message) string { return core.TextOf(m) }
 
 // ReasoningOf returns a message's reasoning Parts' text, in order.
-func ReasoningOf(m Message) string { return core.ReasoningOf(m) }
+func ReasoningOf(m core.Message) string { return core.ReasoningOf(m) }
 
 // ToolCall is a call the Model made to a Tool: the Tool's ID and the JSON
 // Arguments.
@@ -143,12 +143,12 @@ type RunMetrics struct {
 // RunResult is the settled result of a Run: its status, its final Message and
 // its total Usage. Error is set when the Run did not complete.
 type RunResult struct {
-	RunID        RunID         `json:"run_id"`
-	Status       RunStatus     `json:"status"`
-	FinalMessage *Message      `json:"final_message,omitempty"`
-	Usage        Usage         `json:"usage,omitzero"`
-	Metrics      RunMetrics    `json:"metrics"`
-	Error        *RuntimeError `json:"error,omitempty"`
+	RunID        core.RunID         `json:"run_id"`
+	Status       RunStatus          `json:"status"`
+	FinalMessage *core.Message      `json:"final_message,omitempty"`
+	Usage        core.Usage         `json:"usage,omitzero"`
+	Metrics      RunMetrics         `json:"metrics"`
+	Error        *core.RuntimeError `json:"error,omitempty"`
 }
 
 // Clone returns a deep copy of r: its FinalMessage and Error are not shared
@@ -188,7 +188,7 @@ var processNonce = func() string {
 	return hex.EncodeToString(buf[:])
 }()
 
-func addUsage(total, current Usage) Usage {
+func addUsage(total, current core.Usage) core.Usage {
 	total.InputTokens += current.InputTokens
 	total.OutputTokens += current.OutputTokens
 	total.TotalTokens += current.TotalTokens

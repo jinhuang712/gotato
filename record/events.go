@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -79,7 +80,7 @@ func (s *Record) emit(event gotato.Event) {
 func (s *Record) Emit(event gotato.Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.emit(withSession(event, gotato.SessionID(s.id)))
+	s.emit(withSession(event, core.SessionID(s.id)))
 }
 
 // foldLive applies what a Run's Event says about Runs and usage. Messages and
@@ -130,7 +131,7 @@ func (s *Record) Write(_ context.Context, events []gotato.Event) ([]gotato.Event
 	defer s.mu.Unlock()
 	out := make([]gotato.Event, len(events))
 	for i, event := range events {
-		event = withSession(event, gotato.SessionID(s.id))
+		event = withSession(event, core.SessionID(s.id))
 		out[i] = s.number(event)
 		s.keepSpilled(out[i])
 		s.foldLive(out[i])

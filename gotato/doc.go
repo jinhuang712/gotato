@@ -18,7 +18,7 @@
 //	    return err
 //	}
 //	defer s.Close(ctx)
-//	result, err := s.Prompt(ctx, gotato.UserMessage("hello"))
+//	result, err := s.Prompt(ctx, core.UserMessage("hello"))
 //
 // Steer and FollowUp add the user's words to a Run in flight. What is not the
 // user's words goes in as a notice, a Message of its own kind (RoleNotice):

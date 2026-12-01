@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -34,7 +35,7 @@ func (st *runState) detach(runCtx context.Context, live *gotato.Session) {
 		return true
 	})
 	for _, notice := range notices {
-		if notice.Message.Notice != nil && notice.Message.Notice.Source == gotato.NoticeSourceGotato {
+		if notice.Message.Notice != nil && notice.Message.Notice.Source == core.NoticeSourceGotato {
 			dropQueued(live, []gotato.Queued{notice}, "run_ended")
 		}
 	}
@@ -99,9 +100,9 @@ func (st *runState) addSaveFailure(result *gotato.RunResult, saveErr error) {
 	// the release too: keep the Run error and add the persistence
 	// failure so callers can observe both (errors.Is still matches
 	// each).
-	var saveFailure *gotato.RuntimeError
+	var saveFailure *core.RuntimeError
 	if !errors.As(saveErr, &saveFailure) {
-		saveFailure = foreignError(gotato.CodeStoreFailure, "host: the Run could not be saved", saveErr)
+		saveFailure = foreignError(core.CodeStoreFailure, "host: the Run could not be saved", saveErr)
 		saveErr = saveFailure
 	}
 	// completed never carries an error. The Run's own writes
@@ -140,13 +141,13 @@ func (st *runState) respond(spec profile.AgentProfile, auto *record.AutoCompacto
 		out.Events = int(feedLast(st.feed))
 	}
 	if result.FinalMessage != nil {
-		out.FinalText = gotato.TextOf(*result.FinalMessage)
+		out.FinalText = core.TextOf(*result.FinalMessage)
 	}
 	if runErr != nil && out.Result.Error == nil {
-		if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](runErr); ok {
+		if runtimeErr, ok := errors.AsType[*core.RuntimeError](runErr); ok {
 			out.Result.Error = runtimeErr
 		} else {
-			out.Result.Error = foreignError(gotato.CodeInternalInvariant, "host: the Run failed", runErr)
+			out.Result.Error = foreignError(core.CodeInternalInvariant, "host: the Run failed", runErr)
 		}
 		if out.Result.Status == "" {
 			out.Result.Status = runStatusForError(runErr)
@@ -163,12 +164,12 @@ func (r *Runner) noteFailure(err error, sessionID, agent string) {
 	if err == nil || lapsed(err) {
 		return
 	}
-	header := gotato.NewHeader(gotato.SessionID(sessionID), "", 0)
+	header := gotato.NewHeader(core.SessionID(sessionID), "", 0)
 	switch {
 	case errors.Is(err, store.ErrConflict):
 		r.notice(SessionFenced{Header: header, Instance: r.id()}, agent)
-	case gotato.IsCode(err, gotato.CodeStoreFailure):
-		r.notice(StoreWriteFailed{Header: header, Code: gotato.CodeStoreFailure}, agent)
+	case core.IsCode(err, core.CodeStoreFailure):
+		r.notice(StoreWriteFailed{Header: header, Code: core.CodeStoreFailure}, agent)
 	}
 }
 
@@ -177,8 +178,8 @@ func (r *Runner) noteFailure(err error, sessionID, agent string) {
 // text of a gotato.PublicError that err is or wraps, else the fixed fallback;
 // err itself stays on the Cause for logs.
 // [SECURITY] a Store's or Model's error can carry a DSN, a path or a secret, and Message reaches HTTP clients.
-func foreignError(code gotato.ErrorCode, fallback string, err error) *gotato.RuntimeError {
-	e := gotato.ErrorOf(code, gotato.PublicText(err, fallback))
+func foreignError(code core.ErrorCode, fallback string, err error) *core.RuntimeError {
+	e := core.ErrorOf(code, gotato.PublicText(err, fallback))
 	e.Cause = err
 	return e
 }
@@ -186,9 +187,9 @@ func foreignError(code gotato.ErrorCode, fallback string, err error) *gotato.Run
 // canceledRunResult reports a Run canceled before its Agent started as a
 // settled canceled Run.
 func canceledRunResult(sessionID, agent string, err error) RunResponse {
-	code, message := gotato.CodeCanceled, "host: the Run was canceled before it started"
+	code, message := core.CodeCanceled, "host: the Run was canceled before it started"
 	if errors.Is(err, context.DeadlineExceeded) {
-		code, message = gotato.CodeDeadlineExceeded, "host: the Run timed out before it started"
+		code, message = core.CodeDeadlineExceeded, "host: the Run timed out before it started"
 	}
 	return RunResponse{
 		SessionID: sessionID,
@@ -202,9 +203,9 @@ func canceledRunResult(sessionID, agent string, err error) RunResponse {
 // failure, and the Session's Run record says the same.
 func runStatusForError(err error) gotato.RunStatus {
 	switch {
-	case errors.Is(err, context.Canceled), gotato.IsCode(err, gotato.CodeCanceled):
+	case errors.Is(err, context.Canceled), core.IsCode(err, core.CodeCanceled):
 		return gotato.RunStatusCanceled
-	case errors.Is(err, context.DeadlineExceeded), gotato.IsCode(err, gotato.CodeDeadlineExceeded):
+	case errors.Is(err, context.DeadlineExceeded), core.IsCode(err, core.CodeDeadlineExceeded):
 		return gotato.RunStatusDeadlineExceeded
 	default:
 		return gotato.RunStatusFailed

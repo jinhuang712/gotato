@@ -26,11 +26,11 @@ var (
 	// the instance as a new Session. The Record is busy until Release.
 	StartWriting any
 	// Attach is func(*record.Record, string) (record.Claim, bool,
-	// gotato.RunID): it makes a loaded Record the instance's, with its log on,
+	// core.RunID): it makes a loaded Record the instance's, with its log on,
 	// and returns who held the Claim, whether that holder was using the
 	// Session, and the Run that started and never ended.
 	Attach any
-	// TakeOver is func(*record.Record, string, gotato.ClaimWhy, gotato.RunID):
+	// TakeOver is func(*record.Record, string, gotato.ClaimWhy, core.RunID):
 	// it claims the Record for the instance and settles what the last writer
 	// left, with the Run that never ended from Attach.
 	TakeOver any

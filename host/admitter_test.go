@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/testkit"
@@ -23,7 +23,7 @@ func asTenant(tenant string) context.Context {
 	return context.WithValue(context.Background(), tenantKey{}, tenant)
 }
 
-var errTenantFull = gotato.ErrorOf(gotato.CodeLimitExceeded, "tenant is at its limit of runs")
+var errTenantFull = core.ErrorOf(core.CodeLimitExceeded, "tenant is at its limit of runs")
 
 // asked is one call of an Admitter.
 type asked struct {
@@ -154,7 +154,7 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 				}
 			} else {
 				_, err := runner.Run(ctx, host.RunRequest{Prompt: "one more", Agent: "slow"})
-				if !errors.Is(err, host.ErrCapacity) || !gotato.NotRun(err) || !gotato.Retryable(err) || !gotato.IsCode(err, gotato.CodeLimitExceeded) {
+				if !errors.Is(err, host.ErrCapacity) || !core.NotRun(err) || !core.Retryable(err) || !core.IsCode(err, core.CodeLimitExceeded) {
 					t.Fatalf("Run past MaxActiveRuns = %v, want ErrCapacity, limit_exceeded, not run and retryable", err)
 				}
 				rejections := func() (whys []string) {
@@ -203,7 +203,7 @@ func TestAdmitterHonoursWhoAsksAndTheCountComesBackOnRelease(t *testing.T) {
 	waitFor(t, func() bool { return model.Calls() == 1 })
 	if _, err := runner.Run(asTenant("a"), host.RunRequest{Prompt: "a2", Agent: "slow"}); !errors.Is(err, errTenantFull) {
 		t.Fatalf("second Run of tenant a = %v, want its own error", err)
-	} else if !gotato.NotRun(err) || !gotato.IsCode(err, gotato.CodeLimitExceeded) {
+	} else if !core.NotRun(err) || !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("the refusal is %v, want limit_exceeded and not run (nothing started)", err)
 	}
 	// Another tenant is not held back by it.
@@ -288,7 +288,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 			if err := runner.AbortSession(ctx, s.ID); err != nil {
 				t.Fatal(err)
 			}
-			if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+			if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 				t.Fatalf("the aborted Run ended with %v, want canceled", err)
 			}
 		}, false},
@@ -318,7 +318,7 @@ func TestAdmitterRefusalIsNotReleased(t *testing.T) {
 	admitter := &countingAdmitter{refuse: errors.New("no room for you")}
 	runner, _, _ := blockedRunner(t, admitter, host.Bounds{})
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go"})
-	if !gotato.IsCode(err, gotato.CodeLimitExceeded) || !gotato.NotRun(err) {
+	if !core.IsCode(err, core.CodeLimitExceeded) || !core.NotRun(err) {
 		t.Fatalf("a refusal that is not typed = %v, want limit_exceeded and not run", err)
 	}
 	if !errors.Is(err, admitter.refuse) {
@@ -400,7 +400,7 @@ func TestAdmitterThatPanicsRefusesTheRun(t *testing.T) {
 	runner, _, block := blockedRunner(t, admitter, host.Bounds{})
 	close(block)
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go", Agent: "slow"})
-	if !gotato.NotRun(err) || !gotato.IsCode(err, gotato.CodeLimitExceeded) {
+	if !core.NotRun(err) || !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("Run with a panicking Admitter = %v, want a refusal, not run", err)
 	}
 	if runner.ActiveRuns() != 0 {

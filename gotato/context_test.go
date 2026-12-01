@@ -6,10 +6,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
-	model := &testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindTextDelta, Text: "ok"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "ok"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
 	builder := ContextBuilderFunc(func(_ context.Context, snapshot ContextSnapshot) (ModelContext, error) {
 		// Keep only the last Message.
 		return ModelContext{
@@ -19,7 +21,7 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 			Metadata: map[string]string{"strategy": "last_only", "source_messages": "99", "dropped_messages": strconv.Itoa(len(snapshot.Messages) - 1)},
 		}, nil
 	})
-	transcript := &recordingTranscript{messages: []Message{UserMessage("old"), AssistantMessage("older answer")}}
+	transcript := &recordingTranscript{messages: []core.Message{core.UserMessage("old"), core.AssistantMessage("older answer")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithInstruction("base"), WithTranscript(transcript), WithContextBuilder(builder))
 	if err != nil {
 		t.Fatal(err)
@@ -29,11 +31,11 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Prompt(context.Background(), UserMessage("new")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("new")); err != nil {
 		t.Fatal(err)
 	}
 	request := model.lastRequest()
-	if request.SystemInstructions != "override" || len(request.Messages) != 1 || TextOf(request.Messages[0]) != "new" {
+	if request.SystemInstructions != "override" || len(request.Messages) != 1 || core.TextOf(request.Messages[0]) != "new" {
 		t.Fatalf("model saw %+v", request)
 	}
 	// The Session still has everything: Context is a projection.
@@ -68,7 +70,7 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 }
 
 func TestContextBuilderFailureSettlesRun(t *testing.T) {
-	model := &testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}
+	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
 	builder := ContextBuilderFunc(func(context.Context, ContextSnapshot) (ModelContext, error) {
 		return ModelContext{}, errors.New("boom")
 	})
@@ -77,8 +79,8 @@ func TestContextBuilderFailureSettlesRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), UserMessage("hi"))
-	if !IsCode(err, CodeExtensionFailure) || result.Status != RunStatusFailed {
+	result, err := agent.Prompt(context.Background(), core.UserMessage("hi"))
+	if !core.IsCode(err, core.CodeExtensionFailure) || result.Status != RunStatusFailed {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }

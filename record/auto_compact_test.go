@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -17,8 +18,8 @@ import (
 
 // reported is a Script that calls tool c<n> and reports usage for its request.
 func calling(n string, input, output uint64) testkit.Script {
-	script := testkit.ToolCalls(gotato.ToolCall{ID: gotato.ToolCallID("c" + n), ToolID: "demo.read", Arguments: []byte(`{}`)})
-	script[len(script)-1].Usage = gotato.Usage{InputTokens: input, OutputTokens: output}
+	script := testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID("c" + n), ToolID: "demo.read", Arguments: []byte(`{}`)})
+	script[len(script)-1].Usage = core.Usage{InputTokens: input, OutputTokens: output}
 	return script
 }
 
@@ -30,7 +31,7 @@ func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
-	if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "all done" {
+	if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "all done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	if model.calls() != 3 || result.Metrics.Turns != 3 {
@@ -41,16 +42,16 @@ func TestARunPastTheCeilingIsCompactedBetweenTurnsAndGoesOn(t *testing.T) {
 	}
 	// The two requests before the ceiling were not compacted; the third holds
 	// the Segment, and ends with the latest Turn, the call with its result.
-	if first := gotato.TextOf(model.requests[1].Messages[0]); strings.Contains(first, "<segment") {
+	if first := core.TextOf(model.requests[1].Messages[0]); strings.Contains(first, "<segment") {
 		t.Fatalf("the second request already holds a Segment: %q", first)
 	}
 	third := model.requests[2].Messages
-	if !strings.Contains(gotato.TextOf(third[0]), `<segment n="1"`) {
-		t.Fatalf("the third request starts with %q, want the Segment", gotato.TextOf(third[0]))
+	if !strings.Contains(core.TextOf(third[0]), `<segment n="1"`) {
+		t.Fatalf("the third request starts with %q, want the Segment", core.TextOf(third[0]))
 	}
 	n := len(third)
-	if third[n-2].Role != gotato.RoleAssistant || len(third[n-2].ToolCalls) != 1 || third[n-2].ToolCalls[0].ID != "c2" ||
-		third[n-1].Role != gotato.RoleToolResult || third[n-1].ToolResult.CallID != "c2" {
+	if third[n-2].Role != core.RoleAssistant || len(third[n-2].ToolCalls) != 1 || third[n-2].ToolCalls[0].ID != "c2" ||
+		third[n-1].Role != core.RoleToolResult || third[n-1].ToolResult.CallID != "c2" {
 		t.Fatalf("the request does not end with the latest tool call and its result: %s", encode(t, third[n-2:]))
 	}
 	// The Segment keeps the Run's prompt word for word, and a line per tool call.
@@ -111,7 +112,7 @@ func TestARequestRefusedAsTooLongIsCompactedAndSentAgainOnce(t *testing.T) {
 	if head != wantHead {
 		t.Fatalf("the request does not start with Segment 1 as it was\n got: %s\nwant: %s", head, wantHead)
 	}
-	if last := gotato.TextOf(sent[len(sent)-1]); last != "six" {
+	if last := core.TextOf(sent[len(sent)-1]); last != "six" {
 		t.Errorf("the request ends with %q, want the prompt of the Run", last)
 	}
 }
@@ -125,7 +126,7 @@ func TestASecondRefusalEndsTheRunWithContextOverflow(t *testing.T) {
 	}
 	model := &stepModel{steps: []any{refusal{}, refusal{}, answering("never")}}
 	result, err := l.run(model, "four", "ok")
-	if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
+	if !core.IsCode(err, core.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyOverflow {
@@ -140,7 +141,7 @@ func TestATurnThatCompactedPastTheCeilingIsNotCompactedAgainOnAnOverflow(t *test
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 9000, 1000), refusal{}, answering("never")}}
 	result, err := l.run(model, "investigate", "ok")
-	if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
+	if !core.IsCode(err, core.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 2 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if got := whyOf(l.writer.Record()); len(got) != 1 || got[0] != gotato.CompactionWhyPastCeiling {
@@ -156,7 +157,7 @@ func TestARunStillPastTheCeilingAfterItsCompactionEndsWithLimitExceeded(t *testi
 	l.must(testkit.NewFakeModel(answering("earlier answer")), "an earlier question")
 	model := &stepModel{steps: []any{calling("1", 400, 10), answering("never")}}
 	result, err := l.run(model, strings.Repeat("a very large prompt ", 2000), "ok")
-	if !gotato.IsCode(err, gotato.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || model.calls() != 0 {
+	if !core.IsCode(err, core.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || model.calls() != 0 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if !strings.Contains(err.Error(), "past the ceiling") {
@@ -199,7 +200,7 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, message := range l.writer.Record().Tail() {
-		if message.Usage != (gotato.Usage{}) {
+		if message.Usage != (core.Usage{}) {
 			t.Fatalf("a kept Message still carries usage: %+v", message)
 		}
 	}
@@ -210,13 +211,13 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
 	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
-	if l.auto.PendingFor(gotato.ModelRequest{}) {
+	if l.auto.PendingFor(core.ModelRequest{}) {
 		t.Fatal("a short Session is pending")
 	}
 	big := answering("long")
-	big[len(big)-1].Usage = gotato.Usage{InputTokens: 9000, OutputTokens: 1000}
+	big[len(big)-1].Usage = core.Usage{InputTokens: 9000, OutputTokens: 1000}
 	l.must(testkit.NewFakeModel(big), "again")
-	if !l.auto.PendingFor(gotato.ModelRequest{}) {
+	if !l.auto.PendingFor(core.ModelRequest{}) {
 		t.Fatal("a Session whose last call reported 10000 tokens is not pending")
 	}
 }
@@ -226,10 +227,10 @@ func TestPendingFollowsTheReportedUsage(t *testing.T) {
 func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {
 	l := newLive(t, record.Compactor{CeilingTokens: 500})
 	l.must(testkit.NewFakeModel(testkit.Text("short")), "hi")
-	if l.auto.PendingFor(gotato.ModelRequest{}) {
+	if l.auto.PendingFor(core.ModelRequest{}) {
 		t.Fatal("a short Session is pending")
 	}
-	request := gotato.ModelRequest{SystemInstructions: strings.Repeat("be careful ", 400)}
+	request := core.ModelRequest{SystemInstructions: strings.Repeat("be careful ", 400)}
 	if !l.auto.PendingFor(request) {
 		t.Fatal("a long instruction does not make the Session pending")
 	}
@@ -243,11 +244,11 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 	for i := range 10 {
 		run := fmt.Sprintf("r%d", i)
 		f.user(run, "question "+run, i*3)
-		m := gotato.Message{Role: gotato.RoleAssistant, RunID: gotato.RunID(run), StopReason: gotato.StopReasonToolCalls,
-			ToolCalls: []gotato.ToolCall{{ID: gotato.ToolCallID("c" + run), ToolID: "logs.read", Arguments: []byte(`{}`)}}}
+		m := core.Message{Role: core.RoleAssistant, RunID: core.RunID(run), StopReason: core.StopReasonToolCalls,
+			ToolCalls: []core.ToolCall{{ID: core.ToolCallID("c" + run), ToolID: "logs.read", Arguments: []byte(`{}`)}}}
 		f.commit(m, i*3+1)
-		f.commit(gotato.Message{Role: gotato.RoleToolResult, RunID: gotato.RunID(run), ToolResult: &gotato.ToolResult{CallID: gotato.ToolCallID("c" + run), Status: gotato.ToolResultStatusOK},
-			Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: big}}}, i*3+1)
+		f.commit(core.Message{Role: core.RoleToolResult, RunID: core.RunID(run), ToolResult: &core.ToolResult{CallID: core.ToolCallID("c" + run), Status: core.ToolResultStatusOK},
+			Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: big}}}, i*3+1)
 		f.reply(run, "answer "+run, i*3+2)
 	}
 	before := record.EstimateTokens(f.rec.Messages())
@@ -258,7 +259,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), gotato.UserMessage("next")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("next")); err != nil {
 		t.Fatal(err)
 	}
 	last, runs := auto.Last()
@@ -266,8 +267,8 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 		t.Fatalf("auto compaction: %+v (%d)", last, runs)
 	}
 	request, _ := model.LastRequest()
-	if !strings.Contains(gotato.TextOf(request.Messages[0]), `<segment n="1"`) {
-		t.Fatalf("the request does not start with the Segment: %q", gotato.TextOf(request.Messages[0]))
+	if !strings.Contains(core.TextOf(request.Messages[0]), `<segment n="1"`) {
+		t.Fatalf("the request does not start with the Segment: %q", core.TextOf(request.Messages[0]))
 	}
 	if !strings.Contains(request.SystemInstructions, gotato.TagsSentence) {
 		t.Error("the request lacks the sentence about the tags")
@@ -275,7 +276,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 	// The latest Run stays as it was, tool call and result together.
 	var kept []string
 	for _, m := range f.rec.Tail() {
-		if m.Role == gotato.RoleToolResult {
+		if m.Role == core.RoleToolResult {
 			kept = append(kept, "result")
 		}
 		if len(m.ToolCalls) > 0 {
@@ -286,7 +287,7 @@ func TestAutoCompactClosesASegmentAtRunStart(t *testing.T) {
 		t.Errorf("the kept tail holds %v", kept)
 	}
 	// Below the ceiling the next Run does nothing.
-	if _, err := agent.Prompt(context.Background(), gotato.UserMessage("again")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("again")); err != nil {
 		t.Fatal(err)
 	}
 	if _, runs := auto.Last(); runs != 1 {
@@ -335,8 +336,8 @@ func TestSegmentsPastTheirBudgetAreMergedBeforeARunsFirstCall(t *testing.T) {
 		t.Fatalf("%d Segments, merged first: %v", l.segmentCount(), l.merged())
 	}
 	first := model.requests[0].Messages
-	if !strings.HasPrefix(gotato.TextOf(first[0]), `<segment n="1-`) || gotato.TextOf(first[len(first)-1]) != "a new question" {
-		t.Fatalf("the first request opens with %q and ends with %q", gotato.TextOf(first[0]), gotato.TextOf(first[len(first)-1]))
+	if !strings.HasPrefix(core.TextOf(first[0]), `<segment n="1-`) || core.TextOf(first[len(first)-1]) != "a new question" {
+		t.Fatalf("the first request opens with %q and ends with %q", core.TextOf(first[0]), core.TextOf(first[len(first)-1]))
 	}
 	// Now under the budget: the next Run merges nothing.
 	if _, err := l.run(model, "one more", "ok"); err != nil {
@@ -385,7 +386,7 @@ func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 	})
 	model := &stepModel{steps: []any{calling("1", 400, 10), calling("2", 9000, 1000), answering("all done")}}
 	result, err := l.run(model, "investigate", strings.Repeat("log line ", 350))
-	if err != nil || result.Status != gotato.RunStatusCompleted || gotato.TextOf(*result.FinalMessage) != "all done" {
+	if err != nil || result.Status != gotato.RunStatusCompleted || core.TextOf(*result.FinalMessage) != "all done" {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 	got := whyOf(l.writer.Record())
@@ -393,11 +394,11 @@ func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 		t.Fatalf("compactions = %v, want three on_demand closings, then a closing and a merge, both past_ceiling", got)
 	}
 	third := model.requests[2].Messages
-	if !strings.HasPrefix(gotato.TextOf(third[0]), `<segment n="1-`) {
-		t.Fatalf("the third request opens with %q, want the merged Segment", gotato.TextOf(third[0]))
+	if !strings.HasPrefix(core.TextOf(third[0]), `<segment n="1-`) {
+		t.Fatalf("the third request opens with %q, want the merged Segment", core.TextOf(third[0]))
 	}
 	n := len(third)
-	if third[n-1].Role != gotato.RoleToolResult || third[n-1].ToolResult.CallID != "c2" {
+	if third[n-1].Role != core.RoleToolResult || third[n-1].ToolResult.CallID != "c2" {
 		t.Fatalf("the request does not end with the latest tool result")
 	}
 }
@@ -430,10 +431,10 @@ func TestARefusalMergesTheOldestSegmentsAndSendsTheCallAgain(t *testing.T) {
 		t.Fatalf("compactions = %v, want three closings, then an overflow closing and an overflow merge", got)
 	}
 	refused, sent := model.requests[0].Messages, model.requests[1].Messages
-	if record.EstimateTokens(sent) >= record.EstimateTokens(refused) || !strings.HasPrefix(gotato.TextOf(sent[0]), `<segment n="1-`) {
-		t.Fatalf("the second request has %d tokens against %d, and opens with %q", record.EstimateTokens(sent), record.EstimateTokens(refused), gotato.TextOf(sent[0]))
+	if record.EstimateTokens(sent) >= record.EstimateTokens(refused) || !strings.HasPrefix(core.TextOf(sent[0]), `<segment n="1-`) {
+		t.Fatalf("the second request has %d tokens against %d, and opens with %q", record.EstimateTokens(sent), record.EstimateTokens(refused), core.TextOf(sent[0]))
 	}
-	if last := gotato.TextOf(sent[len(sent)-1]); last != "six" {
+	if last := core.TextOf(sent[len(sent)-1]); last != "six" {
 		t.Errorf("the request ends with %q, want the prompt of the Run", last)
 	}
 }
@@ -460,7 +461,7 @@ func TestTheLimitARefusalNamesSizesTheMerge(t *testing.T) {
 				if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
 					t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 				}
-			} else if !gotato.IsCode(err, gotato.CodeContextOverflow) || model.calls() != 1 {
+			} else if !core.IsCode(err, core.CodeContextOverflow) || model.calls() != 1 {
 				t.Fatalf("err = %v, %d calls; the refusal should stand", err, model.calls())
 			}
 			if l.merged() != tc.wantMerged {
@@ -477,7 +478,7 @@ func TestAFailedMergeRecapOnAnOverflowEndsTheRunWithContextOverflow(t *testing.T
 	l := overflowFixture(t, record.ModelRecap{Model: errModel{errors.New("gateway down")}})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "six", "ok")
-	if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
+	if !core.IsCode(err, core.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if !strings.Contains(err.Error(), "nothing was merged") || !strings.Contains(err.Error(), "the Recap failed") || strings.Contains(err.Error(), "gateway down") {
@@ -515,7 +516,7 @@ func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
 	})
 	model := &stepModel{steps: []any{refusal{}, answering("never")}}
 	result, err := l.run(model, "five", "ok")
-	if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
+	if !core.IsCode(err, core.CodeContextOverflow) || result.Status != gotato.RunStatusFailed || model.calls() != 1 {
 		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 	}
 	if got := whyOf(l.writer.Record()); len(got) != 5 || got[4] != gotato.CompactionWhyPastBudget {
@@ -543,25 +544,25 @@ func TestAnOverflowAfterANoOpMergeStillCompacts(t *testing.T) {
 	}
 }
 
-func thinking(label string) gotato.ContentPart {
-	return gotato.ContentPart{Kind: gotato.ContentKindReasoning, Text: "think-" + label, Signature: []byte(`{"type":"thinking","signature":"sig-` + label + `"}`)}
+func thinking(label string) core.ContentPart {
+	return core.ContentPart{Kind: core.ContentKindReasoning, Text: "think-" + label, Signature: []byte(`{"type":"thinking","signature":"sig-` + label + `"}`)}
 }
 
 // reasoningSession holds two Rounds whose replies all carry reasoning. A
 // compaction that keeps the last four Messages keeps the second Round.
 func reasoningSession(t *testing.T) *record.Record {
 	t.Helper()
-	call := gotato.Message{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{thinking("r2")},
-		ToolCalls: []gotato.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}, StopReason: gotato.StopReasonToolCalls}
-	result := gotato.Message{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK},
-		Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "done"}}}
-	answer := func(label, text string) gotato.Message {
-		return gotato.Message{Role: gotato.RoleAssistant, Parts: []gotato.ContentPart{thinking(label), {Kind: gotato.ContentKindText, Text: text}}, StopReason: gotato.StopReasonEndTurn}
+	call := core.Message{Role: core.RoleAssistant, Parts: []core.ContentPart{thinking("r2")},
+		ToolCalls: []core.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}, StopReason: core.StopReasonToolCalls}
+	result := core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK},
+		Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "done"}}}
+	answer := func(label, text string) core.Message {
+		return core.Message{Role: core.RoleAssistant, Parts: []core.ContentPart{thinking(label), {Kind: core.ContentKindText, Text: text}}, StopReason: core.StopReasonEndTurn}
 	}
 	s := record.New()
-	for _, message := range []gotato.Message{
-		gotato.UserMessage("u1"), answer("r1", "a1"),
-		gotato.UserMessage("u2"), call, result, answer("r3", "a2"),
+	for _, message := range []core.Message{
+		core.UserMessage("u1"), answer("r1", "a1"),
+		core.UserMessage("u2"), call, result, answer("r3", "a2"),
 	} {
 		if err := s.Append(message); err != nil {
 			t.Fatal(err)
@@ -570,11 +571,11 @@ func reasoningSession(t *testing.T) *record.Record {
 	return s
 }
 
-func reasoningParts(messages []gotato.Message) int {
+func reasoningParts(messages []core.Message) int {
 	count := 0
 	for _, message := range messages {
 		for _, part := range message.Parts {
-			if part.Kind == gotato.ContentKindReasoning {
+			if part.Kind == core.ContentKindReasoning {
 				count++
 			}
 		}
@@ -616,7 +617,7 @@ func TestCompactLeavesTheReasoningOutOfTheKeptMessagesWhenAsked(t *testing.T) {
 			t.Errorf("drop=%v: the kept Messages hold %d reasoning Parts, want %d", drop, got, want)
 		}
 		last := kept[len(kept)-1]
-		if gotato.TextOf(last) != "a2" || len(kept) != 4 || len(kept[1].ToolCalls) != 1 {
+		if core.TextOf(last) != "a2" || len(kept) != 4 || len(kept[1].ToolCalls) != 1 {
 			t.Errorf("drop=%v: compaction changed more than the reasoning: %+v", drop, kept)
 		}
 		reloaded, err := store.Open(ctx, st, s.ID())
@@ -635,7 +636,7 @@ func TestAutoCompactLeavesTheReasoningOutWhenItsPolicySays(t *testing.T) {
 	// A ceiling of one token is never met again, so the Run would end; the
 	// compaction itself is what this checks.
 	prepared, err := auto.PrepareTurn(context.Background(), gotato.PendingTurn{RunID: "r", Turn: 2})
-	if !gotato.IsCode(err, gotato.CodeLimitExceeded) || !prepared.Changed {
+	if !core.IsCode(err, core.CodeLimitExceeded) || !prepared.Changed {
 		t.Fatalf("prepared = %+v, err = %v", prepared, err)
 	}
 	if _, runs := auto.Last(); runs != 1 {
@@ -656,27 +657,27 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 			l.must(testkit.NewFakeModel(answering(strings.Repeat("earlier answer ", 1000))), "an earlier question")
 			var agent *gotato.Session
 			tool := testkit.NewFakeTool("demo.read", "")
-			tool.Handler = func(ctx context.Context, use gotato.ToolUse) (gotato.ToolResult, error) {
+			tool.Handler = func(ctx context.Context, use core.ToolUse) (core.ToolResult, error) {
 				if use.CallID == "c0" {
 					var err error
 					switch interjection {
 					case "notice":
 						_, err = agent.Notice(ctx, "deploy", "the deploy finished")
 					case "steer":
-						err = agent.Steer(ctx, gotato.UserMessage("also look at the config"))
+						err = agent.Steer(ctx, core.UserMessage("also look at the config"))
 					}
 					if err != nil {
 						t.Errorf("%s: %v", interjection, err)
 					}
 				}
-				return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: strings.Repeat("data ", 200)}}}, nil
+				return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: strings.Repeat("data ", 200)}}}, nil
 			}
-			var calls []gotato.ToolCall
+			var calls []core.ToolCall
 			for i := range 3 {
-				calls = append(calls, gotato.ToolCall{ID: gotato.ToolCallID(fmt.Sprint("c", i)), ToolID: "demo.read", Arguments: []byte(`{}`)})
+				calls = append(calls, core.ToolCall{ID: core.ToolCallID(fmt.Sprint("c", i)), ToolID: "demo.read", Arguments: []byte(`{}`)})
 			}
 			first := testkit.ToolCalls(calls...)
-			first[len(first)-1].Usage = gotato.Usage{InputTokens: 4900, OutputTokens: 50}
+			first[len(first)-1].Usage = core.Usage{InputTokens: 4900, OutputTokens: 50}
 			model := &stepModel{steps: []any{first, answering("done")}}
 			var err error
 			agent, err = gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(l.writer),
@@ -685,7 +686,7 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 				t.Fatal(err)
 			}
 			defer func() { _ = agent.Close(context.Background()) }()
-			result, err := agent.Prompt(context.Background(), gotato.UserMessage("check the three files"))
+			result, err := agent.Prompt(context.Background(), core.UserMessage("check the three files"))
 			if err != nil || result.Status != gotato.RunStatusCompleted || model.calls() != 2 {
 				t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
 			}
@@ -694,7 +695,7 @@ func TestACompactionMidRunKeepsTheToolResultsBeforeANoticeOrASteer(t *testing.T)
 			}
 			results := 0
 			for _, message := range model.requests[1].Messages {
-				if message.Role == gotato.RoleToolResult {
+				if message.Role == core.RoleToolResult {
 					results++
 				}
 			}

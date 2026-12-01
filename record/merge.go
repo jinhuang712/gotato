@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
 )
@@ -57,8 +58,8 @@ type MergeResult struct {
 	Segment  int   `json:"segment,omitempty"`
 	Replaced []int `json:"replaced,omitempty"`
 	// Recap names what wrote the merged Recap: the writer, or "digest".
-	Recap      string        `json:"recap,omitempty"`
-	RecapUsage *gotato.Usage `json:"recap_usage,omitempty"`
+	Recap      string      `json:"recap,omitempty"`
+	RecapUsage *core.Usage `json:"recap_usage,omitempty"`
 	// TokensBefore and TokensAfter estimate the whole Context around the
 	// merge.
 	TokensBefore int `json:"tokens_before,omitempty"`
@@ -140,9 +141,9 @@ func (m merging) run(ctx context.Context, segments []gotato.Segment, result Merg
 		return result, err
 	}
 	if recapErr != nil {
-		cause := gotato.CodeModelFailure
+		cause := core.CodeModelFailure
 		if errors.Is(recapErr, ErrBadRecap) {
-			cause = gotato.CodeModelProtocolFailure
+			cause = core.CodeModelProtocolFailure
 		}
 		return m.fail(result, MergeReasonRecapFailed, cause, recapErr), nil
 	}
@@ -194,12 +195,12 @@ func (m merging) recap(ctx context.Context, replaced []gotato.Segment, result *M
 		store.Emit(gotato.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
 		return "", "", nil, ctxErr
 	}
-	if message.Usage != (gotato.Usage{}) {
+	if message.Usage != (core.Usage{}) {
 		usage := message.Usage
 		result.RecapUsage = &usage
 	}
 	if writeErr == nil {
-		recap, writeErr = validateRecap(gotato.TextOf(message))
+		recap, writeErr = validateRecap(core.TextOf(message))
 	}
 	if writeErr != nil {
 		return "", "", writeErr, nil
@@ -218,7 +219,7 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 	merged := buildMerged(store.NextSegment(), replaced, recap, c.Location)
 	for i := range tail {
 		// The usage a reply reported was for a request that is no more.
-		tail[i].Usage = gotato.Usage{}
+		tail[i].Usage = core.Usage{}
 	}
 	after := append(append(slices.Clone(merged.Messages), flatten(segments[count:])...), tail...)
 	beforeBytes, _ := json.Marshal(before)
@@ -259,7 +260,7 @@ func (m merging) commit(result MergeResult, segments []gotato.Segment, count int
 
 // fail emits the compaction_failed Event of a merge and returns result
 // with the reason and the error text.
-func (m merging) fail(result MergeResult, reason MergeReason, cause gotato.ErrorCode, err error) MergeResult {
+func (m merging) fail(result MergeResult, reason MergeReason, cause core.ErrorCode, err error) MergeResult {
 	m.store.Emit(gotato.CompactionFailed{Header: sessionHeader(m.store), Why: m.why, Cause: cause})
 	result.Reason, result.Error = reason, publicMergeError(reason, err)
 	return result
@@ -280,7 +281,7 @@ func publicMergeError(reason MergeReason, err error) string {
 	case MergeReasonPickFailed:
 		fallback = "the Picker failed"
 	}
-	var runtime *gotato.RuntimeError
+	var runtime *core.RuntimeError
 	if errors.As(err, &runtime) && runtime != nil {
 		fallback = runtime.Error()
 	}
@@ -288,8 +289,8 @@ func publicMergeError(reason MergeReason, err error) string {
 }
 
 // flatten returns the rendered Messages of segments, in order.
-func flatten(segments []gotato.Segment) []gotato.Message {
-	var out []gotato.Message
+func flatten(segments []gotato.Segment) []core.Message {
+	var out []core.Message
 	for _, segment := range segments {
 		out = append(out, segment.Messages...)
 	}
@@ -322,11 +323,11 @@ func buildMerged(number int, segments []gotato.Segment, recap string, loc *time.
 		attrs = append(attrs, [2]string{"to", merged.To.In(loc).Format(time.RFC3339)})
 	}
 	var out messageList
-	out.add(gotato.RoleUser, taggedPart(gotato.TagSegment, attrs,
+	out.add(core.RoleUser, taggedPart(gotato.TagSegment, attrs,
 		fmt.Sprintf("Segments %s, merged. Only their recap is kept here; the conversation, reasoning, intermediate\nsteps and tool results were left out. read_segment(n) returns each of them in full, for n in %s.", label, label)))
-	out.add(gotato.RoleUser, taggedPart(gotato.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
+	out.add(core.RoleUser, taggedPart(gotato.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
-		out.messages[i].ID = gotato.MessageID(fmt.Sprintf("segment-%d-%d", number, i+1))
+		out.messages[i].ID = core.MessageID(fmt.Sprintf("segment-%d-%d", number, i+1))
 	}
 	merged.Messages = out.messages
 	return merged

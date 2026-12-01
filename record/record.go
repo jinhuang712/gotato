@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
 )
@@ -14,8 +15,8 @@ import (
 // replyPart is the text and reasoning a streaming reply produced, collected
 // while a log is read.
 type replyPart struct {
-	RunID     gotato.RunID
-	MessageID gotato.MessageID
+	RunID     core.RunID
+	MessageID core.MessageID
 	Text      string
 	Reasoning string
 }
@@ -31,13 +32,13 @@ type Record struct {
 	epoch     string
 	createdAt time.Time
 	updatedAt time.Time
-	messages  []gotato.Message
+	messages  []core.Message
 	runs      []RunInfo
 	// events is the window of stored Events the Record keeps in memory, in a
 	// ring once it is full: eventHead is the position of the oldest Event.
 	events      []gotato.Event
 	eventHead   int
-	usage       gotato.Usage
+	usage       core.Usage
 	compactions []gotato.Compaction
 	metadata    map[string]string
 	// loaded are the Tools the model loaded, in the order it did.
@@ -54,7 +55,7 @@ type Record struct {
 	maxSegment int
 	// positions says where each Message since the last Checkpoint was
 	// committed.
-	positions map[gotato.MessageID]gotato.MessagePosition
+	positions map[core.MessageID]gotato.MessagePosition
 
 	// parentSeq is the parent's head when this Record was forked from it.
 	parentSeq uint64
@@ -73,7 +74,7 @@ type Record struct {
 	// running is the Run that started and has not ended. baseRuns counts
 	// the Runs of a Record loaded from its last Checkpoint whose Run records
 	// are before it and were not read.
-	running gotato.RunID
+	running core.RunID
 	busy    bool
 	// notices are the notices queued and neither committed nor dropped; a
 	// Checkpoint keeps them, so a Record loaded from it knows them too.
@@ -88,7 +89,7 @@ type Record struct {
 	baseRuns   int
 	// started and openParts hold, while a log is read, the Tool calls that
 	// started and the replies that were streaming, for repair.
-	started   map[gotato.ToolCallID]bool
+	started   map[core.ToolCallID]bool
 	openParts []replyPart
 	// retainRead says Events read from a log are kept in the window.
 	retainRead bool
@@ -97,7 +98,7 @@ type Record struct {
 	spilled spillCache
 	// cutOff holds the Cut-off replies that reading a log made out of the
 	// parts of replies whose Messages never arrived.
-	cutOff []gotato.Message
+	cutOff []core.Message
 }
 
 // Option configures New.
@@ -113,13 +114,13 @@ func WithMetadata(metadata map[string]string) Option {
 
 // WithMessages sets the Messages a new Record starts with, as history that
 // its first Entry holds rather than Messages committed one by one.
-func WithMessages(messages ...gotato.Message) Option {
+func WithMessages(messages ...core.Message) Option {
 	return func(s *Record) { s.messages = cloneMessages(messages) }
 }
 
 // New creates an empty Record.
 func New(options ...Option) *Record {
-	s := &Record{eventLimit: defaultEventLimit, now: time.Now, retainRead: true, closed: map[int]gotato.Segment{}, positions: map[gotato.MessageID]gotato.MessagePosition{}}
+	s := &Record{eventLimit: defaultEventLimit, now: time.Now, retainRead: true, closed: map[int]gotato.Segment{}, positions: map[core.MessageID]gotato.MessagePosition{}}
 	for _, option := range options {
 		if option != nil {
 			option(s)
@@ -154,7 +155,7 @@ func (s *Record) UpdatedAt() time.Time {
 }
 
 // Messages implements gotato.Transcript. The returned slice is a copy.
-func (s *Record) Messages() []gotato.Message {
+func (s *Record) Messages() []core.Message {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return cloneMessages(s.messages)
@@ -169,7 +170,7 @@ func (s *Record) Len() int {
 
 // Append implements gotato.Transcript. The Message is stored by the Event
 // that carries it, which the live Session writes next.
-func (s *Record) Append(message gotato.Message) error {
+func (s *Record) Append(message core.Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.messages = append(s.messages, message.Clone())
@@ -189,7 +190,7 @@ func (s *Record) Capabilities() gotato.Capabilities {
 
 // header is the Header of an Event the Record itself produces.
 func (s *Record) header() gotato.Header {
-	return gotato.NewHeader(gotato.SessionID(s.id), "", 0)
+	return gotato.NewHeader(core.SessionID(s.id), "", 0)
 }
 
 // load adds a Tool to the loaded ones. The caller holds the lock.
@@ -265,7 +266,7 @@ func (s *Record) foldNotice(event gotato.Event) {
 		// Only a service's notice is durable. Gotato's own, such as time_away,
 		// is worked out afresh at each Run start, so keeping one would only
 		// risk a stale or a duplicate.
-		if e.Source != gotato.NoticeSourceService {
+		if e.Source != core.NoticeSourceService {
 			return
 		}
 		s.notices = append(s.notices, gotato.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
@@ -330,17 +331,17 @@ const (
 
 // forkedRepairs returns messages with the results that repair added (their
 // IDs start with "repair-") worded for a fork. The messages are copied.
-func forkedRepairs(messages []gotato.Message) []gotato.Message {
+func forkedRepairs(messages []core.Message) []core.Message {
 	out := slices.Clone(messages)
 	for i, message := range out {
-		if message.Role != gotato.RoleToolResult || message.ToolResult == nil || !strings.HasPrefix(string(message.ID), "repair-") {
+		if message.Role != core.RoleToolResult || message.ToolResult == nil || !strings.HasPrefix(string(message.ID), "repair-") {
 			continue
 		}
 		text := forkedNotRunToolResult
 		if message.ToolResult.Executed {
 			text = forkedToolResult
 		}
-		out[i] = repairResultWith(gotato.ToolCall{ID: message.ToolResult.CallID}, message.ToolResult.Executed, text)
+		out[i] = repairResultWith(core.ToolCall{ID: message.ToolResult.CallID}, message.ToolResult.Executed, text)
 	}
 	return out
 }
@@ -349,8 +350,8 @@ func forkedRepairs(messages []gotato.Message) []gotato.Message {
 // Record yet naming parentID: the body is an Entry of the parent's log, and
 // the fork's own log does not hold it. The messages are copied when one
 // changes.
-func forkedSpills(messages []gotato.Message, parentID, parentEpoch string) []gotato.Message {
-	var out []gotato.Message
+func forkedSpills(messages []core.Message, parentID, parentEpoch string) []core.Message {
+	var out []core.Message
 	for i, message := range messages {
 		result := message.ToolResult
 		if result == nil || result.Spilled == nil || result.Spilled.SessionID != "" {
@@ -360,7 +361,7 @@ func forkedSpills(messages []gotato.Message, parentID, parentEpoch string) []got
 			out = slices.Clone(messages)
 		}
 		spilled := *result.Spilled
-		spilled.SessionID = gotato.SessionID(parentID)
+		spilled.SessionID = core.SessionID(parentID)
 		spilled.RecordEpoch = parentEpoch
 		copied := *result
 		copied.Spilled = &spilled

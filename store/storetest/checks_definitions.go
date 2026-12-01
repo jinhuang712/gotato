@@ -8,9 +8,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -106,7 +106,7 @@ func checkDefinitionInvalidKey(ctx context.Context, open OpenDefinitions) error 
 	for _, key := range bad {
 		for _, k := range [][2]string{{key, "ok"}, {"ok", key}} {
 			err := st.SaveDefinition(ctx, k[0], k[1], []byte("x"))
-			if !errors.Is(err, store.ErrInvalidID) || !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+			if !errors.Is(err, store.ErrInvalidID) || !core.IsCode(err, core.CodeInvalidArgument) {
 				return failf("SaveDefinition(%q, %q) = %v, want ErrInvalidID (invalid_argument): call store.CheckDefinitionKey first", k[0], k[1], err)
 			}
 			if _, err := st.LoadDefinition(ctx, k[0], k[1]); !errors.Is(err, store.ErrInvalidID) {

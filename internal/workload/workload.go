@@ -26,6 +26,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -37,7 +38,7 @@ import (
 // Config says how to drive the workload.
 type Config struct {
 	// Model replaces each task's fake Model when it is not nil: the live run.
-	Model gotato.Model
+	Model core.Model
 	// ModelName names the Model in the report.
 	ModelName string
 	// Price turns token usage into a cost. A zero Price reports no cost.
@@ -144,7 +145,7 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 // config has it, else the task's fake. A task with a window plays against a
 // fake Model that has one: the driver counts every request against it, and
 // refuses one over it. That Model is returned too, or nil.
-func taskModel(cfg Config, task reftasks.Task) (gotato.Model, *windowModel) {
+func taskModel(cfg Config, task reftasks.Task) (core.Model, *windowModel) {
 	model := task.Model
 	if cfg.Model != nil {
 		model = cfg.Model
@@ -180,7 +181,7 @@ type play struct {
 	runs        int
 	turns       int
 	toolCalls   int
-	usage       gotato.Usage
+	usage       core.Usage
 	laterInput  uint64
 	laterCached uint64
 	builds      []build
@@ -220,7 +221,7 @@ func playTask(ctx context.Context, runner *host.Runner, st store.Store, task ref
 	answers, calls := p.playPrompts(ctx, runner, storeEvents, s.ID, task.Prompts)
 	// The committed tool results add the text of each failure to the
 	// report; the Events have already decided its cause.
-	results := map[gotato.ToolCallID]gotato.ToolResult{}
+	results := map[core.ToolCallID]core.ToolResult{}
 	p.readFinal(ctx, st, s.ID, results)
 	p.addToolFailures(calls, results)
 	if err := task.Check(answers); err != nil {
@@ -237,7 +238,7 @@ func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (
 	return runner.SubscribeInstance(ctx, gotato.SubscribeFilter(func(event gotato.Event) bool {
 		switch event.(type) {
 		case host.SessionLoaded, host.SessionSaved:
-			return event.Head().SessionID == gotato.SessionID(id)
+			return event.Head().SessionID == core.SessionID(id)
 		}
 		return false
 	}))
@@ -247,7 +248,7 @@ func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (
 // texts of the Runs and the play's tool calls.
 func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents gotato.Subscription, id string, prompts []string) ([]string, []toolCall) {
 	var o playObserver
-	toolStarts := map[gotato.ToolCallID]time.Time{}
+	toolStarts := map[core.ToolCallID]time.Time{}
 	var answers []string
 	for _, prompt := range prompts {
 		started := time.Now()
@@ -270,7 +271,7 @@ func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents
 
 // readFinal reads the Session back into p.final and its committed tool
 // results by call into results.
-func (p *play) readFinal(ctx context.Context, st store.Store, id string, results map[gotato.ToolCallID]gotato.ToolResult) {
+func (p *play) readFinal(ctx context.Context, st store.Store, id string, results map[core.ToolCallID]core.ToolResult) {
 	final, err := store.Open(ctx, st.Records, id)
 	if err != nil {
 		p.failures = append(p.failures, failure{kind: KindSetup, cause: CauseStore, message: "reading the Session back: " + err.Error()})
@@ -286,10 +287,10 @@ func (p *play) readFinal(ctx context.Context, st store.Store, id string, results
 
 // addToolFailures counts the play's tool calls and adds a failure for each
 // that failed.
-func (p *play) addToolFailures(calls []toolCall, results map[gotato.ToolCallID]gotato.ToolResult) {
+func (p *play) addToolFailures(calls []toolCall, results map[core.ToolCallID]core.ToolResult) {
 	p.toolCalls = len(calls)
 	for _, call := range calls {
-		var committed *gotato.ToolResult
+		var committed *core.ToolResult
 		if result, ok := results[call.id]; ok {
 			committed = &result
 		}
@@ -313,7 +314,7 @@ type playObserver struct {
 
 // observe reads one Run Event into p; toolStarts holds when each tool call
 // started.
-func (o *playObserver) observe(p *play, toolStarts map[gotato.ToolCallID]time.Time, event gotato.Event) {
+func (o *playObserver) observe(p *play, toolStarts map[core.ToolCallID]time.Time, event gotato.Event) {
 	switch e := event.(type) {
 	case gotato.TurnStarted:
 		p.turns++
@@ -365,7 +366,7 @@ func (o *playObserver) modelEnded(p *play, end time.Time) {
 }
 
 // toolEnded adds a tool's time and records its call.
-func (o *playObserver) toolEnded(p *play, toolStarts map[gotato.ToolCallID]time.Time, e gotato.ToolEnded) {
+func (o *playObserver) toolEnded(p *play, toolStarts map[core.ToolCallID]time.Time, e gotato.ToolEnded) {
 	if since, ok := toolStarts[e.CallID]; ok {
 		p.stats.addTool(e.Time.Sub(since))
 	}
@@ -408,14 +409,14 @@ func readStoreTimes(ctx context.Context, events gotato.Subscription, stats *stat
 
 // toolCall is one tool_ended Event.
 type toolCall struct {
-	id       gotato.ToolCallID
+	id       core.ToolCallID
 	toolID   string
 	status   string
 	executed bool
 }
 
-func addUsage(a, b gotato.Usage) gotato.Usage {
-	return gotato.Usage{
+func addUsage(a, b core.Usage) core.Usage {
+	return core.Usage{
 		InputTokens:      a.InputTokens + b.InputTokens,
 		OutputTokens:     a.OutputTokens + b.OutputTokens,
 		TotalTokens:      a.TotalTokens + b.TotalTokens,

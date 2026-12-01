@@ -1,15 +1,19 @@
 package gotato
 
-import "math"
+import (
+	"math"
+
+	"github.com/jinhuang712/gotato/core"
+)
 
 // SessionOption configures a Session built by NewSession.
 type SessionOption func(*sessionConfig) error
 
 // sessionConfig is what the SessionOptions collect for NewSession.
 type sessionConfig struct {
-	model          Model
+	model          core.Model
 	instruction    string
-	tools          []Tool
+	tools          []core.Tool
 	toolSets       []toolSetConfig
 	toolSources    []ToolSource
 	readBack       ReadBack
@@ -19,11 +23,11 @@ type sessionConfig struct {
 	limits         CoreLimits
 	transcript     Transcript
 	contextBuilder ContextBuilder
-	sampling       Sampling
+	sampling       core.Sampling
 	cacheKey       string
-	maxEffect      ToolEffect
+	maxEffect      core.ToolEffect
 	feed           *Feed
-	onRunStart     func(RunID)
+	onRunStart     func(core.RunID)
 	handoff        bool
 	requestID      string
 	// given holds the single-valued options already applied, so one given twice
@@ -36,7 +40,7 @@ type sessionConfig struct {
 // replace the earlier in silence (decision 047).
 func (c *sessionConfig) once(option string) error {
 	if c.given[option] {
-		return runtimeError(CodeInvalidArgument, option, option+" was given twice; a Session has one", nil)
+		return runtimeError(core.CodeInvalidArgument, option, option+" was given twice; a Session has one", nil)
 	}
 	if c.given == nil {
 		c.given = map[string]bool{}
@@ -59,7 +63,7 @@ func withFeed(feed *Feed) SessionOption {
 			return err
 		}
 		if feed == nil {
-			return runtimeError(CodeInvalidArgument, "WithFeed", "feed is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithFeed", "feed is nil", nil)
 		}
 		c.feed = feed
 		return nil
@@ -82,7 +86,7 @@ func withRequestID(id string) SessionOption {
 // withRunStart calls fn on the Session's goroutine with each Run's ID, as the
 // Run starts and before its first Event. fn must not block. A host uses it
 // to find the Run it started.
-func withRunStart(fn func(RunID)) SessionOption {
+func withRunStart(fn func(core.RunID)) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithRunStart"); err != nil {
 			return err
@@ -94,13 +98,13 @@ func withRunStart(fn func(RunID)) SessionOption {
 
 // WithModel sets the Model the Session calls. NewSession fails when none is
 // set.
-func WithModel(model Model) SessionOption {
+func WithModel(model core.Model) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithModel"); err != nil {
 			return err
 		}
 		if model == nil {
-			return runtimeError(CodeInvalidArgument, "WithModel", "model is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithModel", "model is nil", nil)
 		}
 		c.model = model
 		return nil
@@ -123,7 +127,7 @@ func WithInstruction(instruction string) SessionOption {
 // every model call. Each field it sets overrides the Model's default
 // (Model.Config().Sampling) in ModelRequest.Sampling, and a field it leaves
 // unset keeps the default. Provider adapters map the fields they support.
-func WithSampling(options Sampling) SessionOption {
+func WithSampling(options core.Sampling) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithSampling"); err != nil {
 			return err
@@ -133,7 +137,7 @@ func WithSampling(options Sampling) SessionOption {
 			// NaN fails the first comparison; negative and infinite are out of range.
 			// [CONTRACT] a NaN, infinite or negative temperature is not a sampling value a provider accepts.
 			if !(temperature >= 0) || math.IsInf(temperature, 1) {
-				return runtimeError(CodeInvalidArgument, "WithSampling", "temperature is not a finite number of at least 0", nil)
+				return runtimeError(core.CodeInvalidArgument, "WithSampling", "temperature is not a finite number of at least 0", nil)
 			}
 			options.Temperature = &temperature
 		}
@@ -162,13 +166,13 @@ func WithCacheKey(key string) SessionOption {
 // with a result that says the Tool exists but this Session does not allow it. A Tool that declares no Effect ranks as
 // ToolEffectDestructive, so any lower cap hides it. ToolEffectUnspecified means
 // no cap, which is the default.
-func WithMaxEffect(effect ToolEffect) SessionOption {
+func WithMaxEffect(effect core.ToolEffect) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithMaxEffect"); err != nil {
 			return err
 		}
 		if !effect.Valid() {
-			return runtimeError(CodeInvalidArgument, "WithMaxEffect", "unknown Effect "+string(effect), nil)
+			return runtimeError(core.CodeInvalidArgument, "WithMaxEffect", "unknown Effect "+string(effect), nil)
 		}
 		c.maxEffect = effect
 		return nil
@@ -180,11 +184,11 @@ func WithMaxEffect(effect ToolEffect) SessionOption {
 // are added by their own options. A Tool's ID and Name cannot be search_tools
 // or start with the name of an installed ToolSet and a dot: that namespace is
 // the ToolSet's, and NewSession refuses the Tool with CodeInvalidArgument.
-func WithTools(tools ...Tool) SessionOption {
+func WithTools(tools ...core.Tool) SessionOption {
 	return func(c *sessionConfig) error {
 		for _, tool := range tools {
 			if tool == nil {
-				return runtimeError(CodeInvalidArgument, "WithTools", "tool is nil", nil)
+				return runtimeError(core.CodeInvalidArgument, "WithTools", "tool is nil", nil)
 			}
 		}
 		c.tools = append(c.tools, tools...)
@@ -212,7 +216,7 @@ func WithContextBuilder(builder ContextBuilder) SessionOption {
 			return err
 		}
 		if builder == nil {
-			return runtimeError(CodeInvalidArgument, "WithContextBuilder", "builder is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithContextBuilder", "builder is nil", nil)
 		}
 		c.contextBuilder = builder
 		return nil
@@ -228,13 +232,13 @@ func WithContextBuilder(builder ContextBuilder) SessionOption {
 func WithExtension(extension any) SessionOption {
 	return func(c *sessionConfig) error {
 		if extension == nil {
-			return runtimeError(CodeInvalidArgument, "WithExtension", "extension is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithExtension", "extension is nil", nil)
 		}
 		if err := checkExtensionMethods(extension); err != nil {
 			return err
 		}
 		if !c.extensions.install(extension) {
-			return runtimeError(CodeInvalidArgument, "WithExtension", "value implements no Extension interface", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithExtension", "value implements no Extension interface", nil)
 		}
 		return nil
 	}
@@ -273,27 +277,27 @@ func (s *extensionSet) install(extension any) bool {
 
 // WithToolSet installs a ToolSet whose catalog entry lists its description and
 // all its Tool names. The Model loads the Tools it needs with search_tools.
-func WithToolSet(set ToolSet) SessionOption {
+func WithToolSet(set core.ToolSet) SessionOption {
 	return withToolSet(set, modeListed)
 }
 
 // WithFoldedToolSet installs a ToolSet whose catalog entry shows only its
 // description and a count of its Tools. The Model lists them with the toolset
 // parameter of search_tools, then loads by name.
-func WithFoldedToolSet(set ToolSet) SessionOption {
+func WithFoldedToolSet(set core.ToolSet) SessionOption {
 	return withToolSet(set, modeFolded)
 }
 
 // WithActiveToolSet installs a ToolSet whose Tools are visible always, as if
 // they were base Tools. They are never in the catalog and never unloaded.
-func WithActiveToolSet(set ToolSet) SessionOption {
+func WithActiveToolSet(set core.ToolSet) SessionOption {
 	return withToolSet(set, modeActive)
 }
 
-func withToolSet(set ToolSet, mode installMode) SessionOption {
+func withToolSet(set core.ToolSet, mode installMode) SessionOption {
 	return func(c *sessionConfig) error {
 		if set == nil {
-			return runtimeError(CodeInvalidArgument, "WithToolSet", "ToolSet is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithToolSet", "ToolSet is nil", nil)
 		}
 		c.toolSets = append(c.toolSets, toolSetConfig{set: set, mode: mode})
 		return nil
@@ -337,7 +341,7 @@ func WithTranscript(transcript Transcript) SessionOption {
 			return err
 		}
 		if transcript == nil {
-			return runtimeError(CodeInvalidArgument, "WithTranscript", "transcript is nil", nil)
+			return runtimeError(core.CodeInvalidArgument, "WithTranscript", "transcript is nil", nil)
 		}
 		c.transcript = transcript
 		return nil

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/record"
 	"github.com/jinhuang712/gotato/testkit"
@@ -15,16 +16,16 @@ import (
 // history, so a request that skips Extensions is visibly different.
 type policyNote struct{}
 
-func (policyNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) ([]gotato.Message, error) {
-	return append([]gotato.Message{gotato.UserMessage("policy: answer briefly")}, snapshot.Messages...), nil
+func (policyNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) ([]core.Message, error) {
+	return append([]core.Message{core.UserMessage("policy: answer briefly")}, snapshot.Messages...), nil
 }
 
 // shout is a MessageConverter that upper-cases user text.
 type shout struct{}
 
-func (shout) Convert(_ context.Context, messages []gotato.Message) ([]gotato.Message, error) {
+func (shout) Convert(_ context.Context, messages []core.Message) ([]core.Message, error) {
 	for i := range messages {
-		if messages[i].Role != gotato.RoleUser {
+		if messages[i].Role != core.RoleUser {
 			continue
 		}
 		for j := range messages[i].Parts {
@@ -44,7 +45,7 @@ func TestInspectContextMatchesTheNextTurn(t *testing.T) {
 		gotato.WithInstruction("You track orders."),
 		gotato.WithTranscript(s),
 		gotato.WithTools(testkit.NewFakeTool("orders.lookup", "shipped")),
-		gotato.WithSampling(gotato.Sampling{Temperature: &temperature, MaxTokens: 512}),
+		gotato.WithSampling(core.Sampling{Temperature: &temperature, MaxTokens: 512}),
 		gotato.WithExtension(policyNote{}), gotato.WithExtension(shout{}),
 	)
 	if err != nil {
@@ -60,7 +61,7 @@ func TestInspectContextMatchesTheNextTurn(t *testing.T) {
 	if inspection.SourceMessages != 3 || inspection.Request.Sampling.MaxTokens != 512 {
 		t.Fatalf("inspection = %+v", inspection)
 	}
-	if first := gotato.TextOf(inspection.Request.Messages[0]); first != "POLICY: ANSWER BRIEFLY" {
+	if first := core.TextOf(inspection.Request.Messages[0]); first != "POLICY: ANSWER BRIEFLY" {
 		t.Fatalf("inspection skipped the Extensions: first message %q", first)
 	}
 
@@ -88,7 +89,7 @@ func TestInspectContextMatchesTheNextTurn(t *testing.T) {
 func TestInspectContextIsRefusedDuringARun(t *testing.T) {
 	called := make(chan struct{})
 	release := make(chan struct{})
-	model := testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		close(called)
 		select {
 		case <-release:
@@ -104,11 +105,11 @@ func TestInspectContextIsRefusedDuringARun(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	done := make(chan error, 1)
 	go func() {
-		_, err := agent.Prompt(context.Background(), gotato.UserMessage("hi"))
+		_, err := agent.Prompt(context.Background(), core.UserMessage("hi"))
 		done <- err
 	}()
 	<-called
-	if _, err := agent.InspectContext(context.Background()); !gotato.IsCode(err, gotato.CodeBusy) {
+	if _, err := agent.InspectContext(context.Background()); !core.IsCode(err, core.CodeBusy) {
 		t.Fatalf("InspectContext during a Run: err = %v, want busy", err)
 	}
 	close(release)

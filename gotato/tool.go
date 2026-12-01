@@ -57,7 +57,7 @@ const (
 // results list the Tools they loaded: search_tools, and the refusal of a call
 // to a Tool that was not loaded; the caller passes their LoadedTools in owned.
 // [DATA-LOSS] host code could name another call, say a call ran when it did not, point read_result at another Entry, or load a Tool.
-func ownResult(produced, owned ToolResult) ToolResult {
+func ownResult(produced, owned core.ToolResult) core.ToolResult {
 	produced.CallID = owned.CallID
 	produced.Executed = owned.Executed
 	produced.Code = owned.Code

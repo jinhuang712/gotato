@@ -7,14 +7,16 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // catalogTool is one Tool of an installed ToolSet under its qualified ID.
 type catalogTool struct {
 	id   string
-	tool Tool
+	tool core.Tool
 	// spec is the visible spec: the qualified ID, and a Name that is never empty.
-	spec ToolSpec
+	spec core.ToolSpec
 	set  *toolSetState
 }
 
@@ -38,7 +40,7 @@ type toolRegistry struct {
 	sources     []ToolSource
 	sourceTools []toolEntry
 	byQualified map[string]toolEntry
-	specs       []ToolSpec
+	specs       []core.ToolSpec
 	// fresh is true until the first Run: NewSession just resolved every
 	// ToolSet, so that Run does not resolve them again.
 	fresh    bool
@@ -197,7 +199,7 @@ func (r *toolRegistry) syncLoaded(ids []string) {
 // cappedEffect reports whether a Tool carries the qualified ID id and the
 // Effect cap hides it, and the Effect it declares. A Tool the filter refuses is
 // not reported: the filter is how a Session keeps a Tool's existence quiet.
-func (r *toolRegistry) cappedEffect(id string) (ToolEffect, bool) {
+func (r *toolRegistry) cappedEffect(id string) (core.ToolEffect, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, entry := range r.staticTools() {
@@ -208,17 +210,17 @@ func (r *toolRegistry) cappedEffect(id string) (ToolEffect, bool) {
 	if entry, ok := r.byCatalog[id]; ok && r.hidden(entry.spec) {
 		return entry.spec.Effect, true
 	}
-	return ToolEffectUnspecified, false
+	return core.ToolEffectUnspecified, false
 }
 
 // visibleTools is the visible Tool set as rebuild gathers it.
 type visibleTools struct {
 	byQualified map[string]toolEntry
-	specs       []ToolSpec
+	specs       []core.ToolSpec
 }
 
 // add makes a Tool visible under its qualified ID, with a Name that is never empty.
-func (v *visibleTools) add(qualified string, tool Tool, spec ToolSpec) {
+func (v *visibleTools) add(qualified string, tool core.Tool, spec core.ToolSpec) {
 	visible := cloneToolSpec(spec)
 	visible.ID = qualified
 	if visible.Name == "" {
@@ -233,7 +235,7 @@ func (v *visibleTools) add(qualified string, tool Tool, spec ToolSpec) {
 // it is neither offered nor resolvable by any name. It cannot fail: intake
 // checked every Tool, and no two of them share an ID (rootName, install).
 func (r *toolRegistry) rebuild() {
-	visible := visibleTools{byQualified: map[string]toolEntry{}, specs: make([]ToolSpec, 0, len(r.rootTools))}
+	visible := visibleTools{byQualified: map[string]toolEntry{}, specs: make([]core.ToolSpec, 0, len(r.rootTools))}
 	for _, entry := range r.staticTools() {
 		if r.hidden(entry.spec) {
 			continue
@@ -252,7 +254,7 @@ func (r *toolRegistry) rebuild() {
 	}
 	if hasCatalog {
 		r.search.setDescription(r.catalogText())
-		visible.add(qualify("", SearchToolName), r.search, r.search.Spec())
+		visible.add(qualify("", core.SearchToolName), r.search, r.search.Spec())
 	}
 	specs := visible.specs
 	sort.Slice(specs, func(i, j int) bool { return specs[i].ID < specs[j].ID })
@@ -302,7 +304,7 @@ func (r *toolRegistry) lookup(id string) (entry toolEntry, ok bool) {
 	return entry, ok
 }
 
-func (r *toolRegistry) visibleSpecs() []ToolSpec { return cloneToolSpecs(r.specs) }
+func (r *toolRegistry) visibleSpecs() []core.ToolSpec { return cloneToolSpecs(r.specs) }
 
 // loadStatus says whether a Tool can be loaded.
 type loadStatus int
@@ -373,10 +375,10 @@ func (r *toolRegistry) load(id string) bool {
 
 // candidates lists, in ID order, the specs of the catalog Tools the Model may
 // still load: not loaded, in the Session's index.
-func (r *toolRegistry) candidates() []ToolSpec {
+func (r *toolRegistry) candidates() []core.ToolSpec {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []ToolSpec
+	var out []core.ToolSpec
 	for i := range r.catalog {
 		entry := &r.catalog[i]
 		if entry.set.mode == modeActive || !r.indexable(entry) || slices.Contains(r.loaded, entry.id) {
@@ -390,7 +392,7 @@ func (r *toolRegistry) candidates() []ToolSpec {
 // catalogView reports the loaded catalog Tools (their IDs) and the specs of
 // the catalog Tools still to load, both in ID order, for an adapter that
 // defers tools natively. A Session without a catalog reports neither.
-func (r *toolRegistry) catalogView() (loaded []string, unloaded []ToolSpec) {
+func (r *toolRegistry) catalogView() (loaded []string, unloaded []core.ToolSpec) {
 	r.mu.Lock()
 	for i := range r.catalog {
 		entry := &r.catalog[i]
@@ -411,7 +413,7 @@ func (r *toolRegistry) catalogView() (loaded []string, unloaded []ToolSpec) {
 // setTools lists the Tools of a catalog ToolSet the Model may load, with
 // whether each is loaded, and whether the ToolSet is unavailable now. ok is
 // false when no catalog ToolSet has that name.
-func (r *toolRegistry) setTools(name string) (specs []ToolSpec, loaded []bool, unavailable, ok bool) {
+func (r *toolRegistry) setTools(name string) (specs []core.ToolSpec, loaded []bool, unavailable, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, state := range r.sets {
@@ -446,7 +448,7 @@ func (r *toolRegistry) toolSetStatus() []ToolSetStatus {
 // the call, which the Model reads as a failed Tool Result. A Tool in exclude,
 // one this call loads already, is not ranked.
 func (r *toolRegistry) rank(ctx context.Context, query string, exclude []string) (ids []string, err error) {
-	candidates := slices.DeleteFunc(r.candidates(), func(spec ToolSpec) bool { return slices.Contains(exclude, spec.ID) })
+	candidates := slices.DeleteFunc(r.candidates(), func(spec core.ToolSpec) bool { return slices.Contains(exclude, spec.ID) })
 	if len(candidates) == 0 || strings.TrimSpace(query) == "" {
 		return nil, nil
 	}
@@ -456,14 +458,14 @@ func (r *toolRegistry) rank(ctx context.Context, query string, exclude []string)
 		return failure
 	})
 	if searchErr != nil {
-		return nil, runtimeError(CodeExtensionFailure, SearchToolName, PublicText(searchErr, "ToolSearcher failed"), searchErr)
+		return nil, runtimeError(core.CodeExtensionFailure, core.SearchToolName, PublicText(searchErr, "ToolSearcher failed"), searchErr)
 	}
 	return knownRanked(ranked, candidates), nil
 }
 
 // knownRanked keeps the IDs of ranked that name one of candidates, once
 // each, in rank order.
-func knownRanked(ranked []string, candidates []ToolSpec) []string {
+func knownRanked(ranked []string, candidates []core.ToolSpec) []string {
 	known := make(map[string]bool, len(candidates))
 	for _, spec := range candidates {
 		known[spec.ID] = true
@@ -492,7 +494,7 @@ func (r *toolRegistry) describeSet(name string) string {
 
 // describeTools lists the Tools of the ToolSet name with their descriptions,
 // and marks those that are loaded.
-func describeTools(name string, specs []ToolSpec, loaded []bool) string {
+func describeTools(name string, specs []core.ToolSpec, loaded []bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s has %d tools:", name, len(specs))
 	for i, spec := range specs {

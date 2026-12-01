@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -19,7 +20,7 @@ import (
 
 // warmAgent is the model of a warmInstance's Agent and its WarmPolicy.
 type warmAgent struct {
-	model gotato.Model
+	model core.Model
 	warm  host.WarmPolicy
 }
 
@@ -124,7 +125,7 @@ func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
 func TestWarmCopyHoldsWhatALoadWouldBuild(t *testing.T) {
 	ctx := context.Background()
 	store := memStore()
-	model := testkit.NewFuncModel(func(_ context.Context, request gotato.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(_ context.Context, request core.ModelRequest) (testkit.Script, error) {
 		return testkit.Text(fmt.Sprintf("seen %d", len(request.Messages))), nil
 	})
 	runner := warmInstance(t, store, "a", newFakeClock(), warmAgent{model, host.WarmPolicy{}})
@@ -156,7 +157,7 @@ func TestStaleWarmCopyIsReloaded(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			open := sharedStores(t, kind)
 			aStore := &tallyStore{parts: partsOf(open())}
-			model := testkit.NewFuncModel(func(_ context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+			model := testkit.NewFuncModel(func(_ context.Context, _ core.ModelRequest) (testkit.Script, error) {
 				return testkit.Text("ok"), nil
 			})
 			a := warmInstance(t, asStore(aStore), "a", newFakeClock(), warmAgent{model, host.WarmPolicy{}})
@@ -187,7 +188,7 @@ func TestStaleWarmCopyIsReloaded(t *testing.T) {
 			var sawB bool
 			for _, request := range model.Requests() {
 				for _, message := range request.Messages {
-					sawB = sawB || strings.Contains(gotato.TextOf(message), "from-b")
+					sawB = sawB || strings.Contains(core.TextOf(message), "from-b")
 				}
 			}
 			if !sawB {
@@ -233,7 +234,7 @@ func TestWarmCopyOfARecreatedSessionIsDropped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := gotato.TextOf(view.Messages()[0]); got != "new" {
+	if got := core.TextOf(view.Messages()[0]); got != "new" {
 		t.Fatalf("first stored message = %q, want the new Record's", got)
 	}
 }
@@ -279,12 +280,12 @@ func TestWarmSessionLeavesMemoryAtItsTTL(t *testing.T) {
 
 // retainingModel is a model whose provider keeps the prompt cache for a while.
 type retainingModel struct {
-	gotato.Model
+	core.Model
 	retention time.Duration
 }
 
-func (m retainingModel) Config() gotato.ModelConfig {
-	return gotato.ModelConfig{Facts: gotato.ModelFacts{CacheRetention: m.retention}}
+func (m retainingModel) Config() core.ModelConfig {
+	return core.ModelConfig{Facts: core.ModelFacts{CacheRetention: m.retention}}
 }
 
 // An idle Session is compacted by its own timer shortly before its prompt
@@ -294,7 +295,7 @@ func (m retainingModel) Config() gotato.ModelConfig {
 func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 	cases := []struct {
 		name      string
-		model     gotato.Model
+		model     core.Model
 		warm      host.WarmPolicy
 		ttl       time.Duration
 		compactAt time.Duration

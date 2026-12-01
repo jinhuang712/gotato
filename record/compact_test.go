@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -21,16 +22,16 @@ type faultyStore struct {
 	closeFails, mergeFails bool
 }
 
-func (f faultyStore) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (f faultyStore) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
 	if f.closeFails {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeStoreFailure, "disk gone")
+		return gotato.Segment{}, core.ErrorOf(core.CodeStoreFailure, "disk gone")
 	}
 	return f.SegmentStore.CloseSegment(why, segment, tail, compaction)
 }
 
-func (f faultyStore) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (f faultyStore) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
 	if f.mergeFails {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeStoreFailure, "disk gone")
+		return gotato.Segment{}, core.ErrorOf(core.CodeStoreFailure, "disk gone")
 	}
 	return f.SegmentStore.MergeSegments(why, merged, replaces, tail, compaction)
 }
@@ -40,11 +41,11 @@ func conversation(t *testing.T) *record.Record {
 	rec := record.New(record.WithID("faulty"))
 	rec.SetLoadedTools([]string{"files.read"})
 	for i, text := range []string{"u1", "a1", "u2", "a2"} {
-		m := gotato.UserMessage(text)
+		m := core.UserMessage(text)
 		if i%2 == 1 {
-			m = gotato.AssistantMessage(text)
+			m = core.AssistantMessage(text)
 		}
-		m.ID = gotato.MessageID("m" + text)
+		m.ID = core.MessageID("m" + text)
 		if err := rec.Append(m); err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +62,7 @@ func conversation(t *testing.T) *record.Record {
 func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 	rec := conversation(t)
 	_, err := record.Compact(context.Background(), faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{}, record.CompactConfig{KeepMessages: 2})
-	if !gotato.IsCode(err, gotato.CodeStoreFailure) {
+	if !core.IsCode(err, core.CodeStoreFailure) {
 		t.Fatalf("err = %v", err)
 	}
 	if rec.Len() != 4 || len(rec.Segments()) != 0 || len(rec.Compactions()) != 0 || len(rec.LoadedTools()) != 1 {
@@ -76,7 +77,7 @@ func TestACompactionWhoseWriteFailsIsDropped(t *testing.T) {
 		}
 	}
 	n := len(kinds)
-	if n < 2 || kinds[n-2] != gotato.EventKindCompactionStarted || kinds[n-1] != gotato.EventKindCompactionFailed || failed.Cause != gotato.CodeStoreFailure {
+	if n < 2 || kinds[n-2] != gotato.EventKindCompactionStarted || kinds[n-1] != gotato.EventKindCompactionFailed || failed.Cause != core.CodeStoreFailure {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 }
@@ -91,7 +92,7 @@ func runOnce(t *testing.T, rec *record.Record, auto *record.AutoCompactor) (gota
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), gotato.UserMessage("next"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("next"))
 	return result, model, err
 }
 
@@ -101,9 +102,9 @@ func runOnce(t *testing.T, rec *record.Record, auto *record.AutoCompactor) (gota
 // had.
 func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 	rec := conversation(t)
-	reported := gotato.AssistantMessage("a3")
+	reported := core.AssistantMessage("a3")
 	reported.ID = "ma3"
-	reported.Usage = gotato.Usage{InputTokens: 900, OutputTokens: 100}
+	reported.Usage = core.Usage{InputTokens: 900, OutputTokens: 100}
 	if err := rec.Append(reported); err != nil {
 		t.Fatal(err)
 	}
@@ -112,14 +113,14 @@ func TestARunGoesOnWhenItsCompactionIsDroppedAndTheEstimateFits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the Run failed with its compaction: %v", err)
 	}
-	if result.Status != gotato.RunStatusCompleted || result.FinalMessage == nil || gotato.TextOf(*result.FinalMessage) != "still here" {
+	if result.Status != gotato.RunStatusCompleted || result.FinalMessage == nil || core.TextOf(*result.FinalMessage) != "still here" {
 		t.Fatalf("result = %+v", result)
 	}
 	if _, runs := auto.Last(); runs != 0 || len(rec.Segments()) != 0 {
 		t.Fatalf("the dropped compaction counts: runs = %d, segments = %d", runs, len(rec.Segments()))
 	}
 	request, _ := model.LastRequest()
-	if len(request.Messages) != 6 || strings.Contains(gotato.TextOf(request.Messages[0]), "<segment") {
+	if len(request.Messages) != 6 || strings.Contains(core.TextOf(request.Messages[0]), "<segment") {
 		t.Fatalf("the Run did not keep the Context it had: %d Messages", len(request.Messages))
 	}
 	var failed bool
@@ -138,7 +139,7 @@ func TestARunEndsWhenItsCompactionIsDroppedAndTheContextIsStillPastTheCeiling(t 
 	rec := conversation(t)
 	auto := record.AutoCompact(faultyStore{SegmentStore: rec, closeFails: true}, record.Compactor{CeilingTokens: 1})
 	result, model, err := runOnce(t, rec, auto)
-	if !gotato.IsCode(err, gotato.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || !strings.Contains(err.Error(), "compaction failed") {
+	if !core.IsCode(err, core.CodeLimitExceeded) || result.Status != gotato.RunStatusFailed || !strings.Contains(err.Error(), "compaction failed") {
 		t.Fatalf("result = %+v, err = %v; want limit_exceeded naming the failed compaction", result, err)
 	}
 	if model.Calls() != 0 {
@@ -157,13 +158,13 @@ func midRun(t *testing.T, auto func(*record.Record) *record.AutoCompactor, model
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), gotato.UserMessage("investigate"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("investigate"))
 	return result, rec, err
 }
 
 func reportingCall() testkit.Script {
-	script := testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)})
-	script[len(script)-1].Usage = gotato.Usage{InputTokens: 900, OutputTokens: 100}
+	script := testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "demo.read", Arguments: []byte(`{}`)})
+	script[len(script)-1].Usage = core.Usage{InputTokens: 900, OutputTokens: 100}
 	return script
 }
 
@@ -196,8 +197,8 @@ func threeSegments(t *testing.T) *record.Record {
 	rec := conversation(t)
 	for i := 1; i <= 3; i++ {
 		if i > 1 {
-			for _, m := range []gotato.Message{gotato.UserMessage("question"), gotato.AssistantMessage("answer")} {
-				m.ID = gotato.MessageID(fmt.Sprintf("extra-%d-%s", i, m.Role))
+			for _, m := range []core.Message{core.UserMessage("question"), core.AssistantMessage("answer")} {
+				m.ID = core.MessageID(fmt.Sprintf("extra-%d-%s", i, m.Role))
 				if err := rec.Append(m); err != nil {
 					t.Fatal(err)
 				}
@@ -231,11 +232,11 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 			failed = e
 		}
 	}
-	if len(kinds) != 2 || kinds[0] != gotato.EventKindCompactionStarted || kinds[1] != gotato.EventKindCompactionFailed || failed.Cause != gotato.CodeStoreFailure || failed.Why != gotato.CompactionWhyPastBudget {
+	if len(kinds) != 2 || kinds[0] != gotato.EventKindCompactionStarted || kinds[1] != gotato.EventKindCompactionFailed || failed.Cause != core.CodeStoreFailure || failed.Why != gotato.CompactionWhyPastBudget {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 
-	more := gotato.UserMessage("more")
+	more := core.UserMessage("more")
 	more.ID = "more-1"
 	if err := rec.Append(more); err != nil {
 		t.Fatal(err)
@@ -251,11 +252,11 @@ type stopper struct{ cancel context.CancelFunc }
 
 func (stopper) Name() string { return "stopper" }
 
-func (s stopper) WithAgentModel(gotato.Model) record.RecapWriter { return s }
-func (stopper) Validate() error                                  { return nil }
-func (s stopper) WriteRecap(ctx context.Context, _ record.RecapRequest) (gotato.Message, error) {
+func (s stopper) WithAgentModel(core.Model) record.RecapWriter { return s }
+func (stopper) Validate() error                                { return nil }
+func (s stopper) WriteRecap(ctx context.Context, _ record.RecapRequest) (core.Message, error) {
 	s.cancel()
-	return gotato.Message{}, ctx.Err()
+	return core.Message{}, ctx.Err()
 }
 
 // A Run stopped during its mid-Run compaction ends canceled, and no Segment
@@ -272,8 +273,8 @@ func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(ctx, gotato.UserMessage("investigate"))
-	if !gotato.IsCode(err, gotato.CodeCanceled) || model.Calls() != 1 || len(rec.Segments()) != 0 {
+	result, err := agent.Prompt(ctx, core.UserMessage("investigate"))
+	if !core.IsCode(err, core.CodeCanceled) || model.Calls() != 1 || len(rec.Segments()) != 0 {
 		t.Fatalf("result = %+v, err = %v, %d calls, %d Segments", result, err, model.Calls(), len(rec.Segments()))
 	}
 }
@@ -283,38 +284,38 @@ func TestARunStoppedDuringItsMidRunCompactionEndsCanceled(t *testing.T) {
 // Run's first Turn it starts at the Run's first Message, the prompt. With no
 // Run to go by, it is the last Message that is not a tool result.
 func TestLastTurnStartIsTheRunsLastReply(t *testing.T) {
-	user := func(run gotato.RunID) gotato.Message {
-		m := gotato.UserMessage("u")
+	user := func(run core.RunID) core.Message {
+		m := core.UserMessage("u")
 		m.RunID = run
 		return m
 	}
-	reply := func(run gotato.RunID, calls int) gotato.Message {
-		m := gotato.AssistantMessage("a")
+	reply := func(run core.RunID, calls int) core.Message {
+		m := core.AssistantMessage("a")
 		m.RunID = run
 		for range calls {
-			m.ToolCalls = append(m.ToolCalls, gotato.ToolCall{ID: "c", ToolID: "t"})
+			m.ToolCalls = append(m.ToolCalls, core.ToolCall{ID: "c", ToolID: "t"})
 		}
 		return m
 	}
-	result := func(run gotato.RunID) gotato.Message { return gotato.Message{RunID: run, Role: gotato.RoleToolResult} }
-	notice := func(run gotato.RunID) gotato.Message { return gotato.Message{RunID: run, Role: gotato.RoleNotice} }
-	cutOff := func(run gotato.RunID) gotato.Message {
+	result := func(run core.RunID) core.Message { return core.Message{RunID: run, Role: core.RoleToolResult} }
+	notice := func(run core.RunID) core.Message { return core.Message{RunID: run, Role: core.RoleNotice} }
+	cutOff := func(run core.RunID) core.Message {
 		m := reply(run, 0)
-		m.StopReason = gotato.StopReasonCutOff
+		m.StopReason = core.StopReasonCutOff
 		return m
 	}
 	for _, c := range []struct {
 		name     string
-		run      gotato.RunID
-		messages []gotato.Message
+		run      core.RunID
+		messages []core.Message
 		want     int
 	}{
-		{"tool results and a notice", "r1", []gotato.Message{user("r1"), reply("r1", 2), result("r1"), result("r1"), notice("r1")}, 1},
-		{"a tool result, a steer and a notice", "r1", []gotato.Message{user("r1"), reply("r1", 1), result("r1"), user("r1"), notice("r1")}, 1},
-		{"an interrupt keeps the cut-off reply", "r1", []gotato.Message{user("r0"), reply("r0", 0), user("r1"), cutOff("r1"), user("r1")}, 3},
-		{"the first Turn keeps the prompt and its notice", "r1", []gotato.Message{user("r0"), reply("r0", 0), user("r1"), notice("r1")}, 2},
-		{"no Run falls back to the last Message that is not a tool result", "", []gotato.Message{user(""), reply("", 1), result(""), result("")}, 1},
-		{"no Run, and a notice last", "", []gotato.Message{user(""), reply("", 1), result(""), notice("")}, 3},
+		{"tool results and a notice", "r1", []core.Message{user("r1"), reply("r1", 2), result("r1"), result("r1"), notice("r1")}, 1},
+		{"a tool result, a steer and a notice", "r1", []core.Message{user("r1"), reply("r1", 1), result("r1"), user("r1"), notice("r1")}, 1},
+		{"an interrupt keeps the cut-off reply", "r1", []core.Message{user("r0"), reply("r0", 0), user("r1"), cutOff("r1"), user("r1")}, 3},
+		{"the first Turn keeps the prompt and its notice", "r1", []core.Message{user("r0"), reply("r0", 0), user("r1"), notice("r1")}, 2},
+		{"no Run falls back to the last Message that is not a tool result", "", []core.Message{user(""), reply("", 1), result(""), result("")}, 1},
+		{"no Run, and a notice last", "", []core.Message{user(""), reply("", 1), result(""), notice("")}, 3},
 	} {
 		if got := record.LastTurnStart(c.messages, c.run); got != c.want {
 			t.Errorf("%s: lastTurnStart = %d, want %d", c.name, got, c.want)

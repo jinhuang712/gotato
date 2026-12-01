@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -36,7 +37,7 @@ func sameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, erro
 	if err != nil || len(entries) == 0 || entries[0].Seq != 1 || entries[0].Kind != gotato.EventKindSessionCreated {
 		return false, err
 	}
-	event, err := entries[0].Event(gotato.SessionID(id))
+	event, err := entries[0].Event(core.SessionID(id))
 	if created, isCreated := event.(gotato.SessionCreated); isCreated {
 		return created.RecordEpoch == epoch, err
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/store"
 	"github.com/jinhuang712/gotato/testkit"
@@ -153,7 +153,7 @@ func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
 		t.Fatal("the Instance is not Lapsed after its row could not be renewed for two TTLs")
 	}
 	_, err = a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "during"})
-	if !gotato.NotRun(err) {
+	if !core.NotRun(err) {
 		t.Fatalf("a Run refused because the row lapsed = %v, want not run", err)
 	}
 

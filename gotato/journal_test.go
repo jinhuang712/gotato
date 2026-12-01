@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The Events of a step ride its write: the steps of a Run with two tool calls,
@@ -18,7 +20,7 @@ func TestJournalWritesEachStepWithItsEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
@@ -59,7 +61,7 @@ func TestToolResultsCommitPerGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	// One Tool runs at a time by default, so the first call's result is
@@ -75,18 +77,18 @@ func TestToolResultsCommitPerGroup(t *testing.T) {
 
 func TestReplyPartsMergeDeltas(t *testing.T) {
 	delta := strings.Repeat("a", 100)
-	var events []ModelEvent
+	var events []core.ModelEvent
 	for range 100 {
-		events = append(events, ModelEvent{Kind: ModelEventKindTextDelta, Text: delta})
+		events = append(events, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: delta})
 	}
-	events = append(events, ModelEvent{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn})
+	events = append(events, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn})
 	journal := &journalTranscript{durable: true}
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]ModelEvent{events}}), WithTranscript(journal))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{events}}), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var parts []ReplyPartKept
@@ -113,20 +115,20 @@ func TestJournalFailureStopsBeforeTheModelCall(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		code ErrorCode
+		code core.ErrorCode
 	}{
-		{name: "conflict", err: ErrorOf(CodeConflict, "another writer"), code: CodeConflict},
-		{name: "other failure", err: errors.New("disk full"), code: CodeStoreFailure},
+		{name: "conflict", err: core.ErrorOf(core.CodeConflict, "another writer"), code: core.CodeConflict},
+		{name: "other failure", err: errors.New("disk full"), code: core.CodeStoreFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			model := &testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindTextDelta, Text: "hi"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}
+			model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "hi"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
 			journal := &journalTranscript{failAt: EventKindReplyStarted, failErr: tc.err}
 			session, err := NewSession(context.Background(), WithModel(model), WithTranscript(journal))
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), UserMessage("go"))
+			result, err := session.Prompt(context.Background(), core.UserMessage("go"))
 			if err == nil || result.Error == nil || result.Error.Code != tc.code {
 				t.Fatalf("result = %+v, err = %v; want %s", result, err, tc.code)
 			}
@@ -146,7 +148,7 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 	hold := make(chan struct{})
 	writing := make(chan struct{}, 1)
 	journal := &journalTranscript{hold: hold, writing: writing, holdKinds: map[EventKind]bool{EventKindMessageCommitted: true}}
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindTextDelta, Text: "hi"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}), WithTranscript(journal))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "hi"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +161,7 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = session.Prompt(context.Background(), UserMessage("go"))
+		_, _ = session.Prompt(context.Background(), core.UserMessage("go"))
 	}()
 	<-writing
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
@@ -176,13 +178,13 @@ func TestEventsAreSentAfterTheirWrite(t *testing.T) {
 
 func TestFailedWriteSendsNothing(t *testing.T) {
 	journal := &journalTranscript{failAt: EventKindReplyStarted, failErr: errors.New("disk full")}
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}), WithTranscript(journal))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	rec := recordAll(t, session)
-	_, _ = session.Prompt(context.Background(), UserMessage("go"))
+	_, _ = session.Prompt(context.Background(), core.UserMessage("go"))
 	for _, event := range rec.events() {
 		switch event.Kind() {
 		case EventKindTurnStarted, EventKindContextBuilt, EventKindReplyStarted:
@@ -195,8 +197,8 @@ func TestFailedWriteSendsNothing(t *testing.T) {
 // follows; it is not stored.
 func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 	journal := &journalTranscript{}
-	model := &testModel{scripts: [][]ModelEvent{{
-		{Kind: ModelEventKindReasoningDelta, Text: "think"}, {Kind: ModelEventKindTextDelta, Text: "a"}, {Kind: ModelEventKindTextDelta, Text: "b"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn},
+	model := &testModel{scripts: [][]core.ModelEvent{{
+		{Kind: core.ModelEventKindReasoningDelta, Text: "think"}, {Kind: core.ModelEventKindTextDelta, Text: "a"}, {Kind: core.ModelEventKindTextDelta, Text: "b"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn},
 	}}}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(journal))
 	if err != nil {
@@ -204,7 +206,7 @@ func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	rec := recordAll(t, session)
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var started uint64
@@ -232,13 +234,13 @@ func TestDeltasCarryTheNumberOfTheEventTheyFollow(t *testing.T) {
 
 // A Session without a store still numbers and sends its Events.
 func TestSessionWithoutAStoreNumbersItsEvents(t *testing.T) {
-	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindTextDelta, Text: "hi"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}))
+	session, err := NewSession(context.Background(), WithModel(&testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "hi"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	rec := recordAll(t, session)
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	var number uint64
@@ -259,7 +261,7 @@ func TestSessionWithoutAStoreNumbersItsEvents(t *testing.T) {
 // A Journal's own error text stays on the Cause: Message reaches clients.
 func TestJournalErrorKeepsForeignTextOffMessage(t *testing.T) {
 	failure := journalError(errors.New("dsn=postgres://user:hunter2@db"))
-	if failure.Code != CodeStoreFailure || strings.Contains(failure.Message, "hunter2") {
+	if failure.Code != core.CodeStoreFailure || strings.Contains(failure.Message, "hunter2") {
 		t.Fatalf("journalError = %+v", failure)
 	}
 	if failure.Cause == nil || !strings.Contains(failure.Cause.Error(), "hunter2") {
@@ -285,7 +287,7 @@ func TestFinalWriteSurvivesCanceledContext(t *testing.T) {
 	journal := &ctxJournal{}
 	block := make(chan struct{})
 	defer close(block)
-	model := &testModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindTextDelta, Text: "x"}}}, block: block}
+	model := &testModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindTextDelta, Text: "x"}}}, block: block}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(journal))
 	if err != nil {
 		t.Fatal(err)
@@ -293,7 +295,7 @@ func TestFinalWriteSurvivesCanceledContext(t *testing.T) {
 	defer func() { _ = session.Close(context.Background()) }()
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	result, _ := session.Prompt(ctx, UserMessage("go"))
+	result, _ := session.Prompt(ctx, core.UserMessage("go"))
 	if result.Status != RunStatusDeadlineExceeded {
 		t.Fatalf("status = %q", result.Status)
 	}

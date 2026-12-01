@@ -6,39 +6,40 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
 )
 
-func snapshot(messages []gotato.Message) gotato.ContextSnapshot {
+func snapshot(messages []core.Message) gotato.ContextSnapshot {
 	return gotato.ContextSnapshot{SystemInstructions: "sys", Messages: messages}
 }
 
 func TestPrefixHashStableAcrossAppendOnlyTurns(t *testing.T) {
 	messages := toolConversation()
 	builder := gotato.FullHistoryContext()
-	tools := []gotato.ToolSpec{{ID: "t", InputSchema: []byte(`{"type":"object"}`)}}
+	tools := []core.ToolSpec{{ID: "t", InputSchema: []byte(`{"type":"object"}`)}}
 	first, _ := record.Inspect(context.Background(), builder, snapshot(messages), tools)
 	// Next Turn: the tail Message changed (a new assistant answer appended and
 	// a new user prompt). Everything before the new tail is identical.
-	next := append(append([]gotato.Message{}, messages...), gotato.UserMessage("u3"))
+	next := append(append([]core.Message{}, messages...), core.UserMessage("u3"))
 	second, _ := record.Inspect(context.Background(), builder, snapshot(next), tools)
 	if first.PrefixHash == second.PrefixHash {
 		t.Fatal("prefix must change when a message is appended before the tail")
 	}
 	// Runtime fields never reach the prompt: IDs and usage differ, hash equal.
-	altered := make([]gotato.Message, len(next))
+	altered := make([]core.Message, len(next))
 	for i, message := range next {
 		altered[i] = message.Clone()
-		altered[i].ID = gotato.MessageID("other-" + string(rune('a'+i)))
-		altered[i].Usage = gotato.Usage{TotalTokens: uint64(i)}
+		altered[i].ID = core.MessageID("other-" + string(rune('a'+i)))
+		altered[i].Usage = core.Usage{TotalTokens: uint64(i)}
 	}
 	fourth, _ := record.Inspect(context.Background(), builder, snapshot(altered), tools)
 	if fourth.PrefixHash != second.PrefixHash {
 		t.Fatal("runtime fields perturbed the prompt bytes")
 	}
-	wantBreakpoints := []gotato.CacheBreakpoint{{After: gotato.CacheAnchorAfterSystem}, {After: gotato.CacheAnchorAfterTools}, {After: gotato.CacheAnchorAfterMessage, Index: len(next) - 1}}
+	wantBreakpoints := []core.CacheBreakpoint{{After: core.CacheAnchorAfterSystem}, {After: core.CacheAnchorAfterTools}, {After: core.CacheAnchorAfterMessage, Index: len(next) - 1}}
 	if len(second.Request.CacheBreakpoints) != 3 {
 		t.Fatalf("breakpoints = %+v", second.Request.CacheBreakpoints)
 	}
@@ -72,12 +73,12 @@ func TestReportAlwaysCarriesTheCeiling(t *testing.T) {
 // and a Tool Result, the parts add up to the estimate of the whole request,
 // within the rounding of bytes over 4 (up to 3 bytes lost per part).
 func TestReportPartsAddUpToTheWhole(t *testing.T) {
-	segment := gotato.Message{Role: gotato.RoleUser, Parts: []gotato.ContentPart{{
-		Kind: gotato.ContentKindText, Text: "<segment n=\"1\">\nearlier work\n</segment>",
+	segment := core.Message{Role: core.RoleUser, Parts: []core.ContentPart{{
+		Kind: core.ContentKindText, Text: "<segment n=\"1\">\nearlier work\n</segment>",
 		Metadata: map[string]string{gotato.MetaTag: gotato.TagSegment},
 	}}}
-	messages := append([]gotato.Message{segment}, toolConversation()...)
-	tools := []gotato.ToolSpec{{ID: "t", Description: "a tool", InputSchema: []byte(`{"type":"object"}`)}}
+	messages := append([]core.Message{segment}, toolConversation()...)
+	tools := []core.ToolSpec{{ID: "t", Description: "a tool", InputSchema: []byte(`{"type":"object"}`)}}
 	report, err := record.Inspect(context.Background(), gotato.FullHistoryContext(), snapshot(messages), tools)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestReportPartsAddUpToTheWhole(t *testing.T) {
 	}
 	// The same numbers as the record package rule: the history part is the user
 	// and assistant Messages alone.
-	history := []gotato.Message{messages[1], messages[2], messages[4], messages[5], messages[6]}
+	history := []core.Message{messages[1], messages[2], messages[4], messages[5], messages[6]}
 	if got := record.EstimateTokens(history); report.EstimateHistoryTokens < got-2 || report.EstimateHistoryTokens > got+1 {
 		t.Fatalf("history part = %d, EstimateTokens = %d", report.EstimateHistoryTokens, got)
 	}

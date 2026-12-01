@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -25,7 +26,7 @@ func TestWriteReturnsQueuedEventsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	writer.Record().Set("agent", "support")
-	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("hi")), gotato.TurnStarted{Header: journaltest.Header()}})
+	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(core.UserMessage("hi")), gotato.TurnStarted{Header: journaltest.Header()}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +51,8 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, gotato.UserMessage("one"))
-	journaltest.Commit(t, writer, gotato.AssistantMessage("two"))
+	journaltest.Commit(t, writer, core.UserMessage("one"))
+	journaltest.Commit(t, writer, core.AssistantMessage("two"))
 	all, err := writer.EventsAfter(ctx, 0, 0)
 	if err != nil || len(all) != 4 {
 		t.Fatalf("EventsAfter(0) = %v, %v", journaltest.KindsOf(all), err)
@@ -60,7 +61,7 @@ func TestEventsAfterReadsStoredEventsByNumber(t *testing.T) {
 	if err != nil || len(after) != 2 || after[0].Head().Number != 3 || after[1].Head().Number != 4 {
 		t.Fatalf("EventsAfter(2) = %v, %v", journaltest.KindsOf(after), err)
 	}
-	if m, ok := after[0].(gotato.MessageCommitted); !ok || gotato.TextOf(m.Message) != "one" {
+	if m, ok := after[0].(gotato.MessageCommitted); !ok || core.TextOf(m.Message) != "one" {
 		t.Fatalf("event 3 = %+v", after[0])
 	}
 	if _, ok := after[1].(gotato.ReplyEnded); !ok {
@@ -122,7 +123,7 @@ func TestEventsReturnsACopyOfTheWindow(t *testing.T) {
 // written, whatever the caller does to its own copy of the value afterwards.
 func TestEventsKeepTheirFields(t *testing.T) {
 	s := record.New()
-	ended := gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Turns: 2, Usage: gotato.Usage{TotalTokens: 9}}
+	ended := gotato.RunEnded{Header: gotato.NewHeader("", "run-1", 0), Status: gotato.RunStatusCompleted, Turns: 2, Usage: core.Usage{TotalTokens: 9}}
 	if _, err := s.Write(context.Background(), []gotato.Event{ended}); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestRingBufferKeepsNewestInOrder(t *testing.T) {
 	s := record.New(record.WithEventLimit(2))
 	for i := range 5 {
 		hd := journaltest.Header()
-		hd.Turn = gotato.TurnNumber(i)
+		hd.Turn = core.TurnNumber(i)
 		if _, err := s.Write(context.Background(), []gotato.Event{gotato.TurnStarted{Header: hd}}); err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +161,7 @@ func TestStreamBeforeTheWindowOfAnUnstoredRecordIsLost(t *testing.T) {
 	}
 	defer func() { _ = s.Close(ctx) }()
 	for i := range 200 {
-		if _, err := s.Prompt(ctx, gotato.UserMessage(fmt.Sprintf("p%d", i))); err != nil {
+		if _, err := s.Prompt(ctx, core.UserMessage(fmt.Sprintf("p%d", i))); err != nil {
 			t.Fatal(err)
 		}
 	}

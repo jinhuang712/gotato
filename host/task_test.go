@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -19,15 +20,15 @@ import (
 // taskTool is a Tool with a stated Effect.
 type taskTool struct {
 	id     string
-	effect gotato.ToolEffect
+	effect core.ToolEffect
 }
 
-func (t taskTool) Spec() gotato.ToolSpec {
-	return gotato.ToolSpec{ID: t.id, Name: t.id, Description: t.id, InputSchema: []byte(`{"type":"object"}`), Effect: t.effect}
+func (t taskTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: t.id, Name: t.id, Description: t.id, InputSchema: []byte(`{"type":"object"}`), Effect: t.effect}
 }
 
-func (t taskTool) Execute(context.Context, gotato.ToolUse, gotato.ToolProgressFunc) (gotato.ToolResult, error) {
-	return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "ok"}}}, nil
+func (t taskTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 }
 
 // taskRunner is a Runner over store whose registry holds profiles, the first of
@@ -46,7 +47,7 @@ func taskRunner(t *testing.T, st store.Store, instance string, profiles *profile
 	return runner
 }
 
-func taskRegistry(t *testing.T, model gotato.Model, tools ...gotato.Tool) *profile.Registry {
+func taskRegistry(t *testing.T, model core.Model, tools ...core.Tool) *profile.Registry {
 	t.Helper()
 	reg := profile.NewRegistry(nil)
 	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{Name: "writer", Model: model, ModelName: "m", Instruction: "You write.", Tools: tools}); err != nil {
@@ -55,7 +56,7 @@ func taskRegistry(t *testing.T, model gotato.Model, tools ...gotato.Tool) *profi
 	return reg
 }
 
-func requestTools(r gotato.ModelRequest) []string {
+func requestTools(r core.ModelRequest) []string {
 	var ids []string
 	for _, spec := range r.Tools {
 		ids = append(ids, spec.ID)
@@ -152,7 +153,7 @@ func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testi
 func TestATaskSpecNarrowsTheSession(t *testing.T) {
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	tools := []gotato.Tool{taskTool{"read_a", gotato.ToolEffectRead}, taskTool{"read_b", gotato.ToolEffectRead}, taskTool{"change", gotato.ToolEffectWriteLocal}}
+	tools := []core.Tool{taskTool{"read_a", core.ToolEffectRead}, taskTool{"read_b", core.ToolEffectRead}, taskTool{"change", core.ToolEffectWriteLocal}}
 	reg := taskRegistry(t, model, tools...)
 	runner := taskRunner(t, memStore(), "a", reg)
 
@@ -162,7 +163,7 @@ func TestATaskSpecNarrowsTheSession(t *testing.T) {
 	}{
 		"all":    {profile.TaskSpec{}, []string{"change", "read_a", "read_b"}},
 		"subset": {profile.TaskSpec{Tools: []string{"read_b", "change"}}, []string{"change", "read_b"}},
-		"cap":    {profile.TaskSpec{MaxEffect: gotato.ToolEffectRead}, []string{"read_a", "read_b"}},
+		"cap":    {profile.TaskSpec{MaxEffect: core.ToolEffectRead}, []string{"read_a", "read_b"}},
 		"none":   {profile.TaskSpec{Tools: []string{}}, nil},
 	} {
 		spec := c.spec
@@ -184,12 +185,12 @@ func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	reg := profile.NewRegistry(nil)
 	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{
-		Name: "writer", Model: model, Tools: []gotato.Tool{taskTool{"read_a", gotato.ToolEffectRead}},
-		MaxEffect: gotato.ToolEffectWriteLocal, RunTimeout: time.Minute, Sampling: gotato.Sampling{MaxTokens: 100},
+		Name: "writer", Model: model, Tools: []core.Tool{taskTool{"read_a", core.ToolEffectRead}},
+		MaxEffect: core.ToolEffectWriteLocal, RunTimeout: time.Minute, Sampling: core.Sampling{MaxTokens: 100},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "wide", Profile: "writer", MaxEffect: gotato.ToolEffectDestructive}); err != nil {
+	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "wide", Profile: "writer", MaxEffect: core.ToolEffectDestructive}); err != nil {
 		t.Fatal(err)
 	}
 	st := memStore()
@@ -198,11 +199,11 @@ func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
 		"tools":       {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", Tools: []string{"other"}}},
 		"max_effect":  {Task: "wide"},
 		"run_timeout": {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", RunTimeout: time.Hour}},
-		"max_tokens":  {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", Sampling: gotato.Sampling{MaxTokens: 101}}},
+		"max_tokens":  {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", Sampling: core.Sampling{MaxTokens: 101}}},
 	} {
 		request.Prompt = "go"
 		_, err := runner.Run(ctx, request)
-		var typed *gotato.RuntimeError
+		var typed *core.RuntimeError
 		if name == "tools" {
 			// "other" is in no Catalog: refused all the same.
 			if !errors.Is(err, profile.ErrUnknownName) && !errors.Is(err, profile.ErrWidens) {
@@ -211,7 +212,7 @@ func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
 		} else if !errors.Is(err, profile.ErrWidens) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != gotato.CodeInvalidArgument {
+		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != core.CodeInvalidArgument {
 			t.Errorf("%s: %v is not a refused request", name, err)
 		}
 	}
@@ -244,8 +245,8 @@ func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
 	} {
 		request.Prompt = "go"
 		_, err := runner.Run(ctx, request)
-		var typed *gotato.RuntimeError
-		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != gotato.CodeInvalidArgument {
+		var typed *core.RuntimeError
+		if !errors.As(err, &typed) || !typed.NotRun || typed.Code != core.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -254,7 +255,7 @@ func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: opened.SessionID, Agent: "writer", Prompt: "again"}); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: opened.SessionID, Agent: "writer", Prompt: "again"}); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("an Agent on a task Session: %v", err)
 	}
 }
@@ -264,20 +265,20 @@ func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
 func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
 	ctx := context.Background()
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "probe", Arguments: []byte("{}")}),
+		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "probe", Arguments: []byte("{}")}),
 		testkit.Text("done"),
 	)
 	reg := profile.NewRegistry(nil)
-	profileWith := func(instruction string, tools ...gotato.Tool) profile.AgentProfile {
+	profileWith := func(instruction string, tools ...core.Tool) profile.AgentProfile {
 		return profile.AgentProfile{Name: "writer", Model: model, Instruction: instruction, Tools: tools}
 	}
 	probe := testkit.NewFakeTool("probe", "ok")
-	probe.Handler = func(context.Context, gotato.ToolUse) (gotato.ToolResult, error) {
+	probe.Handler = func(context.Context, core.ToolUse) (core.ToolResult, error) {
 		// The service replaces the profile while the Run is between two Turns.
 		if err := reg.RegisterAgentProfileInline(profileWith("two")); err != nil {
-			return gotato.ToolResult{}, err
+			return core.ToolResult{}, err
 		}
-		return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "ok"}}}, nil
+		return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 	}
 	if err := reg.RegisterAgentProfileInline(profileWith("one", probe)); err != nil {
 		t.Fatal(err)
@@ -304,7 +305,7 @@ func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
 func TestAStoredProfileIsReadWhenASessionIsBuilt(t *testing.T) {
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	catalog, err := profile.NewCatalog(map[string]gotato.Model{"m": model}, nil, nil)
+	catalog, err := profile.NewCatalog(map[string]core.Model{"m": model}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,8 +343,8 @@ func TestAStoredProfileIsReadWhenASessionIsBuilt(t *testing.T) {
 // readBackProbe is a ReadBack that offers one Tool of its own.
 type readBackProbe struct{}
 
-func (readBackProbe) Tools(context.Context) ([]gotato.Tool, error) {
-	return []gotato.Tool{taskTool{"probe_read_back", gotato.ToolEffectRead}}, nil
+func (readBackProbe) Tools(context.Context) ([]core.Tool, error) {
+	return []core.Tool{taskTool{"probe_read_back", core.ToolEffectRead}}, nil
 }
 
 func (readBackProbe) PageBytes() int { return 4000 }
@@ -354,7 +355,7 @@ func TestAnAgentProfileReplacesTheReadBack(t *testing.T) {
 	reg := profile.NewRegistry(nil)
 	for name, readBack := range map[string]gotato.ReadBack{"custom": readBackProbe{}, "default": nil} {
 		if err := reg.RegisterAgentProfileInline(profile.AgentProfile{
-			Name: name, Model: model, Tools: []gotato.Tool{taskTool{"work", gotato.ToolEffectRead}}, ReadBack: readBack,
+			Name: name, Model: model, Tools: []core.Tool{taskTool{"work", core.ToolEffectRead}}, ReadBack: readBack,
 		}); err != nil {
 			t.Fatal(err)
 		}

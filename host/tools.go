@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -50,7 +51,7 @@ type agentReadBack struct {
 }
 
 // Tools implements gotato.ToolSource.
-func (a agentReadBack) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (a agentReadBack) Tools(ctx context.Context) ([]core.Tool, error) {
 	tools, err := a.ReadBack.Tools(ctx)
 	if err != nil || len(tools) > 1 || a.hasTools {
 		return tools, err
@@ -58,7 +59,7 @@ func (a agentReadBack) Tools(ctx context.Context) ([]gotato.Tool, error) {
 	return nil, nil
 }
 
-func (t *sessionTools) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (t *sessionTools) Tools(ctx context.Context) ([]core.Tool, error) {
 	tools, err := t.offer(nil, t.spec.Tools)
 	if err != nil {
 		return nil, err
@@ -74,7 +75,7 @@ func (t *sessionTools) Tools(ctx context.Context) ([]gotato.Tool, error) {
 		}
 	}
 	sort.Slice(tools, func(i, j int) bool { return tools[i].id < tools[j].id })
-	out := make([]gotato.Tool, len(tools))
+	out := make([]core.Tool, len(tools))
 	for i, o := range tools {
 		out[i] = o.tool
 	}
@@ -83,13 +84,13 @@ func (t *sessionTools) Tools(ctx context.Context) ([]gotato.Tool, error) {
 
 // offeredTool is a Tool the Session is offered, with its ID.
 type offeredTool struct {
-	tool gotato.Tool
+	tool core.Tool
 	id   string
 }
 
 // offer appends to tools the Tools of list that are within the Agent's
 // MaxEffect and active for the Session.
-func (t *sessionTools) offer(tools []offeredTool, list []gotato.Tool) ([]offeredTool, error) {
+func (t *sessionTools) offer(tools []offeredTool, list []core.Tool) ([]offeredTool, error) {
 	for _, tool := range list {
 		spec, err := specOf(tool)
 		if err != nil {
@@ -104,18 +105,18 @@ func (t *sessionTools) offer(tools []offeredTool, list []gotato.Tool) ([]offered
 
 // specOf reads a Tool's Spec, and a panic in it is an extension failure.
 // [LIVENESS] a Tool of the Agent that panics in Spec fails the call that lists it, as it fails a Session's, and does not reach net/http's recover.
-func specOf(tool gotato.Tool) (spec gotato.ToolSpec, err error) {
+func specOf(tool core.Tool) (spec core.ToolSpec, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = gotato.ErrorOf(gotato.CodeExtensionFailure, "host: a Tool's Spec panicked")
+			err = core.ErrorOf(core.CodeExtensionFailure, "host: a Tool's Spec panicked")
 		}
 	}()
 	return tool.Spec(), nil
 }
 
 // allowed reports whether a Tool is within the Agent's MaxEffect.
-func (t *sessionTools) allowed(spec gotato.ToolSpec) bool {
-	return t.spec.MaxEffect == gotato.ToolEffectUnspecified || spec.Effect.Within(t.spec.MaxEffect)
+func (t *sessionTools) allowed(spec core.ToolSpec) bool {
+	return t.spec.MaxEffect == core.ToolEffectUnspecified || spec.Effect.Within(t.spec.MaxEffect)
 }
 
 func (t *sessionTools) active(id string) bool {
@@ -182,7 +183,7 @@ func agentToolEntries(ctx context.Context, spec profile.AgentProfile, filter *se
 		}
 		// [CONTRACT] the listing refuses the surface a Session refuses: a Tool ID two parts of the Agent supply.
 		if slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == toolSpec.ID }) {
-			return nil, gotato.ErrorOf(gotato.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+toolSpec.ID)
+			return nil, core.ErrorOf(core.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+toolSpec.ID)
 		}
 		entries = append(entries, ToolEntry{Spec: toolSpec, Active: filter.active(toolSpec.ID)})
 	}
@@ -221,7 +222,7 @@ func toolSetEntries(live *gotato.Session, filter *sessionTools) []ToolEntry {
 	var entries []ToolEntry
 	for _, set := range live.ToolSets() {
 		if set.Unavailable {
-			entries = append(entries, ToolEntry{Spec: gotato.ToolSpec{ID: set.Name, Name: set.Name, Description: set.Description}, Active: true, ToolSet: set.Name, Unavailable: true})
+			entries = append(entries, ToolEntry{Spec: core.ToolSpec{ID: set.Name, Name: set.Name, Description: set.Description}, Active: true, ToolSet: set.Name, Unavailable: true})
 			continue
 		}
 		for _, tool := range set.Tools {
@@ -266,7 +267,7 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 // lookupTool finds toolID among the Agent's own Tools, then among its
 // ToolSets' tools. It returns the tool's spec, and an entry with its ToolSet
 // and whether it is loaded; an unknown tool is an error.
-func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read *record.Record, toolID string) (*gotato.ToolSpec, ToolEntry, error) {
+func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read *record.Record, toolID string) (*core.ToolSpec, ToolEntry, error) {
 	var result ToolEntry
 	found, err := findAgentTool(ctx, spec, toolID)
 	if err != nil {
@@ -280,14 +281,14 @@ func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read
 	}
 	if found == nil {
 		// Refused before the Session is claimed, so an unknown tool writes nothing.
-		return nil, ToolEntry{}, gotato.ErrorOf(gotato.CodeInvalidArgument, "host: unknown tool "+toolID)
+		return nil, ToolEntry{}, core.ErrorOf(core.CodeInvalidArgument, "host: unknown tool "+toolID)
 	}
 	return found, result, nil
 }
 
 // findAgentTool looks for toolID among the Tools the Agent offers, nil when
 // none has it.
-func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string) (*gotato.ToolSpec, error) {
+func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string) (*core.ToolSpec, error) {
 	offered, err := (&sessionTools{spec: spec}).Tools(ctx)
 	if err != nil {
 		return nil, err
@@ -340,19 +341,19 @@ func (r *Runner) toolSetContext(ctx context.Context) (context.Context, context.C
 // toolSetsTimedOut reports whether err is the ToolSet bound running out while
 // the caller's own ctx is still live.
 func (r *Runner) toolSetsTimedOut(ctx context.Context, err error) bool {
-	return ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || gotato.IsCode(err, gotato.CodeDeadlineExceeded))
+	return ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || core.IsCode(err, core.CodeDeadlineExceeded))
 }
 
 // toolSetsTimeout is the error of a ToolSet bound that ran out.
 func toolSetsTimeout(cause error) error {
-	return foreignError(gotato.CodeDeadlineExceeded, "host: the tool sets did not answer in time", cause)
+	return foreignError(core.CodeDeadlineExceeded, "host: the tool sets did not answer in time", cause)
 }
 
 // findSetTool looks for toolID among the tools of the Agent's ToolSets, which
 // a live Session resolves. It reports the tool's spec (nil when no ToolSet
 // holds it), its ToolSet and whether it is loaded. A name inside an
 // unavailable ToolSet is an error that says so.
-func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (*gotato.ToolSpec, string, bool, error) {
+func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (*core.ToolSpec, string, bool, error) {
 	toolCtx, cancel := r.toolSetContext(ctx)
 	defer cancel()
 	live, _, err := r.buildSession(toolCtx, spec, s, buildConfig{})
@@ -368,10 +369,10 @@ func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *
 
 // setToolOf looks for toolID among the tools of sets, as findSetTool reports
 // it.
-func setToolOf(sets []gotato.ToolSetStatus, toolID string) (*gotato.ToolSpec, string, bool, error) {
+func setToolOf(sets []gotato.ToolSetStatus, toolID string) (*core.ToolSpec, string, bool, error) {
 	for _, set := range sets {
 		if set.Unavailable && strings.HasPrefix(toolID, set.Name+".") {
-			return nil, "", false, gotato.ErrorOf(gotato.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
+			return nil, "", false, core.ErrorOf(core.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
 		}
 		for _, tool := range set.Tools {
 			if tool.Spec.ID == toolID {

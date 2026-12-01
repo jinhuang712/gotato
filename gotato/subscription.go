@@ -5,6 +5,8 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Subscription is a queue of Events, in order: a Run's, a Session's from any
@@ -85,7 +87,7 @@ func extensionFailure(stage string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return runtimeError(CodeExtensionFailure, stage, PublicText(err, "subscription callback failed"), err)
+	return runtimeError(core.CodeExtensionFailure, stage, PublicText(err, "subscription callback failed"), err)
 }
 
 // offer puts an Event in the queue without ever blocking. No lock of the Feed

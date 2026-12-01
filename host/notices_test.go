@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -69,7 +70,7 @@ func TestANoticeReachesARunAtItsNextModelCall(t *testing.T) {
 	if len(queued) != 1 || len(committed) != 1 || queued[0].Number != notice.Number || committed[0].Queued != notice.Number {
 		t.Fatalf("notice_queued %+v, notice_committed %+v; the commit must name queue entry %d", queued, committed, notice.Number)
 	}
-	if queued[0].NoticeKind != "order_update" || queued[0].Source != gotato.NoticeSourceService || string(queued[0].MessageID) != notice.MessageID {
+	if queued[0].NoticeKind != "order_update" || queued[0].Source != core.NoticeSourceService || string(queued[0].MessageID) != notice.MessageID {
 		t.Fatalf("notice_queued = %+v", queued[0])
 	}
 }
@@ -137,11 +138,11 @@ func TestNoticeRefusals(t *testing.T) {
 		"reserved":   {SessionID: s.ID, Kind: gotato.NoticeTimeAway, Text: "t"},
 		"no text":    {SessionID: s.ID, Kind: "k", Text: " "},
 	} {
-		if _, err := runner.Notice(ctx, request); !gotato.IsCode(err, gotato.CodeInvalidArgument) || !gotato.NotRun(err) {
+		if _, err := runner.Notice(ctx, request); !core.IsCode(err, core.CodeInvalidArgument) || !core.NotRun(err) {
 			t.Errorf("%s: Notice = %v, want invalid_argument, not run", name, err)
 		}
 	}
-	if _, err := runner.Notice(ctx, host.NoticeRequest{SessionID: "missing", Kind: "k", Text: "t"}); !gotato.IsCode(err, gotato.CodeNotFound) {
+	if _, err := runner.Notice(ctx, host.NoticeRequest{SessionID: "missing", Kind: "k", Text: "t"}); !core.IsCode(err, core.CodeNotFound) {
 		t.Errorf("Notice to a missing Session = %v, want not_found", err)
 	}
 }
@@ -159,7 +160,7 @@ func TestANoticeForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 	done := startRun(t, a, s.ID, "hello")
 	waitCall(t, model, 0)
 	_, err := b.Notice(ctx, host.NoticeRequest{SessionID: s.ID, Kind: "k", Text: "from b"})
-	if !gotato.IsCode(err, host.CodeNotWriter) || !gotato.NotRun(err) || !gotato.Retryable(err) {
+	if !core.IsCode(err, host.CodeNotWriter) || !core.NotRun(err) || !core.Retryable(err) {
 		t.Fatalf("Notice = %v; want not_writer, not run, retryable", err)
 	}
 	if address, ok := host.WriterOf(err); !ok || address != "http://instance-a.example:8080" {
@@ -238,7 +239,7 @@ func TestATimeAwayNoticeFollowsAMessageAfterALongAbsence(t *testing.T) {
 	rcd, _ := runner.Record(ctx, s.ID)
 	messages := rcd.Messages
 	last := messages[len(messages)-2]
-	if last.Role != gotato.RoleNotice || last.Notice.Kind != gotato.NoticeTimeAway || last.Notice.Source != gotato.NoticeSourceGotato {
+	if last.Role != core.RoleNotice || last.Notice.Kind != gotato.NoticeTimeAway || last.Notice.Source != core.NoticeSourceGotato {
 		t.Fatalf("the Record keeps %+v", last)
 	}
 }
@@ -398,8 +399,8 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := dead.Write(ctx, []gotato.Event{gotato.NoticeQueued{
-		Header: gotato.NewHeader(gotato.SessionID(s.ID), "", 0), MessageID: "stale", NoticeKind: gotato.NoticeTimeAway,
-		Source: gotato.NoticeSourceGotato, Text: "It has been 40 minutes since the last message. It is now stale.",
+		Header: gotato.NewHeader(core.SessionID(s.ID), "", 0), MessageID: "stale", NoticeKind: gotato.NoticeTimeAway,
+		Source: core.NoticeSourceGotato, Text: "It has been 40 minutes since the last message. It is now stale.",
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -411,10 +412,10 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 	rcd, _ := second.Record(ctx, s.ID)
 	count := 0
 	for _, m := range rcd.Messages {
-		if m.Role == gotato.RoleNotice && m.Notice.Kind == gotato.NoticeTimeAway {
+		if m.Role == core.RoleNotice && m.Notice.Kind == gotato.NoticeTimeAway {
 			count++
-			if !strings.Contains(gotato.TextOf(m), "3 days") || strings.Contains(gotato.TextOf(m), "stale") {
-				t.Fatalf("the time_away = %q, want one worked out afresh", gotato.TextOf(m))
+			if !strings.Contains(core.TextOf(m), "3 days") || strings.Contains(core.TextOf(m), "stale") {
+				t.Fatalf("the time_away = %q, want one worked out afresh", core.TextOf(m))
 			}
 		}
 	}
@@ -515,7 +516,7 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			defer cancel()
 			base := memStore()
 			faulty := &failOnceStore{parts: partsOf(base), failKind: tc.kind, ticks: make(chan struct{})}
-			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []gotato.Tool{testkit.DemoEchoTool()}})
+			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []core.Tool{testkit.DemoEchoTool()}})
 			liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
 			a, err := host.New(host.Config{Store: asStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
 			if err != nil {

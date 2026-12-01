@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -30,10 +31,10 @@ func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
 	if claim := second.Record().Claim(); claim.Instance != "instance-b" || claim.Epoch != 2 {
 		t.Fatalf("claim = %+v, want instance-b at epoch 2", claim)
 	}
-	journaltest.Commit(t, second, gotato.UserMessage("from b"))
-	_ = first.Record().Append(gotato.UserMessage("from a, stale"))
-	_, err = first.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("from a, stale"))})
-	if !errors.Is(err, store.ErrConflict) || !gotato.IsCode(err, gotato.CodeConflict) {
+	journaltest.Commit(t, second, core.UserMessage("from b"))
+	_ = first.Record().Append(core.UserMessage("from a, stale"))
+	_, err = first.Write(ctx, []gotato.Event{journaltest.MessageEvent(core.UserMessage("from a, stale"))})
+	if !errors.Is(err, store.ErrConflict) || !core.IsCode(err, core.CodeConflict) {
 		t.Fatalf("stale Flush = %v, want a conflict", err)
 	}
 	if again := first.Flush(ctx); !errors.Is(again, store.ErrConflict) {
@@ -43,7 +44,7 @@ func TestStaleCopyCannotOverwriteANewerRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if messages := stored.Messages(); len(messages) != 1 || gotato.TextOf(messages[0]) != "from b" {
+	if messages := stored.Messages(); len(messages) != 1 || core.TextOf(messages[0]) != "from b" {
 		t.Fatalf("stored = %+v, want only the newer writer's Message", messages)
 	}
 }
@@ -239,7 +240,7 @@ func TestPublisherReceivesWhatWasWrittenAfterTheWrite(t *testing.T) {
 	}
 	// What a live Session writes through Write is returned to it, and sent by
 	// the publisher before Write returns.
-	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("hi"))})
+	events, err := writer.Write(ctx, []gotato.Event{journaltest.MessageEvent(core.UserMessage("hi"))})
 	if err != nil || len(events) != 1 {
 		t.Fatalf("Write = %v, %v", events, err)
 	}
@@ -319,7 +320,7 @@ func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 	published = nil
 	st.fail = true
 	writer.Record().Set("agent", "support")
-	if err := writer.Flush(ctx); err == nil || !gotato.IsCode(err, gotato.CodeStoreFailure) {
+	if err := writer.Flush(ctx); err == nil || !core.IsCode(err, core.CodeStoreFailure) {
 		t.Fatalf("Flush = %v, want a store failure", err)
 	}
 	if len(published) != 0 {
@@ -337,7 +338,7 @@ func TestPublisherReceivesNothingOfAFailedWrite(t *testing.T) {
 func TestCheckpointKeepsTheClaim(t *testing.T) {
 	ctx := context.Background()
 	st := store.NewMemoryStore()
-	r := record.New(record.WithMessages(gotato.UserMessage("a"), gotato.UserMessage("b")))
+	r := record.New(record.WithMessages(core.UserMessage("a"), core.UserMessage("b")))
 	if _, err := store.CreateWriter(ctx, st, r, "instance-a", store.WithIdle()); err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +346,7 @@ func TestCheckpointKeepsTheClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := wa.Record().CloseSegment(gotato.CompactionWhyPastCeiling, gotato.Segment{Messages: []gotato.Message{gotato.UserMessage("summary")}}, nil, nil); err != nil {
+	if _, err := wa.Record().CloseSegment(gotato.CompactionWhyPastCeiling, gotato.Segment{Messages: []core.Message{core.UserMessage("summary")}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := wa.Flush(ctx); err != nil {
@@ -435,7 +436,7 @@ func TestReopeningByTheHolderWritesTheClaimAgain(t *testing.T) {
 func TestCreateWritesSessionCreatedThenTheFirstClaim(t *testing.T) {
 	ctx := context.Background()
 	st := store.NewMemoryStore()
-	rec := record.New(record.WithID("c1"), record.WithMetadata(map[string]string{"app": "test"}), record.WithMessages(gotato.UserMessage("history")))
+	rec := record.New(record.WithID("c1"), record.WithMetadata(map[string]string{"app": "test"}), record.WithMessages(core.UserMessage("history")))
 	if _, err := store.CreateWriter(ctx, st, rec, "instance-a"); err != nil {
 		t.Fatal(err)
 	}
@@ -613,7 +614,7 @@ func TestWriteReturnsItsOwnEventsWhileAnotherGoroutineFlushes(t *testing.T) {
 		wg.Wait()
 	}()
 	for i := range 50 {
-		message := gotato.UserMessage(strconv.Itoa(i))
+		message := core.UserMessage(strconv.Itoa(i))
 		if err := writer.Append(message); err != nil {
 			t.Fatal(err)
 		}

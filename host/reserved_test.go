@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -43,7 +44,7 @@ var reservedKeys = []string{
 // invalid_argument, not run, and naming the key.
 func requireRefused(t *testing.T, what, key string, err error) {
 	t.Helper()
-	if !errors.Is(err, host.ErrReservedKey) || !gotato.IsCode(err, gotato.CodeInvalidArgument) || !gotato.NotRun(err) {
+	if !errors.Is(err, host.ErrReservedKey) || !core.IsCode(err, core.CodeInvalidArgument) || !core.NotRun(err) {
 		t.Fatalf("%s with %q = %v, want ErrReservedKey (invalid_argument, not run)", what, key, err)
 	}
 	if got := err.Error(); !strings.Contains(got, key) {
@@ -137,7 +138,7 @@ func TestTheAgentChangesOnlyByTheRequestsAgent(t *testing.T) {
 // A tool is switched only by SetToolActive, and the cache key only by Fork: the
 // keys that hold them are refused, and the typed ways write them.
 func TestAToolSwitchAndTheCacheKeyHaveOneWayEach(t *testing.T) {
-	runner, store := newRunner(t, profile.AgentProfile{Name: "tools", Model: testkit.EchoModel{}, Tools: []gotato.Tool{testkit.NewFakeTool("own", "x")}})
+	runner, store := newRunner(t, profile.AgentProfile{Name: "tools", Model: testkit.EchoModel{}, Tools: []core.Tool{testkit.NewFakeTool("own", "x")}})
 	ctx := context.Background()
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
 	if err != nil {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // FuncModel decides each Model call from the request it receives. Use it
@@ -15,17 +15,17 @@ import (
 // call like a provider error.
 type FuncModel struct {
 	mu       sync.Mutex
-	fn       func(context.Context, gotato.ModelRequest) (Script, error)
-	requests []gotato.ModelRequest
+	fn       func(context.Context, core.ModelRequest) (Script, error)
+	requests []core.ModelRequest
 }
 
 // NewFuncModel creates a FuncModel.
-func NewFuncModel(fn func(context.Context, gotato.ModelRequest) (Script, error)) *FuncModel {
+func NewFuncModel(fn func(context.Context, core.ModelRequest) (Script, error)) *FuncModel {
 	return &FuncModel{fn: fn}
 }
 
-// Stream implements gotato.Model. fn receives a copy of the request.
-func (m *FuncModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+// Stream implements core.Model. fn receives a copy of the request.
+func (m *FuncModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.mu.Lock()
 	m.requests = append(m.requests, request)
 	m.mu.Unlock()
@@ -37,7 +37,7 @@ func (m *FuncModel) Stream(ctx context.Context, request gotato.ModelRequest) (go
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *FuncModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *FuncModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // Calls returns how many times Stream was called.
 func (m *FuncModel) Calls() int {
@@ -47,10 +47,10 @@ func (m *FuncModel) Calls() int {
 }
 
 // Requests returns the ModelRequests received so far, with cloned Messages.
-func (m *FuncModel) Requests() []gotato.ModelRequest {
+func (m *FuncModel) Requests() []core.ModelRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]gotato.ModelRequest, len(m.requests))
+	out := make([]core.ModelRequest, len(m.requests))
 	for i, request := range m.requests {
 		out[i] = cloneRequest(request)
 	}
@@ -59,10 +59,10 @@ func (m *FuncModel) Requests() []gotato.ModelRequest {
 
 // ToolResults returns the text of every tool result in a request, in order:
 // the result content, or its safe error when it has none.
-func ToolResults(request gotato.ModelRequest) []string {
+func ToolResults(request core.ModelRequest) []string {
 	var out []string
 	for _, msg := range request.Messages {
-		if msg.Role != gotato.RoleToolResult {
+		if msg.Role != core.RoleToolResult {
 			continue
 		}
 		out = append(out, toolResultText(msg))
@@ -72,7 +72,7 @@ func ToolResults(request gotato.ModelRequest) []string {
 
 // toolResultText returns the text of one tool result Message: its Parts, else
 // the result content, else its safe error.
-func toolResultText(msg gotato.Message) string {
+func toolResultText(msg core.Message) string {
 	var b strings.Builder
 	for _, p := range msg.Parts {
 		b.WriteString(p.Text)
@@ -90,11 +90,11 @@ func toolResultText(msg gotato.Message) string {
 
 // UserText returns the text of every user Message in a request, one per
 // line.
-func UserText(request gotato.ModelRequest) string {
+func UserText(request core.ModelRequest) string {
 	var b strings.Builder
 	for _, msg := range request.Messages {
-		if msg.Role == gotato.RoleUser {
-			b.WriteString(gotato.TextOf(msg))
+		if msg.Role == core.RoleUser {
+			b.WriteString(core.TextOf(msg))
 			b.WriteByte('\n')
 		}
 	}
@@ -102,4 +102,4 @@ func UserText(request gotato.ModelRequest) string {
 }
 
 // FuncModel implements this Extension, which the compiler checks here.
-var _ gotato.Model = (*FuncModel)(nil)
+var _ core.Model = (*FuncModel)(nil)

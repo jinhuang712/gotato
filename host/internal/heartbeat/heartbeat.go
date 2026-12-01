@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/store"
@@ -32,7 +32,7 @@ var ErrLapsed = lostRow("service: this instance's liveness row may have expired"
 
 // ErrLapsedNotRun is ErrLapsed as open and create return it: the guard refused
 // the Claim, the first write, so nothing was written and nothing ran.
-var ErrLapsedNotRun = func() *gotato.RuntimeError {
+var ErrLapsedNotRun = func() *core.RuntimeError {
 	e := lostRow(ErrLapsed.Message)
 	e.NotRun = true
 	return e
@@ -45,8 +45,8 @@ var ErrClosed = lostRow("service: the runner is closed")
 // lostRow builds a refusal of a write that carries conflict and wraps
 // store.ErrConflict, so the checks for a lost race match it as they match a
 // store's conflict.
-func lostRow(message string) *gotato.RuntimeError {
-	e := gotato.ErrorOf(gotato.CodeConflict, message)
+func lostRow(message string) *core.RuntimeError {
+	e := core.ErrorOf(core.CodeConflict, message)
 	e.Cause = store.ErrConflict
 	return e
 }
@@ -54,7 +54,7 @@ func lostRow(message string) *gotato.RuntimeError {
 // Lapsed reports whether err is ErrLapsed itself. errors.Is cannot tell it
 // from ErrClosed or a store's conflict, which all match store.ErrConflict.
 func Lapsed(err error) bool {
-	var runtimeErr *gotato.RuntimeError
+	var runtimeErr *core.RuntimeError
 	return errors.As(err, &runtimeErr) && (runtimeErr == ErrLapsed || runtimeErr == ErrLapsedNotRun)
 }
 

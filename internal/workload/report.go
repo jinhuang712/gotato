@@ -1,7 +1,7 @@
 package workload
 
 import (
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // tokensPerPriceUnit is the number of tokens a Price is stated per.
@@ -18,7 +18,7 @@ type Price struct {
 // Cost is what usage costs at this price. Usage.InputTokens counts cached
 // tokens too, as every wire API reports it, so cache reads and writes
 // are taken out of it and priced on their own.
-func (p Price) Cost(usage gotato.Usage) float64 {
+func (p Price) Cost(usage core.Usage) float64 {
 	cached := min(usage.InputTokens, usage.CacheReadTokens+usage.CacheWriteTokens)
 	return (float64(usage.InputTokens-cached)*p.Input +
 		float64(usage.OutputTokens)*p.Output +
@@ -52,9 +52,9 @@ type TaskReport struct {
 	ToolCalls int `json:"tool_calls"`
 	// Failures groups every failed Run, tool call and check by kind, cause
 	// and code.
-	Failures []Failure    `json:"failures,omitempty"`
-	Usage    gotato.Usage `json:"usage"`
-	CostUSD  float64      `json:"cost_usd,omitempty"`
+	Failures []Failure  `json:"failures,omitempty"`
+	Usage    core.Usage `json:"usage"`
+	CostUSD  float64    `json:"cost_usd,omitempty"`
 	// CacheHitRate is cached input tokens ÷ input tokens, from each play's
 	// second Turn on (B1). It is absent when the model reports no usage.
 	CacheHitRate *float64 `json:"cache_hit_rate,omitempty"`

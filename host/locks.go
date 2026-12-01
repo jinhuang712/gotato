@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -137,7 +138,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	defer unhold()
 	onWait := func() {
-		r.notice(RunWaiting{Header: gotato.NewHeader(gotato.SessionID(sessionID), "", 0), Why: "busy"}, "")
+		r.notice(RunWaiting{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0), Why: "busy"}, "")
 	}
 	if queue == QueuePolicyWait {
 		err = r.locks.acquire(ctx, sessionID, onWait)
@@ -146,7 +147,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
-			r.notice(RunRejected{Header: gotato.NewHeader(gotato.SessionID(sessionID), "", 0), Why: "busy"}, "")
+			r.notice(RunRejected{Header: gotato.NewHeader(core.SessionID(sessionID), "", 0), Why: "busy"}, "")
 		}
 		return err
 	}

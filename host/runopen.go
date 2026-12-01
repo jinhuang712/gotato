@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host/internal/clock"
 	"github.com/jinhuang712/gotato/profile"
@@ -105,7 +106,7 @@ func (st *runState) resolveAgent(ctx context.Context) (profile.AgentProfile, err
 	case request.Agent != "":
 		if _, task := st.s.Get(metaTask); task {
 			// [CONTRACT] a Session opened for a TaskSpec keeps its AgentProfile: the snapshot narrows that one alone.
-			return profile.AgentProfile{}, notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: a Session opened for a TaskSpec keeps its AgentProfile"))
+			return profile.AgentProfile{}, notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: a Session opened for a TaskSpec keeps its AgentProfile"))
 		}
 		return r.agentNamed(ctx, request.Agent)
 	}

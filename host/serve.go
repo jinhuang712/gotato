@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -203,7 +204,7 @@ func (st *runState) abandon(runCtx context.Context, err error) error {
 // cancels it.
 func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*gotato.Session, *record.AutoCompactor, error) {
 	r, s, handle := st.r, st.s, st.handle
-	onRunStart := withRunStart(func(runID gotato.RunID) {
+	onRunStart := withRunStart(func(runID core.RunID) {
 		st.track.set(runID)
 		handle.attachRunID(runID)
 		handle.abortIfStopped()
@@ -291,7 +292,7 @@ func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentPr
 	case st.follow != nil:
 		return live.Prompt(promptCtx, st.follow.first.Message)
 	default:
-		return live.Prompt(promptCtx, gotato.UserMessage(st.request.Prompt))
+		return live.Prompt(promptCtx, core.UserMessage(st.request.Prompt))
 	}
 }
 
@@ -339,7 +340,7 @@ func (st *runState) dropFollow(runCtx context.Context) {
 	}
 	st.followDropped = true
 	r := st.r
-	events := st.follow.dropped(gotato.SessionID(st.sessionID), "run_failed")
+	events := st.follow.dropped(core.SessionID(st.sessionID), "run_failed")
 	if st.writer != nil {
 		writeCtx, cancel := persistContext(runCtx)
 		defer cancel()

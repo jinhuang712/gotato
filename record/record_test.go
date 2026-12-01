@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -29,8 +30,8 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 		t.Fatal("a new Record is not empty")
 	}
 	model := testkit.NewFakeModel(
-		append(testkit.Script{{Kind: gotato.ModelEventKindUsage, Usage: gotato.Usage{InputTokens: 4, OutputTokens: 3, TotalTokens: 7}}}, testkit.Text("one")...),
-		append(testkit.Script{{Kind: gotato.ModelEventKindUsage, Usage: gotato.Usage{InputTokens: 5, OutputTokens: 4, TotalTokens: 9}}}, testkit.Text("two")...),
+		append(testkit.Script{{Kind: core.ModelEventKindUsage, Usage: core.Usage{InputTokens: 4, OutputTokens: 3, TotalTokens: 7}}}, testkit.Text("one")...),
+		append(testkit.Script{{Kind: core.ModelEventKindUsage, Usage: core.Usage{InputTokens: 5, OutputTokens: 4, TotalTokens: 9}}}, testkit.Text("two")...),
 	)
 	live, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(r))
 	if err != nil {
@@ -38,7 +39,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 	}
 	defer func() { _ = live.Close(ctx) }()
 
-	first, err := live.Prompt(ctx, gotato.UserMessage("q1"))
+	first, err := live.Prompt(ctx, core.UserMessage("q1"))
 	if err != nil || first.Status != gotato.RunStatusCompleted {
 		t.Fatalf("Prompt = %+v, %v", first, err)
 	}
@@ -77,7 +78,7 @@ func TestRecordIsAJournalInMemory(t *testing.T) {
 
 	// A second Run adds to the Runs and the usage, and the numbers go on.
 	last := events[len(events)-1].Head().Number
-	if _, err := live.Prompt(ctx, gotato.UserMessage("q2")); err != nil {
+	if _, err := live.Prompt(ctx, core.UserMessage("q2")); err != nil {
 		t.Fatal(err)
 	}
 	if runs := r.Runs(); len(runs) != 2 || r.Usage().TotalTokens != 16 {
@@ -105,15 +106,15 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"one", "two", "three"} {
-		journaltest.Commit(t, writer, gotato.UserMessage(text))
+		journaltest.Commit(t, writer, core.UserMessage(text))
 	}
 	writer.Record().Checkpoint(gotato.CompactionWhyBeforeUnload,
-		[]gotato.Message{gotato.AssistantMessage("summary"), gotato.UserMessage("three")},
+		[]core.Message{core.AssistantMessage("summary"), core.UserMessage("three")},
 		&gotato.Compaction{ReplacedMessages: 2, Recap: "test"})
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, gotato.UserMessage("four"))
+	journaltest.Commit(t, writer, core.UserMessage("four"))
 
 	entries, err := st.Log(ctx, "cp-1", 0, 0)
 	if err != nil {
@@ -151,7 +152,7 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := reopened.Messages()
-	if reopened.ID() != "cp-1" || len(messages) != 3 || gotato.TextOf(messages[0]) != "summary" || gotato.TextOf(messages[2]) != "four" || len(reopened.Compactions()) != 1 {
+	if reopened.ID() != "cp-1" || len(messages) != 3 || core.TextOf(messages[0]) != "summary" || core.TextOf(messages[2]) != "four" || len(reopened.Compactions()) != 1 {
 		t.Fatalf("reopened %q: %+v, %d compactions", reopened.ID(), messages, len(reopened.Compactions()))
 	}
 	if reopened.CreatedAt().IsZero() {
@@ -178,8 +179,8 @@ func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"one", "two", "three"} {
-		journaltest.Commit(t, writer, gotato.UserMessage(text))
-		journaltest.Commit(t, writer, gotato.AssistantMessage("ok "+text))
+		journaltest.Commit(t, writer, core.UserMessage(text))
+		journaltest.Commit(t, writer, core.AssistantMessage("ok "+text))
 	}
 	before := journaltest.StoredKinds(t, st, "cmp-1", 0)
 	stopped, stop := context.WithCancel(ctx)
@@ -248,8 +249,8 @@ func TestLiveSessionTakesItsRecordID(t *testing.T) {
 func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 	s := record.New()
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
-		append(testkit.Script{{Kind: gotato.ModelEventKindUsage, Usage: gotato.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2}}}, testkit.Text("done")...),
+		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: testkit.DemoToolID, Arguments: []byte(`{"value":"v"}`)}),
+		append(testkit.Script{{Kind: core.ModelEventKindUsage, Usage: core.Usage{InputTokens: 10, OutputTokens: 5, TotalTokens: 15, CacheReadTokens: 6, CacheWriteTokens: 2}}}, testkit.Text("done")...),
 	)
 	result := journaltest.RunSession(t, s, model, "use-tool")
 	if result.Status != gotato.RunStatusCompleted {
@@ -265,7 +266,7 @@ func TestSessionRecordsRunsEventsAndUsage(t *testing.T) {
 	if usage := s.Usage(); usage.TotalTokens != 15 || usage.CacheReadTokens != 6 || usage.CacheWriteTokens != 2 {
 		t.Fatalf("usage = %+v", usage)
 	}
-	if final := s.Messages()[3]; final.Role != gotato.RoleAssistant || final.Usage.TotalTokens != 15 || final.Usage.CacheReadTokens != 6 {
+	if final := s.Messages()[3]; final.Role != core.RoleAssistant || final.Usage.TotalTokens != 15 || final.Usage.CacheReadTokens != 6 {
 		t.Fatalf("final assistant usage = %+v", final.Usage)
 	}
 	events := s.Events()
@@ -300,7 +301,7 @@ func TestForkIsIndependentState(t *testing.T) {
 	if value, _ := child.Get("owner"); value != "parent" {
 		t.Fatalf("metadata not copied: %v", child.Metadata())
 	}
-	_ = child.Append(gotato.UserMessage("q2"))
+	_ = child.Append(core.UserMessage("q2"))
 	child.Set("owner", "child")
 	if parent.Len() != 2 {
 		t.Fatalf("parent mutated by child append: %d", parent.Len())
@@ -390,11 +391,11 @@ func TestCheckpointKeepsLoadedTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, w, gotato.UserMessage("one"))
+	journaltest.Commit(t, w, core.UserMessage("one"))
 	if _, err := w.Write(ctx, []gotato.Event{loaded("files.read")}); err != nil {
 		t.Fatal(err)
 	}
-	w.Record().Checkpoint(gotato.CompactionWhyOnDemand, []gotato.Message{gotato.AssistantMessage("summary")}, nil)
+	w.Record().Checkpoint(gotato.CompactionWhyOnDemand, []core.Message{core.AssistantMessage("summary")}, nil)
 	if _, err := w.Write(ctx, []gotato.Event{loaded("mail.send")}); err != nil {
 		t.Fatal(err)
 	}

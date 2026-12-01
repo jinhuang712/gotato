@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/profile"
 )
@@ -281,10 +282,10 @@ func (r *Runner) runWith(ctx context.Context, request RunRequest, stream *runStr
 // break a contract, before the Run is admitted.
 func validateRunRequest(request RunRequest) error {
 	if !request.Continue && strings.TrimSpace(request.Prompt) == "" {
-		return notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: prompt is required"))
+		return notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: prompt is required"))
 	}
 	if request.Continue && strings.TrimSpace(request.Prompt) != "" {
-		return notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: continue takes no prompt"))
+		return notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: continue takes no prompt"))
 	}
 	// [CONTRACT] a key under the Runner's prefix is refused, not dropped or overridden, before the Run is admitted or anything is written.
 	if err := refuseReserved(request.Metadata); err != nil {
@@ -295,7 +296,7 @@ func validateRunRequest(request RunRequest) error {
 	}
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
 	if request.Timeout < 0 {
-		return notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: timeout must not be negative"))
+		return notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: timeout must not be negative"))
 	}
 	return nil
 }
@@ -304,7 +305,7 @@ func validateRunRequest(request RunRequest) error {
 // AgentProfile the Run is for.
 func (r *Runner) resolveRunTask(ctx context.Context, request RunRequest) (*taskRun, string, error) {
 	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
-		return nil, "", notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID"))
+		return nil, "", notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID"))
 	}
 	task, err := r.resolveTask(ctx, request.Task, request.TaskSpec, request.Agent)
 	if err != nil {
@@ -330,10 +331,10 @@ func (r *Runner) admitRun(ctx context.Context, handle *runHandle, request RunReq
 		case errors.Is(err, ErrOverloaded):
 			why = "activation_limit"
 		}
-		r.notice(RunRejected{Header: gotato.NewHeader(gotato.SessionID(request.SessionID), "", 0), Why: why}, agent)
+		r.notice(RunRejected{Header: gotato.NewHeader(core.SessionID(request.SessionID), "", 0), Why: why}, agent)
 		return nil, err
 	}
-	r.notice(RunRequested{Header: gotato.NewHeader(gotato.SessionID(request.SessionID), "", 0), Agent: agent}, agent)
+	r.notice(RunRequested{Header: gotato.NewHeader(core.SessionID(request.SessionID), "", 0), Agent: agent}, agent)
 	return release, nil
 }
 

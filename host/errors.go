@@ -8,18 +8,18 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 var (
 	// ErrBusy is returned when a Session already has a Run in flight and the
 	// policy is QueuePolicyReject.
-	ErrBusy = gotato.ErrorOf(gotato.CodeBusy, "host: session has a run in flight")
+	ErrBusy = core.ErrorOf(core.CodeBusy, "host: session has a run in flight")
 
 	// ErrCapacity is returned when MaxActiveRuns is reached.
 	// It is refused at admission, so the Run is not run, and another Instance, or
 	// this one later, may take it.
-	ErrCapacity = refusedAtAdmission(gotato.ErrorOf(gotato.CodeLimitExceeded, "host: maximum active runs reached"))
+	ErrCapacity = refusedAtAdmission(core.ErrorOf(core.CodeLimitExceeded, "host: maximum active runs reached"))
 
 	// ErrOverloaded is returned when the Instance is at its MaxActiveSessions and
 	// the Run would activate another Session. The Run did not start and nothing
@@ -28,11 +28,11 @@ var (
 
 	// ErrUnknownAgent is returned for an unregistered Agent name.
 	// The Run is refused before it starts, so it is not run.
-	ErrUnknownAgent = notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: unknown agent"))
+	ErrUnknownAgent = notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: unknown agent"))
 
 	// ErrUnknownTask is returned when a request names a TaskSpec nothing is
 	// registered under. It is refused before anything is written, so it is not run.
-	ErrUnknownTask = notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: unknown task"))
+	ErrUnknownTask = notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: unknown task"))
 
 	// ErrReservedKey is returned when a caller sets a Session metadata key under
 	// ReservedPrefix ("gotato."): CreateSession, RunRequest.Metadata and
@@ -40,7 +40,7 @@ var (
 	// (HTTP 400), and the error names the key. Those keys are the Runner's: the
 	// Agent changes only by RunRequest.Agent, a Tool is switched only by
 	// SetToolActive, and the cache key only by Fork. Match it with errors.Is.
-	ErrReservedKey = notRunError(gotato.ErrorOf(gotato.CodeInvalidArgument, "host: a metadata key under \"gotato.\" belongs to the Runner"))
+	ErrReservedKey = notRunError(core.ErrorOf(core.CodeInvalidArgument, "host: a metadata key under \"gotato.\" belongs to the Runner"))
 
 	// ErrSessionExists is returned when an explicit Session ID is already taken.
 	// It has its own code, already_exists, so a client can tell "the ID is
@@ -67,26 +67,26 @@ var (
 
 	// ErrNoRun is returned by AbortSession when no Run is going on the Session,
 	// here or on the Instance that writes it: a Stop finds nothing to stop.
-	ErrNoRun = gotato.ErrorOf(gotato.CodeInvalidState, "host: session has no active run")
+	ErrNoRun = core.ErrorOf(core.CodeInvalidState, "host: session has no active run")
 )
 
 // refusedAtAdmission marks a refusal made before a Run started: nothing ran,
 // and the same request may succeed elsewhere or later.
-func refusedAtAdmission(e *gotato.RuntimeError) *gotato.RuntimeError {
+func refusedAtAdmission(e *core.RuntimeError) *core.RuntimeError {
 	e.NotRun, e.Retryable = true, true
 	return e
 }
 
 // notRunError marks a refusal made before a Run started.
-func notRunError(e *gotato.RuntimeError) *gotato.RuntimeError {
+func notRunError(e *core.RuntimeError) *core.RuntimeError {
 	e.NotRun = true
 	return e
 }
 
 // notPersistedSentinel builds ErrNotPersisted. It carries store_failure, and is
 // not retryable by itself, as it was before it carried a code.
-func notPersistedSentinel() *gotato.RuntimeError {
-	e := gotato.ErrorOf(gotato.CodeStoreFailure, "host: session was not persisted")
+func notPersistedSentinel() *core.RuntimeError {
+	e := core.ErrorOf(core.CodeStoreFailure, "host: session was not persisted")
 	e.Retryable = false
 	return e
 }
@@ -111,15 +111,15 @@ func storeFailureOf(ctx context.Context, err error) error {
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
-	if typed, ok := errors.AsType[*gotato.RuntimeError](err); ok {
-		if typed.Code != gotato.CodeStoreFailure || typed.NotRun {
+	if typed, ok := errors.AsType[*core.RuntimeError](err); ok {
+		if typed.Code != core.CodeStoreFailure || typed.NotRun {
 			return err
 		}
 		marked := *typed
 		marked.NotRun = true
 		return &marked
 	}
-	failure := gotato.ErrorOf(gotato.CodeStoreFailure, "host: the store could not be reached")
+	failure := core.ErrorOf(core.CodeStoreFailure, "host: the store could not be reached")
 	failure.Operation, failure.Cause, failure.NotRun = "host.Store", err, true
 	return failure
 }
@@ -136,7 +136,7 @@ func refuseReserved(metadata map[string]string) error {
 	return nil
 }
 
-// The error codes only a Runner makes (decision 048). They are gotato.ErrorCode
+// The error codes only a Runner makes (decision 048). They are core.ErrorCode
 // values with the strings they always had, so a client reads the same JSON and
 // the same HTTP status; they are the host's because the core never returns
 // one.
@@ -145,36 +145,36 @@ const (
 	// the Run's writer. The message did not run, and sent again to the
 	// writer, whose advertised address is in Details["writer"] when it has
 	// one, it may succeed.
-	CodeNotWriter gotato.ErrorCode = "not_writer"
+	CodeNotWriter core.ErrorCode = "not_writer"
 	// CodeDraining means the Instance is draining and takes no new Run. The
 	// request did not run, so another Instance can serve it.
-	CodeDraining gotato.ErrorCode = "draining"
+	CodeDraining core.ErrorCode = "draining"
 	// CodeOverloaded means an Instance is past its hard limit and refused to
 	// activate a new Session. The request did not run, so sending it to
 	// another Instance cannot run it twice.
-	CodeOverloaded gotato.ErrorCode = "overloaded"
+	CodeOverloaded core.ErrorCode = "overloaded"
 	// CodeCannotResume means a stream cannot go on from the position a client
 	// holds: the Record is not the one it saw, or the number is past its last
 	// Event. The client starts over from the first Event. gotato.ErrEventsLost,
 	// the end of a Subscription that needs Events its source no longer holds,
 	// carries the same string.
-	CodeCannotResume gotato.ErrorCode = "cannot_resume"
+	CodeCannotResume core.ErrorCode = "cannot_resume"
 	// CodeAlreadyExists means a Session with the ID the caller chose exists
 	// already, so a create or a fork with that ID did nothing. The ID is taken:
 	// choose another, or use the Session that has it.
-	CodeAlreadyExists gotato.ErrorCode = "already_exists"
+	CodeAlreadyExists core.ErrorCode = "already_exists"
 )
 
 // ErrorCodes lists the codes of the host, so a layer that maps codes (a
-// transport, a CLI) can check that it maps each one, beside gotato.ErrorCodes,
+// transport, a CLI) can check that it maps each one, beside core.ErrorCodes,
 // which lists those of the core. A new code is added here too; a test fails
 // when it is not.
-func ErrorCodes() []gotato.ErrorCode {
-	return []gotato.ErrorCode{CodeNotWriter, CodeDraining, CodeOverloaded, CodeCannotResume, CodeAlreadyExists}
+func ErrorCodes() []core.ErrorCode {
+	return []core.ErrorCode{CodeNotWriter, CodeDraining, CodeOverloaded, CodeCannotResume, CodeAlreadyExists}
 }
 
 // errorOf builds an error of one of the host's codes with what the code
-// says about the request, which gotato.ErrorOf knows for the core's codes only:
+// says about the request, which core.ErrorOf knows for the core's codes only:
 //
 //	code             not run  retryable
 //	draining         yes      yes (on another Instance)
@@ -183,8 +183,8 @@ func ErrorCodes() []gotato.ErrorCode {
 //
 // cannot_resume and already_exists are neither: the client starts over or
 // chooses another ID.
-func errorOf(code gotato.ErrorCode, message string) *gotato.RuntimeError {
-	e := gotato.ErrorOf(code, message)
+func errorOf(code core.ErrorCode, message string) *core.RuntimeError {
+	e := core.ErrorOf(code, message)
 	switch code {
 	case CodeDraining, CodeOverloaded, CodeNotWriter:
 		e.NotRun, e.Retryable = true, true

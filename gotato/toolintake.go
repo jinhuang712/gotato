@@ -1,10 +1,12 @@
 package gotato
 
+import "github.com/jinhuang712/gotato/core"
+
 // toolEntry is a Tool as the registry holds it: with the Spec it read once,
 // when the Tool entered (see intake).
 type toolEntry struct {
-	tool Tool
-	spec ToolSpec
+	tool core.Tool
+	spec core.ToolSpec
 }
 
 // intake is the one way a Tool enters the registry, whether it comes from
@@ -14,7 +16,7 @@ type toolEntry struct {
 // not repeat, and check, when it is not nil, refuses the names a source may not
 // take. A Tool that is nil, whose Spec panics or is invalid, or whose ID is
 // taken fails the whole source: the caller never keeps part of it.
-func intake(what string, tools []Tool, held []toolEntry, check func(ToolSpec) error) ([]toolEntry, error) {
+func intake(what string, tools []core.Tool, held []toolEntry, check func(core.ToolSpec) error) ([]toolEntry, error) {
 	taken := make(map[string]bool, len(held)+len(tools))
 	for _, entry := range held {
 		taken[entry.spec.ID] = true
@@ -33,7 +35,7 @@ func intake(what string, tools []Tool, held []toolEntry, check func(ToolSpec) er
 	})
 	// [LIVENESS] a nil Tool, or a Spec that panics, fails its source instead of the process.
 	if panicked, ok := err.(*panicError); ok {
-		return nil, runtimeError(CodeInvalidArgument, what, panicked.Public(), err)
+		return nil, runtimeError(core.CodeInvalidArgument, what, panicked.Public(), err)
 	}
 	if err != nil {
 		return nil, err
@@ -43,7 +45,7 @@ func intake(what string, tools []Tool, held []toolEntry, check func(ToolSpec) er
 
 // admitSpec checks the Spec of a Tool that enters from what: it is valid,
 // check allows it, and its ID is not taken.
-func admitSpec(what string, spec ToolSpec, taken map[string]bool, check func(ToolSpec) error) error {
+func admitSpec(what string, spec core.ToolSpec, taken map[string]bool, check func(core.ToolSpec) error) error {
 	if err := validateToolSpec(spec); err != nil {
 		return err
 	}
@@ -54,7 +56,7 @@ func admitSpec(what string, spec ToolSpec, taken map[string]bool, check func(Too
 	}
 	// [CONTRACT] a Tool ID names one Tool of the root namespace, or of its ToolSet.
 	if taken[spec.ID] {
-		return runtimeError(CodeInvalidArgument, what, what+" has a duplicate Tool ID: "+spec.ID, nil)
+		return runtimeError(core.CodeInvalidArgument, what, what+" has a duplicate Tool ID: "+spec.ID, nil)
 	}
 	return nil
 }

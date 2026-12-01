@@ -4,11 +4,13 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // runBig runs one Run in which a Tool returns size bytes, over a Journal that
 // keeps what is spilled, and returns the Tool Result as it was committed.
-func runBig(t *testing.T, size int, options ...SessionOption) ToolResult {
+func runBig(t *testing.T, size int, options ...SessionOption) core.ToolResult {
 	t.Helper()
 	options = append([]SessionOption{WithModel(echoToolModel("call-1")), WithTools(bigTool{size: size}), WithTranscript(&spillCtxJournal{})}, options...)
 	session, err := NewSession(context.Background(), options...)
@@ -16,7 +18,7 @@ func runBig(t *testing.T, size int, options ...SessionOption) ToolResult {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, err := session.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := session.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range session.Transcript().Messages() {
@@ -25,10 +27,10 @@ func runBig(t *testing.T, size int, options ...SessionOption) ToolResult {
 		}
 	}
 	t.Fatal("no tool result")
-	return ToolResult{}
+	return core.ToolResult{}
 }
 
-func resultText(r ToolResult) string {
+func resultText(r core.ToolResult) string {
 	var b strings.Builder
 	for _, part := range r.Content {
 		b.WriteString(part.Text)
@@ -107,7 +109,7 @@ func TestAReadBackThatCannotGiveAPageIsRefused(t *testing.T) {
 		"panic":     WithReadBack(panicReadBack{}),
 	} {
 		_, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), option)
-		if !IsCode(err, CodeInvalidArgument) {
+		if !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: err = %v, want invalid_argument", name, err)
 		}
 	}

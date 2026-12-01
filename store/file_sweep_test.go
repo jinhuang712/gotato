@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -160,7 +161,7 @@ func TestFileStoreIgnoresUnlinkedTempFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "r1", ".tmp-12345"), []byte("{torn"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	journaltest.Commit(t, writer, gotato.UserMessage("hi"))
+	journaltest.Commit(t, writer, core.UserMessage("hi"))
 	reopened, err := store.Open(ctx, st, "r1")
 	if err != nil || reopened.Len() != 1 {
 		t.Fatalf("Open = %v, %v", reopened, err)

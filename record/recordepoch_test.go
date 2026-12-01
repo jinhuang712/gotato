@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -61,7 +62,7 @@ func TestRecordEpochIsStableAcrossLoadsAndChangesWithANewRecord(t *testing.T) {
 
 	// A compaction makes the load start at a Checkpoint that is not
 	// session_created: the epoch still comes with it.
-	other.Record().Checkpoint(gotato.CompactionWhyOnDemand, []gotato.Message{gotato.UserMessage("summary")}, nil)
+	other.Record().Checkpoint(gotato.CompactionWhyOnDemand, []core.Message{core.UserMessage("summary")}, nil)
 	if err := other.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			journaltest.Commit(t, old, gotato.UserMessage("one")) // a warm head for the file store
+			journaltest.Commit(t, old, core.UserMessage("one")) // a warm head for the file store
 			if err := st.Delete(ctx, "same"); err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +123,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			journaltest.Commit(t, fresh, gotato.UserMessage("one"))
+			journaltest.Commit(t, fresh, core.UserMessage("one"))
 			if old.Record().RecordEpoch() == fresh.Record().RecordEpoch() {
 				t.Fatal("the two Records share an epoch")
 			}
@@ -131,10 +132,10 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := old.Record().Append(gotato.UserMessage("two")); err != nil {
+			if err := old.Record().Append(core.UserMessage("two")); err != nil {
 				t.Fatal(err)
 			}
-			_, err = old.Write(ctx, []gotato.Event{journaltest.MessageEvent(gotato.UserMessage("two"))})
+			_, err = old.Write(ctx, []gotato.Event{journaltest.MessageEvent(core.UserMessage("two"))})
 			if !errors.Is(err, record.ErrNotFound) {
 				t.Fatalf("a write of the deleted Record = %v, want ErrNotFound", err)
 			}

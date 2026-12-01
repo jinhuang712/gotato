@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // bm25Searcher is the built-in ToolSearcher: BM25 over each Tool's ID and
@@ -23,7 +25,7 @@ const (
 	bm25Smoothing = 0.5
 )
 
-func (bm25Searcher) Search(_ context.Context, query string, tools []ToolSpec) ([]string, error) {
+func (bm25Searcher) Search(_ context.Context, query string, tools []core.ToolSpec) ([]string, error) {
 	terms := uniqueTerms(tokenize(query))
 	if len(terms) == 0 || len(tools) == 0 {
 		return nil, nil
@@ -49,7 +51,7 @@ type bm25Document struct {
 
 // bm25Documents counts the terms of every Tool, and returns them with their
 // average length.
-func bm25Documents(tools []ToolSpec) ([]bm25Document, float64) {
+func bm25Documents(tools []core.ToolSpec) ([]bm25Document, float64) {
 	docs := make([]bm25Document, len(tools))
 	var total float64
 	for i, spec := range tools {

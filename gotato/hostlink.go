@@ -3,6 +3,7 @@ package gotato
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 )
 
@@ -40,7 +41,7 @@ func init() {
 	hostlink.Publish = func(f *Feed, event Event) { f.publish(event) }
 	hostlink.PublishLabeled = func(f *Feed, event Event, label string) { f.publishLabeled(event, label) }
 
-	hostlink.QueueNotice = func(ctx context.Context, s *Session, message Message) (uint64, error) {
+	hostlink.QueueNotice = func(ctx context.Context, s *Session, message core.Message) (uint64, error) {
 		return s.queueNotice(ctx, message)
 	}
 	hostlink.SubscribeVerify = subscribeVerify

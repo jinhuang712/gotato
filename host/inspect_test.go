@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -16,8 +17,8 @@ import (
 // briefNote is a ContextTransformer that puts a note in front of the history.
 type briefNote struct{}
 
-func (briefNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) ([]gotato.Message, error) {
-	return append([]gotato.Message{gotato.UserMessage("note: answer briefly")}, snapshot.Messages...), nil
+func (briefNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) ([]core.Message, error) {
+	return append([]core.Message{core.UserMessage("note: answer briefly")}, snapshot.Messages...), nil
 }
 
 // TestInspectMatchesTheNextRun checks GOALS.md O9 at the Runner: what
@@ -25,17 +26,17 @@ func (briefNote) Transform(_ context.Context, snapshot gotato.ContextSnapshot) (
 // model options included.
 func TestInspectMatchesTheNextRun(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("on its way"))
-	maxTokens := gotato.Sampling{MaxTokens: 256}
+	maxTokens := core.Sampling{MaxTokens: 256}
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:        "orders",
 		Model:       model,
 		Instruction: "You track orders.",
-		Tools:       []gotato.Tool{testkit.NewFakeTool("orders.lookup", "shipped")},
+		Tools:       []core.Tool{testkit.NewFakeTool("orders.lookup", "shipped")},
 		Extensions:  []any{briefNote{}},
 		Sampling:    maxTokens,
 	})
 	ctx := context.Background()
-	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "orders", Messages: []gotato.Message{gotato.UserMessage("where is order 42?")}})
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "orders", Messages: []core.Message{core.UserMessage("where is order 42?")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestInspectMatchesTheNextRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Request.Sampling.MaxTokens != 256 || gotato.TextOf(report.Request.Messages[0]) != "note: answer briefly" {
+	if report.Request.Sampling.MaxTokens != 256 || core.TextOf(report.Request.Messages[0]) != "note: answer briefly" {
 		t.Fatalf("the report left out the Spec's Extensions or model options: %+v", report.Request)
 	}
 	if report.CompactionPending || report.CompactCeilingTokens != 0 {

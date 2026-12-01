@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -23,8 +24,8 @@ var orders = map[string]string{"42": "shipped", "17": "delivered", "8": "process
 // OrdersLookup is the reference workload's Tool: it finds an order by its ID
 // and fails for an order it does not know, so a task can recover from a tool
 // error. Its Effect is read.
-func OrdersLookup() gotato.Tool {
-	tool, err := gotato.NewFuncTool(ordersLookupID, "Finds an order by its ID and returns its status.",
+func OrdersLookup() core.Tool {
+	tool, err := core.NewFuncTool(ordersLookupID, "Finds an order by its ID and returns its status.",
 		func(_ context.Context, in struct {
 			ID string `json:"id" description:"the order ID, such as 42"`
 		}) (map[string]string, error) {
@@ -41,7 +42,7 @@ func OrdersLookup() gotato.Tool {
 	if err != nil {
 		panic(err)
 	}
-	return gotato.ToolWithEffect(tool, gotato.ToolEffectRead)
+	return core.ToolWithEffect(tool, core.ToolEffectRead)
 }
 
 // historyOrder reports whether id is one of the orders a prepared history
@@ -57,7 +58,7 @@ func LookupTask() Task {
 		Name:        "lookup",
 		Instruction: workloadInstruction,
 		Prompts:     []string{"Where is order 42?"},
-		Tools:       []gotato.Tool{OrdersLookup()},
+		Tools:       []core.Tool{OrdersLookup()},
 		Model:       ordersModel{},
 		Check:       answerMentions("shipped"),
 	}
@@ -81,7 +82,7 @@ func ConversationTask() Task {
 			"Thank you, that helps.",
 			"Before I go: which order numbers did I ask about?",
 		},
-		Tools: []gotato.Tool{OrdersLookup()},
+		Tools: []core.Tool{OrdersLookup()},
 		Model: ordersModel{},
 		Check: func(answers []string) error {
 			if len(answers) != conversationTurns {
@@ -107,7 +108,7 @@ func ToolErrorTask() Task {
 		Name:        "tool_error",
 		Instruction: workloadInstruction,
 		Prompts:     []string{"Look up order 7. If it does not exist, look up order 42 instead and tell me its status."},
-		Tools:       []gotato.Tool{OrdersLookup()},
+		Tools:       []core.Tool{OrdersLookup()},
 		Model:       ordersModel{wrongFirstCall: true},
 		Check:       answerMentions("shipped"),
 	}
@@ -125,7 +126,7 @@ func HistoryTask(size int) Task {
 		Instruction: workloadInstruction,
 		History:     OrderHistory(size),
 		Prompts:     []string{"Where is order 42?"},
-		Tools:       []gotato.Tool{OrdersLookup()},
+		Tools:       []core.Tool{OrdersLookup()},
 		Model:       ordersModel{},
 		Limits:      &limits,
 		Check:       answerMentions("shipped"),
@@ -142,31 +143,31 @@ const (
 // OrderHistory returns size committed Messages of earlier lookups: a
 // question, the tool call, its result and the answer, repeated, ending with
 // an answer. An odd size is rounded down.
-func OrderHistory(size int) []gotato.Message {
-	messages := make([]gotato.Message, 0, size)
+func OrderHistory(size int) []core.Message {
+	messages := make([]core.Message, 0, size)
 	for n := 0; len(messages)+2 <= size; n++ {
 		id := strconv.Itoa(firstHistoryOrder + n)
-		question := gotato.UserMessage("Where is order " + id + "? I ordered it a while ago and would like an update.")
+		question := core.UserMessage("Where is order " + id + "? I ordered it a while ago and would like an update.")
 		if len(messages)+4 > size {
-			answer := gotato.AssistantMessage("I can look up order " + id + " for you as soon as you confirm the number.")
-			answer.StopReason = gotato.StopReasonEndTurn
+			answer := core.AssistantMessage("I can look up order " + id + " for you as soon as you confirm the number.")
+			answer.StopReason = core.StopReasonEndTurn
 			messages = append(messages, question, answer)
 			continue
 		}
-		callID := gotato.ToolCallID("history-call-" + id)
-		call := gotato.Message{Role: gotato.RoleAssistant, StopReason: gotato.StopReasonToolCalls, ToolCalls: []gotato.ToolCall{
+		callID := core.ToolCallID("history-call-" + id)
+		call := core.Message{Role: core.RoleAssistant, StopReason: core.StopReasonToolCalls, ToolCalls: []core.ToolCall{
 			{ID: callID, ToolID: ordersLookupID, Arguments: []byte(`{"id":"` + id + `"}`)},
 		}}
-		content := []gotato.ContentPart{{Kind: gotato.ContentKindJSON, Text: `{"id":"` + id + `","status":"delivered"}`}}
-		result := gotato.Message{Role: gotato.RoleToolResult, Parts: content, ToolResult: &gotato.ToolResult{
-			CallID: callID, Status: gotato.ToolResultStatusOK, Content: content, Executed: true,
+		content := []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"id":"` + id + `","status":"delivered"}`}}
+		result := core.Message{Role: core.RoleToolResult, Parts: content, ToolResult: &core.ToolResult{
+			CallID: callID, Status: core.ToolResultStatusOK, Content: content, Executed: true,
 		}}
-		answer := gotato.AssistantMessage("Order " + id + " was delivered. Let me know if anything is missing from the package.")
-		answer.StopReason = gotato.StopReasonEndTurn
+		answer := core.AssistantMessage("Order " + id + " was delivered. Let me know if anything is missing from the package.")
+		answer.StopReason = core.StopReasonEndTurn
 		messages = append(messages, question, call, result, answer)
 	}
 	for i := range messages {
-		messages[i].ID = gotato.MessageID("history-" + strconv.Itoa(i+1))
+		messages[i].ID = core.MessageID("history-" + strconv.Itoa(i+1))
 	}
 	return messages
 }

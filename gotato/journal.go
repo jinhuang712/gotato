@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // finalWriteTimeout bounds the Run's last writes, which are made under a
@@ -47,16 +49,16 @@ func (j *memoryJournal) Write(_ context.Context, events []Event) ([]Event, error
 // store failure keep their code; a Session that was deleted under the Run is
 // not_found, an error of a Run that ran, which no retry can cure; anything
 // else is a store failure.
-func journalError(err error) *RuntimeError {
-	var runtimeErr *RuntimeError
-	if errors.As(err, &runtimeErr) && (runtimeErr.Code == CodeConflict || runtimeErr.Code == CodeStoreFailure) {
+func journalError(err error) *core.RuntimeError {
+	var runtimeErr *core.RuntimeError
+	if errors.As(err, &runtimeErr) && (runtimeErr.Code == core.CodeConflict || runtimeErr.Code == core.CodeStoreFailure) {
 		return runtimeErr
 	}
-	if errors.As(err, &runtimeErr) && runtimeErr.Code == CodeNotFound {
-		gone := runtimeError(CodeNotFound, "Journal", "the Session was deleted while the Run was going on", err)
+	if errors.As(err, &runtimeErr) && runtimeErr.Code == core.CodeNotFound {
+		gone := runtimeError(core.CodeNotFound, "Journal", "the Session was deleted while the Run was going on", err)
 		gone.NotRun, gone.Retryable = false, false
 		return gone
 	}
 	// [SECURITY] a Journal's error can carry a DSN, a path or a secret, and Message reaches clients.
-	return runtimeError(CodeStoreFailure, "Journal", PublicText(err, "cannot write the Run's Events"), err)
+	return runtimeError(core.CodeStoreFailure, "Journal", PublicText(err, "cannot write the Run's Events"), err)
 }

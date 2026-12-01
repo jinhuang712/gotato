@@ -1,6 +1,10 @@
 package gotato
 
-import "context"
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/core"
+)
 
 // Steer delivers guidance for the Run in flight. The Session commits it at the
 // next Turn boundary; it never interrupts the current Model or Tool work. A
@@ -21,7 +25,7 @@ import "context"
 // to the front of the queue, so the end of the Run drops it (run_ended) or,
 // under withQueueHandoff, takeQueued returns it. The one message whose commit
 // failed is dropped with commit_failed, since it would fail again.
-func (a *Session) Steer(ctx context.Context, message Message) error {
+func (a *Session) Steer(ctx context.Context, message core.Message) error {
 	return a.enqueueControl(ctx, message, "Steer", MessageSourceSteer)
 }
 
@@ -34,9 +38,9 @@ func (a *Session) Steer(ctx context.Context, message Message) error {
 // MessageSourceInterrupt. It fails with invalid_state when no Run is in
 // flight, or when the Run ends before the Interrupt reaches its queue.
 // ctx and a nil result mean what they mean for Steer.
-func (a *Session) Interrupt(ctx context.Context, message Message) error {
+func (a *Session) Interrupt(ctx context.Context, message core.Message) error {
 	if !a.run.inRun.Load() {
-		return runtimeError(CodeInvalidState, "Interrupt", "no Run is in flight", nil)
+		return runtimeError(core.CodeInvalidState, "Interrupt", "no Run is in flight", nil)
 	}
 	if err := a.enqueueControl(ctx, message, "Interrupt", MessageSourceInterrupt); err != nil {
 		return err
@@ -56,11 +60,11 @@ func (a *Session) Interrupt(ctx context.Context, message Message) error {
 // settle. It is not a general external request queue: the buffer is bounded
 // and belongs to this Session. ctx and a nil result mean what they mean for
 // Steer.
-func (a *Session) FollowUp(ctx context.Context, message Message) error {
+func (a *Session) FollowUp(ctx context.Context, message core.Message) error {
 	return a.enqueueControl(ctx, message, "FollowUp", MessageSourceFollowUp)
 }
 
-func (a *Session) enqueueControl(ctx context.Context, message Message, operation string, source MessageSource) error {
+func (a *Session) enqueueControl(ctx context.Context, message core.Message, operation string, source MessageSource) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -75,7 +79,7 @@ func (a *Session) enqueueControl(ctx context.Context, message Message, operation
 	}
 	message = message.Clone()
 	if message.ID == "" {
-		message.ID = MessageID(nextID("message"))
+		message.ID = core.MessageID(nextID("message"))
 	}
 	reject := func(why string, err error) error {
 		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
@@ -88,7 +92,7 @@ func (a *Session) enqueueControl(ctx context.Context, message Message, operation
 	// The place is reserved before message_queued is written, so a message
 	// that is reported queued is never refused for want of room.
 	if !a.queue.reserve(kindOf(source)) {
-		return reject("queue_full", runtimeError(CodeLimitExceeded, operation, operation+" buffer is full", nil))
+		return reject("queue_full", runtimeError(core.CodeLimitExceeded, operation, operation+" buffer is full", nil))
 	}
 	// The message is written as queued before it can be committed, so the
 	// Record never shows a commit with no queueing.
@@ -103,9 +107,9 @@ func (a *Session) enqueueControl(ctx context.Context, message Message, operation
 	case sentControl:
 		return nil
 	case controlRunEnded:
-		return a.dropAfterQueued(message.ID, source, "run_ended", runtimeError(CodeInvalidState, operation, "the Run ended before the message was taken", nil))
+		return a.dropAfterQueued(message.ID, source, "run_ended", runtimeError(core.CodeInvalidState, operation, "the Run ended before the message was taken", nil))
 	case controlSessionClosed:
-		return a.dropAfterQueued(message.ID, source, "session_closed", runtimeError(CodeSessionClosed, operation, "Session is closed", nil))
+		return a.dropAfterQueued(message.ID, source, "session_closed", runtimeError(core.CodeSessionClosed, operation, "Session is closed", nil))
 	}
 	return nil
 }
@@ -171,7 +175,7 @@ func (a *Session) fillControl(queued control) controlOutcome {
 
 // dropAfterQueued closes a message_queued that was written and whose message
 // no queue took: it writes the message_dropped, and returns err.
-func (a *Session) dropAfterQueued(id MessageID, source MessageSource, why string, err error) error {
+func (a *Session) dropAfterQueued(id core.MessageID, source MessageSource, why string, err error) error {
 	// [LIMITATION] the message_dropped is best effort: the caller already gets err.
 	_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: id, Source: source, Why: why})
 	return err
@@ -203,7 +207,7 @@ func (a *Session) keepsQueued(status RunStatus) bool {
 
 // Queued is a message that waited in a queue when a Run ended.
 type Queued struct {
-	Message Message
+	Message core.Message
 	Source  MessageSource
 	number  uint64
 }
@@ -211,7 +215,7 @@ type Queued struct {
 // queuedNotice returns the queue entry of a notice that was reported queued
 // already, as number, the notice_queued Event that said so. A host that keeps a
 // notice between Runs gives it to the next Session with requeue.
-func queuedNotice(message Message, number uint64) Queued {
+func queuedNotice(message core.Message, number uint64) Queued {
 	return Queued{Message: message, Source: MessageSourceNotice, number: number}
 }
 

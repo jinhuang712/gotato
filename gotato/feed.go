@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 const (
@@ -353,7 +355,7 @@ func SubscribeUntil(done func(Event) bool) SubscribeOption {
 // before the Run starts.
 func SubscribeNextRun() []SubscribeOption {
 	var mu sync.Mutex
-	var run RunID
+	var run core.RunID
 	return []SubscribeOption{
 		SubscribeFilter(func(e Event) bool {
 			mu.Lock()

@@ -25,7 +25,7 @@ type Segment struct {
 	Source SegmentSource `json:"source"`
 	// Messages are the Messages that render the Segment in the Context,
 	// word for word what the model is sent. They are never rewritten.
-	Messages []Message `json:"messages,omitempty"`
+	Messages []core.Message `json:"messages,omitempty"`
 	// Rendered is how many Messages render the Segment: len(Messages).
 	Rendered int `json:"rendered"`
 	// ToolCalls are the lines that stand for the Tool calls the Segment
@@ -75,7 +75,7 @@ type RecordRef = core.RecordRef
 // SegmentSource says which part of which Record a Segment covers. The Record is
 // the RecordRef: a Segment a fork inherits names its parent.
 type SegmentSource struct {
-	RecordRef
+	core.RecordRef
 	// FromNumber and ToNumber are the numbers of the first and the last
 	// Entry of the stretch, both included.
 	FromNumber uint64 `json:"from_number,omitempty"`
@@ -85,10 +85,10 @@ type SegmentSource struct {
 // ToolCallLine is one Tool call of a Segment, as the one line that stands for
 // it. A call repeated with the same arguments is one line with Count above 1.
 type ToolCallLine struct {
-	At     time.Time        `json:"at,omitzero"`
-	ToolID string           `json:"tool_id"`
-	Args   string           `json:"args,omitempty"`
-	Status ToolResultStatus `json:"status,omitempty"`
+	At     time.Time             `json:"at,omitzero"`
+	ToolID string                `json:"tool_id"`
+	Args   string                `json:"args,omitempty"`
+	Status core.ToolResultStatus `json:"status,omitempty"`
 	// Code is the error code of a call that failed.
 	Code  string `json:"code,omitempty"`
 	Count int    `json:"count,omitempty"`
@@ -96,15 +96,15 @@ type ToolCallLine struct {
 
 // MessagePosition says where in the Record a Message was committed, and when.
 type MessagePosition struct {
-	ID     MessageID `json:"id"`
-	Number uint64    `json:"number,omitempty"`
-	Time   time.Time `json:"time,omitzero"`
+	ID     core.MessageID `json:"id"`
+	Number uint64         `json:"number,omitempty"`
+	Time   time.Time      `json:"time,omitzero"`
 }
 
 // Clone returns a copy of the Segment that shares nothing with it.
 func (s Segment) Clone() Segment {
 	out := s
-	out.Messages = make([]Message, len(s.Messages))
+	out.Messages = make([]core.Message, len(s.Messages))
 	for i, message := range s.Messages {
 		out.Messages[i] = message.Clone()
 	}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/model"
 )
 
@@ -174,11 +174,11 @@ func TestDurationsAreParsedAndRefusedWhenWrong(t *testing.T) {
 func TestWindowForms(t *testing.T) {
 	endpoint := "endpoint: https://gw.example.com/v1/chat/completions\nmodel: m\n"
 	config, err := Parse([]byte(endpoint + "window: 200000\n"))
-	if err != nil || config.Model.Facts.Window != gotato.WindowTokens(200000) {
+	if err != nil || config.Model.Facts.Window != core.WindowTokens(200000) {
 		t.Fatalf("number: %+v, %v", config.Model.Facts.Window, err)
 	}
 	config, err = Parse([]byte(endpoint + "window: unknown\n"))
-	if err != nil || config.Model.Facts.Window != gotato.WindowUnknown() {
+	if err != nil || config.Model.Facts.Window != core.WindowUnknown() {
 		t.Fatalf("unknown: %+v, %v", config.Model.Facts.Window, err)
 	}
 	if _, err := Parse([]byte(endpoint)); err == nil || !strings.Contains(err.Error(), "Window") {
@@ -283,7 +283,7 @@ func streamOnce(t *testing.T, client *model.Client) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	stream, err := client.Stream(ctx, gotato.ModelRequest{})
+	stream, err := client.Stream(ctx, core.ModelRequest{})
 	if err == nil {
 		_ = stream.Close()
 	}

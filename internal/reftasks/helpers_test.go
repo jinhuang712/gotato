@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -49,11 +50,11 @@ func play(t *testing.T, task reftasks.Task) (*record.Record, []string) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	var answers []string
 	for _, prompt := range task.Prompts {
-		result, err := agent.Prompt(context.Background(), gotato.UserMessage(prompt))
+		result, err := agent.Prompt(context.Background(), core.UserMessage(prompt))
 		if err != nil {
 			t.Fatalf("%s: %q: %v", task.Name, prompt, err)
 		}
-		answers = append(answers, gotato.TextOf(*result.FinalMessage))
+		answers = append(answers, core.TextOf(*result.FinalMessage))
 	}
 	return s, answers
 }

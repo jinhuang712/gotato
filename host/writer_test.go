@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -74,7 +75,7 @@ func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 	if !errors.Is(err, host.ErrBusy) {
 		t.Fatalf("a Run on a Session running elsewhere = %v, want busy", err)
 	}
-	var runtimeErr *gotato.RuntimeError
+	var runtimeErr *core.RuntimeError
 	if !errors.As(err, &runtimeErr) || runtimeErr.Details["retry_after_ms"] == "" {
 		t.Fatalf("busy error = %+v, want a retry_after_ms", runtimeErr)
 	}
@@ -100,7 +101,7 @@ func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 	}
 	texts := make([]string, 0, 4)
 	for _, m := range view.Messages {
-		texts = append(texts, gotato.TextOf(m))
+		texts = append(texts, core.TextOf(m))
 	}
 	if strings.Join(texts, ",") != "slow,released,after,echo: after" {
 		t.Fatalf("transcript = %v; the refused Run must leave nothing", texts)
@@ -136,7 +137,7 @@ func TestLapsedHeartbeatFencesLateWrites(t *testing.T) {
 
 	// instance-a cannot show its row is alive: it writes nothing and never
 	// calls the model.
-	if _, err := a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "late"}); !gotato.IsCode(err, gotato.CodeConflict) {
+	if _, err := a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "late"}); !core.IsCode(err, core.CodeConflict) {
 		t.Fatalf("a Run after the row lapsed = %v, want a conflict", err)
 	}
 	if len(model.Requests()) != 0 {
@@ -210,7 +211,7 @@ func TestManyInstancesOneWriter(t *testing.T) {
 					completed[o.prompt] = true
 					continue
 				}
-				var runtimeErr *gotato.RuntimeError
+				var runtimeErr *core.RuntimeError
 				switch {
 				case errors.As(o.err, &runtimeErr):
 					failures[string(runtimeErr.Code)]++
@@ -268,15 +269,15 @@ func landedPrompts(t *testing.T, ctx context.Context, open func() store.Store, i
 		}
 		messages := view.Messages()
 		for i, message := range messages {
-			if message.Role != gotato.RoleUser {
+			if message.Role != core.RoleUser {
 				continue
 			}
-			prompt := gotato.TextOf(message)
+			prompt := core.TextOf(message)
 			seen[prompt]++
 			if !completed[prompt] {
 				continue
 			}
-			if i+1 >= len(messages) || !strings.HasSuffix(gotato.TextOf(messages[i+1]), ": "+prompt) {
+			if i+1 >= len(messages) || !strings.HasSuffix(core.TextOf(messages[i+1]), ": "+prompt) {
 				t.Fatalf("the reply to %q does not follow it", prompt)
 			}
 		}
@@ -411,7 +412,7 @@ func TestRunOfADeletedSessionNeverWritesToTheSessionCreatedAgain(t *testing.T) {
 			}
 			break
 		}
-		commit(t, fresh, gotato.UserMessage("x"))
+		commit(t, fresh, core.UserMessage("x"))
 	}
 	before, err := st.Records.Log(ctx, s.ID, 0, 0)
 	if err != nil {
@@ -432,7 +433,7 @@ func TestRunOfADeletedSessionNeverWritesToTheSessionCreatedAgain(t *testing.T) {
 	}
 }
 
-func commit(t *testing.T, w *store.Writer, message gotato.Message) {
+func commit(t *testing.T, w *store.Writer, message core.Message) {
 	t.Helper()
 	if err := w.Append(message); err != nil {
 		t.Fatal(err)
@@ -591,7 +592,7 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, message := range rec.Messages {
-		if gotato.TextOf(message) == "released" {
+		if core.TextOf(message) == "released" {
 			t.Fatalf("the fenced Instance's reply is in the Record: %v", rec.Messages)
 		}
 	}

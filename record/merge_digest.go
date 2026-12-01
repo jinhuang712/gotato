@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -125,12 +126,12 @@ func moreUsers(more int) string {
 func userTexts(segment gotato.Segment) []string {
 	var out []string
 	for _, message := range segment.Messages {
-		if message.Role != gotato.RoleUser {
+		if message.Role != core.RoleUser {
 			continue
 		}
 		var parts []string
 		for _, part := range message.Parts {
-			if _, tagged := part.Metadata[gotato.MetaTag]; !tagged && part.Kind == gotato.ContentKindText && strings.TrimSpace(part.Text) != "" {
+			if _, tagged := part.Metadata[gotato.MetaTag]; !tagged && part.Kind == core.ContentKindText && strings.TrimSpace(part.Text) != "" {
 				parts = append(parts, part.Text)
 			}
 		}

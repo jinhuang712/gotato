@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -11,7 +12,7 @@ import (
 // Event for which hold says so, until release is closed.
 type holdJournal struct {
 	mu       sync.Mutex
-	messages []gotato.Message
+	messages []core.Message
 	events   []gotato.Event
 	last     uint64
 	hold     func(gotato.Event) bool
@@ -25,13 +26,13 @@ func newHoldJournal(hold func(gotato.Event) bool) *holdJournal {
 }
 
 func (j *holdJournal) Len() int { j.mu.Lock(); defer j.mu.Unlock(); return len(j.messages) }
-func (j *holdJournal) Messages() []gotato.Message {
+func (j *holdJournal) Messages() []core.Message {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return append([]gotato.Message(nil), j.messages...)
+	return append([]core.Message(nil), j.messages...)
 }
 func (j *holdJournal) Capabilities() gotato.Capabilities { return gotato.Capabilities{Journal: j} }
-func (j *holdJournal) Append(m gotato.Message) error {
+func (j *holdJournal) Append(m core.Message) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.messages = append(j.messages, m)

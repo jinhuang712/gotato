@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -228,13 +229,13 @@ func (g *loadGate) Load(ctx context.Context, id string) (record.Loaded, error) {
 
 // holdOnce holds its next reply, once armed, until its gate opens.
 type holdOnce struct {
-	inner   gotato.Model
+	inner   core.Model
 	armed   atomic.Bool
 	started chan struct{}
 	gate    chan struct{}
 }
 
-func (m *holdOnce) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *holdOnce) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	if m.armed.CompareAndSwap(true, false) {
 		close(m.started)
 		select {
@@ -247,7 +248,7 @@ func (m *holdOnce) Stream(ctx context.Context, request gotato.ModelRequest) (got
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *holdOnce) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *holdOnce) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // A stream that read the old Record's epoch, and opens while the Session is
 // deleted and created again and a Run on this instance opens the new Record,
@@ -259,7 +260,7 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	model := &holdOnce{inner: testkit.DemoModel{}, started: make(chan struct{}), gate: make(chan struct{})}
 	a, err := host.New(host.Config{
 		Store: asStore(gate), Instance: "a", StreamPoll: -1,
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []gotato.Tool{testkit.DemoEchoTool()}}), DefaultAgent: "echo",
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []core.Tool{testkit.DemoEchoTool()}}), DefaultAgent: "echo",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -522,7 +523,7 @@ func TestOpenDoesNotCutAStreamOfANewerRecord(t *testing.T) {
 
 	close(held.releaseAppend)
 	// a's Run ended; its Session was deleted under it.
-	if err := <-opened; !gotato.IsCode(err, gotato.CodeNotFound) {
+	if err := <-opened; !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("the Run of a deleted Session ended with %v, want not_found", err)
 	}
 	notCut(t, stream)

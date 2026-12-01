@@ -3,12 +3,13 @@ package record
 import (
 	"encoding/json"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
 // requestOverhead estimates the tokens of the request that are not Messages:
 // the instruction and the tool definitions.
-func requestOverhead(request gotato.ModelRequest) int {
+func requestOverhead(request core.ModelRequest) int {
 	tools, _ := json.Marshal(request.Tools)
 	return tokensOf(len(request.SystemInstructions) + len(tools))
 }
@@ -16,7 +17,7 @@ func requestOverhead(request gotato.ModelRequest) int {
 // estimateTokens is the bytes/4 heuristic over the JSON encoding of the
 // Messages a provider would receive. Provider-reported usage lives in the
 // Session's Run records; this estimate exists for budgets and inspection.
-func estimateTokens(messages []gotato.Message) int {
+func estimateTokens(messages []core.Message) int {
 	encoded, _ := json.Marshal(gotato.ForModel(messages))
 	return tokensOf(len(encoded))
 }

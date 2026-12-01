@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -96,22 +97,22 @@ func (r *handoffRig) waitRuns(t *testing.T, n int) {
 	}
 }
 
-func (r *handoffRig) send(t *testing.T, kind host.MessageKind, text string) gotato.MessageID {
+func (r *handoffRig) send(t *testing.T, kind host.MessageKind, text string) core.MessageID {
 	t.Helper()
 	result, err := r.runner.Send(context.Background(), host.MessageRequest{SessionID: r.id, Kind: kind, Text: text})
 	if err != nil || !result.Queued {
 		t.Fatalf("Send(%s) = %+v, %v; want queued", text, result, err)
 	}
-	return gotato.MessageID(result.MessageID)
+	return core.MessageID(result.MessageID)
 }
 
-func (r *handoffRig) events(t *testing.T) (committed []gotato.MessageID, dropped map[gotato.MessageID]string, runs int) {
+func (r *handoffRig) events(t *testing.T) (committed []core.MessageID, dropped map[core.MessageID]string, runs int) {
 	t.Helper()
 	events, err := r.runner.Events(context.Background(), r.id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dropped = map[gotato.MessageID]string{}
+	dropped = map[core.MessageID]string{}
 	for _, event := range events {
 		switch e := event.(type) {
 		case gotato.MessageCommitted:
@@ -156,7 +157,7 @@ func TestAMessageAcceptedAtTheEndRunsInAFollowingRun(t *testing.T) {
 // FollowUp alike, and run in one Run.
 func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {
 	rig := startHeld(t)
-	ids := []gotato.MessageID{
+	ids := []core.MessageID{
 		rig.send(t, host.MessageKindSteer, "one"),
 		rig.send(t, host.MessageKindFollowUp, "two"),
 		rig.send(t, host.MessageKindSteer, "three"),
@@ -292,13 +293,13 @@ func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 		close(done)
 	}()
 	<-hold.reached
-	var ids []gotato.MessageID
+	var ids []core.MessageID
 	for _, text := range []string{"one", "two"} {
 		result, err := runner.Send(context.Background(), host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindFollowUp, Text: text})
 		if err != nil || !result.Queued {
 			t.Fatalf("Send(%s) = %+v, %v; want queued", text, result, err)
 		}
-		ids = append(ids, gotato.MessageID(result.MessageID))
+		ids = append(ids, core.MessageID(result.MessageID))
 	}
 	store.armed.Store(true)
 	close(hold.proceed)
@@ -346,7 +347,7 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}, func(cfg *host.Config) {
-		catalog, err := profile.NewCatalog(map[string]gotato.Model{"echo": testkit.EchoModel{}}, nil, nil)
+		catalog, err := profile.NewCatalog(map[string]core.Model{"echo": testkit.EchoModel{}}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -395,8 +396,8 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Every message_queued is closed once, by a commit or a drop.
-		open := map[gotato.MessageID]int{}
-		why := map[gotato.MessageID]string{}
+		open := map[core.MessageID]int{}
+		why := map[core.MessageID]string{}
 		for _, event := range events {
 			switch e := event.(type) {
 			case gotato.MessageQueued:
@@ -504,7 +505,7 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	inFirst, failFirst := make(chan struct{}), make(chan struct{})
 	inSecond, leaveSecond := make(chan struct{}), make(chan struct{})
 	var model *testkit.FuncModel
-	model = testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	model = testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		if model.Calls() == 1 {
 			close(inFirst)
 			<-failFirst
@@ -537,7 +538,7 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	if r, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindSteer, Text: "late"}); err != nil || !r.Queued {
 		t.Fatalf("Send = %+v, %v", r, err)
 	}
-	var first gotato.RunID
+	var first core.RunID
 	rec.Wait(5*time.Second, func(e gotato.Event) bool {
 		if e.Kind() == gotato.EventKindRunStarted {
 			first = e.Head().RunID

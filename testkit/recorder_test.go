@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -12,7 +13,7 @@ import (
 func TestFakeToolAndEventRecorder(t *testing.T) {
 	tool := testkit.NewFakeTool("fake", "result")
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "fake", Arguments: []byte(`{"x":1}`)}),
+		testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "fake", Arguments: []byte(`{"x":1}`)}),
 		testkit.Text("done"),
 	)
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTools(tool))
@@ -22,7 +23,7 @@ func TestFakeToolAndEventRecorder(t *testing.T) {
 	recorder := testkit.RecordEvents(agent)
 	defer recorder.Close()
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), gotato.UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	if tool.Calls() != 1 || string(tool.Uses()[0].Arguments) != `{"x":1}` {
@@ -65,7 +66,7 @@ func TestEventRecorderWaitsForAMatchingEvent(t *testing.T) {
 	if recorder.Wait(10*time.Millisecond, func(e gotato.Event) bool { return e.Kind() == gotato.EventKindRunEnded }) {
 		t.Fatal("Wait matched an Event before any Run")
 	}
-	if _, err := agent.Prompt(context.Background(), gotato.UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	if !recorder.Wait(time.Second, func(e gotato.Event) bool { return e.Kind() == gotato.EventKindRunEnded }) {

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -56,7 +57,7 @@ func (s *Record) prefixLen() int {
 // Tail returns the Messages after the Segments' own: what the Session has
 // committed since the last Checkpoint, and the Messages that Checkpoint kept.
 // A Record with no Segments returns all its Messages.
-func (s *Record) Tail() []gotato.Message {
+func (s *Record) Tail() []core.Message {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
@@ -66,7 +67,7 @@ func (s *Record) Tail() []gotato.Message {
 // Checkpoint: the Entry's number and the time. ok is false for a Message the
 // Record has no position for, such as one that came before the Checkpoint and
 // was not kept, or one that is not stored yet.
-func (s *Record) Position(id gotato.MessageID) (position gotato.MessagePosition, ok bool) {
+func (s *Record) Position(id core.MessageID) (position gotato.MessagePosition, ok bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	position, ok = s.positions[id]
@@ -75,10 +76,10 @@ func (s *Record) Position(id gotato.MessageID) (position gotato.MessagePosition,
 
 // positionTimes returns the positions a fork keeps: the times only, since an
 // Entry number means something in the parent's Record alone.
-func (s *Record) positionTimes() map[gotato.MessageID]gotato.MessagePosition {
+func (s *Record) positionTimes() map[core.MessageID]gotato.MessagePosition {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	out := make(map[gotato.MessageID]gotato.MessagePosition, len(s.positions))
+	out := make(map[core.MessageID]gotato.MessagePosition, len(s.positions))
 	for id, position := range s.positions {
 		position.Number = 0
 		out[id] = position
@@ -89,17 +90,17 @@ func (s *Record) positionTimes() map[gotato.MessageID]gotato.MessagePosition {
 // inheritSegments makes the Segments of a parent's Context the fork's own.
 // A Segment keeps its number, and names the parent's Session in its Source,
 // unless it already names an earlier one. The caller has the Record to itself.
-func (s *Record) inheritSegments(parentID, parentEpoch string, segments []gotato.Segment, maxNumber int, positions map[gotato.MessageID]gotato.MessagePosition) {
+func (s *Record) inheritSegments(parentID, parentEpoch string, segments []gotato.Segment, maxNumber int, positions map[core.MessageID]gotato.MessagePosition) {
 	s.closed = map[int]gotato.Segment{}
 	s.used = nil
 	for _, segment := range segments {
 		if segment.Source.SessionID == "" {
-			segment.Source.SessionID = gotato.SessionID(parentID)
+			segment.Source.SessionID = core.SessionID(parentID)
 			segment.Source.RecordEpoch = parentEpoch
 		}
 		for i := range segment.Merged {
 			if segment.Merged[i].Source.SessionID == "" {
-				segment.Merged[i].Source.SessionID = gotato.SessionID(parentID)
+				segment.Merged[i].Source.SessionID = core.SessionID(parentID)
 				segment.Merged[i].Source.RecordEpoch = parentEpoch
 			}
 		}
@@ -133,7 +134,7 @@ func (s *Record) closeSegmentLocked(segment gotato.Segment) (gotato.Segment, err
 		segment.Number = s.maxSegment + 1
 	}
 	if _, taken := s.closed[segment.Number]; taken || segment.Number < 0 {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", segment.Number))
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", segment.Number))
 	}
 	segment = segment.Clone()
 	segment.Rendered = len(segment.Messages)
@@ -155,7 +156,7 @@ func (s *Record) closeLocked(segment gotato.Segment) {
 // Messages, which stay where closeSegment wrote them. compaction is recorded
 // when it is not nil. Nothing written before is rewritten, and it must not
 // run while a Run is using the Record.
-func (s *Record) checkpointSegments(why gotato.CompactionWhy, numbers []int, tail []gotato.Message, compaction *gotato.Compaction) error {
+func (s *Record) checkpointSegments(why gotato.CompactionWhy, numbers []int, tail []core.Message, compaction *gotato.Compaction) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.checkpointSegmentsLocked(why, numbers, tail, compaction)
@@ -174,7 +175,7 @@ func (s *Record) checkpointSegments(why gotato.CompactionWhy, numbers []int, tai
 // the compaction; a compaction that narrows the loaded Tools needs no other
 // call. When it returns an error, nothing was closed, checkpointed or changed.
 // It must not run while a Run is using the Record.
-func (s *Record) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (s *Record) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	number := segment.Number
@@ -182,10 +183,10 @@ func (s *Record) CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, 
 		number = s.maxSegment + 1
 	}
 	if _, taken := s.closed[number]; taken || number < 0 {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", number))
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", number))
 	}
 	if len(segment.Merged) > 0 {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, "record: a merged Segment is closed with MergeSegments")
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, "record: a merged Segment is closed with MergeSegments")
 	}
 	numbers := append(slices.Clone(s.used), number)
 	if err := s.checkNumbersLocked(numbers, &gotato.Segment{Number: number}); err != nil {
@@ -215,7 +216,7 @@ func (s *Record) checkNumbersLocked(numbers []int, pending *gotato.Segment) erro
 	for i, number := range numbers {
 		segment, ok := closedOrPending(s.closed, pending, number)
 		if !ok {
-			return gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is not closed", number))
+			return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is not closed", number))
 		}
 		if i == 0 {
 			first = segment
@@ -234,7 +235,7 @@ func checkListed(numbers []int, i int, segment, first gotato.Segment) error {
 	case i == 0:
 		return nil
 	case len(segment.Merged) > 0:
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is merged; a merged segment comes first", numbers[i]))
+		return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is merged; a merged segment comes first", numbers[i]))
 	case i == 1 && len(first.Merged) > 0:
 		return nil
 	}
@@ -256,9 +257,9 @@ func closedOrPending(closed map[int]gotato.Segment, pending *gotato.Segment, num
 func checkAscending(number, previous int) error {
 	switch {
 	case number == previous:
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed twice", number))
+		return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed twice", number))
 	case number < previous:
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed after segment %d; list them in ascending order", number, previous))
+		return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is listed after segment %d; list them in ascending order", number, previous))
 	}
 	return nil
 }
@@ -275,20 +276,20 @@ func checkAscending(number, previous int) error {
 // closed or checkpointed.
 //
 // It must not run while a Run is using the Record.
-func (s *Record) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
+func (s *Record) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(merged.Merged) == 0 || len(replaces) == 0 {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, "record: a merge names the Segments it stands for and the ones it replaces")
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, "record: a merge names the Segments it stands for and the ones it replaces")
 	}
 	if len(replaces) > len(s.used) || !slices.Equal(replaces, s.used[:len(replaces)]) {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: a merge replaces the first Segments of the Context %v, not %v", s.used, replaces))
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: a merge replaces the first Segments of the Context %v, not %v", s.used, replaces))
 	}
 	if merged.Number == 0 {
 		merged.Number = s.maxSegment + 1
 	}
 	if _, taken := s.closed[merged.Number]; taken || merged.Number < 0 {
-		return gotato.Segment{}, gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", merged.Number))
+		return gotato.Segment{}, core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: segment %d is already closed", merged.Number))
 	}
 	numbers := append([]int{merged.Number}, s.used[len(replaces):]...)
 	// Checked as it will be listed: the merged Segment first.
@@ -305,11 +306,11 @@ func (s *Record) MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, 
 	return closed, nil
 }
 
-func (s *Record) checkpointSegmentsLocked(why gotato.CompactionWhy, numbers []int, tail []gotato.Message, compaction *gotato.Compaction) error {
+func (s *Record) checkpointSegmentsLocked(why gotato.CompactionWhy, numbers []int, tail []core.Message, compaction *gotato.Compaction) error {
 	if err := s.checkNumbersLocked(numbers, nil); err != nil {
 		return err
 	}
-	var prefix []gotato.Message
+	var prefix []core.Message
 	for _, number := range numbers {
 		prefix = append(prefix, cloneMessages(s.closed[number].Messages)...)
 	}
@@ -323,9 +324,9 @@ func (s *Record) checkpointSegmentsLocked(why gotato.CompactionWhy, numbers []in
 // the Segments are tail: it narrows the positions to the tail, records the
 // compaction, and queues the Event. The caller holds the lock and has set
 // messages and used.
-func (s *Record) checkpointLocked(why gotato.CompactionWhy, tail []gotato.Message, compaction *gotato.Compaction) {
+func (s *Record) checkpointLocked(why gotato.CompactionWhy, tail []core.Message, compaction *gotato.Compaction) {
 	kept := tailPositions(tail, s.positions)
-	s.positions = map[gotato.MessageID]gotato.MessagePosition{}
+	s.positions = map[core.MessageID]gotato.MessagePosition{}
 	for _, position := range kept {
 		s.positions[position.ID] = position
 	}
@@ -342,7 +343,7 @@ func (s *Record) checkpointLocked(why gotato.CompactionWhy, tail []gotato.Messag
 }
 
 // tailPositions lists the positions known for messages, in order.
-func tailPositions(messages []gotato.Message, known map[gotato.MessageID]gotato.MessagePosition) []gotato.MessagePosition {
+func tailPositions(messages []core.Message, known map[core.MessageID]gotato.MessagePosition) []gotato.MessagePosition {
 	var out []gotato.MessagePosition
 	for _, message := range messages {
 		if position, ok := known[message.ID]; ok && message.ID != "" {
@@ -369,11 +370,11 @@ func (s *Record) resolveSegments() error {
 	if len(s.used) == 0 {
 		return nil
 	}
-	var prefix []gotato.Message
+	var prefix []core.Message
 	for _, number := range s.used {
 		segment, ok := s.closed[number]
 		if !ok {
-			return gotato.ErrorOf(gotato.CodeInvalidArgument, fmt.Sprintf("record: the checkpoint uses segment %d, which the log does not hold", number))
+			return core.ErrorOf(core.CodeInvalidArgument, fmt.Sprintf("record: the checkpoint uses segment %d, which the log does not hold", number))
 		}
 		prefix = append(prefix, cloneMessages(segment.Messages)...)
 	}

@@ -6,34 +6,42 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // claimingCodeTool returns a result that claims a Code Core owns.
 type claimingCodeTool struct{}
 
-func (claimingCodeTool) Spec() ToolSpec { return ToolSpec{ID: "claim", Effect: ToolEffectRead} }
+func (claimingCodeTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "claim", Effect: core.ToolEffectRead}
+}
 
-func (claimingCodeTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
-	return ToolResult{Code: CodeToolNotLoaded, Content: []ContentPart{{Kind: ContentKindText, Text: "ok"}}}, nil
+func (claimingCodeTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{Code: core.CodeToolNotLoaded, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 }
 
 // codeFailingTool returns an error a Tool made.
 type codeFailingTool struct{ err error }
 
-func (codeFailingTool) Spec() ToolSpec { return ToolSpec{ID: "fail", Effect: ToolEffectRead} }
+func (codeFailingTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "fail", Effect: core.ToolEffectRead}
+}
 
-func (f codeFailingTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
-	return ToolResult{}, f.err
+func (f codeFailingTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{}, f.err
 }
 
 // useRecordingTool keeps the ToolUse it was called with.
-type useRecordingTool struct{ got *ToolUse }
+type useRecordingTool struct{ got *core.ToolUse }
 
-func (useRecordingTool) Spec() ToolSpec { return ToolSpec{ID: "use", Effect: ToolEffectRead} }
+func (useRecordingTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "use", Effect: core.ToolEffectRead}
+}
 
-func (u useRecordingTool) Execute(_ context.Context, use ToolUse, _ ToolProgressFunc) (ToolResult, error) {
+func (u useRecordingTool) Execute(_ context.Context, use core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	*u.got = use
-	return ToolResult{Content: []ContentPart{{Kind: ContentKindText, Text: "ok"}}}, nil
+	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 }
 
 // A failed Tool Result says why through Code, and ToolEnded carries the same
@@ -42,27 +50,27 @@ func TestAFailedToolResultCarriesItsCode(t *testing.T) {
 	set, _ := ordersSet()
 	cases := []struct {
 		name   string
-		script []ModelEvent
-		want   ErrorCode
+		script []core.ModelEvent
+		want   core.ErrorCode
 	}{
-		{"a call to a tool that was not loaded", callTool("c1", "orders.refund"), CodeToolNotLoaded},
-		{"a call to an unknown tool", callTool("c1", "nothing"), CodeToolResolutionFailure},
-		{"a Tool that returns an error", callTool("c1", "fail"), CodeToolExecutionFailure},
-		{"a Tool that returns a RuntimeError", callTool("c1", "failrt"), CodeDeadlineExceeded},
+		{"a call to a tool that was not loaded", callTool("c1", "orders.refund"), core.CodeToolNotLoaded},
+		{"a call to an unknown tool", callTool("c1", "nothing"), core.CodeToolResolutionFailure},
+		{"a Tool that returns an error", callTool("c1", "fail"), core.CodeToolExecutionFailure},
+		{"a Tool that returns a RuntimeError", callTool("c1", "failrt"), core.CodeDeadlineExceeded},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			model := &recordingModel{scripts: [][]ModelEvent{tc.script, finalScript("done")}}
+			model := &recordingModel{scripts: [][]core.ModelEvent{tc.script, finalScript("done")}}
 			agent := newSearchSession(t, model, WithToolSet(set), WithTools(
 				codeFailingTool{err: errors.New("boom")},
-				renamedFailing{codeFailingTool{err: runtimeError(CodeDeadlineExceeded, "Tool", "too slow", nil)}},
+				renamedFailing{codeFailingTool{err: runtimeError(core.CodeDeadlineExceeded, "Tool", "too slow", nil)}},
 			))
 			events, err := agent.Subscribe(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = events.Close() }()
-			if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+			if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 				t.Fatal(err)
 			}
 			result := onlyCommittedResult(t, agent)
@@ -87,13 +95,15 @@ func TestAFailedToolResultCarriesItsCode(t *testing.T) {
 
 type renamedFailing struct{ codeFailingTool }
 
-func (renamedFailing) Spec() ToolSpec { return ToolSpec{ID: "failrt", Effect: ToolEffectRead} }
+func (renamedFailing) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "failrt", Effect: core.ToolEffectRead}
+}
 
 // A call that succeeded has no Code, and a Tool cannot give its result one.
 func TestAToolCannotSetTheCodeOfItsResult(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "claim"), finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "claim"), finalScript("done")}}
 	agent := newSearchSession(t, model, WithTools(claimingCodeTool{}))
-	if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	results := committedResults(agent)
@@ -104,23 +114,23 @@ func TestAToolCannotSetTheCodeOfItsResult(t *testing.T) {
 
 // A malformed argument fails with tool_argument_failure.
 func TestAnInvalidArgumentCarriesItsCode(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{
-		{{Kind: ModelEventKindToolCall, ToolCall: &ToolCall{ID: "c1", ToolID: "claim", Arguments: []byte("{")}}, {Kind: ModelEventKindDone, StopReason: StopReasonToolCalls}},
+	model := &recordingModel{scripts: [][]core.ModelEvent{
+		{{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "c1", ToolID: "claim", Arguments: []byte("{")}}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
 		finalScript("done"),
 	}}
 	agent := newSearchSession(t, model, WithTools(claimingCodeTool{}))
-	if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
-	if result := onlyCommittedResult(t, agent); result.Code != CodeToolArgumentFailure {
-		t.Fatalf("code = %q, want %q", result.Code, CodeToolArgumentFailure)
+	if result := onlyCommittedResult(t, agent); result.Code != core.CodeToolArgumentFailure {
+		t.Fatalf("code = %q, want %q", result.Code, core.CodeToolArgumentFailure)
 	}
 }
 
 // A Result stored before Code existed reads back with no Code, and a Result with
 // none writes no `code` field.
 func TestAToolResultWithoutACodeKeepsItsJSON(t *testing.T) {
-	var old ToolResult
+	var old core.ToolResult
 	if err := json.Unmarshal([]byte(`{"call_id":"c1","status":"failed","safe_error":"tool_resolution_failure: unknown tool \"x\"","executed":false}`), &old); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +147,7 @@ func TestAToolResultWithoutACodeKeepsItsJSON(t *testing.T) {
 }
 
 // onlyCommittedResult is the one Tool Result in the Session's Transcript.
-func onlyCommittedResult(t *testing.T, agent *Session) ToolResult {
+func onlyCommittedResult(t *testing.T, agent *Session) core.ToolResult {
 	t.Helper()
 	results := committedResults(agent)
 	if len(results) != 1 {
@@ -148,10 +158,10 @@ func onlyCommittedResult(t *testing.T, agent *Session) ToolResult {
 
 // A Tool and a PreToolUse read which Session a call belongs to.
 func TestToolUseNamesItsSession(t *testing.T) {
-	var got ToolUse
-	model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "use"), finalScript("done")}}
+	var got core.ToolUse
+	model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "use"), finalScript("done")}}
 	agent := newSearchSession(t, model, WithTools(useRecordingTool{got: &got}))
-	if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	if got.SessionID == "" || got.SessionID != agent.ID() {
@@ -160,9 +170,9 @@ func TestToolUseNamesItsSession(t *testing.T) {
 }
 
 // beforeRecorder keeps the ToolUse a PreToolUse was called with.
-type beforeRecorder struct{ got *ToolUse }
+type beforeRecorder struct{ got *core.ToolUse }
 
-func (b beforeRecorder) Before(_ context.Context, use ToolUse) (PreToolDecision, error) {
+func (b beforeRecorder) Before(_ context.Context, use core.ToolUse) (PreToolDecision, error) {
 	*b.got = use
 	return PreToolDecision{}, nil
 }
@@ -170,11 +180,11 @@ func (b beforeRecorder) Before(_ context.Context, use ToolUse) (PreToolDecision,
 // A PreToolUse reads the Session of the call, so a person can be asked in the
 // right conversation.
 func TestPreToolUseSeesTheSessionOfTheCall(t *testing.T) {
-	var got ToolUse
-	var ran ToolUse
-	model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "use"), finalScript("done")}}
+	var got core.ToolUse
+	var ran core.ToolUse
+	model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "use"), finalScript("done")}}
 	agent := newSearchSession(t, model, WithTools(useRecordingTool{got: &ran}), WithExtension(beforeRecorder{got: &got}))
-	if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	if got.CallID != "c1" {

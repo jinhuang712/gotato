@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 type weatherInput struct {
@@ -28,7 +30,7 @@ type weatherOutput struct {
 }
 
 func TestFuncToolDerivesInputSchema(t *testing.T) {
-	tool, err := NewFuncTool("get_weather", "Return the weather.", func(_ context.Context, in weatherInput) (weatherOutput, error) {
+	tool, err := core.NewFuncTool("get_weather", "Return the weather.", func(_ context.Context, in weatherInput) (weatherOutput, error) {
 		return weatherOutput{Summary: in.City}, nil
 	})
 	if err != nil {
@@ -91,31 +93,31 @@ func TestFuncToolDerivesInputSchema(t *testing.T) {
 }
 
 func TestFuncToolRejectsUnsupportedInput(t *testing.T) {
-	if _, err := NewFuncTool("bad", "", func(_ context.Context, in string) (string, error) { return in, nil }); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool("bad", "", func(_ context.Context, in string) (string, error) { return in, nil }); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for non-struct input, got %v", err)
 	}
 	type cyclic struct {
 		Next *cyclic `json:"next,omitempty"`
 	}
-	if _, err := NewFuncTool("cycle", "", func(_ context.Context, _ cyclic) (string, error) { return "", nil }); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool("cycle", "", func(_ context.Context, _ cyclic) (string, error) { return "", nil }); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for recursive input, got %v", err)
 	}
 	type EmbeddedCycle struct {
 		*EmbeddedCycle
 	}
-	if _, err := NewFuncTool("embedded-cycle", "", func(_ context.Context, _ EmbeddedCycle) (string, error) { return "", nil }); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool("embedded-cycle", "", func(_ context.Context, _ EmbeddedCycle) (string, error) { return "", nil }); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for embedded recursive input, got %v", err)
 	}
 	type channels struct {
 		Ch chan int `json:"ch"`
 	}
-	if _, err := NewFuncTool("chan", "", func(_ context.Context, _ channels) (string, error) { return "", nil }); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool("chan", "", func(_ context.Context, _ channels) (string, error) { return "", nil }); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for channel field, got %v", err)
 	}
-	if _, err := NewFuncTool[weatherInput, string]("nil", "", nil); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool[weatherInput, string]("nil", "", nil); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for nil function, got %v", err)
 	}
-	if _, err := NewFuncTool(" ", "", func(_ context.Context, _ weatherInput) (string, error) { return "", nil }); !IsCode(err, CodeInvalidArgument) {
+	if _, err := core.NewFuncTool(" ", "", func(_ context.Context, _ weatherInput) (string, error) { return "", nil }); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("expected invalid argument for empty name, got %v", err)
 	}
 }
@@ -125,20 +127,20 @@ type funcToolModel struct {
 	calls     int
 }
 
-func (m *funcToolModel) Stream(_ context.Context, _ ModelRequest) (ModelStream, error) {
+func (m *funcToolModel) Stream(_ context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	call := m.calls
 	m.calls++
 	if call == 0 {
-		return &testStream{events: []ModelEvent{
-			{Kind: ModelEventKindToolCall, ToolCall: &ToolCall{ID: "call-1", ToolID: "get_weather", Arguments: []byte(m.arguments)}},
-			{Kind: ModelEventKindDone, StopReason: StopReasonToolCalls},
+		return &testStream{events: []core.ModelEvent{
+			{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: "get_weather", Arguments: []byte(m.arguments)}},
+			{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls},
 		}}, nil
 	}
-	return &testStream{events: []ModelEvent{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}, nil
+	return &testStream{events: []core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *funcToolModel) Config() ModelConfig { return ModelConfig{} }
+func (m *funcToolModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 func TestFuncToolRunsThroughTheLoop(t *testing.T) {
 	var seen weatherInput
@@ -154,7 +156,7 @@ func TestFuncToolRunsThroughTheLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), UserMessage("weather"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("weather"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,20 +184,20 @@ func TestFuncToolMalformedArgumentsNeverExecute(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	// Invalid arguments settle as a failed Tool Result the Model can correct;
 	// the Run continues (GOALS.md O8).
-	result, err := agent.Prompt(context.Background(), UserMessage("weather"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("weather"))
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("run = %+v, %v; invalid arguments must not end the Run", result, err)
 	}
 	if executed {
 		t.Fatal("executor ran with missing required field")
 	}
-	var failed *ToolResult
+	var failed *core.ToolResult
 	for _, m := range agent.Transcript().Messages() {
 		if m.ToolResult != nil {
 			failed = m.ToolResult
 		}
 	}
-	if failed == nil || failed.Status != ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, "city is required") || !strings.Contains(failed.SafeError, string(CodeToolArgumentFailure)) {
+	if failed == nil || failed.Status != core.ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, "city is required") || !strings.Contains(failed.SafeError, string(core.CodeToolArgumentFailure)) {
 		t.Fatalf("tool result = %+v", failed)
 	}
 }
@@ -213,17 +215,17 @@ func TestUnknownToolBecomesFailedToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	result, err := agent.Prompt(context.Background(), UserMessage("weather"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("weather"))
 	if err != nil || result.Status != RunStatusCompleted {
 		t.Fatalf("run = %+v, %v; an unknown tool must not end the Run", result, err)
 	}
-	var failed *ToolResult
+	var failed *core.ToolResult
 	for _, m := range agent.Transcript().Messages() {
 		if m.ToolResult != nil {
 			failed = m.ToolResult
 		}
 	}
-	if failed == nil || failed.Status != ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, `unknown tool "get_wether"`) || !strings.Contains(failed.SafeError, "get_weather") {
+	if failed == nil || failed.Status != core.ToolResultStatusFailed || failed.Executed || !strings.Contains(failed.SafeError, `unknown tool "get_wether"`) || !strings.Contains(failed.SafeError, "get_weather") {
 		t.Fatalf("tool result = %+v", failed)
 	}
 	if model.calls != 2 {
@@ -236,19 +238,19 @@ type namedToolModel struct {
 	calls int
 }
 
-func (m *namedToolModel) Stream(_ context.Context, _ ModelRequest) (ModelStream, error) {
+func (m *namedToolModel) Stream(_ context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	m.calls++
 	if m.calls == 1 {
-		return &testStream{events: []ModelEvent{
-			{Kind: ModelEventKindToolCall, ToolCall: &ToolCall{ID: "call-1", ToolID: m.tool, Arguments: []byte(`{}`)}},
-			{Kind: ModelEventKindDone, StopReason: StopReasonToolCalls},
+		return &testStream{events: []core.ModelEvent{
+			{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: m.tool, Arguments: []byte(`{}`)}},
+			{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls},
 		}}, nil
 	}
-	return &testStream{events: []ModelEvent{{Kind: ModelEventKindTextDelta, Text: "recovered"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}, nil
+	return &testStream{events: []core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: "recovered"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *namedToolModel) Config() ModelConfig { return ModelConfig{} }
+func (m *namedToolModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 func TestFuncToolErrorBecomesFailedToolResult(t *testing.T) {
 	agent, err := NewSession(
@@ -267,10 +269,10 @@ func TestFuncToolErrorBecomesFailedToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = events.Close() }()
-	if _, err := agent.Prompt(context.Background(), UserMessage("weather")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("weather")); err != nil {
 		t.Fatal(err)
 	}
-	var status ToolResultStatus
+	var status core.ToolResultStatus
 	for {
 		event, nextErr := events.Next(context.Background())
 		if nextErr != nil {
@@ -283,14 +285,14 @@ func TestFuncToolErrorBecomesFailedToolResult(t *testing.T) {
 			break
 		}
 	}
-	if status != ToolResultStatusFailed {
-		t.Fatalf("tool result status = %v, want %q", status, ToolResultStatusFailed)
+	if status != core.ToolResultStatusFailed {
+		t.Fatalf("tool result status = %v, want %q", status, core.ToolResultStatusFailed)
 	}
 }
 
-func weatherTool(t *testing.T, fn func(context.Context, weatherInput) (weatherOutput, error)) Tool {
+func weatherTool(t *testing.T, fn func(context.Context, weatherInput) (weatherOutput, error)) core.Tool {
 	t.Helper()
-	tool, err := NewFuncTool("get_weather", "Return the weather.", fn)
+	tool, err := core.NewFuncTool("get_weather", "Return the weather.", fn)
 	if err != nil {
 		t.Fatal(err)
 	}

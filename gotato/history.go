@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // limitMessageBytes is the Details["limit"] of the error for a Message over
@@ -13,19 +15,19 @@ const limitMessageBytes = "MaxMessageBytes"
 // isMessageTooLarge reports whether err is the refusal of a Message over
 // CoreLimits.MaxMessageBytes.
 func isMessageTooLarge(err error) bool {
-	var re *RuntimeError
-	return errors.As(err, &re) && re != nil && re.Code == CodeLimitExceeded && re.Details["limit"] == limitMessageBytes
+	var re *core.RuntimeError
+	return errors.As(err, &re) && re != nil && re.Code == core.CodeLimitExceeded && re.Details["limit"] == limitMessageBytes
 }
 
 // oversizedResult is the failed Result that stands in for a Tool Result too
 // large for one Message: the Tool ran (Executed stays true), and the Model
 // reads why its output is not there.
-func oversizedResult(result ToolResult, size int, limit uint64) ToolResult {
+func oversizedResult(result core.ToolResult, size int, limit uint64) core.ToolResult {
 	text := fmt.Sprintf("tool result too large: %d bytes, limit %d bytes; the Tool ran, its output was not kept", size, limit)
-	return ToolResult{
+	return core.ToolResult{
 		CallID:    result.CallID,
-		Status:    ToolResultStatusFailed,
-		Content:   []ContentPart{{Kind: ContentKindText, Text: text}},
+		Status:    core.ToolResultStatusFailed,
+		Content:   []core.ContentPart{{Kind: core.ContentKindText, Text: text}},
 		SafeError: text,
 		Executed:  result.Executed,
 	}
@@ -43,7 +45,7 @@ type sessionHistory struct {
 }
 
 // commit commits one Message under the Message and transcript limits.
-func (h *sessionHistory) commit(limits CoreLimits, message Message) error {
+func (h *sessionHistory) commit(limits CoreLimits, message core.Message) error {
 	encoded, err := h.encode(message)
 	if err != nil {
 		return err
@@ -56,7 +58,7 @@ func (h *sessionHistory) commit(limits CoreLimits, message Message) error {
 
 // commitUnbounded commits one Message past the Message and transcript limits:
 // only the closing results of a failed Run skip them (see closeOpenCalls).
-func (h *sessionHistory) commitUnbounded(message Message) error {
+func (h *sessionHistory) commitUnbounded(message core.Message) error {
 	encoded, err := h.encode(message)
 	if err != nil {
 		return err
@@ -67,7 +69,7 @@ func (h *sessionHistory) commitUnbounded(message Message) error {
 // encodedMessage is a Message about to be committed, with its encoding and
 // what the transcript would hold with it.
 type encodedMessage struct {
-	message Message
+	message core.Message
 	bytes   []byte
 	// length is the number of Messages before this one.
 	length int
@@ -77,14 +79,14 @@ type encodedMessage struct {
 }
 
 // encode gives message an ID if it has none, and encodes a copy of it.
-func (h *sessionHistory) encode(message Message) (encodedMessage, error) {
+func (h *sessionHistory) encode(message core.Message) (encodedMessage, error) {
 	if message.ID == "" {
-		message.ID = MessageID(nextID("message"))
+		message.ID = core.MessageID(nextID("message"))
 	}
 	message = message.Clone()
 	bytes, err := json.Marshal(message)
 	if err != nil {
-		return encodedMessage{}, runtimeError(CodeInternalInvariant, "commitMessage", "cannot encode Message", err)
+		return encodedMessage{}, runtimeError(core.CodeInternalInvariant, "commitMessage", "cannot encode Message", err)
 	}
 	length, failure := h.len()
 	if failure != nil {
@@ -103,15 +105,15 @@ func (h *sessionHistory) encode(message Message) (encodedMessage, error) {
 // limits.
 func (e encodedMessage) withinLimits(limits CoreLimits) error {
 	if limitExceededUint32(limits.MaxMessages, uint32(e.length+1)) {
-		return runtimeError(CodeLimitExceeded, "commitMessage", "maximum Messages exceeded", nil)
+		return runtimeError(core.CodeLimitExceeded, "commitMessage", "maximum Messages exceeded", nil)
 	}
 	if limitExceededUint64(limits.MaxMessageBytes, uint64(len(e.bytes))) {
-		failure := runtimeError(CodeLimitExceeded, "commitMessage", "maximum Message bytes exceeded", nil)
+		failure := runtimeError(core.CodeLimitExceeded, "commitMessage", "maximum Message bytes exceeded", nil)
 		failure.Details = map[string]string{"limit": limitMessageBytes}
 		return failure
 	}
 	if limitExceededUint64(limits.MaxTranscriptBytes, e.candidate+jsonBracketsBytes) {
-		return runtimeError(CodeLimitExceeded, "commitMessage", "maximum transcript bytes exceeded", nil)
+		return runtimeError(core.CodeLimitExceeded, "commitMessage", "maximum transcript bytes exceeded", nil)
 	}
 	return nil
 }
@@ -119,7 +121,7 @@ func (e encodedMessage) withinLimits(limits CoreLimits) error {
 // appendEncoded appends the encoded Message to the transcript.
 func (h *sessionHistory) appendEncoded(encoded encodedMessage) error {
 	if err := h.appendGuarded(encoded.message); err != nil {
-		return runtimeError(CodeInternalInvariant, "commitMessage", PublicText(err, "cannot append to transcript"), err)
+		return runtimeError(core.CodeInternalInvariant, "commitMessage", PublicText(err, "cannot append to transcript"), err)
 	}
 	h.size = encoded.candidate
 	return nil
@@ -130,7 +132,7 @@ func (h *sessionHistory) appendEncoded(encoded encodedMessage) error {
 // replaced by a failed Result that tells the Model why its output is missing,
 // and that is committed in its place. It returns the Message and the Result as
 // committed.
-func (h *sessionHistory) commitToolResult(limits CoreLimits, message Message, result ToolResult) (Message, ToolResult, error) {
+func (h *sessionHistory) commitToolResult(limits CoreLimits, message core.Message, result core.ToolResult) (core.Message, core.ToolResult, error) {
 	err := h.commit(limits, message)
 	if isMessageTooLarge(err) {
 		size, _ := json.Marshal(message)
@@ -143,7 +145,7 @@ func (h *sessionHistory) commitToolResult(limits CoreLimits, message Message, re
 }
 
 // commitMessage commits one Message under the Message and transcript limits.
-func (a *Session) commitMessage(message Message) error {
+func (a *Session) commitMessage(message core.Message) error {
 	return a.history.commit(a.def.limits, message)
 }
 
@@ -161,7 +163,7 @@ func (h *sessionHistory) measure() error {
 	}
 	encoded, err := json.Marshal(messages)
 	if err != nil {
-		return runtimeError(CodeInternalInvariant, "Run", "cannot encode transcript", err)
+		return runtimeError(core.CodeInternalInvariant, "Run", "cannot encode transcript", err)
 	}
 	// Exclude the surrounding brackets; commit adds them back.
 	h.size = uint64(len(encoded)) - jsonBracketsBytes
@@ -174,19 +176,19 @@ func (h *sessionHistory) measure() error {
 // is not later failed at the boundary. It measures the Message as the commit
 // writes it, with the Run ID the commit sets. It is nil when the Message fits.
 // [CONTRACT] a queued Message that the commit would refuse for its size is refused where it arrives, not after the caller is told "queued".
-func controlSizeError(limits CoreLimits, message Message, operation string) error {
+func controlSizeError(limits CoreLimits, message core.Message, operation string) error {
 	if limits.MaxMessageBytes == 0 {
 		return nil
 	}
-	message.RunID = RunID(nextID("run"))
+	message.RunID = core.RunID(nextID("run"))
 	encoded, err := json.Marshal(message)
 	if err != nil {
-		return runtimeError(CodeInvalidArgument, operation, "cannot encode "+operation+" message", err)
+		return runtimeError(core.CodeInvalidArgument, operation, "cannot encode "+operation+" message", err)
 	}
 	if !limitExceededUint64(limits.MaxMessageBytes, uint64(len(encoded))) {
 		return nil
 	}
-	e := runtimeError(CodeLimitExceeded, operation, operation+" message is over the maximum Message bytes", nil)
+	e := runtimeError(core.CodeLimitExceeded, operation, operation+" message is over the maximum Message bytes", nil)
 	e.Details = map[string]string{"limit": limitMessageBytes}
 	return e
 }
@@ -194,35 +196,35 @@ func controlSizeError(limits CoreLimits, message Message, operation string) erro
 // transcriptCall runs one read of the Transcript (or a method it has beside
 // Append); a panic in it fails the Run, with a code.
 // [LIVENESS] a panic in the host's Transcript would end the Session goroutine and the process instead of failing the Run.
-func transcriptCall(call func()) *RuntimeError {
+func transcriptCall(call func()) *core.RuntimeError {
 	err := callHost("Transcript", func() error { call(); return nil })
 	if err == nil {
 		return nil
 	}
-	return runtimeError(CodeInternalInvariant, "Transcript", PublicText(err, "Transcript failed"), err)
+	return runtimeError(core.CodeInternalInvariant, "Transcript", PublicText(err, "Transcript failed"), err)
 }
 
 // len is the Transcript's Len, guarded.
-func (h *sessionHistory) len() (n int, failure *RuntimeError) {
+func (h *sessionHistory) len() (n int, failure *core.RuntimeError) {
 	failure = transcriptCall(func() { n = h.transcript.Len() })
 	return n, failure
 }
 
 // messages is the Transcript's Messages, guarded.
-func (h *sessionHistory) messages() (messages []Message, failure *RuntimeError) {
+func (h *sessionHistory) messages() (messages []core.Message, failure *core.RuntimeError) {
 	failure = transcriptCall(func() { messages = h.transcript.Messages() })
 	return messages, failure
 }
 
 // capabilities is the Transcript's declaration now, guarded. It is asked again
 // where it can change, as Durable does for a Record that gets stored.
-func (h *sessionHistory) capabilities() (caps Capabilities, failure *RuntimeError) {
+func (h *sessionHistory) capabilities() (caps Capabilities, failure *core.RuntimeError) {
 	failure = transcriptCall(func() { caps = h.transcript.Capabilities() })
 	return caps, failure
 }
 
 // appendGuarded appends to the Transcript; a panic in it is an error.
-func (h *sessionHistory) appendGuarded(message Message) (err error) {
+func (h *sessionHistory) appendGuarded(message core.Message) (err error) {
 	defer recoverPanic("Transcript", &err)
 	return h.transcript.Append(message)
 }

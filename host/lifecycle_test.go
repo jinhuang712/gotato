@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -80,7 +80,7 @@ func TestForkWithExplicitIDIsExclusive(t *testing.T) {
 		}
 		// A loser either finds the ID taken or is rejected while the winner
 		// holds the lock; neither may overwrite the winner.
-		if !errors.Is(err, host.ErrSessionExists) && !gotato.IsCode(err, gotato.CodeBusy) {
+		if !errors.Is(err, host.ErrSessionExists) && !core.IsCode(err, core.CodeBusy) {
 			t.Fatalf("unexpected fork err = %v", err)
 		}
 	}
@@ -116,11 +116,11 @@ func wantNotRunStoreFailure(t *testing.T, what string, err error) {
 	if err == nil {
 		t.Fatalf("%s succeeded, want a store failure", what)
 	}
-	if !gotato.IsCode(err, gotato.CodeStoreFailure) {
+	if !core.IsCode(err, core.CodeStoreFailure) {
 		t.Fatalf("%s = %v (%T), want code store_failure", what, err, err)
 	}
-	if !gotato.NotRun(err) || !gotato.Retryable(err) {
-		t.Fatalf("%s = %v: not_run=%v retryable=%v, want both", what, err, gotato.NotRun(err), gotato.Retryable(err))
+	if !core.NotRun(err) || !core.Retryable(err) {
+		t.Fatalf("%s = %v: not_run=%v retryable=%v, want both", what, err, core.NotRun(err), core.Retryable(err))
 	}
 }
 
@@ -196,10 +196,10 @@ func TestStoreAnswersKeepTheirCode(t *testing.T) {
 	ctx := context.Background()
 	store := &faultStore{parts: partsOf(memStore())}
 	runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
-	if _, err := runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}); !gotato.IsCode(err, gotato.CodeNotFound) {
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}); !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("Run on a missing Session = %v, want not_found", err)
 	}
-	if err := runner.DeleteSession(ctx, "missing"); !gotato.IsCode(err, gotato.CodeNotFound) {
+	if err := runner.DeleteSession(ctx, "missing"); !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("DeleteSession of a missing Session = %v, want not_found", err)
 	}
 }
@@ -252,7 +252,7 @@ func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
 	t.Cleanup(func() { _ = a.Close(context.Background()) })
 
 	called, finish := make(chan struct{}), make(chan struct{})
-	model := testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		close(called)
 		select {
 		case <-finish:
@@ -337,7 +337,7 @@ func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
 	defer release()
 
 	err = b.DeleteSession(ctx, s.ID)
-	if !gotato.IsCode(err, host.CodeNotWriter) || !gotato.NotRun(err) {
+	if !core.IsCode(err, host.CodeNotWriter) || !core.NotRun(err) {
 		t.Fatalf("DeleteSession of a Session with a Run on another Instance = %v, want not_writer, not run", err)
 	}
 	release()
@@ -374,14 +374,14 @@ func TestRunOfASessionDeletedUnderItIsNotAStoreFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("a Run whose Session was deleted under it returned no error")
 	}
-	if gotato.IsCode(err, gotato.CodeStoreFailure) && !errors.Is(err, record.ErrNotFound) {
+	if core.IsCode(err, core.CodeStoreFailure) && !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("Run error = %v: a deleted Session is not a store failure", err)
 	}
-	if !gotato.IsCode(err, gotato.CodeNotFound) {
+	if !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("Run error = %v, want not_found", err)
 	}
-	if gotato.Retryable(err) || gotato.NotRun(err) {
-		t.Fatalf("Run error = %v: retryable=%v not_run=%v; the Run ran and a retry finds nothing", err, gotato.Retryable(err), gotato.NotRun(err))
+	if core.Retryable(err) || core.NotRun(err) {
+		t.Fatalf("Run error = %v: retryable=%v not_run=%v; the Run ran and a retry finds nothing", err, core.Retryable(err), core.NotRun(err))
 	}
 }
 
@@ -401,7 +401,7 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 	release, result := heldRun(t, a, model, s.ID)
 	defer release()
 	_, err = b.Compact(ctx, s.ID, record.CompactConfig{})
-	if !gotato.IsCode(err, gotato.CodeBusy) || !gotato.NotRun(err) {
+	if !core.IsCode(err, core.CodeBusy) || !core.NotRun(err) {
 		t.Fatalf("Compact of a Session with a Run on another Instance = %v, want busy, not run", err)
 	}
 	release()
@@ -418,7 +418,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	store := memStore()
 	started := make(chan struct{})
 	finish := make(chan struct{})
-	tool, err := gotato.NewFuncTool("slow", "slow tool", func(context.Context, struct{}) (string, error) {
+	tool, err := core.NewFuncTool("slow", "slow tool", func(context.Context, struct{}) (string, error) {
 		close(started)
 		<-finish
 		return "done", nil
@@ -426,10 +426,10 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := testkit.NewFakeModel(testkit.ToolCalls(gotato.ToolCall{ID: "call-1", ToolID: "slow", Arguments: []byte(`{}`)}), testkit.Text("ok"))
+	model := testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "call-1", ToolID: "slow", Arguments: []byte(`{}`)}), testkit.Text("ok"))
 	a, err := host.New(host.Config{
 		Store: store, Instance: "instance-a", Heartbeat: steadyLiveness,
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []gotato.Tool{tool}}), DefaultAgent: "echo",
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []core.Tool{tool}}), DefaultAgent: "echo",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -463,7 +463,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, message := range forked.Messages {
-		if text := gotato.TextOf(message); len(text) > 0 && containsStopped(text) {
+		if text := core.TextOf(message); len(text) > 0 && containsStopped(text) {
 			t.Fatalf("the Fork carries a false tool result: %q", text)
 		}
 	}

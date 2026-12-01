@@ -1,6 +1,7 @@
 package reftasks
 
 import (
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/profile"
 )
@@ -16,17 +17,17 @@ type Task struct {
 	// Instruction is the Agent's instruction.
 	Instruction string
 	// History is committed to the Session before the first prompt.
-	History []gotato.Message
+	History []core.Message
 	// Prompts are sent in order, each as one Run on the same Session.
 	Prompts []string
 	// Tools are the Tools the Agent offers. They keep no state.
-	Tools []gotato.Tool
+	Tools []core.Tool
 	// ToolSets are the ToolSets the Agent installs, such as the ones of the
 	// tool_search task. They keep no state.
 	ToolSets []profile.ToolSet
 	// Model plays the task. It keeps no state and no copy of the requests,
 	// so one value serves concurrent plays.
-	Model gotato.Model
+	Model core.Model
 	// Limits replaces gotato.DefaultLimits when it is not nil.
 	Limits *gotato.CoreLimits
 	// Window is the window, in tokens, of the task's fake Model, 0 for a

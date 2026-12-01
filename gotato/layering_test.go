@@ -36,22 +36,22 @@ const modulePath = "github.com/jinhuang712/gotato"
 var allowedImports = map[string][]string{
 	"core":            {},
 	"gotato":          {"core", "internal/hostlink", "internal/text", "ref"},
-	"record":          {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
-	"store":           {"gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
-	"model":           {"core", "internal/text"},                                                         // text.Cut: an error body is cut on a rune boundary
+	"record":          {"core", "gotato", "internal/hostlink", "internal/recordlink", "internal/text", "ref"},
+	"store":           {"core", "gotato", "internal/hostlink", "internal/recordlink", "internal/text", "record"}, // text.NewID: a removed Record's tomb is named with a random identifier
+	"model":           {"core", "internal/text"},                                                                 // text.Cut: an error body is cut on a rune boundary
 	"ref":             {},
-	"testkit":         {"gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
-	"store/storetest": {"gotato", "record", "store"},
+	"testkit":         {"core", "gotato", "internal/hostlink", "internal/text", "record"}, // text.IsRecapAsk: the fake models recognize the Recap ask by the one definition
+	"store/storetest": {"core", "gotato", "record", "store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"profile": {"gotato", "internal/hostlink", "record", "store"},
-	"host":    {"gotato", "internal/hostlink", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
+	"profile": {"core", "gotato", "internal/hostlink", "record", "store"},
+	"host":    {"core", "gotato", "internal/hostlink", "profile", "record", "host/internal/clock", "host/internal/heartbeat", "host/internal/runs", "host/internal/warm", "store"},
 	// host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"host/internal/clock":           {},
 	"host/internal/clock/clocktest": {"host/internal/clock"}, // the clock a test moves by hand
-	"host/internal/heartbeat":       {"gotato", "host/internal/clock", "internal/text", "store"},
+	"host/internal/heartbeat":       {"core", "host/internal/clock", "internal/text", "store"},
 	"host/internal/runs":            {"host/internal/warm"},
 	"host/internal/warm":            {"host/internal/clock"},
 	"adapter/http":                  {"gotato", "host", "record", "store"},

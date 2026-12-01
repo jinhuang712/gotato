@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
 	"github.com/jinhuang712/gotato/model"
@@ -24,18 +25,18 @@ func Example() {
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 
-	result, err := s.Prompt(context.Background(), gotato.UserMessage("hello"))
+	result, err := s.Prompt(context.Background(), core.UserMessage("hello"))
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(gotato.TextOf(*result.FinalMessage))
+	fmt.Println(core.TextOf(*result.FinalMessage))
 	// Output: echo: hello
 }
 
 // A tool is a Go function. The model asks for it, the Session runs it and
 // goes on until the model answers.
 func ExampleNewFuncTool() {
-	weather, err := gotato.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
+	weather, err := core.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
 		City string `json:"city" description:"the city to look up"`
 	}) (string, error) {
 		return "sunny in " + in.City, nil
@@ -53,7 +54,7 @@ func ExampleNewFuncTool() {
 	}
 	defer func() { _ = s.Close(context.Background()) }()
 
-	result, err := s.Prompt(context.Background(), gotato.UserMessage("use-tool"))
+	result, err := s.Prompt(context.Background(), core.UserMessage("use-tool"))
 	if err != nil {
 		panic(err)
 	}
@@ -87,7 +88,7 @@ func ExampleSession_SubscribeRun() {
 			}
 		}
 	}()
-	if _, err := s.Prompt(ctx, gotato.UserMessage("hello")); err != nil {
+	if _, err := s.Prompt(ctx, core.UserMessage("hello")); err != nil {
 		panic(err)
 	}
 	<-done
@@ -110,16 +111,16 @@ func Example_modelAndTool() {
 			Endpoint: fake.URL + "/v1/messages", // the complete URL
 			APIKey:   "test-key",                // the README reads it from the environment
 		},
-		gotato.ModelConfig{
+		core.ModelConfig{
 			Name:  "claude-sonnet-5-5",
-			Facts: gotato.ModelFacts{Window: gotato.WindowTokens(200_000)},
+			Facts: core.ModelFacts{Window: core.WindowTokens(200_000)},
 		},
 	)
 	if err != nil {
 		panic(err)
 	}
 	// 2. A tool is a Go function. Its input type becomes the schema the model sees.
-	weather, err := gotato.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
+	weather, err := core.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
 		City string `json:"city" description:"the city to look up"`
 	}) (string, error) {
 		return "sunny in " + in.City, nil
@@ -141,10 +142,10 @@ func Example_modelAndTool() {
 
 	// 4. Ask. Prompt runs the loop (model, tools, model, ...) and returns the final reply.
 	// "use-tool" makes the fake endpoint call the first tool; a real model decides for itself.
-	result, err := s.Prompt(context.Background(), gotato.UserMessage("use-tool"))
+	result, err := s.Prompt(context.Background(), core.UserMessage("use-tool"))
 	if err != nil {
 		panic(err)
 	}
-	fmt.Println(result.Status, result.Metrics.ToolCalls, strings.HasPrefix(gotato.TextOf(*result.FinalMessage), "tool said: sunny in"))
+	fmt.Println(result.Status, result.Metrics.ToolCalls, strings.HasPrefix(core.TextOf(*result.FinalMessage), "tool said: sunny in"))
 	// Output: completed 1 true
 }

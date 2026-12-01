@@ -23,10 +23,10 @@ import "context"
 // Admit returns a release func, which the Runner calls exactly once when the
 // Run ends, whatever its outcome: a per-tenant count taken in Admit is given
 // back there. release may be nil. A Run is refused with the error Admit
-// returns: build it with gotato.ErrorOf (limit_exceeded, HTTP 429, is the code
+// returns: build it with core.ErrorOf (limit_exceeded, HTTP 429, is the code
 // of a limit), and the Runner marks it not run, since nothing started, so a
 // load balancer may send the Run to another Instance. An error that is not a
-// gotato.RuntimeError is answered as limit_exceeded.
+// core.RuntimeError is answered as limit_exceeded.
 //
 // Admit is called with the lock of the Runner's table of Runs held, so that
 // Load and the Run it admits are one step and a limit never lets two Runs

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // An Event is one flat JSON object whose kind names its type, and it comes back
@@ -18,7 +20,7 @@ import (
 func TestEventJSONIsFlatAndRoundTrips(t *testing.T) {
 	ended := RunEnded{
 		Time: time.Date(2026, 10, 18, 1, 2, 3, 0, time.UTC), SessionID: "s1", Number: 7, RunID: "r1", Turn: 2,
-		Status: RunStatusFailed, Cause: CodeModelFailure, Turns: 2, Usage: Usage{InputTokens: 5},
+		Status: RunStatusFailed, Cause: core.CodeModelFailure, Turns: 2, Usage: core.Usage{InputTokens: 5},
 	}
 	data, err := MarshalEvent(ended)
 	if err != nil {
@@ -87,11 +89,11 @@ func TestUnknownKindIsKept(t *testing.T) {
 // A reasoning delta from the model is sent as a ReasoningDelta, and never
 // stored.
 func TestReasoningDeltaIsSentNotStored(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{{
-		{Kind: ModelEventKindReasoningDelta, Text: "think"},
-		{Kind: ModelEventKindReasoningDelta, Text: " hard"},
-		{Kind: ModelEventKindTextDelta, Text: "answer"},
-		{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn},
+	model := &recordingModel{scripts: [][]core.ModelEvent{{
+		{Kind: core.ModelEventKindReasoningDelta, Text: "think"},
+		{Kind: core.ModelEventKindReasoningDelta, Text: " hard"},
+		{Kind: core.ModelEventKindTextDelta, Text: "answer"},
+		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn},
 	}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
@@ -99,7 +101,7 @@ func TestReasoningDeltaIsSentNotStored(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
-	if _, err := agent.Prompt(context.Background(), UserMessage("hi")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hi")); err != nil {
 		t.Fatal(err)
 	}
 	var text []string

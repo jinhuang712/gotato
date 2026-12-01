@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // trace records the order in which Extension stages ran.
@@ -35,7 +37,7 @@ type toolStages struct {
 	tag     string
 }
 
-func (e *toolStages) Before(_ context.Context, _ ToolUse) (PreToolDecision, error) {
+func (e *toolStages) Before(_ context.Context, _ core.ToolUse) (PreToolDecision, error) {
 	e.trace.add("pre:" + e.name)
 	if e.preErr != nil {
 		return PreToolDecision{}, e.preErr
@@ -46,7 +48,7 @@ func (e *toolStages) Before(_ context.Context, _ ToolUse) (PreToolDecision, erro
 	return PreToolDecision{}, nil
 }
 
-func (e *toolStages) After(_ context.Context, result ToolResult) (ToolResult, error) {
+func (e *toolStages) After(_ context.Context, result core.ToolResult) (core.ToolResult, error) {
 	e.trace.add("post:" + e.name)
 	if e.postErr != nil {
 		return result, e.postErr
@@ -69,14 +71,14 @@ func TestToolStagesRunInOrderAndReverseOrder(t *testing.T) {
 	tool := &countingTool{}
 	first := &toolStages{name: "first", trace: recorder, tag: "first"}
 	second := &toolStages{name: "second", trace: recorder, tag: "second"}
-	model := &recordingModel{scripts: [][]ModelEvent{toolCallScript(), finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithExtension(first), WithExtension(second))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 
-	if _, err := agent.Prompt(context.Background(), UserMessage("use tool")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("use tool")); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"pre:first", "pre:second", "post:second", "post:first"}
@@ -92,7 +94,7 @@ func TestToolStagesRunInOrderAndReverseOrder(t *testing.T) {
 
 	// A Post component may forge identity and invert Executed; Core must
 	// restore both before the Tool Result is committed.
-	var committed *ToolResult
+	var committed *core.ToolResult
 	for _, message := range agent.Transcript().Messages() {
 		if message.ToolResult != nil {
 			committed = message.ToolResult
@@ -114,14 +116,14 @@ func TestPreToolUseBlockSkipsTheExecutor(t *testing.T) {
 	tool := &countingTool{}
 	blocker := &toolStages{name: "blocker", trace: recorder, block: true}
 	after := &toolStages{name: "after", trace: recorder}
-	model := &recordingModel{scripts: [][]ModelEvent{toolCallScript(), finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithExtension(blocker), WithExtension(after))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 
-	if _, err := agent.Prompt(context.Background(), UserMessage("use tool")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("use tool")); err != nil {
 		t.Fatal(err)
 	}
 	if tool.count() != 0 {
@@ -137,14 +139,14 @@ func TestPreToolUseBlockSkipsTheExecutor(t *testing.T) {
 
 type contextShaper struct {
 	extra   string
-	convert func([]Message) []Message
+	convert func([]core.Message) []core.Message
 }
 
-func (s contextShaper) Transform(_ context.Context, snapshot ContextSnapshot) ([]Message, error) {
-	return append(snapshot.Messages, UserMessage(s.extra)), nil
+func (s contextShaper) Transform(_ context.Context, snapshot ContextSnapshot) ([]core.Message, error) {
+	return append(snapshot.Messages, core.UserMessage(s.extra)), nil
 }
 
-func (s contextShaper) Convert(_ context.Context, messages []Message) ([]Message, error) {
+func (s contextShaper) Convert(_ context.Context, messages []core.Message) ([]core.Message, error) {
 	if s.convert == nil {
 		return messages, nil
 	}
@@ -152,11 +154,11 @@ func (s contextShaper) Convert(_ context.Context, messages []Message) ([]Message
 }
 
 func TestTransformersShapeTheModelViewOnly(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	shaper := contextShaper{
 		extra: "injected context",
-		convert: func(messages []Message) []Message {
-			return append(messages, UserMessage("converted"))
+		convert: func(messages []core.Message) []core.Message {
+			return append(messages, core.UserMessage("converted"))
 		},
 	}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(shaper))
@@ -165,7 +167,7 @@ func TestTransformersShapeTheModelViewOnly(t *testing.T) {
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); err != nil {
 		t.Fatal(err)
 	}
 	sent := model.transcript(0)
@@ -178,14 +180,14 @@ func TestTransformersShapeTheModelViewOnly(t *testing.T) {
 // Extension: a Run's Events come in production order, and the Record numbers
 // them without a gap.
 func TestSubscriberSeesProductionOrder(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); err != nil {
 		t.Fatal(err)
 	}
 	kinds := seen.kinds()
@@ -207,7 +209,7 @@ func TestSubscriberSeesProductionOrder(t *testing.T) {
 // Events are values: what one subscriber does to its copy of an Event is not
 // seen by another subscriber of the same Session.
 func TestSubscriberEditsOfItsEventCopyAreIsolated(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +217,7 @@ func TestSubscriberEditsOfItsEventCopyAreIsolated(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	first := recordAll(t, agent)
 	second := recordAll(t, agent)
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); err != nil {
 		t.Fatal(err)
 	}
 	for _, event := range first.events() {
@@ -245,7 +247,7 @@ type extensionFault struct {
 	panics   bool
 }
 
-func (f extensionFault) Transform(_ context.Context, _ ContextSnapshot) ([]Message, error) {
+func (f extensionFault) Transform(_ context.Context, _ ContextSnapshot) ([]core.Message, error) {
 	if f.panics {
 		panic("extension exploded")
 	}
@@ -257,15 +259,15 @@ func (f extensionFault) Advisory() bool { return f.advisory }
 // A blocking extension that fails settles the Run before the Model is called,
 // and the Record holds exactly one RunEnded.
 func TestBlockingExtensionFailureSettlesTheRun(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
-	result, err := agent.Prompt(context.Background(), UserMessage("hello"))
-	if !IsCode(err, CodeExtensionFailure) {
+	result, err := agent.Prompt(context.Background(), core.UserMessage("hello"))
+	if !core.IsCode(err, core.CodeExtensionFailure) {
 		t.Fatalf("blocking extension failure = %v", err)
 	}
 	if result.Status != RunStatusFailed {
@@ -278,7 +280,7 @@ func TestBlockingExtensionFailureSettlesTheRun(t *testing.T) {
 	for _, event := range seen.events() {
 		if ended, ok := event.(RunEnded); ok {
 			terminal++
-			if ended.Status != RunStatusFailed || ended.Cause != CodeExtensionFailure {
+			if ended.Status != RunStatusFailed || ended.Cause != core.CodeExtensionFailure {
 				t.Fatalf("RunEnded = %+v", ended)
 			}
 		}
@@ -294,14 +296,14 @@ func TestBlockingExtensionFailureSettlesTheRun(t *testing.T) {
 // An advisory extension that fails is recorded as a stored ExtensionFailed
 // Event, and the Run goes on.
 func TestAdvisoryExtensionFailureIsRecordedAndTheRunGoesOn(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{advisory: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
-	result, err := agent.Prompt(context.Background(), UserMessage("hello"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("hello"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +319,7 @@ func TestAdvisoryExtensionFailureIsRecordedAndTheRunGoesOn(t *testing.T) {
 	if len(failed) != 1 {
 		t.Fatalf("ExtensionFailed Events = %+v", failed)
 	}
-	if failed[0].Stage != "ContextTransformer" || failed[0].Code != CodeExtensionFailure || failed[0].Number == 0 {
+	if failed[0].Stage != "ContextTransformer" || failed[0].Code != core.CodeExtensionFailure || failed[0].Number == 0 {
 		t.Fatalf("ExtensionFailed = %+v", failed[0])
 	}
 	if failed[0].Class() != EventClassStored {
@@ -326,13 +328,13 @@ func TestAdvisoryExtensionFailureIsRecordedAndTheRunGoesOn(t *testing.T) {
 }
 
 func TestExtensionPanicIsRecovered(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extensionFault{panics: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); !IsCode(err, CodeExtensionFailure) {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); !core.IsCode(err, core.CodeExtensionFailure) {
 		t.Fatalf("panicking extension = %v", err)
 	}
 	if got := agent.Status(); got != SessionStatusIdle {
@@ -341,7 +343,7 @@ func TestExtensionPanicIsRecovered(t *testing.T) {
 }
 
 type turnStopper struct {
-	after  TurnNumber
+	after  core.TurnNumber
 	reason string
 }
 
@@ -370,17 +372,17 @@ func (r *snapshotRecorder) Stop(_ context.Context, snapshot TurnSnapshot) (StopD
 // cut-off. The Turn itself ends with StopReasonToolCalls.
 func TestACutOffReplyKeepsMaxTokensNextToItsToolCalls(t *testing.T) {
 	tool := &scriptedTool{}
-	model := &testModel{scripts: [][]ModelEvent{
-		{{Kind: ModelEventKindToolCall, ToolCall: &ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}},
-			{Kind: ModelEventKindDone, StopReason: StopReasonMaxTokens}},
-		{{Kind: ModelEventKindTextDelta, Text: "final"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+	model := &testModel{scripts: [][]core.ModelEvent{
+		{{Kind: core.ModelEventKindToolCall, ToolCall: &core.ToolCall{ID: "call-1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}},
+			{Kind: core.ModelEventKindDone, StopReason: core.StopReasonMaxTokens}},
+		{{Kind: core.ModelEventKindTextDelta, Text: "final"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 	}}
 	recorder := &snapshotRecorder{}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithExtension(recorder))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Prompt(context.Background(), UserMessage("use tool")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("use tool")); err != nil {
 		t.Fatal(err)
 	}
 	tool.mu.Lock()
@@ -392,15 +394,15 @@ func TestACutOffReplyKeepsMaxTokensNextToItsToolCalls(t *testing.T) {
 		t.Fatalf("tool calls %d, snapshots %d", calls, len(recorder.snaps))
 	}
 	first := recorder.snaps[0]
-	if first.Assistant.StopReason != StopReasonMaxTokens || first.StopReason != StopReasonToolCalls {
+	if first.Assistant.StopReason != core.StopReasonMaxTokens || first.StopReason != core.StopReasonToolCalls {
 		t.Fatalf("message stop %q, turn stop %q; want %q and %q", first.Assistant.StopReason, first.StopReason,
-			StopReasonMaxTokens, StopReasonToolCalls)
+			core.StopReasonMaxTokens, core.StopReasonToolCalls)
 	}
 }
 
 func TestTurnStopperPreventsTheNextModelCall(t *testing.T) {
 	tool := &countingTool{}
-	model := &recordingModel{scripts: [][]ModelEvent{toolCallScript(), finalScript("never reached")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{toolCallScript(), finalScript("never reached")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(tool), WithExtension(turnStopper{after: 1, reason: "budget"}))
 	if err != nil {
 		t.Fatal(err)
@@ -408,7 +410,7 @@ func TestTurnStopperPreventsTheNextModelCall(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
 
-	result, err := agent.Prompt(context.Background(), UserMessage("use tool"))
+	result, err := agent.Prompt(context.Background(), core.UserMessage("use tool"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,35 +444,35 @@ type reentrantExtension struct {
 	once  sync.Once
 }
 
-func (o *reentrantExtension) Transform(_ context.Context, snapshot ContextSnapshot) ([]Message, error) {
+func (o *reentrantExtension) Transform(_ context.Context, snapshot ContextSnapshot) ([]core.Message, error) {
 	o.once.Do(func() {
-		_, o.err = o.agent.Prompt(context.Background(), UserMessage("reentrant"))
+		_, o.err = o.agent.Prompt(context.Background(), core.UserMessage("reentrant"))
 	})
 	return snapshot.Messages, nil
 }
 
 func TestExtensionCannotReenterTheSameSession(t *testing.T) {
 	extension := &reentrantExtension{}
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(extension))
 	if err != nil {
 		t.Fatal(err)
 	}
 	extension.agent = agent
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); err != nil {
 		t.Fatal(err)
 	}
-	if !IsCode(extension.err, CodeBusy) {
+	if !core.IsCode(extension.err, core.CodeBusy) {
 		t.Fatalf("reentrant Prompt = %v", extension.err)
 	}
 }
 
 func TestWithExtensionRejectsUnknownValues(t *testing.T) {
-	if _, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]ModelEvent{finalScript("x")}}), WithExtension(struct{}{})); !IsCode(err, CodeInvalidArgument) {
+	if _, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}), WithExtension(struct{}{})); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("value implementing no Extension interface = %v", err)
 	}
-	if _, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]ModelEvent{finalScript("x")}}), WithExtension(nil)); !IsCode(err, CodeInvalidArgument) {
+	if _, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("x")}}), WithExtension(nil)); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("nil extension = %v", err)
 	}
 }
@@ -479,8 +481,8 @@ func TestWithExtensionRejectsUnknownValues(t *testing.T) {
 // signature: it must not install silently as a transformer alone.
 type typoHook struct{}
 
-func (typoHook) Transform(context.Context, ContextSnapshot) ([]Message, error) { return nil, nil }
-func (typoHook) Before(ToolUse) (PreToolDecision, error)                       { return PreToolDecision{}, nil }
+func (typoHook) Transform(context.Context, ContextSnapshot) ([]core.Message, error) { return nil, nil }
+func (typoHook) Before(core.ToolUse) (PreToolDecision, error)                       { return PreToolDecision{}, nil }
 
 type noHook struct{}
 
@@ -490,7 +492,7 @@ func TestWithExtensionFailsLoudlyOnAMismatchedHook(t *testing.T) {
 	model := &testModel{}
 	for name, ext := range map[string]any{"wrong Before signature": typoHook{}, "no hook at all": noHook{}} {
 		_, err := NewSession(context.Background(), WithModel(model), WithExtension(ext))
-		if !IsCode(err, CodeInvalidArgument) {
+		if !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: err = %v, want invalid_argument", name, err)
 		}
 	}
@@ -504,9 +506,9 @@ func (publicErr) Public() string { return "the order service is unavailable" }
 // failingTool returns err from Execute.
 type failingTool struct{ err error }
 
-func (t failingTool) Spec() ToolSpec { return (&scriptedTool{}).Spec() }
-func (t failingTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
-	return ToolResult{}, t.err
+func (t failingTool) Spec() core.ToolSpec { return (&scriptedTool{}).Spec() }
+func (t failingTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{}, t.err
 }
 
 func failedToolText(t *testing.T, err error) string {
@@ -516,7 +518,7 @@ func failedToolText(t *testing.T, err error) string {
 		t.Fatal(serr)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	if _, perr := session.Prompt(context.Background(), UserMessage("go")); perr != nil {
+	if _, perr := session.Prompt(context.Background(), core.UserMessage("go")); perr != nil {
 		t.Fatal(perr)
 	}
 	for _, m := range session.Transcript().Messages() {
@@ -535,7 +537,7 @@ func TestSafeErrorKeepsOnlyPublicText(t *testing.T) {
 	if strings.Contains(raw, "hunter2") || !strings.Contains(raw, "tool failed") {
 		t.Fatalf("SafeError = %q", raw)
 	}
-	wrapped := failedToolText(t, runtimeError(CodeStoreFailure, "db", "the store is down", errors.New("password=hunter2")))
+	wrapped := failedToolText(t, runtimeError(core.CodeStoreFailure, "db", "the store is down", errors.New("password=hunter2")))
 	if strings.Contains(wrapped, "hunter2") {
 		t.Fatalf("SafeError = %q", wrapped)
 	}
@@ -560,13 +562,13 @@ func (panicAdvisory) Advisory() bool { panic("advisory exploded") }
 
 // An Extension whose Advisory panics is blocking: its failure fails the Run.
 func TestAdvisoryPanicCountsAsBlocking(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithExtension(panicAdvisory{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); !IsCode(err, CodeExtensionFailure) {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); !core.IsCode(err, core.CodeExtensionFailure) {
 		t.Fatalf("Prompt = %v", err)
 	}
 }

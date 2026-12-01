@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/record"
@@ -72,12 +73,12 @@ func runFailure(result host.RunResponse, err error) (failure, bool) {
 	case err == nil && result.Result.Status == gotato.RunStatusCompleted:
 		return failure{}, false
 	}
-	var code gotato.ErrorCode
+	var code core.ErrorCode
 	message := string(result.Result.Status)
 	if result.Result.Error != nil {
 		code, message = result.Result.Error.Code, result.Result.Error.Message
 	} else if err != nil {
-		if runtimeErr, ok := errors.AsType[*gotato.RuntimeError](err); ok {
+		if runtimeErr, ok := errors.AsType[*core.RuntimeError](err); ok {
 			code = runtimeErr.Code
 		}
 		message = err.Error()
@@ -86,19 +87,19 @@ func runFailure(result host.RunResponse, err error) (failure, bool) {
 }
 
 // causeOf attributes a Run's error code.
-func causeOf(code gotato.ErrorCode) Cause {
+func causeOf(code core.ErrorCode) Cause {
 	switch code {
-	case gotato.CodeModelFailure, gotato.CodeContextOverflow, gotato.CodeModelProtocolFailure:
+	case core.CodeModelFailure, core.CodeContextOverflow, core.CodeModelProtocolFailure:
 		return CauseProvider
-	case gotato.CodeToolExecutionFailure:
+	case core.CodeToolExecutionFailure:
 		return CauseTool
-	case gotato.CodeToolResolutionFailure, gotato.CodeToolArgumentFailure:
+	case core.CodeToolResolutionFailure, core.CodeToolArgumentFailure:
 		return CauseModel
-	case gotato.CodeExtensionFailure:
+	case core.CodeExtensionFailure:
 		return CauseExtension
-	case gotato.CodeLimitExceeded, gotato.CodeDeadlineExceeded:
+	case core.CodeLimitExceeded, core.CodeDeadlineExceeded:
 		return CauseLimit
-	case gotato.CodeCanceled:
+	case core.CodeCanceled:
 		return CauseCanceled
 	default:
 		return CauseGotato
@@ -110,20 +111,20 @@ func causeOf(code gotato.ErrorCode) Cause {
 // tool or bad arguments, so it is the model's; a tool that ran and failed is
 // the tool's. The committed result, when there is one, gives the failure its
 // text and code, and a result that reports an internal invariant is Gotato's.
-func toolFailure(call toolCall, committed *gotato.ToolResult) (failure, bool) {
+func toolFailure(call toolCall, committed *core.ToolResult) (failure, bool) {
 	f := failure{kind: KindToolCall, message: call.toolID + ": " + call.status}
 	if committed != nil {
 		f.message = committed.SafeError
 		f.code = string(codePrefix(committed.SafeError))
 	}
 	switch {
-	case call.status == string(gotato.ToolResultStatusOK):
+	case call.status == string(core.ToolResultStatusOK):
 		return failure{}, false
-	case call.status == string(gotato.ToolResultStatusBlocked):
+	case call.status == string(core.ToolResultStatusBlocked):
 		f.cause = CauseExtension
-	case call.status == string(gotato.ToolResultStatusCanceled):
+	case call.status == string(core.ToolResultStatusCanceled):
 		f.cause = CauseCanceled
-	case f.code == string(gotato.CodeInternalInvariant):
+	case f.code == string(core.CodeInternalInvariant):
 		f.cause = CauseGotato
 	case call.executed:
 		f.cause = CauseTool
@@ -135,13 +136,13 @@ func toolFailure(call toolCall, committed *gotato.ToolResult) (failure, bool) {
 
 // codePrefix reads the error code a Gotato error message starts with, as in
 // "tool_argument_failure: …" or "tool_execution_failure (Tool): …".
-func codePrefix(message string) gotato.ErrorCode {
+func codePrefix(message string) core.ErrorCode {
 	end := strings.IndexAny(message, ": (")
 	if end <= 0 {
 		return ""
 	}
-	switch code := gotato.ErrorCode(message[:end]); code {
-	case gotato.CodeToolArgumentFailure, gotato.CodeToolResolutionFailure, gotato.CodeToolExecutionFailure, gotato.CodeInternalInvariant:
+	switch code := core.ErrorCode(message[:end]); code {
+	case core.CodeToolArgumentFailure, core.CodeToolResolutionFailure, core.CodeToolExecutionFailure, core.CodeInternalInvariant:
 		return code
 	}
 	return ""

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -71,10 +72,10 @@ func (c *spillCache) trim(stored uint64, limit int) {
 
 // SpilledResults lists the spilled results the Context holds, by Tool call, in
 // the order they were committed.
-func (s *Record) SpilledResults() (calls []gotato.ToolCallID, byCall map[gotato.ToolCallID]gotato.SpilledResult) {
+func (s *Record) SpilledResults() (calls []core.ToolCallID, byCall map[core.ToolCallID]core.SpilledResult) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	byCall = map[gotato.ToolCallID]gotato.SpilledResult{}
+	byCall = map[core.ToolCallID]core.SpilledResult{}
 	for _, message := range s.messages {
 		if result := message.ToolResult; result != nil && result.Spilled != nil {
 			if _, seen := byCall[result.CallID]; !seen {
@@ -92,7 +93,7 @@ func (s *Record) SpilledResults() (calls []gotato.ToolCallID, byCall map[gotato.
 // parent). pruned is true when the Entry is no longer there, which a team does
 // when it prunes the log or deletes the parent. A body read is cached, within
 // defaultSpillCacheBytes of the bodies the store holds.
-func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled gotato.SpilledResult) (body string, pruned bool, err error) {
+func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled core.SpilledResult) (body string, pruned bool, err error) {
 	if from := string(spilled.SessionID); from != "" && from != s.ID() {
 		// An Entry of another Record (a fork's parent): its position means
 		// nothing in this Record's cache.
@@ -118,7 +119,7 @@ func (s *Record) SpilledBody(ctx context.Context, log EntryLog, spilled gotato.S
 // source Session of its Segments, newest Segment first, within the Entries the
 // Segment covers (a fork inherits Segments whose Entries are its parent's). The
 // result names that Session in SessionID, so SpilledBody reads it there.
-func (s *Record) findSpilled(ctx context.Context, log EntryLog, call gotato.ToolCallID) (spilled gotato.SpilledResult, ok bool, err error) {
+func (s *Record) findSpilled(ctx context.Context, log EntryLog, call core.ToolCallID) (spilled core.SpilledResult, ok bool, err error) {
 	spilled, ok, err = findSpilled(ctx, log, s.ID(), call, 0)
 	if err != nil || ok {
 		return spilled, ok, err
@@ -132,7 +133,7 @@ func (s *Record) findSpilled(ctx context.Context, log EntryLog, call gotato.Tool
 			}
 		}
 	}
-	return gotato.SpilledResult{}, false, nil
+	return core.SpilledResult{}, false, nil
 }
 
 // segmentSources lists the sources of segment to search, newest first: its
@@ -151,47 +152,47 @@ func segmentSources(segment gotato.Segment) []gotato.SegmentSource {
 // findInSource finds the spilled result of call in the log of the Session that
 // source names, within the Entries it covers. ok is false, with no error, when
 // source is this Record, is another Record now, or holds no such result.
-func (s *Record) findInSource(ctx context.Context, log EntryLog, source gotato.SegmentSource, call gotato.ToolCallID) (spilled gotato.SpilledResult, ok bool, err error) {
+func (s *Record) findInSource(ctx context.Context, log EntryLog, source gotato.SegmentSource, call core.ToolCallID) (spilled core.SpilledResult, ok bool, err error) {
 	from := string(source.SessionID)
 	if from == "" || from == s.ID() {
-		return gotato.SpilledResult{}, false, nil
+		return core.SpilledResult{}, false, nil
 	}
 	if same, err := sameRecord(ctx, log, from, source.RecordEpoch); err != nil {
-		return gotato.SpilledResult{}, false, err
+		return core.SpilledResult{}, false, err
 	} else if !same {
-		return gotato.SpilledResult{}, false, nil
+		return core.SpilledResult{}, false, nil
 	}
 	spilled, ok, err = findSpilled(ctx, log, from, call, source.ToNumber)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return gotato.SpilledResult{}, false, err
+		return core.SpilledResult{}, false, err
 	}
 	if ok {
 		spilled.SessionID, spilled.RecordEpoch = source.SessionID, source.RecordEpoch
 		return spilled, true, nil
 	}
-	return gotato.SpilledResult{}, false, nil
+	return core.SpilledResult{}, false, nil
 }
 
 // findSpilled searches the log of Record id for the latest spilled result of
 // call, among the Entries up to maxSeq (all of them when it is 0).
-func findSpilled(ctx context.Context, log EntryLog, id string, call gotato.ToolCallID, maxSeq uint64) (spilled gotato.SpilledResult, ok bool, err error) {
+func findSpilled(ctx context.Context, log EntryLog, id string, call core.ToolCallID, maxSeq uint64) (spilled core.SpilledResult, ok bool, err error) {
 	entries, err := log.Log(ctx, id, 0, 0)
 	if err != nil {
-		return gotato.SpilledResult{}, false, err
+		return core.SpilledResult{}, false, err
 	}
 	for _, entry := range slices.Backward(entries) {
 		if entry.Kind != gotato.EventKindToolResultSpilled || (maxSeq > 0 && entry.Seq > maxSeq) {
 			continue
 		}
-		event, err := entry.Event(gotato.SessionID(id))
+		event, err := entry.Event(core.SessionID(id))
 		if err != nil {
-			return gotato.SpilledResult{}, false, err
+			return core.SpilledResult{}, false, err
 		}
 		if e, isSpilled := event.(gotato.ToolResultSpilled); isSpilled && e.CallID == call {
-			return gotato.SpilledResult{Seq: entry.Seq, Bytes: e.Bytes}, true, nil
+			return core.SpilledResult{Seq: entry.Seq, Bytes: e.Bytes}, true, nil
 		}
 	}
-	return gotato.SpilledResult{}, false, nil
+	return core.SpilledResult{}, false, nil
 }
 
 // readSpilled reads the body of the tool_result_spilled Entry at seq of Record
@@ -210,7 +211,7 @@ func readSpilled(ctx context.Context, log EntryLog, id string, seq uint64) (body
 	if entries[0].Kind != gotato.EventKindToolResultSpilled {
 		return "", false, fmt.Errorf("record: entry %d of %s is a %s Entry, not a tool_result_spilled one", seq, id, entries[0].Kind)
 	}
-	event, err := entries[0].Event(gotato.SessionID(id))
+	event, err := entries[0].Event(core.SessionID(id))
 	if err != nil {
 		return "", false, err
 	}

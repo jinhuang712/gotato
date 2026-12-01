@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -25,7 +26,7 @@ type holdingOwner struct {
 	once    sync.Once
 }
 
-func (m *holdingOwner) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *holdingOwner) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.once.Do(func() { close(m.started) })
 	select {
 	case <-m.gate:
@@ -36,9 +37,9 @@ func (m *holdingOwner) Stream(ctx context.Context, request gotato.ModelRequest) 
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *holdingOwner) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *holdingOwner) Config() core.ModelConfig { return core.ModelConfig{} }
 
-func addressedRunner(t *testing.T, st store.Store, instance string, model gotato.Model) *host.Runner {
+func addressedRunner(t *testing.T, st store.Store, instance string, model core.Model) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store: st, Instance: instance, Address: "http://" + instance + ".example:8080", Heartbeat: steadyLiveness,
@@ -54,15 +55,15 @@ func addressedRunner(t *testing.T, st store.Store, instance string, model gotato
 
 // messageEvents returns, per source, the message IDs in the order they were
 // queued, and the order they were committed, and the IDs that were dropped.
-func messageEvents(t *testing.T, st store.Store, id string) (queued, committed map[gotato.MessageSource][]gotato.MessageID, dropped map[gotato.MessageID]bool) {
+func messageEvents(t *testing.T, st store.Store, id string) (queued, committed map[gotato.MessageSource][]core.MessageID, dropped map[core.MessageID]bool) {
 	t.Helper()
 	events, err := store.StoredEvents(context.Background(), st.Records, id, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued = map[gotato.MessageSource][]gotato.MessageID{}
-	committed = map[gotato.MessageSource][]gotato.MessageID{}
-	dropped = map[gotato.MessageID]bool{}
+	queued = map[gotato.MessageSource][]core.MessageID{}
+	committed = map[gotato.MessageSource][]core.MessageID{}
+	dropped = map[core.MessageID]bool{}
 	for _, event := range events {
 		switch e := event.(type) {
 		case gotato.MessageQueued:
@@ -129,17 +130,17 @@ func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	accepted, refused := map[gotato.MessageID]string{}, map[string]bool{}
+	accepted, refused := map[core.MessageID]string{}, map[string]bool{}
 	for _, r := range results {
 		switch r.runner {
 		case 0:
 			if r.err != nil || !r.result.Queued {
 				t.Fatalf("a message to the writer: %+v, %v; want queued", r.result, r.err)
 			}
-			accepted[gotato.MessageID(r.result.MessageID)] = r.text
+			accepted[core.MessageID(r.result.MessageID)] = r.text
 		default:
 			address, ok := host.WriterOf(r.err)
-			if !gotato.IsCode(r.err, host.CodeNotWriter) || !gotato.NotRun(r.err) || !gotato.Retryable(r.err) || !ok || address != "http://instance-0.example:8080" {
+			if !core.IsCode(r.err, host.CodeNotWriter) || !core.NotRun(r.err) || !core.Retryable(r.err) || !ok || address != "http://instance-0.example:8080" {
 				t.Fatalf("a message to instance-%d: %v; want not_writer with instance-0's address", r.runner, r.err)
 			}
 			refused[r.text] = true
@@ -152,8 +153,8 @@ func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, message := range view.Messages() {
-		if message.Role == gotato.RoleUser && refused[gotato.TextOf(message)] {
-			t.Fatalf("a refused message landed in the Record: %q", gotato.TextOf(message))
+		if message.Role == core.RoleUser && refused[core.TextOf(message)] {
+			t.Fatalf("a refused message landed in the Record: %q", core.TextOf(message))
 		}
 	}
 	if n := violations.Load(); n != 0 {
@@ -164,11 +165,11 @@ func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 // checkCommittedOnceInOrder checks that the accepted messages of the Session
 // id were committed in the order each source queued them, each once and none
 // dropped.
-func checkCommittedOnceInOrder(t *testing.T, st store.Store, id string, accepted map[gotato.MessageID]string) {
+func checkCommittedOnceInOrder(t *testing.T, st store.Store, id string, accepted map[core.MessageID]string) {
 	t.Helper()
 	queued, committed, dropped := messageEvents(t, st, id)
 	for source, order := range queued {
-		var got []gotato.MessageID
+		var got []core.MessageID
 		for _, messageID := range committed[source] {
 			if _, ok := accepted[messageID]; ok {
 				got = append(got, messageID)
@@ -178,7 +179,7 @@ func checkCommittedOnceInOrder(t *testing.T, st store.Store, id string, accepted
 			t.Fatalf("%s messages were queued in the order %v and committed in the order %v", source, order, got)
 		}
 	}
-	committedOnce := map[gotato.MessageID]int{}
+	committedOnce := map[core.MessageID]int{}
 	for _, ids := range committed {
 		for _, messageID := range ids {
 			committedOnce[messageID]++
@@ -268,12 +269,12 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 				switch {
 				case o.err != nil:
 					refusedCount++
-					if gotato.NotRun(o.err) && !killed && seen[o.text] != 0 {
+					if core.NotRun(o.err) && !killed && seen[o.text] != 0 {
 						t.Fatalf("a refused message landed in the Record: %q (%v)", o.text, o.err)
 					}
 				case o.result.Queued:
 					queuedCount++
-					if !killed && !ended[o.session][gotato.MessageID(o.result.MessageID)] {
+					if !killed && !ended[o.session][core.MessageID(o.result.MessageID)] {
 						t.Fatalf("message %s was accepted and neither committed nor dropped", o.result.MessageID)
 					}
 				case o.result.Run != nil && o.result.Run.Result.Status == gotato.RunStatusCompleted:
@@ -296,15 +297,15 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 // messageLedger reads the Sessions ids of the store open opens: how many times
 // each user text landed, the messages each Session committed or dropped, and
 // the reply each user text got.
-func messageLedger(t *testing.T, ctx context.Context, open func() store.Store, ids []string) (seen map[string]int, ended map[string]map[gotato.MessageID]bool, replies map[string]string) {
+func messageLedger(t *testing.T, ctx context.Context, open func() store.Store, ids []string) (seen map[string]int, ended map[string]map[core.MessageID]bool, replies map[string]string) {
 	t.Helper()
 	seen = map[string]int{}
-	ended = map[string]map[gotato.MessageID]bool{}
+	ended = map[string]map[core.MessageID]bool{}
 	replies = map[string]string{}
 	for _, id := range ids {
 		queued, committed, dropped := messageEvents(t, open(), id)
 		_ = queued
-		ended[id] = map[gotato.MessageID]bool{}
+		ended[id] = map[core.MessageID]bool{}
 		for _, list := range committed {
 			for _, messageID := range list {
 				ended[id][messageID] = true
@@ -319,16 +320,16 @@ func messageLedger(t *testing.T, ctx context.Context, open func() store.Store, i
 		}
 		messages := view.Messages()
 		for i, message := range messages {
-			if message.Role != gotato.RoleUser {
+			if message.Role != core.RoleUser {
 				continue
 			}
-			text := gotato.TextOf(message)
+			text := core.TextOf(message)
 			seen[text]++
 			// An Interrupt can follow a prompt before its reply, so the
 			// reply is the next assistant Message, not the next Message.
 			for _, later := range messages[i+1:] {
-				if later.Role == gotato.RoleAssistant {
-					replies[text] = gotato.TextOf(later)
+				if later.Role == core.RoleAssistant {
+					replies[text] = core.TextOf(later)
 					break
 				}
 			}

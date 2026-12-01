@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -24,12 +25,12 @@ type shrinkingToolSet struct {
 	names []string
 }
 
-func (s *shrinkingToolSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: "files"} }
+func (s *shrinkingToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "files"} }
 
-func (s *shrinkingToolSet) Tools(context.Context) ([]gotato.Tool, error) {
+func (s *shrinkingToolSet) Tools(context.Context) ([]core.Tool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var tools []gotato.Tool
+	var tools []core.Tool
 	for _, name := range s.names {
 		tools = append(tools, testkit.NewFakeTool(name, "contents"))
 	}
@@ -84,9 +85,9 @@ func TestAGoneToolIsUnloadedInTheRecordForEveryInstance(t *testing.T) {
 // hangingToolSet never answers until its context ends.
 type hangingToolSet struct{}
 
-func (hangingToolSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: "slow"} }
+func (hangingToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "slow"} }
 
-func (hangingToolSet) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (hangingToolSet) Tools(ctx context.Context) ([]core.Tool, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
@@ -96,7 +97,7 @@ func slowRunner(t *testing.T) (*host.Runner, string) {
 	agent := profile.AgentProfile{
 		Name:     "a",
 		Model:    testkit.NewFakeModel(testkit.Text("ok")),
-		Tools:    []gotato.Tool{testkit.NewFakeTool("own", "x")},
+		Tools:    []core.Tool{testkit.NewFakeTool("own", "x")},
 		ToolSets: []profile.ToolSet{{Set: hangingToolSet{}}},
 	}
 	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name, ToolSetTimeout: 100 * time.Millisecond})
@@ -119,7 +120,7 @@ func TestToolsReturnsWithinTheBoundWhenAToolSetHangs(t *testing.T) {
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("Tools took %v", time.Since(start))
 	}
-	if !gotato.IsCode(err, gotato.CodeDeadlineExceeded) {
+	if !core.IsCode(err, core.CodeDeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline_exceeded", err)
 	}
 	if _, ok := entryOf(entries, "own"); !ok {
@@ -143,7 +144,7 @@ func TestSetToolActiveDoesNotWaitForAHangingToolSet(t *testing.T) {
 	}
 	start = time.Now()
 	_, err = runner.SetToolActive(ctx, id, "slow.x", false)
-	if !gotato.IsCode(err, gotato.CodeDeadlineExceeded) {
+	if !core.IsCode(err, core.CodeDeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline_exceeded", err)
 	}
 	if time.Since(start) > 5*time.Second {
@@ -153,10 +154,10 @@ func TestSetToolActiveDoesNotWaitForAHangingToolSet(t *testing.T) {
 
 func loadFiles() testkit.Script {
 	arguments, _ := json.Marshal(map[string][]string{"names": {"files.read"}})
-	return testkit.ToolCalls(gotato.ToolCall{ID: "load-1", ToolID: gotato.SearchToolName, Arguments: arguments})
+	return testkit.ToolCalls(core.ToolCall{ID: "load-1", ToolID: core.SearchToolName, Arguments: arguments})
 }
 
-func toolSetRunner(t *testing.T, st store.Store, model gotato.Model) *host.Runner {
+func toolSetRunner(t *testing.T, st store.Store, model core.Model) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.Config{
 		Store:    st,
@@ -176,7 +177,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 	ctx := context.Background()
 	st := memStore()
 	model := testkit.NewFakeModel(loadFiles(), testkit.Text("opened"), testkit.Text("second"),
-		testkit.ToolCalls(gotato.ToolCall{ID: "read-1", ToolID: "files.read", Arguments: []byte(`{}`)}), testkit.Text("third"), testkit.Text("fourth"))
+		testkit.ToolCalls(core.ToolCall{ID: "read-1", ToolID: "files.read", Arguments: []byte(`{}`)}), testkit.Text("third"), testkit.Text("fourth"))
 	runner := toolSetRunner(t, st, model)
 
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "open the files"})
@@ -184,7 +185,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests := model.Requests()
-	if slices.Contains(toolIDsOf(requests[0]), "files.read") || !slices.Contains(toolIDsOf(requests[0]), gotato.SearchToolName) {
+	if slices.Contains(toolIDsOf(requests[0]), "files.read") || !slices.Contains(toolIDsOf(requests[0]), core.SearchToolName) {
 		t.Fatalf("Run 1 first request tools = %v", toolIDsOf(requests[0]))
 	}
 	if !slices.Contains(toolIDsOf(requests[1]), "files.read") {
@@ -197,7 +198,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 	}
 	requests = model.Requests()
 	run2 := toolIDsOf(requests[2])
-	if !slices.Contains(run2, "files.read") || !slices.Contains(run2, gotato.SearchToolName) {
+	if !slices.Contains(run2, "files.read") || !slices.Contains(run2, core.SearchToolName) {
 		t.Fatalf("Run 2 first request tools = %v", run2)
 	}
 
@@ -263,7 +264,7 @@ func TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded(t *testing.T) {
 	requests := model.Requests()
 	// Nothing in the ToolSet may load, yet the search tool stays offered
 	// while a catalog ToolSet is installed.
-	if got := toolIDsOf(requests[0]); slices.Contains(got, "files.read") || !slices.Contains(got, gotato.SearchToolName) {
+	if got := toolIDsOf(requests[0]); slices.Contains(got, "files.read") || !slices.Contains(got, core.SearchToolName) {
 		t.Fatalf("tools = %v, want search_tools and no files.read", got)
 	}
 	rec, err := store.View(ctx, st.Records, result.SessionID)
@@ -278,21 +279,21 @@ func TestAToolSwitchedOffForASessionIsNeverInTheCatalogOrLoaded(t *testing.T) {
 // twoToolSet is a ToolSet of a read tool and a write tool.
 type twoToolSet struct{}
 
-func (twoToolSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: "files"} }
+func (twoToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "files"} }
 
-func (twoToolSet) Tools(context.Context) ([]gotato.Tool, error) {
-	return []gotato.Tool{
-		gotato.ToolWithEffect(testkit.NewFakeTool("read", "contents"), gotato.ToolEffectRead),
-		gotato.ToolWithEffect(testkit.NewFakeTool("write", "done"), gotato.ToolEffectWriteLocal),
+func (twoToolSet) Tools(context.Context) ([]core.Tool, error) {
+	return []core.Tool{
+		core.ToolWithEffect(testkit.NewFakeTool("read", "contents"), core.ToolEffectRead),
+		core.ToolWithEffect(testkit.NewFakeTool("write", "done"), core.ToolEffectWriteLocal),
 	}, nil
 }
 
 // downToolSet never resolves.
 type downToolSet struct{}
 
-func (downToolSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: "crm"} }
+func (downToolSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "crm"} }
 
-func (downToolSet) Tools(context.Context) ([]gotato.Tool, error) {
+func (downToolSet) Tools(context.Context) ([]core.Tool, error) {
 	return nil, errors.New("crm is down")
 }
 
@@ -313,7 +314,7 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	st := memStore()
 	arguments := `{"names":["files.write"]}`
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "load-1", ToolID: gotato.SearchToolName, Arguments: []byte(arguments)}),
+		testkit.ToolCalls(core.ToolCall{ID: "load-1", ToolID: core.SearchToolName, Arguments: []byte(arguments)}),
 		testkit.Text("loaded"))
 	agent := profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: twoToolSet{}}, {Set: downToolSet{}}}}
 	runner, err := host.New(host.Config{Store: st, Profiles: registry(t, agent), DefaultAgent: agent.Name})
@@ -337,13 +338,13 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 			t.Fatalf("%s = %+v, %v; want a files tool, unloaded and active", want, entry, ok)
 		}
 	}
-	if entry, _ := entryOf(entries, "files.write"); entry.Spec.Effect != gotato.ToolEffectWriteLocal {
+	if entry, _ := entryOf(entries, "files.write"); entry.Spec.Effect != core.ToolEffectWriteLocal {
 		t.Fatalf("files.write effect = %q", entry.Spec.Effect)
 	}
 	if crm, ok := entryOf(entries, "crm"); !ok || !crm.Unavailable {
 		t.Fatalf("crm = %+v, %v; want unavailable", crm, ok)
 	}
-	if _, ok := entryOf(entries, gotato.SearchToolName); !ok {
+	if _, ok := entryOf(entries, core.SearchToolName); !ok {
 		t.Fatal("search_tools is not listed")
 	}
 
@@ -361,7 +362,7 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	}
 	// Unknown names and names in a ToolSet that is down are refused.
 	for _, bad := range []string{"files.nope", "crm.lookup"} {
-		if _, err := runner.SetToolActive(ctx, id, bad, false); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if _, err := runner.SetToolActive(ctx, id, bad, false); !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Fatalf("SetToolActive(%s) = %v, want invalid argument", bad, err)
 		}
 	}
@@ -375,7 +376,7 @@ func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	}
 	for _, request := range model.Requests() {
 		for _, spec := range request.Tools {
-			if spec.ID == gotato.SearchToolName && strings.Contains(spec.Description, "files.read") {
+			if spec.ID == core.SearchToolName && strings.Contains(spec.Description, "files.read") {
 				t.Fatalf("the catalog lists the switched-off files.read: %s", spec.Description)
 			}
 		}
@@ -414,18 +415,18 @@ func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
 	purge := testkit.NewFakeTool("purge", "purged")
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(
-			gotato.ToolCall{ID: "c1", ToolID: "lookup", Arguments: []byte(`{}`)},
-			gotato.ToolCall{ID: "c2", ToolID: "refund", Arguments: []byte(`{}`)},
-			gotato.ToolCall{ID: "c3", ToolID: "purge", Arguments: []byte(`{}`)},
+			core.ToolCall{ID: "c1", ToolID: "lookup", Arguments: []byte(`{}`)},
+			core.ToolCall{ID: "c2", ToolID: "refund", Arguments: []byte(`{}`)},
+			core.ToolCall{ID: "c3", ToolID: "purge", Arguments: []byte(`{}`)},
 		),
 		testkit.Text("done"),
 	)
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:        "capped",
 		Model:       model,
-		Tools:       []gotato.Tool{gotato.ToolWithEffect(lookup, gotato.ToolEffectRead), gotato.ToolWithEffect(refund, gotato.ToolEffectWriteExternal)},
-		ToolSources: []gotato.ToolSource{toolList{gotato.ToolWithEffect(purge, gotato.ToolEffectDestructive)}},
-		MaxEffect:   gotato.ToolEffectRead,
+		Tools:       []core.Tool{core.ToolWithEffect(lookup, core.ToolEffectRead), core.ToolWithEffect(refund, core.ToolEffectWriteExternal)},
+		ToolSources: []gotato.ToolSource{toolList{core.ToolWithEffect(purge, core.ToolEffectDestructive)}},
+		MaxEffect:   core.ToolEffectRead,
 	})
 	entries, err := runner.Tools(ctx, "capped", "")
 	if err != nil {
@@ -440,7 +441,7 @@ func TestAgentMaxEffectHidesToolsAboveIt(t *testing.T) {
 	}
 	// A Session cannot switch on a tool its Agent hides.
 	for _, id := range []string{"refund", "purge"} {
-		if _, err := runner.SetToolActive(ctx, s.ID, id, true); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if _, err := runner.SetToolActive(ctx, s.ID, id, true); !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Fatalf("SetToolActive(%s) = %v, want an unknown tool", id, err)
 		}
 	}
@@ -475,13 +476,13 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:        "twice",
 		Model:       testkit.NewFakeModel(testkit.Text("done")),
-		Tools:       []gotato.Tool{lookup},
+		Tools:       []core.Tool{lookup},
 		ToolSources: []gotato.ToolSource{toolList{testkit.NewFakeTool("lookup", "other")}},
 	})
-	if _, err := runner.Run(context.Background(), host.RunRequest{Agent: "twice", Prompt: "go"}); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if _, err := runner.Run(context.Background(), host.RunRequest{Agent: "twice", Prompt: "go"}); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("Run err = %v, want invalid_argument", err)
 	}
-	if entries, err := runner.Tools(context.Background(), "twice", ""); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if entries, err := runner.Tools(context.Background(), "twice", ""); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("Runner.Tools = %+v, %v, want invalid_argument", entries, err)
 	}
 	// The error names the Agent and the Tool ID, not the Tool.
@@ -504,7 +505,7 @@ func TestSetToolActiveOnAnUnknownToolWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.SetToolActive(ctx, s.ID, "no.such.tool", false); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if _, err := runner.SetToolActive(ctx, s.ID, "no.such.tool", false); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("SetToolActive = %v, want an unknown tool", err)
 	}
 	after, err := store.Records.Log(ctx, s.ID, 0, 0)
@@ -519,9 +520,9 @@ func TestSetToolActiveOnAnUnknownToolWritesNothing(t *testing.T) {
 // panicSpecTool is a Tool whose Spec panics.
 type panicSpecTool struct{}
 
-func (panicSpecTool) Spec() gotato.ToolSpec { panic("boom-spec") }
-func (panicSpecTool) Execute(context.Context, gotato.ToolUse, gotato.ToolProgressFunc) (gotato.ToolResult, error) {
-	return gotato.ToolResult{}, nil
+func (panicSpecTool) Spec() core.ToolSpec { panic("boom-spec") }
+func (panicSpecTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{}, nil
 }
 
 // A Tool of the Agent whose Spec panics fails the listing with a code.
@@ -529,9 +530,9 @@ func TestAToolWhoseSpecPanicsFailsTheListing(t *testing.T) {
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:  "boom",
 		Model: testkit.NewFakeModel(testkit.Text("done")),
-		Tools: []gotato.Tool{panicSpecTool{}},
+		Tools: []core.Tool{panicSpecTool{}},
 	})
-	if entries, err := runner.Tools(context.Background(), "boom", ""); !gotato.IsCode(err, gotato.CodeExtensionFailure) {
+	if entries, err := runner.Tools(context.Background(), "boom", ""); !core.IsCode(err, core.CodeExtensionFailure) {
 		t.Fatalf("Runner.Tools = %+v, %v, want extension_failure", entries, err)
 	}
 }

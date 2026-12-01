@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The history part is read alone: no Session, no Run.
@@ -12,7 +14,7 @@ import (
 func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	for _, text := range []string{"one", "two", "three"} {
-		if err := h.commit(CoreLimits{}.withDefaults(), UserMessage(text)); err != nil {
+		if err := h.commit(CoreLimits{}.withDefaults(), core.UserMessage(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -35,14 +37,14 @@ func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	limits := CoreLimits{MaxMessages: 1}.withDefaults()
-	if err := h.commit(limits, UserMessage("first")); err != nil {
+	if err := h.commit(limits, core.UserMessage("first")); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.commit(limits, UserMessage("second")); err == nil {
+	if err := h.commit(limits, core.UserMessage("second")); err == nil {
 		t.Fatal("a Message past MaxMessages was committed")
 	}
 	// The closing results of a failed Run are exempt.
-	if err := h.commitUnbounded(UserMessage("closing")); err != nil {
+	if err := h.commitUnbounded(core.UserMessage("closing")); err != nil {
 		t.Fatalf("a commit that does not enforce was refused: %v", err)
 	}
 	if n, _ := h.len(); n != 2 {
@@ -55,17 +57,17 @@ func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	limits := CoreLimits{MaxMessageBytes: 1500}.withDefaults()
-	big := ToolResult{CallID: "call-1", Status: ToolResultStatusOK, Executed: true, Content: []ContentPart{{Kind: ContentKindText, Text: strings.Repeat("x", 6000)}}}
-	message := Message{ID: "m1", Role: RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
+	big := core.ToolResult{CallID: "call-1", Status: core.ToolResultStatusOK, Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: strings.Repeat("x", 6000)}}}
+	message := core.Message{ID: "m1", Role: core.RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
 
 	committed, result, err := h.commitToolResult(limits, message, big)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Status != ToolResultStatusFailed || !result.Executed || !strings.Contains(result.SafeError, "too large") {
+	if result.Status != core.ToolResultStatusFailed || !result.Executed || !strings.Contains(result.SafeError, "too large") {
 		t.Fatalf("result = %+v, want the failed stand-in that keeps Executed", result)
 	}
-	if len(committed.Parts) != 1 || !strings.Contains(committed.Parts[0].Text, "too large") || committed.ToolResult.Status != ToolResultStatusFailed {
+	if len(committed.Parts) != 1 || !strings.Contains(committed.Parts[0].Text, "too large") || committed.ToolResult.Status != core.ToolResultStatusFailed {
 		t.Fatalf("committed Message = %+v", committed)
 	}
 	stored, _ := h.messages()
@@ -74,8 +76,8 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	}
 
 	// A result that fits is committed as it is.
-	small := ToolResult{CallID: "call-2", Status: ToolResultStatusOK, Executed: true, Content: []ContentPart{{Kind: ContentKindText, Text: "ok"}}}
-	if _, got, err := h.commitToolResult(limits, Message{ID: "m2", Role: RoleToolResult, Parts: cloneParts(small.Content), ToolResult: cloneToolResultPtr(small)}, small); err != nil || got.Status != ToolResultStatusOK {
+	small := core.ToolResult{CallID: "call-2", Status: core.ToolResultStatusOK, Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}
+	if _, got, err := h.commitToolResult(limits, core.Message{ID: "m2", Role: core.RoleToolResult, Parts: cloneParts(small.Content), ToolResult: cloneToolResultPtr(small)}, small); err != nil || got.Status != core.ToolResultStatusOK {
 		t.Fatalf("a result that fits = %+v, %v", got, err)
 	}
 }

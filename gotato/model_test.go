@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // errModel fails every call with err, or waits for its ctx when err is nil.
 type errModel struct{ err error }
 
-func (m errModel) Stream(ctx context.Context, _ ModelRequest) (ModelStream, error) {
+func (m errModel) Stream(ctx context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -19,16 +21,16 @@ func (m errModel) Stream(ctx context.Context, _ ModelRequest) (ModelStream, erro
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m errModel) Config() ModelConfig { return ModelConfig{} }
+func (m errModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
-func runWithModel(t *testing.T, model Model, limits CoreLimits) (RunResult, error) {
+func runWithModel(t *testing.T, model core.Model, limits CoreLimits) (RunResult, error) {
 	t.Helper()
 	session, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	return session.Prompt(context.Background(), UserMessage("go"))
+	return session.Prompt(context.Background(), core.UserMessage("go"))
 }
 
 // A Model that returns a deadline error of its own (an HTTP client timeout)
@@ -36,7 +38,7 @@ func runWithModel(t *testing.T, model Model, limits CoreLimits) (RunResult, erro
 // model_failure, not the caller's deadline.
 func TestProviderTimeoutIsAModelFailure(t *testing.T) {
 	result, err := runWithModel(t, errModel{err: fmt.Errorf("call: %w", context.DeadlineExceeded)}, CoreLimits{})
-	if !IsCode(err, CodeModelFailure) || !Retryable(err) {
+	if !core.IsCode(err, core.CodeModelFailure) || !core.Retryable(err) {
 		t.Fatalf("err = %v, want a retryable model_failure", err)
 	}
 	if result.Status != RunStatusFailed {
@@ -48,7 +50,7 @@ func TestProviderTimeoutIsAModelFailure(t *testing.T) {
 // did, and a negative value turns it off.
 func TestModelCallDeadlineNamesItsLimitAndNegativeDisablesIt(t *testing.T) {
 	result, err := runWithModel(t, errModel{}, CoreLimits{ModelCallDeadline: 50 * time.Millisecond})
-	if !IsCode(err, CodeDeadlineExceeded) || result.Status != RunStatusDeadlineExceeded {
+	if !core.IsCode(err, core.CodeDeadlineExceeded) || result.Status != RunStatusDeadlineExceeded {
 		t.Fatalf("status %q, err %v", result.Status, err)
 	}
 	if got := result.Error.Details["limit"]; got != "50ms" {
@@ -66,7 +68,7 @@ func TestModelCallDeadlineNamesItsLimitAndNegativeDisablesIt(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	result, _ = session.Prompt(ctx, UserMessage("go"))
+	result, _ = session.Prompt(ctx, core.UserMessage("go"))
 	if result.Status != RunStatusDeadlineExceeded || time.Since(started) < 100*time.Millisecond {
 		t.Fatalf("status %q after %v: only the caller's ctx should end the call", result.Status, time.Since(started))
 	}

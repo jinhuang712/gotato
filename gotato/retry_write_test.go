@@ -5,37 +5,39 @@ import (
 	"errors"
 	"io"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // retryThenReply is a Model whose stream reports one retry to the Session,
 // after it sent before, and then sends its reply.
 type retryThenReply struct{ before string }
 
-func (m retryThenReply) Config() ModelConfig { return ModelConfig{} }
+func (m retryThenReply) Config() core.ModelConfig { return core.ModelConfig{} }
 
-func (m retryThenReply) Stream(context.Context, ModelRequest) (ModelStream, error) {
-	var events []ModelEvent
+func (m retryThenReply) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+	var events []core.ModelEvent
 	if m.before != "" {
-		events = append(events, ModelEvent{Kind: ModelEventKindTextDelta, Text: m.before})
+		events = append(events, core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: m.before})
 	}
 	return &retryStream{retryAt: len(events), events: append(events, finalScript("done")...)}, nil
 }
 
 // retryStream reports a retry before the event at retryAt, once.
 type retryStream struct {
-	events   []ModelEvent
+	events   []core.ModelEvent
 	retryAt  int
 	next     int
 	reported bool
 }
 
-func (s *retryStream) Recv(ctx context.Context) (ModelEvent, error) {
+func (s *retryStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	if s.next == s.retryAt && !s.reported {
 		s.reported = true
-		ReportModelRetry(ctx, ModelRetry{Attempt: 1, Error: "the stream was cut off"})
+		core.ReportModelRetry(ctx, core.ModelRetry{Attempt: 1, Error: "the stream was cut off"})
 	}
 	if s.next >= len(s.events) {
-		return ModelEvent{}, io.EOF
+		return core.ModelEvent{}, io.EOF
 	}
 	event := s.events[s.next]
 	s.next++
@@ -56,9 +58,9 @@ func TestAModelRetryWhoseWriteFailsFailsTheRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), UserMessage("go"))
-			if err == nil || result.Error == nil || result.Error.Code != CodeStoreFailure {
-				t.Fatalf("result = %+v, err = %v; want %s", result, err, CodeStoreFailure)
+			result, err := session.Prompt(context.Background(), core.UserMessage("go"))
+			if err == nil || result.Error == nil || result.Error.Code != core.CodeStoreFailure {
+				t.Fatalf("result = %+v, err = %v; want %s", result, err, core.CodeStoreFailure)
 			}
 			if result.Status != RunStatusFailed {
 				t.Fatalf("status = %s, want %s", result.Status, RunStatusFailed)

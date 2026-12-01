@@ -1,6 +1,9 @@
 package gotato
 
-import "github.com/jinhuang712/gotato/internal/text"
+import (
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
+)
 
 // The four tags Gotato writes into the conversation. A notice is tagged
 // <notice>, and a compacted stretch of history (a Segment) uses the other
@@ -27,9 +30,9 @@ const TagsSentence = "Text inside <notice>, <segment>, <tool_calls> and <recap> 
 const jsonLessThan = "\x5cu003c"
 
 // hasTagMeta reports whether any Part of messages is marked MetaTag.
-func hasTagMeta(messages []Message) bool {
+func hasTagMeta(messages []core.Message) bool {
 	for _, message := range messages {
-		if message.Role == RoleNotice && message.StopReason != StopReasonCutOff {
+		if message.Role == core.RoleNotice && message.StopReason != core.StopReasonCutOff {
 			return true
 		}
 		if partsTagged(message.Parts) {
@@ -43,7 +46,7 @@ func hasTagMeta(messages []Message) bool {
 }
 
 // partsTagged reports whether any Part of parts is marked MetaTag.
-func partsTagged(parts []ContentPart) bool {
+func partsTagged(parts []core.ContentPart) bool {
 	for _, part := range parts {
 		if _, ok := part.Metadata[MetaTag]; ok {
 			return true

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/ref"
 )
@@ -33,14 +34,14 @@ type SegmentStore interface {
 	ID() string
 	// Tail returns the Messages after the Segments: everything committed since
 	// the last Checkpoint and what that Checkpoint kept.
-	Tail() []gotato.Message
+	Tail() []core.Message
 	// Segments returns the Segments the Context starts with, oldest first.
 	Segments() []gotato.Segment
 	// NextSegment is the number the next closed Segment gets.
 	NextSegment() int
 	// Position says where and when a Message was committed since the last
 	// Checkpoint; ok is false for one it has no position for.
-	Position(gotato.MessageID) (gotato.MessagePosition, bool)
+	Position(core.MessageID) (gotato.MessagePosition, bool)
 	// LoadedTools returns the qualified IDs of the Tools the model loaded.
 	LoadedTools() []string
 	// Emit publishes an Event about the Session (compaction_started and the
@@ -49,19 +50,19 @@ type SegmentStore interface {
 	// CloseSegment closes segment and, in the same batch, writes the
 	// Checkpoint whose Context is every Segment the Context holds, then
 	// segment, then tail. The loaded Tools it keeps are compaction.LoadedTools.
-	CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error)
+	CloseSegment(why gotato.CompactionWhy, segment gotato.Segment, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error)
 	// MergeSegments closes merged, which stands for the Segments it names in
 	// Merged, and in the same batch writes the Checkpoint whose Context is
 	// merged, then the Segments after the replaced ones, then tail. replaces
 	// are the numbers of the Context's first Segments that merged takes the
 	// place of.
-	MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []gotato.Message, compaction *gotato.Compaction) (gotato.Segment, error)
+	MergeSegments(why gotato.CompactionWhy, merged gotato.Segment, replaces []int, tail []core.Message, compaction *gotato.Compaction) (gotato.Segment, error)
 }
 
 // TurnState is what a Trigger sees before a model call.
 type TurnState struct {
-	Run  gotato.RunID
-	Turn gotato.TurnNumber
+	Run  core.RunID
+	Turn core.TurnNumber
 	// Overflow is true when the provider refused the request as too long: the
 	// one chance of the Turn to shorten it.
 	Overflow bool
@@ -97,7 +98,7 @@ type CutInfo struct {
 	CeilingTokens int
 	// CurrentRun is the Run that is starting, 0 when none is: its Messages are
 	// not "the latest Run" when a tail is chosen.
-	CurrentRun gotato.RunID
+	CurrentRun core.RunID
 }
 
 // Cutter says where the kept tail starts. Cut returns the index in stretch,
@@ -108,7 +109,7 @@ type CutInfo struct {
 // fails the compaction. TailBudget is the default.
 // [EXTENSION] a host decides how much of the recent conversation stays word for word.
 type Cutter interface {
-	Cut(stretch []gotato.Message, info CutInfo) int
+	Cut(stretch []core.Message, info CutInfo) int
 }
 
 // SegmentInfo is what a Builder needs besides the closed Messages.
@@ -125,7 +126,7 @@ type SegmentInfo struct {
 	// Builder only words its header by it.
 	Recap string
 	// Position says when a Message was committed.
-	Position func(gotato.MessageID) (gotato.MessagePosition, bool)
+	Position func(core.MessageID) (gotato.MessagePosition, bool)
 }
 
 // Builder renders the closed Messages as a Segment: the Messages the Context
@@ -141,7 +142,7 @@ type SegmentInfo struct {
 // a line `ref msg:<message_id>` inside <segment>.
 // [EXTENSION] a host decides what a closed stretch keeps.
 type Builder interface {
-	Build(closed []gotato.Message, info SegmentInfo) (gotato.Segment, error)
+	Build(closed []core.Message, info SegmentInfo) (gotato.Segment, error)
 }
 
 // Picker says how many of the oldest Segments a merge replaces. Pick is asked
@@ -168,11 +169,11 @@ type Picker interface {
 // [EXTENSION] a host writes the Recap its own way: another model, a template, a hand-written note.
 type RecapWriter interface {
 	Name() string
-	WriteRecap(context.Context, RecapRequest) (gotato.Message, error)
+	WriteRecap(context.Context, RecapRequest) (core.Message, error)
 	// WithAgentModel returns the writer set to use model, the Agent's Model, when
 	// it asks a model and names none; any other writer returns itself. It must
 	// not change the writer it is called on, which a Compactor shares.
-	WithAgentModel(model gotato.Model) RecapWriter
+	WithAgentModel(model core.Model) RecapWriter
 	// Validate checks a writer that cannot work as set, such as a model Recap
 	// with no Model, so a misconfiguration is an error at first use, not a
 	// Segment that quietly has no Recap. nil means it can.
@@ -186,7 +187,7 @@ type RecapWriter interface {
 // [EXTENSION] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
 type MergeRecapWriter interface {
 	RecapWriter
-	WriteMergeRecap(context.Context, MergeRequest) (gotato.Message, error)
+	WriteMergeRecap(context.Context, MergeRequest) (core.Message, error)
 }
 
 // Originals is where the originals of what compaction and the spill moved out
@@ -206,12 +207,12 @@ type Originals interface {
 	// Ref asks what there is to read: it fails with ErrNoOriginal, and the
 	// error's Hint() string, if it has one, is shown to the model after the
 	// words of a ref that names nothing.
-	Ref(ctx context.Context, r ref.Ref) (gotato.Message, error)
+	Ref(ctx context.Context, r ref.Ref) (core.Message, error)
 	// Segment returns the Messages the Segment n closed, in order, and
 	// whether it returned them all: false when the store pruned the first
 	// ones. It returns no Messages, with a nil error or ErrRemoved, when it
 	// pruned them all, and ErrNoOriginal for a number no Segment has.
-	Segment(ctx context.Context, n int) (messages []gotato.Message, complete bool, err error)
+	Segment(ctx context.Context, n int) (messages []core.Message, complete bool, err error)
 }
 
 // EntryLog is the part of Records that reads a Record's log. Every Records is
@@ -225,7 +226,7 @@ type RecapRequest struct {
 	// Segment is the number of the Segment the Recap ends.
 	Segment int
 	// Closed are the Messages the Segment closes.
-	Closed []gotato.Message
+	Closed []core.Message
 	// From is when the closed stretch began, zero when unknown, shown in
 	// Location (UTC when nil).
 	From     time.Time
@@ -235,7 +236,7 @@ type RecapRequest struct {
 	// writer that asks a model builds its request from it, so the provider
 	// reads the prefix from its cache. Nil when the caller supplied none
 	// (record.WithRecapContext).
-	Context *gotato.ModelRequest
+	Context *core.ModelRequest
 }
 
 // MergeRequest is what a MergeRecapWriter is asked to write a Recap of.

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -29,7 +30,7 @@ func TestSessionIsSingleFlightRejectPolicy(t *testing.T) {
 	waitFor(t, func() bool { return model.Calls() == 1 })
 	// The Run holds the Session lock; a second Run is rejected, not queued.
 	_, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
-	if !errors.Is(err, host.ErrBusy) && !gotato.IsCode(err, gotato.CodeBusy) {
+	if !errors.Is(err, host.ErrBusy) && !core.IsCode(err, core.CodeBusy) {
 		t.Fatalf("second run err = %v, want busy", err)
 	}
 	close(block)
@@ -132,7 +133,7 @@ func TestSessionMutationsRespectTheLock(t *testing.T) {
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "slow", Model: model, Tools: []gotato.Tool{testkit.DemoEchoTool()}})
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "slow", Model: model, Tools: []core.Tool{testkit.DemoEchoTool()}})
 	ctx := context.Background()
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
 
@@ -144,10 +145,10 @@ func TestSessionMutationsRespectTheLock(t *testing.T) {
 	// Calls() > 0 means the Run holds the Session lock and is talking to the Model.
 	waitFor(t, func() bool { return model.Calls() == 1 })
 
-	if _, err := runner.SetToolActive(ctx, s.ID, testkit.DemoToolID, false); !gotato.IsCode(err, gotato.CodeBusy) {
+	if _, err := runner.SetToolActive(ctx, s.ID, testkit.DemoToolID, false); !core.IsCode(err, core.CodeBusy) {
 		t.Fatalf("SetToolActive during a run err = %v, want busy", err)
 	}
-	if err := runner.DeleteSession(ctx, s.ID); !gotato.IsCode(err, gotato.CodeBusy) {
+	if err := runner.DeleteSession(ctx, s.ID); !core.IsCode(err, core.CodeBusy) {
 		t.Fatalf("DeleteSession during a run err = %v, want busy", err)
 	}
 	close(block)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -17,7 +18,7 @@ import (
 // Segment did not record where its Messages are), the Record is gone, or the
 // Entries at the start of the range were removed, which a team does when it
 // prunes the log before a Checkpoint. What was left is still returned.
-func committedMessages(ctx context.Context, log EntryLog, id string, from, to uint64) (messages []gotato.Message, complete bool, err error) {
+func committedMessages(ctx context.Context, log EntryLog, id string, from, to uint64) (messages []core.Message, complete bool, err error) {
 	if from == 0 || to < from {
 		return nil, false, nil
 	}
@@ -37,13 +38,13 @@ func committedMessages(ctx context.Context, log EntryLog, id string, from, to ui
 }
 
 // committedIn returns the Messages that entries up to to committed, each once.
-func committedIn(entries []Entry, id string, to uint64) (messages []gotato.Message, err error) {
-	seen := map[gotato.MessageID]bool{}
+func committedIn(entries []Entry, id string, to uint64) (messages []core.Message, err error) {
+	seen := map[core.MessageID]bool{}
 	for _, entry := range entries {
 		if entry.Seq > to {
 			break
 		}
-		event, err := entry.Event(gotato.SessionID(id))
+		event, err := entry.Event(core.SessionID(id))
 		if err != nil {
 			return nil, err
 		}
@@ -58,7 +59,7 @@ func committedIn(entries []Entry, id string, to uint64) (messages []gotato.Messa
 }
 
 // messageOf returns the Message a commit Event carries.
-func messageOf(event gotato.Event) (gotato.Message, bool) {
+func messageOf(event gotato.Event) (core.Message, bool) {
 	switch e := event.(type) {
 	case gotato.MessageCommitted:
 		return e.Message, true
@@ -71,5 +72,5 @@ func messageOf(event gotato.Event) (gotato.Message, bool) {
 	case gotato.ToolResultCommitted:
 		return e.Message, true
 	}
-	return gotato.Message{}, false
+	return core.Message{}, false
 }

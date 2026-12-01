@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -15,7 +16,7 @@ import (
 // is the Message the Record starts with (it carries the reference).
 type spill struct {
 	id, body string
-	holder   *gotato.Message
+	holder   *core.Message
 	padTo    uint64
 }
 
@@ -33,18 +34,18 @@ func spillRecord(t *testing.T, st store.Records, sp spill) {
 		t.Fatal(err)
 	}
 	for w.Record().Head()+1 < padTo {
-		if _, err := w.Write(ctx, []gotato.Event{gotato.MetadataChanged{Header: gotato.NewHeader(gotato.SessionID(id), "", 0), Key: "k", Value: "v"}}); err != nil {
+		if _, err := w.Write(ctx, []gotato.Event{gotato.MetadataChanged{Header: gotato.NewHeader(core.SessionID(id), "", 0), Key: "k", Value: "v"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := w.Write(ctx, []gotato.Event{gotato.ToolResultSpilled{
-		Header: gotato.NewHeader(gotato.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body}}); err != nil {
+		Header: gotato.NewHeader(core.SessionID(id), "", 0), CallID: "call-1", ToolID: "t", Bytes: len(body), Body: body}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func spilledHolder() gotato.Message {
-	return gotato.Message{ID: "m1", Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "call-1", Spilled: &gotato.SpilledResult{Seq: 5, Bytes: 10}}}
+func spilledHolder() core.Message {
+	return core.Message{ID: "m1", Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "call-1", Spilled: &core.SpilledResult{Seq: 5, Bytes: 10}}}
 }
 
 // A fork reads a spilled body from its parent's log. When the parent is deleted

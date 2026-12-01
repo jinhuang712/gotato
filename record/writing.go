@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -30,7 +31,7 @@ func (s *Record) startWriting(instance string) {
 // attach makes the Record instance's, with its log on, and returns who held
 // the Claim, whether that holder was using the Session (busy, or a Run not
 // ended), and the Run that started and never ended, if any.
-func (s *Record) attach(instance string) (holder Claim, busy bool, running gotato.RunID) {
+func (s *Record) attach(instance string) (holder Claim, busy bool, running core.RunID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.instance = instance
@@ -47,7 +48,7 @@ func (s *Record) attach(instance string) (holder Claim, busy bool, running gotat
 // Claim already writes it again: it takes the next position too, so when
 // another Instance claims the Record at the same moment, exactly one of the
 // two writes lands, and the other sees a conflict before it calls the model.
-func (s *Record) takeOver(instance string, why gotato.ClaimWhy, running gotato.RunID) {
+func (s *Record) takeOver(instance string, why gotato.ClaimWhy, running core.RunID) {
 	s.mu.Lock()
 	s.busy = true
 	s.mu.Unlock()

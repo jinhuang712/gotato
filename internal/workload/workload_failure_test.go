@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -52,7 +53,7 @@ type rig struct {
 
 	mu       sync.Mutex
 	fault    rigFault
-	requests []gotato.ModelRequest
+	requests []core.ModelRequest
 	started  chan struct{}
 }
 
@@ -75,23 +76,23 @@ type rigModel struct{ r *rig }
 
 type midstreamError struct{ sent bool }
 
-func (m *midstreamError) Recv(context.Context) (gotato.ModelEvent, error) {
+func (m *midstreamError) Recv(context.Context) (core.ModelEvent, error) {
 	if !m.sent {
 		m.sent = true
-		return gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: "half a rep"}, nil
+		return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: "half a rep"}, nil
 	}
-	return gotato.ModelEvent{}, errProvider
+	return core.ModelEvent{}, errProvider
 }
 
 func (*midstreamError) Close() error { return nil }
 
 type scripted struct {
-	events []gotato.ModelEvent
+	events []core.ModelEvent
 }
 
-func (s *scripted) Recv(context.Context) (gotato.ModelEvent, error) {
+func (s *scripted) Recv(context.Context) (core.ModelEvent, error) {
 	if len(s.events) == 0 {
-		return gotato.ModelEvent{}, io.EOF
+		return core.ModelEvent{}, io.EOF
 	}
 	e := s.events[0]
 	s.events = s.events[1:]
@@ -100,15 +101,15 @@ func (s *scripted) Recv(context.Context) (gotato.ModelEvent, error) {
 
 func (*scripted) Close() error { return nil }
 
-func (m rigModel) Stream(_ context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m rigModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	f, _ := m.r.current()
-	messages := make([]gotato.Message, len(request.Messages))
+	messages := make([]core.Message, len(request.Messages))
 	for i, msg := range request.Messages {
 		messages[i] = msg.Clone()
 	}
 	request.Messages = messages
 	last := messages[len(messages)-1]
-	afterTool := last.Role == gotato.RoleToolResult
+	afterTool := last.Role == core.RoleToolResult
 	m.r.mu.Lock()
 	m.r.requests = append(m.r.requests, request)
 	m.r.mu.Unlock()
@@ -120,25 +121,25 @@ func (m rigModel) Stream(_ context.Context, request gotato.ModelRequest) (gotato
 	}
 	switch {
 	case afterTool:
-		return &scripted{[]gotato.ModelEvent{{Kind: gotato.ModelEventKindTextDelta, Text: "done"}, {Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonEndTurn}}}, nil
-	case strings.Contains(gotato.TextOf(last), "use-tool"):
-		call := gotato.ToolCall{ID: "call-" + gotato.ToolCallID(gotato.TextOf(last)[len("use-tool "):]), ToolID: "probe", Arguments: []byte(`{}`)}
-		return &scripted{[]gotato.ModelEvent{{Kind: gotato.ModelEventKindToolCall, ToolCall: &call}, {Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonToolCalls}}}, nil
+		return &scripted{[]core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, nil
+	case strings.Contains(core.TextOf(last), "use-tool"):
+		call := core.ToolCall{ID: "call-" + core.ToolCallID(core.TextOf(last)[len("use-tool "):]), ToolID: "probe", Arguments: []byte(`{}`)}
+		return &scripted{[]core.ModelEvent{{Kind: core.ModelEventKindToolCall, ToolCall: &call}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}}}, nil
 	default:
-		return &scripted{[]gotato.ModelEvent{{Kind: gotato.ModelEventKindTextDelta, Text: "ok"}, {Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonEndTurn}}}, nil
+		return &scripted{[]core.ModelEvent{{Kind: core.ModelEventKindTextDelta, Text: "ok"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, nil
 	}
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m rigModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m rigModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 type rigTool struct{ r *rig }
 
-func (rigTool) Spec() gotato.ToolSpec {
-	return gotato.ToolSpec{ID: "probe", Name: "probe", Description: "a probe", InputSchema: []byte(`{"type":"object"}`)}
+func (rigTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "probe", Name: "probe", Description: "a probe", InputSchema: []byte(`{"type":"object"}`)}
 }
 
-func (t rigTool) Execute(ctx context.Context, _ gotato.ToolUse, _ gotato.ToolProgressFunc) (gotato.ToolResult, error) {
+func (t rigTool) Execute(ctx context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	f, started := t.r.current()
 	switch f.tool {
 	case "panic":
@@ -146,9 +147,9 @@ func (t rigTool) Execute(ctx context.Context, _ gotato.ToolUse, _ gotato.ToolPro
 	case "hang":
 		close(started)
 		<-ctx.Done()
-		return gotato.ToolResult{}, ctx.Err()
+		return core.ToolResult{}, ctx.Err()
 	}
-	return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "probed"}}}, nil
+	return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "probed"}}}, nil
 }
 
 // flakyStore counts the writes made through it since its last reset, keeps
@@ -160,7 +161,7 @@ type flakyStore struct {
 	mu     sync.Mutex
 	writes int
 	failAt int
-	states [][]gotato.Message
+	states [][]core.Message
 }
 
 func (s *flakyStore) store() store.Store { return store.Store{Records: s, Liveness: s} }
@@ -206,7 +207,7 @@ func newRig(t *testing.T) (*rig, *flakyStore) {
 	st := &flakyStore{Records: mem, Liveness: mem}
 	r := &rig{t: t, store: st}
 	runner, err := host.New(workload.WithAgents(host.Config{Store: st.store()}, []profile.AgentProfile{{
-		Name: "probe", Model: rigModel{r}, Tools: []gotato.Tool{rigTool{r}},
+		Name: "probe", Model: rigModel{r}, Tools: []core.Tool{rigTool{r}},
 	}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +220,7 @@ func newRig(t *testing.T) (*rig, *flakyStore) {
 
 // seed creates a Session and plays one finished Run on it, so the fault
 // strikes a Session with history.
-func (r *rig) seed() (string, []gotato.Message) {
+func (r *rig) seed() (string, []core.Message) {
 	r.t.Helper()
 	ctx := context.Background()
 	s, err := r.runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "probe"})
@@ -232,7 +233,7 @@ func (r *rig) seed() (string, []gotato.Message) {
 	return s.ID, r.load(s.ID)
 }
 
-func (r *rig) load(id string) []gotato.Message {
+func (r *rig) load(id string) []core.Message {
 	r.t.Helper()
 	loaded, err := store.Open(context.Background(), r.store, id)
 	if err != nil {
@@ -285,7 +286,7 @@ func wantSettled(t *testing.T, res host.RunResponse, want gotato.RunStatus) {
 // wantUsable checks the other promises of O5 after a fault: the Record
 // holds the steps committed before it, and the next Run on a healthy
 // Session succeeds with a first request that holds what the store holds.
-func (r *rig) wantUsable(id string, before []gotato.Message) {
+func (r *rig) wantUsable(id string, before []core.Message) {
 	r.t.Helper()
 	r.heal()
 	after := r.load(id)
@@ -297,10 +298,10 @@ func (r *rig) wantUsable(id string, before []gotato.Message) {
 		r.t.Fatalf("the next Run = %+v, %v", res.Result, err)
 	}
 	r.mu.Lock()
-	var first gotato.ModelRequest
+	var first core.ModelRequest
 	for _, request := range r.requests {
 		// The next Run's first request is the first one that holds its prompt.
-		if strings.Contains(gotato.TextOf(request.Messages[len(request.Messages)-1]), "use-tool next") {
+		if strings.Contains(core.TextOf(request.Messages[len(request.Messages)-1]), "use-tool next") {
 			first = request
 			break
 		}
@@ -367,7 +368,7 @@ func testToolPanics(t *testing.T) {
 	// The panic is a failed tool call the model is told about.
 	var failed bool
 	for _, m := range r.load(id)[len(before):] {
-		if m.ToolResult != nil && m.ToolResult.Status != gotato.ToolResultStatusOK {
+		if m.ToolResult != nil && m.ToolResult.Status != core.ToolResultStatusOK {
 			failed = true
 		}
 	}
@@ -471,7 +472,7 @@ func wantFailedWriteSettled(t *testing.T, n, writes int, res host.RunResponse, e
 
 // wantRecordAfterFailedWrite checks the Record of Session id after write n
 // failed: states holds the Messages after each write of the clean Run.
-func (r *rig) wantRecordAfterFailedWrite(id string, n int, before []gotato.Message, states [][]gotato.Message) {
+func (r *rig) wantRecordAfterFailedWrite(id string, n int, before []core.Message, states [][]core.Message) {
 	t := r.t
 	t.Helper()
 	// The Record holds what the write before the failed one left,
@@ -563,8 +564,8 @@ func testSinkStops(t *testing.T) {
 
 // unrepaired leaves out the answers that opening a Session adds to tool calls
 // left open.
-func unrepaired(messages []gotato.Message) []gotato.Message {
-	var out []gotato.Message
+func unrepaired(messages []core.Message) []core.Message {
+	var out []core.Message
 	for _, m := range messages {
 		if !strings.HasPrefix(string(m.ID), "repair-") {
 			out = append(out, m)
@@ -587,7 +588,7 @@ type faultStore struct {
 
 	mu       sync.Mutex
 	writes   int
-	states   [][]gotato.Message
+	states   [][]core.Message
 	instance string // the ID of the Liveness row the Runner renews
 	buried   bool
 }
@@ -736,10 +737,10 @@ func TestEmbeddedCallerSeesARefusalAsNotRun(t *testing.T) {
 			t.Fatal(err)
 		}
 		res, err := r.runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hello"})
-		if !gotato.NotRun(err) {
+		if !core.NotRun(err) {
 			t.Fatalf("Run on a draining instance = %v, want an error that says not run", err)
 		}
-		if !gotato.Retryable(err) || !gotato.IsCode(err, host.CodeDraining) {
+		if !core.Retryable(err) || !core.IsCode(err, host.CodeDraining) {
 			t.Fatalf("Run on a draining instance = %v, want draining and retryable", err)
 		}
 		if res.Result.Status != "" {
@@ -750,11 +751,11 @@ func TestEmbeddedCallerSeesARefusalAsNotRun(t *testing.T) {
 	t.Run("a Session that does not exist", func(t *testing.T) {
 		r, _ := newRig(t)
 		res, err := r.runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hello"})
-		if !gotato.IsCode(err, gotato.CodeNotFound) || !errors.Is(err, record.ErrNotFound) {
+		if !core.IsCode(err, core.CodeNotFound) || !errors.Is(err, record.ErrNotFound) {
 			t.Fatalf("Run on a missing Session = %v, want not_found", err)
 		}
-		if !gotato.NotRun(err) || gotato.Retryable(err) || res.Result.Status != "" {
-			t.Fatalf("Run on a missing Session: not run %v, retryable %v, status %q", gotato.NotRun(err), gotato.Retryable(err), res.Result.Status)
+		if !core.NotRun(err) || core.Retryable(err) || res.Result.Status != "" {
+			t.Fatalf("Run on a missing Session: not run %v, retryable %v, status %q", core.NotRun(err), core.Retryable(err), res.Result.Status)
 		}
 	})
 }
@@ -778,14 +779,14 @@ func TestEmbeddedCallerSeesALostFinalWrite(t *testing.T) {
 		if res.Result.Status != gotato.RunStatusFailed {
 			t.Fatalf("status = %q (err %v), want %q", res.Result.Status, err, gotato.RunStatusFailed)
 		}
-		if res.Result.Error == nil || !gotato.IsCode(res.Result.Error, gotato.CodeStoreFailure) {
+		if res.Result.Error == nil || !core.IsCode(res.Result.Error, core.CodeStoreFailure) {
 			t.Fatalf("result error = %v, want store_failure", res.Result.Error)
 		}
 		if !errors.Is(err, host.ErrNotPersisted) {
 			t.Fatalf("err = %v, want ErrNotPersisted", err)
 		}
-		if !gotato.Retryable(err) || gotato.NotRun(err) {
-			t.Fatalf("a failed final write: retryable %v, not run %v, want retryable and not known to be not run", gotato.Retryable(err), gotato.NotRun(err))
+		if !core.Retryable(err) || core.NotRun(err) {
+			t.Fatalf("a failed final write: retryable %v, not run %v, want retryable and not known to be not run", core.Retryable(err), core.NotRun(err))
 		}
 	})
 

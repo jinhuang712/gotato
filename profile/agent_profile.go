@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/record"
 )
@@ -54,10 +55,10 @@ func (m ToolSetMode) valid() bool {
 	return false
 }
 
-// ToolSet is a gotato.ToolSet an AgentProfile installs, with how the Model
+// ToolSet is a core.ToolSet an AgentProfile installs, with how the Model
 // sees it.
 type ToolSet struct {
-	Set  gotato.ToolSet
+	Set  core.ToolSet
 	Mode ToolSetMode
 }
 
@@ -73,9 +74,9 @@ type ToolSet struct {
 // mutable Run state.
 //
 // Three fields give a profile its Tools; each has one job:
-//   - Tools: Go Tools (gotato.NewFuncTool and the like), fixed for the
+//   - Tools: Go Tools (core.NewFuncTool and the like), fixed for the
 //     profile's life.
-//   - ToolSets: a gotato.ToolSet, such as an MCP server's, and how the Model
+//   - ToolSets: a core.ToolSet, such as an MCP server's, and how the Model
 //     sees it (listed, always visible, or folded behind search_tools).
 //   - ToolSources: Tools that change between Turns, asked again at the
 //     start of each Turn. A ToolSet is not a ToolSources entry.
@@ -88,18 +89,18 @@ type AgentProfile struct {
 	Name string
 	// Model is the model client. ModelName is its name in the Catalog, which a
 	// stored profile names, and the label the Runner records for a Session.
-	Model       gotato.Model
+	Model       core.Model
 	ModelName   string
 	Instruction string
 	// Tools are Go Tools, the same for every Turn.
-	Tools []gotato.Tool
+	Tools []core.Tool
 	// ToolSets are the ToolSets the profile installs, each with a Mode. A Tool of
 	// one is under MaxEffect like any other.
 	ToolSets []ToolSet
 	// ToolSources supply Tools that change between Turns (gotato.ToolSource).
 	// Tools, ToolSources, read_result and read_segment are one ToolSource to
 	// the Session: a Tool ID that two of them supply fails it whole, as any
-	// bad Tool does (gotato.Tool). A ToolSet goes in ToolSets instead.
+	// bad Tool does (core.Tool). A ToolSet goes in ToolSets instead.
 	ToolSources []gotato.ToolSource
 	// ToolSearcher replaces the built-in search of search_tools
 	// (gotato.ToolSearcher). Nil keeps the built-in one.
@@ -107,11 +108,11 @@ type AgentProfile struct {
 	// MaxEffect is the highest Effect a Tool of this profile may have. A Tool
 	// above it is hidden from the model and from Runner.Tools, and no Session
 	// can switch it on. Empty means no cap (gotato.WithMaxEffect).
-	MaxEffect gotato.ToolEffect
+	MaxEffect core.ToolEffect
 	// Sampling is the sampling and reasoning hints sent on every model call
 	// of the profile's Sessions, over the Model's own defaults
 	// (gotato.WithSampling). It sets hints only, never a model's Facts.
-	Sampling gotato.Sampling
+	Sampling core.Sampling
 	// Extensions are installed after the Runner's own, in this order
 	// (gotato.WithExtension).
 	Extensions []any
@@ -169,6 +170,6 @@ func (p AgentProfile) validate() error {
 }
 
 // invalid is an invalid_argument error with a message of this package.
-func invalid(message string) *gotato.RuntimeError {
-	return gotato.ErrorOf(gotato.CodeInvalidArgument, "profile: "+message)
+func invalid(message string) *core.RuntimeError {
+	return core.ErrorOf(core.CodeInvalidArgument, "profile: "+message)
 }

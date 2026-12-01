@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
@@ -95,9 +96,9 @@ type resolvingSet struct {
 	release chan struct{}
 }
 
-func (resolvingSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: "resolving"} }
+func (resolvingSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: "resolving"} }
 
-func (s resolvingSet) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (s resolvingSet) Tools(ctx context.Context) ([]core.Tool, error) {
 	s.entered <- ctx
 	select {
 	case <-ctx.Done():
@@ -138,7 +139,7 @@ func TestAbortCancelsToolSetResolution(t *testing.T) {
 	}
 	canceled := resolving.Err()
 	close(set.release)
-	if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("the aborted Run ended with %v, want canceled", err)
 	}
 	if canceled == nil {
@@ -155,7 +156,7 @@ func TestDrainCancelsToolSetResolution(t *testing.T) {
 	_ = r.Drain(ctx)
 	canceled := resolving.Err()
 	close(set.release)
-	if err := <-done; !gotato.IsCode(err, gotato.CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("the drained Run ended with %v, want canceled", err)
 	}
 	if canceled == nil {
@@ -173,11 +174,11 @@ func TestDrainCancelsToolSetResolution(t *testing.T) {
 type wireSetup struct {
 	wire  model.WireAPI
 	path  string
-	model gotato.ModelConfig
+	model core.ModelConfig
 }
 
-func unknownWindow(name string) gotato.ModelConfig {
-	return gotato.ModelConfig{Name: name, Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}}
+func unknownWindow(name string) core.ModelConfig {
+	return core.ModelConfig{Name: name, Facts: core.ModelFacts{Window: core.WindowUnknown()}}
 }
 
 var fakeModelWires = []struct {
@@ -290,7 +291,7 @@ func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t
 			// The directive makes the fake refuse every time, as a window the history
 			// cannot get under would.
 			result, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "charlie [quirk:overflow]"})
-			if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
+			if !core.IsCode(err, core.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
 			if n := len(fake.Requests()); n != 4 {
@@ -354,7 +355,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 			}
 			before := len(fake.Requests())
 			result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "delta [quirk:overflow-midstream]"})
-			if !gotato.IsCode(err, gotato.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
+			if !core.IsCode(err, core.CodeContextOverflow) || result.Result.Status != gotato.RunStatusFailed {
 				t.Fatalf("delta: %+v, %v", result, err)
 			}
 			if requests := fake.Requests()[before:]; len(requests) != 1 || requests[0].Outcome != "overflow-midstream" {
@@ -454,7 +455,7 @@ type deadlineProbe struct {
 	has      bool
 }
 
-func (p *deadlineProbe) Before(ctx context.Context, _ gotato.ToolUse) (gotato.PreToolDecision, error) {
+func (p *deadlineProbe) Before(ctx context.Context, _ core.ToolUse) (gotato.PreToolDecision, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.deadline, p.has = ctx.Deadline()
@@ -469,8 +470,8 @@ func runDeadline(t *testing.T, ctx context.Context, runTimeout, requestTimeout t
 	probe := &deadlineProbe{}
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:       "probe",
-		Model:      testkit.NewFakeModel(testkit.ToolCalls(gotato.ToolCall{ID: "c1", ToolID: "lookup", Arguments: []byte(`{}`)}), testkit.Text("done")),
-		Tools:      []gotato.Tool{testkit.NewFakeTool("lookup", "found")},
+		Model:      testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "c1", ToolID: "lookup", Arguments: []byte(`{}`)}), testkit.Text("done")),
+		Tools:      []core.Tool{testkit.NewFakeTool("lookup", "found")},
 		Extensions: []any{probe},
 		RunTimeout: runTimeout,
 	})
@@ -528,7 +529,7 @@ type askerProbe struct {
 	exec   []string
 }
 
-func (p *askerProbe) Before(ctx context.Context, _ gotato.ToolUse) (gotato.PreToolDecision, error) {
+func (p *askerProbe) Before(ctx context.Context, _ core.ToolUse) (gotato.PreToolDecision, error) {
 	who, _ := ctx.Value(askerKey{}).(string)
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -540,7 +541,7 @@ func (p *askerProbe) Before(ctx context.Context, _ gotato.ToolUse) (gotato.PreTo
 // a Tool in that Run, and a later Run of the same Session sees its own caller's.
 func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
 	probe := &askerProbe{}
-	tool, err := gotato.NewFuncTool("whoami", "reports the asker", func(ctx context.Context, _ struct{}) (string, error) {
+	tool, err := core.NewFuncTool("whoami", "reports the asker", func(ctx context.Context, _ struct{}) (string, error) {
 		who, _ := ctx.Value(askerKey{}).(string)
 		probe.mu.Lock()
 		defer probe.mu.Unlock()
@@ -551,12 +552,12 @@ func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := func(id string) testkit.Script {
-		return testkit.ToolCalls(gotato.ToolCall{ID: gotato.ToolCallID(id), ToolID: "whoami", Arguments: []byte(`{}`)})
+		return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(id), ToolID: "whoami", Arguments: []byte(`{}`)})
 	}
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:       "asker",
 		Model:      testkit.NewFakeModel(call("c1"), testkit.Text("one"), call("c2"), testkit.Text("two")),
-		Tools:      []gotato.Tool{tool},
+		Tools:      []core.Tool{tool},
 		Extensions: []any{probe},
 	})
 	first, err := runner.Run(context.WithValue(context.Background(), askerKey{}, "ann"), host.RunRequest{Prompt: "go"})
@@ -579,7 +580,7 @@ func TestAValueInTheCallersCtxReachesBeforeAndExecute(t *testing.T) {
 
 // A Run that outlasts its deadline settles as deadline_exceeded.
 func TestARunPastItsRunTimeoutSettlesAsDeadlineExceeded(t *testing.T) {
-	model := testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	model := testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	})
@@ -595,8 +596,8 @@ func TestARunPastItsRunTimeoutSettlesAsDeadlineExceeded(t *testing.T) {
 func TestANegativeRequestTimeoutIsRefused(t *testing.T) {
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}, RunTimeout: time.Minute})
 	_, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go", Timeout: -time.Second})
-	var re *gotato.RuntimeError
-	if !errors.As(err, &re) || re.Code != gotato.CodeInvalidArgument || !re.NotRun {
+	var re *core.RuntimeError
+	if !errors.As(err, &re) || re.Code != core.CodeInvalidArgument || !re.NotRun {
 		t.Fatalf("Run with a negative Timeout = %v, want invalid_argument and not run", err)
 	}
 }
@@ -608,16 +609,16 @@ type peekingModel struct {
 	mu    sync.Mutex
 	id    string
 	calls int
-	seen  []gotato.Message
+	seen  []core.Message
 }
 
-func (m *peekingModel) Stream(ctx context.Context, _ gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *peekingModel) Stream(ctx context.Context, _ core.ModelRequest) (core.ModelStream, error) {
 	m.mu.Lock()
 	m.calls++
 	call, id := m.calls, m.id
 	m.mu.Unlock()
 	if call == 1 {
-		return testkit.NewFakeModel(testkit.ToolCalls(gotato.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)})).Stream(ctx, gotato.ModelRequest{})
+		return testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)})).Stream(ctx, core.ModelRequest{})
 	}
 	stored, err := store.Open(ctx, m.store.Records, id)
 	if err != nil {
@@ -626,17 +627,17 @@ func (m *peekingModel) Stream(ctx context.Context, _ gotato.ModelRequest) (gotat
 	m.mu.Lock()
 	m.seen = stored.Messages()
 	m.mu.Unlock()
-	return testkit.NewFakeModel(testkit.Text("done")).Stream(ctx, gotato.ModelRequest{})
+	return testkit.NewFakeModel(testkit.Text("done")).Stream(ctx, core.ModelRequest{})
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *peekingModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *peekingModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
 	store := memStore()
 	model := &peekingModel{store: store}
 	runner, err := host.New(host.Config{Store: store, Profiles: registry(t, profile.AgentProfile{
-		Name: "lookup", Model: model, Tools: []gotato.Tool{testkit.NewFakeTool("lookup", "found")},
+		Name: "lookup", Model: model, Tools: []core.Tool{testkit.NewFakeTool("lookup", "found")},
 	}), DefaultAgent: "lookup"})
 	if err != nil {
 		t.Fatal(err)
@@ -652,7 +653,7 @@ func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
 	}
 	// Before the second model call, the store held the prompt, the reply
 	// that called the tool, and the tool's result.
-	if len(model.seen) != 3 || model.seen[2].ToolResult == nil || model.seen[2].ToolResult.CallID != "call-1" || gotato.TextOf(model.seen[2]) != "found" {
+	if len(model.seen) != 3 || model.seen[2].ToolResult == nil || model.seen[2].ToolResult.CallID != "call-1" || core.TextOf(model.seen[2]) != "found" {
 		t.Fatalf("the store held %+v before the second model call", model.seen)
 	}
 }
@@ -693,13 +694,13 @@ func (s *crashingStore) Append(ctx context.Context, id string, after uint64, ent
 
 func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 	backing := memStore()
-	agent := func(model gotato.Model) profile.AgentProfile {
-		return profile.AgentProfile{Name: "lookup", Model: model, Tools: []gotato.Tool{testkit.NewFakeTool("lookup", "found")}}
+	agent := func(model core.Model) profile.AgentProfile {
+		return profile.AgentProfile{Name: "lookup", Model: model, Tools: []core.Tool{testkit.NewFakeTool("lookup", "found")}}
 	}
 	// A short TTL lets the crashed instance's row expire quickly. The instance
 	// that takes over is alive, so its TTL is long.
 	crashLiveness := host.Heartbeat{TTL: 100 * time.Millisecond, Wait: 2 * time.Second}
-	crashing, err := host.New(host.Config{Store: asStore(&crashingStore{parts: partsOf(backing)}), Heartbeat: crashLiveness, Profiles: registry(t, agent(testkit.NewFakeModel(testkit.ToolCalls(gotato.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)})))), DefaultAgent: agent(testkit.NewFakeModel(testkit.ToolCalls(gotato.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)}))).Name})
+	crashing, err := host.New(host.Config{Store: asStore(&crashingStore{parts: partsOf(backing)}), Heartbeat: crashLiveness, Profiles: registry(t, agent(testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)})))), DefaultAgent: agent(testkit.NewFakeModel(testkit.ToolCalls(core.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)}))).Name})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -722,7 +723,7 @@ func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
-	var answer *gotato.ToolResult
+	var answer *core.ToolResult
 	for _, message := range request.Messages {
 		if message.ToolResult != nil && message.ToolResult.CallID == "call-1" {
 			answer = message.ToolResult

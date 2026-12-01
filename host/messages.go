@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // MessageKind says where a message takes effect in a Run.
@@ -108,7 +108,7 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 		return MessageResult{}, notRunError(invalid)
 	}
 	result := MessageResult{SessionID: request.SessionID, RequestID: request.RequestID}
-	message := gotato.UserMessage(request.Text)
+	message := core.UserMessage(request.Text)
 	message.ID = newMessageID()
 	queued, waited, err := r.queueToLiveRun(ctx, request, message)
 	if err != nil {
@@ -131,14 +131,14 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 }
 
 // validate reports why a message cannot be sent, as an invalid_argument error.
-func (m MessageRequest) validate() *gotato.RuntimeError {
+func (m MessageRequest) validate() *core.RuntimeError {
 	switch {
 	case strings.TrimSpace(m.SessionID) == "":
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, "host: session ID is required")
+		return core.ErrorOf(core.CodeInvalidArgument, "host: session ID is required")
 	case !m.Kind.Valid():
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, "host: unknown message kind "+string(m.Kind))
+		return core.ErrorOf(core.CodeInvalidArgument, "host: unknown message kind "+string(m.Kind))
 	case strings.TrimSpace(m.Text) == "":
-		return gotato.ErrorOf(gotato.CodeInvalidArgument, "host: message text is required")
+		return core.ErrorOf(core.CodeInvalidArgument, "host: message text is required")
 	}
 	return nil
 }
@@ -147,7 +147,7 @@ func (m MessageRequest) validate() *gotato.RuntimeError {
 // reports whether a Run took it. When none did, no Run is going, and waited
 // says the loop had to wait for a Run that was only ending to release the
 // Session.
-func (r *Runner) queueToLiveRun(ctx context.Context, request MessageRequest, message gotato.Message) (queued, waited bool, err error) {
+func (r *Runner) queueToLiveRun(ctx context.Context, request MessageRequest, message core.Message) (queued, waited bool, err error) {
 	for attempt := 0; ; attempt++ {
 		if attempt > 0 {
 			r.sendRetried()
@@ -179,7 +179,7 @@ func (r *Runner) sendRetried() {
 
 // queueOnce hands the message to the Run in flight on this Instance, when
 // there is one, and reports whether it took it.
-func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message gotato.Message) (bool, error) {
+func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message core.Message) (bool, error) {
 	handle, err := r.liveRun(ctx, request.SessionID)
 	if err != nil || handle == nil {
 		return false, err
@@ -190,7 +190,7 @@ func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message 
 // sendToRun hands the message to the live Session of the Run handle, and
 // reports whether it took it. When the live Session has no Run to take it any
 // more, it waits for the live Session to change and reports no error.
-func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message gotato.Message) (bool, error) {
+func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message core.Message) (bool, error) {
 	err := handle.send(ctx, request.Kind, message)
 	switch {
 	case err == nil:
@@ -229,13 +229,13 @@ func (r *Runner) endingRun(ctx context.Context, sessionID string) (bool, error) 
 
 // gone reports a live Session that has no Run to take a message any more.
 func gone(err error) bool {
-	return gotato.IsCode(err, gotato.CodeSessionClosing) || gotato.IsCode(err, gotato.CodeSessionClosed) || gotato.IsCode(err, gotato.CodeInvalidState)
+	return core.IsCode(err, core.CodeSessionClosing) || core.IsCode(err, core.CodeSessionClosed) || core.IsCode(err, core.CodeInvalidState)
 }
 
-func newMessageID() gotato.MessageID {
+func newMessageID() core.MessageID {
 	var buf [8]byte
 	_, _ = rand.Read(buf[:])
-	return gotato.MessageID("message-" + hex.EncodeToString(buf[:]))
+	return core.MessageID("message-" + hex.EncodeToString(buf[:]))
 }
 
 // liveRun returns the Run going on this Instance for a Session that has a live

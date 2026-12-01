@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/profile"
@@ -17,9 +18,9 @@ import (
 // namedSet is a ToolSet with no Tools, enough to be named.
 type namedSet string
 
-func (n namedSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: string(n)} }
+func (n namedSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: string(n)} }
 
-func (namedSet) Tools(context.Context) ([]gotato.Tool, error) { return nil, nil }
+func (namedSet) Tools(context.Context) ([]core.Tool, error) { return nil, nil }
 
 var (
 	modelA = testkit.NewFakeModel()
@@ -29,9 +30,9 @@ var (
 func catalog(t *testing.T) *profile.Catalog {
 	t.Helper()
 	c, err := profile.NewCatalog(
-		map[string]gotato.Model{"a": modelA, "b": modelB},
-		[]gotato.Tool{testkit.NewFakeTool("search", "s"), testkit.NewFakeTool("write", "w"), testkit.NewFakeTool("spare", "x")},
-		[]gotato.ToolSet{namedSet("docs"), namedSet("mail")},
+		map[string]core.Model{"a": modelA, "b": modelB},
+		[]core.Tool{testkit.NewFakeTool("search", "s"), testkit.NewFakeTool("write", "w"), testkit.NewFakeTool("spare", "x")},
+		[]core.ToolSet{namedSet("docs"), namedSet("mail")},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -42,10 +43,10 @@ func catalog(t *testing.T) *profile.Catalog {
 func inline() profile.AgentProfile {
 	return profile.AgentProfile{
 		Name: "writer", Model: modelA, ModelName: "a", Instruction: "write",
-		Tools:     []gotato.Tool{testkit.NewFakeTool("search", "s"), testkit.NewFakeTool("write", "w")},
+		Tools:     []core.Tool{testkit.NewFakeTool("search", "s"), testkit.NewFakeTool("write", "w")},
 		ToolSets:  []profile.ToolSet{{Set: namedSet("docs")}, {Set: namedSet("mail"), Mode: profile.ToolSetFolded}},
-		MaxEffect: gotato.ToolEffectWriteLocal, RunTimeout: 10 * time.Minute,
-		Sampling: gotato.Sampling{MaxTokens: 1000},
+		MaxEffect: core.ToolEffectWriteLocal, RunTimeout: 10 * time.Minute,
+		Sampling: core.Sampling{MaxTokens: 1000},
 	}
 }
 
@@ -79,7 +80,7 @@ func TestInlineAndStoredRegistration(t *testing.T) {
 	}
 	if got.Name != "stored" || got.Model != modelB || got.ModelName != "b" || got.Instruction != "from a row" ||
 		len(got.Tools) != 1 || got.Tools[0].Spec().ID != "search" || got.ToolSets[0].Mode != profile.ToolSetActive ||
-		got.MaxEffect != gotato.ToolEffectRead || got.RunTimeout != 5*time.Minute || got.Sampling.MaxTokens != 50 || got.Compact.CeilingTokens != 9000 {
+		got.MaxEffect != core.ToolEffectRead || got.RunTimeout != 5*time.Minute || got.Sampling.MaxTokens != 50 || got.Compact.CeilingTokens != 9000 {
 		t.Fatalf("stored: %+v", got)
 	}
 	if names := reg.AgentProfiles(); !slices.Equal(names, []string{"stored", "writer"}) {
@@ -171,7 +172,7 @@ func TestRegistrationsRefuseWhatCannotWork(t *testing.T) {
 		"unknown mode":  {Name: "x", Model: modelA, ToolSets: []profile.ToolSet{{Set: namedSet("s"), Mode: "wide"}}},
 		"nil extension": {Name: "x", Model: modelA, Extensions: []any{nil}},
 	} {
-		if err := reg.RegisterAgentProfileInline(p); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if err := reg.RegisterAgentProfileInline(p); !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -181,7 +182,7 @@ func TestRegistrationsRefuseWhatCannotWork(t *testing.T) {
 		"unknown cap":      {Name: "t", Profile: "p", MaxEffect: "root"},
 		"negative timeout": {Name: "t", Profile: "p", RunTimeout: -1},
 	} {
-		if err := reg.RegisterTaskSpecInline(task); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if err := reg.RegisterTaskSpecInline(task); !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -208,7 +209,7 @@ func TestAStoredDefinitionNamesOnlyWhatTheCatalogOffers(t *testing.T) {
 		if !errors.Is(err, profile.ErrUnknownName) || profile.UnknownKind(err) != name {
 			t.Errorf("%s: %v", name, err)
 		}
-		if !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: not invalid_argument: %v", name, err)
 		}
 	}
@@ -230,7 +231,7 @@ func TestAStoredDocumentMustBeWhatItSays(t *testing.T) {
 		if err := reg.RegisterAgentProfileWithStore("p", definitionsWith(t, profile.KindAgentProfile, "p", doc)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := reg.AgentProfile(ctx, "p"); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+		if _, err := reg.AgentProfile(ctx, "p"); !core.IsCode(err, core.CodeInvalidArgument) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -278,7 +279,7 @@ var (
 func TestTaskSpecDocumentRoundTrips(t *testing.T) {
 	temp := 0.2
 	spec := profile.TaskSpec{Name: "daily", Profile: "writer", Background: "Today: report.", Tools: []string{"search"}, ToolSets: []string{},
-		MaxEffect: gotato.ToolEffectRead, RunTimeout: time.Minute, Sampling: gotato.Sampling{MaxTokens: 9, Temperature: &temp}}
+		MaxEffect: core.ToolEffectRead, RunTimeout: time.Minute, Sampling: core.Sampling{MaxTokens: 9, Temperature: &temp}}
 	doc, err := encodeTaskSpec(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -310,9 +311,9 @@ func TestATaskSpecThatWidensIsRefused(t *testing.T) {
 	cases := map[string]profile.TaskSpec{
 		"tools":       {Tools: []string{"spare"}},
 		"toolsets":    {ToolSets: []string{"docs", "ghost"}},
-		"max_effect":  {MaxEffect: gotato.ToolEffectWriteExternal},
+		"max_effect":  {MaxEffect: core.ToolEffectWriteExternal},
 		"run_timeout": {RunTimeout: 11 * time.Minute},
-		"max_tokens":  {Sampling: gotato.Sampling{MaxTokens: 1001}},
+		"max_tokens":  {Sampling: core.Sampling{MaxTokens: 1001}},
 	}
 	// "toolsets" names a ToolSet the Catalog lacks, a different refusal.
 	// "tools" names a Tool the Catalog offers and the profile does not.
@@ -327,7 +328,7 @@ func TestATaskSpecThatWidensIsRefused(t *testing.T) {
 		}
 	}
 	ok := profile.TaskSpec{Name: "job", Profile: "writer", Tools: []string{"search"}, ToolSets: []string{"docs"},
-		MaxEffect: gotato.ToolEffectRead, RunTimeout: 10 * time.Minute, Sampling: gotato.Sampling{MaxTokens: 1000}}
+		MaxEffect: core.ToolEffectRead, RunTimeout: 10 * time.Minute, Sampling: core.Sampling{MaxTokens: 1000}}
 	if _, err := reg.Narrowed(ctx, ok); err != nil {
 		t.Fatalf("a TaskSpec at the bounds: %v", err)
 	}
@@ -353,13 +354,13 @@ func TestNarrowedAppliesTheSpec(t *testing.T) {
 	}
 	temp := 0.1
 	spec := profile.TaskSpec{Name: "job", Profile: "writer", Background: "Report for Monday.", Tools: []string{"search"}, ToolSets: []string{"mail"},
-		MaxEffect: gotato.ToolEffectRead, RunTimeout: time.Minute, Sampling: gotato.Sampling{MaxTokens: 100, Temperature: &temp, ReasoningEffort: "low"}}
+		MaxEffect: core.ToolEffectRead, RunTimeout: time.Minute, Sampling: core.Sampling{MaxTokens: 100, Temperature: &temp, ReasoningEffort: "low"}}
 	got, err := reg.Narrowed(ctx, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Instruction != "write\n\nReport for Monday." || len(got.Tools) != 1 || got.Tools[0].Spec().ID != "search" || got.ToolSources != nil ||
-		len(got.ToolSets) != 1 || got.ToolSets[0].Set.Spec().Name != "mail" || got.MaxEffect != gotato.ToolEffectRead || got.RunTimeout != time.Minute ||
+		len(got.ToolSets) != 1 || got.ToolSets[0].Set.Spec().Name != "mail" || got.MaxEffect != core.ToolEffectRead || got.RunTimeout != time.Minute ||
 		got.Sampling.MaxTokens != 100 || *got.Sampling.Temperature != 0.1 || got.Sampling.ReasoningEffort != "low" {
 		t.Fatalf("%+v", got)
 	}
@@ -387,7 +388,7 @@ func TestAProfileWithNoCapOrDeadlineHasNothingToWiden(t *testing.T) {
 	if err := reg.RegisterAgentProfileInline(profile.AgentProfile{Name: "open", Model: modelA}); err != nil {
 		t.Fatal(err)
 	}
-	spec := profile.TaskSpec{Name: "t", Profile: "open", MaxEffect: gotato.ToolEffectRead, RunTimeout: 20 * time.Minute, Sampling: gotato.Sampling{MaxTokens: 5}}
+	spec := profile.TaskSpec{Name: "t", Profile: "open", MaxEffect: core.ToolEffectRead, RunTimeout: 20 * time.Minute, Sampling: core.Sampling{MaxTokens: 5}}
 	if _, err := reg.Narrowed(ctx, spec); err != nil {
 		t.Fatalf("%v", err)
 	}
@@ -399,13 +400,13 @@ func TestAProfileWithNoCapOrDeadlineHasNothingToWiden(t *testing.T) {
 }
 
 func TestCatalogRefusesWhatCannotBeNamed(t *testing.T) {
-	if _, err := profile.NewCatalog(nil, []gotato.Tool{testkit.NewFakeTool("a", ""), testkit.NewFakeTool("a", "")}, nil); err == nil {
+	if _, err := profile.NewCatalog(nil, []core.Tool{testkit.NewFakeTool("a", ""), testkit.NewFakeTool("a", "")}, nil); err == nil {
 		t.Error("two Tools with one ID")
 	}
-	if _, err := profile.NewCatalog(nil, nil, []gotato.ToolSet{namedSet("x"), namedSet("x")}); err == nil {
+	if _, err := profile.NewCatalog(nil, nil, []core.ToolSet{namedSet("x"), namedSet("x")}); err == nil {
 		t.Error("two ToolSets with one name")
 	}
-	if _, err := profile.NewCatalog(map[string]gotato.Model{"": modelA}, nil, nil); err == nil {
+	if _, err := profile.NewCatalog(map[string]core.Model{"": modelA}, nil, nil); err == nil {
 		t.Error("a model with no name")
 	}
 	var none *profile.Catalog

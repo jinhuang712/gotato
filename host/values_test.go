@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/record"
@@ -49,7 +49,7 @@ func TestCreateSessionIsOneRequestAndAnswersAValue(t *testing.T) {
 	info, err := runner.CreateSession(ctx, host.CreateSessionRequest{
 		ID:       "chosen",
 		Metadata: map[string]string{"tenant": "a"},
-		Messages: []gotato.Message{gotato.UserMessage("earlier")},
+		Messages: []core.Message{core.UserMessage("earlier")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestCreateSessionIsOneRequestAndAnswersAValue(t *testing.T) {
 		t.Fatalf("a refused create changed the Session: tenant = %q", got)
 	}
 	// A blank ID is refused, not generated.
-	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{ID: "  "}); !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{ID: "  "}); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("a blank ID = %v, want invalid_argument", err)
 	}
 	// No ID generates one.
@@ -84,12 +84,12 @@ func TestCreateSessionIsOneRequestAndAnswersAValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc.Metadata["tenant"] = "changed"
-	doc.Messages[0] = gotato.UserMessage("changed")
+	doc.Messages[0] = core.UserMessage("changed")
 	again, err := runner.Record(ctx, "chosen")
-	if err != nil || again.Metadata["tenant"] != "a" || gotato.TextOf(again.Messages[0]) != "earlier" {
+	if err != nil || again.Metadata["tenant"] != "a" || core.TextOf(again.Messages[0]) != "earlier" {
 		t.Fatalf("Record is not a copy: %+v, %v", again.Metadata, err)
 	}
-	if _, err := runner.Record(ctx, "missing"); !gotato.IsCode(err, gotato.CodeNotFound) {
+	if _, err := runner.Record(ctx, "missing"); !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("Record of a missing Session = %v, want not_found", err)
 	}
 }

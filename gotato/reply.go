@@ -7,15 +7,17 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // replyBytes counts the text and the reasoning of a reply.
-func replyBytes(message Message) (text, reasoning uint64) {
+func replyBytes(message core.Message) (text, reasoning uint64) {
 	for _, part := range message.Parts {
 		switch part.Kind {
-		case ContentKindText:
+		case core.ContentKindText:
 			text += uint64(len(part.Text))
-		case ContentKindReasoning:
+		case core.ContentKindReasoning:
 			reasoning += uint64(len(part.Text))
 		}
 	}
@@ -25,7 +27,7 @@ func replyBytes(message Message) (text, reasoning uint64) {
 // readAssistant streams one reply from the Model and returns it with its
 // Usage. After the stream has started, a failure returns what was received as
 // a cut-off reply together with the error.
-func (a *Session) readAssistant(ctx context.Context, runID RunID, turn TurnNumber, assistantID MessageID, request ModelRequest) (Message, Usage, *RuntimeError) {
+func (a *Session) readAssistant(ctx context.Context, runID core.RunID, turn core.TurnNumber, assistantID core.MessageID, request core.ModelRequest) (core.Message, core.Usage, *core.RuntimeError) {
 	modelCtx, cancel := boundedContext(ctx, a.def.limits.ModelCallDeadline)
 	defer cancel()
 	// An Interrupt cancels this call; one that is waiting already does, now.
@@ -42,35 +44,35 @@ func (a *Session) readAssistant(ctx context.Context, runID RunID, turn TurnNumbe
 	}()
 	reader := &assistantReader{
 		a: a, ctx: ctx, runID: runID, turn: turn,
-		assistant:   Message{ID: assistantID, RunID: runID, Role: RoleAssistant},
+		assistant:   core.Message{ID: assistantID, RunID: runID, Role: core.RoleAssistant},
 		partStarted: time.Now(),
 	}
 	modelCtx = withRetryReporter(modelCtx, reader.retried)
 	stream, err := a.openStream(modelCtx, request)
 	if err != nil {
-		return Message{}, Usage{}, classifyModelError(err, ctx, modelCtx, a.def.limits.ModelCallDeadline)
+		return core.Message{}, core.Usage{}, classifyModelError(err, ctx, modelCtx, a.def.limits.ModelCallDeadline)
 	}
 	if stream == nil {
-		return Message{}, Usage{}, runtimeError(CodeModelFailure, "Model.Stream", "Model returned a nil stream", nil)
+		return core.Message{}, core.Usage{}, runtimeError(core.CodeModelFailure, "Model.Stream", "Model returned a nil stream", nil)
 	}
 	defer closeStream(stream)
 	return reader.read(modelCtx, stream)
 }
 
 // openStream calls Model.Stream; a panic in it is an error.
-func (a *Session) openStream(ctx context.Context, request ModelRequest) (stream ModelStream, err error) {
+func (a *Session) openStream(ctx context.Context, request core.ModelRequest) (stream core.ModelStream, err error) {
 	defer recoverPanic("Model", &err)
 	return a.def.model.Stream(ctx, request)
 }
 
 // closeStream closes a stream, and ignores its error and its panic.
 // [LIVENESS] a Close that panics must not end the Run that already has its reply.
-func closeStream(stream ModelStream) {
+func closeStream(stream core.ModelStream) {
 	_ = callHost("Model", stream.Close)
 }
 
 // receive calls ModelStream.Recv; a panic in it is an error.
-func receive(ctx context.Context, stream ModelStream) (event ModelEvent, err error) {
+func receive(ctx context.Context, stream core.ModelStream) (event core.ModelEvent, err error) {
 	defer recoverPanic("Model", &err)
 	return stream.Recv(ctx)
 }
@@ -80,10 +82,10 @@ func receive(ctx context.Context, stream ModelStream) (event ModelEvent, err err
 type assistantReader struct {
 	a         *Session
 	ctx       context.Context // the Run's, for writes; the stream has its own
-	runID     RunID
-	turn      TurnNumber
-	assistant Message
-	usage     Usage
+	runID     core.RunID
+	turn      core.TurnNumber
+	assistant core.Message
+	usage     core.Usage
 	complete  bool
 	// size counts the bytes of the reply received so far (text, reasoning,
 	// signatures, Tool Calls), to stop a reply that never ends before it is
@@ -98,12 +100,12 @@ type assistantReader struct {
 	// writeErr is the first failed write of a retry. The Model reports a retry
 	// from inside Recv, which has no error of the Session's to return, so read
 	// ends the reply with it.
-	writeErr *RuntimeError
+	writeErr *core.RuntimeError
 }
 
 // read receives Model events until the stream completes, and returns the
 // reply.
-func (r *assistantReader) read(modelCtx context.Context, stream ModelStream) (Message, Usage, *RuntimeError) {
+func (r *assistantReader) read(modelCtx context.Context, stream core.ModelStream) (core.Message, core.Usage, *core.RuntimeError) {
 	for !r.complete {
 		modelEvent, recvErr := receive(modelCtx, stream)
 		// [DATA-LOSS] a retry whose Events the Journal refused fails the Run, or the Run completes over a Record that lacks them.
@@ -112,7 +114,7 @@ func (r *assistantReader) read(modelCtx context.Context, stream ModelStream) (Me
 		}
 		if recvErr != nil {
 			if errors.Is(recvErr, io.EOF) {
-				return r.broken(runtimeError(CodeModelProtocolFailure, "ModelStream", "stream ended without completion", recvErr))
+				return r.broken(runtimeError(core.CodeModelProtocolFailure, "ModelStream", "stream ended without completion", recvErr))
 			}
 			return r.broken(classifyModelError(recvErr, r.ctx, modelCtx, r.a.def.limits.ModelCallDeadline))
 		}
@@ -127,42 +129,42 @@ func (r *assistantReader) read(modelCtx context.Context, stream ModelStream) (Me
 
 // broken ends a reply whose stream has started and failed: what was received
 // is kept as a cut-off reply, so what the Model said is not lost.
-func (r *assistantReader) broken(err *RuntimeError) (Message, Usage, *RuntimeError) {
+func (r *assistantReader) broken(err *core.RuntimeError) (core.Message, core.Usage, *core.RuntimeError) {
 	partial := cutOffReply(r.assistant)
 	partial.Usage = r.usage
 	return partial, r.usage, err
 }
 
 // apply adds one Model event to the reply.
-func (r *assistantReader) apply(modelEvent ModelEvent) *RuntimeError {
+func (r *assistantReader) apply(modelEvent core.ModelEvent) *core.RuntimeError {
 	if modelEvent.Model != "" {
 		r.assistant.Model = modelEvent.Model
 	}
 	switch modelEvent.Kind {
-	case ModelEventKindTextDelta:
+	case core.ModelEventKindTextDelta:
 		return r.applyText(modelEvent.Text)
-	case ModelEventKindReasoningDelta:
+	case core.ModelEventKindReasoningDelta:
 		return r.applyReasoning(modelEvent.Text)
-	case ModelEventKindReasoningDone:
+	case core.ModelEventKindReasoningDone:
 		// The Done signs the block its deltas opened (see signReasoning).
 		if err := r.grow(len(modelEvent.ReasoningArtifact)); err != nil {
 			return err
 		}
 		r.assistant.Parts = signReasoning(r.assistant.Parts, modelEvent.ReasoningArtifact)
-	case ModelEventKindToolCall:
+	case core.ModelEventKindToolCall:
 		return r.applyToolCall(modelEvent.ToolCall)
-	case ModelEventKindUsage:
+	case core.ModelEventKindUsage:
 		r.usage = modelEvent.Usage
-	case ModelEventKindDone:
+	case core.ModelEventKindDone:
 		r.applyDone(modelEvent.StopReason, modelEvent.Usage)
 	default:
-		return runtimeError(CodeModelProtocolFailure, "ModelStream", "unknown Model event", nil)
+		return runtimeError(core.CodeModelProtocolFailure, "ModelStream", "unknown Model event", nil)
 	}
 	return nil
 }
 
 // applyText adds a text delta to the reply and sends it.
-func (r *assistantReader) applyText(text string) *RuntimeError {
+func (r *assistantReader) applyText(text string) *core.RuntimeError {
 	if text == "" {
 		return nil
 	}
@@ -170,14 +172,14 @@ func (r *assistantReader) applyText(text string) *RuntimeError {
 		return err
 	}
 	a := r.a
-	r.assistant.Parts = append(r.assistant.Parts, ContentPart{Kind: ContentKindText, Text: text})
+	r.assistant.Parts = append(r.assistant.Parts, core.ContentPart{Kind: core.ContentKindText, Text: text})
 	a.send(TextDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: r.assistant.ID, Text: text})
 	r.partText.WriteString(text)
 	return r.writePart()
 }
 
 // applyReasoning adds a reasoning delta to the reply and sends it.
-func (r *assistantReader) applyReasoning(text string) *RuntimeError {
+func (r *assistantReader) applyReasoning(text string) *core.RuntimeError {
 	if text == "" {
 		return nil
 	}
@@ -185,14 +187,14 @@ func (r *assistantReader) applyReasoning(text string) *RuntimeError {
 		return err
 	}
 	a := r.a
-	r.assistant.Parts = append(r.assistant.Parts, ContentPart{Kind: ContentKindReasoning, Text: text})
+	r.assistant.Parts = append(r.assistant.Parts, core.ContentPart{Kind: core.ContentKindReasoning, Text: text})
 	a.send(ReasoningDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: r.assistant.ID, Text: text})
 	r.partReasoning.WriteString(text)
 	return r.writePart()
 }
 
 // applyToolCall adds a Tool call the Model made to the reply.
-func (r *assistantReader) applyToolCall(call *ToolCall) *RuntimeError {
+func (r *assistantReader) applyToolCall(call *core.ToolCall) *core.RuntimeError {
 	if call != nil {
 		if err := r.grow(len(call.ID) + len(call.ToolID) + len(call.Arguments) + len(call.Signature)); err != nil {
 			return err
@@ -208,11 +210,11 @@ func (r *assistantReader) applyToolCall(call *ToolCall) *RuntimeError {
 
 // applyDone completes the reply with its stop reason, and its usage when the
 // Done carries one.
-func (r *assistantReader) applyDone(stop StopReason, usage Usage) {
+func (r *assistantReader) applyDone(stop core.StopReason, usage core.Usage) {
 	r.complete = true
 	r.assistant.StopReason = stop
 	if r.assistant.StopReason == "" {
-		r.assistant.StopReason = StopReasonEndTurn
+		r.assistant.StopReason = core.StopReasonEndTurn
 	}
 	if usage.TotalTokens != 0 || usage.InputTokens != 0 || usage.OutputTokens != 0 {
 		r.usage = usage
@@ -224,9 +226,9 @@ func (r *assistantReader) applyDone(stop StopReason, usage Usage) {
 // what is kept as the cut-off reply stays within the limit, and the caller
 // stops reading and cancels the model call.
 // [LIVENESS] a never-ending reply would grow in memory past MaxMessageBytes.
-func (r *assistantReader) grow(n int) *RuntimeError {
+func (r *assistantReader) grow(n int) *core.RuntimeError {
 	if limitExceededUint64(r.a.def.limits.MaxMessageBytes, r.size+uint64(n)) {
-		err := runtimeError(CodeLimitExceeded, "ModelStream", "maximum Message bytes exceeded", nil)
+		err := runtimeError(core.CodeLimitExceeded, "ModelStream", "maximum Message bytes exceeded", nil)
 		err.Details = map[string]string{"limit": limitMessageBytes}
 		return err
 	}
@@ -236,7 +238,7 @@ func (r *assistantReader) grow(n int) *RuntimeError {
 
 // writePart stores the text received since the last part, once there is
 // enough of it or it is old enough.
-func (r *assistantReader) writePart() *RuntimeError {
+func (r *assistantReader) writePart() *core.RuntimeError {
 	stored, failure := r.a.isDurable()
 	if failure != nil || !stored {
 		return failure
@@ -258,7 +260,7 @@ func (r *assistantReader) resetPart() {
 }
 
 // retried handles the Model's report that it sends the request again.
-func (r *assistantReader) retried(retry ModelRetry) {
+func (r *assistantReader) retried(retry core.ModelRetry) {
 	a := r.a
 	retried := ModelRetried{Header: NewHeader(a.def.id, r.runID, r.turn), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
 	if len(r.assistant.Parts) == 0 && len(r.assistant.ToolCalls) == 0 {
@@ -273,10 +275,10 @@ func (r *assistantReader) retried(retry ModelRetry) {
 	// own, so a reader that saw model_retried drops the old one.
 	a.stage(retried)
 	if partial := cutOffReply(r.assistant); partial.ID != "" && a.commitMessage(partial) == nil {
-		a.stage(ReplyCutOff{Header: NewHeader(a.def.id, r.runID, r.turn), Message: partial.Clone(), Cause: CodeModelFailure})
+		a.stage(ReplyCutOff{Header: NewHeader(a.def.id, r.runID, r.turn), Message: partial.Clone(), Cause: core.CodeModelFailure})
 	}
-	r.assistant = Message{ID: MessageID(nextID("message")), RunID: r.runID, Role: RoleAssistant, Model: r.assistant.Model}
-	r.usage = Usage{}
+	r.assistant = core.Message{ID: core.MessageID(nextID("message")), RunID: r.runID, Role: core.RoleAssistant, Model: r.assistant.Model}
+	r.usage = core.Usage{}
 	r.size = 0
 	r.resetPart()
 	a.stage(ReplyStarted{Header: NewHeader(a.def.id, r.runID, r.turn), MessageID: r.assistant.ID})
@@ -284,7 +286,7 @@ func (r *assistantReader) retried(retry ModelRetry) {
 }
 
 // keepWriteErr keeps the first failed write of a retry for read.
-func (r *assistantReader) keepWriteErr(err *RuntimeError) {
+func (r *assistantReader) keepWriteErr(err *core.RuntimeError) {
 	if r.writeErr == nil {
 		r.writeErr = err
 	}
@@ -294,16 +296,16 @@ func (r *assistantReader) keepWriteErr(err *RuntimeError) {
 // Model just finished. A block that streamed no deltas (redacted, or with its
 // display omitted) finds the last reasoning Part already signed, and gets a
 // Part of its own instead of overwriting that signature.
-func signReasoning(parts []ContentPart, artifact []byte) []ContentPart {
+func signReasoning(parts []core.ContentPart, artifact []byte) []core.ContentPart {
 	index := -1
 	for i, part := range slices.Backward(parts) {
-		if part.Kind == ContentKindReasoning {
+		if part.Kind == core.ContentKindReasoning {
 			index = i
 			break
 		}
 	}
 	if index == -1 || len(parts[index].Signature) > 0 {
-		parts = append(parts, ContentPart{Kind: ContentKindReasoning})
+		parts = append(parts, core.ContentPart{Kind: core.ContentKindReasoning})
 		index = len(parts) - 1
 	}
 	parts[index].Signature = slices.Clone(artifact)
@@ -312,13 +314,13 @@ func signReasoning(parts []ContentPart, artifact []byte) []ContentPart {
 
 // appendToolCall adds a call the Model made to calls, as a copy. A call
 // without an ID or a Tool, or with an ID already used, is a protocol failure.
-func appendToolCall(calls []ToolCall, call *ToolCall) ([]ToolCall, *RuntimeError) {
+func appendToolCall(calls []core.ToolCall, call *core.ToolCall) ([]core.ToolCall, *core.RuntimeError) {
 	if call == nil || call.ID == "" || call.ToolID == "" {
-		return nil, runtimeError(CodeModelProtocolFailure, "ModelStream", "invalid Tool Call", nil)
+		return nil, runtimeError(core.CodeModelProtocolFailure, "ModelStream", "invalid Tool Call", nil)
 	}
 	for _, existing := range calls {
 		if existing.ID == call.ID {
-			return nil, runtimeError(CodeModelProtocolFailure, "ModelStream", "duplicate Tool Call ID", nil)
+			return nil, runtimeError(core.CodeModelProtocolFailure, "ModelStream", "duplicate Tool Call ID", nil)
 		}
 	}
 	added := *call

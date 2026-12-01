@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"sync"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // controlKind is the queue a control message belongs to, for its limit and
@@ -32,7 +34,7 @@ func kindOf(source MessageSource) controlKind {
 // control is a Message that waits in the queue.
 type control struct {
 	seq     uint64
-	message Message
+	message core.Message
 	source  MessageSource
 	// kind is the queue it waits in: a Requeued FollowUp may wait among the
 	// Steers.

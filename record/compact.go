@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
 )
@@ -42,7 +43,7 @@ type compactCall struct {
 	// context builds the request the next model call would send for the
 	// Session as it is now, which a Recap written by a model sends as its
 	// prefix. Without it, a ModelRecap fails and the Segment has no Recap.
-	context func(context.Context) (gotato.ModelRequest, error)
+	context func(context.Context) (core.ModelRequest, error)
 	// keepLastTurn keeps at least the latest Turn of run in the tail,
 	// whatever the Cutter says: the Run's last reply and everything after it
 	// (its tool results, a notice, a steer, an interrupt), or on the Run's first
@@ -51,11 +52,11 @@ type compactCall struct {
 	// from that Turn.
 	keepLastTurn bool
 	// run is the Run in flight, whose latest Turn keepLastTurn keeps.
-	run gotato.RunID
+	run core.RunID
 	// currentRun is the Run that is starting. Its Messages are not "the latest
 	// Run" when the default tail is chosen, so the Run before it stays as it
 	// was, and the new Run's Messages follow in the tail.
-	currentRun gotato.RunID
+	currentRun core.RunID
 	// why says why the compaction runs, for its Events: on demand (the
 	// default), past the ceiling, on an overflow, or before the Session
 	// leaves memory.
@@ -71,7 +72,7 @@ type CompactOption func(*compactCall)
 // by a model (ModelRecap) sends as its prefix, so the provider's cache is
 // read. host.Runner sets it. Without it, a ModelRecap fails and the
 // Segment has no Recap (Compaction.RecapError says so).
-func WithRecapContext(build func(context.Context) (gotato.ModelRequest, error)) CompactOption {
+func WithRecapContext(build func(context.Context) (core.ModelRequest, error)) CompactOption {
 	return func(c *compactCall) { c.context = build }
 }
 
@@ -149,8 +150,8 @@ func Compact(ctx context.Context, store SegmentStore, c Compactor, cfg CompactCo
 }
 
 // cloneAll copies Messages deeply, so a part cannot change what the frame keeps.
-func cloneAll(messages []gotato.Message) []gotato.Message {
-	out := make([]gotato.Message, len(messages))
+func cloneAll(messages []core.Message) []core.Message {
+	out := make([]core.Message, len(messages))
 	for i, message := range messages {
 		out[i] = message.Clone()
 	}
@@ -158,7 +159,7 @@ func cloneAll(messages []gotato.Message) []gotato.Message {
 }
 
 // contextOf returns the Messages the Context holds: the Segments' and the tail.
-func contextOf(store SegmentStore, segments []gotato.Segment) []gotato.Message {
+func contextOf(store SegmentStore, segments []gotato.Segment) []core.Message {
 	return slices.Concat(flatten(segments), store.Tail())
 }
 
@@ -172,7 +173,7 @@ func failCompaction(store SegmentStore, why gotato.CompactionWhy, err error) err
 // cutOf asks the Cutter where the tail starts and brings the answer within the
 // frame's rules: inside the stretch, at a Turn boundary and, in the middle of a
 // Run, no later than the Run's last Turn. It is 0 when nothing is closed.
-func (c compactCall) cutOf(stretch []gotato.Message) (int, error) {
+func (c compactCall) cutOf(stretch []core.Message) (int, error) {
 	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), CurrentRun: c.currentRun}
 	cutter := c.cutter()
 	raw, err := callPart("Cutter", func() (int, error) { return cutter.Cut(cloneAll(stretch), info), nil })
@@ -193,7 +194,7 @@ func (c compactCall) cutOf(stretch []gotato.Message) (int, error) {
 // it checks what the Builder returned (checkSegment), appends the Recap
 // escaped, and stamps the number, the times, the source, the Message IDs and the
 // loaded Tools the Segment called.
-func (c compactCall) segmentOf(closed []gotato.Message, info SegmentInfo, loaded []string) (gotato.Segment, error) {
+func (c compactCall) segmentOf(closed []core.Message, info SegmentInfo, loaded []string) (gotato.Segment, error) {
 	builder := c.builder()
 	built, err := callPart("Builder", func() (gotato.Segment, error) { return builder.Build(cloneAll(closed), info) })
 	if err != nil {
@@ -205,14 +206,14 @@ func (c compactCall) segmentOf(closed []gotato.Message, info SegmentInfo, loaded
 	messages := cloneAll(built.Messages)
 	if info.Recap != "" {
 		recap := taggedPart(gotato.TagRecap, numberAttr(info.Number), text.EscapeTags(info.Recap))
-		if n := len(messages); n > 0 && messages[n-1].Role == gotato.RoleUser {
+		if n := len(messages); n > 0 && messages[n-1].Role == core.RoleUser {
 			messages[n-1].Parts = append(messages[n-1].Parts, recap)
 		} else {
-			messages = append(messages, gotato.Message{Role: gotato.RoleUser, Parts: []gotato.ContentPart{recap}})
+			messages = append(messages, core.Message{Role: core.RoleUser, Parts: []core.ContentPart{recap}})
 		}
 	}
 	for i := range messages {
-		messages[i].ID = gotato.MessageID(fmt.Sprintf("segment-%d-%d", info.Number, i+1))
+		messages[i].ID = core.MessageID(fmt.Sprintf("segment-%d-%d", info.Number, i+1))
 	}
 	_, _, source := stamps(closed, info.Position)
 	return gotato.Segment{
@@ -253,7 +254,7 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 
 // closeStretch closes the first cut Messages of stretch, the tail that ends
 // all, into a Segment, once compaction_started was emitted.
-func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, all, stretch []gotato.Message, cut int) (Result, error) {
+func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, all, stretch []core.Message, cut int) (Result, error) {
 	why := call.why
 	closed := stretch[:cut]
 	recap, err := writeRecap(ctx, store, call, closed, why)
@@ -331,7 +332,7 @@ func mergeAfterClose(ctx context.Context, store SegmentStore, c Compactor, why g
 }
 
 // skippedResult is the Result of a Compact that closes nothing, for reason.
-func skippedResult(store SegmentStore, all []gotato.Message, reason CompactReason) Result {
+func skippedResult(store SegmentStore, all []core.Message, reason CompactReason) Result {
 	tokens := estimateTokens(all)
 	return Result{SessionID: store.ID(), Reason: reason, MessagesBefore: len(all), MessagesAfter: len(all), TokensBefore: tokens, TokensAfter: tokens}
 }
@@ -350,29 +351,29 @@ const recapEmpty = "empty_recap"
 // (empty when there is no writer).
 type recapOutcome struct {
 	name, text, failure string
-	usage               *gotato.Usage
+	usage               *core.Usage
 }
 
 // recapCause names a Recap writer's failure for Compaction.RecapError: its
 // code, or model_failure for an error that has none.
 func recapCause(err error) string {
-	var runtime *gotato.RuntimeError
+	var runtime *core.RuntimeError
 	switch {
 	case errors.As(err, &runtime) && runtime != nil:
 		return string(runtime.Code)
 	case errors.Is(err, context.DeadlineExceeded):
-		return string(gotato.CodeDeadlineExceeded)
+		return string(core.CodeDeadlineExceeded)
 	case errors.Is(err, context.Canceled):
-		return string(gotato.CodeCanceled)
+		return string(core.CodeCanceled)
 	}
-	return string(gotato.CodeModelFailure)
+	return string(core.CodeModelFailure)
 }
 
 // writeRecap asks the Recap writer for the Recap of the closed Messages. A
 // Recap that fails costs the Segment its Recap, not the compaction, and the
 // outcome says why; only a canceled ctx is an error, after a
 // compaction_failed Event.
-func writeRecap(ctx context.Context, store SegmentStore, call compactCall, closed []gotato.Message, why gotato.CompactionWhy) (recapOutcome, error) {
+func writeRecap(ctx context.Context, store SegmentStore, call compactCall, closed []core.Message, why gotato.CompactionWhy) (recapOutcome, error) {
 	out := recapOutcome{name: "none"}
 	if call.Recap == nil {
 		return out, nil
@@ -380,12 +381,12 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 	request := RecapRequest{Segment: store.NextSegment(), Closed: cloneAll(closed), From: stretchStart(closed, store.Position), Location: call.Location}
 	var contextErr error
 	if call.context != nil {
-		var built gotato.ModelRequest
+		var built core.ModelRequest
 		if built, contextErr = guardedCall(ctx, call.context); contextErr == nil {
 			request.Context = &built
 		}
 	}
-	var message gotato.Message
+	var message core.Message
 	var writeErr error
 	if contextErr == nil {
 		message, writeErr = guardedCall2(ctx, call.Recap.WriteRecap, request)
@@ -394,11 +395,11 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		store.Emit(gotato.CompactionFailed{Header: sessionHeader(store), Why: why, Cause: causeOf(ctxErr)})
 		return recapOutcome{}, ctxErr
 	}
-	if message.Usage != (gotato.Usage{}) {
+	if message.Usage != (core.Usage{}) {
 		u := message.Usage
 		out.usage = &u
 	}
-	text := strings.TrimSpace(gotato.TextOf(message))
+	text := strings.TrimSpace(core.TextOf(message))
 	switch {
 	case contextErr != nil:
 		out.failure = recapCause(contextErr)
@@ -415,15 +416,15 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 }
 
 // keptTail copies the Messages the Context keeps whole after a compaction.
-func (call compactCall) keptTail(messages []gotato.Message) []gotato.Message {
-	tail := make([]gotato.Message, 0, len(messages))
+func (call compactCall) keptTail(messages []core.Message) []core.Message {
+	tail := make([]core.Message, 0, len(messages))
 	for _, message := range messages {
 		if call.DropReasoning {
 			message = withoutReasoning(message)
 		}
 		// The usage a reply reported was for the request that Context no
 		// longer is, so it no longer counts toward the ceiling.
-		message.Usage = gotato.Usage{}
+		message.Usage = core.Usage{}
 		tail = append(tail, message)
 	}
 	return tail
@@ -433,7 +434,7 @@ func (call compactCall) keptTail(messages []gotato.Message) []gotato.Message {
 // tail calls, in the order they were loaded. A Tool of a ToolSet the Agent
 // installed active is not among the Record's, and stays visible whatever this
 // returns.
-func keptTools(loaded, used []string, tail []gotato.Message) []string {
+func keptTools(loaded, used []string, tail []core.Message) []string {
 	out := []string{}
 	for _, id := range loaded {
 		if slices.Contains(used, id) || len(toolsCalled(tail, []string{id})) > 0 {
@@ -444,8 +445,8 @@ func keptTools(loaded, used []string, tail []gotato.Message) []string {
 }
 
 // withoutReasoning returns message without its reasoning Parts.
-func withoutReasoning(message gotato.Message) gotato.Message {
-	reasoning := func(part gotato.ContentPart) bool { return part.Kind == gotato.ContentKindReasoning }
+func withoutReasoning(message core.Message) core.Message {
+	reasoning := func(part core.ContentPart) bool { return part.Kind == core.ContentKindReasoning }
 	if !slices.ContainsFunc(message.Parts, reasoning) {
 		return message
 	}

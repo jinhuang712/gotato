@@ -44,7 +44,7 @@ type ToolSet = core.ToolSet
 // ToolSet that fails; the Run goes on. NewSession, which has no earlier set,
 // fails instead. A ctx that ended is the caller's, and ends the Run.
 type ToolSource interface {
-	Tools(ctx context.Context) ([]Tool, error)
+	Tools(ctx context.Context) ([]core.Tool, error)
 }
 
 // ToolSearcher ranks the Tools a Session may still load against a query. A team
@@ -55,7 +55,7 @@ type ToolSource interface {
 // An ID that is not among tools is ignored.
 // [EXTENSION] a team plugs in its own search; the built-in BM25 is the default.
 type ToolSearcher interface {
-	Search(ctx context.Context, query string, tools []ToolSpec) ([]string, error)
+	Search(ctx context.Context, query string, tools []core.ToolSpec) ([]string, error)
 }
 
 // ContextBuilder decides what the Model sees now. It receives a read-only
@@ -87,8 +87,8 @@ type ContextBuilder interface {
 // forwards it, and any other writes the declaration in code.
 type Transcript interface {
 	Len() int
-	Messages() []Message
-	Append(Message) error
+	Messages() []core.Message
+	Append(core.Message) error
 	Capabilities() Capabilities
 }
 
@@ -170,7 +170,7 @@ type ReadBack interface {
 type ModelContext struct {
 	SystemInstructions string         `json:"system_instructions,omitempty"`
 	System             []ContextBlock `json:"system,omitempty"`
-	Messages           []Message      `json:"messages"`
+	Messages           []core.Message `json:"messages"`
 	// Metadata describes how the Context was built so the decision can be
 	// inspected. Builders set at least "strategy", "source_messages",
 	// "selected_messages", and "dropped_messages".
@@ -180,11 +180,11 @@ type ModelContext struct {
 // ContextSnapshot is the read-only view a ContextTransformer receives. It
 // carries copies: an Extension cannot mutate committed history through it.
 type ContextSnapshot struct {
-	SessionID          SessionID
-	RunID              RunID
-	Turn               TurnNumber
+	SessionID          core.SessionID
+	RunID              core.RunID
+	Turn               core.TurnNumber
 	SystemInstructions string
-	Messages           []Message
+	Messages           []core.Message
 }
 
 // ToolSetSpec identifies a ToolSet. The name must be stable and unique.
@@ -238,12 +238,12 @@ type ContextBlock struct {
 // Assistant.StopReason is why the Model stopped, StopReasonMaxTokens for a reply
 // the output limit cut off. StopReason is why the Turn stopped.
 type TurnSnapshot struct {
-	SessionID   SessionID
-	RunID       RunID
-	Turn        TurnNumber
-	Assistant   Message
-	ToolResults []ToolResult
-	StopReason  StopReason
+	SessionID   core.SessionID
+	RunID       core.RunID
+	Turn        core.TurnNumber
+	Assistant   core.Message
+	ToolResults []core.ToolResult
+	StopReason  core.StopReason
 }
 
 // PreToolDecision blocks a Tool before its executor runs. A blocked use keeps
@@ -254,7 +254,7 @@ type PreToolDecision struct {
 	// Result optionally replaces the blocked outcome. Core forces its
 	// identity, status, and Executed truth, and clears its Spilled and
 	// LoadedTools.
-	Result *ToolResult
+	Result *core.ToolResult
 }
 
 // StopDecision ends the Run after the current Turn. The Turn is preserved.
@@ -266,27 +266,27 @@ type StopDecision struct {
 // ContextTransformer selects, adds, prunes, or compacts the context sent to
 // the Model. Its output is not stored as the Core transcript.
 type ContextTransformer interface {
-	Transform(context.Context, ContextSnapshot) ([]Message, error)
+	Transform(context.Context, ContextSnapshot) ([]core.Message, error)
 }
 
 // MessageConverter adapts committed Messages into the shape one Model
 // expects. Converters run in installation order and preserve roles and Tool
 // identity unless a provider representation change is explicit.
 type MessageConverter interface {
-	Convert(context.Context, []Message) ([]Message, error)
+	Convert(context.Context, []core.Message) ([]core.Message, error)
 }
 
 // PreToolUse runs after complete assembly, resolution, and Schema validation.
 // Components run in installation order until one blocks or fails.
 type PreToolUse interface {
-	Before(context.Context, ToolUse) (PreToolDecision, error)
+	Before(context.Context, core.ToolUse) (PreToolDecision, error)
 }
 
 // PostToolUse runs in reverse installation order over executed, blocked,
 // failed, and canceled outcomes. Whatever it returns, Core keeps the fields it
 // owns as they were: CallID, Executed, Spilled and LoadedTools.
 type PostToolUse interface {
-	After(context.Context, ToolResult) (ToolResult, error)
+	After(context.Context, core.ToolResult) (core.ToolResult, error)
 }
 
 // TurnStopper runs after turn_end and before continuation selection.
@@ -320,9 +320,9 @@ type AdvisoryExtension interface {
 // PendingTurn is what a TurnPreparer is given about the model call that is
 // about to be made.
 type PendingTurn struct {
-	SessionID SessionID
-	RunID     RunID
-	Turn      TurnNumber
+	SessionID core.SessionID
+	RunID     core.RunID
+	Turn      core.TurnNumber
 	// Transcript is the Session's Transcript. A preparer may rewrite it, and
 	// must say so in TurnPrepared.
 	Transcript Transcript
@@ -332,7 +332,7 @@ type PendingTurn struct {
 	RunStart int
 	// Request is the request about to be sent, built from the Transcript as it
 	// stands. On an overflow retry it is the request the Model refused.
-	Request ModelRequest
+	Request core.ModelRequest
 	// Overflow is true when the Model refused Request as longer than its
 	// window before any output, and this is the one chance to shorten it. A
 	// preparer that cannot returns Changed false, and the Run ends with

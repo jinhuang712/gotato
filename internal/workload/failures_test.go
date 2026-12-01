@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestToolFailureAttribution(t *testing.T) {
-	failed, ok, blocked, canceled := string(gotato.ToolResultStatusFailed), string(gotato.ToolResultStatusOK), string(gotato.ToolResultStatusBlocked), string(gotato.ToolResultStatusCanceled)
+	failed, ok, blocked, canceled := string(core.ToolResultStatusFailed), string(core.ToolResultStatusOK), string(core.ToolResultStatusBlocked), string(core.ToolResultStatusCanceled)
 	cases := []struct {
 		call    toolCall
 		result  string
@@ -32,9 +33,9 @@ func TestToolFailureAttribution(t *testing.T) {
 		{toolCall{toolID: "orders.lookup", status: failed}, "", CauseModel, "", "orders.lookup: failed"},
 	}
 	for _, c := range cases {
-		var committed *gotato.ToolResult
+		var committed *core.ToolResult
 		if c.result != "" {
-			committed = &gotato.ToolResult{SafeError: c.result}
+			committed = &core.ToolResult{SafeError: c.result}
 		}
 		f, isFailure := toolFailure(c.call, committed)
 		if !isFailure || f.cause != c.cause || f.code != c.code || (c.example != "" && f.message != c.example) {
@@ -47,20 +48,20 @@ func TestToolFailureAttribution(t *testing.T) {
 }
 
 func TestRunFailureAttribution(t *testing.T) {
-	cases := map[gotato.ErrorCode]Cause{
-		gotato.CodeModelFailure:         CauseProvider,
-		gotato.CodeModelProtocolFailure: CauseProvider,
-		gotato.CodeToolExecutionFailure: CauseTool,
-		gotato.CodeToolArgumentFailure:  CauseModel,
-		gotato.CodeExtensionFailure:     CauseExtension,
-		gotato.CodeLimitExceeded:        CauseLimit,
-		gotato.CodeDeadlineExceeded:     CauseLimit,
-		gotato.CodeCanceled:             CauseCanceled,
-		gotato.CodeInternalInvariant:    CauseGotato,
-		gotato.CodeInvalidState:         CauseGotato,
+	cases := map[core.ErrorCode]Cause{
+		core.CodeModelFailure:         CauseProvider,
+		core.CodeModelProtocolFailure: CauseProvider,
+		core.CodeToolExecutionFailure: CauseTool,
+		core.CodeToolArgumentFailure:  CauseModel,
+		core.CodeExtensionFailure:     CauseExtension,
+		core.CodeLimitExceeded:        CauseLimit,
+		core.CodeDeadlineExceeded:     CauseLimit,
+		core.CodeCanceled:             CauseCanceled,
+		core.CodeInternalInvariant:    CauseGotato,
+		core.CodeInvalidState:         CauseGotato,
 	}
 	for code, want := range cases {
-		result := host.RunResponse{Result: gotato.RunResult{Status: gotato.RunStatusFailed, Error: gotato.ErrorOf(code, "x")}}
+		result := host.RunResponse{Result: gotato.RunResult{Status: gotato.RunStatusFailed, Error: core.ErrorOf(code, "x")}}
 		if f, failed := runFailure(result, nil); !failed || f.cause != want {
 			t.Errorf("%s: cause %s, want %s", code, f.cause, want)
 		}

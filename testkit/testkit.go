@@ -20,7 +20,7 @@
 //
 // A Script is the ModelEvents one model call streams. Text and ToolCalls
 // build the two common ones; a tool call is
-// gotato.ToolCall{ID: "c1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}.
+// core.ToolCall{ID: "c1", ToolID: "demo.echo", Arguments: []byte(`{"value":"x"}`)}.
 // A FakeModel repeats its last Script once the list ends, so a loop always
 // finishes; a ReplayModel fails instead.
 package testkit

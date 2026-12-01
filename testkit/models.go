@@ -7,28 +7,28 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Script is the ModelEvent sequence one Model call streams.
-type Script []gotato.ModelEvent
+type Script []core.ModelEvent
 
 // Text builds a Script that streams text and ends the Turn.
 func Text(text string) Script {
 	return Script{
-		{Kind: gotato.ModelEventKindTextDelta, Text: text},
-		{Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonEndTurn},
+		{Kind: core.ModelEventKindTextDelta, Text: text},
+		{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn},
 	}
 }
 
 // ToolCalls builds a Script that requests the given Tool calls.
-func ToolCalls(calls ...gotato.ToolCall) Script {
+func ToolCalls(calls ...core.ToolCall) Script {
 	out := make(Script, 0, len(calls)+1)
 	for i := range calls {
 		call := calls[i]
-		out = append(out, gotato.ModelEvent{Kind: gotato.ModelEventKindToolCall, ToolCall: &call})
+		out = append(out, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &call})
 	}
-	return append(out, gotato.ModelEvent{Kind: gotato.ModelEventKindDone, StopReason: gotato.StopReasonToolCalls})
+	return append(out, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls})
 }
 
 // FakeModel streams one Script per call, in order. After the last Script it
@@ -37,7 +37,7 @@ func ToolCalls(calls ...gotato.ToolCall) Script {
 type FakeModel struct {
 	mu       sync.Mutex
 	scripts  []Script
-	requests []gotato.ModelRequest
+	requests []core.ModelRequest
 	// Err, when set, is returned by Stream instead of a Script.
 	Err error
 	// Block, when set, makes Recv wait until the channel is closed or the
@@ -52,8 +52,8 @@ type FakeModel struct {
 // NewFakeModel creates a FakeModel with the given Scripts.
 func NewFakeModel(scripts ...Script) *FakeModel { return &FakeModel{scripts: scripts} }
 
-// Stream implements gotato.Model.
-func (m *FakeModel) Stream(_ context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+// Stream implements core.Model.
+func (m *FakeModel) Stream(_ context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.requests = append(m.requests, request)
@@ -73,7 +73,7 @@ func (m *FakeModel) Stream(_ context.Context, request gotato.ModelRequest) (gota
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *FakeModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *FakeModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // Calls returns how many times Stream was called.
 func (m *FakeModel) Calls() int {
@@ -83,10 +83,10 @@ func (m *FakeModel) Calls() int {
 }
 
 // Requests returns the ModelRequests received so far, with cloned Messages.
-func (m *FakeModel) Requests() []gotato.ModelRequest {
+func (m *FakeModel) Requests() []core.ModelRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := make([]gotato.ModelRequest, len(m.requests))
+	out := make([]core.ModelRequest, len(m.requests))
 	for i, request := range m.requests {
 		out[i] = cloneRequest(request)
 	}
@@ -94,20 +94,20 @@ func (m *FakeModel) Requests() []gotato.ModelRequest {
 }
 
 // LastRequest returns the most recent ModelRequest, if any.
-func (m *FakeModel) LastRequest() (gotato.ModelRequest, bool) {
+func (m *FakeModel) LastRequest() (core.ModelRequest, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.requests) == 0 {
-		return gotato.ModelRequest{}, false
+		return core.ModelRequest{}, false
 	}
 	return cloneRequest(m.requests[len(m.requests)-1]), true
 }
 
 // cloneRequest deep-copies the Message list so a caller cannot mutate the
 // recording the fake keeps.
-func cloneRequest(request gotato.ModelRequest) gotato.ModelRequest {
+func cloneRequest(request core.ModelRequest) core.ModelRequest {
 	out := request
-	out.Messages = make([]gotato.Message, len(request.Messages))
+	out.Messages = make([]core.Message, len(request.Messages))
 	for i, message := range request.Messages {
 		out.Messages[i] = message.Clone()
 	}
@@ -126,8 +126,8 @@ type ReplayModel struct {
 // NewReplayModel creates a ReplayModel from Scripts.
 func NewReplayModel(scripts ...Script) *ReplayModel { return &ReplayModel{scripts: scripts} }
 
-// Stream implements gotato.Model.
-func (m *ReplayModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
+// Stream implements core.Model.
+func (m *ReplayModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.calls >= len(m.scripts) {
@@ -139,7 +139,7 @@ func (m *ReplayModel) Stream(context.Context, gotato.ModelRequest) (gotato.Model
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *ReplayModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *ReplayModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // Remaining reports how many recorded calls are left.
 func (m *ReplayModel) Remaining() int {
@@ -149,19 +149,19 @@ func (m *ReplayModel) Remaining() int {
 }
 
 type stream struct {
-	events []gotato.ModelEvent
+	events []core.ModelEvent
 	index  int
 	block  <-chan struct{}
 	delay  time.Duration
 }
 
-func (s *stream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
+func (s *stream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	if s.block != nil {
 		select {
 		case <-s.block:
 			s.block = nil
 		case <-ctx.Done():
-			return gotato.ModelEvent{}, ctx.Err()
+			return core.ModelEvent{}, ctx.Err()
 		}
 	}
 	if s.delay > 0 && s.index < len(s.events) {
@@ -170,14 +170,14 @@ func (s *stream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
 		select {
 		case <-timer.C:
 		case <-ctx.Done():
-			return gotato.ModelEvent{}, ctx.Err()
+			return core.ModelEvent{}, ctx.Err()
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return gotato.ModelEvent{}, err
+		return core.ModelEvent{}, err
 	}
 	if s.index >= len(s.events) {
-		return gotato.ModelEvent{}, io.EOF
+		return core.ModelEvent{}, io.EOF
 	}
 	event := s.events[s.index]
 	s.index++
@@ -187,5 +187,5 @@ func (s *stream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
 func (s *stream) Close() error { return nil }
 
 // FakeModel and ReplayModel each implement an Extension, which the compiler checks here.
-var _ gotato.Model = (*FakeModel)(nil)
-var _ gotato.Model = (*ReplayModel)(nil)
+var _ core.Model = (*FakeModel)(nil)
+var _ core.Model = (*ReplayModel)(nil)

@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
-	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/store"
 )
 
@@ -54,7 +54,7 @@ func checkInvalidID(ctx context.Context, open Open) error {
 			st.Delete(ctx, id),
 		}
 		for i, err := range calls {
-			if !errors.Is(err, store.ErrInvalidID) || !gotato.IsCode(err, gotato.CodeInvalidArgument) {
+			if !errors.Is(err, store.ErrInvalidID) || !core.IsCode(err, core.CodeInvalidArgument) {
 				return fmt.Errorf("call %d with the ID %q = %v, want ErrInvalidID (invalid_argument): call store.CheckID first", i, id, err)
 			}
 		}

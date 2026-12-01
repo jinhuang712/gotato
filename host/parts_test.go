@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -17,17 +18,17 @@ import (
 // keepLast is a user's Cutter: only the last Message stays word for word.
 type keepLast struct{}
 
-func (keepLast) Cut(stretch []gotato.Message, _ record.CutInfo) int { return len(stretch) - 1 }
+func (keepLast) Cut(stretch []core.Message, _ record.CutInfo) int { return len(stretch) - 1 }
 
 // listBuilder is a user's Builder: one line per Message, no refs.
 type listBuilder struct{}
 
-func (listBuilder) Build(closed []gotato.Message, _ record.SegmentInfo) (gotato.Segment, error) {
+func (listBuilder) Build(closed []core.Message, _ record.SegmentInfo) (gotato.Segment, error) {
 	var lines []string
 	for _, m := range closed {
-		lines = append(lines, string(m.Role)+": "+gotato.TextOf(m))
+		lines = append(lines, string(m.Role)+": "+core.TextOf(m))
 	}
-	return gotato.Segment{Messages: []gotato.Message{gotato.UserMessage(strings.Join(lines, "\n"))}}, nil
+	return gotato.Segment{Messages: []core.Message{core.UserMessage(strings.Join(lines, "\n"))}}, nil
 }
 
 // A step is replaced without copying the rest: an Agent whose Compactor sets
@@ -57,7 +58,7 @@ func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
 		t.Fatalf("the Agent's Cutter kept %d Messages, want 1", len(tail))
 	}
 	segments := rec.Segments()
-	if len(segments) != 1 || segments[0].Number != 1 || segments[0].Messages[0].ID != "segment-1-1" || !strings.Contains(gotato.TextOf(segments[0].Messages[0]), "user: one") {
+	if len(segments) != 1 || segments[0].Number != 1 || segments[0].Messages[0].ID != "segment-1-1" || !strings.Contains(core.TextOf(segments[0].Messages[0]), "user: one") {
 		t.Fatalf("Segments = %+v", segments)
 	}
 	if segments[0].Source.FromNumber == 0 {
@@ -81,10 +82,10 @@ func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
 type wrappedRecap struct{ inner record.ModelRecap }
 
 func (w wrappedRecap) Name() string { return "wrapped" }
-func (w wrappedRecap) WriteRecap(ctx context.Context, request record.RecapRequest) (gotato.Message, error) {
+func (w wrappedRecap) WriteRecap(ctx context.Context, request record.RecapRequest) (core.Message, error) {
 	return w.inner.WriteRecap(ctx, request)
 }
-func (w wrappedRecap) WithAgentModel(model gotato.Model) record.RecapWriter {
+func (w wrappedRecap) WithAgentModel(model core.Model) record.RecapWriter {
 	return wrappedRecap{inner: w.inner.WithAgentModel(model).(record.ModelRecap)}
 }
 func (w wrappedRecap) Validate() error { return w.inner.Validate() }
@@ -109,7 +110,7 @@ func TestAWrappedRecapWriterGetsTheAgentsModel(t *testing.T) {
 // it was and the compaction goes on, rather than the Runner crashing.
 type panicsOnModel struct{ record.TruncateRecap }
 
-func (panicsOnModel) WithAgentModel(gotato.Model) record.RecapWriter { panic("no model for you") }
+func (panicsOnModel) WithAgentModel(core.Model) record.RecapWriter { panic("no model for you") }
 
 func TestARecapWriterThatPanicsOnTheAgentsModelDoesNotCrashTheRunner(t *testing.T) {
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{Recap: panicsOnModel{}}})

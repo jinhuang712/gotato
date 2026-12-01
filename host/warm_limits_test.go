@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -35,13 +36,13 @@ func warmedRunner(b *testing.B, sessions, messages int, ttl time.Duration) *host
 		b.Fatal(err)
 	}
 	for i := range sessions {
-		history := make([]gotato.Message, messages)
+		history := make([]core.Message, messages)
 		for m := range history {
 			text := fmt.Sprintf("session %d message %d ", i, m) + strings.Repeat("x", 180)
 			if m%2 == 0 {
-				history[m] = gotato.UserMessage(text)
+				history[m] = core.UserMessage(text)
 			} else {
-				history[m] = gotato.AssistantMessage(text)
+				history[m] = core.AssistantMessage(text)
 			}
 		}
 		created, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", Messages: history})
@@ -188,7 +189,7 @@ func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
 				t.Fatalf("warm sessions = %d, want 1 after the owner's Run", runner.WarmSessions())
 			}
 			err = call(context.WithValue(ctx, stranger{}, true), runner, s.ID)
-			if !gotato.IsCode(err, gotato.CodeNotFound) {
+			if !core.IsCode(err, core.CodeNotFound) {
 				t.Fatalf("refused caller got %v, want not_found", err)
 			}
 			if got := runner.WarmSessions(); got != 1 {
@@ -200,7 +201,7 @@ func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
 
 // limitedInstance is an Instance over store that keeps at most limit Sessions,
 // warm ones included, and queues a Run on a busy Session.
-func limitedInstance(t *testing.T, st store.Store, clock host.Clock, model gotato.Model, limit int) *host.Runner {
+func limitedInstance(t *testing.T, st store.Store, clock host.Clock, model core.Model, limit int) *host.Runner {
 	t.Helper()
 	runner, err := host.New(host.WithClock(host.Config{
 		Store: st, Instance: "a",
@@ -292,7 +293,7 @@ func TestMemoryLimitEvictsTheLongestIdleWarmSessionAndRefusesOnlyWhenAllRun(t *t
 	}
 	for _, request := range []host.RunRequest{{Prompt: "four"}, {SessionID: first.SessionID, Prompt: "wake"}} {
 		_, err := runner.Run(ctx, request)
-		if !gotato.IsCode(err, host.CodeOverloaded) || !gotato.NotRun(err) || !gotato.Retryable(err) {
+		if !core.IsCode(err, host.CodeOverloaded) || !core.NotRun(err) || !core.Retryable(err) {
 			t.Fatalf("Run %+v with every Session running: %v, want overloaded, not run, retryable", request, err)
 		}
 	}

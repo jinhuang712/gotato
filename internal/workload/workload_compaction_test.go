@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/internal/fakemodel"
@@ -38,12 +39,12 @@ var compactingTurns = func() int {
 // windowedLogging gives the long_session Model its window, and keeps the JSON
 // of every request it received, in order.
 type windowedLogging struct {
-	inner  gotato.Model
+	inner  core.Model
 	window int
 	log    *requestLog
 }
 
-func (m windowedLogging) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m windowedLogging) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	b, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -53,11 +54,11 @@ func (m windowedLogging) Stream(ctx context.Context, request gotato.ModelRequest
 }
 
 // Config states the window, so the Runner takes the default ceiling from it.
-func (m windowedLogging) Config() gotato.ModelConfig {
-	return gotato.ModelConfig{Facts: gotato.ModelFacts{Window: gotato.WindowTokens(m.window)}}
+func (m windowedLogging) Config() core.ModelConfig {
+	return core.ModelConfig{Facts: core.ModelFacts{Window: core.WindowTokens(m.window)}}
 }
 
-func longRunner(t *testing.T, st store.Store, task reftasks.Task, model gotato.Model, instance string) *host.Runner {
+func longRunner(t *testing.T, st store.Store, task reftasks.Task, model core.Model, instance string) *host.Runner {
 	t.Helper()
 	agent := profile.AgentProfile{Name: task.Name, Model: model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits}
 	if task.Recap {
@@ -124,7 +125,7 @@ func segmentTexts(t *testing.T, st store.Store, id string) map[string]bool {
 
 // leadingSegments returns the JSON of the Messages a request opens with that
 // are a Segment's.
-func leadingSegments(t *testing.T, request gotato.ModelRequest, segments map[string]bool) []string {
+func leadingSegments(t *testing.T, request core.ModelRequest, segments map[string]bool) []string {
 	t.Helper()
 	var out []string
 	for _, message := range request.Messages {
@@ -182,9 +183,9 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			segments := segmentTexts(t, st, id)
 			// The requests that ask for a Recap are not Turns: they are the Context
 			// with an ask after it, and their own options.
-			var requests []gotato.ModelRequest
+			var requests []core.ModelRequest
 			for _, request := range decodeRequests(t, sent) {
-				last := gotato.TextOf(request.Messages[len(request.Messages)-1])
+				last := core.TextOf(request.Messages[len(request.Messages)-1])
 				if !itext.IsRecapAsk(last) {
 					requests = append(requests, request)
 				}
@@ -244,11 +245,11 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 }
 
 // isReadSegmentAdded says next is prev with read_segment added.
-func isReadSegmentAdded(prev, next []gotato.ToolSpec) bool {
+func isReadSegmentAdded(prev, next []core.ToolSpec) bool {
 	if len(next) != len(prev)+1 {
 		return false
 	}
-	rest := make([]gotato.ToolSpec, 0, len(prev))
+	rest := make([]core.ToolSpec, 0, len(prev))
 	for _, spec := range next {
 		if spec.ID != ref.ReadSegment {
 			rest = append(rest, spec)
@@ -324,7 +325,7 @@ type wireEncoder struct {
 	mu   sync.Mutex
 	last map[string]any
 	key  string
-	send func(gotato.ModelRequest)
+	send func(core.ModelRequest)
 }
 
 // wireName is the name of a wire API as the fake model endpoint spells it.
@@ -342,16 +343,16 @@ type wireKind struct {
 	api   wireName
 	wire  model.WireAPI
 	path  string
-	model gotato.ModelConfig
+	model core.ModelConfig
 }
 
 var wireKinds = []wireKind{
-	{apiAnthropic, model.AnthropicMessages{}, "/v1/messages", gotato.ModelConfig{Name: "claude-sonnet-5-5", Facts: gotato.ModelFacts{
-		Window: gotato.WindowUnknown(), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true}}},
-	{apiResponses, model.Responses{}, "/v1/responses", gotato.ModelConfig{Name: "gpt-6.1-sol", Facts: gotato.ModelFacts{
-		Window: gotato.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
-	{apiChat, model.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", gotato.ModelConfig{Name: "deepseek-reasoner", Facts: gotato.ModelFacts{
-		Window: gotato.WindowUnknown()}}},
+	{apiAnthropic, model.AnthropicMessages{}, "/v1/messages", core.ModelConfig{Name: "claude-sonnet-5-5", Facts: core.ModelFacts{
+		Window: core.WindowUnknown(), CacheRetention: time.Hour, RoundReasoning: true, ThinkingBinding: true}}},
+	{apiResponses, model.Responses{}, "/v1/responses", core.ModelConfig{Name: "gpt-6.1-sol", Facts: core.ModelFacts{
+		Window: core.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
+	{apiChat, model.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", core.ModelConfig{Name: "deepseek-reasoner", Facts: core.ModelFacts{
+		Window: core.WindowUnknown()}}},
 }
 
 func newWireEncoder(t *testing.T, kind wireKind) *wireEncoder {
@@ -370,7 +371,7 @@ func newWireEncoder(t *testing.T, kind wireKind) *wireEncoder {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.send = func(request gotato.ModelRequest) {
+	e.send = func(request core.ModelRequest) {
 		stream, err := client.Stream(context.Background(), request)
 		if err != nil {
 			t.Fatal(err)
@@ -395,7 +396,7 @@ type wireRequest struct {
 	marks []int
 }
 
-func (e *wireEncoder) encode(t *testing.T, request gotato.ModelRequest) wireRequest {
+func (e *wireEncoder) encode(t *testing.T, request core.ModelRequest) wireRequest {
 	t.Helper()
 	e.send(request)
 	e.mu.Lock()
@@ -480,7 +481,7 @@ func marked(v any) bool {
 // blocks counts the elements of the first n Messages of a request on their own.
 // An element is a content block (Anthropic) or an item (the others), so the
 // count does not depend on how the wire API joins neighbouring Messages.
-func (e *wireEncoder) blocks(t *testing.T, request gotato.ModelRequest, n int) int {
+func (e *wireEncoder) blocks(t *testing.T, request core.ModelRequest, n int) int {
 	t.Helper()
 	if n == 0 {
 		return 0
@@ -500,7 +501,7 @@ type pairKind struct {
 	before, after, kept int
 }
 
-func classifyPair(t *testing.T, prev, next gotato.ModelRequest, segments map[string]bool) pairKind {
+func classifyPair(t *testing.T, prev, next core.ModelRequest, segments map[string]bool) pairKind {
 	t.Helper()
 	extends := len(next.Messages) >= len(prev.Messages)
 	for i := 0; extends && i < len(prev.Messages); i++ {
@@ -557,9 +558,9 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			store := memStore()
 			id, sent := playLongAcross(t, store, task, nil)
 			segments := segmentTexts(t, store, id)
-			var requests []gotato.ModelRequest
+			var requests []core.ModelRequest
 			for _, request := range decodeRequests(t, sent) {
-				last := gotato.TextOf(request.Messages[len(request.Messages)-1])
+				last := core.TextOf(request.Messages[len(request.Messages)-1])
 				if !itext.IsRecapAsk(last) {
 					requests = append(requests, request)
 				}
@@ -600,7 +601,7 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 type wirePair struct {
 	enc              *wireEncoder
 	name             string
-	prevReq, nextReq gotato.ModelRequest
+	prevReq, nextReq core.ModelRequest
 	prev, next       wireRequest
 	kind             pairKind
 }
@@ -693,7 +694,7 @@ func (w wirePair) checkBreakpoints(t *testing.T) {
 		return
 	}
 	for _, point := range w.nextReq.CacheBreakpoints {
-		if point.After != gotato.CacheAnchorAfterMessage {
+		if point.After != core.CacheAnchorAfterMessage {
 			continue
 		}
 		end := w.enc.blocks(t, w.nextReq, point.Index+1) - 1

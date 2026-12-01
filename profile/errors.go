@@ -3,22 +3,22 @@ package profile
 import (
 	"fmt"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 var (
 	// ErrNotRegistered is returned for a name no registration answers to.
-	ErrNotRegistered = gotato.ErrorOf(gotato.CodeInvalidArgument, "profile: not registered")
+	ErrNotRegistered = core.ErrorOf(core.CodeInvalidArgument, "profile: not registered")
 	// ErrUnknownName matches the error for a model, Tool or ToolSet name the
 	// Catalog does not hold.
-	ErrUnknownName = gotato.ErrorOf(gotato.CodeInvalidArgument, "profile: the Catalog has no such name")
+	ErrUnknownName = core.ErrorOf(core.CodeInvalidArgument, "profile: the Catalog has no such name")
 	// ErrWidens matches the error for a TaskSpec that goes beyond its
 	// AgentProfile.
-	ErrWidens = gotato.ErrorOf(gotato.CodeInvalidArgument, "profile: a TaskSpec may only narrow its AgentProfile")
+	ErrWidens = core.ErrorOf(core.CodeInvalidArgument, "profile: a TaskSpec may only narrow its AgentProfile")
 	// ErrNotData is returned when an AgentProfile is encoded as a document
 	// and holds Go values (ToolSources, Extensions, a part and the like) that a
 	// document cannot carry.
-	ErrNotData = gotato.ErrorOf(gotato.CodeInvalidArgument, "profile: the AgentProfile holds Go values a document cannot carry")
+	ErrNotData = core.ErrorOf(core.CodeInvalidArgument, "profile: the AgentProfile holds Go values a document cannot carry")
 )
 
 // Kinds of the names a Catalog resolves, as unknownNameError.Kind says.

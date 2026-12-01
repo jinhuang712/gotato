@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/ref"
 )
@@ -37,20 +38,20 @@ type recordOriginals struct {
 func (o recordOriginals) Segments() []gotato.Segment { return o.rec.Segments() }
 
 // Ref implements Originals.
-func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (gotato.Message, error) {
+func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (core.Message, error) {
 	switch r.Kind {
 	case ref.KindMessage:
-		id := gotato.MessageID(r.ID)
-		return o.find(ctx, func(m gotato.Message) bool {
-			return m.ID == id && m.ToolResult == nil && (m.Role == gotato.RoleUser || m.Role == gotato.RoleAssistant)
+		id := core.MessageID(r.ID)
+		return o.find(ctx, func(m core.Message) bool {
+			return m.ID == id && m.ToolResult == nil && (m.Role == core.RoleUser || m.Role == core.RoleAssistant)
 		})
 	case ref.KindResult:
-		return o.result(ctx, gotato.ToolCallID(r.ID))
+		return o.result(ctx, core.ToolCallID(r.ID))
 	}
-	return gotato.Message{}, noOriginal{hint: o.listRefs()}
+	return core.Message{}, noOriginal{hint: o.listRefs()}
 }
 
-func (o recordOriginals) result(ctx context.Context, call gotato.ToolCallID) (gotato.Message, error) {
+func (o recordOriginals) result(ctx context.Context, call core.ToolCallID) (core.Message, error) {
 	_, byCall := o.rec.SpilledResults()
 	spilled, found := byCall[call]
 	if !found && len(o.rec.Segments()) > 0 {
@@ -59,27 +60,27 @@ func (o recordOriginals) result(ctx context.Context, call gotato.ToolCallID) (go
 		var err error
 		spilled, found, err = o.rec.findSpilled(ctx, o.log, call)
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			return gotato.Message{}, err
+			return core.Message{}, err
 		}
 	}
 	if !found {
 		// A result under one page is not spilled: it is read from the Record
 		// like a message.
-		return o.find(ctx, func(m gotato.Message) bool { return m.ToolResult != nil && m.ToolResult.CallID == call })
+		return o.find(ctx, func(m core.Message) bool { return m.ToolResult != nil && m.ToolResult.CallID == call })
 	}
 	body, pruned, err := o.rec.SpilledBody(ctx, o.log, spilled)
 	if errors.Is(err, ErrNotFound) {
 		pruned, err = true, nil
 	}
 	if err != nil {
-		return gotato.Message{}, err
+		return core.Message{}, err
 	}
 	if pruned {
-		return gotato.Message{}, ErrRemoved
+		return core.Message{}, ErrRemoved
 	}
-	return gotato.Message{
-		Role:       gotato.RoleToolResult,
-		ToolResult: &gotato.ToolResult{CallID: call, Status: gotato.ToolResultStatusOK, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: body}}},
+	return core.Message{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: call, Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: body}}},
 	}, nil
 }
 
@@ -88,7 +89,7 @@ func (o recordOriginals) result(ctx context.Context, call gotato.ToolCallID) (go
 // (committedMessages), newest first. A Message that is in none of
 // them is ErrRemoved when some of those Entries are gone or were not recorded,
 // so it may have been in them, and ErrNoOriginal otherwise.
-func (o recordOriginals) find(ctx context.Context, match func(gotato.Message) bool) (gotato.Message, error) {
+func (o recordOriginals) find(ctx context.Context, match func(core.Message) bool) (core.Message, error) {
 	if message, ok := lastMatch(o.rec.Messages(), match); ok {
 		return message, nil
 	}
@@ -97,7 +98,7 @@ func (o recordOriginals) find(ctx context.Context, match func(gotato.Message) bo
 	for _, at := range slices.Backward(refs) {
 		messages, complete, same, err := o.committed(ctx, at)
 		if err != nil {
-			return gotato.Message{}, err
+			return core.Message{}, err
 		}
 		gap = gap || !same || !complete
 		if message, ok := lastMatch(messages, match); ok {
@@ -105,26 +106,26 @@ func (o recordOriginals) find(ctx context.Context, match func(gotato.Message) bo
 		}
 	}
 	if gap {
-		return gotato.Message{}, ErrRemoved
+		return core.Message{}, ErrRemoved
 	}
-	return gotato.Message{}, noOriginal{hint: o.listRefs()}
+	return core.Message{}, noOriginal{hint: o.listRefs()}
 }
 
 // lastMatch returns the latest of messages that match accepts.
-func lastMatch(messages []gotato.Message, match func(gotato.Message) bool) (gotato.Message, bool) {
+func lastMatch(messages []core.Message, match func(core.Message) bool) (core.Message, bool) {
 	for _, message := range slices.Backward(messages) {
 		if match(message) {
 			return message, true
 		}
 	}
-	return gotato.Message{}, false
+	return core.Message{}, false
 }
 
 // committed reads the Messages of one Segment's range from the log. same is
 // false when the Record was deleted and created again under the same ID, which
 // is not the history a fork inherited.
 // [DATA-LOSS] a Record deleted and created again under the same ID must not be read as the history a fork inherited.
-func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages []gotato.Message, complete, same bool, err error) {
+func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages []core.Message, complete, same bool, err error) {
 	id := o.rec.ID()
 	if at.source.SessionID != "" {
 		id = string(at.source.SessionID)
@@ -138,7 +139,7 @@ func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages
 }
 
 // Segment implements Originals.
-func (o recordOriginals) Segment(ctx context.Context, n int) ([]gotato.Message, bool, error) {
+func (o recordOriginals) Segment(ctx context.Context, n int) ([]core.Message, bool, error) {
 	refs, _ := refsOf(o.rec.Segments())
 	at := slices.IndexFunc(refs, func(r segmentRef) bool { return r.number == n })
 	if at < 0 {

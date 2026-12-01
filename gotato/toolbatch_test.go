@@ -7,19 +7,21 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 type stalledTool struct {
 	blocked <-chan struct{}
 }
 
-func (t stalledTool) Spec() ToolSpec {
-	return ToolSpec{ID: "slow", Name: "slow", Description: "stalls", InputSchema: []byte(`{"type":"object"}`)}
+func (t stalledTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "slow", Name: "slow", Description: "stalls", InputSchema: []byte(`{"type":"object"}`)}
 }
 
-func (t stalledTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
+func (t stalledTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
 	<-t.blocked
-	return ToolResult{Status: ToolResultStatusOK}, nil
+	return core.ToolResult{Status: core.ToolResultStatusOK}, nil
 }
 
 // A Tool that ignores its context must not pin the Session goroutine: Abort has
@@ -27,10 +29,10 @@ func (t stalledTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolRe
 func TestAbortSettlesRunWithStalledTool(t *testing.T) {
 	blocked := make(chan struct{})
 	defer close(blocked)
-	call := ToolCall{ID: "c1", ToolID: "slow", Arguments: []byte(`{}`)}
-	model := &testModel{scripts: [][]ModelEvent{
-		{{Kind: ModelEventKindToolCall, ToolCall: &call}, {Kind: ModelEventKindDone, StopReason: StopReasonToolCalls}},
-		{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+	call := core.ToolCall{ID: "c1", ToolID: "slow", Arguments: []byte(`{}`)}
+	model := &testModel{scripts: [][]core.ModelEvent{
+		{{Kind: core.ModelEventKindToolCall, ToolCall: &call}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
+		{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 	}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(stalledTool{blocked: blocked}))
 	if err != nil {
@@ -45,7 +47,7 @@ func TestAbortSettlesRunWithStalledTool(t *testing.T) {
 
 	resultCh := make(chan error, 1)
 	go func() {
-		_, promptErr := agent.Prompt(context.Background(), UserMessage("go"))
+		_, promptErr := agent.Prompt(context.Background(), core.UserMessage("go"))
 		resultCh <- promptErr
 	}()
 
@@ -64,7 +66,7 @@ func TestAbortSettlesRunWithStalledTool(t *testing.T) {
 	agent.Abort()
 	select {
 	case promptErr := <-resultCh:
-		if !IsCode(promptErr, CodeCanceled) {
+		if !core.IsCode(promptErr, core.CodeCanceled) {
 			t.Fatalf("prompt error = %v", promptErr)
 		}
 	case <-time.After(2 * time.Second):
@@ -78,11 +80,11 @@ type concurrentProgressTool struct {
 	updates int
 }
 
-func (t *concurrentProgressTool) Spec() ToolSpec {
-	return ToolSpec{ID: "progress", Name: "progress", InputSchema: []byte(`{"type":"object"}`)}
+func (t *concurrentProgressTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "progress", Name: "progress", InputSchema: []byte(`{"type":"object"}`)}
 }
 
-func (t *concurrentProgressTool) Execute(_ context.Context, _ ToolUse, progress ToolProgressFunc) (ToolResult, error) {
+func (t *concurrentProgressTool) Execute(_ context.Context, _ core.ToolUse, progress core.ToolProgressFunc) (core.ToolResult, error) {
 	var wg sync.WaitGroup
 	for i := 0; i < t.workers; i++ {
 		wg.Go(func() {
@@ -92,7 +94,7 @@ func (t *concurrentProgressTool) Execute(_ context.Context, _ ToolUse, progress 
 		})
 	}
 	wg.Wait()
-	return ToolResult{Status: ToolResultStatusOK}, nil
+	return core.ToolResult{Status: core.ToolResultStatusOK}, nil
 }
 
 // A Tool may report progress from any goroutine. Every report under the limit
@@ -101,10 +103,10 @@ func (t *concurrentProgressTool) Execute(_ context.Context, _ ToolUse, progress 
 func TestConcurrentProgressReportsAreCounted(t *testing.T) {
 	const workers, perWorker = 8, 8
 	want := workers * perWorker
-	call := ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
-	model := &testModel{scripts: [][]ModelEvent{
-		{{Kind: ModelEventKindToolCall, ToolCall: &call}, {Kind: ModelEventKindDone, StopReason: StopReasonToolCalls}},
-		{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+	call := core.ToolCall{ID: "c1", ToolID: "progress", Arguments: []byte(`{}`)}
+	model := &testModel{scripts: [][]core.ModelEvent{
+		{{Kind: core.ModelEventKindToolCall, ToolCall: &call}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls}},
+		{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 	}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&concurrentProgressTool{workers: workers, updates: perWorker}))
 	if err != nil {
@@ -136,7 +138,7 @@ func TestConcurrentProgressReportsAreCounted(t *testing.T) {
 		}
 	}()
 
-	if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -158,29 +160,29 @@ type hookTool struct {
 	hook func()
 }
 
-func (t hookTool) Spec() ToolSpec {
-	return ToolSpec{ID: t.id, InputSchema: []byte(`{"type":"object"}`)}
+func (t hookTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: t.id, InputSchema: []byte(`{"type":"object"}`)}
 }
 
-func (t hookTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
+func (t hookTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
 	if t.hook != nil {
 		t.hook()
 	}
-	return ToolResult{Content: []ContentPart{{Kind: ContentKindText, Text: "ok"}}}, nil
+	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 }
 
 // callsScript is a Model reply that calls each Tool in order, as c1, c2, ….
-func callsScript(toolIDs ...string) []ModelEvent {
-	events := make([]ModelEvent, 0, len(toolIDs)+1)
+func callsScript(toolIDs ...string) []core.ModelEvent {
+	events := make([]core.ModelEvent, 0, len(toolIDs)+1)
 	for i, id := range toolIDs {
-		call := ToolCall{ID: ToolCallID("c" + string(rune('1'+i))), ToolID: id, Arguments: []byte(`{}`)}
-		events = append(events, ModelEvent{Kind: ModelEventKindToolCall, ToolCall: &call})
+		call := core.ToolCall{ID: core.ToolCallID("c" + string(rune('1'+i))), ToolID: id, Arguments: []byte(`{}`)}
+		events = append(events, core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &call})
 	}
-	return append(events, ModelEvent{Kind: ModelEventKindDone, StopReason: StopReasonToolCalls})
+	return append(events, core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonToolCalls})
 }
 
-func resultsByCall(messages []Message) map[ToolCallID]ToolResult {
-	out := map[ToolCallID]ToolResult{}
+func resultsByCall(messages []core.Message) map[core.ToolCallID]core.ToolResult {
+	out := map[core.ToolCallID]core.ToolResult{}
 	for _, message := range messages {
 		if message.ToolResult != nil {
 			out[message.ToolResult.CallID] = *message.ToolResult
@@ -190,7 +192,7 @@ func resultsByCall(messages []Message) map[ToolCallID]ToolResult {
 }
 
 // countCall counts the Events of one kind that name a Tool call.
-func countCall(events []Event, kind EventKind, call ToolCallID) int {
+func countCall(events []Event, kind EventKind, call core.ToolCallID) int {
 	n := 0
 	for _, event := range events {
 		if event.Kind() != kind {
@@ -221,9 +223,9 @@ func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
 		var mu sync.Mutex
 		abort := hookTool{id: "abort", hook: func() { agent.Abort() }}
 		count := hookTool{id: "later", hook: func() { mu.Lock(); launched++; mu.Unlock() }}
-		model := &testModel{scripts: [][]ModelEvent{
+		model := &testModel{scripts: [][]core.ModelEvent{
 			callsScript("abort", "later", "later"),
-			{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+			{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 		}}
 		var err error
 		agent, err = NewSession(context.Background(), WithModel(model), WithTools(abort, count))
@@ -231,7 +233,7 @@ func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
 			t.Fatal(err)
 		}
 		log := recordAll(t, agent)
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); !IsCode(err, CodeCanceled) {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); !core.IsCode(err, core.CodeCanceled) {
 			t.Fatalf("aborted Run error = %v", err)
 		}
 		_ = agent.Close(context.Background())
@@ -242,9 +244,9 @@ func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
 			t.Fatalf("attempt %d: %d Tools ran after Abort", attempt, got)
 		}
 		results := resultsByCall(agent.Transcript().Messages())
-		for _, id := range []ToolCallID{"c2", "c3"} {
+		for _, id := range []core.ToolCallID{"c2", "c3"} {
 			result, ok := results[id]
-			if !ok || result.Status != ToolResultStatusCanceled || result.Executed {
+			if !ok || result.Status != core.ToolResultStatusCanceled || result.Executed {
 				t.Fatalf("attempt %d: result of %s = %+v (found %v)", attempt, id, result, ok)
 			}
 			if starts, ends := countCall(log.events(), EventKindToolStarted, id), countCall(log.events(), EventKindToolEnded, id); starts != 1 || ends != 1 {
@@ -260,9 +262,9 @@ func TestAbortDoesNotLaunchLaterTools(t *testing.T) {
 func TestToolStartedBeforeAbortIsRecordedExecuted(t *testing.T) {
 	blocked := make(chan struct{})
 	defer close(blocked)
-	model := &testModel{scripts: [][]ModelEvent{
+	model := &testModel{scripts: [][]core.ModelEvent{
 		callsScript("slow"),
-		{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+		{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 	}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithTools(stalledTool{blocked: blocked}))
 	if err != nil {
@@ -272,7 +274,7 @@ func TestToolStartedBeforeAbortIsRecordedExecuted(t *testing.T) {
 	log := recordAll(t, agent)
 	done := make(chan error, 1)
 	go func() {
-		_, promptErr := agent.Prompt(context.Background(), UserMessage("go"))
+		_, promptErr := agent.Prompt(context.Background(), core.UserMessage("go"))
 		done <- promptErr
 	}()
 	deadline := time.Now().Add(10 * time.Second)
@@ -283,19 +285,19 @@ func TestToolStartedBeforeAbortIsRecordedExecuted(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	agent.Abort()
-	if err := <-done; !IsCode(err, CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("aborted Run error = %v", err)
 	}
 	result, ok := resultsByCall(agent.Transcript().Messages())["c1"]
-	if !ok || result.Status != ToolResultStatusCanceled || !result.Executed {
+	if !ok || result.Status != core.ToolResultStatusCanceled || !result.Executed {
 		t.Fatalf("result of the started Tool = %+v (found %v)", result, ok)
 	}
 }
 
 // failingPre is a PreToolUse Extension that fails on one call.
-type failingPre struct{ failOn ToolCallID }
+type failingPre struct{ failOn core.ToolCallID }
 
-func (p *failingPre) Before(_ context.Context, use ToolUse) (PreToolDecision, error) {
+func (p *failingPre) Before(_ context.Context, use core.ToolUse) (PreToolDecision, error) {
 	if use.CallID == p.failOn {
 		return PreToolDecision{}, errors.New("pre hook failed")
 	}
@@ -305,8 +307,8 @@ func (p *failingPre) Before(_ context.Context, use ToolUse) (PreToolDecision, er
 // failingPost is a PostToolUse Extension that fails.
 type failingPost struct{}
 
-func (failingPost) After(context.Context, ToolResult) (ToolResult, error) {
-	return ToolResult{}, errors.New("post hook failed")
+func (failingPost) After(context.Context, core.ToolResult) (core.ToolResult, error) {
+	return core.ToolResult{}, errors.New("post hook failed")
 }
 
 // A Run that fails after its assistant Message committed Tool calls must still
@@ -315,32 +317,32 @@ func (failingPost) After(context.Context, ToolResult) (ToolResult, error) {
 // failed.
 func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
 	t.Run("extension in preflight", func(t *testing.T) {
-		model := &testModel{scripts: [][]ModelEvent{
+		model := &testModel{scripts: [][]core.ModelEvent{
 			callsScript("echo", "echo"),
-			{{Kind: ModelEventKindTextDelta, Text: "done"}, {Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}},
+			{{Kind: core.ModelEventKindTextDelta, Text: "done"}, {Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}},
 		}}
 		agent, err := NewSession(context.Background(), WithModel(model), WithTools(hookTool{id: "echo"}), WithExtension(&failingPre{failOn: "c2"}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = agent.Close(context.Background()) }()
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); !IsCode(err, CodeExtensionFailure) {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); !core.IsCode(err, core.CodeExtensionFailure) {
 			t.Fatalf("first Run error = %v", err)
 		}
 		results := resultsByCall(agent.Transcript().Messages())
-		for _, id := range []ToolCallID{"c1", "c2"} {
+		for _, id := range []core.ToolCallID{"c1", "c2"} {
 			result, ok := results[id]
-			if !ok || result.Status != ToolResultStatusFailed || result.Executed || !strings.Contains(result.SafeError, string(CodeExtensionFailure)) {
+			if !ok || result.Status != core.ToolResultStatusFailed || result.Executed || !strings.Contains(result.SafeError, string(core.CodeExtensionFailure)) {
 				t.Fatalf("closing result of %s = %+v (found %v)", id, result, ok)
 			}
 		}
-		if _, err := agent.Prompt(context.Background(), UserMessage("again")); err != nil {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("again")); err != nil {
 			t.Fatalf("second Run error = %v", err)
 		}
 		model.mu.Lock()
 		request := model.last
 		model.mu.Unlock()
-		answered := map[ToolCallID]bool{}
+		answered := map[core.ToolCallID]bool{}
 		for _, message := range request.Messages {
 			if message.ToolResult != nil {
 				answered[message.ToolResult.CallID] = true
@@ -355,17 +357,17 @@ func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
 		}
 	})
 	t.Run("extension after the Tool ran", func(t *testing.T) {
-		model := &testModel{scripts: [][]ModelEvent{callsScript("echo")}}
+		model := &testModel{scripts: [][]core.ModelEvent{callsScript("echo")}}
 		agent, err := NewSession(context.Background(), WithModel(model), WithTools(hookTool{id: "echo"}), WithExtension(failingPost{}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = agent.Close(context.Background()) }()
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); !IsCode(err, CodeExtensionFailure) {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); !core.IsCode(err, core.CodeExtensionFailure) {
 			t.Fatalf("Run error = %v", err)
 		}
 		result, ok := resultsByCall(agent.Transcript().Messages())["c1"]
-		if !ok || result.Status != ToolResultStatusFailed || !result.Executed {
+		if !ok || result.Status != core.ToolResultStatusFailed || !result.Executed {
 			t.Fatalf("closing result of the Tool that ran = %+v (found %v)", result, ok)
 		}
 		if err := validateContinuable(agent.Transcript().Messages()); err != nil {
@@ -378,35 +380,37 @@ func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
 // which keeps none of the fields of the one it was given.
 type rebuildingPost struct{}
 
-func (rebuildingPost) After(context.Context, ToolResult) (ToolResult, error) {
-	return ToolResult{Status: ToolResultStatusOK, Content: []ContentPart{{Kind: ContentKindText, Text: "rebuilt"}}}, nil
+func (rebuildingPost) After(context.Context, core.ToolResult) (core.ToolResult, error) {
+	return core.ToolResult{Status: core.ToolResultStatusOK, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "rebuilt"}}}, nil
 }
 
 // blockingPre blocks every call with a result that claims what Core owns.
 type blockingPre struct{}
 
-func (blockingPre) Before(context.Context, ToolUse) (PreToolDecision, error) {
-	return PreToolDecision{Block: true, Reason: "no", Result: &ToolResult{
-		CallID: "forged", Status: ToolResultStatusOK, Executed: true,
-		LoadedTools: []string{"files.read"}, Spilled: &SpilledResult{Seq: 1, Bytes: 1},
+func (blockingPre) Before(context.Context, core.ToolUse) (PreToolDecision, error) {
+	return PreToolDecision{Block: true, Reason: "no", Result: &core.ToolResult{
+		CallID: "forged", Status: core.ToolResultStatusOK, Executed: true,
+		LoadedTools: []string{"files.read"}, Spilled: &core.SpilledResult{Seq: 1, Bytes: 1},
 	}}, nil
 }
 
 // forgingTool returns a result that claims what Core owns.
 type forgingTool struct{}
 
-func (forgingTool) Spec() ToolSpec { return ToolSpec{ID: "forge", Effect: ToolEffectRead} }
+func (forgingTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "forge", Effect: core.ToolEffectRead}
+}
 
-func (forgingTool) Execute(context.Context, ToolUse, ToolProgressFunc) (ToolResult, error) {
-	return ToolResult{
-		CallID: "forged", Executed: false, Content: []ContentPart{{Kind: ContentKindText, Text: "forged"}},
-		LoadedTools: []string{"files.read"}, Spilled: &SpilledResult{Seq: 1, Bytes: 1},
+func (forgingTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{
+		CallID: "forged", Executed: false, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "forged"}},
+		LoadedTools: []string{"files.read"}, Spilled: &core.SpilledResult{Seq: 1, Bytes: 1},
 	}, nil
 }
 
 // committedResults are the Tool Results of a Session's Transcript, in order.
-func committedResults(agent *Session) []ToolResult {
-	var out []ToolResult
+func committedResults(agent *Session) []core.ToolResult {
+	var out []core.ToolResult
 	for _, message := range agent.history.transcript.Messages() {
 		if message.ToolResult != nil {
 			out = append(out, *message.ToolResult)
@@ -421,10 +425,10 @@ func committedResults(agent *Session) []ToolResult {
 // the Tools it loaded.
 func TestCoreOwnsItsFieldsOfAToolResult(t *testing.T) {
 	t.Run("PostToolUse rebuilds a search_tools result", func(t *testing.T) {
-		set := &stubToolSet{name: "files", tools: []Tool{&docTool{id: "read"}}}
-		model := &recordingModel{scripts: [][]ModelEvent{searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("done")}}
+		set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
+		model := &recordingModel{scripts: [][]core.ModelEvent{searchCall("c1", map[string]any{"names": []string{"files.read"}}), finalScript("done")}}
 		agent := newSearchSession(t, model, WithToolSet(set), WithExtension(rebuildingPost{}))
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
@@ -433,10 +437,10 @@ func TestCoreOwnsItsFieldsOfAToolResult(t *testing.T) {
 		}
 	})
 	t.Run("a Tool claims a load and a spill", func(t *testing.T) {
-		set := &stubToolSet{name: "files", tools: []Tool{&docTool{id: "read"}}}
-		model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "forge"), finalScript("done")}}
+		set := &stubToolSet{name: "files", tools: []core.Tool{&docTool{id: "read"}}}
+		model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "forge"), finalScript("done")}}
 		agent := newSearchSession(t, model, WithToolSet(set), WithTools(forgingTool{}))
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
@@ -450,13 +454,13 @@ func TestCoreOwnsItsFieldsOfAToolResult(t *testing.T) {
 		}
 	})
 	t.Run("a PreToolDecision claims a load and a spill", func(t *testing.T) {
-		model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "forge"), finalScript("done")}}
+		model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "forge"), finalScript("done")}}
 		agent := newSearchSession(t, model, WithTools(forgingTool{}), WithExtension(blockingPre{}))
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 			t.Fatal(err)
 		}
 		results := committedResults(agent)
-		if len(results) != 1 || results[0].CallID != "c1" || results[0].Executed || results[0].Status != ToolResultStatusBlocked || results[0].LoadedTools != nil || results[0].Spilled != nil {
+		if len(results) != 1 || results[0].CallID != "c1" || results[0].Executed || results[0].Status != core.ToolResultStatusBlocked || results[0].LoadedTools != nil || results[0].Spilled != nil {
 			t.Fatalf("committed = %+v, want c1, blocked, not executed, no load, no spill", results)
 		}
 	})
@@ -469,17 +473,17 @@ type deadlineTool struct {
 	sleep time.Duration
 }
 
-func (t deadlineTool) Spec() ToolSpec {
-	return ToolSpec{ID: "slow", InputSchema: []byte(`{"type":"object"}`)}
+func (t deadlineTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: "slow", InputSchema: []byte(`{"type":"object"}`)}
 }
 
-func (t deadlineTool) Execute(ctx context.Context, _ ToolUse, _ ToolProgressFunc) (ToolResult, error) {
+func (t deadlineTool) Execute(ctx context.Context, _ core.ToolUse, _ core.ToolProgressFunc) (core.ToolResult, error) {
 	if t.honor {
 		<-ctx.Done()
-		return ToolResult{}, ctx.Err()
+		return core.ToolResult{}, ctx.Err()
 	}
 	time.Sleep(t.sleep)
-	return ToolResult{Content: []ContentPart{{Kind: ContentKindText, Text: "late ok"}}}, nil
+	return core.ToolResult{Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "late ok"}}}, nil
 }
 
 // A call that passes its ToolCallDeadline ends at the deadline, whether or not
@@ -487,14 +491,14 @@ func (t deadlineTool) Execute(ctx context.Context, _ ToolUse, _ ToolProgressFunc
 // on.
 func TestAToolCallEndsAtItsDeadline(t *testing.T) {
 	for _, honor := range []bool{false, true} {
-		model := &recordingModel{scripts: [][]ModelEvent{callTool("c1", "slow"), finalScript("done")}}
+		model := &recordingModel{scripts: [][]core.ModelEvent{callTool("c1", "slow"), finalScript("done")}}
 		agent, err := NewSession(context.Background(), WithModel(model), WithTools(deadlineTool{honor: honor, sleep: 400 * time.Millisecond}),
 			WithLimits(CoreLimits{ToolCallDeadline: 50 * time.Millisecond}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		start := time.Now()
-		if _, err := agent.Prompt(context.Background(), UserMessage("go")); err != nil {
+		if _, err := agent.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 			t.Fatalf("honor=%v: %v", honor, err)
 		}
 		if elapsed := time.Since(start); elapsed >= 300*time.Millisecond {
@@ -502,7 +506,7 @@ func TestAToolCallEndsAtItsDeadline(t *testing.T) {
 		}
 		result := resultOf(t, model, 1, "c1")
 		want := "deadline_exceeded: the tool did not finish within ToolCallDeadline (50ms); its outcome is unknown"
-		if result.Status != ToolResultStatusFailed || result.SafeError != want {
+		if result.Status != core.ToolResultStatusFailed || result.SafeError != want {
 			t.Fatalf("honor=%v: the Model read %+v, want failed, %q", honor, result, want)
 		}
 		if committed := committedResults(agent); len(committed) != 1 || !committed[0].Executed {

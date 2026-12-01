@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/record"
 
@@ -166,7 +167,7 @@ func TestFileStoreRoundTripContinuesHistory(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("second answer"))
 	journaltest.RunSession(t, loaded, model, "second")
 	request, _ := model.LastRequest()
-	if len(request.Messages) != 3 || gotato.TextOf(request.Messages[0]) != "first" {
+	if len(request.Messages) != 3 || core.TextOf(request.Messages[0]) != "first" {
 		t.Fatalf("continued run saw %d messages", len(request.Messages))
 	}
 	if err := reopened.Flush(ctx); err != nil {

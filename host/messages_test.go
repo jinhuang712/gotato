@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -16,13 +17,13 @@ import (
 
 type hangingStream struct{ sent bool }
 
-func (s *hangingStream) Recv(ctx context.Context) (gotato.ModelEvent, error) {
+func (s *hangingStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	if !s.sent {
 		s.sent = true
-		return gotato.ModelEvent{Kind: gotato.ModelEventKindTextDelta, Text: "partial"}, nil
+		return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: "partial"}, nil
 	}
 	<-ctx.Done()
-	return gotato.ModelEvent{}, ctx.Err()
+	return core.ModelEvent{}, ctx.Err()
 }
 
 func (s *hangingStream) Close() error { return nil }
@@ -198,11 +199,11 @@ func TestSendRefusesWhatItCannotUse(t *testing.T) {
 		"bad kind":   {SessionID: s.ID, Kind: "shout", Text: "hi"},
 	} {
 		_, err := runner.Send(ctx, request)
-		if !gotato.IsCode(err, gotato.CodeInvalidArgument) || !gotato.NotRun(err) {
+		if !core.IsCode(err, core.CodeInvalidArgument) || !core.NotRun(err) {
 			t.Fatalf("%s: Send = %v, want invalid_argument, not run", name, err)
 		}
 	}
-	if _, err := runner.Send(ctx, host.MessageRequest{SessionID: "missing", Text: "hi"}); !gotato.IsCode(err, gotato.CodeNotFound) {
+	if _, err := runner.Send(ctx, host.MessageRequest{SessionID: "missing", Text: "hi"}); !core.IsCode(err, core.CodeNotFound) {
 		t.Fatalf("Send to a missing Session = %v, want not_found", err)
 	}
 }
@@ -220,7 +221,7 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 
 	for _, kind := range []host.MessageKind{host.MessageKindSteer, host.MessageKindFollowUp, host.MessageKindInterrupt} {
 		result, err := b.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: kind, Text: "from b"})
-		if !gotato.IsCode(err, host.CodeNotWriter) || !gotato.NotRun(err) || !gotato.Retryable(err) {
+		if !core.IsCode(err, host.CodeNotWriter) || !core.NotRun(err) || !core.Retryable(err) {
 			t.Fatalf("%s: Send = %+v, %v; want not_writer, not run, retryable", kind, result, err)
 		}
 		if address, ok := host.WriterOf(err); !ok || address != "http://instance-a.example:8080" {
@@ -228,7 +229,7 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 		}
 	}
 	// A Stop is a message too.
-	if err := b.AbortSession(ctx, s.ID); !gotato.IsCode(err, host.CodeNotWriter) {
+	if err := b.AbortSession(ctx, s.ID); !core.IsCode(err, host.CodeNotWriter) {
 		t.Fatalf("AbortSession on the other instance = %v, want not_writer", err)
 	}
 
@@ -279,7 +280,7 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 		t.Fatalf("no run_rejected with why not_writer; got %v", seen.Kinds())
 	}
 	address, ok := host.WriterOf(err)
-	if !gotato.IsCode(err, host.CodeNotWriter) || !ok || address != "" {
+	if !core.IsCode(err, host.CodeNotWriter) || !ok || address != "" {
 		t.Fatalf("Send = %v (writer %q, %v); want not_writer without an address", err, address, ok)
 	}
 	close(model.release[0])
@@ -328,7 +329,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		for range 4 {
 			senders.Go(func() {
 				// A message sent after the Run ended starts a Run of its own.
-				if _, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "steer"}); err != nil && !gotato.IsCode(err, gotato.CodeBusy) {
+				if _, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "steer"}); err != nil && !core.IsCode(err, core.CodeBusy) {
 					t.Errorf("Send: %v", err)
 				}
 			})
@@ -345,8 +346,8 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ended := map[gotato.MessageID]bool{}
-		var queued []gotato.MessageID
+		ended := map[core.MessageID]bool{}
+		var queued []core.MessageID
 		for _, event := range events {
 			switch e := event.(type) {
 			case gotato.MessageQueued:
@@ -394,13 +395,13 @@ func TestSendRefusedBeforeItRanHasNoRun(t *testing.T) {
 
 // runIDOf returns the ID of the Session's last started Run, read from its
 // stored Events.
-func runIDOf(t *testing.T, runner *host.Runner, sessionID string) gotato.RunID {
+func runIDOf(t *testing.T, runner *host.Runner, sessionID string) core.RunID {
 	t.Helper()
 	events, err := runner.Events(context.Background(), sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var id gotato.RunID
+	var id core.RunID
 	for _, event := range events {
 		if started, ok := event.(gotato.RunStarted); ok {
 			id = started.RunID
@@ -523,13 +524,13 @@ func TestSessionExistsHasItsOwnCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: "taken"})
-	if !errors.Is(err, host.ErrSessionExists) || !gotato.IsCode(err, host.CodeAlreadyExists) {
+	if !errors.Is(err, host.ErrSessionExists) || !core.IsCode(err, host.CodeAlreadyExists) {
 		t.Fatalf("second create = %v, want ErrSessionExists with code already_exists", err)
 	}
-	if gotato.IsCode(err, gotato.CodeInvalidState) {
+	if core.IsCode(err, core.CodeInvalidState) {
 		t.Fatalf("second create = %v: a taken ID is no longer invalid_state", err)
 	}
-	if gotato.IsCode(host.ErrNoRun, host.CodeAlreadyExists) {
+	if core.IsCode(host.ErrNoRun, host.CodeAlreadyExists) {
 		t.Fatal("ErrNoRun has the code of a taken ID")
 	}
 }

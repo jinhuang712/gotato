@@ -17,7 +17,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/model"
 )
 
@@ -39,7 +39,7 @@ const (
 type Config struct {
 	Wire       model.WireAPI
 	Connection model.Connection
-	Model      gotato.ModelConfig
+	Model      core.ModelConfig
 	Options    []model.Option
 }
 
@@ -69,11 +69,11 @@ type file struct {
 	// Model is the model's name, and the rest is what the model is: its
 	// facts (Window is a number or "unknown", and must be stated) and its
 	// default sampling.
-	Model           string        `yaml:"model"`
-	Window          gotato.Window `yaml:"window"`
-	CacheRetention  string        `yaml:"cache_retention"`
-	RoundReasoning  bool          `yaml:"round_reasoning"`
-	ThinkingBinding bool          `yaml:"thinking_binding"`
+	Model           string      `yaml:"model"`
+	Window          core.Window `yaml:"window"`
+	CacheRetention  string      `yaml:"cache_retention"`
+	RoundReasoning  bool        `yaml:"round_reasoning"`
+	ThinkingBinding bool        `yaml:"thinking_binding"`
 
 	Temperature      *float64 `yaml:"temperature"`
 	MaxTokens        uint32   `yaml:"max_tokens"`
@@ -147,14 +147,14 @@ func (in file) config() (Config, error) {
 			CacheKeyHeader: strings.TrimSpace(in.CacheKeyHeader),
 			Headers:        in.Headers,
 		},
-		Model: gotato.ModelConfig{
+		Model: core.ModelConfig{
 			Name: in.Model,
-			Facts: gotato.ModelFacts{
+			Facts: core.ModelFacts{
 				Window:          in.Window,
 				RoundReasoning:  in.RoundReasoning,
 				ThinkingBinding: in.ThinkingBinding,
 			},
-			Sampling: gotato.Sampling{
+			Sampling: core.Sampling{
 				Temperature:      in.Temperature,
 				MaxTokens:        in.MaxTokens,
 				ReasoningEffort:  in.ReasoningEffort,

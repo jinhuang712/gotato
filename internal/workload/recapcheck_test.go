@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
@@ -44,17 +44,17 @@ func TestTheRecapCheckSeesAFactTheRecapLeftOut(t *testing.T) {
 }
 
 // badRecapModel plays the check, but answers the Recap's ask in free text.
-type badRecapModel struct{ gotato.Model }
+type badRecapModel struct{ core.Model }
 
-func (m badRecapModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
-	if n := len(request.Messages); n > 0 && strings.HasPrefix(gotato.TextOf(request.Messages[n-1]), itext.RecapAskPrefix) {
+func (m badRecapModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
+	if n := len(request.Messages); n > 0 && strings.HasPrefix(core.TextOf(request.Messages[n-1]), itext.RecapAskPrefix) {
 		return testkit.NewFakeModel(testkit.Text("Sure! The user had a problem with payments.")).Stream(ctx, request)
 	}
 	return m.Model.Stream(ctx, request)
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m badRecapModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m badRecapModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 func TestTheRecapCheckMeasuresNothingWhenTheModelWritesNoRecap(t *testing.T) {
 	check := reftasks.PaymentsRecapCheck()

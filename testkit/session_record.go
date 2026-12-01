@@ -3,7 +3,7 @@ package testkit
 import (
 	"strconv"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 )
 
@@ -12,14 +12,14 @@ import (
 func NewRecord(turns ...string) *record.Record {
 	s := record.New()
 	for i, text := range turns {
-		var message gotato.Message
+		var message core.Message
 		if i%2 == 0 {
-			message = gotato.UserMessage(text)
+			message = core.UserMessage(text)
 		} else {
-			message = gotato.AssistantMessage(text)
-			message.StopReason = gotato.StopReasonEndTurn
+			message = core.AssistantMessage(text)
+			message.StopReason = core.StopReasonEndTurn
 		}
-		message.ID = gotato.MessageID("fixture-" + strconv.Itoa(i+1))
+		message.ID = core.MessageID("fixture-" + strconv.Itoa(i+1))
 		// A Record that is not stored takes every Message: Append returns nil.
 		_ = s.Append(message)
 	}

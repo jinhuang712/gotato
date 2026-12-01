@@ -4,27 +4,29 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // A message accepted as the Run ends is taken by the host, in the order it was
 // accepted, and runs in the next Run of another Session; one that does not fit
 // is returned, and dropQueued reports it.
 func TestTakeQueuedKeepsAcceptanceOrderAcrossQueues(t *testing.T) {
-	first, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]ModelEvent{finalScript("a")}}), withQueueHandoff())
+	first, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]core.ModelEvent{finalScript("a")}}), withQueueHandoff())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = first.Close(context.Background()) }()
 	// Accepted after the Run's last point of taking messages.
 	first.run.endingHook = func() {
-		for _, send := range []func(context.Context, Message) error{first.FollowUp, first.Steer, first.FollowUp} {
-			if err := send(context.Background(), UserMessage("m")); err != nil {
+		for _, send := range []func(context.Context, core.Message) error{first.FollowUp, first.Steer, first.FollowUp} {
+			if err := send(context.Background(), core.UserMessage("m")); err != nil {
 				t.Error(err)
 			}
 		}
 	}
 	seen := recordAll(t, first)
-	if _, err := first.Prompt(context.Background(), UserMessage("go")); err != nil {
+	if _, err := first.Prompt(context.Background(), core.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}
 	for _, event := range seen.events() {
@@ -57,7 +59,7 @@ func TestTakeQueuedKeepsAcceptanceOrderAcrossQueues(t *testing.T) {
 
 // A canceled Run still drops what is queued, as before.
 func TestACanceledRunStillDropsItsQueue(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
+	model := &recordingModel{scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
 	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
 	if err != nil {
 		t.Fatal(err)
@@ -65,16 +67,16 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	defer func() { _ = session.Close(context.Background()) }()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := session.Prompt(context.Background(), UserMessage("cancel me"))
+		_, runErr := session.Prompt(context.Background(), core.UserMessage("cancel me"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
-	if err := session.FollowUp(context.Background(), UserMessage("leftover")); err != nil {
+	if err := session.FollowUp(context.Background(), core.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
 	session.Abort()
 	model.gate <- struct{}{}
-	if err := <-done; !IsCode(err, CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("the aborted Run ended with %v, want canceled", err)
 	}
 	if left := session.takeQueued(); len(left) != 0 {
@@ -85,7 +87,7 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 // A message queued while a Run fails is kept for the host, which decides
 // whether another Run takes it.
 func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{{{Kind: "unknown"}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
+	model := &recordingModel{scripts: [][]core.ModelEvent{{{Kind: "unknown"}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
 	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
 	if err != nil {
 		t.Fatal(err)
@@ -94,12 +96,12 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 	seen := recordAll(t, session)
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := session.Prompt(context.Background(), UserMessage("fail"))
+		_, runErr := session.Prompt(context.Background(), core.UserMessage("fail"))
 		done <- runErr
 	}()
 	// The model sends an event the Loop cannot read, so the Run fails.
 	waitForCall(t, model.started, 0)
-	if err := session.FollowUp(context.Background(), UserMessage("kept")); err != nil {
+	if err := session.FollowUp(context.Background(), core.UserMessage("kept")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
@@ -107,7 +109,7 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 		t.Fatal("the Run did not fail")
 	}
 	left := session.takeQueued()
-	if len(left) != 1 || TextOf(left[0].Message) != "kept" {
+	if len(left) != 1 || core.TextOf(left[0].Message) != "kept" {
 		t.Fatalf("takeQueued = %+v, want the queued message", left)
 	}
 	for _, event := range seen.events() {
@@ -118,29 +120,29 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 }
 
 func TestContinueAppendsNoUserMessage(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("first"), finalScript("second"), finalScript("third")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("first"), finalScript("second"), finalScript("third")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
 
-	if _, err := agent.Prompt(context.Background(), UserMessage("hello")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("hello")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Continue(context.Background()); !IsCode(err, CodeInvalidState) {
+	if _, err := agent.Continue(context.Background()); !core.IsCode(err, core.CodeInvalidState) {
 		t.Fatalf("Continue after an assistant Message = %v", err)
 	}
 
-	if err := agent.FollowUp(context.Background(), UserMessage("carry on")); err != nil {
+	if err := agent.FollowUp(context.Background(), core.UserMessage("carry on")); err != nil {
 		t.Fatal(err)
 	}
 	// The follow-up settles inside its own Run, leaving the transcript ending
 	// in an assistant Message again, so a second Continue must still refuse.
-	if _, err := agent.Prompt(context.Background(), UserMessage("more")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("more")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Continue(context.Background()); !IsCode(err, CodeInvalidState) {
+	if _, err := agent.Continue(context.Background()); !core.IsCode(err, core.CodeInvalidState) {
 		t.Fatalf("Continue after a follow-up Run = %v", err)
 	}
 }
@@ -148,7 +150,7 @@ func TestContinueAppendsNoUserMessage(t *testing.T) {
 func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 	tool := &scriptedTool{}
 	model := &recordingModel{
-		scripts: [][]ModelEvent{toolCallScript(), finalScript("done")},
+		scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -161,7 +163,7 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 
 	done := make(chan RunResult, 1)
 	go func() {
-		result, runErr := agent.Prompt(context.Background(), UserMessage("use tool"))
+		result, runErr := agent.Prompt(context.Background(), core.UserMessage("use tool"))
 		if runErr != nil {
 			t.Error(runErr)
 		}
@@ -169,7 +171,7 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 	}()
 
 	waitForCall(t, model.started, 0)
-	if err := controllable.Steer(context.Background(), UserMessage("prefer metric units")); err != nil {
+	if err := controllable.Steer(context.Background(), core.UserMessage("prefer metric units")); err != nil {
 		t.Fatal(err)
 	}
 	// The Steer must not reach the Model call already in flight.
@@ -199,7 +201,7 @@ func TestSteerIsConsumedAtTheNextTurnBoundary(t *testing.T) {
 
 func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 	model := &recordingModel{
-		scripts: [][]ModelEvent{finalScript("first"), finalScript("second")},
+		scripts: [][]core.ModelEvent{finalScript("first"), finalScript("second")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -213,7 +215,7 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 
 	done := make(chan RunResult, 1)
 	go func() {
-		result, runErr := agent.Prompt(context.Background(), UserMessage("hello"))
+		result, runErr := agent.Prompt(context.Background(), core.UserMessage("hello"))
 		if runErr != nil {
 			t.Error(runErr)
 		}
@@ -221,7 +223,7 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 	}()
 
 	waitForCall(t, model.started, 0)
-	if err := controllable.Steer(context.Background(), UserMessage("keep going")); err != nil {
+	if err := controllable.Steer(context.Background(), core.UserMessage("keep going")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
@@ -234,8 +236,8 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("steered Run did not settle")
 	}
-	if TextOf(*result.FinalMessage) != "second" {
-		t.Fatalf("final message = %q", TextOf(*result.FinalMessage))
+	if core.TextOf(*result.FinalMessage) != "second" {
+		t.Fatalf("final message = %q", core.TextOf(*result.FinalMessage))
 	}
 
 	terminals, steered := 0, 0
@@ -257,7 +259,7 @@ func TestSteerAtSettlementKeepsTheRunGoing(t *testing.T) {
 func TestFollowUpWaitsForSettlement(t *testing.T) {
 	tool := &scriptedTool{}
 	model := &recordingModel{
-		scripts: [][]ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
+		scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -270,7 +272,7 @@ func TestFollowUpWaitsForSettlement(t *testing.T) {
 
 	done := make(chan RunResult, 1)
 	go func() {
-		result, runErr := agent.Prompt(context.Background(), UserMessage("use tool"))
+		result, runErr := agent.Prompt(context.Background(), core.UserMessage("use tool"))
 		if runErr != nil {
 			t.Error(runErr)
 		}
@@ -278,7 +280,7 @@ func TestFollowUpWaitsForSettlement(t *testing.T) {
 	}()
 
 	waitForCall(t, model.started, 0)
-	if err := controllable.FollowUp(context.Background(), UserMessage("and then summarize")); err != nil {
+	if err := controllable.FollowUp(context.Background(), core.UserMessage("and then summarize")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
@@ -297,8 +299,8 @@ func TestFollowUpWaitsForSettlement(t *testing.T) {
 
 	select {
 	case result := <-done:
-		if TextOf(*result.FinalMessage) != "after follow-up" {
-			t.Fatalf("final message = %q", TextOf(*result.FinalMessage))
+		if core.TextOf(*result.FinalMessage) != "after follow-up" {
+			t.Fatalf("final message = %q", core.TextOf(*result.FinalMessage))
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run with a follow-up did not settle")
@@ -309,7 +311,7 @@ func TestControlBuffersAreBounded(t *testing.T) {
 	limits := defaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -317,25 +319,25 @@ func TestControlBuffersAreBounded(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	controllable := agent
 
-	if err := controllable.FollowUp(context.Background(), UserMessage("one")); err != nil {
+	if err := controllable.FollowUp(context.Background(), core.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.FollowUp(context.Background(), UserMessage("two")); !IsCode(err, CodeLimitExceeded) {
+	if err := controllable.FollowUp(context.Background(), core.UserMessage("two")); !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("full follow-up buffer = %v", err)
 	}
-	if err := controllable.Steer(context.Background(), UserMessage("one")); err != nil {
+	if err := controllable.Steer(context.Background(), core.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.Steer(context.Background(), UserMessage("nope")); !IsCode(err, CodeLimitExceeded) {
+	if err := controllable.Steer(context.Background(), core.UserMessage("nope")); !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("full Steer buffer = %v", err)
 	}
-	if err := controllable.Steer(context.Background(), Message{Role: RoleAssistant}); !IsCode(err, CodeInvalidArgument) {
+	if err := controllable.Steer(context.Background(), core.Message{Role: core.RoleAssistant}); !core.IsCode(err, core.CodeInvalidArgument) {
 		t.Fatalf("non-user control message = %v", err)
 	}
 }
 
 func TestControlCommandsRejectedAfterClose(t *testing.T) {
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -344,13 +346,13 @@ func TestControlCommandsRejectedAfterClose(t *testing.T) {
 	if err := agent.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.Steer(context.Background(), UserMessage("late")); !IsCode(err, CodeSessionClosed) {
+	if err := controllable.Steer(context.Background(), core.UserMessage("late")); !core.IsCode(err, core.CodeSessionClosed) {
 		t.Fatalf("Steer after Close = %v", err)
 	}
-	if err := controllable.FollowUp(context.Background(), UserMessage("late")); !IsCode(err, CodeSessionClosed) {
+	if err := controllable.FollowUp(context.Background(), core.UserMessage("late")); !core.IsCode(err, core.CodeSessionClosed) {
 		t.Fatalf("FollowUp after Close = %v", err)
 	}
-	if _, err := controllable.Continue(context.Background()); !IsCode(err, CodeSessionClosed) {
+	if _, err := controllable.Continue(context.Background()); !core.IsCode(err, core.CodeSessionClosed) {
 		t.Fatalf("Continue after Close = %v", err)
 	}
 }
@@ -358,7 +360,7 @@ func TestControlCommandsRejectedAfterClose(t *testing.T) {
 func TestAbortCancelsTheCurrentRun(t *testing.T) {
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
-	model := &testModel{started: started, block: block, scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}
+	model := &testModel{started: started, block: block, scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -369,7 +371,7 @@ func TestAbortCancelsTheCurrentRun(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), UserMessage("abort me"))
+		_, runErr := agent.Prompt(context.Background(), core.UserMessage("abort me"))
 		done <- runErr
 	}()
 	select {
@@ -380,7 +382,7 @@ func TestAbortCancelsTheCurrentRun(t *testing.T) {
 	controllable.Abort()
 	select {
 	case err := <-done:
-		if !IsCode(err, CodeCanceled) {
+		if !core.IsCode(err, core.CodeCanceled) {
 			t.Fatalf("aborted Run error = %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -393,7 +395,7 @@ func TestAbortCancelsTheCurrentRun(t *testing.T) {
 
 func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 	model := &recordingModel{
-		scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}, finalScript("second")},
+		scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}, finalScript("second")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -406,18 +408,18 @@ func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), UserMessage("cancel me"))
+		_, runErr := agent.Prompt(context.Background(), core.UserMessage("cancel me"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
-	if err := controllable.FollowUp(context.Background(), UserMessage("leftover")); err != nil {
+	if err := controllable.FollowUp(context.Background(), core.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
 	controllable.Abort()
 	model.gate <- struct{}{}
 	select {
 	case err := <-done:
-		if !IsCode(err, CodeCanceled) {
+		if !core.IsCode(err, core.CodeCanceled) {
 			t.Fatalf("aborted Run error = %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -425,7 +427,7 @@ func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 	}
 
 	model.gate <- struct{}{}
-	if _, err := agent.Prompt(context.Background(), UserMessage("fresh")); err != nil {
+	if _, err := agent.Prompt(context.Background(), core.UserMessage("fresh")); err != nil {
 		t.Fatal(err)
 	}
 	for call := 1; call < model.calls(); call++ {
@@ -452,7 +454,7 @@ func indexOfKind(events []Event, kind EventKind, from int) int {
 func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 	tool := &scriptedTool{}
 	model := &recordingModel{
-		scripts: [][]ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
+		scripts: [][]core.ModelEvent{toolCallScript(), finalScript("done"), finalScript("after follow-up")},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -465,14 +467,14 @@ func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), UserMessage("use tool"))
+		_, runErr := agent.Prompt(context.Background(), core.UserMessage("use tool"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
-	if err := agent.Steer(context.Background(), UserMessage("prefer metric units")); err != nil {
+	if err := agent.Steer(context.Background(), core.UserMessage("prefer metric units")); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.FollowUp(context.Background(), UserMessage("and then summarize")); err != nil {
+	if err := agent.FollowUp(context.Background(), core.UserMessage("and then summarize")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
@@ -511,7 +513,7 @@ func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 			t.Fatalf("%s: MessageQueued (#%d at %d) must come before MessageCommitted (#%d at %d)",
 				want.source, queued.Number, queuedAt, committed.Number, committedAt)
 		}
-		if queued.MessageID == "" || queued.MessageID != committed.Message.ID || TextOf(committed.Message) != want.text {
+		if queued.MessageID == "" || queued.MessageID != committed.Message.ID || core.TextOf(committed.Message) != want.text {
 			t.Fatalf("%s: queued %+v, committed %+v", want.source, queued, committed)
 		}
 	}
@@ -521,7 +523,7 @@ func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 // says so before the RunEnded.
 func TestLeftoverControlMessageIsDropped(t *testing.T) {
 	model := &recordingModel{
-		scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}},
+		scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}},
 		started: make(chan int, 8),
 		gate:    make(chan struct{}, 8),
 	}
@@ -534,16 +536,16 @@ func TestLeftoverControlMessageIsDropped(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), UserMessage("cancel me"))
+		_, runErr := agent.Prompt(context.Background(), core.UserMessage("cancel me"))
 		done <- runErr
 	}()
 	waitForCall(t, model.started, 0)
-	if err := agent.FollowUp(context.Background(), UserMessage("leftover")); err != nil {
+	if err := agent.FollowUp(context.Background(), core.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
 	agent.Abort()
 	model.gate <- struct{}{}
-	if err := <-done; !IsCode(err, CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("aborted Run error = %v", err)
 	}
 
@@ -578,7 +580,7 @@ func TestFullQueueRejectsWithAnEvent(t *testing.T) {
 	limits := defaultLimits()
 	limits.MaxFollowUpMessages = 1
 	limits.MaxSteerMessages = 1
-	model := &recordingModel{scripts: [][]ModelEvent{finalScript("done")}}
+	model := &recordingModel{scripts: [][]core.ModelEvent{finalScript("done")}}
 	agent, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
 		t.Fatal(err)
@@ -586,16 +588,16 @@ func TestFullQueueRejectsWithAnEvent(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
 
-	if err := agent.FollowUp(context.Background(), UserMessage("one")); err != nil {
+	if err := agent.FollowUp(context.Background(), core.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.FollowUp(context.Background(), UserMessage("two")); !IsCode(err, CodeLimitExceeded) {
+	if err := agent.FollowUp(context.Background(), core.UserMessage("two")); !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("full follow-up queue = %v", err)
 	}
-	if err := agent.Steer(context.Background(), UserMessage("one")); err != nil {
+	if err := agent.Steer(context.Background(), core.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := agent.Steer(context.Background(), UserMessage("nope")); !IsCode(err, CodeLimitExceeded) {
+	if err := agent.Steer(context.Background(), core.UserMessage("nope")); !core.IsCode(err, core.CodeLimitExceeded) {
 		t.Fatalf("full Steer queue = %v", err)
 	}
 	var rejected []MessageRejected
@@ -626,7 +628,7 @@ func TestFullQueueRejectsWithAnEvent(t *testing.T) {
 func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
-	model := &testModel{started: started, block: block, scripts: [][]ModelEvent{{{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}}}}
+	model := &testModel{started: started, block: block, scripts: [][]core.ModelEvent{{{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -636,7 +638,7 @@ func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := agent.Prompt(context.Background(), UserMessage("abort me"))
+		_, runErr := agent.Prompt(context.Background(), core.UserMessage("abort me"))
 		done <- runErr
 	}()
 	select {
@@ -645,7 +647,7 @@ func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
 		t.Fatal("Model was not called")
 	}
 	agent.Abort()
-	if err := <-done; !IsCode(err, CodeCanceled) {
+	if err := <-done; !core.IsCode(err, core.CodeCanceled) {
 		t.Fatalf("aborted Run error = %v", err)
 	}
 	events := seen.events()

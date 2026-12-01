@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/recordlink"
 )
@@ -14,8 +15,8 @@ import (
 // one (view, fromLoaded).
 func init() {
 	recordlink.StartWriting = func(s *Record, instance string) { s.startWriting(instance) }
-	recordlink.Attach = func(s *Record, instance string) (Claim, bool, gotato.RunID) { return s.attach(instance) }
-	recordlink.TakeOver = func(s *Record, instance string, why gotato.ClaimWhy, running gotato.RunID) {
+	recordlink.Attach = func(s *Record, instance string) (Claim, bool, core.RunID) { return s.attach(instance) }
+	recordlink.TakeOver = func(s *Record, instance string, why gotato.ClaimWhy, running core.RunID) {
 		s.takeOver(instance, why, running)
 	}
 	recordlink.Reclaim = func(s *Record) { s.reclaim() }

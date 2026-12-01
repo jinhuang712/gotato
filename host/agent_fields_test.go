@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
@@ -17,26 +18,26 @@ import (
 // effectTool is a Tool of a stated Effect.
 type effectTool struct {
 	id     string
-	effect gotato.ToolEffect
+	effect core.ToolEffect
 }
 
-func (t effectTool) Spec() gotato.ToolSpec {
-	return gotato.ToolSpec{ID: t.id, Name: t.id, Description: "tool " + t.id, InputSchema: []byte(`{"type":"object"}`), Effect: t.effect}
+func (t effectTool) Spec() core.ToolSpec {
+	return core.ToolSpec{ID: t.id, Name: t.id, Description: "tool " + t.id, InputSchema: []byte(`{"type":"object"}`), Effect: t.effect}
 }
 
-func (effectTool) Execute(context.Context, gotato.ToolUse, gotato.ToolProgressFunc) (gotato.ToolResult, error) {
-	return gotato.ToolResult{Status: gotato.ToolResultStatusOK, Executed: true, Content: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "ok"}}}, nil
+func (effectTool) Execute(context.Context, core.ToolUse, core.ToolProgressFunc) (core.ToolResult, error) {
+	return core.ToolResult{Status: core.ToolResultStatusOK, Executed: true, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok"}}}, nil
 }
 
 // effectSet is a ToolSet of Tools of stated Effects.
 type effectSet struct {
 	name  string
-	tools []gotato.Tool
+	tools []core.Tool
 }
 
-func (s effectSet) Spec() gotato.ToolSetSpec { return gotato.ToolSetSpec{Name: s.name} }
+func (s effectSet) Spec() core.ToolSetSpec { return core.ToolSetSpec{Name: s.name} }
 
-func (s effectSet) Tools(context.Context) ([]gotato.Tool, error) { return s.tools, nil }
+func (s effectSet) Tools(context.Context) ([]core.Tool, error) { return s.tools, nil }
 
 // An Agent holds typed values and no function that runs on the Session the Runner
 // builds, so it cannot replace the Runner's Writer, raise its own cap or put back
@@ -60,9 +61,9 @@ func TestAnAgentHoldsNoSessionOption(t *testing.T) {
 func TestAnAgentsCapHidesTheToolsOfItsToolSets(t *testing.T) {
 	for _, mode := range []profile.ToolSetMode{profile.ToolSetListed, profile.ToolSetFolded, profile.ToolSetActive} {
 		t.Run(string(mode), func(t *testing.T) {
-			set := effectSet{name: "files", tools: []gotato.Tool{effectTool{"read", gotato.ToolEffectRead}, effectTool{"wipe", gotato.ToolEffectDestructive}}}
+			set := effectSet{name: "files", tools: []core.Tool{effectTool{"read", core.ToolEffectRead}, effectTool{"wipe", core.ToolEffectDestructive}}}
 			model := testkit.NewFakeModel(testkit.Text("ok"))
-			runner, _ := newRunner(t, profile.AgentProfile{Name: "capped", Model: model, MaxEffect: gotato.ToolEffectRead, ToolSets: []profile.ToolSet{{Set: set, Mode: mode}}})
+			runner, _ := newRunner(t, profile.AgentProfile{Name: "capped", Model: model, MaxEffect: core.ToolEffectRead, ToolSets: []profile.ToolSet{{Set: set, Mode: mode}}})
 			ctx := context.Background()
 			result, err := runner.Run(ctx, host.RunRequest{Prompt: "go"})
 			if err != nil {
@@ -94,7 +95,7 @@ func TestAnAgentsCapHidesTheToolsOfItsToolSets(t *testing.T) {
 // A ToolSet installed listed or folded is behind search_tools, and one installed
 // active is visible always.
 func TestToolSetModesSetHowTheModelSeesATool(t *testing.T) {
-	set := effectSet{name: "files", tools: []gotato.Tool{effectTool{"read", gotato.ToolEffectRead}}}
+	set := effectSet{name: "files", tools: []core.Tool{effectTool{"read", core.ToolEffectRead}}}
 	for mode, visible := range map[profile.ToolSetMode]bool{profile.ToolSetListed: false, profile.ToolSetFolded: false, profile.ToolSetActive: true, "": false} {
 		model := testkit.NewFakeModel(testkit.Text("ok"))
 		runner, _ := newRunner(t, profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: set, Mode: mode}}})
@@ -106,7 +107,7 @@ func TestToolSetModesSetHowTheModelSeesATool(t *testing.T) {
 		if got := slices.Contains(ids, "files.read"); got != visible {
 			t.Errorf("mode %q: files.read offered = %v, want %v (%v)", mode, got, visible, ids)
 		}
-		if !visible && !slices.Contains(ids, gotato.SearchToolName) {
+		if !visible && !slices.Contains(ids, core.SearchToolName) {
 			t.Errorf("mode %q: search_tools is not offered: %v", mode, ids)
 		}
 	}
@@ -118,7 +119,7 @@ type recordingSearcher struct {
 	queries []string
 }
 
-func (s *recordingSearcher) Search(_ context.Context, query string, tools []gotato.ToolSpec) ([]string, error) {
+func (s *recordingSearcher) Search(_ context.Context, query string, tools []core.ToolSpec) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.queries = append(s.queries, query)
@@ -134,15 +135,15 @@ func (s *recordingSearcher) Search(_ context.Context, query string, tools []gota
 func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
 	arguments, _ := json.Marshal(map[string][]string{"queries": {"read the file"}})
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(gotato.ToolCall{ID: "q1", ToolID: gotato.SearchToolName, Arguments: arguments}),
+		testkit.ToolCalls(core.ToolCall{ID: "q1", ToolID: core.SearchToolName, Arguments: arguments}),
 		testkit.Text("done"),
 	)
 	searcher := &recordingSearcher{}
-	set := effectSet{name: "files", tools: []gotato.Tool{effectTool{"read", gotato.ToolEffectRead}}}
+	set := effectSet{name: "files", tools: []core.Tool{effectTool{"read", core.ToolEffectRead}}}
 	runner, _ := newRunner(t, profile.AgentProfile{
 		Name:         "a",
 		Model:        model,
-		Sampling:     gotato.Sampling{MaxTokens: 77},
+		Sampling:     core.Sampling{MaxTokens: 77},
 		Extensions:   []any{briefNote{}},
 		ToolSets:     []profile.ToolSet{{Set: set}},
 		ToolSearcher: searcher,
@@ -154,7 +155,7 @@ func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
 	if request.Sampling.MaxTokens != 77 {
 		t.Errorf("Sampling.MaxTokens = %d, want the Agent's 77", request.Sampling.MaxTokens)
 	}
-	if len(request.Messages) == 0 || gotato.TextOf(request.Messages[0]) != "note: answer briefly" {
+	if len(request.Messages) == 0 || core.TextOf(request.Messages[0]) != "note: answer briefly" {
 		t.Errorf("the Agent's Extension did not run: %+v", request.Messages)
 	}
 	searcher.mu.Lock()

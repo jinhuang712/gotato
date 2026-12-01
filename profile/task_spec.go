@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // TaskSpec is a job that runs again, like a thread of an AgentProfile's
@@ -33,13 +33,13 @@ type TaskSpec struct {
 	// AgentProfile's. Nil keeps them all, and an empty list keeps none.
 	ToolSets []string
 	// MaxEffect is a cap no higher than the AgentProfile's. Empty keeps it.
-	MaxEffect gotato.ToolEffect
+	MaxEffect core.ToolEffect
 	// RunTimeout is a deadline no longer than the AgentProfile's. Zero keeps
 	// it; a negative value is refused.
 	RunTimeout time.Duration
 	// Sampling is laid over the AgentProfile's, field by field. Its MaxTokens
 	// is no higher than the AgentProfile's, and the other fields may differ.
-	Sampling gotato.Sampling
+	Sampling core.Sampling
 }
 
 // validate checks the shape of a TaskSpec on its own, before any AgentProfile
@@ -73,7 +73,7 @@ func (t TaskSpec) narrow(p AgentProfile, catalog *Catalog) error {
 	if err := t.narrowToolSets(p, catalog); err != nil {
 		return err
 	}
-	if t.MaxEffect != gotato.ToolEffectUnspecified && p.MaxEffect != gotato.ToolEffectUnspecified && !t.MaxEffect.Within(p.MaxEffect) {
+	if t.MaxEffect != core.ToolEffectUnspecified && p.MaxEffect != core.ToolEffectUnspecified && !t.MaxEffect.Within(p.MaxEffect) {
 		return t.widens(p, "max_effect", fmt.Sprintf("%s is above the AgentProfile's %s", t.MaxEffect, p.MaxEffect))
 	}
 	if err := t.narrowRunTimeout(p); err != nil {
@@ -163,13 +163,13 @@ func (t TaskSpec) apply(p AgentProfile) AgentProfile {
 		p.Instruction += "\n\n" + t.Background
 	}
 	if t.Tools != nil {
-		p.Tools = slices.DeleteFunc(slices.Clone(p.Tools), func(tool gotato.Tool) bool { return !slices.Contains(t.Tools, tool.Spec().ID) })
+		p.Tools = slices.DeleteFunc(slices.Clone(p.Tools), func(tool core.Tool) bool { return !slices.Contains(t.Tools, tool.Spec().ID) })
 		p.ToolSources = nil
 	}
 	if t.ToolSets != nil {
 		p.ToolSets = slices.DeleteFunc(slices.Clone(p.ToolSets), func(set ToolSet) bool { return !slices.Contains(t.ToolSets, set.Set.Spec().Name) })
 	}
-	if t.MaxEffect != gotato.ToolEffectUnspecified {
+	if t.MaxEffect != core.ToolEffectUnspecified {
 		p.MaxEffect = t.MaxEffect
 	}
 	if t.RunTimeout != 0 {

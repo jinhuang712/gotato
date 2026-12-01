@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -42,11 +43,11 @@ func newFixture(t *testing.T) *fixture {
 }
 
 // commit stores m as committed minute minutes after 10:00 UTC.
-func (f *fixture) commit(m gotato.Message, minute int) gotato.Message {
+func (f *fixture) commit(m core.Message, minute int) core.Message {
 	f.t.Helper()
 	f.n++
 	if m.ID == "" {
-		m.ID = gotato.MessageID(fmt.Sprintf("m%02d", f.n))
+		m.ID = core.MessageID(fmt.Sprintf("m%02d", f.n))
 	}
 	if err := f.writer.Append(m); err != nil {
 		f.t.Fatal(err)
@@ -58,41 +59,41 @@ func (f *fixture) commit(m gotato.Message, minute int) gotato.Message {
 	return m
 }
 
-func (f *fixture) user(run, text string, minute int) gotato.Message {
-	m := gotato.UserMessage(text)
-	m.RunID = gotato.RunID(run)
+func (f *fixture) user(run, text string, minute int) core.Message {
+	m := core.UserMessage(text)
+	m.RunID = core.RunID(run)
 	return f.commit(m, minute)
 }
 
-func (f *fixture) reply(run, text string, minute int) gotato.Message {
-	m := gotato.AssistantMessage(text)
-	m.RunID = gotato.RunID(run)
-	m.StopReason = gotato.StopReasonEndTurn
+func (f *fixture) reply(run, text string, minute int) core.Message {
+	m := core.AssistantMessage(text)
+	m.RunID = core.RunID(run)
+	m.StopReason = core.StopReasonEndTurn
 	return f.commit(m, minute)
 }
 
 // calls commits an assistant Message of one Turn that calls the tools, each
 // given as "id tool arguments", and commits one result per call.
-func (f *fixture) calls(run, text string, minute int, statuses map[string]gotato.ToolResultStatus, calls ...string) {
+func (f *fixture) calls(run, text string, minute int, statuses map[string]core.ToolResultStatus, calls ...string) {
 	f.t.Helper()
-	m := gotato.Message{Role: gotato.RoleAssistant, RunID: gotato.RunID(run), StopReason: gotato.StopReasonToolCalls,
-		Parts: []gotato.ContentPart{{Kind: gotato.ContentKindReasoning, Text: "THINKING-" + run}}}
+	m := core.Message{Role: core.RoleAssistant, RunID: core.RunID(run), StopReason: core.StopReasonToolCalls,
+		Parts: []core.ContentPart{{Kind: core.ContentKindReasoning, Text: "THINKING-" + run}}}
 	if text != "" {
-		m.Parts = append(m.Parts, gotato.ContentPart{Kind: gotato.ContentKindText, Text: text})
+		m.Parts = append(m.Parts, core.ContentPart{Kind: core.ContentKindText, Text: text})
 	}
 	for _, spec := range calls {
 		fields := strings.SplitN(spec, " ", 3)
-		m.ToolCalls = append(m.ToolCalls, gotato.ToolCall{ID: gotato.ToolCallID(fields[0]), ToolID: fields[1], Arguments: []byte(fields[2])})
+		m.ToolCalls = append(m.ToolCalls, core.ToolCall{ID: core.ToolCallID(fields[0]), ToolID: fields[1], Arguments: []byte(fields[2])})
 	}
 	f.commit(m, minute)
 	for _, call := range m.ToolCalls {
-		status := gotato.ToolResultStatusOK
+		status := core.ToolResultStatusOK
 		if s, ok := statuses[string(call.ID)]; ok {
 			status = s
 		}
-		result := gotato.Message{Role: gotato.RoleToolResult, RunID: gotato.RunID(run),
-			ToolResult: &gotato.ToolResult{CallID: call.ID, Status: status},
-			Parts:      []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "TOOLRESULT-" + string(call.ID)}}}
+		result := core.Message{Role: core.RoleToolResult, RunID: core.RunID(run),
+			ToolResult: &core.ToolResult{CallID: call.ID, Status: status},
+			Parts:      []core.ContentPart{{Kind: core.ContentKindText, Text: "TOOLRESULT-" + string(call.ID)}}}
 		f.commit(result, minute)
 	}
 }
@@ -121,7 +122,7 @@ func (f *fixture) reload() *record.Record {
 // the first two are closed by a default compaction, the third is its tail.
 func threeRuns(f *fixture) {
 	f.user("r1", "Some charges in last night's batch failed. Why?", 1)
-	f.calls("r1", "let me look", 2, map[string]gotato.ToolResultStatus{"c2": gotato.ToolResultStatusFailed},
+	f.calls("r1", "let me look", 2, map[string]core.ToolResultStatus{"c2": core.ToolResultStatusFailed},
 		`c1 payments.get_batch {"batch_id":"B-1"}`, `c2 logs.query {"order":"O-1"}`)
 	f.reply("r1", "3 of 412 failed.", 5)
 	f.user("r2", "Retry O-1", 40)
@@ -132,7 +133,7 @@ func threeRuns(f *fixture) {
 }
 
 // dump writes Messages as text, one block per Message and Part.
-func dump(messages []gotato.Message) string {
+func dump(messages []core.Message) string {
 	var b strings.Builder
 	for _, m := range messages {
 		b.WriteString("[" + string(m.Role) + "]\n")
@@ -168,7 +169,7 @@ func (l *live) segmentTokens() int {
 	return total
 }
 
-func encode(t *testing.T, messages []gotato.Message) string {
+func encode(t *testing.T, messages []core.Message) string {
 	t.Helper()
 	encoded, err := json.Marshal(messages)
 	if err != nil {
@@ -188,7 +189,7 @@ func whyOf(rcd *record.Record) []gotato.CompactionWhy {
 	return out
 }
 
-func (l *live) must(model gotato.Model, prompt string) {
+func (l *live) must(model core.Model, prompt string) {
 	l.t.Helper()
 	if result, err := l.run(model, prompt, "ok"); err != nil || result.Status != gotato.RunStatusCompleted {
 		l.t.Fatalf("%q: %+v, %v", prompt, result, err)
@@ -196,7 +197,7 @@ func (l *live) must(model gotato.Model, prompt string) {
 }
 
 // run plays one prompt with model and a tool that returns result.
-func (l *live) run(model gotato.Model, prompt, result string) (gotato.RunResult, error) {
+func (l *live) run(model core.Model, prompt, result string) (gotato.RunResult, error) {
 	l.t.Helper()
 	agent, err := gotato.NewSession(context.Background(), gotato.WithModel(model), gotato.WithTranscript(l.writer),
 		gotato.WithTools(testkit.NewFakeTool("demo.read", result)), gotato.WithExtension(l.auto))
@@ -204,7 +205,7 @@ func (l *live) run(model gotato.Model, prompt, result string) (gotato.RunResult,
 		l.t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	return agent.Prompt(context.Background(), gotato.UserMessage(prompt))
+	return agent.Prompt(context.Background(), core.UserMessage(prompt))
 }
 
 func newLive(t *testing.T, compactor record.Compactor) *live {
@@ -227,7 +228,7 @@ type live struct {
 
 func answering(text string) testkit.Script {
 	script := testkit.Text(text)
-	script[len(script)-1].Usage = gotato.Usage{InputTokens: 100, OutputTokens: 10}
+	script[len(script)-1].Usage = core.Usage{InputTokens: 100, OutputTokens: 10}
 	return script
 }
 
@@ -237,10 +238,10 @@ func (m *stepModel) calls() int {
 	return len(m.requests)
 }
 
-func (m *stepModel) Stream(ctx context.Context, request gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m *stepModel) Stream(ctx context.Context, request core.ModelRequest) (core.ModelStream, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	request.Messages = append([]gotato.Message(nil), request.Messages...)
+	request.Messages = append([]core.Message(nil), request.Messages...)
 	m.requests = append(m.requests, request)
 	index := len(m.requests) - 1
 	if index >= len(m.steps) {
@@ -253,14 +254,14 @@ func (m *stepModel) Stream(ctx context.Context, request gotato.ModelRequest) (go
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *stepModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m *stepModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // stepModel answers each call from steps: a refusal, or a Script. It records
 // the requests it received.
 type stepModel struct {
 	mu       sync.Mutex
 	steps    []any
-	requests []gotato.ModelRequest
+	requests []core.ModelRequest
 }
 
 func (refusal) ContextOverflow() bool { return true }
@@ -272,27 +273,27 @@ type refusal struct{}
 
 // toolConversation builds: user, assistant(tool_call), tool_result, assistant,
 // user, assistant — six Messages with a tool exchange in the middle.
-func toolConversation() []gotato.Message {
-	call := gotato.AssistantMessage("")
-	call.ToolCalls = []gotato.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
-	call.StopReason = gotato.StopReasonToolCalls
-	result := gotato.Message{Role: gotato.RoleToolResult, ToolResult: &gotato.ToolResult{CallID: "c1", Status: gotato.ToolResultStatusOK}, Parts: []gotato.ContentPart{{Kind: gotato.ContentKindText, Text: "r"}}}
-	messages := []gotato.Message{
-		gotato.UserMessage("u1"), call, result, gotato.AssistantMessage("a1"),
-		gotato.UserMessage("u2"), gotato.AssistantMessage("a2"),
+func toolConversation() []core.Message {
+	call := core.AssistantMessage("")
+	call.ToolCalls = []core.ToolCall{{ID: "c1", ToolID: "t", Arguments: []byte(`{}`)}}
+	call.StopReason = core.StopReasonToolCalls
+	result := core.Message{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c1", Status: core.ToolResultStatusOK}, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "r"}}}
+	messages := []core.Message{
+		core.UserMessage("u1"), call, result, core.AssistantMessage("a1"),
+		core.UserMessage("u2"), core.AssistantMessage("a2"),
 	}
 	for i := range messages {
-		messages[i].ID = gotato.MessageID("m" + string(rune('1'+i)))
+		messages[i].ID = core.MessageID("m" + string(rune('1'+i)))
 	}
 	return messages
 }
 
-func (m errModel) Stream(context.Context, gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m errModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	return nil, m.err
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m errModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m errModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 type errModel struct{ err error }
 
@@ -356,20 +357,20 @@ func readBackOf(rcd *record.Record, log record.EntryLog, page int) record.ReadBa
 }
 
 // resultToolOf and segmentToolOf are read_result and read_segment of record.
-func resultToolOf(rcd *record.Record, log record.EntryLog, page int) gotato.Tool {
+func resultToolOf(rcd *record.Record, log record.EntryLog, page int) core.Tool {
 	return record.ResultTool(readBackOf(rcd, log, page))
 }
 
-func segmentToolOf(rcd *record.Record, log record.EntryLog, page int) gotato.Tool {
+func segmentToolOf(rcd *record.Record, log record.EntryLog, page int) core.Tool {
 	return record.SegmentTool(readBackOf(rcd, log, page))
 }
 
-func idMessage(id, role, text string) gotato.Message {
-	message := gotato.UserMessage(text)
+func idMessage(id, role, text string) core.Message {
+	message := core.UserMessage(text)
 	if role == "assistant" {
-		message = gotato.AssistantMessage(text)
+		message = core.AssistantMessage(text)
 	}
-	message.ID = gotato.MessageID(id)
+	message.ID = core.MessageID(id)
 	return message
 }
 

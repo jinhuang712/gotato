@@ -37,7 +37,7 @@ var (
 	// When the Transcript is a Journal, that Journal (a store.Writer) is the
 	// Feed's one sender of stored Events, and the Session sends its deltas.
 	WithFeed any
-	// WithRunStart is func(func(gotato.RunID)) gotato.SessionOption: the
+	// WithRunStart is func(func(core.RunID)) gotato.SessionOption: the
 	// Session calls it with each Run's ID as the Run starts.
 	WithRunStart any
 	// WithQueueHandoff is func() gotato.SessionOption: a Session keeps the
@@ -83,7 +83,7 @@ var (
 	// the label a subscriber's filter sees.
 	PublishLabeled any
 
-	// QueueNotice is func(context.Context, *gotato.Session, gotato.Message)
+	// QueueNotice is func(context.Context, *gotato.Session, core.Message)
 	// (uint64, error): it queues a notice Message of any source and kind, as
 	// Session.Notice does, for the host that speaks for Gotato (time_away).
 	QueueNotice any
@@ -104,7 +104,7 @@ var (
 	// WithNumber is func(gotato.Event, uint64) gotato.Event: a copy of the
 	// Event whose Number is the given one.
 	WithNumber any
-	// WithSession is func(gotato.Event, gotato.SessionID) gotato.Event: a copy
+	// WithSession is func(gotato.Event, core.SessionID) gotato.Event: a copy
 	// of the Event whose SessionID is the given one, when it has none.
 	WithSession any
 	// WithoutBody is func(gotato.Event) gotato.Event: the Event as subscribers
@@ -158,7 +158,7 @@ var (
 // copy's tail and describes a live Session's Context. Each is nil until record
 // is loaded, and set by its init.
 var (
-	// EstimateTokens is func([]gotato.Message) int: the bytes/4 estimate of
+	// EstimateTokens is func([]core.Message) int: the bytes/4 estimate of
 	// the JSON encoding of the Messages a provider would receive.
 	EstimateTokens any
 	// ReportOf is func(gotato.ContextInspection) record.Report: the Report of
@@ -169,15 +169,15 @@ var (
 // The calls of the core that the inspection of a Record and the host's own
 // notices make. Each is nil until the core is loaded, and set by its init.
 var (
-	// AssembleRequest is func(gotato.ModelContext, []gotato.ToolSpec)
-	// (gotato.ModelRequest, string): the request a Session sends for a built
+	// AssembleRequest is func(gotato.ModelContext, []core.ToolSpec)
+	// (core.ModelRequest, string): the request a Session sends for a built
 	// Context and the visible Tools, with its prefix hash.
 	AssembleRequest any
-	// EstimateContext is func(gotato.ModelContext, gotato.ModelRequest)
+	// EstimateContext is func(gotato.ModelContext, core.ModelRequest)
 	// gotato.ContextEstimate: the estimate, in tokens, of each part of the
 	// request built from a Context.
 	EstimateContext any
-	// NewNotice is func(gotato.NoticeSource, string, string) gotato.Message: a
+	// NewNotice is func(core.NoticeSource, string, string) core.Message: a
 	// notice Message of the source and kind, holding the text.
 	NewNotice any
 )

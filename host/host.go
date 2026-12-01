@@ -41,6 +41,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -97,11 +98,11 @@ const (
 // (Loaded; Active says whether the Session switched it off). A ToolSet that failed its last resolution is one
 // entry with the ToolSet's name as Spec.ID and Unavailable set.
 type ToolEntry struct {
-	Spec        gotato.ToolSpec `json:"spec"`
-	Active      bool            `json:"active"`
-	ToolSet     string          `json:"toolset,omitempty"`
-	Loaded      bool            `json:"loaded,omitempty"`
-	Unavailable bool            `json:"unavailable,omitempty"`
+	Spec        core.ToolSpec `json:"spec"`
+	Active      bool          `json:"active"`
+	ToolSet     string        `json:"toolset,omitempty"`
+	Loaded      bool          `json:"loaded,omitempty"`
+	Unavailable bool          `json:"unavailable,omitempty"`
 }
 
 // QueuePolicy decides what happens when a Session is busy.
@@ -433,7 +434,7 @@ func (r *Runner) Events(ctx context.Context, sessionID string) ([]gotato.Event, 
 func (r *Runner) Sessions(ctx context.Context, q store.ListQuery) (store.ListPage, error) {
 	lister, ok := r.store.Records.(store.Lister)
 	if !ok {
-		return store.ListPage{}, gotato.ErrorOf(gotato.CodeNotSupported, "host: the store does not list Sessions (its Records is not a store.Lister)")
+		return store.ListPage{}, core.ErrorOf(core.CodeNotSupported, "host: the store does not list Sessions (its Records is not a store.Lister)")
 	}
 	page, err := lister.List(ctx, q)
 	return page, storeFailureOf(ctx, err)

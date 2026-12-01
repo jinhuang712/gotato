@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 type transientError struct{ transient bool }
@@ -34,14 +36,14 @@ func TestModelFailureIsRetryableWhenTheModelSaysSo(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), UserMessage("hi"))
-			if result.Status != RunStatusFailed || !IsCode(err, CodeModelFailure) {
+			result, err := session.Prompt(context.Background(), core.UserMessage("hi"))
+			if result.Status != RunStatusFailed || !core.IsCode(err, core.CodeModelFailure) {
 				t.Fatalf("result = %+v, err = %v", result, err)
 			}
-			if Retryable(err) != tc.want || result.Error.Retryable != tc.want {
-				t.Errorf("Retryable = %v, want %v", Retryable(err), tc.want)
+			if core.Retryable(err) != tc.want || result.Error.Retryable != tc.want {
+				t.Errorf("Retryable = %v, want %v", core.Retryable(err), tc.want)
 			}
-			if NotRun(err) {
+			if core.NotRun(err) {
 				t.Error("the Model was called: the request ran")
 			}
 		})
@@ -49,35 +51,37 @@ func TestModelFailureIsRetryableWhenTheModelSaysSo(t *testing.T) {
 }
 
 func TestModelProtocolFailureFromTheModelKeepsItsCode(t *testing.T) {
-	broken := &RuntimeError{Code: CodeModelProtocolFailure, Operation: "ModelStream", Message: "unknown finish reason"}
+	broken := &core.RuntimeError{Code: core.CodeModelProtocolFailure, Operation: "ModelStream", Message: "unknown finish reason"}
 	session, err := NewSession(context.Background(), WithModel(failingModel{err: fmt.Errorf("model: %w", broken)}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), UserMessage("hi"))
-	if result.Status != RunStatusFailed || !IsCode(err, CodeModelProtocolFailure) {
+	result, err := session.Prompt(context.Background(), core.UserMessage("hi"))
+	if result.Status != RunStatusFailed || !core.IsCode(err, core.CodeModelProtocolFailure) {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 }
 
 type failingModel struct{ err error }
 
-func (m failingModel) Stream(context.Context, ModelRequest) (ModelStream, error) { return nil, m.err }
+func (m failingModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
+	return nil, m.err
+}
 
 // Config states nothing: no window, no retention, no sampling.
-func (m failingModel) Config() ModelConfig { return ModelConfig{} }
+func (m failingModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 func TestModelErrorThatSaysOverflowEndsTheRunWithContextOverflow(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		want ErrorCode
+		want core.ErrorCode
 	}{
-		{"overflow", overflowError{overflow: true}, CodeContextOverflow},
-		{"wrapped overflow", fmt.Errorf("model: %w", overflowError{overflow: true}), CodeContextOverflow},
-		{"refused for another reason", overflowError{}, CodeModelFailure},
-		{"plain failure", errors.New("boom"), CodeModelFailure},
+		{"overflow", overflowError{overflow: true}, core.CodeContextOverflow},
+		{"wrapped overflow", fmt.Errorf("model: %w", overflowError{overflow: true}), core.CodeContextOverflow},
+		{"refused for another reason", overflowError{}, core.CodeModelFailure},
+		{"plain failure", errors.New("boom"), core.CodeModelFailure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			session, err := NewSession(context.Background(), WithModel(failingModel{err: tc.err}))
@@ -85,11 +89,11 @@ func TestModelErrorThatSaysOverflowEndsTheRunWithContextOverflow(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close(context.Background()) }()
-			result, err := session.Prompt(context.Background(), UserMessage("hi"))
+			result, err := session.Prompt(context.Background(), core.UserMessage("hi"))
 			if err == nil || result.Status != RunStatusFailed || result.Error == nil || result.Error.Code != tc.want {
 				t.Fatalf("result = %+v, err = %v; want %s with %s", result, err, RunStatusFailed, tc.want)
 			}
-			if !IsCode(err, tc.want) {
+			if !core.IsCode(err, tc.want) {
 				t.Fatalf("err = %v, want code %s", err, tc.want)
 			}
 		})

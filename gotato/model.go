@@ -32,7 +32,7 @@ type Sampling = core.Sampling
 
 // samplingOver returns s with every field it leaves unset taken from defaults: the
 // Sampling a Session sends is its own WithSampling over the Model's.
-func samplingOver(s, defaults Sampling) Sampling {
+func samplingOver(s, defaults core.Sampling) core.Sampling {
 	if s.Temperature == nil {
 		s.Temperature = defaults.Temperature
 	}

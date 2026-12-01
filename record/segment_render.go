@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/ref"
@@ -55,20 +56,20 @@ type callLine struct {
 // refPartOf is the part that ends a kept user Message or final reply in a
 // Segment: its ref, on a line of its own, `ref msg:<id>`. It is empty for a
 // Message with no ID that can stand in a ref.
-func refPartOf(number int, id gotato.MessageID) []gotato.ContentPart {
+func refPartOf(number int, id core.MessageID) []core.ContentPart {
 	if !ref.Safe(string(id)) {
 		return nil
 	}
-	return []gotato.ContentPart{taggedPart(gotato.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
+	return []core.ContentPart{taggedPart(gotato.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
 }
 
 // toolsCalled lists the loaded Tools (qualified IDs) the Messages call, in the
 // order they were loaded.
-func toolsCalled(messages []gotato.Message, loaded []string) []string {
+func toolsCalled(messages []core.Message, loaded []string) []string {
 	var out []string
 	for _, id := range loaded {
 		for _, message := range messages {
-			if slices.ContainsFunc(message.ToolCalls, func(call gotato.ToolCall) bool { return call.ToolID == id }) {
+			if slices.ContainsFunc(message.ToolCalls, func(call core.ToolCall) bool { return call.ToolID == id }) {
 				out = append(out, id)
 				break
 			}
@@ -162,9 +163,9 @@ func cutRunes(s string, n int) string {
 
 // placeholder stands for an image or a file in a Segment: its kind, its name
 // when it has one, and its size.
-func placeholder(part gotato.ContentPart) gotato.ContentPart {
+func placeholder(part core.ContentPart) core.ContentPart {
 	kind := "file"
-	if part.Kind == gotato.ContentKindImage && (part.MIMEType == "" || strings.HasPrefix(part.MIMEType, "image/")) {
+	if part.Kind == core.ContentKindImage && (part.MIMEType == "" || strings.HasPrefix(part.MIMEType, "image/")) {
 		kind = "image"
 	}
 	name := part.Metadata["name"]
@@ -175,17 +176,17 @@ func placeholder(part gotato.ContentPart) gotato.ContentPart {
 	if name != "" {
 		text = fmt.Sprintf("[%s: %s, %d bytes]", kind, oneLine(name), len(part.Data))
 	}
-	return gotato.ContentPart{Kind: gotato.ContentKindText, Text: text}
+	return core.ContentPart{Kind: core.ContentKindText, Text: text}
 }
 
-func isText(part gotato.ContentPart) bool {
-	return part.Kind == gotato.ContentKindText || part.Kind == gotato.ContentKindJSON
+func isText(part core.ContentPart) bool {
+	return part.Kind == core.ContentKindText || part.Kind == core.ContentKindJSON
 }
 
 // taggedPart is a Part of tagged text the system wrote, marked MetaTag.
 // The tag, its attributes in the order given, and its text on lines of their
 // own.
-func taggedPart(tag string, attrs [][2]string, text string) gotato.ContentPart {
+func taggedPart(tag string, attrs [][2]string, text string) core.ContentPart {
 	var b strings.Builder
 	b.WriteString("<")
 	b.WriteString(tag)
@@ -193,8 +194,8 @@ func taggedPart(tag string, attrs [][2]string, text string) gotato.ContentPart {
 		fmt.Fprintf(&b, " %s=\"%s\"", attr[0], strings.ReplaceAll(attr[1], `"`, "&quot;"))
 	}
 	fmt.Fprintf(&b, ">\n%s\n</%s>", text, tag)
-	return gotato.ContentPart{
-		Kind:     gotato.ContentKindText,
+	return core.ContentPart{
+		Kind:     core.ContentKindText,
 		Text:     b.String(),
 		Metadata: map[string]string{gotato.MetaTag: tag},
 	}
@@ -206,15 +207,15 @@ func numberAttr(number int) [][2]string { return [][2]string{{"n", fmt.Sprint(nu
 // a block of tool call lines.
 type item struct {
 	isCalls  bool
-	role     gotato.Role
-	parts    []gotato.ContentPart
+	role     core.Role
+	parts    []core.ContentPart
 	lines    []callLine
 	overflow string
 }
 
 // statusUnanswered is the status of a call the closed Messages hold no result
 // for.
-const statusUnanswered gotato.ToolResultStatus = "unanswered"
+const statusUnanswered core.ToolResultStatus = "unanswered"
 
 // numbersOf lists the numbers the Segments stand for, oldest first.
 func numbersOf(segments []gotato.Segment) []int {

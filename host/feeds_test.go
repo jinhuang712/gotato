@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/record"
 
 	"github.com/jinhuang712/gotato/gotato"
@@ -21,14 +22,14 @@ import (
 // bulkAgent is an Agent whose first Turn calls a tool many times, so one Run
 // stores more Events than a subscriber's buffer holds.
 func bulkAgent(name string, calls int) profile.AgentProfile {
-	uses := make([]gotato.ToolCall, calls)
+	uses := make([]core.ToolCall, calls)
 	for i := range uses {
-		uses[i] = gotato.ToolCall{ID: gotato.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
+		uses[i] = core.ToolCall{ID: core.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
 	}
 	return profile.AgentProfile{
 		Name:  name,
 		Model: testkit.NewFakeModel(testkit.ToolCalls(uses...), testkit.Text("done")),
-		Tools: []gotato.Tool{testkit.NewFakeTool("lookup", "found")},
+		Tools: []core.Tool{testkit.NewFakeTool("lookup", "found")},
 	}
 }
 
@@ -163,7 +164,7 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 // StreamRun, the stored Events the sink saw are, in kind and number, the
 // Events of the Record from the Run's first Event to its run_ended.
 func TestRunStreamNumbersAreRecordNumbers(t *testing.T) {
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "demo", Model: testkit.DemoModel{}, Tools: []gotato.Tool{testkit.DemoEchoTool()}})
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "demo", Model: testkit.DemoModel{}, Tools: []core.Tool{testkit.DemoEchoTool()}})
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "use-tool"})
 	if err != nil {

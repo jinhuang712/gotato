@@ -1,6 +1,9 @@
 package host
 
-import "github.com/jinhuang712/gotato/gotato"
+import (
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/gotato"
+)
 
 // The Runner's Instance Events (decision 048): the Events that happen where no
 // Record can take them, such as a request that arrives or a store that is slow.
@@ -94,7 +97,7 @@ type SessionSaved struct {
 // because Events reach clients.
 type StoreWriteFailed struct {
 	gotato.Header
-	Code gotato.ErrorCode `json:"code,omitempty"`
+	Code core.ErrorCode `json:"code,omitempty"`
 }
 
 // Kind implements gotato.Event.

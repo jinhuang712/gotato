@@ -1,12 +1,14 @@
 package host
 
-import "github.com/jinhuang712/gotato/gotato"
+import (
+	"github.com/jinhuang712/gotato/core"
+)
 
 // AbortOption configures AbortSession.
 type AbortOption func(*abortConfig)
 
 type abortConfig struct {
-	runID gotato.RunID
+	runID core.RunID
 }
 
 // AbortRun names the Run that AbortSession is to stop. A call that names a Run
@@ -15,6 +17,6 @@ type abortConfig struct {
 // named Run means "already stopped, safe to ignore". A caller that repeats an
 // abort whose answer it lost passes the Run's ID (RunResponse.Result.RunID, or
 // the run_started Event), so the repeat can never stop the Run that follows.
-func AbortRun(id gotato.RunID) AbortOption {
+func AbortRun(id core.RunID) AbortOption {
 	return func(c *abortConfig) { c.runID = id }
 }

@@ -2,19 +2,21 @@ package gotato
 
 import (
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestAssembleRequestLayout(t *testing.T) {
 	built := ModelContext{
 		SystemInstructions: "be helpful",
 		System:             []ContextBlock{{Tag: "rules", Text: "- one\n- two"}},
-		Messages: []Message{
-			{ID: "m1", Role: RoleUser, Parts: []ContentPart{{Kind: ContentKindText, Text: "hi", Metadata: map[string]string{"x": "y"}}}, Usage: Usage{TotalTokens: 3}},
-			{ID: "m2", Role: RoleAssistant, Parts: []ContentPart{{Kind: ContentKindText, Text: "hello"}}, StopReason: StopReasonEndTurn},
-			{ID: "m3", Role: RoleUser, Parts: []ContentPart{{Kind: ContentKindText, Text: "now"}}},
+		Messages: []core.Message{
+			{ID: "m1", Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "hi", Metadata: map[string]string{"x": "y"}}}, Usage: core.Usage{TotalTokens: 3}},
+			{ID: "m2", Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "hello"}}, StopReason: core.StopReasonEndTurn},
+			{ID: "m3", Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindText, Text: "now"}}},
 		},
 	}
-	tools := []ToolSpec{{ID: "b", InputSchema: []byte(`{"type":"object"}`)}, {ID: "a", InputSchema: []byte(`{"type":"object"}`)}}
+	tools := []core.ToolSpec{{ID: "b", InputSchema: []byte(`{"type":"object"}`)}, {ID: "a", InputSchema: []byte(`{"type":"object"}`)}}
 	request, hash := assembleRequest(built, tools)
 
 	if request.SystemInstructions != "be helpful\n\n<rules>\n- one\n- two\n</rules>" {
@@ -27,7 +29,7 @@ func TestAssembleRequestLayout(t *testing.T) {
 		t.Fatalf("runtime fields leaked: %+v", request.Messages[:2])
 	}
 	// The last Message goes as committed: nothing is appended to it.
-	if tail := request.Messages[2]; TextOf(tail) != "now" || len(tail.Parts) != 1 {
+	if tail := request.Messages[2]; core.TextOf(tail) != "now" || len(tail.Parts) != 1 {
 		t.Fatalf("tail = %+v", tail)
 	}
 	if len(hash) != 16 {
@@ -35,7 +37,7 @@ func TestAssembleRequestLayout(t *testing.T) {
 	}
 	// The message breakpoint is on the last Message, so the whole request is
 	// cached for the next Turn.
-	want := []CacheBreakpoint{{After: CacheAnchorAfterSystem}, {After: CacheAnchorAfterTools}, {After: CacheAnchorAfterMessage, Index: 2}}
+	want := []core.CacheBreakpoint{{After: core.CacheAnchorAfterSystem}, {After: core.CacheAnchorAfterTools}, {After: core.CacheAnchorAfterMessage, Index: 2}}
 	if len(request.CacheBreakpoints) != len(want) {
 		t.Fatalf("breakpoints = %+v", request.CacheBreakpoints)
 	}
@@ -51,9 +53,9 @@ func TestAssembleRequestLayout(t *testing.T) {
 }
 
 func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
-	built := ModelContext{Messages: []Message{UserMessage("first")}}
+	built := ModelContext{Messages: []core.Message{core.UserMessage("first")}}
 	request, _ := assembleRequest(built, nil)
-	want := CacheBreakpoint{After: CacheAnchorAfterMessage, Index: 0}
+	want := core.CacheBreakpoint{After: core.CacheAnchorAfterMessage, Index: 0}
 	if len(request.CacheBreakpoints) != 1 || request.CacheBreakpoints[0] != want {
 		t.Fatalf("breakpoints for a one-message request = %+v, want %+v", request.CacheBreakpoints, want)
 	}
@@ -64,9 +66,9 @@ func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
 
 func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
 	built := ModelContext{
-		Messages: []Message{
-			UserMessage("u"),
-			{Role: RoleToolResult, ToolResult: &ToolResult{CallID: "c", Status: ToolResultStatusOK}, Parts: []ContentPart{{Kind: ContentKindJSON, Text: `{"r":1}`}}},
+		Messages: []core.Message{
+			core.UserMessage("u"),
+			{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c", Status: core.ToolResultStatusOK}, Parts: []core.ContentPart{{Kind: core.ContentKindJSON, Text: `{"r":1}`}}},
 		},
 	}
 	request, _ := assembleRequest(built, nil)
@@ -76,9 +78,9 @@ func TestAssembleRequestLeavesAToolResultAsTheToolReturnedIt(t *testing.T) {
 }
 
 func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
-	messages := []Message{
-		{Role: RoleAssistant, Parts: []ContentPart{{Kind: ContentKindReasoning, Text: "r", Signature: []byte{1}}}, ToolCalls: []ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}}},
-		{Role: RoleToolResult, ToolResult: &ToolResult{CallID: "c", Status: ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"}, Content: []ContentPart{{Kind: ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}}}},
+	messages := []core.Message{
+		{Role: core.RoleAssistant, Parts: []core.ContentPart{{Kind: core.ContentKindReasoning, Text: "r", Signature: []byte{1}}}, ToolCalls: []core.ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}}},
+		{Role: core.RoleToolResult, ToolResult: &core.ToolResult{CallID: "c", Status: core.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"}, Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}}}},
 	}
 	out := ForModel(messages)
 	if len(out[0].Parts[0].Signature) != 1 || len(out[0].ToolCalls) != 1 {
@@ -96,15 +98,15 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 
 func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
 	signature := []byte("sig")
-	message := Message{
-		Role: RoleToolResult,
-		ToolResult: &ToolResult{
+	message := core.Message{
+		Role: core.RoleToolResult,
+		ToolResult: &core.ToolResult{
 			CallID:  "c1",
-			Status:  ToolResultStatusOK,
-			Content: []ContentPart{{Kind: ContentKindText, Text: "x", Signature: signature}},
+			Status:  core.ToolResultStatusOK,
+			Content: []core.ContentPart{{Kind: core.ContentKindText, Text: "x", Signature: signature}},
 		},
 	}
-	out := ForModel([]Message{message})
+	out := ForModel([]core.Message{message})
 	out[0].ToolResult.Content[0].Signature[0] = 'X'
 	if message.ToolResult.Content[0].Signature[0] != 's' {
 		t.Fatal("ForModel shares ToolResult ContentPart.Signature with the input")
@@ -114,8 +116,8 @@ func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
 func TestForModelIsolatesPartBytes(t *testing.T) {
 	data := []byte("png")
 	signature := []byte("sig")
-	message := Message{Role: RoleUser, Parts: []ContentPart{{Kind: ContentKindImage, Data: data, Signature: signature}}}
-	out := ForModel([]Message{message})
+	message := core.Message{Role: core.RoleUser, Parts: []core.ContentPart{{Kind: core.ContentKindImage, Data: data, Signature: signature}}}
+	out := ForModel([]core.Message{message})
 	out[0].Parts[0].Data[0] = 'X'
 	out[0].Parts[0].Signature[0] = 'X'
 	if message.Parts[0].Data[0] != 'p' || message.Parts[0].Signature[0] != 's' {

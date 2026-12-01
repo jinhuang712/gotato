@@ -6,32 +6,34 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // endlessModel streams events from next without sending Done (for 2000 events), and counts
 // what the Session read and whether it closed the stream.
 type endlessModel struct {
-	next     func(n int) ModelEvent
+	next     func(n int) core.ModelEvent
 	received atomic.Int32
 	closed   atomic.Bool
 }
 
-func (m *endlessModel) Stream(context.Context, ModelRequest) (ModelStream, error) {
+func (m *endlessModel) Stream(context.Context, core.ModelRequest) (core.ModelStream, error) {
 	return &endlessStream{m: m}, nil
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m *endlessModel) Config() ModelConfig { return ModelConfig{} }
+func (m *endlessModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 type endlessStream struct{ m *endlessModel }
 
-func (s *endlessStream) Recv(ctx context.Context) (ModelEvent, error) {
+func (s *endlessStream) Recv(ctx context.Context) (core.ModelEvent, error) {
 	if err := ctx.Err(); err != nil {
-		return ModelEvent{}, err
+		return core.ModelEvent{}, err
 	}
 	n := int(s.m.received.Add(1))
 	if n > 2000 { // a Session that does not stop the reply still ends the test
-		return ModelEvent{Kind: ModelEventKindDone, StopReason: StopReasonEndTurn}, nil
+		return core.ModelEvent{Kind: core.ModelEventKindDone, StopReason: core.StopReasonEndTurn}, nil
 	}
 	return s.m.next(n), nil
 }
@@ -44,18 +46,20 @@ func (s *endlessStream) Close() error { s.m.closed.Store(true); return nil }
 func TestReplyIsBoundedWhileItStreams(t *testing.T) {
 	const limit = 1024
 	chunk := strings.Repeat("x", 100)
-	cases := map[string]func(n int) ModelEvent{
-		"text":      func(int) ModelEvent { return ModelEvent{Kind: ModelEventKindTextDelta, Text: chunk} },
-		"reasoning": func(int) ModelEvent { return ModelEvent{Kind: ModelEventKindReasoningDelta, Text: chunk} },
-		"one delta": func(int) ModelEvent {
-			return ModelEvent{Kind: ModelEventKindTextDelta, Text: strings.Repeat("x", 10*limit)}
+	cases := map[string]func(n int) core.ModelEvent{
+		"text": func(int) core.ModelEvent { return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: chunk} },
+		"reasoning": func(int) core.ModelEvent {
+			return core.ModelEvent{Kind: core.ModelEventKindReasoningDelta, Text: chunk}
 		},
-		"tool call arguments": func(n int) ModelEvent {
-			call := ToolCall{ID: ToolCallID("c" + string(rune('a'+n%26)) + strings.Repeat("0", n/26)), ToolID: "t", Arguments: []byte(`"` + chunk + `"`)}
-			return ModelEvent{Kind: ModelEventKindToolCall, ToolCall: &call}
+		"one delta": func(int) core.ModelEvent {
+			return core.ModelEvent{Kind: core.ModelEventKindTextDelta, Text: strings.Repeat("x", 10*limit)}
 		},
-		"reasoning artifact": func(int) ModelEvent {
-			return ModelEvent{Kind: ModelEventKindReasoningDone, ReasoningArtifact: []byte(chunk)}
+		"tool call arguments": func(n int) core.ModelEvent {
+			call := core.ToolCall{ID: core.ToolCallID("c" + string(rune('a'+n%26)) + strings.Repeat("0", n/26)), ToolID: "t", Arguments: []byte(`"` + chunk + `"`)}
+			return core.ModelEvent{Kind: core.ModelEventKindToolCall, ToolCall: &call}
+		},
+		"reasoning artifact": func(int) core.ModelEvent {
+			return core.ModelEvent{Kind: core.ModelEventKindReasoningDone, ReasoningArtifact: []byte(chunk)}
 		},
 	}
 	for name, next := range cases {
@@ -67,9 +71,9 @@ func TestReplyIsBoundedWhileItStreams(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = s.Close(ctx) }()
-			_, err = s.Prompt(ctx, UserMessage("go"))
-			var re *RuntimeError
-			if !errors.As(err, &re) || re.Code != CodeLimitExceeded || re.Details["limit"] != limitMessageBytes {
+			_, err = s.Prompt(ctx, core.UserMessage("go"))
+			var re *core.RuntimeError
+			if !errors.As(err, &re) || re.Code != core.CodeLimitExceeded || re.Details["limit"] != limitMessageBytes {
 				t.Fatalf("err = %v, want limit_exceeded on MaxMessageBytes", err)
 			}
 			if got := m.received.Load(); got > limit/100+2 {

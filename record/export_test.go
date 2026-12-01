@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/internal/hostlink"
 )
@@ -31,7 +32,7 @@ var (
 
 	// NewNotice is the core's notice Message, which record's tests build as
 	// the host does.
-	NewNotice = hostlink.NewNotice.(func(gotato.NoticeSource, string, string) gotato.Message)
+	NewNotice = hostlink.NewNotice.(func(core.NoticeSource, string, string) core.Message)
 )
 
 // CloseWithoutCheckpoint is Record.closeSegment.
@@ -40,13 +41,13 @@ func (s *Record) CloseWithoutCheckpoint(segment gotato.Segment) (gotato.Segment,
 }
 
 // CheckpointSegments is Record.checkpointSegments.
-func (s *Record) CheckpointSegments(why gotato.CompactionWhy, numbers []int, tail []gotato.Message, compaction *gotato.Compaction) error {
+func (s *Record) CheckpointSegments(why gotato.CompactionWhy, numbers []int, tail []core.Message, compaction *gotato.Compaction) error {
 	return s.checkpointSegments(why, numbers, tail, compaction)
 }
 
 // FindSpilled finds the spilled result of a Tool call in the log of Record id
 // alone, the latest one of that call ID.
-func FindSpilled(ctx context.Context, log EntryLog, id string, call gotato.ToolCallID) (gotato.SpilledResult, bool, error) {
+func FindSpilled(ctx context.Context, log EntryLog, id string, call core.ToolCallID) (core.SpilledResult, bool, error) {
 	return findSpilled(ctx, log, id, call, 0)
 }
 
@@ -75,7 +76,7 @@ func ChangeContextInPlace(r *Record, number int) (segmentText string, ok bool) {
 		return "", false
 	}
 	r.messages[0].Parts[0].Text = "changed in place"
-	return gotato.TextOf(r.closed[number].Messages[0]), true
+	return core.TextOf(r.closed[number].Messages[0]), true
 }
 
 // DefaultEventLimit is the number of Events a Record keeps in memory.
@@ -98,7 +99,7 @@ func WithRecordClock(now func() time.Time) Option {
 }
 
 // Checkpoint is Record.checkpoint.
-func (s *Record) Checkpoint(why gotato.CompactionWhy, messages []gotato.Message, compaction *gotato.Compaction) {
+func (s *Record) Checkpoint(why gotato.CompactionWhy, messages []core.Message, compaction *gotato.Compaction) {
 	s.checkpoint(why, messages, compaction)
 }
 
@@ -107,8 +108,8 @@ const NotRunToolResult = notRunToolResult
 
 // ResultTool and SegmentTool are the tools of a ReadBack, whatever its
 // Originals lists.
-func ResultTool(r ReadBack) gotato.Tool  { return r.resultTool() }
-func SegmentTool(r ReadBack) gotato.Tool { return r.segmentTool() }
+func ResultTool(r ReadBack) core.Tool  { return r.resultTool() }
+func SegmentTool(r ReadBack) core.Tool { return r.segmentTool() }
 
 // EffectiveBudget is CompactPolicy.effectiveBudget.
 func (p CompactPolicy) EffectiveBudget() int { return p.effectiveBudget() }

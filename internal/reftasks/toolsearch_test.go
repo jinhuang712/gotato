@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 )
 
@@ -17,12 +17,12 @@ func TestToolSearchLoadsToolsEveryWay(t *testing.T) {
 	for _, message := range s.Messages() {
 		for _, call := range message.ToolCalls {
 			step := call.ToolID
-			if call.ToolID == gotato.SearchToolName {
+			if call.ToolID == core.SearchToolName {
 				step += string(call.Arguments)
 			}
 			steps = append(steps, step)
 		}
-		if message.ToolResult != nil && message.ToolResult.Status != gotato.ToolResultStatusOK {
+		if message.ToolResult != nil && message.ToolResult.Status != core.ToolResultStatusOK {
 			failed++
 		}
 	}

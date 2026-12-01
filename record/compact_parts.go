@@ -3,6 +3,7 @@ package record
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 )
 
@@ -45,7 +46,7 @@ type TailBudget struct {
 const tailWindowDivisor = 4
 
 // Cut implements Cutter.
-func (t TailBudget) Cut(stretch []gotato.Message, info CutInfo) int {
+func (t TailBudget) Cut(stretch []core.Message, info CutInfo) int {
 	if t.KeepMessages > 0 {
 		return turnCut(stretch, len(stretch)-t.KeepMessages)
 	}

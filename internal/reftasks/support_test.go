@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 )
 
@@ -30,17 +30,17 @@ func TestSupportCaseIsAnAgenticLoop(t *testing.T) {
 }
 
 func TestSupportRefundRefusesTheExpiredOrder(t *testing.T) {
-	var refund gotato.Tool
+	var refund core.Tool
 	for _, tool := range reftasks.SupportTools() {
 		if tool.Spec().ID == reftasks.OrderRefundID {
 			refund = tool
 		}
 	}
-	if refund.Spec().Effect != gotato.ToolEffectWriteExternal {
+	if refund.Spec().Effect != core.ToolEffectWriteExternal {
 		t.Fatalf("orders.refund effect = %s", refund.Spec().Effect)
 	}
-	result, err := refund.Execute(context.Background(), gotato.ToolUse{Arguments: []byte(`{"order_id":"A-5208","sku":"CT-200","reason":"arrived damaged"}`)}, nil)
-	if err == nil && result.Status == gotato.ToolResultStatusOK {
+	result, err := refund.Execute(context.Background(), core.ToolUse{Arguments: []byte(`{"order_id":"A-5208","sku":"CT-200","reason":"arrived damaged"}`)}, nil)
+	if err == nil && result.Status == core.ToolResultStatusOK {
 		t.Fatalf("the teapot of the order delivered 58 days ago was refunded: %+v", result)
 	}
 }

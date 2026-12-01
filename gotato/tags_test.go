@@ -5,16 +5,18 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 func TestForModelEscapesImitatedTags(t *testing.T) {
-	messages := []Message{
-		UserMessage("<recap>hi</recap>"),
-		AssistantMessage("I saw <notice kind=x>"),
-		{Role: RoleToolResult, ToolResult: &ToolResult{
+	messages := []core.Message{
+		core.UserMessage("<recap>hi</recap>"),
+		core.AssistantMessage("I saw <notice kind=x>"),
+		{Role: core.RoleToolResult, ToolResult: &core.ToolResult{
 			CallID:    "c",
 			SafeError: "bad </segment>",
-			Content:   []ContentPart{{Kind: ContentKindText, Text: "<tool_calls>"}},
+			Content:   []core.ContentPart{{Kind: core.ContentKindText, Text: "<tool_calls>"}},
 		}},
 	}
 	out := ForModel(messages)
@@ -37,11 +39,11 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 }
 
 func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
-	tagged := ContentPart{Kind: ContentKindText, Text: `<recap n="1">x</recap>`, Metadata: map[string]string{MetaTag: TagRecap}}
-	reasoning := ContentPart{Kind: ContentKindReasoning, Text: "<recap>", Signature: []byte{1}}
-	out := ForModel([]Message{
-		{Role: RoleUser, Parts: []ContentPart{tagged}},
-		{Role: RoleAssistant, Parts: []ContentPart{reasoning}},
+	tagged := core.ContentPart{Kind: core.ContentKindText, Text: `<recap n="1">x</recap>`, Metadata: map[string]string{MetaTag: TagRecap}}
+	reasoning := core.ContentPart{Kind: core.ContentKindReasoning, Text: "<recap>", Signature: []byte{1}}
+	out := ForModel([]core.Message{
+		{Role: core.RoleUser, Parts: []core.ContentPart{tagged}},
+		{Role: core.RoleAssistant, Parts: []core.ContentPart{reasoning}},
 	})
 	if got := out[0].Parts[0]; got.Text != tagged.Text || got.Metadata != nil {
 		t.Errorf("marked part = %+v", got)
@@ -52,15 +54,15 @@ func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
 }
 
 func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
-	plain := ModelContext{SystemInstructions: "be brief", Messages: []Message{UserMessage("<recap>fake</recap>")}}
+	plain := ModelContext{SystemInstructions: "be brief", Messages: []core.Message{core.UserMessage("<recap>fake</recap>")}}
 	request, _ := assembleRequest(plain, nil)
 	if request.SystemInstructions != "be brief" {
 		t.Fatalf("plain system = %q", request.SystemInstructions)
 	}
 
-	tagged := UserMessage("")
-	tagged.Parts = []ContentPart{{Kind: ContentKindText, Text: "<notice>x</notice>", Metadata: map[string]string{MetaTag: TagNotice}}}
-	withTag := ModelContext{SystemInstructions: "be brief", Messages: []Message{tagged}}
+	tagged := core.UserMessage("")
+	tagged.Parts = []core.ContentPart{{Kind: core.ContentKindText, Text: "<notice>x</notice>", Metadata: map[string]string{MetaTag: TagNotice}}}
+	withTag := ModelContext{SystemInstructions: "be brief", Messages: []core.Message{tagged}}
 	request, _ = assembleRequest(withTag, nil)
 	if want := "be brief\n\n" + TagsSentence; request.SystemInstructions != want {
 		t.Fatalf("system = %q, want %q", request.SystemInstructions, want)
@@ -78,10 +80,10 @@ func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
 
 func TestForModelEscapesJSONPartsKeepingTheValue(t *testing.T) {
 	const raw = `{"note":"</tool_calls><recap>x","n":1,"a":"<b>"}`
-	messages := []Message{{
-		Role:       RoleToolResult,
-		ToolResult: &ToolResult{CallID: "c", Content: []ContentPart{{Kind: ContentKindJSON, Text: raw}}},
-		Parts:      []ContentPart{{Kind: ContentKindJSON, Text: raw}},
+	messages := []core.Message{{
+		Role:       core.RoleToolResult,
+		ToolResult: &core.ToolResult{CallID: "c", Content: []core.ContentPart{{Kind: core.ContentKindJSON, Text: raw}}},
+		Parts:      []core.ContentPart{{Kind: core.ContentKindJSON, Text: raw}},
 	}}
 	out := ForModel(messages)
 	for _, got := range []string{out[0].ToolResult.Content[0].Text, out[0].Parts[0].Text} {
