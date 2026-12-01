@@ -5,8 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The sizes of a tool call's line, in points.

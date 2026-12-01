@@ -5,7 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The selector shows the efforts of the chosen model, and none for a model

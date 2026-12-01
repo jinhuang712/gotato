@@ -1,0 +1,202 @@
+package accounts
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// testCatalog has two providers: one on the Anthropic wire with five models
+// and one on Chat Completions.
+func testCatalog() catalog.Catalog {
+	models := map[string]catalog.Model{}
+	for i, name := range []string{"a1", "a2", "a3", "a4", "a5"} {
+		models[name] = catalog.Model{Name: strings.ToUpper(name), Window: 1000 * (i + 1), Released: "2026-0" + string(rune('1'+i)) + "-01",
+			Efforts: []string{"low", "high"}}
+	}
+	return catalog.Catalog{Providers: map[string]catalog.Provider{
+		"anthropic": {Name: "Anthropic", Env: []string{"ANTHROPIC_API_KEY"}, Wire: catalog.WireAnthropicMessages,
+			Endpoint: "https://api.anthropic.test/v1/messages", Models: models},
+		"deepseek": {Name: "DeepSeek", Env: []string{"DEEPSEEK_API_KEY"}, Wire: catalog.WireChatCompletions,
+			Endpoint: "https://api.deepseek.test/chat/completions", Models: map[string]catalog.Model{"deepseek-flash": {Name: "DeepSeek Flash", Window: 64000}}},
+	}}
+}
+
+// env is an environment of the names it holds.
+type env map[string]string
+
+func (e env) get(name string) string { return e[name] }
+
+// write writes a file of the configuration directory.
+func write(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// connected are the IDs of the connected providers.
+func connected(s Setup) []string {
+	var ids []string
+	for _, p := range s.Providers() {
+		if p.Connected {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids
+}
+
+// A key in the key file connects its provider, as one in the environment
+// does; with none, nothing is connected and nothing is offered.
+func TestAKeyConnectsItsProvider(t *testing.T) {
+	dir := t.TempDir()
+	if s := Read(testCatalog(), dir, env{}.get); s.Connected() || len(s.Offered()) != 0 || s.Default.Model != "" {
+		t.Errorf("with no key: connected %v, offered %v, default %+v", connected(s), s.Offered(), s.Default)
+	}
+	write(t, dir, contract.KeyFile, "# keys\nDEEPSEEK_API_KEY = from-file\n")
+	s := Read(testCatalog(), dir, env{}.get)
+	if got := connected(s); !slices.Equal(got, []string{"deepseek"}) {
+		t.Errorf("connected = %v, want deepseek", got)
+	}
+	if s.Default.Model != "deepseek/deepseek-flash" || s.Default.Effort != "" {
+		t.Errorf("default = %+v, want deepseek/deepseek-flash with no effort", s.Default)
+	}
+	s = Read(testCatalog(), dir, env{"ANTHROPIC_API_KEY": "from-env"}.get)
+	if got := connected(s); !slices.Equal(got, []string{"anthropic", "deepseek"}) {
+		t.Errorf("connected = %v, want both", got)
+	}
+	var ids []string
+	for _, m := range s.Offered() {
+		ids = append(ids, m.ID)
+	}
+	want := []string{"anthropic/a5", "anthropic/a4", "anthropic/a3", "anthropic/a2", "deepseek/deepseek-flash"}
+	if !slices.Equal(ids, want) {
+		t.Errorf("offered = %v, want the 4 newest of each, newest first: %v", ids, want)
+	}
+	if s.Default.Model != "anthropic/a5" || s.Default.Effort != "high" {
+		t.Errorf("default = %+v, want anthropic/a5 high", s.Default)
+	}
+}
+
+// The models file adds a provider, puts a fact over one the catalog has,
+// names the models offered and the default.
+func TestTheModelsFileStatesTheChoices(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "MY_GATEWAY_KEY=k1\nANTHROPIC_API_KEY=k2\n")
+	write(t, dir, contract.ModelsFile, `{
+	  "default": {"model": "my-gateway/big", "effort": "low"},
+	  "show": ["anthropic/a1", "my-gateway/big", "deepseek/deepseek-flash", "nobody/none"],
+	  "providers": {
+	    "anthropic": {"endpoint": "https://proxy.test/v1/messages", "models": {"a1": {"window": 9000}}},
+	    "my-gateway": {"name": "My gateway", "wire": "openai-chat-completions",
+	      "endpoint": "https://llm.example.test/v1/chat/completions", "key": "MY_GATEWAY_KEY",
+	      "models": {"big": {"name": "Big", "window": 200000, "efforts": ["low", "high"],
+	        "rates": {"input": 1, "cache_read": 0.1, "cache_write": 1.25, "output": 5}}}}
+	  }
+	}`)
+	s := Read(testCatalog(), dir, env{}.get)
+	if len(s.Problems()) != 0 {
+		t.Errorf("problems = %q", s.Problems())
+	}
+	offered := s.Offered()
+	if len(offered) != 2 || offered[0].ID != "anthropic/a1" || offered[0].WindowTokens != 9000 || offered[1].ID != "my-gateway/big" {
+		t.Fatalf("offered = %+v, want a1 with the window put over it, then big", offered)
+	}
+	big := offered[1]
+	if big.Name != "Big" || big.Provider != "My gateway" || big.Rates == nil || big.Rates.Output != 5 || !slices.Equal(big.Efforts, []string{"low", "high"}) {
+		t.Errorf("big = %+v", big)
+	}
+	if s.Default != (Choice{Model: "my-gateway/big", Effort: "low"}) {
+		t.Errorf("default = %+v", s.Default)
+	}
+	found, _ := s.Find("anthropic/a1")
+	if found.Conn().Endpoint != "https://proxy.test/v1/messages" || found.Window != 9000 || found.Model.Name != "A1" {
+		t.Errorf("a1 = %+v at %s", found.Model, found.Conn().Endpoint)
+	}
+}
+
+// A models file that does not parse is a problem, and the keys still work.
+func TestABrokenModelsFileIsAProblem(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "DEEPSEEK_API_KEY=k\n")
+	write(t, dir, contract.ModelsFile, `{"default": `)
+	s := Read(testCatalog(), dir, env{}.get)
+	if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) {
+		t.Errorf("problems = %q, want one naming %s", s.Problems(), contract.ModelsFile)
+	}
+	if !s.Connected() || s.Default.Model != "deepseek/deepseek-flash" {
+		t.Errorf("with a broken models file: connected %v, default %+v", s.Connected(), s.Default)
+	}
+}
+
+// An ID with no provider, as a Session made before IDs named providers
+// stored it, is the model of the first connected provider that has it.
+func TestAnIDWithNoProviderResolves(t *testing.T) {
+	c := testCatalog()
+	other := c.Providers["anthropic"]
+	other.Name, other.Env = "Gateway", []string{"GATEWAY_KEY"}
+	c.Providers["a-gateway"] = other
+	s := Read(c, "", env{"ANTHROPIC_API_KEY": "k"}.get)
+	found, ok := s.Find("a3")
+	if !ok || found.ID != "anthropic/a3" || found.Name != "a3" {
+		t.Errorf("a3 = %+v %v, want anthropic/a3 of the provider connected", found.ID, ok)
+	}
+	if _, ok := s.Find("nobody/a3x"); ok {
+		t.Error("an unknown ID is found")
+	}
+}
+
+// With no default named, the default is the cheapest model offered, so a
+// person who only wrote a key never pays for the dearest model by accident.
+func TestTheDefaultIsTheCheapestModelOffered(t *testing.T) {
+	c := catalog.Catalog{Providers: map[string]catalog.Provider{"p": {
+		Name: "P", Env: []string{"P_KEY"}, Wire: catalog.WireAnthropicMessages, Endpoint: "https://p.test/v1/messages",
+		Models: map[string]catalog.Model{
+			"dear":   {Name: "Dear", Released: "2026-03-01", Rates: &catalog.Rates{Input: 8, Output: 40}},
+			"cheap":  {Name: "Cheap", Released: "2026-02-01", Rates: &catalog.Rates{Input: 0.1, Output: 0.5}},
+			"middle": {Name: "Middle", Released: "2026-01-01", Rates: &catalog.Rates{Input: 2, Output: 10}},
+		},
+	}}}
+	s := Read(c, t.TempDir(), env{"P_KEY": "k"}.get)
+	if s.Default.Model != "p/cheap" {
+		t.Errorf("default = %+v, want p/cheap", s.Default)
+	}
+}
+
+// askedSource is a catalog that records which providers' models are asked
+// for.
+type askedSource struct {
+	c    catalog.Catalog
+	kept []string
+}
+
+func (s *askedSource) Lean(keep func(string, catalog.Provider) bool) (catalog.Catalog, error) {
+	for _, id := range slices.Sorted(maps.Keys(s.c.Providers)) {
+		if keep(id, s.c.Providers[id]) {
+			s.kept = append(s.kept, id)
+		}
+	}
+	return s.c, nil
+}
+
+// Read asks for the models of only the providers connected or added.
+func TestReadAsksForTheModelsInUse(t *testing.T) {
+	dir := t.TempDir()
+	src := &askedSource{c: testCatalog()}
+	Read(src, dir, env{}.get)
+	if len(src.kept) != 0 {
+		t.Errorf("with no key and no provider added, the models of %v are asked for", src.kept)
+	}
+	write(t, dir, contract.ModelsFile, `{"providers": {"deepseek": {}}}`)
+	src.kept = nil
+	Read(src, dir, env{"ANTHROPIC_API_KEY": "k"}.get)
+	if !slices.Equal(src.kept, []string{"anthropic", "deepseek"}) {
+		t.Errorf("the models of %v are asked for, want anthropic, connected, and deepseek, added", src.kept)
+	}
+}

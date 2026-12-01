@@ -137,7 +137,7 @@ func TestBoundaryProblems(t *testing.T) {
 		{"provider/wire_test.go", []string{repository + "/gotato"}, 1},
 		{"wire/wire_test.go", []string{repository + "/testkit"}, 1},
 		{"provider/provider.go", []string{repository + "/internal/text"}, 1},
-		{"catalog/catalog.go", []string{repository + "/apps/desktop/contract"}, 1},
+		{"catalog/catalog.go", []string{repository + "/harness/contract"}, 1},
 		{"catalog/catalog.go", []string{repository + "/record"}, 1},
 		{"catalog/catalog.go", []string{repository + "/store"}, 1},
 		{"catalog/catalog.go", []string{repository + "/profile"}, 1},

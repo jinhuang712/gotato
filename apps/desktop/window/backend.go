@@ -5,7 +5,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Backend is the Daemon as the window sees it. Every call goes over the

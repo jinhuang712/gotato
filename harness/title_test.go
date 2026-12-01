@@ -1,0 +1,113 @@
+package harness
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// rename posts a title and returns the status.
+func (r *rig) rename(id, title string) int {
+	r.t.Helper()
+	return r.do(http.MethodPost, path(contract.RouteTitle, id), contract.Rename{Title: title}, nil)
+}
+
+// reportsTitle is a model whose first reply reports the title "Fix login".
+func reportsTitle() *testkit.FakeModel {
+	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	return testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
+}
+
+// withUpdateSession gives the Agent the tool it reports its title with.
+func withUpdateSession(cfg *testConfig) {
+	cfg.Tools = []models.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
+}
+
+// A title the person gives is stored at once, with who gave it, and the
+// title the Agent reports later replaces it neither in the list nor in the
+// store.
+func TestATitleThePersonGaveIsKept(t *testing.T) {
+	r := newRig(t, reportsTitle(), withUpdateSession)
+	s := r.create(t.TempDir())
+	if status := r.rename(s.ID, "  Login bug  "); status != http.StatusNoContent {
+		t.Fatalf("rename = %d, want 204", status)
+	}
+	meta := r.metadata(s.ID)
+	if meta[contract.SessionTitle] != "Login bug" || meta[contract.SessionTitleBy] != contract.TitleByPerson {
+		t.Errorf("stored metadata = %v", meta)
+	}
+	if got := r.session(s.ID).Title; got != "Login bug" {
+		t.Errorf("listed title = %q", got)
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "fix it"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	if got := r.session(s.ID).Title; got != "Login bug" {
+		t.Errorf("listed title after the Agent reported one = %q", got)
+	}
+	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Login bug" {
+		t.Errorf("stored title after the Agent reported one = %q", got)
+	}
+}
+
+// A title given while a Run goes shows in the list at once and is stored
+// once the Run ends.
+func TestATitleGivenDuringARunIsStoredAfterIt(t *testing.T) {
+	model, release := blocked(testkit.Text("done"))
+	r := newRig(t, model, nil)
+	defer release()
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	if status := r.rename(s.ID, "Named while running"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d, want 204", status)
+	}
+	if got := r.session(s.ID).Title; got != "Named while running" {
+		t.Errorf("listed title during the run = %q", got)
+	}
+	release()
+	eventually(t, "the stored title", func() bool {
+		meta := r.metadata(s.ID)
+		return meta[contract.SessionTitle] == "Named while running" && meta[contract.SessionTitleBy] == contract.TitleByPerson
+	})
+}
+
+// A blank title is refused, and so is a Session that does not exist.
+func TestARenameIsChecked(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	s := r.create(t.TempDir())
+	if status := r.rename(s.ID, " \n "); status != http.StatusBadRequest {
+		t.Errorf("blank title = %d, want 400", status)
+	}
+	if status := r.rename("missing", "A title"); status != http.StatusNotFound {
+		t.Errorf("missing session = %d, want 404", status)
+	}
+}
+
+// A first title is the prompt's first line, cut between words to fit
+// titleRunes, with "…" when something was left out.
+func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
+	long := strings.Repeat("x", titleRunes+5)
+	cases := []struct{ text, want string }{
+		{"  Fix the login page \nand more", "Fix the login page"},
+		{"In work/demo, read list.txt, then write sorted.md with the ten lines sorted",
+			"In work/demo, read list.txt, then write sorted.md with the…"},
+		{long, long[:titleRunes] + "…"},
+		{strings.Repeat("y", titleRunes-1) + " z", strings.Repeat("y", titleRunes-1) + "…"},
+		{strings.Repeat("w", titleRunes), strings.Repeat("w", titleRunes)},
+		{strings.Repeat("é", titleRunes+1), strings.Repeat("é", titleRunes) + "…"},
+	}
+	for _, c := range cases {
+		if got := firstLine(c.text); got != c.want {
+			t.Errorf("firstLine(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+}

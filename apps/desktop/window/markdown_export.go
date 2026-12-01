@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // conversationMarkdown writes a conversation as Markdown, in order: each

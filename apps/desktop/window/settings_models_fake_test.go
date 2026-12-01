@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The fake Daemon answers the Models page's calls with nothing; the

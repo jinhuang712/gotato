@@ -17,10 +17,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/store"

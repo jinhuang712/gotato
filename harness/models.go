@@ -1,0 +1,76 @@
+package harness
+
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// Models is where the Harness finds the models a Run can use and changes
+// the person's choices of them. Each call reads them as they stand.
+type Models interface {
+	// Catalog is the providers, the models offered, the default and the
+	// problems of the person's choices; KeySet reports whether a provider
+	// is connected.
+	Catalog() contract.Catalog
+	// Provider is the provider of an ID with every model it has, which of
+	// them the composer offers, and the default model.
+	Provider(id string) (contract.ProviderModels, bool)
+	// Choose finds the model of an ID on a connected provider: its whole
+	// ID, the effort it is given (effort when it takes it, else its own),
+	// and whether it takes effort. ok is false when no connected provider
+	// has it.
+	Choose(id, effort string) (model, chosen string, takes, ok bool)
+	// Model is the model of a whole ID and an effort.
+	Model(id, effort string) models.Model
+	// Refresh fetches the catalog of providers again.
+	Refresh(ctx context.Context) error
+	// SetKey writes the key of a variable, and RemoveKey removes it.
+	SetKey(variable, value string) error
+	RemoveKey(variable string) error
+	// ShowModel shows a model in the composer, or stops showing it.
+	ShowModel(m contract.ShowModel) error
+	// SetDefault makes a model the default of a new conversation.
+	SetDefault(model string) error
+	// AddProvider adds the catalog's provider of p.ID, or one of the
+	// person's own when p has a name, and returns it as the catalog route
+	// lists it.
+	AddProvider(p contract.NewProvider) (contract.ProviderInfo, error)
+}
+
+// errNoModels refuses a change of the person's choices when the Harness has
+// no Models.
+var errNoModels = models.ErrorOf(models.CodeInvalidArgument, "harness: the Daemon reads no models")
+
+// noModels is the Models of a Harness given none, whose models NewModel
+// builds: no provider, no catalog, no change.
+type noModels struct{}
+
+func (noModels) Catalog() contract.Catalog {
+	return contract.Catalog{Providers: []contract.ProviderInfo{}}
+}
+
+func (noModels) Provider(string) (contract.ProviderModels, bool) {
+	return contract.ProviderModels{}, false
+}
+
+func (noModels) Choose(string, string) (string, string, bool, bool) { return "", "", false, false }
+
+// Model is never called: New refuses a Harness with neither Models nor
+// NewModel.
+func (noModels) Model(string, string) models.Model { return nil }
+
+func (noModels) Refresh(context.Context) error { return errNoModels }
+
+func (noModels) SetKey(string, string) error { return errNoModels }
+
+func (noModels) RemoveKey(string) error { return errNoModels }
+
+func (noModels) ShowModel(contract.ShowModel) error { return errNoModels }
+
+func (noModels) SetDefault(string) error { return errNoModels }
+
+func (noModels) AddProvider(contract.NewProvider) (contract.ProviderInfo, error) {
+	return contract.ProviderInfo{}, errNoModels
+}

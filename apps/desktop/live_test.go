@@ -16,11 +16,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/daemon"
+	"github.com/jinhuang712/gotato/harness/local"
 )
 
 // The live test talks to a real model, so it costs money and needs a key. It

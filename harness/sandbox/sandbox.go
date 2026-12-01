@@ -1,0 +1,195 @@
+// Package sandbox holds the 4 environment tools of the harness: read, write,
+// edit and bash. One Sandbox serves every Session of the Daemon at once. It
+// asks for a Session's workspace on every call and keeps no per-Session state
+// except the background tasks that bash starts.
+//
+// No tool asks for approval. A call that cannot do what was asked goes back
+// to the model as a failed result that says what to do next, and only a
+// canceled context ends a call with a Go error.
+package sandbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// The limits a result is held to.
+const (
+	// maxResultBytes is the most text a read or a command returns.
+	maxResultBytes = 50 * 1024
+	// maxResultLines is the most lines a read or a command returns.
+	maxResultLines = 2000
+	// dirMode is the mode of a directory a write creates.
+	dirMode = 0o755
+)
+
+// Config of a Sandbox.
+type Config struct {
+	// Workspace returns the directory a Session's tools work in. It is asked
+	// on every call.
+	Workspace func(session models.SessionID) (string, error)
+	// TaskDir is where a background task writes its output and where a cut
+	// output is kept.
+	TaskDir string
+}
+
+// Sandbox serves the environment tools to every Session of a Daemon.
+type Sandbox struct {
+	cfg   Config
+	shell string
+	specs [4]models.ToolSpec
+
+	mu     sync.Mutex
+	tasks  []*task
+	closed bool
+}
+
+// New returns a Sandbox for cfg. It creates cfg.TaskDir when it is missing.
+func New(cfg Config) (*Sandbox, error) {
+	if cfg.Workspace == nil {
+		return nil, errors.New("sandbox: Config.Workspace is nil")
+	}
+	if cfg.TaskDir == "" {
+		return nil, errors.New("sandbox: Config.TaskDir is empty")
+	}
+	dir, err := filepath.Abs(cfg.TaskDir)
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: resolve the task directory: %w", err)
+	}
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return nil, fmt.Errorf("sandbox: create the task directory: %w", err)
+	}
+	cfg.TaskDir = dir
+	s := &Sandbox{cfg: cfg, shell: findShell()}
+	if err := s.buildSpecs(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// Tools returns read, write, edit and bash, in this order.
+func (s *Sandbox) Tools() []models.Tool {
+	return []models.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
+}
+
+// The descriptions the model reads.
+const (
+	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 50 KiB; " +
+		"when lines remain it ends with a line that gives the offset to read on from."
+	writeDescription = "Creates a file inside the workspace, or replaces its whole content, creating missing directories. " +
+		"To change part of a file, use edit."
+	editDescription = "Replaces exact pieces of text in a file inside the workspace. Give old_text and new_text for one " +
+		"replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
+		"call; either every replacement applies or none does."
+	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
+		"It stops the command after timeout seconds (120 by default, at most 3,600) and keeps the last 2,000 lines or " +
+		"50 KiB, saving the whole output to a file when it cuts; use background for a command that keeps running."
+)
+
+// buildSpecs derives the 4 specs from the contract's argument structs.
+func (s *Sandbox) buildSpecs() error {
+	var err error
+	specs := [4]func() (models.ToolSpec, error){
+		func() (models.ToolSpec, error) {
+			return specFor[contract.ReadArgs](contract.ToolRead, readDescription, models.ToolEffectRead, false)
+		},
+		func() (models.ToolSpec, error) {
+			return specFor[contract.WriteArgs](contract.ToolWrite, writeDescription, models.ToolEffectWriteLocal, true)
+		},
+		func() (models.ToolSpec, error) {
+			return specFor[contract.EditArgs](contract.ToolEdit, editDescription, models.ToolEffectWriteLocal, true)
+		},
+		func() (models.ToolSpec, error) {
+			return specFor[contract.BashArgs](contract.ToolBash, bashDescription, models.ToolEffectDestructive, true)
+		},
+	}
+	for i, build := range specs {
+		if s.specs[i], err = build(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// specFor builds a ToolSpec whose InputSchema the runtime derives from In.
+func specFor[In any](id, description string, effect models.ToolEffect, sequential bool) (models.ToolSpec, error) {
+	derived, err := models.NewFuncTool(id, description, func(context.Context, In) (string, error) { return "", nil })
+	if err != nil {
+		return models.ToolSpec{}, fmt.Errorf("sandbox: derive the schema of %s: %w", id, err)
+	}
+	spec := derived.Spec()
+	spec.Effect = effect
+	spec.Sequential = sequential
+	return spec, nil
+}
+
+// findShell returns bash, or sh when no bash is found.
+func findShell() string {
+	if path, err := exec.LookPath("bash"); err == nil {
+		return path
+	}
+	return "sh"
+}
+
+// workspace returns the cleaned absolute workspace of session.
+func (s *Sandbox) workspace(session models.SessionID) (string, error) {
+	ws, err := s.cfg.Workspace(session)
+	if err != nil {
+		return "", fmt.Errorf("no workspace for Session %s: %w", session, err)
+	}
+	// [CONTRACT] a relative path is resolved against an absolute workspace only.
+	if ws == "" {
+		return "", fmt.Errorf("no workspace for Session %s", session)
+	}
+	return filepath.Abs(ws)
+}
+
+// prepare decodes the arguments of use into args and returns the workspace of
+// its Session. A non-empty failure is the text of a failed result.
+func (s *Sandbox) prepare(use models.ToolUse, args any) (ws string, failure string) {
+	// [FAILURE-CLASS] arguments the runtime let through but that do not decode go back to the model.
+	if err := json.Unmarshal(use.Arguments, args); err != nil {
+		return "", "The arguments are not valid: " + err.Error() + "."
+	}
+	ws, err := s.workspace(use.SessionID)
+	if err != nil {
+		return "", "Cannot use the workspace: " + err.Error() + "."
+	}
+	return ws, ""
+}
+
+// resolve returns path as an absolute cleaned path, relative to ws when it is
+// relative.
+func resolve(ws, path string) string {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(ws, path)
+	}
+	return filepath.Clean(path)
+}
+
+// okResult is an ok result with text and meta.
+func okResult(text string, meta map[string]string) models.ToolResult {
+	return textResult(models.ToolResultStatusOK, text, meta)
+}
+
+// failedResult is a failed result with text and meta.
+func failedResult(text string, meta map[string]string) models.ToolResult {
+	return textResult(models.ToolResultStatusFailed, text, meta)
+}
+
+func textResult(status models.ToolResultStatus, text string, meta map[string]string) models.ToolResult {
+	return models.ToolResult{
+		Status:   status,
+		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		Metadata: meta,
+	}
+}

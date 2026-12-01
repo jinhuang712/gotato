@@ -11,8 +11,8 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // changedPath is the file the sample changes, as the Overview pane writes

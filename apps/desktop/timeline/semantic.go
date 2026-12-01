@@ -3,8 +3,8 @@ package timeline
 import (
 	"encoding/json"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // StepState is where one step of the Agent's Progress stands: the four states

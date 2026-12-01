@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
+	"github.com/jinhuang712/gotato/harness/client"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // retryPause is how long the window waits before it asks a Daemon that did

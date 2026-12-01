@@ -11,9 +11,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/daemon"
+	"github.com/jinhuang712/gotato/harness/local"
 )
 
 // versionBytes is how many bytes of the program's hash name its version.

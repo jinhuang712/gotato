@@ -10,9 +10,9 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
 	"github.com/jinhuang712/gotato/apps/desktop/window"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/local"
 )
 
 const (

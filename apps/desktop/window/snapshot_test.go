@@ -11,7 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // snapshotDir names the directory the snapshots are written to. It is unset

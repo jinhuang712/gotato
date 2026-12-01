@@ -13,11 +13,11 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/daemon"
-	"github.com/jinhuang712/gotato/apps/desktop/harness/local"
 	"github.com/jinhuang712/gotato/apps/desktop/window"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/daemon"
+	"github.com/jinhuang712/gotato/harness/local"
 )
 
 // The size of the offscreen window, and how long the test waits for the

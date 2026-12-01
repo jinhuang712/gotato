@@ -1,0 +1,180 @@
+package harness
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// Status, Catalog and the task routes answer from the Config.
+func TestStatusCatalogAndTasks(t *testing.T) {
+	tasks := &fakeTasks{}
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
+		cfg.Tasks = tasks
+		cfg.Socket = "/run/x.sock"
+		cfg.Describe = func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
+			return []contract.RuleInfo{{Layer: "workspace", Path: workspace + "/AGENTS.md"}}, nil, nil
+		}
+	})
+	var status contract.Status
+	if code := r.do(http.MethodGet, contract.RouteStatus, nil, &status); code != http.StatusOK {
+		t.Fatalf("status = %d", code)
+	}
+	if status.PID != os.Getpid() || status.Version != "test" || status.Socket != "/run/x.sock" || status.Draining {
+		t.Errorf("status = %+v", status)
+	}
+	var catalog contract.Catalog
+	r.do(http.MethodGet, contract.RouteCatalog+"?workspace=/w", nil, &catalog)
+	if !catalog.KeySet || len(catalog.Models) == 0 || len(catalog.Providers) == 0 ||
+		catalog.Workspace != "/w" || len(catalog.Rules) != 1 || catalog.DefaultModel == "" {
+		t.Errorf("catalog = %+v", catalog)
+	}
+	var list contract.TaskList
+	if code := r.do(http.MethodGet, contract.RouteTasks, nil, &list); code != http.StatusOK || list.Tasks == nil {
+		t.Errorf("tasks = %d %+v", code, list)
+	}
+	if code := r.do(http.MethodPost, path(contract.RouteStopTask, "t1"), nil, nil); code != http.StatusNotFound {
+		t.Errorf("stop of an unknown task = %d, want 404", code)
+	}
+}
+
+// RouteShutdown answers 202 and closes Shutdown.
+func TestShutdownRoute(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	select {
+	case <-r.h.Shutdown():
+		t.Fatal("Shutdown is closed before the request")
+	default:
+	}
+	if code := r.do(http.MethodPost, contract.RouteShutdown, nil, nil); code != http.StatusAccepted {
+		t.Errorf("shutdown = %d, want 202", code)
+	}
+	<-r.h.Shutdown()
+}
+
+// RouteEvents sends tasks when the count of running tasks changes.
+func TestEventsNoticeTasks(t *testing.T) {
+	tasks := &fakeTasks{}
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := r.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	kinds := make(chan string, 64)
+	go readNotices(response, kinds)
+	tasks.set(1)
+	expect(t, kinds, contract.NoticeTasks, "on a task start")
+}
+
+// Drain refuses new Prompts and ends the event streams.
+func TestDrainRefusesPrompts(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
+	s := r.create(t.TempDir())
+	if err := r.h.Drain(context.Background()); err != nil {
+		t.Fatalf("Drain: %v", err)
+	}
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusServiceUnavailable {
+		t.Errorf("prompt while draining = %d %s, want 503", status, code)
+	}
+}
+
+// A tool result past a page spills into the Record.
+func TestLargeResultsSpill(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "big", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{testkit.NewFakeTool("big", strings.Repeat("x", 100_000))}
+	})
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	events, err := r.h.Runner().Events(t.Context(), s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(events, func(e core.Event) bool { _, ok := e.(core.ToolResultSpilled); return ok }) {
+		t.Error("no tool_result_spilled in the Record")
+	}
+}
+
+// The Daemon serves the runtime's routes that a Client calls, and answers
+// every other route of the runtime's handler with 404.
+func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create(t.TempDir())
+	id := s.ID
+
+	for _, tc := range []struct{ method, route string }{
+		{http.MethodGet, contract.RuntimeRouteContext},
+		{http.MethodPost, contract.RuntimeRouteCompact},
+		{http.MethodPost, contract.RuntimeRouteAbort},
+		{http.MethodGet, contract.RuntimeRouteHealth},
+	} {
+		if code := r.do(tc.method, path(tc.route, id), nil, nil); code == http.StatusNotFound && !r.noSuchSession(tc.method, path(tc.route, id)) {
+			t.Errorf("%s %s answered 404 as an unserved route", tc.method, tc.route)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+path(contract.RuntimeRouteStream, id), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := r.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("GET stream = %d", response.StatusCode)
+	}
+
+	for _, tc := range []struct{ method, route string }{
+		{http.MethodGet, "/readyz"},
+		{http.MethodGet, "/v1/agents"},
+		{http.MethodGet, "/v1/tasks"},
+		{http.MethodPost, "/v1/sessions"},
+		{http.MethodGet, "/v1/sessions"},
+		{http.MethodGet, path(contract.RuntimeRouteSession, id)},
+		{http.MethodPost, path("/v1/sessions/{id}/fork", id)},
+		{http.MethodGet, path("/v1/sessions/{id}/events", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/runs", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/runs/stream", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/messages", id)},
+		{http.MethodPost, path("/v1/sessions/{id}/notices", id)},
+		{http.MethodPost, contract.RuntimeRouteHealth},
+		{http.MethodGet, "/nowhere"},
+	} {
+		var body errorBody
+		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != string(models.CodeNotFound) || body.Message != errNoRoute.Error() {
+			t.Errorf("%s %s = %d %+v, want the 404 of an unserved route", tc.method, tc.route, code, body)
+		}
+	}
+	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil, nil); code >= http.StatusBadRequest {
+		t.Errorf("DELETE session = %d", code)
+	}
+}
+
+// noSuchSession reports whether the answer of the request is the runtime's
+// 404 for a missing Session and not the Daemon's 404 for an unserved route.
+func (r *rig) noSuchSession(method, route string) bool {
+	r.t.Helper()
+	var body errorBody
+	r.do(method, route, nil, &body)
+	return body.Message != errNoRoute.Error()
+}

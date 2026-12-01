@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // A conversation is written as Markdown in order: the person's messages

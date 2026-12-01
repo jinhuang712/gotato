@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The window speaks to the person in their words, never in the runtime's:

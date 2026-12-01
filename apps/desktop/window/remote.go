@@ -5,8 +5,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/jinhuang712/gotato/apps/desktop/client"
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Remote is the Backend of a real Daemon: the client of its HTTP contract.

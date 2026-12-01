@@ -3,7 +3,7 @@ package window
 import (
 	"testing"
 
-	"github.com/jinhuang712/gotato/apps/desktop/contract"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // modelsApp is the sample App with Settings open on the Models page, its

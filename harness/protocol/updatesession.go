@@ -1,0 +1,99 @@
+// Package protocol holds the harness's protocol tools: update_session, through
+// which an Agent reports its semantic state, and load_skill, which reads a
+// skill from the snapshot the calling Session's Run pinned. Neither touches
+// the workspace.
+package protocol
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+const (
+	// maxSteps is how many steps one report may hold.
+	maxSteps = 20
+	// maxTitleChars is how many characters a title may have.
+	maxTitleChars = 80
+)
+
+const updateSessionDescription = "Report the task's title, what you are doing now, and the whole list of steps with their states. " +
+	"Call it at the start of a task of several steps and each time a step changes state. " +
+	"A field you leave out keeps what you reported before."
+
+// UpdateSession is the tool an Agent reports its semantic state through. It
+// stores nothing: the call's arguments are the report, and Clients read them
+// from the Session's stream.
+func UpdateSession() models.Tool {
+	tool, err := models.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
+		func(_ context.Context, update contract.SessionUpdate) (models.ToolResult, error) {
+			if reason := checkUpdate(update); reason != "" {
+				return failed(reason), nil
+			}
+			return ok(noted(update.Steps), nil), nil
+		})
+	// [IMPORTANT] the argument struct is fixed in code, so a schema error is a programming error.
+	if err != nil {
+		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolUpdateSession, err))
+	}
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
+}
+
+// checkUpdate is why a report is refused, or empty when it is accepted.
+func checkUpdate(update contract.SessionUpdate) string {
+	if strings.TrimSpace(update.Title) == "" && strings.TrimSpace(update.Status) == "" && len(update.Steps) == 0 {
+		return "Give at least one of title, status or steps."
+	}
+	if n := utf8.RuneCountInString(update.Title); n > maxTitleChars {
+		return fmt.Sprintf("The title has %d characters; keep it to %d.", n, maxTitleChars)
+	}
+	if len(update.Steps) > maxSteps {
+		return fmt.Sprintf("There are %d steps; give at most %d.", len(update.Steps), maxSteps)
+	}
+	inProgress := 0
+	for i, step := range update.Steps {
+		if strings.TrimSpace(step.Label) == "" {
+			return fmt.Sprintf("Step %d has no label.", i+1)
+		}
+		switch step.State {
+		case contract.StepPending, contract.StepDone, contract.StepBlocked:
+		case contract.StepInProgress:
+			inProgress++
+		default:
+			return fmt.Sprintf("Step %d has the state %q; use pending, in_progress, done or blocked.", i+1, step.State)
+		}
+	}
+	if inProgress > 1 {
+		return fmt.Sprintf("%d steps are in_progress; only one may be.", inProgress)
+	}
+	return ""
+}
+
+// noted is the one line that answers an accepted report.
+func noted(steps []contract.Step) string {
+	if len(steps) == 0 {
+		return "Noted."
+	}
+	done := 0
+	for _, step := range steps {
+		if step.State == contract.StepDone {
+			done++
+		}
+	}
+	return fmt.Sprintf("Noted: %d of %d steps done.", done, len(steps))
+}
+
+// failed is a result the model reads as a refusal.
+func failed(reason string) models.ToolResult {
+	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: reason}
+}
+
+// ok is a successful result holding text.
+func ok(text string, metadata map[string]string) models.ToolResult {
+	return models.ToolResult{Status: models.ToolResultStatusOK, Metadata: metadata,
+		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}}
+}
