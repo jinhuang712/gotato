@@ -10,8 +10,7 @@ Issues
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-├── ⬜ I5: A program outside the repository has no shipped fake model [P2 · feature-gap]
-└── ⬜ I6: No scenario runs several Instances on a real cluster any more [P2 · test]
+└── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -58,18 +57,7 @@ Issues
 - next: at the 0.4.0 release, move the install guide and the skill to the new paths and Go 1.27.4, and measure B13 and C1 again; decide with the maintainer whether the error texts change.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)
 
-## I5: A program outside the repository has no shipped fake model
-
-- status: ⬜ open
-- priority: P2
-- type: feature-gap
-- created: 2026-12-01
-- description: The test kit is `internal/testkit` since [decision 063](decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md), so a program outside this repository cannot import its scripted, replay and echo models, its fake tool or its Event recorder. Two things a reader meets say otherwise: the examples of the package `core` (`core/example_test.go`) import the test kit, so a reader who copies one does not compile; and [F14.1: Runs with no server or database](../FEATURES.md#f141-runs-with-no-server-or-database) promises an agent in a ten-line program with a fake model. What is shipped for tests is the fake provider over HTTP (`models/wiretest`) and the Store suite.
-- found: while the test kit moved on 2026-12-01.
-- next: decide between two ways. Keep the kit ours and rewrite the examples on a Model written in the example, which also shows a reader how to bring a model; or ship one small fake model beside the vocabulary, as `models/wiretest` is shipped beside the wire.
-- related: [F14.1: Runs with no server or database](../FEATURES.md#f141-runs-with-no-server-or-database), [F14.6: Test kit](../FEATURES.md#f146-test-kit)
-
-## I6: No scenario runs several Instances on a real cluster any more
+## I5: No scenario runs several Instances on a real cluster any more
 
 - status: ⬜ open
 - priority: P2

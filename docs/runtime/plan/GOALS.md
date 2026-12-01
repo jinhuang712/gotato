@@ -494,6 +494,6 @@ On 2026-11-27, Gotato 3 modules linked (the service, Gotato and its HTTP adapter
 
 **Condition:** `core.NewSession` with a model and nothing else runs a Prompt to a settled result in the same process, with the conversation in memory; no server, daemon, store or network is needed.
 
-**How:** the examples in `core/example_test.go`, which run with `testkit.EchoModel` and a fake model endpoint.
+**How:** the examples of the package `core` (`core/example_test.go`, `core/example_session_test.go`), which run with a Model written in the example and with a fake model endpoint.
 
 **Status:** ✅ 2026-11-27.

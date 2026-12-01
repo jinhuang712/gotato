@@ -24,7 +24,7 @@ What changed in Gotato, from the user's side. Newest first. A breaking change ca
 - **Two names changed with their package.** Breaking.
   - Before: `gotato.CoreLimits`, `model.WireAPI`.
   - After: `core.Limits`, `wire.API`. `core.DefaultLimits` and `core.WithLimits` keep their names.
-- **The test kit is no longer shipped.** Breaking. The fake, replay and echo models, the fake tool and the Event recorder are for this repository's own tests.
+- **The test kit is no longer shipped.** Breaking. The fake, replay and echo models, the fake tool and the Event recorder are for this repository's own tests, and the examples of the package `core` write their model in the example.
   - Before: a test imported `github.com/jinhuang712/gotato/testkit` and built `testkit.FakeModel`.
   - After: a test outside this repository writes a `models.Model` of its own, or points a `wire.Client` at the fake provider over HTTP, which is shipped as `models/wiretest` (it was `internal/fakemodel`). The Store suite is shipped as before, at `runtime/store/storetest`.
 - **The example application is removed.** `examples/larkbot`, with its scenarios on a local cluster, is no longer in the repository; the tag `v0.3.0` keeps it.

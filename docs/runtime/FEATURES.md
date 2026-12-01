@@ -148,7 +148,7 @@ Features
     ├── ✅ F14.3: Modules you opt into
     ├── ✅ F14.4: A small footprint
     ├── ✅ F14.5: A versioned contract
-    ├── 🚧 F14.6: Test kit — fake models, a reference workload, fault injection; the fake models are ours alone
+    ├── ✅ F14.6: Test kit — a fake provider and a Store suite for your tests; fake models, a reference workload and fault injection for ours
     └── ✅ F14.7: A model call with no Session
 ```
 
@@ -1954,7 +1954,7 @@ Gotato is a library you add with `go get`, and it builds, tests and deploys with
 
 **Status:** ✅
 
-A small program builds an agent with a fake model and runs it in-process; a server, a daemon and a database are all optional.
+A small program builds an agent with a model and nothing else, and runs it in-process; a server, a daemon and a database are all optional.
 
 - **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
 - **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md)
@@ -1962,7 +1962,7 @@ A small program builds an agent with a fake model and runs it in-process; a serv
 
 **Stories:**
 
-- A developer runs an agent in a ten-line program with a fake model, and nothing else is needed.
+- A developer runs an agent in a short program with a model, and nothing else is needed. The package example writes its model in a few lines.
 
 ### F14.2: Layers that import only downward
 
@@ -2024,9 +2024,9 @@ The Go API, the HTTP contract and the shape of a saved Session change only throu
 
 ### F14.6: Test kit
 
-**Status:** 🚧 the fake models, the fake tool and the Event recorder are `internal/testkit`, which a program outside this repository cannot import (issue I5: A program outside the repository has no shipped fake model); it gets the fake provider over HTTP (`models/wiretest`) and the Store suite, and writes its own Model
+**Status:** ✅
 
-You test agents without a network or a paid model, and measure Gotato on a fixed workload.
+Two parts ship for your own tests: a fake provider that plays each wire API over HTTP, and the suite that proves a store adapter. The rest is Gotato's own kit, in `internal/`, with which it tests itself without a network or a paid model and measures itself on a fixed workload; a program outside the repository does not import it, and tests its agent on a Model of a few lines.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
 - **How it works:** [specs/testing.md](specs/testing.md)
@@ -2034,14 +2034,15 @@ You test agents without a network or a paid model, and measure Gotato on a fixed
 
 **Stories:**
 
-- A developer tests a tool-using agent with a scripted model, and the test never touches a network.
+- A developer tests a tool-using agent against the fake provider, or on a Model written in the test, and the test never touches a network.
 - A maintainer measures a release against the reference workload and compares it with the last one.
 
-- The kit has a scripted model, a replay model, a model that answers from the request, a fake tool, an Event recorder and a ready-made Session.
+- Shipped: the fake provider (`models/wiretest`) plays each wire API and its quirks over HTTP, and the Store suite (`runtime/store/storetest`) checks an adapter against the contract.
+- Ours: the kit has a scripted model, a replay model, a model that answers from the request, a fake tool, an Event recorder and a ready-made Session.
 - The reference workload is a fixed set of tasks, from a single lookup to a Session of 1,000 messages, each with a fake model and a check.
 - It reports every failed Run, tool call and check with its cause, the usage, the cost at your price, the cache hit rate and Gotato's time per Turn beside the model's and the store's.
 - Fault injection kills an instance after each write and checks that another opens exactly what the write left; it also cuts streams and runs three instances behind a hashing proxy.
-- A fake provider plays each wire API and its quirks over HTTP, so Gotato runs no checks against real providers itself.
+- With the fake provider, Gotato runs no checks against real providers itself.
 - A live run against a paid model runs on demand, never in CI.
 
 ### F14.7: A model call with no Session
