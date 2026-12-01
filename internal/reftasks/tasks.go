@@ -29,7 +29,7 @@ type Task struct {
 	// so one value serves concurrent plays.
 	Model models.Model
 	// Limits replaces core.DefaultLimits when it is not nil.
-	Limits *core.CoreLimits
+	Limits *core.Limits
 	// Window is the window, in tokens, of the task's fake Model, 0 for a
 	// task that is not about the window. The driver gives the Model that
 	// window, so the Runner takes its default ceiling from it, counts every

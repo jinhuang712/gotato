@@ -6,7 +6,7 @@ import (
 	"github.com/jinhuang712/gotato/models/internal/layercheck"
 )
 
-// Layers of the files of this package, as in package gotato: a file may use
+// Layers of the files of this package, as in package core: a file may use
 // a declaration of its own layer or of a lower one, never of a higher one.
 const (
 	layerValues     = 1 // values: what a Message, a model call and a Tool are made of

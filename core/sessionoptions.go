@@ -20,7 +20,7 @@ type sessionConfig struct {
 	toolFilter     func(string) bool
 	toolSearcher   ToolSearcher
 	extensions     extensionSet
-	limits         CoreLimits
+	limits         Limits
 	transcript     Transcript
 	contextBuilder ContextBuilder
 	sampling       models.Sampling
@@ -196,9 +196,9 @@ func WithTools(tools ...models.Tool) SessionOption {
 	}
 }
 
-// WithLimits sets the Session's CoreLimits; a zero field keeps its default. A
+// WithLimits sets the Session's Limits; a zero field keeps its default. A
 // negative ModelCallDeadline or ToolCallDeadline means no deadline.
-func WithLimits(limits CoreLimits) SessionOption {
+func WithLimits(limits Limits) SessionOption {
 	return func(c *sessionConfig) error {
 		if err := c.once("WithLimits"); err != nil {
 			return err

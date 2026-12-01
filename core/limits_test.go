@@ -8,7 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A zero field of CoreLimits is its default, so a caller sets only what it
+// A zero field of Limits is its default, so a caller sets only what it
 // means to change: a Session still admits a Message, and a Tool's progress
 // still reaches the Run.
 func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
@@ -17,7 +17,7 @@ func TestZeroLimitFieldsKeepTheirDefaults(t *testing.T) {
 		{{Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonToolCalls}},
 		{{Kind: models.ModelEventKindTextDelta, Text: "ok"}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}},
 	}}
-	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&concurrentProgressTool{workers: 1, updates: 3}), WithLimits(CoreLimits{MaxParallelTools: 4}))
+	agent, err := NewSession(context.Background(), WithModel(model), WithTools(&concurrentProgressTool{workers: 1, updates: 3}), WithLimits(Limits{MaxParallelTools: 4}))
 	if err != nil {
 		t.Fatal(err)
 	}

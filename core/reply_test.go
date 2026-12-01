@@ -68,7 +68,7 @@ func TestReplyIsBoundedWhileItStreams(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			m := &endlessModel{next: next}
-			s, err := NewSession(ctx, WithModel(m), WithLimits(CoreLimits{MaxMessageBytes: limit}))
+			s, err := NewSession(ctx, WithModel(m), WithLimits(Limits{MaxMessageBytes: limit}))
 			if err != nil {
 				t.Fatal(err)
 			}

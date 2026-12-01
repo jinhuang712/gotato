@@ -109,7 +109,7 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 		{"WithSampling", func() core.SessionOption { return core.WithSampling(models.Sampling{}) }},
 		{"WithCacheKey", func() core.SessionOption { return core.WithCacheKey("k") }},
 		{"WithMaxEffect", func() core.SessionOption { return core.WithMaxEffect(models.ToolEffectRead) }},
-		{"WithLimits", func() core.SessionOption { return core.WithLimits(core.CoreLimits{}) }},
+		{"WithLimits", func() core.SessionOption { return core.WithLimits(core.Limits{}) }},
 		{"WithContextBuilder", func() core.SessionOption { return core.WithContextBuilder(core.FullHistoryContext()) }},
 		{"WithToolFilter", func() core.SessionOption { return core.WithToolFilter(func(string) bool { return true }) }},
 		{"WithTranscript", func() core.SessionOption { return core.WithTranscript(&declaredTranscript{}) }},

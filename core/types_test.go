@@ -24,7 +24,7 @@ func TestRunResultCloneIsolatesErrorDetails(t *testing.T) {
 // A Tool Result over MaxMessageBytes does not end the Run after the Tool ran:
 // the Model gets a failed Result that says why.
 func TestOversizedToolResultIsAFailedResultNotAFailedRun(t *testing.T) {
-	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), WithTools(bigTool{size: 5000}), WithLimits(CoreLimits{MaxMessageBytes: 1000}))
+	session, err := NewSession(context.Background(), WithModel(echoToolModel("call-1")), WithTools(bigTool{size: 5000}), WithLimits(Limits{MaxMessageBytes: 1000}))
 	if err != nil {
 		t.Fatal(err)
 	}

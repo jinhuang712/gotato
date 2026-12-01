@@ -78,7 +78,7 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		stream func() *breakingStream
-		limits *CoreLimits
+		limits *Limits
 		cancel bool
 		status RunStatus
 		code   models.ErrorCode
@@ -91,7 +91,7 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 		}, cancel: true, status: RunStatusCanceled, code: models.CodeCanceled},
 		{name: "deadline", stream: func() *breakingStream {
 			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), reached: make(chan struct{})}
-		}, limits: &CoreLimits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded, code: models.CodeDeadlineExceeded},
+		}, limits: &Limits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded, code: models.CodeDeadlineExceeded},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stream := tc.stream()

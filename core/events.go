@@ -466,7 +466,7 @@ type MessageDropped struct {
 
 // MessageRejected is published when a message is refused: Why is queue_full
 // when the queue is full, and too_large when the message is over
-// CoreLimits.MaxMessageBytes.
+// Limits.MaxMessageBytes.
 type MessageRejected struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`

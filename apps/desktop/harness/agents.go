@@ -106,7 +106,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Tools:          h.cfg.Tools,
 		ContextBuilder: h.cfg.ContextBuilder,
 		RunTimeout:     noDeadline,
-		Limits:         &core.CoreLimits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
+		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})
 	if err != nil {
 		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)

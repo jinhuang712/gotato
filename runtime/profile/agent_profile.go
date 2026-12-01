@@ -118,7 +118,7 @@ type AgentProfile struct {
 	Extensions []any
 	// ContextBuilder defaults to core.FullHistoryContext().
 	ContextBuilder core.ContextBuilder
-	Limits         *core.CoreLimits
+	Limits         *core.Limits
 	// ReadBack replaces the Tools that read back a Segment's Messages and a
 	// spilled Tool Result, and the page size of that read (core.ReadBack).
 	// Nil keeps the Runner's own, record.ReadBack over its store.

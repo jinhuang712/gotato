@@ -4,7 +4,7 @@ import "context"
 
 // This file holds the package's Extensions: the interfaces a team implements to
 // extend Gotato, with the values they are given (decision 058).
-// gotato/extensions_test.go fails when an exported interface or function type
+// core/extensions_test.go of the root module fails when an exported interface or function type
 // is declared in another file and is not listed there with a reason.
 
 // Model is the interface Gotato calls for a reply, as a stream of events.

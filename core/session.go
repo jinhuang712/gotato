@@ -221,7 +221,7 @@ type sessionDef struct {
 	model       models.Model
 	instruction string
 	extensions  extensionSet
-	limits      CoreLimits
+	limits      Limits
 	// spillPage is the page size of the Session's ReadBack, the line past which
 	// a Tool Result is spilled; 0 with none, and then nothing is spilled.
 	spillPage int

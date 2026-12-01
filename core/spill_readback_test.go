@@ -81,9 +81,9 @@ func TestThePreviewFollowsTheReadBackPage(t *testing.T) {
 	}
 }
 
-// CoreLimits.SpillPreviewBytes sets the preview, up to the page.
+// Limits.SpillPreviewBytes sets the preview, up to the page.
 func TestSpillPreviewBytesSetsThePreview(t *testing.T) {
-	r := runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10}), WithLimits(CoreLimits{SpillPreviewBytes: 100}))
+	r := runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10}), WithLimits(Limits{SpillPreviewBytes: 100}))
 	preview := resultText(r)
 	if n := previewLen(preview); n != 100 {
 		t.Fatalf("preview of %d bytes, want 100", n)

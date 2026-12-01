@@ -55,7 +55,7 @@ type NoticeResult struct {
 //     committed, in order, and they go in after its prompt.
 //
 // A notice a Run left in its queue when it settled, or when it was stopped,
-// waits the same way. The Session's queue is bounded by CoreLimits.MaxNotices
+// waits the same way. The Session's queue is bounded by Limits.MaxNotices
 // of its Agent.
 func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResult, error) {
 	if ctx == nil {

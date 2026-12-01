@@ -62,7 +62,7 @@ func renderNotice(message models.Message) string {
 // Steers. It starts no Run and no Round, and never keeps a Run going: with no
 // Run, or a Run that settles first, it waits for the next one. kind is your
 // own label, which Gotato keeps and does not read; Gotato's own kinds are
-// reserved and refused. The queue is bounded by CoreLimits.MaxNotices.
+// reserved and refused. The queue is bounded by Limits.MaxNotices.
 func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error) {
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)

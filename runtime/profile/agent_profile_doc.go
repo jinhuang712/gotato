@@ -41,10 +41,10 @@ type AgentProfileDoc struct {
 	// RunTimeout is a Go duration, such as "10m". Empty is the default and a
 	// negative one means no deadline.
 	RunTimeout string `json:"run_timeout,omitempty"`
-	// Limits are core.CoreLimits, which has no field names of its own: its
+	// Limits are core.Limits, which has no field names of its own: its
 	// Go names are the keys, and a duration is in nanoseconds.
-	Limits  *core.CoreLimits `json:"limits,omitempty"`
-	Compact *CompactDoc      `json:"compact,omitempty"`
+	Limits  *core.Limits `json:"limits,omitempty"`
+	Compact *CompactDoc  `json:"compact,omitempty"`
 }
 
 // ToolSetRef names a ToolSet of the Catalog and how the Model sees it.

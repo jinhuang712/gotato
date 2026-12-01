@@ -7,7 +7,7 @@
 //
 // A program that only calls a model imports models and models/wire. The
 // live Session that runs an agent, with its queue, its Events and its
-// subscriptions, is package gotato, which builds on these declarations and
+// subscriptions, is package core, which builds on these declarations and
 // names each of them as its own.
 //
 // # Where things are

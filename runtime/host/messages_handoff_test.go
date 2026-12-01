@@ -382,7 +382,7 @@ func TestAFollowingRunWithoutItsAgentDropsInTheRecord(t *testing.T) {
 // its message limit) ends without taking it: the message is reported dropped,
 // so its message_queued is closed in the Record.
 func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
-	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &core.CoreLimits{MaxMessages: 2}})
+	rig := startHeldAgent(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Limits: &core.Limits{MaxMessages: 2}})
 	id := rig.send(t, host.MessageKindSteer, "late")
 	rig.release(t)
 	rig.waitRuns(t, 2)

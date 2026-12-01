@@ -239,7 +239,7 @@ func TestAStoredDocumentMustBeWhatItSays(t *testing.T) {
 
 func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 	p := inline()
-	p.Limits = &core.CoreLimits{MaxMessages: 7}
+	p.Limits = &core.Limits{MaxMessages: 7}
 	doc, err := profile.EncodeAgentProfile(p)
 	if err != nil {
 		t.Fatal(err)

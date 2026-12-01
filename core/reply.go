@@ -86,7 +86,7 @@ type assistantReader struct {
 	// id is the ID of the reply's Message.
 	id models.MessageID
 	// reply builds the Message from the stream's events and stops a reply that
-	// never ends before it is larger than CoreLimits.MaxMessageBytes.
+	// never ends before it is larger than Limits.MaxMessageBytes.
 	reply *models.ReplyBuilder
 	// A streaming reply is stored in parts, every second or every few KiB, so
 	// a crash loses at most the last part of it. Without a store there is

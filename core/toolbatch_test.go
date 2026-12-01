@@ -493,7 +493,7 @@ func TestAToolCallEndsAtItsDeadline(t *testing.T) {
 	for _, honor := range []bool{false, true} {
 		model := &recordingModel{scripts: [][]models.ModelEvent{callTool("c1", "slow"), finalScript("done")}}
 		agent, err := NewSession(context.Background(), WithModel(model), WithTools(deadlineTool{honor: honor, sleep: 400 * time.Millisecond}),
-			WithLimits(CoreLimits{ToolCallDeadline: 50 * time.Millisecond}))
+			WithLimits(Limits{ToolCallDeadline: 50 * time.Millisecond}))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -9,11 +9,11 @@ import (
 )
 
 // limitMessageBytes is the Details["limit"] of the error for a Message over
-// CoreLimits.MaxMessageBytes.
+// Limits.MaxMessageBytes.
 const limitMessageBytes = "MaxMessageBytes"
 
 // isMessageTooLarge reports whether err is the refusal of a Message over
-// CoreLimits.MaxMessageBytes.
+// Limits.MaxMessageBytes.
 func isMessageTooLarge(err error) bool {
 	var re *models.RuntimeError
 	return errors.As(err, &re) && re != nil && re.Code == models.CodeLimitExceeded && re.Details["limit"] == limitMessageBytes
@@ -45,7 +45,7 @@ type sessionHistory struct {
 }
 
 // commit commits one Message under the Message and transcript limits.
-func (h *sessionHistory) commit(limits CoreLimits, message models.Message) error {
+func (h *sessionHistory) commit(limits Limits, message models.Message) error {
 	encoded, err := h.encode(message)
 	if err != nil {
 		return err
@@ -103,7 +103,7 @@ func (h *sessionHistory) encode(message models.Message) (encodedMessage, error) 
 
 // withinLimits fails when the Message, or the transcript with it, would pass
 // limits.
-func (e encodedMessage) withinLimits(limits CoreLimits) error {
+func (e encodedMessage) withinLimits(limits Limits) error {
 	if limitExceededUint32(limits.MaxMessages, uint32(e.length+1)) {
 		return runtimeError(models.CodeLimitExceeded, "commitMessage", "maximum Messages exceeded", nil)
 	}
@@ -132,7 +132,7 @@ func (h *sessionHistory) appendEncoded(encoded encodedMessage) error {
 // replaced by a failed Result that tells the Model why its output is missing,
 // and that is committed in its place. It returns the Message and the Result as
 // committed.
-func (h *sessionHistory) commitToolResult(limits CoreLimits, message models.Message, result models.ToolResult) (models.Message, models.ToolResult, error) {
+func (h *sessionHistory) commitToolResult(limits Limits, message models.Message, result models.ToolResult) (models.Message, models.ToolResult, error) {
 	err := h.commit(limits, message)
 	if isMessageTooLarge(err) {
 		size, _ := json.Marshal(message)
@@ -176,7 +176,7 @@ func (h *sessionHistory) measure() error {
 // is not later failed at the boundary. It measures the Message as the commit
 // writes it, with the Run ID the commit sets. It is nil when the Message fits.
 // [CONTRACT] a queued Message that the commit would refuse for its size is refused where it arrives, not after the caller is told "queued".
-func controlSizeError(limits CoreLimits, message models.Message, operation string) error {
+func controlSizeError(limits Limits, message models.Message, operation string) error {
 	if limits.MaxMessageBytes == 0 {
 		return nil
 	}

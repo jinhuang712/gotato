@@ -5,11 +5,11 @@ import (
 	"time"
 )
 
-// CoreLimits bounds what a Session accepts and how long it waits. A zero
+// Limits bounds what a Session accepts and how long it waits. A zero
 // field means its default (see DefaultLimits). The Message and Transcript limits
 // are in bytes and counts of the committed Transcript; the deadlines apply to
 // one model call and one Tool call.
-type CoreLimits struct {
+type Limits struct {
 	MaxMessages uint32
 	// MaxMessageBytes bounds one Message. A Model's reply is held to it while
 	// it streams: the call is stopped, with limit_exceeded, before the reply
@@ -47,12 +47,12 @@ type CoreLimits struct {
 
 // TruncatedContinuationText is the text of the continue notice a Run goes on
 // with after a Turn stopped at the output limit without a Tool Call (see
-// CoreLimits.MaxTruncatedContinuations).
+// Limits.MaxTruncatedContinuations).
 const TruncatedContinuationText = "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer."
 
 // DefaultLimits returns the limits a Session applies. A zero field of
-// CoreLimits always means its default, with or without WithLimits, so
-// WithLimits(CoreLimits{MaxParallelTools: 4}) changes that one field and
+// Limits always means its default, with or without WithLimits, so
+// WithLimits(Limits{MaxParallelTools: 4}) changes that one field and
 // keeps the rest. DefaultLimits is for reading the defaults.
 //
 // The core counts no Turns or Tool calls and sets no deadline on a Run: a Run
@@ -64,10 +64,10 @@ const TruncatedContinuationText = "Your last reply was cut off at the output lim
 // a result are exempt from MaxMessages, MaxMessageBytes and
 // MaxTranscriptBytes: the Run may be ending on one of those limits, and a Tool
 // call without a result would make every later request invalid.
-func DefaultLimits() CoreLimits { return defaultLimits() }
+func DefaultLimits() Limits { return defaultLimits() }
 
-func defaultLimits() CoreLimits {
-	return CoreLimits{
+func defaultLimits() Limits {
+	return Limits{
 		MaxMessages:         defaultMaxMessages,
 		MaxMessageBytes:     defaultMaxMessageBytes,
 		MaxTranscriptBytes:  defaultMaxTranscriptBytes,
@@ -81,7 +81,7 @@ func defaultLimits() CoreLimits {
 	}
 }
 
-// The defaults of CoreLimits, which DefaultLimits reports.
+// The defaults of Limits, which DefaultLimits reports.
 const (
 	defaultMaxMessages         = 10000
 	defaultMaxMessageBytes     = 4 << 20
@@ -95,7 +95,7 @@ const (
 	defaultCallDeadline = 2 * time.Minute
 )
 
-// defaultSpillPreviewBytes is CoreLimits.SpillPreviewBytes by default: the
+// defaultSpillPreviewBytes is Limits.SpillPreviewBytes by default: the
 // start of a spilled result that stays in the Context, about 2K tokens (bytes
 // divided by 4).
 const defaultSpillPreviewBytes = 8000
@@ -109,7 +109,7 @@ const (
 
 // withDefaults returns l with every zero field set to its default.
 // MaxTruncatedContinuations is the one field whose default is zero.
-func (l CoreLimits) withDefaults() CoreLimits {
+func (l Limits) withDefaults() Limits {
 	d := defaultLimits()
 	l.MaxMessages = orDefault(l.MaxMessages, d.MaxMessages)
 	l.MaxMessageBytes = orDefault(l.MaxMessageBytes, d.MaxMessageBytes)

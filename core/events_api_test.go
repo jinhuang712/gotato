@@ -149,7 +149,7 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 		return testkit.Text("the answer"), nil
 	})
 	j := newHoldJournal(nil)
-	s, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(j), core.WithLimits(core.CoreLimits{MaxMessageBytes: 1024}))
+	s, err := core.NewSession(context.Background(), core.WithModel(model), core.WithTranscript(j), core.WithLimits(core.Limits{MaxMessageBytes: 1024}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +348,7 @@ func (j *gatedJournal) Write(_ context.Context, events []core.Event) ([]core.Eve
 // before a write and an append after it.
 func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
 	journal := &gatedJournal{entered: make(chan struct{}), release: make(chan struct{})}
-	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(journal), core.WithLimits(core.CoreLimits{MaxNotices: 1}))
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(journal), core.WithLimits(core.Limits{MaxNotices: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}

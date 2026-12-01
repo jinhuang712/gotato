@@ -14,7 +14,7 @@ import (
 func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
 	for _, text := range []string{"one", "two", "three"} {
-		if err := h.commit(CoreLimits{}.withDefaults(), models.UserMessage(text)); err != nil {
+		if err := h.commit(Limits{}.withDefaults(), models.UserMessage(text)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestHistoryTracksTheEncodedSizeAsItCommits(t *testing.T) {
 
 func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
-	limits := CoreLimits{MaxMessages: 1}.withDefaults()
+	limits := Limits{MaxMessages: 1}.withDefaults()
 	if err := h.commit(limits, models.UserMessage("first")); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 // why, and that is what the history keeps: the Tool ran, and the Run goes on.
 func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	h := &sessionHistory{transcript: &memoryTranscript{}}
-	limits := CoreLimits{MaxMessageBytes: 1500}.withDefaults()
+	limits := Limits{MaxMessageBytes: 1500}.withDefaults()
 	big := models.ToolResult{CallID: "call-1", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", 6000)}}}
 	message := models.Message{ID: "m1", Role: models.RoleToolResult, Parts: cloneParts(big.Content), ToolResult: cloneToolResultPtr(big)}
 

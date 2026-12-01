@@ -23,7 +23,7 @@ func (m errModel) Stream(ctx context.Context, _ models.ModelRequest) (models.Mod
 // Config states nothing: no window, no retention, no sampling.
 func (m errModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-func runWithModel(t *testing.T, model models.Model, limits CoreLimits) (RunResult, error) {
+func runWithModel(t *testing.T, model models.Model, limits Limits) (RunResult, error) {
 	t.Helper()
 	session, err := NewSession(context.Background(), WithModel(model), WithLimits(limits))
 	if err != nil {
@@ -37,7 +37,7 @@ func runWithModel(t *testing.T, model models.Model, limits CoreLimits) (RunResul
 // while no context of the call ended has failed: it is a retryable
 // model_failure, not the caller's deadline.
 func TestProviderTimeoutIsAModelFailure(t *testing.T) {
-	result, err := runWithModel(t, errModel{err: fmt.Errorf("call: %w", context.DeadlineExceeded)}, CoreLimits{})
+	result, err := runWithModel(t, errModel{err: fmt.Errorf("call: %w", context.DeadlineExceeded)}, Limits{})
 	if !models.IsCode(err, models.CodeModelFailure) || !models.Retryable(err) {
 		t.Fatalf("err = %v, want a retryable model_failure", err)
 	}
@@ -49,7 +49,7 @@ func TestProviderTimeoutIsAModelFailure(t *testing.T) {
 // The ModelCallDeadline ends a call as deadline_exceeded, says which limit
 // did, and a negative value turns it off.
 func TestModelCallDeadlineNamesItsLimitAndNegativeDisablesIt(t *testing.T) {
-	result, err := runWithModel(t, errModel{}, CoreLimits{ModelCallDeadline: 50 * time.Millisecond})
+	result, err := runWithModel(t, errModel{}, Limits{ModelCallDeadline: 50 * time.Millisecond})
 	if !models.IsCode(err, models.CodeDeadlineExceeded) || result.Status != RunStatusDeadlineExceeded {
 		t.Fatalf("status %q, err %v", result.Status, err)
 	}
@@ -57,7 +57,7 @@ func TestModelCallDeadlineNamesItsLimitAndNegativeDisablesIt(t *testing.T) {
 		t.Fatalf("Details[limit] = %q", got)
 	}
 
-	session, err := NewSession(context.Background(), WithModel(errModel{}), WithLimits(CoreLimits{ModelCallDeadline: -1}))
+	session, err := NewSession(context.Background(), WithModel(errModel{}), WithLimits(Limits{ModelCallDeadline: -1}))
 	if err != nil {
 		t.Fatal(err)
 	}
