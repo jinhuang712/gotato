@@ -4,6 +4,8 @@
 
 🎯 **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
 
+<sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
+
 [![CI](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml/badge.svg)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jinhuang712/gotato.svg)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -19,7 +21,7 @@ What we stand for:
 - **Durable on day 1.** Every step is written to your store before the next begins.
 - **Hot reload.** A changed rule, skill or tool counts at the next Run, with no restart.
 - **Pluggable extensions.** The model, the store, the tools and the Context are interfaces with defaults you replace.
-- **An entirely Go-native desktop app.** No cgo and no webview.
+- **An entirely Go-native desktop app.**
 - **Light, and nearly free to run in parallel.** One more Session starts no process.
 
 Gotato is four things in one repository, each usable without the ones above it:
@@ -134,5 +136,3 @@ The repository holds eight Go modules, each on the newest stable Go. The first f
 ## License
 
 Gotato is licensed under the [Apache License 2.0](LICENSE).
-
-<sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
