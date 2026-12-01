@@ -24,10 +24,12 @@ Issues
     ├── ⬜ I13: The prototype pages are behind the window
     ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
     ├── ⬜ I15: The window keeps every conversation it opened
-    └── ⬜ I16: A model sometimes writes the list of an edit as broken text
+    ├── ⬜ I16: A model sometimes writes the list of an edit as broken text
+    ├── ⬜ I17: A file a shell command changed is not shown as changed
+    └── ⬜ I18: A link or a path in the conversation cannot be clicked
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 7 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -213,3 +215,32 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F3.2: Write and edit a file](../features/F3-tools.md#f32-write-and-edit-a-file)
 - next: Count the refused calls over the task set once [I5](#i5-the-task-set-and-root-eval-pipeline) exists (`D4.B1`), and decide whether the list stays in the tool at all.
+
+---
+
+## I17: A file a shell command changed is not shown as changed
+
+- status: ⬜ open
+- checkpoint: [CP4.4](ROADMAP.md#cp44-inspection)
+- type: bug
+- why: The window learns that a file changed from the result of a `write` or an `edit` alone. A file that a `bash` command wrote, moved or deleted (a formatter, a script, `sed -i`, `mv`, `git checkout`) appears nowhere: not on the tool's line, not under Changed files in the Overview, not in the line counts. The person then sees a list of changes that is shorter than what happened, which [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent) rules out.
+- found: in the review of 2026-12-01
+- touches:
+  - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
+  - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
+- next: Decide how the sandbox learns what a command changed (the state of the Workspace before and after the command, or of the files Git tracks), report it as facts of the `bash` result, and show it where a `write` shows.
+
+---
+
+## I18: A link or a path in the conversation cannot be clicked
+
+- status: ⬜ open
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- type: task
+- why: A URL in a reply is drawn as a link and a click on it does nothing: the toolkit's Markdown hands a clicked link to a function the window does not set. A path the Agent names, in a reply or on a tool's line, is plain text.
+- found: in the review of 2026-12-01
+- touches:
+  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
+  - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
+- next: Open a URL in the browser on a click. For a path, settle what a click does (open the file, show it in the Finder, or show its change) and how a path in running text is told from other words; a path on a tool's line is known already.
+

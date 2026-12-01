@@ -254,6 +254,30 @@ Ordered by the checkpoint they block or inform.
 
 ---
 
+### [P2][DISCUSSION] What quoting covers
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: One way to quote exists: a right click on a reply offers Quote in the composer, which puts the selected part, or the whole reply, as a quote at the start of the draft. The maintainer listed quoting as work to do. Open: whether a message of the person, a tool's output and a selection across messages can be quoted too, whether a key or a button does it beside the menu, how a quote looks in the composer and in the sent message, and whether the Agent is told which message was quoted.
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy)
+- next: The maintainer says what is missing from the quote that exists.
+
+---
+
+### [P2][DISCUSSION] What Command+F does in a Session
+
+- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- description: Command+F opens a field that finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one. It is tested offscreen and has not been tried on a lit screen. The maintainer listed "Command+F in a Session" as work to do, and what it should do beyond this is open: it may be the find that exists, which then has to be tried and fixed, or a way to find a Session, which belongs with [What a global search finds](#p2discussion-what-a-global-search-finds).
+- created: 2026-12-01
+- status: OPEN
+- found: in the review of 2026-12-01
+- related: [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy)
+- next: The maintainer says which of the two is meant.
+
+---
+
 ## Deferred discussions
 
 Waiting on measurements, daily-tool feedback, or a concrete need.
