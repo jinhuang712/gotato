@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // The retry rule: a message is sent again only when it is known not to have
@@ -47,7 +47,7 @@ func notRun(err error) bool {
 	if de, ok := errors.AsType[*deliveryError](err); ok {
 		return de.notRun
 	}
-	return gotato.NotRun(err)
+	return core.NotRun(err)
 }
 
 // notConnected reports whether err is a dial failure: nothing reached the peer.

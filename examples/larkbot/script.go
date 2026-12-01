@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/ref"
 	"github.com/jinhuang712/gotato/testkit"
 )
@@ -29,7 +29,7 @@ import (
 //
 // [quirk:delay=D] holds every model call of the message D, as the fake model endpoint does for the others.
 type scriptModel struct {
-	gotato.Model
+	core.Model
 }
 
 var (
@@ -37,8 +37,8 @@ var (
 	delayRe  = regexp.MustCompile(`\[quirk:delay=([^\]]+)\]`)
 )
 
-// Stream implements gotato.Model.
-func (m scriptModel) Stream(ctx context.Context, r gotato.ModelRequest) (gotato.ModelStream, error) {
+// Stream implements core.Model.
+func (m scriptModel) Stream(ctx context.Context, r core.ModelRequest) (core.ModelStream, error) {
 	text, run := currentRun(r)
 	found := scriptRe.FindStringSubmatch(text)
 	if found == nil {
@@ -57,13 +57,13 @@ func (m scriptModel) Stream(ctx context.Context, r gotato.ModelRequest) (gotato.
 			return nil, ctx.Err()
 		}
 	}
-	return testkit.NewFuncModel(func(context.Context, gotato.ModelRequest) (testkit.Script, error) {
+	return testkit.NewFuncModel(func(context.Context, core.ModelRequest) (testkit.Script, error) {
 		return playScript(found[1], found[2], r, run)
 	}).Stream(ctx, r)
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m scriptModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m scriptModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // Close closes the wrapped model when it can be closed.
 func (m scriptModel) Close() error {
@@ -75,12 +75,12 @@ func (m scriptModel) Close() error {
 
 // currentRun returns the text of the last message the user wrote (a notice or a segment is not one) and the
 // Messages after it, which are this Run's turns so far.
-func currentRun(r gotato.ModelRequest) (string, []gotato.Message) {
+func currentRun(r core.ModelRequest) (string, []core.Message) {
 	for i, msg := range slices.Backward(r.Messages) {
-		if msg.Role != gotato.RoleUser {
+		if msg.Role != core.RoleUser {
 			continue
 		}
-		text := strings.TrimSpace(gotato.TextOf(msg))
+		text := strings.TrimSpace(core.TextOf(msg))
 		if text == "" || strings.HasPrefix(text, "<") {
 			continue
 		}
@@ -110,7 +110,7 @@ const (
 
 func toolCall(id, tool string, args any) testkit.Script {
 	encoded, _ := json.Marshal(args)
-	return testkit.ToolCalls(gotato.ToolCall{ID: gotato.ToolCallID(id), ToolID: tool, Arguments: encoded})
+	return testkit.ToolCalls(core.ToolCall{ID: core.ToolCallID(id), ToolID: tool, Arguments: encoded})
 }
 
 // segmentCutBytes is how much of a read segment the readseg script quotes.
@@ -119,13 +119,13 @@ const segmentCutBytes = 600
 // scriptState is what a script reads from the request and the Run so far.
 type scriptState struct {
 	arg    string
-	next   string             // the number of the next tool result, as text
-	last   *gotato.ToolResult // the newest result of this Run
-	texts  []string           // the text of each result of this Run
-	loaded bool               // the invoice tool is loaded
+	next   string           // the number of the next tool result, as text
+	last   *core.ToolResult // the newest result of this Run
+	texts  []string         // the text of each result of this Run
+	loaded bool             // the invoice tool is loaded
 }
 
-func playScript(name, arg string, r gotato.ModelRequest, run []gotato.Message) (testkit.Script, error) {
+func playScript(name, arg string, r core.ModelRequest, run []core.Message) (testkit.Script, error) {
 	st := newScriptState(arg, r, run)
 	switch name {
 	case "export":
@@ -145,7 +145,7 @@ func playScript(name, arg string, r gotato.ModelRequest, run []gotato.Message) (
 }
 
 // newScriptState reads the request and the messages of this Run.
-func newScriptState(arg string, r gotato.ModelRequest, run []gotato.Message) scriptState {
+func newScriptState(arg string, r core.ModelRequest, run []core.Message) scriptState {
 	results := 0
 	for _, msg := range r.Messages {
 		if msg.ToolResult != nil {
@@ -179,7 +179,7 @@ func (st scriptState) mcp() testkit.Script {
 func (st scriptState) search() testkit.Script {
 	switch len(st.texts) {
 	case 0:
-		return toolCall("find-"+st.next, gotato.SearchToolName, map[string][]string{"names": {mcpInvoice}})
+		return toolCall("find-"+st.next, core.SearchToolName, map[string][]string{"names": {mcpInvoice}})
 	case 1:
 		return toolCall("invoice-"+st.next, mcpInvoice, map[string]string{"id": "inv-1"})
 	}
@@ -188,7 +188,7 @@ func (st scriptState) search() testkit.Script {
 
 func (st scriptState) load() testkit.Script {
 	if st.last == nil {
-		return toolCall("find-"+st.next, gotato.SearchToolName, map[string][]string{"names": {mcpInvoice}})
+		return toolCall("find-"+st.next, core.SearchToolName, map[string][]string{"names": {mcpInvoice}})
 	}
 	return testkit.Text(ansLoadDone)
 }
@@ -197,15 +197,15 @@ func (st scriptState) readSegment() testkit.Script {
 	if st.last == nil {
 		return toolCall("seg-"+st.next, ref.ReadSegment, map[string]int{"segment": 1})
 	}
-	if st.last.Status != gotato.ToolResultStatusOK {
+	if st.last.Status != core.ToolResultStatusOK {
 		return testkit.Text(ansSegError + " " + st.last.SafeError)
 	}
 	return testkit.Text(ansSegOK + " " + cut(resultText(*st.last), segmentCutBytes))
 }
 
 // reportResult is the one line the model says about a Tool Result: what came back, or the error it read.
-func reportResult(res gotato.ToolResult) string {
-	if res.Status != gotato.ToolResultStatusOK {
+func reportResult(res core.ToolResult) string {
+	if res.Status != core.ToolResultStatusOK {
 		return ansMCPError + " " + res.SafeError
 	}
 	return ansMCPOK + " " + resultText(res)
@@ -219,7 +219,7 @@ func cut(s string, n int) string {
 	return s
 }
 
-func resultText(res gotato.ToolResult) string {
+func resultText(res core.ToolResult) string {
 	var b strings.Builder
 	for _, p := range res.Content {
 		b.WriteString(p.Text)

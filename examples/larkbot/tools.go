@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/adapter/mcp"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/profile"
 )
 
@@ -76,11 +76,11 @@ func (t toolSpec) apply(agent *profile.AgentProfile, log *slog.Logger) (func() e
 // loggedToolSet logs why a ToolSet could not be resolved. Gotato skips such a ToolSet for the Run and stores
 // only extension_failed, with no cause; the cause is what an operator needs.
 type loggedToolSet struct {
-	gotato.ToolSet
+	core.ToolSet
 	log *slog.Logger
 }
 
-func (s loggedToolSet) Tools(ctx context.Context) ([]gotato.Tool, error) {
+func (s loggedToolSet) Tools(ctx context.Context) ([]core.Tool, error) {
 	tools, err := s.ToolSet.Tools(ctx)
 	if err != nil && ctx.Err() == nil {
 		s.log.Warn("toolset unavailable", "toolset", s.Spec().Name, "err", err)

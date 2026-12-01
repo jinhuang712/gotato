@@ -7,16 +7,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 )
 
 // delayModel sleeps before every model call, so a test can keep a Run in flight.
 type delayModel struct {
-	gotato.Model
+	core.Model
 	d time.Duration
 }
 
-func (m delayModel) Stream(ctx context.Context, r gotato.ModelRequest) (gotato.ModelStream, error) {
+func (m delayModel) Stream(ctx context.Context, r core.ModelRequest) (core.ModelStream, error) {
 	t := time.NewTimer(m.d)
 	defer t.Stop()
 	select {
@@ -28,7 +28,7 @@ func (m delayModel) Stream(ctx context.Context, r gotato.ModelRequest) (gotato.M
 }
 
 // Config states nothing: no window, no retention, no sampling.
-func (m delayModel) Config() gotato.ModelConfig { return gotato.ModelConfig{} }
+func (m delayModel) Config() core.ModelConfig { return core.ModelConfig{} }
 
 // Close closes the wrapped model when it can be closed (a model that holds a connection).
 func (m delayModel) Close() error {
@@ -38,14 +38,14 @@ func (m delayModel) Close() error {
 	return nil
 }
 
-func withDelay(m gotato.Model, d time.Duration) gotato.Model {
+func withDelay(m core.Model, d time.Duration) core.Model {
 	if d <= 0 {
 		return m
 	}
 	return delayModel{m, d}
 }
 
-func closerOf(m gotato.Model) (io.Closer, bool) { c, ok := m.(io.Closer); return c, ok }
+func closerOf(m core.Model) (io.Closer, bool) { c, ok := m.(io.Closer); return c, ok }
 
 // advertiseAddr is the address peers reach this instance at: the flag, else
 // http://<addr> (a bare ":8080" becomes 127.0.0.1:8080).

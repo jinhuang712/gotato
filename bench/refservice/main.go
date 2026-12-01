@@ -18,7 +18,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/model"
 	"github.com/jinhuang712/gotato/profile"
@@ -58,7 +58,7 @@ func run(addr, storeDir, endpoint, modelName string) error {
 		return err
 	}
 	m, err := model.New(model.ChatCompletions{}, model.Connection{Endpoint: endpoint},
-		gotato.ModelConfig{Name: modelName, Facts: gotato.ModelFacts{Window: gotato.WindowUnknown()}})
+		core.ModelConfig{Name: modelName, Facts: core.ModelFacts{Window: core.WindowUnknown()}})
 	if err != nil {
 		return err
 	}

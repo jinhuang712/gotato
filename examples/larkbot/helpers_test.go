@@ -15,7 +15,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/profile"
 	"github.com/jinhuang712/gotato/store"
@@ -150,7 +150,7 @@ func newInstanceWith(t *testing.T, st storeParts, name string, model *testkit.Fu
 // gatedModel blocks its first call until release is closed.
 func gatedModel(started chan<- struct{}, release <-chan struct{}) *testkit.FuncModel {
 	var calls atomic.Int32
-	return testkit.NewFuncModel(func(ctx context.Context, _ gotato.ModelRequest) (testkit.Script, error) {
+	return testkit.NewFuncModel(func(ctx context.Context, _ core.ModelRequest) (testkit.Script, error) {
 		if calls.Add(1) == 1 {
 			close(started)
 			select {

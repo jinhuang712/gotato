@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/jinhuang712/gotato/gotato"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/model"
 )
 
@@ -23,22 +23,22 @@ type modelFile struct {
 	APIKey     string            `yaml:"api_key"`
 	Headers    map[string]string `yaml:"headers"`
 	Model      string            `yaml:"model"`
-	Window     gotato.Window     `yaml:"window"` // a number of tokens, or "unknown"
+	Window     core.Window       `yaml:"window"` // a number of tokens, or "unknown"
 	MaxTokens  uint32            `yaml:"max_tokens"`
 	MaxRetries *int              `yaml:"max_retries"` // unset keeps model.DefaultRetry; 0 turns retries off
 }
 
 // loadModel reads the file at path and returns the model it describes.
-func loadModel(path string) (*model.Client, gotato.ModelConfig, error) {
+func loadModel(path string) (*model.Client, core.ModelConfig, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, gotato.ModelConfig{}, err
+		return nil, core.ModelConfig{}, err
 	}
 	var in modelFile
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
 	if err := decoder.Decode(&in); err != nil {
-		return nil, gotato.ModelConfig{}, err
+		return nil, core.ModelConfig{}, err
 	}
 	var wire model.WireAPI
 	switch strings.TrimSpace(in.API) {
@@ -49,17 +49,17 @@ func loadModel(path string) (*model.Client, gotato.ModelConfig, error) {
 	case "anthropic-messages":
 		wire = model.AnthropicMessages{}
 	default:
-		return nil, gotato.ModelConfig{}, fmt.Errorf("unsupported api %q (use openai-chat-completions, openai-responses or anthropic-messages)", in.API)
+		return nil, core.ModelConfig{}, fmt.Errorf("unsupported api %q (use openai-chat-completions, openai-responses or anthropic-messages)", in.API)
 	}
 	headers := map[string]string{}
 	for name, value := range in.Headers {
 		headers[name] = expandEnv(value)
 	}
 	conn := model.Connection{Endpoint: strings.TrimSpace(expandEnv(in.Endpoint)), APIKey: expandEnv(in.APIKey), Headers: headers}
-	config := gotato.ModelConfig{
+	config := core.ModelConfig{
 		Name:     in.Model,
-		Facts:    gotato.ModelFacts{Window: in.Window},
-		Sampling: gotato.Sampling{MaxTokens: in.MaxTokens},
+		Facts:    core.ModelFacts{Window: in.Window},
+		Sampling: core.Sampling{MaxTokens: in.MaxTokens},
 	}
 	var options []model.Option
 	if in.MaxRetries != nil {

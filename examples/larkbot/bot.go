@@ -15,6 +15,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapter/http"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/gotato"
 	"github.com/jinhuang712/gotato/host"
 	"github.com/jinhuang712/gotato/store"
@@ -126,7 +127,7 @@ type bot struct {
 
 	mu      sync.Mutex
 	targets map[string]target // Session ID -> latest chat and user message (in memory)
-	replies map[gotato.RunID]string
+	replies map[core.RunID]string
 	cards   map[string]*liveCard // Session ID -> the streaming card of the Run this process started on it (see stream.go)
 	seen    *seenSet
 	gates   map[string]*gate // Session ID -> the messages waiting behind one that retries
@@ -148,7 +149,7 @@ func newBot(runner *host.Runner, records store.Records, send sender, cfg botConf
 	return &bot{runner: runner, records: records, send: send, agent: cfg.agent, model: cfg.model, label: cfg.label, log: cfg.log,
 		client: &http.Client{Timeout: forwardTimeout,
 			Transport: &http.Transport{DialContext: (&net.Dialer{Timeout: forwardDialTimeout}).DialContext, MaxIdleConnsPerHost: forwardIdleConns}},
-		targets: map[string]target{}, replies: map[gotato.RunID]string{}, cards: map[string]*liveCard{}, streamEvery: defaultStreamEvery, seen: newSeenSet(seenCapacity),
+		targets: map[string]target{}, replies: map[core.RunID]string{}, cards: map[string]*liveCard{}, streamEvery: defaultStreamEvery, seen: newSeenSet(seenCapacity),
 		gates: map[string]*gate{}, retry: defaultRetry(defaultRetryBudget)}
 }
 
@@ -369,7 +370,7 @@ func (b *bot) onEvent(ctx context.Context, ev gotato.Event) {
 		// The last reply of a Run is its final text; earlier ones end in tool calls.
 		if e.ToolCalls == 0 && isBotSession(string(e.SessionID)) {
 			b.mu.Lock()
-			b.replies[e.RunID] = gotato.TextOf(e.Message)
+			b.replies[e.RunID] = core.TextOf(e.Message)
 			b.mu.Unlock()
 		}
 	case gotato.RunEnded:
