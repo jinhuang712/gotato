@@ -6,12 +6,6 @@ Open design discussions and ideas for `harness`. A task with a check lives in [I
 
 The backend comes first.
 
-### [P2][DISCUSSION] What bounds the shell tool
-
-- **Today**: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox.
-- **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
-- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
-
 ### [P2][DISCUSSION] How the Context grows more slowly
 
 - **Today**: a read returns at most 30 KiB or 2,000 lines, a command 16 KiB or 2,000 lines with the whole of a longer output in a file, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
@@ -34,6 +28,14 @@ The backend comes first.
 ## Deferred discussions
 
 Each waits for a measurement, for daily use, or for a concrete need.
+
+### [P2][DISCUSSION] What bounds the shell tool
+
+- **Today**: `write` and `edit` refuse a path outside the Workspace and the caller's Scratchpad, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose to leave it so for now: no sandbox, and as few parts as can be.
+- **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
+- **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
+- **Waits for**: daily work on real projects, the first person other than the maintainer, or Runs that go on unwatched as a habit, whichever comes first.
+- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ### [P2][DISCUSSION] What shape the extension host takes
 
