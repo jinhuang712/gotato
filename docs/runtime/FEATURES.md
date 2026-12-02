@@ -281,6 +281,7 @@ A message the instance accepted is not lost because its Run ended. It becomes a 
 - A user sends two quick messages while the agent answers the first, and both get an answer.
 
 - A message is dropped, with its reason in a `message_dropped` Event, only for a cause that ends the work: the Run was stopped or past its deadline, the instance drains, the writer failed, or the queues are full.
+- A Run that failed leaves its messages to a following Run as one that completed does, and each is committed with the source it was queued under.
 - A message the writer accepted but had not saved is lost if the writer dies; the caller sees the stream end and sends it again.
 
 ### F1.7: Limits

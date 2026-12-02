@@ -38,6 +38,10 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 - Changed: The Anthropic Messages wire sends `Sampling.ReasoningEffort` as `output_config.effort`, where it refused a request that set it as `not_supported`.
 
+### Runs
+
+- Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
+
 ## 0.3.0 — 2026-11-29
 
 Gotato 0.3.0 cuts the runtime into one package per layer, with the HTTP API as a module of its own. It needs Go 1.24, and the MCP adapter Go 1.25. A store written by 0.2.0 is not read by 0.3.0, and RUNBOOK.md says how to move. The tag `v0.3.0` keeps the long form of these entries, with the code to move.

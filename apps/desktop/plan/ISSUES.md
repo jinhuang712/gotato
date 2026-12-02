@@ -29,10 +29,11 @@ Issues
     ├── ⬜ I18: A link or a path in the conversation cannot be clicked
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
-    └── ⬜ I22: The window folds the progress when a Run settles
+    ├── ⬜ I22: The window folds the progress when a Run settles
+    └── ⬜ I23: A message sent between two Runs starts a Run of its own
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 10 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 11 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -285,3 +286,16 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.
+
+---
+
+## I23: A message sent between two Runs starts a Run of its own
+
+- status: ⬜ open
+- checkpoint: [CP4.3](ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run)
+- type: bug
+- why: When a Run fails with a message queued, the runtime starts a following Run with it, and the harness learns of that Run at its `run_started`. For the milliseconds between the first Run's `run_ended` and that Event the harness holds the Session as not running, so a message sent then waits for the following Run to end and starts a Run of its own, where it should have been queued into the Run in flight.
+- found: while the harness was made to follow a Run the runtime starts, 2026-12-02
+- touches:
+  - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
+- next: Know from the watch that a Run left messages queued, or ask the Runner whether it holds the Session, and write a test that sends the message inside the gap.
