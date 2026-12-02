@@ -58,10 +58,7 @@ func (s *Sandbox) startTask(session models.SessionID, ws, command string) models
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
 	}
-	scratch, err := s.scratchpad(session)
-	if err == nil {
-		err = os.MkdirAll(scratch, scratchMode)
-	}
+	scratch, err := s.makeScratchpad(session)
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot create the task log: %v.", err), nil)
 	}
@@ -70,7 +67,7 @@ func (s *Sandbox) startTask(session models.SessionID, ws, command string) models
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot create the task log: %v.", err), nil)
 	}
-	cmd := s.command(ws, command)
+	cmd := s.command(ws, scratch, command)
 	cmd.Stdout, cmd.Stderr = f, f
 	err = cmd.Start()
 	_ = f.Close()

@@ -64,22 +64,25 @@ func timeoutOf(seconds int) time.Duration {
 }
 
 // command builds the shell command that runs line in ws, in its own process
-// group, with the Daemon's environment and no stdin.
-func (s *Sandbox) command(ws, line string) *exec.Cmd {
+// group, with the Daemon's environment, the path of the Scratchpad and no
+// stdin.
+func (s *Sandbox) command(ws, scratch, line string) *exec.Cmd {
 	cmd := exec.Command(s.shell, "-c", line)
 	cmd.Dir = ws
+	// [CONTRACT] Environ, not os.Environ, so that PWD names the workspace and not the Daemon's own folder.
+	cmd.Env = append(cmd.Environ(), contract.ScratchpadEnv+"="+scratch)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	return cmd
 }
 
 // run runs one command until it exits, its timeout passes or ctx ends.
 func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	scratch, err := s.scratchpad(session)
+	scratch, err := s.makeScratchpad(session)
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
 	out := newOutput(scratch, progress)
-	cmd := s.command(ws, args.Command)
+	cmd := s.command(ws, scratch, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = pipeGrace
 	if err := cmd.Start(); err != nil {

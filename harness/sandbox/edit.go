@@ -29,7 +29,7 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	target, failure := scoped(ws, args.Path)
+	target, failure := t.s.scoped(use.SessionID, ws, args.Path)
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}

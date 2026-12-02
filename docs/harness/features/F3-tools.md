@@ -96,13 +96,14 @@ The person configures external MCP servers and resources once; the Daemon's `MCP
 
 ## F3.6: Scratchpad
 
-Each Session has a folder of its own on the machine its tools run on, the Scratchpad, and the folder goes when the Session is deleted. The harness keeps there what a tool produces beside its result: the log of a background task, and the whole of an output the shell cut. The Agent is told where the folder is and may write its own temporary files there, outside the Workspace. The folder and its removal are built; the Agent is not yet told where the folder is and cannot write there, so it learns of a file only from the result that names it.
+Each Session has a folder of its own on the machine its tools run on, the Scratchpad, and the folder goes when the Session is deleted. The harness keeps there what a tool produces beside its result: the log of a background task, and the whole of an output the shell cut. The Agent keeps its own temporary files there too, outside the Workspace: every command finds the folder in `GOTATO_SCRATCHPAD`, and `read`, `write` and `edit` take `$GOTATO_SCRATCHPAD` at the start of a path. The instruction names the variable and never the folder, so it is the same for every Session of a Workspace, and they share one entry of a provider's cache.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
 
-**Stories** (2):
+**Stories** (3):
 
 - A test run prints 3,000 lines; the Agent reads its start and its end in the result, and searches the whole of it in the Scratchpad with `rg`.
+- The Agent drafts a script in its Scratchpad, runs it, and leaves no file of its own in the project.
 - The person deletes a conversation, and the files its commands left go with it.

@@ -47,7 +47,8 @@ type Config struct {
 	// on every call.
 	Workspace func(session models.SessionID) (string, error)
 	// ScratchDir holds the Scratchpad of each Session, a folder named for the
-	// Session: the log of a background task and the whole of a cut output.
+	// Session: the log of a background task, the whole of a cut output, and the
+	// files the Agent keeps there.
 	ScratchDir string
 }
 
@@ -94,15 +95,16 @@ func (s *Sandbox) Tools() []models.Tool {
 const (
 	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 50 KiB; " +
 		"when lines remain it ends with a line that gives the offset to read on from."
-	writeDescription = "Creates a file inside the workspace, or replaces its whole content, creating missing directories. " +
-		"To change part of a file, use edit."
-	editDescription = "Replaces exact pieces of text in a file inside the workspace. Give old_text and new_text for one " +
-		"replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
+	writeDescription = "Creates a file inside the workspace or your Scratchpad, or replaces its whole content, creating " +
+		"missing directories. To change part of a file, use edit."
+	editDescription = "Replaces exact pieces of text in a file inside the workspace or your Scratchpad. Give old_text " +
+		"and new_text for one replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
 		"call; either every replacement applies or none does."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
 		"It stops the command after timeout seconds (120 by default, at most 3,600). Of an output past 2,000 lines " +
 		"or 16 KiB it returns the start and the end, around a line that says which lines it left out and names the " +
-		"file that holds the whole output; use background for a command that keeps running."
+		"file that holds the whole output; use background for a command that keeps running. " +
+		"$" + contract.ScratchpadEnv + " is your Scratchpad."
 )
 
 // buildSpecs derives the 4 specs from the contract's argument structs.
@@ -151,7 +153,8 @@ func findShell() string {
 }
 
 // scratchpad returns the folder of session under the scratch directory. It
-// does not create it: a Session that keeps nothing has none.
+// does not create it: the first command, background task or write that uses
+// it does.
 func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
 	name := string(session)
 	// [SECURITY] a Session ID that is not one path element would name a folder outside the scratch directory.
@@ -159,6 +162,16 @@ func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
 		return "", fmt.Errorf("sandbox: the Session ID %q does not name a folder", name)
 	}
 	return filepath.Join(s.cfg.ScratchDir, name), nil
+}
+
+// makeScratchpad returns the Scratchpad of session, and creates the folder
+// when it is missing.
+func (s *Sandbox) makeScratchpad(session models.SessionID) (string, error) {
+	dir, err := s.scratchpad(session)
+	if err != nil {
+		return "", err
+	}
+	return dir, os.MkdirAll(dir, scratchMode)
 }
 
 // Forget stops the background tasks of session, waits for them, and removes
@@ -214,6 +227,23 @@ func (s *Sandbox) prepare(use models.ToolUse, args any) (ws string, failure stri
 		return "", "Cannot use the workspace: " + err.Error() + "."
 	}
 	return ws, ""
+}
+
+// expand replaces the Scratchpad's variable at the start of path, written
+// $GOTATO_SCRATCHPAD or ${GOTATO_SCRATCHPAD}, with the Scratchpad of session.
+// A file tool runs no shell, so without it the name would be a folder of the
+// workspace.
+func (s *Sandbox) expand(session models.SessionID, path string) string {
+	for _, name := range []string{"$" + contract.ScratchpadEnv, "${" + contract.ScratchpadEnv + "}"} {
+		rest, found := strings.CutPrefix(path, name)
+		if !found || (rest != "" && rest[0] != '/' && rest[0] != filepath.Separator) {
+			continue
+		}
+		if scratch, err := s.scratchpad(session); err == nil {
+			return scratch + rest
+		}
+	}
+	return path
 }
 
 // resolve returns path as an absolute cleaned path, relative to ws when it is

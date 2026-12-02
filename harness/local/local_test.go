@@ -220,6 +220,53 @@ func TestALongOutputReachesTheModelWithItsStartAndItsEnd(t *testing.T) {
 	}
 }
 
+// Two Sessions of one Workspace each write a file to the Scratchpad their
+// command names by the variable, and each file lands in its own Session's
+// folder, while the two first requests carry the same instruction and the same
+// tools: the instruction names the variable and never a Session.
+func TestTwoSessionsOfOneWorkspaceKeepTheirFilesApartUnderOneInstruction(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: `echo first > "$` + contract.ScratchpadEnv + `/note.txt"`})),
+		testkit.Text("kept"),
+		testkit.ToolCalls(call(t, "call-2", contract.ToolBash, contract.BashArgs{Command: `echo second > "$` + contract.ScratchpadEnv + `/note.txt"`})),
+		testkit.Text("kept"),
+	)
+	cfg, workspace := desk(t, model)
+	s := start(t, cfg)
+	defer s.close()
+	var ids []string
+	for i, word := range []string{"first", "second"} {
+		session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+		if err != nil {
+			t.Fatalf("NewSession: %v", err)
+		}
+		ids = append(ids, session.ID)
+		s.run(session.ID, "keep a note, "+word, model, 2*(i+1))
+	}
+	for i, word := range []string{"first", "second"} {
+		file := filepath.Join(cfg.DataDir, "scratch", ids[i], "note.txt")
+		if got, err := os.ReadFile(file); err != nil || string(got) != word+"\n" {
+			t.Errorf("%s reads %q (%v), want %q", file, got, err, word+"\n")
+		}
+	}
+	requests := model.Requests()
+	one, two := requests[0], requests[2]
+	if one.SystemInstructions != two.SystemInstructions {
+		t.Errorf("the instructions differ:\n%s\nand\n%s", one.SystemInstructions, two.SystemInstructions)
+	}
+	if got, want := asJSON(t, one.Tools), asJSON(t, two.Tools); got != want {
+		t.Errorf("the tools differ:\n%s\nand\n%s", got, want)
+	}
+	if !strings.Contains(one.SystemInstructions, "$"+contract.ScratchpadEnv) {
+		t.Errorf("the instruction does not name $%s:\n%s", contract.ScratchpadEnv, one.SystemInstructions)
+	}
+	for _, id := range ids {
+		if strings.Contains(one.SystemInstructions, id) {
+			t.Errorf("the instruction names the Session %s", id)
+		}
+	}
+}
+
 // workspaceRule is the rule a desk's Workspace starts with.
 const workspaceRule = "This folder holds notes."
 

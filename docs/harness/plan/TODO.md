@@ -28,10 +28,12 @@ The backend comes first, and the first two block its checks.
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
-- **Open, the path**: how the Agent learns where its Scratchpad is. The instruction is the same for every Session of a Workspace today, so they share one entry of a provider's cache; the path of one Session in it ends that, and a Notice before the first Run does not.
+- **Today**: a command finds its Session's Scratchpad in `GOTATO_SCRATCHPAD`, and the instruction names that variable, the same for every Session.
+- **Open, the use**: whether a model keeps its temporary files there unasked.
+- **Open, the list**: a `write` into the Scratchpad reports its path like any other, so a Client shows the file among the changed ones.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
 - **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
-- **Next**: measure what a new Session pays with the path in the instruction and with a Notice.
+- **Next**: read in daily work what a model puts there and how large a Scratchpad grows.
 - **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
 ## Deferred discussions

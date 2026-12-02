@@ -17,8 +17,8 @@ The harness has 16 terms of its own:
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.
   - Not: archive · delete.
 - **Safe Point**: A Run boundary (in-flight tool call settled and Turn committed to Record) where a draining Daemon cleanly persists state and hands off Writer ownership.
-- **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task and the whole of an output the shell cut.
-  - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`; on a desk `~/.gotato/scratch/<Session ID>`.
+- **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task, the whole of an output the shell cut, and the temporary files the Agent keeps there. The Agent names it `$GOTATO_SCRATCHPAD`.
+  - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`, `contract.ScratchpadEnv`; on a desk `~/.gotato/scratch/<Session ID>`.
   - Not: temp folder · task directory.
 - **Service Registry**: The RCU snapshot catalog (`atomic.Pointer`) managing active skills, rules, and MCP definitions with per-Run reference counting and Connection Draining.
 - **Shared Sandbox**: The harness execution service owning workspace file boundaries, `read`/`write`/`edit`/`bash` execution, background tasks, and resource/changed-file ledgers across Sessions.

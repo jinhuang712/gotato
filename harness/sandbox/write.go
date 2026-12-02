@@ -33,9 +33,14 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	target, failure := scoped(ws, args.Path)
+	target, failure := t.s.scoped(use.SessionID, ws, args.Path)
 	if failure != "" {
 		return failedResult(failure, nil), nil
+	}
+	if target.scratch != "" {
+		if err := os.MkdirAll(target.scratch, scratchMode); err != nil {
+			return failedResult(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), target.meta()), nil
+		}
 	}
 	old, err := os.ReadFile(target.real)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -55,9 +60,10 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 
 // target is a path a write or an edit changes.
 type target struct {
-	path string // absolute and cleaned, as the model named it
-	real string // the file that is written, with symbolic links resolved
-	rel  string // path relative to the workspace
+	path    string // absolute and cleaned, as the model named it
+	real    string // the file that is written, with symbolic links resolved
+	rel     string // path relative to the workspace, or to the Scratchpad after its variable
+	scratch string // the Scratchpad when the path lies inside it, empty otherwise
 }
 
 // meta is the metadata every result about t carries.
@@ -73,12 +79,23 @@ func (t target) changed(added, removed int) map[string]string {
 	return meta
 }
 
+// inside returns where real lies relative to dir, and whether it lies in dir
+// itself or below it, neither dir nor a path outside it.
+func inside(dir, real string) (string, bool) {
+	rel, err := filepath.Rel(dir, real)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
+}
+
 // scoped resolves path against ws and returns it when, with symbolic links
-// resolved, it lies inside ws. A non-empty failure is the text of a failed
-// result.
-func scoped(ws, path string) (target, string) {
-	t := target{path: resolve(ws, path)}
-	outside := fmt.Sprintf("%s is outside the workspace %s. Use a path inside the workspace.", path, ws)
+// resolved, it lies inside ws or inside the Scratchpad of session. A
+// non-empty failure is the text of a failed result.
+func (s *Sandbox) scoped(session models.SessionID, ws, path string) (target, string) {
+	t := target{path: resolve(ws, s.expand(session, path))}
+	scratch, scratchErr := s.scratchpad(session)
+	outside := fmt.Sprintf("%s is outside the workspace %s and your Scratchpad $%s. Use a path inside one of them.", path, ws, contract.ScratchpadEnv)
 	realWS, err := filepath.EvalSymlinks(ws)
 	if err != nil {
 		return t, fmt.Sprintf("Cannot use the workspace %s: %v.", ws, err)
@@ -87,15 +104,27 @@ func scoped(ws, path string) (target, string) {
 	if err != nil {
 		return t, fmt.Sprintf("Cannot resolve %s: %v.", path, err)
 	}
-	rel, err := filepath.Rel(realWS, real)
-	// [SECURITY] a path outside the workspace, or one that leaves it through a symbolic link, is never written.
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	// [SECURITY] a path outside the workspace and the Session's own Scratchpad, or one that leaves them through a symbolic link, is never written.
+	if rel, ok := inside(realWS, real); ok {
+		t.real = real
+		if t.rel, err = filepath.Rel(ws, t.path); err != nil || strings.HasPrefix(t.rel, "..") {
+			t.rel = rel
+		}
+		return t, ""
+	}
+	if scratchErr != nil {
 		return t, outside
 	}
-	t.real = real
-	if t.rel, err = filepath.Rel(ws, t.path); err != nil || strings.HasPrefix(t.rel, "..") {
-		t.rel = rel
+	realScratch, err := resolveExisting(scratch)
+	if err != nil {
+		return t, fmt.Sprintf("Cannot use the Scratchpad: %v.", err)
 	}
+	rel, ok := inside(realScratch, real)
+	if !ok {
+		return t, outside
+	}
+	t.real, t.scratch = real, scratch
+	t.rel = "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel)
 	return t, ""
 }
 

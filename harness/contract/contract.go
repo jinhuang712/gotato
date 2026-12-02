@@ -26,6 +26,10 @@ const (
 	ToolLoadSkill = "load_skill"
 )
 
+// ScratchpadEnv names the environment variable that holds the path of the
+// calling Session's Scratchpad in every command the shell tool runs.
+const ScratchpadEnv = "GOTATO_SCRATCHPAD"
+
 // The keys of the facts a tool result carries in its Metadata. Code writes
 // them and a Client reads them, so no model token is spent on them.
 const (
