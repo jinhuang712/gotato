@@ -30,10 +30,11 @@ Issues
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
     ├── ⬜ I22: The window folds the progress when a Run settles
-    └── ⬜ I23: A message sent between two Runs starts a Run of its own
+    ├── ⬜ I23: A message sent between two Runs starts a Run of its own
+    └── ⬜ I24: A long shell output reaches the model without its end
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 11 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 12 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -299,3 +300,16 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
 - next: Know from the watch that a Run left messages queued, or ask the Runner whether it holds the Session, and write a test that sends the message inside the gap.
+
+---
+
+## I24: A long shell output reaches the model without its end
+
+- status: ⬜ open
+- checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
+- type: bug
+- why: The shell tool keeps the end of a long output, at most 50 KB or 2,000 lines, because a build or a test says what failed in its last lines. The runtime then moves a result longer than one page of 32 KB out of the Context, and leaves its first 8,000 bytes with a ref. A probe with a fake model and the real tool showed the two together: an output of 40 KB reached the model as its first 99 lines of 500, and an output of 93 KB as the start of the end the tool kept, each without its last line. The model can read the rest page by page with `read_result`, which costs a call and needs the model to know that the end is what it lacks.
+- found: by a probe, while the cuts of a tool result were compared with those of other agent tools, 2026-12-02
+- touches:
+  - [F3.4: Shell](../features/F3-tools.md#f34-shell)
+- next: Decide where the fix belongs: a preview that keeps the start and the end of a result, which is the runtime's, or a shell result that stays within one page, which is the harness's. Then keep the probe as a test.
