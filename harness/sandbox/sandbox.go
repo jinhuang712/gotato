@@ -26,8 +26,12 @@ import (
 
 // The limits a result is held to.
 const (
-	// maxResultBytes is the most text a read or a command returns.
+	// maxResultBytes is the most text a read returns.
 	maxResultBytes = 50 * 1024
+	// maxOutputBytes is the most of a command's output a result holds. It is
+	// half the default page of a ReadBack, past which the runtime would move
+	// the result out of the Context and keep only its start.
+	maxOutputBytes = 16 * 1024
 	// maxResultLines is the most lines a read or a command returns.
 	maxResultLines = 2000
 	// dirMode is the mode of a directory a write creates.
@@ -96,8 +100,9 @@ const (
 		"replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
 		"call; either every replacement applies or none does."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
-		"It stops the command after timeout seconds (120 by default, at most 3,600) and keeps the last 2,000 lines or " +
-		"50 KiB, saving the whole output to a file when it cuts; use background for a command that keeps running."
+		"It stops the command after timeout seconds (120 by default, at most 3,600). Of an output past 2,000 lines " +
+		"or 16 KiB it returns the start and the end, around a line that says which lines it left out and names the " +
+		"file that holds the whole output; use background for a command that keeps running."
 )
 
 // buildSpecs derives the 4 specs from the contract's argument structs.

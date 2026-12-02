@@ -20,16 +20,17 @@ The backend comes first, and the first two block its checks.
 
 ### [P2][DISCUSSION] How the Context grows more slowly
 
-- **Today**: a read or a command returns at most 50 KB or 2,000 lines, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
+- **Today**: a read returns at most 50 KiB or 2,000 lines, a command 16 KiB or 2,000 lines with the whole of a longer output in a file, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
 - **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. The reasoning of earlier Rounds added nothing the count shows.
 - **Open**: what slows the growth from tool results, and whether the same holds in daily work, where repeated reads and long Sessions appear.
-- **Next**: decide what bounds a shell result, with [I24: A long shell output reaches the model without its end](ISSUES.md#i24-a-long-shell-output-reaches-the-model-without-its-end); read the same on Sessions of daily work once there are some.
+- **Next**: decide what a read returns, with [I25: A long read is cut a second time by the runtime](ISSUES.md#i25-a-long-read-is-cut-a-second-time-by-the-runtime); read the same on Sessions of daily work once there are some, and count there how often the model reads the file of a cut output again, which says whether a command may return less.
 - **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
 - **Open, the path**: how the Agent learns where its Scratchpad is. The instruction is the same for every Session of a Workspace today, so they share one entry of a provider's cache; the path of one Session in it ends that, and a Notice before the first Run does not.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
+- **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
 - **Next**: measure what a new Session pays with the path in the instruction and with a Notice.
 - **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 

@@ -16,6 +16,10 @@ const (
 	// memoryOutputBytes is how much output is held in memory before all of it
 	// goes to a file.
 	memoryOutputBytes = 1 << 20
+	// outputPartBytes and outputPartLines are the most a cut output keeps of
+	// its start, and of its end.
+	outputPartBytes = maxOutputBytes / 2
+	outputPartLines = maxResultLines / 2
 	// progressInterval is the shortest time between two progress flushes.
 	progressInterval = 100 * time.Millisecond
 	// progressPieceBytes is the most text one progress report carries.
@@ -27,8 +31,8 @@ const (
 )
 
 // output collects a command's stdout and stderr in arrival order. It keeps
-// the last bytes for the result, all bytes in memory or in a file, and the
-// bytes not yet reported as progress.
+// the first and the last bytes for the result, all bytes in memory or in a
+// file, and the bytes not yet reported as progress.
 type output struct {
 	dir      string
 	progress models.ToolProgressFunc
@@ -36,7 +40,8 @@ type output struct {
 	mu     sync.Mutex
 	all    []byte   // every byte, until it spills to file
 	file   *os.File // every byte, once past memoryOutputBytes
-	tail   []byte   // the last maxResultBytes+1 bytes
+	head   []byte   // the first outputPartBytes bytes
+	tail   []byte   // the last outputPartBytes+1 bytes
 	total  int
 	breaks int // line ends seen
 	last   byte
@@ -63,8 +68,11 @@ func (o *output) Write(p []byte) (int, error) {
 	if len(p) > 0 {
 		o.last = p[len(p)-1]
 	}
+	if room := outputPartBytes - len(o.head); room > 0 {
+		o.head = append(o.head, p[:min(room, len(p))]...)
+	}
 	o.tail = append(o.tail, p...)
-	if extra := len(o.tail) - (maxResultBytes + 1); extra > 0 {
+	if extra := len(o.tail) - (outputPartBytes + 1); extra > 0 {
 		o.tail = append(o.tail[:0], o.tail[extra:]...)
 	}
 	o.keep(p)
@@ -116,31 +124,80 @@ func lines(size, breaks int, last byte) int {
 	return breaks
 }
 
-// text returns the output for the result: the last lines within the caps,
-// with a first line that names the saved file when it was cut.
+// text returns the output for the result: all of it within the caps, or its
+// first and its last lines around a line that says which lines were left out
+// and names the saved file.
 func (o *output) text() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	shown := o.tail
-	if o.total > maxResultBytes {
-		shown = shown[1:]
-		// [CONTRACT] a cut output starts at a line start.
-		if o.tail[0] != '\n' {
-			if i := bytes.IndexByte(shown, '\n'); i >= 0 && i+1 < len(shown) {
-				shown = shown[i+1:]
-			}
+	total := lines(o.total, o.breaks, o.last)
+	if o.total <= maxOutputBytes && total <= maxResultLines {
+		return string(o.all)
+	}
+	// An output within the bytes and past the lines is still whole in memory.
+	first, last, whole := o.all, o.all, true
+	if o.total > maxOutputBytes {
+		first = o.head
+		last, whole = lineStart(o.tail)
+	}
+	first, last = startLines(first, outputPartLines), endLines(last, outputPartLines)
+	from := bytes.Count(first, []byte("\n")) + 1
+	to := total - lines(len(last), bytes.Count(last, []byte("\n")), o.last)
+	if !whole {
+		to++
+	}
+	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d bytes. All of it: %s]\n", from, to, total, o.total-len(first)-len(last), o.save())
+	if len(first) > 0 && first[len(first)-1] != '\n' {
+		note = "\n" + note
+	}
+	return string(first) + note + string(last)
+}
+
+// startLines returns the first whole lines of b, at most n of them. A b with
+// no line end comes back without a rune cut at its end.
+func startLines(b []byte, n int) []byte {
+	end := 0
+	for range n {
+		i := bytes.IndexByte(b[end:], '\n')
+		if i < 0 {
+			break
+		}
+		end += i + 1
+	}
+	if end == 0 {
+		return b[:runeEnd(b)]
+	}
+	return b[:end]
+}
+
+// endLines returns the last lines of b, at most n of them.
+func endLines(b []byte, n int) []byte {
+	start := len(b)
+	if start > 0 && b[start-1] == '\n' {
+		start--
+	}
+	for range n {
+		start = bytes.LastIndexByte(b[:start], '\n')
+		if start < 0 {
+			return b
 		}
 	}
-	shownLines := lines(len(shown), bytes.Count(shown, []byte("\n")), o.last)
-	for shownLines > maxResultLines {
-		shown = shown[bytes.IndexByte(shown, '\n')+1:]
-		shownLines--
+	return b[start+1:]
+}
+
+// lineStart returns tail, the end of an output with the byte before it, from
+// its first line start, and whether it holds one. A tail inside one long
+// line comes back without that byte and without a rune cut at its start.
+func lineStart(tail []byte) (rest []byte, whole bool) {
+	// [CONTRACT] the end of a cut output starts at a line start when it holds one.
+	if i := bytes.IndexByte(tail, '\n'); i >= 0 && i+1 < len(tail) {
+		return tail[i+1:], true
 	}
-	total := lines(o.total, o.breaks, o.last)
-	if len(shown) == o.total {
-		return string(shown)
+	rest = tail[1:]
+	for len(rest) > 0 && !utf8.RuneStart(rest[0]) {
+		rest = rest[1:]
 	}
-	return fmt.Sprintf("[Output cut: the last %d lines of %d. All of it: %s]\n", shownLines, total, o.save()) + string(shown)
+	return rest, false
 }
 
 // save writes the whole output to a file and returns its path, or why it

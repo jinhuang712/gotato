@@ -18,7 +18,7 @@ Issues
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
     ├── ⬜ I23: A message sent between two Runs starts a Run of its own
-    └── ⬜ I24: A long shell output reaches the model without its end
+    └── ⬜ I25: A long read is cut a second time by the runtime
 ```
 
 Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
@@ -133,13 +133,13 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 
 ---
 
-## I24: A long shell output reaches the model without its end
+## I25: A long read is cut a second time by the runtime
 
 - status: ⬜ open
 - checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
 - type: bug
-- why: The shell tool keeps the end of a long output, at most 50 KB or 2,000 lines, because a build or a test says what failed in its last lines. The runtime then moves a result longer than one page of 32 KB out of the Context, and leaves its first 8,000 bytes with a ref. A probe with a fake model and the real tool showed the two together: an output of 40 KB reached the model as its first 99 lines of 500, and an output of 93 KB as the start of the end the tool kept, each without its last line. The model can read the rest page by page with `read_result`, which costs a call and needs the model to know that the end is what it lacks.
-- found: by a probe, while the cuts of a tool result were compared with those of other agent tools, 2026-12-02
+- why: `read` returns at most 50 KiB or 2,000 lines, and ends with a line that gives the offset to read on from. The runtime moves a result longer than one page of 32 KiB out of the Context, and leaves its first 8,000 bytes with a ref. A probe with a fake model and the real tool read a file of 3,000 lines and 114 KB: the model was sent 8,140 bytes, the first 211 lines, and a note to read 2 pages with `read_result`, and the line with the offset was at the end of the second page. A read the model asked for in one call takes 3, and two ways of paging meet, the tool's offset and the runtime's pages.
+- found: by a probe, while the shell tool was given a cut that the runtime leaves whole, 2026-12-03
 - touches:
-  - [F3.4: Shell](../features/F3-tools.md#f34-shell)
-- next: The whole output has a place that goes with its Session since 2026-12-03 ([F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad)). Decide where the fix belongs, which the maintainer has not chosen: a shell result that stays within one page and names the file, which is the harness's, or a preview that keeps the start and the end of a result, which is the runtime's. Then keep the probe as a test.
+  - [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file)
+- next: Decide what a read returns at most, so that the runtime leaves it whole, with [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly). Then keep the probe as a test.

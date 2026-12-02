@@ -183,6 +183,43 @@ func TestCloseRemovesATemporaryScratchDirectory(t *testing.T) {
 	}
 }
 
+// A long output of a command reaches the model with its start and its end.
+// The shell tool keeps both within what the runtime leaves in a Context, so
+// nothing cuts the result a second time, and the file the result names, in
+// the Session's Scratchpad, holds the whole output.
+func TestALongOutputReachesTheModelWithItsStartAndItsEnd(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: "for i in $(seq 1 1000); do printf '%099d\\n' $i; done"})),
+		testkit.Text("counted"),
+	)
+	cfg, workspace := desk(t, model)
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "print 1,000 lines of 100 bytes", model, 2)
+
+	results := testkit.ToolResults(model.Requests()[1])
+	if len(results) != 1 {
+		t.Fatalf("the model was sent %d tool results, want 1", len(results))
+	}
+	text := results[0]
+	if !strings.HasPrefix(text, strings.Repeat("0", 98)+"1\n") || !strings.HasSuffix(text, "\n"+strings.Repeat("0", 95)+"1000\n") {
+		t.Fatalf("the model was sent %d bytes without the start or the end of the output:\n%.80s\n...\n%s", len(text), text, text[max(0, len(text)-80):])
+	}
+	_, rest, _ := strings.Cut(text, "All of it: ")
+	saved, _, _ := strings.Cut(rest, "]")
+	if got, want := filepath.Dir(saved), filepath.Join(cfg.DataDir, "scratch", session.ID); got != want {
+		t.Fatalf("the result names a file in %q, want one in the Scratchpad %q", got, want)
+	}
+	whole, err := os.ReadFile(saved)
+	if err != nil || strings.Count(string(whole), "\n") != 1000 {
+		t.Fatalf("the saved file holds %d lines (%v), want 1000", strings.Count(string(whole), "\n"), err)
+	}
+}
+
 // workspaceRule is the rule a desk's Workspace starts with.
 const workspaceRule = "This folder holds notes."
 

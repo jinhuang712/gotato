@@ -19,11 +19,8 @@ func cutOutput(t *testing.T, s *Sandbox, session models.SessionID) string {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
-	first, _, _ := strings.Cut(textOf(r), "\n")
-	if !strings.HasPrefix(first, "[Output cut:") {
-		t.Fatalf("the output was not cut: %q", first)
-	}
-	return strings.TrimSuffix(first[strings.Index(first, "/"):], "]")
+	_, saved := cutNote(t, textOf(r))
+	return saved
 }
 
 // background starts a background task as session and returns its log.

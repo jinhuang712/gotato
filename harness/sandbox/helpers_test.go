@@ -131,6 +131,20 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 // readFile returns the content of path and fails the test on an error.
+// cutNote returns the line of text that says an output was cut, and the file
+// it names for the whole output.
+func cutNote(t *testing.T, text string) (note, saved string) {
+	t.Helper()
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(line, "[Output cut here: ") {
+			_, saved, _ = strings.Cut(strings.TrimSuffix(line, "]"), "All of it: ")
+			return line, saved
+		}
+	}
+	t.Fatalf("the output was not cut:\n%.200s", text)
+	return "", ""
+}
+
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

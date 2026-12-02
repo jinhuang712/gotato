@@ -41,31 +41,47 @@ func TestBashExitCode(t *testing.T) {
 	}
 }
 
-// A long output keeps its last lines and saves all of it to a file.
+// An output of many short lines keeps its first and its last 1,000 lines
+// around a line that says which lines it left out, and saves all of it to a
+// file.
 func TestBashCutsLongOutput(t *testing.T) {
 	s, _ := newTestSandbox(t)
-	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "seq 1 5000"})
+	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "seq 1 3000"})
 	text := textOf(r)
-	first, rest, _ := strings.Cut(text, "\n")
-	prefix := "[Output cut: the last 2000 lines of 5000. All of it: "
-	if !strings.HasPrefix(first, prefix) || !strings.HasPrefix(rest, "3001\n") || !strings.HasSuffix(rest, "\n5000\n") {
-		t.Fatalf("cut wrong: %q ... %q", first, rest[:20])
+	note, saved := cutNote(t, text)
+	if want := "[Output cut here: lines 1001 to 2000 of 3000, 5000 bytes. All of it: "; !strings.HasPrefix(note, want) {
+		t.Fatalf("note = %q, want it to start with %q", note, want)
 	}
-	saved := strings.TrimSuffix(strings.TrimPrefix(first, prefix), "]")
-	if lines := strings.Count(readFile(t, saved), "\n"); lines != 5000 {
+	if !strings.HasPrefix(text, "1\n2\n") || !strings.Contains(text, "\n1000\n"+note+"\n2001\n") || !strings.HasSuffix(text, "\n3000\n") {
+		t.Fatalf("cut wrong:\n%.60s\n...\n%s", text, text[len(text)-60:])
+	}
+	if lines := strings.Count(readFile(t, saved), "\n"); lines != 3000 {
 		t.Fatalf("saved file has %d lines", lines)
 	}
 }
 
-// A long output is cut to 50 KiB at a line start.
+// An output of wide lines keeps 8 KiB of whole lines from its start and from
+// its end.
 func TestBashCutsWideOutput(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "for i in $(seq 1 1000); do printf '%099d\\n' $i; done"})
-	_, rest, _ := strings.Cut(textOf(r), "\n")
-	if len(rest) > maxResultBytes || len(rest)%100 != 0 || !strings.HasSuffix(rest, "1000\n") {
-		t.Fatalf("cut to %d bytes", len(rest))
+	text := textOf(r)
+	note, _ := cutNote(t, text)
+	first, last, _ := strings.Cut(text, note+"\n")
+	for name, part := range map[string]string{"start": first, "end": last} {
+		if len(part) != 8100 || !strings.HasSuffix(part, "\n") {
+			t.Fatalf("the %s holds %d bytes, want 81 whole lines of 100", name, len(part))
+		}
 	}
-	wantContains(t, r, "[Output cut: the last 512 lines of 1000.")
+	if !strings.HasPrefix(first, strings.Repeat("0", 98)+"1\n") || !strings.HasSuffix(last, "1000\n") {
+		t.Fatalf("the cut does not keep the first and the last line")
+	}
+	if want := "[Output cut here: lines 82 to 919 of 1000, 83800 bytes. "; !strings.HasPrefix(note, want) {
+		t.Fatalf("note = %q, want it to start with %q", note, want)
+	}
+	if len(text) > maxOutputBytes+len(note)+1 {
+		t.Fatalf("the result holds %d bytes", len(text))
+	}
 }
 
 // childPID reads the PID a command wrote to path, once it is there.
