@@ -58,7 +58,7 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 | `docs/runtime/` | Gotato Runtime docs: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `FEATURES.md`, `RUNBOOK.md`, `CHANGELOG.md`, `plan/` (`GOALS`, `ROADMAP`, `ISSUES`, `TODO`, `decisions/`), `specs/` |
 | `docs/models/` | The model layer's docs: `FEATURES.md`, `CHANGELOG.md`, `plan/ISSUES.md` and `specs/model.md`; its guidelines, goals and decisions are among the runtime's |
 | `docs/harness/` | The harness's docs, in the same layout: what the Daemon, the tools and the configuration do, with no window |
-| `scripts/` | `check.sh` runs every check, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog`, `desktop-measure.sh` takes the app's measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
+| `scripts/` | `check.sh` runs every check, `check-changed.sh` runs it on the modules a branch touched, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog`, `desktop-measure.sh` takes the app's measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
 | `models/` | The model layer, a Go module of its own that imports nothing else of this repository: the vocabulary an agent and a model are written in (`models`: the Message, the Model and Tool interfaces, an error and its code, the reading of one reply), the bridge to a model over HTTP (`models/wire`), the catalog of providers (`models/catalog`), the building of a connection to one (`models/provider`), and a fake provider over HTTP for tests (`models/wiretest`) |
 | `core/`, `core/ref/` | The agent: the Loop and the live Session, in memory, and the form of a reference |
 | `runtime/record/`, `runtime/store/`, `runtime/profile/`, `runtime/host/` | The runtime, which keeps a Session: its Record, its saving, the definitions and the host (see *Hard architectural rules*) |
@@ -182,7 +182,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 1. **Inspect before editing.** Read the package, its tests and the relevant `FEATURES.md` row you are about to change.
 2. **Run the focused tests first,** such as `go test ./runtime/record/... ./runtime/store/...`.
 3. **Run the full checks with `scripts/check.sh`.** It runs gofmt on the tracked `.go` files outside `notes/`, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapters/http`, to check only those; the root is `.`.
-4. **Choose the modules by what you touched.**
+4. **Choose the modules by what you touched.** `scripts/check-changed.sh` makes this choice from the files a branch changed, and `-n` prints it.
 
    | You touched | Run |
    |---|---|
@@ -343,7 +343,7 @@ A body is optional but welcome when the why is not obvious from the diff. Name t
 - Land a branch by rebasing it on `main` and fast-forwarding `main` to it, so `main` stays a straight line with no merge commits.
 - Rebase only a branch of your own that nobody else has pulled, and never rewrite shared history.
 - Resolve conflicts locally and run `scripts/check.sh` again after the resolution.
-- Landing runs `scripts/check.sh` on every module through `.claude/wt.json`, so a red check lands nothing.
+- Landing runs `scripts/check-changed.sh` through `.claude/wt.json`: `scripts/check.sh` on the modules the branch touched and on every module built on them, so a red check lands nothing. A change of documents alone touches no module, unless a test names the document.
 - Squash only your own noise commits ("wip", "fix typo") before opening a PR, and keep the meaningful history.
 
 ### Breaking changes
