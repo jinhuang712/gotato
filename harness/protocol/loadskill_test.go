@@ -80,7 +80,7 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolLoadSkill, Arguments: []byte(`{"name":"deploy"}`)}),
 		testkit.Text("done"))
 	ctx := context.Background()
-	s, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(LoadSkill(r.Pinned), UpdateSession()),
+	s, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(LoadSkill(r.Pinned), UpdateSession(nobody)),
 		core.WithContextBuilder(r.ContextBuilder()))
 	if err != nil {
 		t.Fatal(err)

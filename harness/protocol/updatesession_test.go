@@ -24,6 +24,9 @@ func call(t *testing.T, tool models.Tool, session models.SessionID, args any) mo
 	return result
 }
 
+// nobody is a titleByPerson for Sessions whose title the person did not give.
+func nobody(models.SessionID) bool { return false }
+
 func steps(states ...contract.StepState) []contract.Step {
 	out := make([]contract.Step, len(states))
 	for i, state := range states {
@@ -33,7 +36,7 @@ func steps(states ...contract.StepState) []contract.Step {
 }
 
 func TestUpdateSessionSpec(t *testing.T) {
-	spec := UpdateSession().Spec()
+	spec := UpdateSession(nobody).Spec()
 	if spec.ID != contract.ToolUpdateSession || spec.Effect != models.ToolEffectRead {
 		t.Errorf("spec = %s %s, want %s read", spec.ID, spec.Effect, contract.ToolUpdateSession)
 	}
@@ -45,14 +48,14 @@ func TestUpdateSessionSpec(t *testing.T) {
 func TestUpdateSessionNotesAReport(t *testing.T) {
 	update := contract.SessionUpdate{Title: "Fix the build", Steps: steps(
 		contract.StepDone, contract.StepDone, contract.StepInProgress, contract.StepPending, contract.StepBlocked)}
-	result := call(t, UpdateSession(), "s", update)
+	result := call(t, UpdateSession(nobody), "s", update)
 	if result.Status != models.ToolResultStatusOK {
 		t.Fatalf("status = %s (%s), want ok", result.Status, result.SafeError)
 	}
 	if got := models.TextOf(models.Message{Parts: result.Content}); got != "Noted: 2 of 5 steps done." {
 		t.Errorf("answer = %q", got)
 	}
-	result = call(t, UpdateSession(), "s", contract.SessionUpdate{Status: "Reading the code"})
+	result = call(t, UpdateSession(nobody), "s", contract.SessionUpdate{Status: "Reading the code"})
 	if got := models.TextOf(models.Message{Parts: result.Content}); result.Status != models.ToolResultStatusOK || got != "Noted." {
 		t.Errorf("status-only answer = %s %q", result.Status, got)
 	}
@@ -72,13 +75,40 @@ func TestUpdateSessionRefusals(t *testing.T) {
 		"two in progress": {Steps: steps(contract.StepInProgress, contract.StepInProgress)},
 	}
 	for name, update := range cases {
-		result := call(t, UpdateSession(), "s", update)
+		result := call(t, UpdateSession(nobody), "s", update)
 		if result.Status != models.ToolResultStatusFailed || result.SafeError == "" {
 			t.Errorf("%s: status %s, error %q; want a failed result with a reason", name, result.Status, result.SafeError)
 		}
 	}
-	ok := call(t, UpdateSession(), "s", contract.SessionUpdate{Title: strings.Repeat("é", maxTitleChars)})
+	ok := call(t, UpdateSession(nobody), "s", contract.SessionUpdate{Title: strings.Repeat("é", maxTitleChars)})
 	if ok.Status != models.ToolResultStatusOK {
 		t.Errorf("a title of %d characters is refused: %s", maxTitleChars, ok.SafeError)
+	}
+}
+
+// When the person gave the calling Session's title, a report that names a
+// title is still accepted, and its answer says the title is not shown.
+func TestUpdateSessionSaysATitleThePersonGaveIsNotShown(t *testing.T) {
+	named := func(id models.SessionID) bool { return id == "named" }
+	tool := UpdateSession(named)
+	cases := []struct {
+		session models.SessionID
+		update  contract.SessionUpdate
+		want    string
+	}{
+		{"named", contract.SessionUpdate{Title: "Fix login"}, "Noted. The person named this conversation, so your title is not shown."},
+		{"named", contract.SessionUpdate{Title: "Fix login", Steps: steps(contract.StepDone, contract.StepPending)},
+			"Noted: 1 of 2 steps done. The person named this conversation, so your title is not shown."},
+		{"named", contract.SessionUpdate{Status: "Reading the code"}, "Noted."},
+		{"other", contract.SessionUpdate{Title: "Fix login"}, "Noted."},
+	}
+	for _, c := range cases {
+		result := call(t, tool, c.session, c.update)
+		if got := models.TextOf(models.Message{Parts: result.Content}); result.Status != models.ToolResultStatusOK || got != c.want {
+			t.Errorf("%s %+v: answer = %s %q, want ok %q", c.session, c.update, result.Status, got, c.want)
+		}
+	}
+	if result := call(t, tool, "named", contract.SessionUpdate{Title: strings.Repeat("x", maxTitleChars+1)}); result.Status != models.ToolResultStatusFailed {
+		t.Errorf("a refused report in a named Session = %s, want failed", result.Status)
 	}
 }

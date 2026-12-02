@@ -208,6 +208,13 @@ func (h *Harness) Leases() contract.Leases {
 	return leases
 }
 
+// TitleByPerson reports whether the person gave a Session's title, so the
+// Agent's reported title is not shown. A Session it cannot read reports false.
+func (h *Harness) TitleByPerson(session models.SessionID) bool {
+	f, err := h.facts(context.Background(), string(session))
+	return err == nil && f.byPerson
+}
+
 // Workspace is the directory a Session's tools work in.
 func (h *Harness) Workspace(session models.SessionID) (string, error) {
 	f, err := h.facts(context.Background(), string(session))

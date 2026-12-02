@@ -120,7 +120,7 @@ func TestARefusedTitleIsNotTaken(t *testing.T) {
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"` + long + `"}`)}
 	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
 	r := newRig(t, model, func(cfg *testConfig) {
-		cfg.Tools = []models.Tool{protocol.UpdateSession()}
+		cfg.Tools = []models.Tool{protocol.UpdateSession(func(models.SessionID) bool { return false })}
 	})
 	s := r.create(t.TempDir())
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
@@ -142,5 +142,38 @@ func TestARefusedTitleIsNotTaken(t *testing.T) {
 	}
 	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "first words" {
 		t.Errorf("stored title = %q, want the prompt's first words", got)
+	}
+}
+
+// When the person gave the title, update_session tells the Agent that its
+// title is not shown, and the person's title stays.
+func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
+	var r *rig
+	r = newRig(t, reportsTitle(), func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{protocol.UpdateSession(func(id models.SessionID) bool { return r.h.TitleByPerson(id) })}
+	})
+	s := r.create(t.TempDir())
+	if status := r.rename(s.ID, "Login bug"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d, want 204", status)
+	}
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "fix it"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	var answer string
+	for _, event := range r.storedOf(s.ID) {
+		if e, ok := event.(core.ToolResultCommitted); ok && e.CallID == "c1" {
+			if e.Status != models.ToolResultStatusOK {
+				t.Fatalf("update_session answered %s, want ok", e.Status)
+			}
+			answer = models.TextOf(e.Message)
+		}
+	}
+	if want := "Noted. The person named this conversation, so your title is not shown."; answer != want {
+		t.Errorf("the Agent was told %q, want %q", answer, want)
+	}
+	if got := r.session(s.ID).Title; got != "Login bug" {
+		t.Errorf("listed title = %q, want the person's", got)
 	}
 }

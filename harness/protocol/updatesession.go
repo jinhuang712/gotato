@@ -6,6 +6,7 @@ package protocol
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -27,8 +28,10 @@ const updateSessionDescription = "Report the task's title, what you are doing no
 
 // UpdateSession is the tool an Agent reports its semantic state through. It
 // stores nothing: the call's arguments are the report, and Clients read them
-// from the Session's stream.
-func UpdateSession() models.Tool {
+// from the Session's stream. titleByPerson says whether the person gave the
+// calling Session's title, so that the answer tells the Agent its title is
+// not shown.
+func UpdateSession(titleByPerson func(models.SessionID) bool) models.Tool {
 	tool, err := models.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
 		func(_ context.Context, update contract.SessionUpdate) (models.ToolResult, error) {
 			if reason := checkUpdate(update); reason != "" {
@@ -40,7 +43,31 @@ func UpdateSession() models.Tool {
 	if err != nil {
 		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolUpdateSession, err))
 	}
-	return models.ToolWithEffect(tool, models.ToolEffectRead)
+	return models.ToolWithEffect(updateSession{Tool: tool, titleByPerson: titleByPerson}, models.ToolEffectRead)
+}
+
+// updateSession answers a report, and says so when the title it names is
+// not shown because the person gave one.
+type updateSession struct {
+	models.Tool
+	titleByPerson func(models.SessionID) bool
+}
+
+// titleNotShown is added to the answer of an accepted report whose title is
+// not shown.
+const titleNotShown = " The person named this conversation, so your title is not shown."
+
+// Execute implements models.Tool.
+func (t updateSession) Execute(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
+	result, err := t.Tool.Execute(ctx, use, progress)
+	if err != nil || result.Status != models.ToolResultStatusOK {
+		return result, err
+	}
+	var update contract.SessionUpdate
+	if json.Unmarshal(use.Arguments, &update) == nil && update.Title != "" && t.titleByPerson(use.SessionID) {
+		return ok(noted(update.Steps)+titleNotShown, nil), nil
+	}
+	return result, nil
 }
 
 // checkUpdate is why a report is refused, or empty when it is accepted.

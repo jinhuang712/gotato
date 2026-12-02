@@ -65,7 +65,9 @@ func New(cfg Config) (*Local, error) {
 		return nil, fmt.Errorf("local: start the sandbox: %w", err)
 	}
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir})
-	tools := append(l.sandbox.Tools(), protocol.UpdateSession(), protocol.LoadSkill(reg.Held))
+	// update_session asks the Harness, built after it, who gave a Session's title.
+	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
+	tools := append(l.sandbox.Tools(), protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held))
 	l.Harness, err = harness.New(harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket,
 		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir}),
