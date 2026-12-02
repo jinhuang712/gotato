@@ -44,3 +44,6 @@ gateway.yaml
 
 # a CLI built in place with go build
 /internal/cmd/gotato/gotato
+
+# The results of evaluation runs (eval/cmd/gotato-eval)
+/eval/results/

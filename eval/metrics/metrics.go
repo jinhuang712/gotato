@@ -1,0 +1,159 @@
+// Package metrics computes the readings of a trial as pure functions of its
+// trace, its check result and its task's counts. It calls no model and reads
+// no file. A reading the trace cannot give (an agent that does not report
+// tokens, a model with no rates) is absent, never 0.
+package metrics
+
+import (
+	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/eval/trace"
+)
+
+// Result is the readings of one trial.
+type Result struct {
+	// Pass is whether the task's check passed.
+	Pass bool `json:"pass"`
+	// FalseCompletion is a trial whose Run ended as completed while its check
+	// failed: the Agent said it was done and it was not.
+	FalseCompletion bool `json:"false_completion"`
+	// WallSeconds is the wall time of the agent's process.
+	WallSeconds *float64 `json:"wall_seconds,omitempty"`
+	// Requests is the count of model requests.
+	Requests int `json:"requests"`
+	// ToolCalls is the count of tool calls the model made.
+	ToolCalls int `json:"tool_calls"`
+	// WastedCalls counts the tool calls refused before their tool ran, such
+	// as a call whose arguments did not fit the tool.
+	WastedCalls int `json:"wasted_calls"`
+	// ToolErrors counts the tool calls that did not end as ok, refused ones
+	// included.
+	ToolErrors int `json:"tool_errors"`
+	// RecoveredErrors counts the ToolErrors after which a later call of the
+	// same tool ended as ok.
+	RecoveredErrors int `json:"recovered_errors"`
+	// CostUSD is the trial's cost in US dollars at the trace's rates.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// CacheHitRate is the share of prompt tokens read from the cache.
+	CacheHitRate *float64 `json:"cache_hit_rate,omitempty"`
+	// Counts are the task's counts, by name.
+	Counts map[string]int `json:"counts,omitempty"`
+}
+
+// Of computes every reading of one trial.
+func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
+	errs, recovered := ToolErrors(tr.Calls)
+	return Result{
+		Pass:            pass,
+		FalseCompletion: FalseCompletion(tr, pass),
+		WallSeconds:     tr.Process.WallSeconds,
+		Requests:        len(tr.Requests),
+		ToolCalls:       len(tr.Calls),
+		WastedCalls:     WastedCalls(tr.Calls),
+		ToolErrors:      errs,
+		RecoveredErrors: recovered,
+		CostUSD:         Cost(tr),
+		CacheHitRate:    CacheHitRate(tr.Requests),
+		Counts:          Counts(tr.Calls, counts),
+	}
+}
+
+// FalseCompletion is true when the Run ended as completed and the check
+// failed.
+func FalseCompletion(tr trace.Trace, pass bool) bool {
+	return !pass && tr.Final.Status == trace.StatusCompleted
+}
+
+// WastedCalls is the count of calls refused before their tool ran.
+func WastedCalls(calls []trace.Call) int {
+	n := 0
+	for _, c := range calls {
+		if c.Refused() {
+			n++
+		}
+	}
+	return n
+}
+
+// ToolErrors is the count of calls that ended with a status other than ok,
+// and of those, the count after which a later call of the same tool ended as
+// ok. A call that never ended (no status) is neither.
+func ToolErrors(calls []trace.Call) (errs, recovered int) {
+	for i, c := range calls {
+		if c.Status == "" || c.Status == trace.StatusOK {
+			continue
+		}
+		errs++
+		if laterOK(calls[i+1:], c.Tool) {
+			recovered++
+		}
+	}
+	return errs, recovered
+}
+
+// laterOK reports whether a call of tool among calls ended as ok.
+func laterOK(calls []trace.Call, tool string) bool {
+	for _, c := range calls {
+		if c.Tool == tool && c.Status == trace.StatusOK {
+			return true
+		}
+	}
+	return false
+}
+
+// CacheHitRate is the cache-read tokens over the input tokens, summed over
+// the requests that report both. It is absent when none does, or when they
+// hold no input.
+func CacheHitRate(requests []trace.Request) *float64 {
+	var read, input uint64
+	for _, r := range requests {
+		if r.InputTokens == nil || r.CacheReadTokens == nil {
+			continue
+		}
+		read += *r.CacheReadTokens
+		input += *r.InputTokens
+	}
+	if input == 0 {
+		return nil
+	}
+	rate := float64(read) / float64(input)
+	return &rate
+}
+
+// Counts takes each count of a task: the calls of its tool whose raw
+// arguments match its pattern and whose status is its status, where the
+// status "refused" is a call refused before its tool ran.
+func Counts(calls []trace.Call, counts []task.Count) map[string]int {
+	if len(counts) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(counts))
+	for _, c := range counts {
+		out[c.Name] = 0
+		for _, call := range calls {
+			if matches(c, call) {
+				out[c.Name]++
+			}
+		}
+	}
+	return out
+}
+
+// statusRefused is the status a count names for a call refused before it ran.
+const statusRefused = "refused"
+
+// matches reports whether call is one that count counts.
+func matches(count task.Count, call trace.Call) bool {
+	if count.Tool != "" && count.Tool != call.Tool {
+		return false
+	}
+	if re := count.ArgsPattern(); re != nil && !re.MatchString(call.Arguments) {
+		return false
+	}
+	switch count.Status {
+	case "":
+		return true
+	case statusRefused:
+		return call.Refused()
+	}
+	return count.Status == call.Status
+}

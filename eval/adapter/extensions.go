@@ -1,0 +1,47 @@
+// Package adapter runs an agent on one prompt and turns what it printed into
+// a trace. There is one adapter per agent; each runs its agent as a child
+// process in the trial's workspace, so wall time and peak memory are read
+// the same way for every agent. Gotato is the adapter of the harness's
+// headless command, gotato-run.
+package adapter
+
+import (
+	"context"
+	"time"
+
+	"github.com/jinhuang712/gotato/eval/trace"
+)
+
+// Adapter runs one agent.
+type Adapter interface {
+	// Name is the agent's name, as a trace's Env records it.
+	Name() string
+	// Run sends job's prompt to the agent in job.Dir and waits until it
+	// ends or job.Limit passes, when it stops the agent. It writes the
+	// agent's raw output under job.OutDir and returns it with its trace. An
+	// agent that ran and failed is a trace that says so, not an error; an
+	// error is an agent that could not be run or read.
+	Run(ctx context.Context, job Job) (Result, error)
+}
+
+// Job is one prompt for an agent.
+type Job struct {
+	Prompt string
+	// Dir is the workspace the agent runs in.
+	Dir string
+	// OutDir is the folder the agent's raw output is written to.
+	OutDir string
+	// Model is a "<provider>/<model>", and Effort the model's effort; empty
+	// is the agent's default.
+	Model  string
+	Effort string
+	// Limit is the time the agent may take.
+	Limit time.Duration
+}
+
+// Result is what one Job left.
+type Result struct {
+	Trace trace.Trace
+	// Files are the raw output files written under the Job's OutDir.
+	Files []string
+}

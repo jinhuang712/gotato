@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: ["models", ".", "adapters/http", "harness", "adapters/mcp", "bench/refservice", "internal/cmd/gotato", "apps/desktop"]
+        module: ["models", ".", "adapters/http", "harness", "adapters/mcp", "bench/refservice", "internal/cmd/gotato", "apps/desktop", "eval"]
     steps:
       - uses: actions/checkout@v6.1.0
 

@@ -1,0 +1,31 @@
+Order A-100 for Ana Silva
+  keyboard   x2   @ 49.50 EUR = 99.00 EUR
+  cable      x5   @ 3.20 EUR = 16.00 EUR
+  monitor    x1   @ 219.00 EUR = 219.00 EUR
+  shipping: 12.00 EUR
+  discount: -15.00 EUR
+  tax: 66.80 EUR
+  TOTAL: 397.80 EUR
+
+Order B-207 for Kai Mori
+  pen        x40  @ 120.00 JPY = 4800.00 JPY
+  notebook   x10  @ 480.00 JPY = 4800.00 JPY
+  shipping: 800.00 JPY
+  discount: none
+  tax: 960.00 JPY
+  TOTAL: 11360.00 JPY
+
+Order C-311 for Lea Berg
+  lamp       x3   @ 24.99 GBP = 74.97 GBP
+  shipping: 6.50 GBP
+  discount: -2.50 GBP
+  tax: 14.99 GBP
+  TOTAL: 93.96 GBP
+
+all orders (unconverted): 11851.76 USD
+
+service fee per order: 1.50 USD
+
+  tip 5% of the fee: 0.07 USD
+  tip 10% of the fee: 0.15 USD
+  tip 15% of the fee: 0.23 USD

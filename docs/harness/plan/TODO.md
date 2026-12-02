@@ -4,13 +4,7 @@ Open design discussions and ideas for `harness`. A task with a check lives in [I
 
 ## Open discussions (near-term)
 
-The backend comes first, and the first two block its checks.
-
-### [P2][DISCUSSION] Which tasks the task set holds
-
-- **Open, the tasks**: the first public task set of the root `/eval/` pipeline, across coding, document and research tasks, multi-step context and compaction, and multi-agent coordination.
-- **Open, the metrics**: how many of the 40 metrics of [GOALS.md](GOALS.md#complete-40-metric-catalog) the first run must produce; a proposal is to read the catalog as a menu and name about 8, since some need a judge of their own, such as `D4.B2` and `D4.B4`.
-- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness); it blocks [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline).
+The backend comes first.
 
 ### [P2][DISCUSSION] What bounds the shell tool
 
@@ -22,18 +16,19 @@ The backend comes first, and the first two block its checks.
 
 - **Today**: a read returns at most 30 KiB or 2,000 lines, a command 16 KiB or 2,000 lines with the whole of a longer output in a file, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
 - **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. The reasoning of earlier Rounds added nothing the count shows.
-- **Open**: what slows the growth from tool results, and whether the same holds in daily work, where repeated reads and long Sessions appear.
-- **Next**: read the same on Sessions of daily work once there are some, and count there how often the model reads the file of a cut output again, which says whether a command may return less.
+- **Second reading (2026-12-03)**: in 3 runs of a task whose test run prints 3,362 lines, the model never read the saved output, neither with the read the cut names nor whole: each time it ran the command again behind a filter, which returned about 550 bytes.
+- **Open**: what slows the growth from tool results, whether the same holds in daily work, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
+- **Next**: read the growth as a curve over a task of several prompts, once [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) draws curves.
 - **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
 - **Today**: a command finds its Session's Scratchpad in `GOTATO_SCRATCHPAD`, and the instruction names that variable, the same for every Session.
-- **Open, the use**: whether a model keeps its temporary files there unasked.
+- **First reading (2026-12-03)**: in 3 runs of a task that converts 400 records, the model wrote its helper script into the Scratchpad each time, unasked, through a shell command and never through `write`; no file was left in the workspace. In 2 of 3 runs of another task it kept a second copy of a long output there.
 - **Open, the list**: a `write` into the Scratchpad reports its path like any other, so a Client shows the file among the changed ones.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
 - **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
-- **Next**: read in daily work what a model puts there and how large a Scratchpad grows.
+- **Next**: read in daily work how large a Scratchpad grows.
 - **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
 ## Deferred discussions

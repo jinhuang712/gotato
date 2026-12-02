@@ -22,7 +22,7 @@ Features
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
-│   └── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size, and no real model has been seen to use it
+│   └── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill

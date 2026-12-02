@@ -34,7 +34,7 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - touches:
   - [F3: Tools](../features/F3-tools.md)
   - [GOALS.md](GOALS.md)
-- next: Settle the initial task list in [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), scaffold `/eval/` (`tasks`, `--extra-tasks`, `pricing.yaml`, `metrics/`, `judge/`, `--variant` + `gotato-eval diff`, `--max-cost` cap), and hook Tier 0 / Tier 1 / Tier 2 / Tier 3 runners.
+- next: The first part is built since 2026-12-03, as `specs/eval.md` describes: a task as a folder, the adapter of the harness, the trace, the check, the counts, the metrics of one trial and the `--max-cost` cap, with 3 of the 8 tasks chosen that day. Owed, in this order: several prompts in a task, with the curves of the Context and the cache; trials with their spread, `--variant`, `gotato-eval diff` and baselines; the other 5 tasks; a judge with the first task that needs one.
 
 ---
 
@@ -47,7 +47,7 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - found: while the goals were set, 2026-11-29
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- next: `scripts/desktop-compare.sh cli` runs one small task through the headless mode of all 5 (agy's is `agy --print`), and its first reading of 2026-12-01 is in [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis); opencode could not run, because its key had expired. Owed: the adapters inside `/eval/` and the Tier 3 set.
+- next: `scripts/desktop-compare.sh cli` runs one small task through the headless mode of all 5 (agy's is `agy --print`), and its first reading of 2026-12-01 is in [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis); opencode could not run, because its key had expired. Of low priority since 2026-12-03: the maintainer finds a comparison across harnesses, and with the scores a model was published with, too heavy for now, and the task set is for our own iteration first. When it is taken up, the open-source runner Harbor, which has adapters for these 5 CLIs, is tried before an adapter is written here; it runs an agent in a container, so the harness must run on Linux first ([I19](#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux)).
 
 ---
 
@@ -71,11 +71,11 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - status: ⬜ open
 - checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
 - type: bug
-- why: On a task that fixes three bugs, `claude-haiku-5-5` sent `edit` three calls at once whose `edits` was a text that began like a list and broke off, in 1 run of 3; the runtime refused each for its shape, and the model sent them again a request later. Since 2026-12-01 `edit` also takes one replacement as two strings, which the model then used in 4 runs of 6, and the broken list still came in 1 of those 6.
+- why: On a task that fixes three bugs, `claude-haiku-5-5` sent `edit` three calls at once whose `edits` was a text that began like a list and broke off, in 1 run of 3; the runtime refused each for its shape, and the model sent them again a request later. Since 2026-12-01 `edit` also takes one replacement as two strings, which the model then used in 4 runs of 6, and the broken list still came in 1 of those 6. On 2026-12-03, in 3 runs of a task that fixes 2 bugs, 5 of the 6 first `edit` calls came this way: each was one replacement, written as `edits` with a text that began like a list and with `new_text` beside it, the two forms mixed; after the refusal the model sent each as two strings, and all applied. A task with 9 replacements in one call sent a proper list in 3 runs of 3. The arguments were well-formed JSON and the decoder keeps the pieces of each call apart, which points to the model and not to the harness.
 - found: by a comparison run with a real model, 2026-12-01
 - touches:
   - [F3.2: Write and edit a file](../features/F3-tools.md#f32-write-and-edit-a-file)
-- next: Count the refused calls over the task set once [I5](#i5-the-task-set-and-root-eval-pipeline) exists (`D4.B1`), and decide whether the list stays in the tool at all.
+- next: The task set counts the refused calls since 2026-12-03 (`D4.B1`). Try the tool with one form only, each as a variant, once [I5](#i5-the-task-set-and-root-eval-pipeline) has variants, and decide which form stays.
 
 ---
 

@@ -35,7 +35,7 @@ Goals
 
 Evaluations execute through an independent Go module planned at **`/eval/`** in the repository root so benchmarks test Gotato Runtime, `apps/desktop`, and competitor CLIs cleanly on shared definitions ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)):
 
-- **Pipeline structure (`/eval/`):** reproducible task definitions (plus `--extra-tasks <dir>` for private tasks outside Git), runner adapters (`gotato`, `claude`, `codex`, `agy`, `opencode`, `pi`), `pricing.yaml` (exact cost including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker.
+- **Pipeline structure (`/eval/`):** reproducible task definitions (plus `--extra-tasks <dir>` for private tasks outside Git), runner adapters (`gotato`, `claude`, `codex`, `agy`, `opencode`, `pi`), exact cost at the rates of the model catalog (including `cache_write` and sub-agent spend), pure-function `metrics/` and `judge/` packages, `--variant` ablation support with `gotato-eval diff`, and a mandatory `--max-cost` circuit breaker. How the parts work, and which are built, is in `specs/eval.md`.
 - **Trigger authorization policy:** automated `$0` checks run continuously; live LLM spending stays strictly tiered below.
 
 ### Execution tiers and trigger authorization
@@ -208,7 +208,7 @@ An idle Session whose provider prompt cache is cold past its threshold (default 
 
 - [F5.3: Usage and cost](../../../apps/desktop/features/F5-inspection.md#f53-usage-and-cost)
 
-**How**: Executed via `/eval/` (`D3.C1`–`D3.C8` using `pricing.yaml`) against real models under Tier 1–3 gating.
+**How**: Executed via `/eval/` (`D3.C1`–`D3.C8` at the rates of the model catalog) against real models under Tier 1–3 gating.
 
 **Formula**:
 
@@ -285,7 +285,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 - [F3: Tools](../features/F3-tools.md)
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**Problem set**: Not chosen yet. [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds) tracks the initial task suite.
+**Problem set**: 8 tasks chosen on 2026-12-03, each of another kind and each for the clue it gives, listed under *The task set* in `specs/eval.md`; 3 are built.
 
 **Formula**:
 

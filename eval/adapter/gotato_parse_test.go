@@ -1,0 +1,123 @@
+package adapter
+
+import (
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/eval/metrics"
+	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// eventsFixture is what gotato-run printed in one real trial of the task
+// many-edits, with its paths and names rewritten.
+const eventsFixture = "testdata/many-edits.events.jsonl"
+
+// A real trial's Events become a trace: a request per reply with its tokens
+// and timing, a call per tool call with its raw arguments and how it ended,
+// and the Run's end. A request whose reply streamed no text has no time to
+// first token, rather than 0.
+func TestARealTrialBecomesATrace(t *testing.T) {
+	tr, err := parseGotatoFile(eventsFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.Requests) != 4 {
+		t.Fatalf("requests = %d, want 4", len(tr.Requests))
+	}
+	first := tr.Requests[0]
+	if *first.InputTokens != 2692 || *first.OutputTokens != 119 || *first.CacheReadTokens != 1959 || *first.CacheWriteTokens != 729 {
+		t.Errorf("the first request's tokens = %d/%d/%d/%d", *first.InputTokens, *first.OutputTokens, *first.CacheReadTokens, *first.CacheWriteTokens)
+	}
+	for i, r := range tr.Requests {
+		if r.DurationMS == nil || *r.DurationMS <= 0 {
+			t.Errorf("request %d has no duration", i+1)
+		}
+		streamed := r.Turn >= 3
+		if (r.FirstTokenMS != nil) != streamed {
+			t.Errorf("request %d (turn %d): time to first token = %v, want one only when it streamed text", i+1, r.Turn, r.FirstTokenMS)
+		}
+	}
+	checkCalls(t, tr.Calls)
+	if tr.Final.Status != trace.StatusCompleted || !strings.Contains(tr.Final.Text, "currency") {
+		t.Errorf("final = %+v, want a completed Run with its last text", tr.Final)
+	}
+}
+
+// checkCalls checks the calls of the many-edits fixture.
+func checkCalls(t *testing.T, calls []trace.Call) {
+	t.Helper()
+	var tools []string
+	for _, c := range calls {
+		tools = append(tools, c.Tool)
+		if c.Status != trace.StatusOK || c.Executed == nil || !*c.Executed || c.ResultBytes == nil || c.ElapsedMS == nil {
+			t.Errorf("call %s %s: %+v, want an ok call that ran, with its result size and time", c.Tool, c.ID, c)
+		}
+		if c.ArgumentBytes != len(c.Arguments) || !strings.HasPrefix(c.Arguments, "{") {
+			t.Errorf("call %s: arguments %q are not the raw JSON", c.Tool, c.Arguments)
+		}
+	}
+	if !slices.Equal(tools, []string{"bash", "bash", "edit", "bash"}) {
+		t.Errorf("tools = %v", tools)
+	}
+	if !strings.Contains(calls[2].Arguments, `"edits": [`) {
+		t.Errorf("the edit call's arguments = %.80s, want its list of edits", calls[2].Arguments)
+	}
+}
+
+// The trace of a real trial gives its readings: the cost at the trace's
+// rates, the cache hit rate, and the counts its task names.
+func TestARealTrialGivesItsReadings(t *testing.T) {
+	tr, err := parseGotatoFile(eventsFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Env.Rates = &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}
+	manyEdits, err := task.Load(filepath.Join("..", "tasks", "many-edits"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := metrics.Of(tr, true, manyEdits.Counts)
+	if m.Requests != 4 || m.ToolCalls != 4 || m.WastedCalls != 0 || m.ToolErrors != 0 || m.FalseCompletion {
+		t.Errorf("readings = %+v", m)
+	}
+	// 10 tokens sent fresh, 14,148 read from the cache, 5,541 written to it, 2,444 out.
+	want := (10*1 + 14148*0.1 + 5541*1.25 + 2444*5) / 1e6
+	if m.CostUSD == nil || math.Abs(*m.CostUSD-want) > 1e-12 {
+		t.Errorf("cost = %v, want %v", m.CostUSD, want)
+	}
+	if m.CacheHitRate == nil || math.Abs(*m.CacheHitRate-14148.0/19699) > 1e-12 {
+		t.Errorf("cache hit rate = %v, want 14148/19699", m.CacheHitRate)
+	}
+	wantCounts := map[string]int{"edit_calls": 1, "refused_edits": 0, "edit_lists": 1}
+	for name, n := range wantCounts {
+		if m.Counts[name] != n {
+			t.Errorf("count %s = %d, want %d", name, m.Counts[name], n)
+		}
+	}
+}
+
+// A cut last line, as a process stopped at its limit may leave, is skipped
+// and the Events before it still count.
+func TestACutLastLineIsSkipped(t *testing.T) {
+	live, err := os.ReadFile(eventsFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cut := filepath.Join(t.TempDir(), "events.jsonl")
+	if err := os.WriteFile(cut, append(live, []byte(`{"kind":"text_de`)...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := parseGotatoFile(cut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.Requests) != 4 || len(tr.Calls) != 4 || tr.Final.Status != trace.StatusCompleted {
+		t.Errorf("trace from cut Events: %d requests, %d calls, final %q", len(tr.Requests), len(tr.Calls), tr.Final.Status)
+	}
+}

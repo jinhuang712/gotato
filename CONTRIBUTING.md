@@ -12,7 +12,7 @@ A change to the Runtime passes one test first: would a Go service that embeds an
 
 ## Set up
 
-The repository holds eight Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `apps/desktop`, `bench/refservice` and `internal/cmd/gotato`. Each of them needs Go 1.27.4 or newer, and nothing else: the tests run with no network and no model provider.
+The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `apps/desktop`, `bench/refservice`, `internal/cmd/gotato` and `eval`. Each of them needs Go 1.27.4 or newer, and nothing else: the tests run with no network and no model provider.
 
 ## Make a change
 

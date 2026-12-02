@@ -1,0 +1,205 @@
+package adapter
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// maxLine is the longest line of Events read, as a tool result or a reply
+// can be long.
+const maxLine = 64 << 20
+
+// parseGotatoFile reads the Events gotato-run printed and turns them into a
+// trace.
+func parseGotatoFile(path string) (trace.Trace, error) {
+	events, err := readEvents(path)
+	if err != nil {
+		return trace.Trace{}, err
+	}
+	return parseGotato(events), nil
+}
+
+// readEvents reads a file of Events, one JSON line each.
+func readEvents(path string) ([]core.Event, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("adapter: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	var events []core.Event
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 1<<20), maxLine)
+	for sc.Scan() {
+		e, err := core.UnmarshalEvent(sc.Bytes())
+		// [LIMITATION] a process stopped at its limit may leave a cut last line; the Events before it still count.
+		if err != nil {
+			continue
+		}
+		events = append(events, e)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("adapter: read %s: %w", path, err)
+	}
+	return events, nil
+}
+
+// parseGotato turns the Events of a Run, as gotato-run prints them, into a
+// trace: a reply's end gives a request with its tokens and the calls with
+// their arguments, a tool's end and its result give how each call ended, the
+// Run's end gives the final status, and the streamed text gives each reply's
+// time to its first token.
+func parseGotato(events []core.Event) trace.Trace {
+	p := &parser{starts: map[models.MessageID]time.Time{}, calls: map[models.ToolCallID]int{}}
+	for _, e := range events {
+		p.event(e)
+	}
+	p.firstTokens(events)
+	if p.tr.Calls == nil {
+		p.tr.Calls = []trace.Call{}
+	}
+	if p.tr.Requests == nil {
+		p.tr.Requests = []trace.Request{}
+	}
+	return p.tr
+}
+
+// parser builds a trace from Events.
+type parser struct {
+	tr trace.Trace
+	// starts is when each reply was requested, by its Message.
+	starts map[models.MessageID]time.Time
+	// replies is the Message of each request of tr, in order.
+	replies []models.MessageID
+	// calls is the index in tr.Calls of each call.
+	calls map[models.ToolCallID]int
+}
+
+// event takes one Event.
+func (p *parser) event(event core.Event) {
+	switch e := event.(type) {
+	case core.ReplyStarted:
+		p.starts[e.MessageID] = e.Time
+	case core.ReplyEnded:
+		p.reply(e.Header, e.Message)
+	case core.ReplyCutOff:
+		p.reply(e.Header, e.Message)
+	case core.ToolEnded:
+		p.toolEnded(e)
+	case core.ToolResultCommitted:
+		p.toolResult(e)
+	case core.RunEnded:
+		p.tr.Final.Status, p.tr.Final.Cause = string(e.Status), string(e.Cause)
+	}
+}
+
+// reply takes a reply that ended: one request, and the calls it made.
+func (p *parser) reply(h core.Header, m models.Message) {
+	u := m.Usage
+	r := trace.Request{
+		Turn:        int(h.Turn),
+		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
+		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
+	}
+	if start, ok := p.starts[m.ID]; ok {
+		r.DurationMS = millisBetween(start, h.Time)
+	}
+	p.tr.Requests = append(p.tr.Requests, r)
+	p.replies = append(p.replies, m.ID)
+	for _, c := range m.ToolCalls {
+		p.calls[c.ID] = len(p.tr.Calls)
+		p.tr.Calls = append(p.tr.Calls, trace.Call{
+			ID: string(c.ID), Tool: c.ToolID, Turn: int(h.Turn),
+			Arguments: string(c.Arguments), ArgumentBytes: len(c.Arguments),
+		})
+	}
+	if text := models.TextOf(m); text != "" {
+		p.tr.Final.Text = text
+	}
+}
+
+// call returns the call of id, adding one of tool when no reply named it.
+func (p *parser) call(id models.ToolCallID, tool string, turn models.TurnNumber) *trace.Call {
+	i, ok := p.calls[id]
+	if !ok {
+		i = len(p.tr.Calls)
+		p.calls[id] = i
+		p.tr.Calls = append(p.tr.Calls, trace.Call{ID: string(id), Tool: tool, Turn: int(turn)})
+	}
+	return &p.tr.Calls[i]
+}
+
+// toolEnded takes how a call ended.
+func (p *parser) toolEnded(e core.ToolEnded) {
+	c := p.call(e.CallID, e.ToolID, e.Turn)
+	executed, elapsed := e.Executed, e.ElapsedMS
+	c.Status, c.Code = string(e.Status), string(e.Code)
+	c.Executed, c.ElapsedMS = &executed, &elapsed
+}
+
+// toolResult takes the result a call committed: the size of what the model
+// reads back.
+func (p *parser) toolResult(e core.ToolResultCommitted) {
+	c := p.call(e.CallID, "", e.Turn)
+	if c.Status == "" {
+		c.Status = string(e.Status)
+	}
+	n := resultBytes(e.Message)
+	c.ResultBytes = &n
+}
+
+// resultBytes is the size of a Tool Result's text, or of its failure text
+// when it has none.
+func resultBytes(m models.Message) int {
+	if m.ToolResult == nil {
+		return len(models.TextOf(m))
+	}
+	n := 0
+	for _, part := range m.ToolResult.Content {
+		if part.Kind == models.ContentKindText {
+			n += len(part.Text)
+		}
+	}
+	if n == 0 {
+		return len(m.ToolResult.SafeError)
+	}
+	return n
+}
+
+// firstTokens sets each request's time to its first streamed text or
+// reasoning.
+func (p *parser) firstTokens(events []core.Event) {
+	first := map[models.MessageID]time.Time{}
+	for _, event := range events {
+		var id models.MessageID
+		switch e := event.(type) {
+		case core.TextDelta:
+			id = e.MessageID
+		case core.ReasoningDelta:
+			id = e.MessageID
+		default:
+			continue
+		}
+		if _, seen := first[id]; !seen {
+			first[id] = event.Head().Time
+		}
+	}
+	for i, id := range p.replies {
+		start, started := p.starts[id]
+		at, streamed := first[id]
+		if started && streamed {
+			p.tr.Requests[i].FirstTokenMS = millisBetween(start, at)
+		}
+	}
+}
+
+// millisBetween is the time from a to b in milliseconds.
+func millisBetween(a, b time.Time) *float64 {
+	ms := float64(b.Sub(a)) / float64(time.Millisecond)
+	return &ms
+}

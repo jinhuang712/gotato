@@ -109,7 +109,7 @@ Each deployment is a set of parts, and none carries a part above it.
 
 ## Modules
 
-The repository holds eight Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they are versioned together.
+The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they are versioned together.
 
 | Module | What it is | Entry doc |
 |---|---|---|
@@ -121,6 +121,7 @@ The repository holds eight Go modules, each on the newest stable Go. The first f
 | `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
 | `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
 | `internal/cmd/gotato` | The maintainers' test CLI, with no contract | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |
+| `eval` | The evaluation pipeline and its command `gotato-eval`, with no contract | [docs/harness/specs/eval.md](docs/harness/specs/eval.md) |
 
 ## Docs
 

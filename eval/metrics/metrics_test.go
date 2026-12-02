@@ -1,0 +1,80 @@
+package metrics
+
+import (
+	"math"
+	"testing"
+
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// call is a call of tool that ended with status, executed or not.
+func call(tool, status string, executed bool, args string) trace.Call {
+	return trace.Call{Tool: tool, Status: status, Executed: &executed, Arguments: args}
+}
+
+// A call refused before it ran is wasted and an error; an error is recovered
+// when a later call of the same tool ends as ok; a call that never ended is
+// neither.
+func TestWastedCallsErrorsAndRecovery(t *testing.T) {
+	calls := []trace.Call{
+		call("edit", trace.StatusFailed, false, `{"edits":"[{"}`),
+		call("bash", trace.StatusFailed, true, `{"command":"false"}`),
+		call("edit", trace.StatusOK, true, `{"old_text":"a"}`),
+		{Tool: "read"},
+	}
+	if n := WastedCalls(calls); n != 1 {
+		t.Errorf("wasted = %d, want 1", n)
+	}
+	errs, recovered := ToolErrors(calls)
+	if errs != 2 || recovered != 1 {
+		t.Errorf("errors = %d, recovered = %d, want 2 and 1", errs, recovered)
+	}
+}
+
+// A Run that ended as completed with a failing check is a false completion;
+// a failed Run or a passing check is not.
+func TestFalseCompletion(t *testing.T) {
+	done := trace.Trace{Final: trace.Final{Status: trace.StatusCompleted}}
+	failed := trace.Trace{Final: trace.Final{Status: "failed"}}
+	if !FalseCompletion(done, false) || FalseCompletion(done, true) || FalseCompletion(failed, false) {
+		t.Error("false completion is not a completed Run with a failing check")
+	}
+}
+
+// A request whose prompt is past a tier's size is priced at that tier;
+// with no rates, or a request that does not report its tokens, the cost is
+// absent rather than 0.
+func TestCostTakesTiersAndIsAbsentWithoutData(t *testing.T) {
+	rates := &catalog.Rates{Input: 1, Output: 2, Tiers: []catalog.RateTier{{AboveTokens: 1000, Input: 10, Output: 20}}}
+	small := trace.Request{InputTokens: new(uint64(1000)), OutputTokens: new(uint64(10))}
+	large := trace.Request{InputTokens: new(uint64(1001)), OutputTokens: new(uint64(10))}
+	tr := trace.Trace{Requests: []trace.Request{small, large}, Env: trace.Env{Rates: rates}}
+	want := (1000*1 + 10*2 + 1001*10 + 10*20) / 1e6
+	if got := Cost(tr); got == nil || math.Abs(*got-want) > 1e-12 {
+		t.Errorf("cost = %v, want %v", got, want)
+	}
+	if Cost(trace.Trace{Requests: tr.Requests}) != nil {
+		t.Error("a cost with no rates")
+	}
+	tr.Requests = append(tr.Requests, trace.Request{})
+	if Cost(tr) != nil {
+		t.Error("a cost with a request that reports no tokens")
+	}
+	if CacheHitRate([]trace.Request{{}}) != nil {
+		t.Error("a cache hit rate with no tokens reported")
+	}
+}
+
+// The cost per success is the cost of every trial over the ones that
+// passed, and absent when none did.
+func TestCostPerSuccess(t *testing.T) {
+	one, three := 1.0, 3.0
+	results := []Result{{Pass: true, CostUSD: &one}, {Pass: false, CostUSD: &three}}
+	if got := CostPerSuccess(results); got == nil || *got != 4 {
+		t.Errorf("cost per success = %v, want 4", got)
+	}
+	if CostPerSuccess(results[1:]) != nil {
+		t.Error("a cost per success with no pass")
+	}
+}

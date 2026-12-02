@@ -1,0 +1,12 @@
+{
+  "id": "convert-records",
+  "purpose": "Convert 400 records of a custom format to JSON: use of the Scratchpad, and files left behind.",
+  "suites": ["smoke"],
+  "limit_seconds": 300,
+  "prompts": ["Convert records.txt to records.json and check that the number of records matches."],
+  "counts": [
+    {"name": "scratchpad_commands", "tool": "bash", "args": "GOTATO_SCRATCHPAD"},
+    {"name": "heredoc_commands", "tool": "bash", "args": "<<"},
+    {"name": "write_calls", "tool": "write"}
+  ]
+}

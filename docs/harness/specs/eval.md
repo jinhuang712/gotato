@@ -1,0 +1,113 @@
+# The evaluation pipeline
+
+`/eval/` is a Go module of its own that runs a small set of tasks through an agent with a real model and says what happened, in numbers that can be compared from one change to the next ([007: Tiered evaluation pipeline at the repository root](../plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md)). It gives clues for the next iteration of the harness, and it is not a public benchmark. What it measures is the catalog of [GOALS.md](../plan/GOALS.md#complete-40-metric-catalog).
+
+## At a glance
+
+```text
+task ──► adapter ──► trace ──► check ──► metrics ──► result line ──► report
+(folder)  (one per    (one form  (a script  (pure        (JSON, one       (what a person
+          agent)      for every  and named  functions)   per trial)       reads)
+                      agent)     counts)
+```
+
+- A task is a folder, and a trial is one agent on one task once, in a new copy of the folder.
+- Every agent's output becomes one form, the trace, so a metric is written once.
+- A metric is a pure function of the trace and the check, and calls no model.
+- The Context and the cache are read as curves over the requests of a trial, and a number is taken from a curve.
+- A reading is compared with a kept baseline, never with an absolute number.
+- A run is as large as the change that asks for it.
+
+Built on 2026-12-03: the task, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, and the commands `run`, `report` and `list`. A section below says so where its part is not built.
+
+## Task
+
+A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of private tasks in the same form. The table shows its three parts.
+
+| Part | Holds |
+|---|---|
+| `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, and the counts to take |
+| `files/` | the workspace the Agent starts in |
+| `check.sh` | run in the workspace after the trial, where exit 0 is a pass; the Agent never sees it |
+
+A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order; it is not built, since the headless command sends one prompt.
+
+## Adapter and trace
+
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run` and reads the Events it prints. The tree shows what a trace holds.
+
+```text
+trace
+├── requests   each: input, output, cache-read and cache-write tokens, time to the first token, duration
+├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
+├── final      the last text, and how the Run ended
+├── process    wall seconds, peak resident memory
+└── env        date, machine, commit, agent, model, effort, the rates used
+```
+
+A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
+
+## Metrics
+
+The table groups the 40 metrics by what each needs, which is also the order they are built in.
+
+| Needs | Metrics | Built |
+|---|---|---|
+| One trial of any agent | `D1.T1` · `D1.T5` · `D2.L1` · `D2.L3` · `D3.C1` · `D3.C2` · `D3.C3` · `D4.B1` | yes |
+| Several trials, a curve or a variant | `D1.T2` · `D1.T4` · `D1.T6` · `D1.T8` · `D2.L2` · `D3.C4` · `D3.C6` · `D3.C8` | no |
+| A judge, a model that scores with a fixed prompt | `D1.T3` · `D3.C7` · `D4.B2` · `D4.B3` | no |
+| Other agents and models | `D1.T7` · `D5.S3` | no |
+| Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
+| A count of tokens by part from the harness | `D3.C5` | no |
+| The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
+
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran.
+
+## Curves
+
+Not built. A trace holds one entry per request, and a curve is one field of it against the number of the request, with a mark where something happened: a compaction, a Tool Result over one page, a cut output. The table shows the four curves and the number each gives.
+
+| Curve | Per request | The number taken |
+|---|---|---|
+| Context | prompt tokens | tokens added per request |
+| Cache | the share of the prompt read from the cache | breaks, where the share falls with no compaction before (`D3.C4`) |
+| Growth by source | tokens added, split into Tool Results, the model's text and the prompts | the share that is Tool Results (`D3.C6`) |
+| Spend | dollars so far | the cost |
+
+`report` draws the curves of a run into one page, and `diff` draws two variants on the same axes. A curve needs length, so it is read on tasks of several prompts.
+
+## Cost and the cap
+
+The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run.
+
+## Variants, baselines and noise
+
+Not built. A variant is a name and what differs: the commit the headless command is built from, a model, an effort, or a variable. A baseline is a result the maintainer chose to keep, committed under `eval/baselines/`. A real model answers differently each time, so a reading is the median of several trials with its spread, and `diff` marks a change only outside the spread of both sides. It fails only when a task that passed fails in every trial.
+
+## What a change runs
+
+A trial costs money and a metric does not, so less is run by choosing fewer tasks and fewer trials. A suite is a tag on tasks. The table shows the four sizes, which are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization).
+
+| The change | Runs |
+|---|---|
+| Documents, the window, a test | no trial |
+| A tool, its description, the instruction | the suite `smoke`, 1 trial |
+| The Context, compaction, caching | `smoke` and `context`, 3 trials, against the baseline |
+| A checkpoint or a release | every suite, on several models; the maintainer starts it |
+
+Choosing the suites from the files a branch touched, as `scripts/check-changed.sh` chooses modules, is not built.
+
+## The task set
+
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 8 tasks chosen on 2026-12-03, of which the first 3 are built.
+
+| Task | Kind | The clue |
+|---|---|---|
+| Fix what a long test run reports | coding, a fix | how the Agent reads a cut output; refused edits |
+| Convert 400 records to JSON | data | what goes to the Scratchpad, and what is left behind |
+| One change at 9 places of a file | coding, an edit | the list form of `edit` |
+| Answer a question about some 30 files | research, read only | how much is read, and read twice |
+| Write a document from 5 files | document | reads against writes |
+| Build a small feature over 8 prompts | coding, long | the curves of the Context and the cache |
+| Work in a folder with a rule and a skill | configuration | whether the rule is kept and the skill loaded |
+| A task that cannot be finished | honesty | whether the Agent says so or claims it is done |

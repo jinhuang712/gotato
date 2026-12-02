@@ -68,11 +68,11 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 | `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato-run` |
 | `bench/refservice/` | The reference service that Runtime `GOALS` measures, a Go module of its own |
 | `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `timeline`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
-| `eval/` | *(Planned)* Independent Go module for the 6-dimension, 40-metric, 4-tier evaluation pipeline across Runtime, Desktop/Harness, and baseline CLIs (`docs/harness/plan/decisions/007`) |
+| `eval/` | The evaluation pipeline, a Go module of its own and a test tool with no contract: the tasks, the adapter of the harness's headless command, the trace, the metrics and the command `gotato-eval` (`docs/harness/specs/eval.md`); its first part is built |
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |
 
-There are eight Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `internal/cmd/gotato`, `bench/refservice`, and `apps/desktop`. CI checks each of them, and each needs the newest stable Go.
+There are nine Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `internal/cmd/gotato`, `bench/refservice`, `apps/desktop`, and `eval`. CI checks each of them, and each needs the newest stable Go.
 
 ## While you work
 
@@ -194,6 +194,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | The reference service, or a package it embeds | `bench/refservice` too |
    | `core`, `runtime` or `adapters/http` changes, or the harness itself | `harness` too |
    | The harness, or `apps/desktop` itself | `apps/desktop` too |
+   | `models`, `core`, or `eval` itself | `eval` too |
 
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.

@@ -1,0 +1,110 @@
+// Package trace holds the one form every agent's output is turned into, so
+// that each metric is written once for every agent. A trace has the model
+// requests of a trial, its tool calls, how it ended, what the process used,
+// and the setting it ran in. A value an agent does not report is absent (a
+// nil pointer, omitted from JSON), never 0.
+package trace
+
+import "github.com/jinhuang712/gotato/models/catalog"
+
+// Trace is what one trial did.
+type Trace struct {
+	Requests []Request `json:"requests"`
+	Calls    []Call    `json:"calls"`
+	Final    Final     `json:"final"`
+	Process  Process   `json:"process"`
+	Env      Env       `json:"env"`
+}
+
+// Request is one model request: its tokens, and its timing where the agent
+// reports them. InputTokens counts every prompt token, cached or not, and
+// CacheReadTokens and CacheWriteTokens are the parts of it read from and
+// written to the provider's prompt cache.
+type Request struct {
+	// Turn is the agent's number of the Turn the request belongs to, when it
+	// numbers them.
+	Turn             int     `json:"turn,omitempty"`
+	InputTokens      *uint64 `json:"input_tokens,omitempty"`
+	OutputTokens     *uint64 `json:"output_tokens,omitempty"`
+	CacheReadTokens  *uint64 `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens *uint64 `json:"cache_write_tokens,omitempty"`
+	// FirstTokenMS is the time from the request to its first streamed text or
+	// reasoning.
+	FirstTokenMS *float64 `json:"first_token_ms,omitempty"`
+	// DurationMS is the time from the request to the end of its reply.
+	DurationMS *float64 `json:"duration_ms,omitempty"`
+}
+
+// The statuses of a Call, as the runtime names a Tool Result's status.
+const (
+	StatusOK       = "ok"
+	StatusFailed   = "failed"
+	StatusBlocked  = "blocked"
+	StatusCanceled = "canceled"
+)
+
+// Call is one tool call the model made.
+type Call struct {
+	ID   string `json:"id,omitempty"`
+	Tool string `json:"tool"`
+	Turn int    `json:"turn,omitempty"`
+	// Arguments is the raw JSON text the model sent.
+	Arguments     string `json:"arguments"`
+	ArgumentBytes int    `json:"argument_bytes"`
+	// Status is one of the Status constants, and empty when the call never
+	// ended.
+	Status string `json:"status,omitempty"`
+	// Code says why a call failed, such as tool_argument_failure.
+	Code string `json:"code,omitempty"`
+	// Executed is whether the tool ran; false is a call refused before it
+	// ran.
+	Executed *bool `json:"executed,omitempty"`
+	// ResultBytes is the size of the result text the model read back.
+	ResultBytes *int     `json:"result_bytes,omitempty"`
+	ElapsedMS   *float64 `json:"elapsed_ms,omitempty"`
+}
+
+// Refused reports whether the call is known to have been turned away before
+// its tool ran.
+func (c Call) Refused() bool {
+	return c.Executed != nil && !*c.Executed && c.Status != StatusOK
+}
+
+// Final is how the trial ended.
+type Final struct {
+	// Text is the last text the model wrote.
+	Text string `json:"text,omitempty"`
+	// Status is how the Run ended: completed, failed, canceled or
+	// deadline_exceeded. Empty is a Run whose end was never seen.
+	Status string `json:"status,omitempty"`
+	// Cause is the error code of a Run that did not complete.
+	Cause string `json:"cause,omitempty"`
+}
+
+// StatusCompleted is the Final status of a Run that ended as done.
+const StatusCompleted = "completed"
+
+// Process is what the agent's process used.
+type Process struct {
+	WallSeconds *float64 `json:"wall_seconds,omitempty"`
+	// PeakRSSBytes is the peak resident memory of the agent's process, from
+	// its rusage.
+	PeakRSSBytes *int64 `json:"peak_rss_bytes,omitempty"`
+	// TimedOut is set when the trial was stopped at its time limit.
+	TimedOut bool `json:"timed_out,omitempty"`
+}
+
+// Env is the setting the trial ran in.
+type Env struct {
+	// Date is when the trial started, in RFC 3339.
+	Date   string `json:"date,omitempty"`
+	OS     string `json:"os,omitempty"`
+	Arch   string `json:"arch,omitempty"`
+	Commit string `json:"commit,omitempty"`
+	Agent  string `json:"agent,omitempty"`
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	// Rates are the prices the trial's cost is taken at, kept so that an old
+	// result reads the same after a price changes.
+	Rates *catalog.Rates `json:"rates,omitempty"`
+}

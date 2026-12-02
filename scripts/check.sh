@@ -21,7 +21,7 @@ cd "$root"
 # removed another checkout reports its files and cannot read their nolint.
 export GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint"
 
-all_modules=(models . adapters/http harness adapters/mcp internal/cmd/gotato bench/refservice apps/desktop)
+all_modules=(models . adapters/http harness adapters/mcp internal/cmd/gotato bench/refservice apps/desktop eval)
 
 if [ "$#" -gt 0 ]; then
   modules=("$@")

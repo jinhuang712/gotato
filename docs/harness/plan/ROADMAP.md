@@ -8,9 +8,9 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 - **Built ahead of its checks (`🟨 CP3`, `🟨 CP4.2`):** the 4 tools, rules and skills, and the Daemon with Detach and Reattach. Its checks are unit tests; [FEATURES.md](../FEATURES.md) names the gap of each item.
 - **Next, by checkpoint (2026-12-02):** work follows the checkpoints in their order, and inside one the order below. An item that comes up is placed under its checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
-  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command), for what the first cut built; then, after the maintainer's choice in [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) and then [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis). [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice as well.
+  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command), for what the first cut built; then [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03 and which owes curves, variants and the rest of its tasks. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits. [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice.
   2. [CP3.2: Model and headless command](#cp32-model-and-headless-command): no issue is open, and its features name their gaps.
-  3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text), which needs the task set. [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool) waits for a choice.
+  3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text), which the task set counts since 2026-12-03 and which waits for variants. [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool) waits for a choice.
   4. [CP3.4: Configuration & RCU Registry](#cp34-configuration--rcu-registry): its checks are part of I7.
   5. [CP3.5: Shared MCP Pool](#cp35-shared-mcp-pool), then [CP3.6: Judgement of the harness](#cp36-judgement-of-the-harness).
   6. [CP4.2: Sessions, Client Daemon, and Multi-Agent](#cp42-sessions-client-daemon-and-multi-agent): [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), which is also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server); [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed; then the upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)) and sub-agents ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
@@ -24,7 +24,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 ```text
 Roadmap
 ├── 🟨 CP3: The harness works with no window — decoupled services behind one command + root /eval/
-│   ├── ⬜ CP3.1: Acceptance for the harness — /eval/ task set, CLI baselines, Tier 0 checks
+│   ├── 🟨 CP3.1: Acceptance for the harness — /eval/ task set, CLI baselines, Tier 0 checks
 │   ├── 🟨 CP3.2: Model and headless command
 │   ├── 🟨 CP3.3: Tools & Shared Sandbox — minimal read, write/edit, shell + protocol tools + Scratchpad
 │   ├── 🟨 CP3.4: Configuration & RCU Registry — skills, rules, layers, atomic swaps between Runs
@@ -43,7 +43,7 @@ CP3 does not depend on CP2, the window's checkpoint, and CP4 joins both.
 
 **Status**: 🟨
 
-A first cut of the tools, the configuration and the headless command is built ahead of its checks. Still to build: the Shared MCP Pool and the root `/eval/` pipeline, before the harness is tied to the window.
+A first cut of the tools, the configuration and the headless command is built ahead of its checks. Still to build: the Shared MCP Pool and the rest of the root `/eval/` pipeline, before the harness is tied to the window.
 
 **Exit criteria** (6):
 
@@ -59,7 +59,7 @@ A first cut of the tools, the configuration and the headless command is built ah
 
 ### CP3.1: Acceptance for the harness
 
-**Status**: ⬜
+**Status**: 🟨, the first part of `/eval/` is built
 
 Scaffolds the independent root `/eval/` module, collects CLI baselines, and builds `Tier 0` checks for tools, RCU snapshots, shared MCP pools, and honest crash recording.
 
@@ -81,8 +81,6 @@ Scaffolds the independent root `/eval/` module, collects CLI baselines, and buil
 - **Constraints**
   - [R2: The harness imports no window](GOALS.md#r2-the-harness-imports-no-window): check passes.
   - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process): `Tier 0` pool check runs and fails prior to implementation.
-
-Open: [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds).
 
 ---
 

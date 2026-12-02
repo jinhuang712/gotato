@@ -1,0 +1,187 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/eval/adapter"
+	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// stubAdapter stands in for an agent: it writes solved into the workspace
+// when set, reports one request of fixed tokens, and waits for its context
+// when block is set.
+type stubAdapter struct {
+	solved string
+	block  bool
+	runs   int
+}
+
+func (s *stubAdapter) Name() string { return "stub" }
+
+func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result, error) {
+	s.runs++
+	if s.block {
+		<-ctx.Done()
+	}
+	if s.solved != "" {
+		if err := os.WriteFile(filepath.Join(job.Dir, "answer.txt"), []byte(s.solved), 0o644); err != nil {
+			return adapter.Result{}, err
+		}
+	}
+	in, out := uint64(1_000_000), uint64(0)
+	tr := trace.Trace{
+		Requests: []trace.Request{{InputTokens: &in, OutputTokens: &out}},
+		Final:    trace.Final{Status: trace.StatusCompleted},
+	}
+	return adapter.Result{Trace: tr}, nil
+}
+
+// stubTask writes a task whose check passes when answer.txt says "42".
+func stubTask(t *testing.T, root, id string) task.Task {
+	t.Helper()
+	dir := filepath.Join(root, id)
+	if err := os.MkdirAll(filepath.Join(dir, "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spec := `{"id":"` + id + `","purpose":"p","suites":["smoke"],"limit_seconds":1,"prompts":["answer"]}`
+	if err := os.WriteFile(filepath.Join(dir, "task.json"), []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "check.sh"), []byte(`test "$(cat answer.txt)" = 42`+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tk, err := task.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tk
+}
+
+// testRunner is a runner over a stub, at $1 per million input tokens.
+func testRunner(t *testing.T, a adapter.Adapter, maxCost float64) (*runner, *bytes.Buffer) {
+	t.Helper()
+	var log bytes.Buffer
+	rates := catalog.Rates{Input: 1}
+	return &runner{
+		adapter: a, dir: t.TempDir(), model: "p/m", trials: 1, maxCost: maxCost,
+		env: trace.Env{Rates: &rates}, log: &log, checkLimit: time.Minute, grace: 0,
+	}, &log
+}
+
+// A trial passes when its check passes in the workspace the agent worked in,
+// and fails, as a false completion, when the Run completed and the check did
+// not; each trial is a line of trials.jsonl with its cost.
+func TestTrialsPassOrFailByTheCheck(t *testing.T) {
+	root := t.TempDir()
+	tk := stubTask(t, root, "answer")
+	for _, solved := range []string{"42", "41"} {
+		r, _ := testRunner(t, &stubAdapter{solved: solved}, 10)
+		if err := r.runAll(context.Background(), []task.Task{tk}); err != nil {
+			t.Fatal(err)
+		}
+		lines, err := readLines(filepath.Join(r.dir, trialsFile))
+		if err != nil || len(lines) != 1 {
+			t.Fatalf("lines = %v, %v", lines, err)
+		}
+		m := lines[0].Metrics
+		if m.Pass != (solved == "42") || m.FalseCompletion == m.Pass {
+			t.Errorf("answer %s: pass %v, false completion %v", solved, m.Pass, m.FalseCompletion)
+		}
+		if m.CostUSD == nil || *m.CostUSD != 1 || lines[0].Trace.Env.Model != "p/m" {
+			t.Errorf("answer %s: cost %v, env %+v", solved, m.CostUSD, lines[0].Trace.Env)
+		}
+	}
+}
+
+// The run starts no trial once the cost so far reaches its cap, says so,
+// and returns an error.
+func TestTheRunStopsAtItsMaxCost(t *testing.T) {
+	root := t.TempDir()
+	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b"), stubTask(t, root, "c")}
+	stub := &stubAdapter{solved: "42"}
+	r, log := testRunner(t, stub, 1.5)
+	err := r.runAll(context.Background(), tasks)
+	if !errors.Is(err, errCostCap) {
+		t.Fatalf("err = %v, want the cost cap", err)
+	}
+	if stub.runs != 2 {
+		t.Errorf("trials run = %d, want 2: the second reaches the cap", stub.runs)
+	}
+	if !strings.Contains(log.String(), "1 of 3 trials not started") {
+		t.Errorf("the log does not say what was not started:\n%s", log)
+	}
+}
+
+// A trial whose agent is still running past its limit is ended and marked
+// as stopped there, and its check still decides it.
+func TestATrialPastItsLimitIsMarked(t *testing.T) {
+	tk := stubTask(t, t.TempDir(), "slow")
+	r, _ := testRunner(t, &stubAdapter{block: true}, 10)
+	start := time.Now()
+	l, err := r.trial(context.Background(), tk, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l.Trace.Process.TimedOut || l.Metrics.Pass {
+		t.Errorf("timed out %v, pass %v", l.Trace.Process.TimedOut, l.Metrics.Pass)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("the trial took %s", took)
+	}
+}
+
+// --dry-run prints the trials and runs none; a model with no rates is an
+// error before anything runs; --max-cost is required.
+func TestRunCommandChecksBeforeRunning(t *testing.T) {
+	root := t.TempDir()
+	stubTask(t, root, "a")
+	var out bytes.Buffer
+	args := []string{"--suite", "smoke", "--model", "anthropic/claude-haiku-5-5", "--max-cost", "0.1", "--tasks", root, "--trials", "2", "--dry-run"}
+	if err := runCommand(context.Background(), args, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "a #2") || !strings.Contains(out.String(), "2 trials") {
+		t.Errorf("dry run printed:\n%s", out.String())
+	}
+	noRates := []string{"--suite", "smoke", "--model", "nobody/nothing", "--max-cost", "0.1", "--tasks", root}
+	if err := runCommand(context.Background(), noRates, &out); err == nil || !strings.Contains(err.Error(), "no rates") {
+		t.Errorf("a model with no rates: %v", err)
+	}
+	noCap := []string{"--suite", "smoke", "--model", "anthropic/claude-haiku-5-5", "--tasks", root}
+	if err := runCommand(context.Background(), noCap, &out); err == nil || !strings.Contains(err.Error(), "max-cost") {
+		t.Errorf("no --max-cost: %v", err)
+	}
+}
+
+// report reads a run back as a table per task with totals, and as JSON.
+func TestReportReadsARun(t *testing.T) {
+	root := t.TempDir()
+	r, _ := testRunner(t, &stubAdapter{solved: "42"}, 10)
+	r.trials = 2
+	if err := r.runAll(context.Background(), []task.Task{stubTask(t, root, "a")}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := reportCommand([]string{r.dir}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "total") || !strings.Contains(out.String(), "$2.0000") {
+		t.Errorf("report:\n%s", out.String())
+	}
+	out.Reset()
+	if err := reportCommand([]string{r.dir, "--json"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"passes": 2`) {
+		t.Errorf("JSON report:\n%s", out.String())
+	}
+}

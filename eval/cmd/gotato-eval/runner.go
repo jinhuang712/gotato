@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"github.com/jinhuang712/gotato/eval/adapter"
+	"github.com/jinhuang712/gotato/eval/metrics"
+	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/eval/trace"
+)
+
+// trialsFile is the file of a run that holds one JSON line per trial.
+const trialsFile = "trials.jsonl"
+
+// checkFileName is where a trial's check output is kept, beside its raw
+// output.
+const checkFileName = "check.txt"
+
+// checkLimit is how long a task's check may run.
+const checkLimit = 2 * time.Minute
+
+// limitGrace is how long past its limit a trial may run before the runner
+// stops waiting on its adapter, which stops the agent at the limit itself.
+const limitGrace = 30 * time.Second
+
+// The modes of the folders and files a run writes.
+const (
+	dirMode  = 0o755
+	fileMode = 0o644
+)
+
+// errCostCap is a run that stopped at its --max-cost.
+var errCostCap = errors.New("the run stopped at its --max-cost")
+
+// runner plays trials and appends their lines to the run's trials.jsonl.
+type runner struct {
+	adapter       adapter.Adapter
+	dir           string
+	model, effort string
+	trials        int
+	maxCost       float64
+	// env is what every trial's trace records of its setting.
+	env        trace.Env
+	log        io.Writer
+	checkLimit time.Duration
+	grace      time.Duration
+
+	spent float64
+}
+
+// line is one trial, as a line of trials.jsonl.
+type line struct {
+	Task  string `json:"task"`
+	Trial int    `json:"trial"`
+	// Dir is the folder of the trial's raw output, under the run's folder.
+	Dir     string         `json:"dir"`
+	Metrics metrics.Result `json:"metrics"`
+	Trace   trace.Trace    `json:"trace"`
+}
+
+// runAll plays every trial of tasks in order. It starts no trial once the
+// cost so far reaches the cap, and then says so and returns errCostCap.
+func (r *runner) runAll(ctx context.Context, tasks []task.Task) error {
+	total := len(tasks) * r.trials
+	done := 0
+	for _, t := range tasks {
+		for n := 1; n <= r.trials; n++ {
+			if r.spent >= r.maxCost {
+				fmt.Fprintf(r.log, "stopped: $%.4f spent of the $%.2f cap; %d of %d trials not started\n", r.spent, r.maxCost, total-done, total)
+				return errCostCap
+			}
+			l, err := r.trial(ctx, t, n)
+			if err != nil {
+				return err
+			}
+			done++
+			r.note(l)
+		}
+	}
+	fmt.Fprintf(r.log, "%d trials, $%.4f, in %s\n", done, r.spent, filepath.Join(r.dir, trialsFile))
+	return nil
+}
+
+// note adds a trial's cost to the run's and prints a line about it.
+func (r *runner) note(l line) {
+	verdict := "FAIL"
+	if l.Metrics.Pass {
+		verdict = "pass"
+	}
+	cost := "cost not reported"
+	if l.Metrics.CostUSD != nil {
+		r.spent += *l.Metrics.CostUSD
+		cost = fmt.Sprintf("$%.4f", *l.Metrics.CostUSD)
+	}
+	fmt.Fprintf(r.log, "%s #%d  %s  %s  %d calls\n", l.Task, l.Trial, verdict, cost, l.Metrics.ToolCalls)
+}
+
+// trial plays one trial: a fresh workspace, the agent, the check, the
+// readings, and the line appended to trials.jsonl.
+func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
+	name := fmt.Sprintf("%s-%d", t.ID, n)
+	outDir := filepath.Join(r.dir, name)
+	if err := os.MkdirAll(outDir, dirMode); err != nil {
+		return line{}, err
+	}
+	workspace, err := newWorkspace(t)
+	if err != nil {
+		return line{}, err
+	}
+	defer func() { _ = os.RemoveAll(workspace) }()
+	tr, err := r.play(ctx, t, workspace, outDir)
+	if err != nil {
+		return line{}, err
+	}
+	pass := r.check(ctx, t, workspace, outDir)
+	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
+	return l, appendLine(filepath.Join(r.dir, trialsFile), l)
+}
+
+// play runs the agent on the task's prompt and returns its trace, with the
+// run's setting. A trial the adapter returned from past its limit is marked
+// as stopped at it.
+func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string) (trace.Trace, error) {
+	date := time.Now().Format(time.RFC3339)
+	ctx, cancel := context.WithTimeout(ctx, t.Limit()+r.grace)
+	defer cancel()
+	job := adapter.Job{Prompt: t.Prompts[0], Dir: workspace, OutDir: outDir, Model: r.model, Effort: r.effort, Limit: t.Limit()}
+	res, err := r.adapter.Run(ctx, job)
+	if err != nil {
+		return trace.Trace{}, fmt.Errorf("%s: %w", t.ID, err)
+	}
+	tr := res.Trace
+	if ctx.Err() != nil {
+		tr.Process.TimedOut = true
+	}
+	agent := orDefault(tr.Env.Agent, r.adapter.Name())
+	tr.Env = r.env
+	tr.Env.Date, tr.Env.Agent, tr.Env.Model, tr.Env.Effort = date, agent, r.model, r.effort
+	return tr, nil
+}
+
+// check runs the task's check.sh in the workspace, its output kept beside
+// the raw output, and reports whether it exited 0.
+func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir string) bool {
+	ctx, cancel := context.WithTimeout(ctx, r.checkLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/sh", t.Check())
+	cmd.Dir = workspace
+	output, err := cmd.CombinedOutput()
+	_ = os.WriteFile(filepath.Join(outDir, checkFileName), output, fileMode)
+	return err == nil
+}
+
+// appendLine appends v to path as one line of JSON.
+func appendLine(path string, v any) (err error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	_, err = f.Write(append(raw, '\n'))
+	return err
+}
