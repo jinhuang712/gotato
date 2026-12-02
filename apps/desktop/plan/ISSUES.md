@@ -29,11 +29,10 @@ Issues
     ├── ⬜ I18: A link or a path in the conversation cannot be clicked
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
-    ├── ⬜ I21: The harness still writes a result for an interrupted call
     └── ⬜ I22: The window folds the progress when a Run settles
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 11 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 10 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -273,19 +272,6 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 - next: Write a test that reloads a Session from disk and compares its prefix hash. If the hash holds, one idle timer is enough and the warm-Session lease can go.
-
----
-
-## I21: The harness still writes a result for an interrupted call
-
-- status: ⬜ open
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
-- type: task
-- why: [Decision 015](decisions/015-an-interrupted-call-is-left-to-the-model.md) leaves an interrupted call to the model, with the result the runtime works out at each load. `harness/recover.go` still writes a result of its own wording into the store, under an Instance of its own, and is one of the 3 files that go around `host.Runner`.
-- found: when the maintainer settled the question, 2026-12-02
-- touches:
-  - [F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording)
-- next: Remove the writing of results from `recover.go`, check what else of that file the runtime's takeover already does, take the file off the list in `harness/boundary_test.go`, and keep a test that kills the Daemon in a call and reads what the model is told.
 
 ---
 

@@ -145,7 +145,7 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 
 1. **Detach / Reattach (`D6.R1`):** Dropping the UI Client SSE connection mid-stream leaves the Run completing inside the Daemon, and reattaching with `after_seq` restores exact timeline continuity with 0 lost or duplicated events.
 2. **Graceful Drain Upgrade (`D6.R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
-3. **Hard Crash Recording (`D6.R4`):** Killing the Daemon via `SIGKILL` mid-tool-call leaves an explicit interrupted `ToolResult` noting unknown external side effects on the dangling `ToolCallStarted`, handing recovery judgment to the model on resume.
+3. **Hard Crash Recording (`D6.R4`):** Killing the Daemon via `SIGKILL` mid-tool-call ends the Run as interrupted and stores no result for the dangling `ToolCallStarted`; at the next message the model is told that the call stopped with unknown external side effects, and recovery judgment is the model's.
 
 **Status**: ⬜ (1 and 3 pass their tests since 2026-12-01, and 3 was also played once with a real model; 2 is not built)
 

@@ -33,7 +33,7 @@ const (
 // to grow.
 var storeImporters = []string{
 	"harness.go",  // builds the stores the runtime and the harness share
-	"recover.go",  // settles the calls a stopped Daemon left open
+	"recover.go",  // ends the Run a stopped Daemon left running
 	"sessions.go", // names store.ListQuery, which Runner.Sessions takes
 }
 

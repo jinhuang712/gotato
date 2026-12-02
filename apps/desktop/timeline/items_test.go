@@ -244,12 +244,36 @@ func TestAToolCallOfARunThatEndedIsNotRunning(t *testing.T) {
 		if started.State != c.want || waiting.State != c.want {
 			t.Fatalf("after a Run ended %s its calls are %s and %s, want %s", c.status, started.State, waiting.State, c.want)
 		}
+		if started.Interrupted || waiting.Interrupted {
+			t.Fatalf("a Run that ended %s with no cause marks a call as interrupted", c.status)
+		}
 		// A result stored after the Run's end still says how the call ended.
-		meta := map[string]string{contract.MetaInterrupted: "true"}
+		meta := map[string]string{contract.MetaExitCode: "1"}
 		s.Apply(core.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusFailed,
 			Message: resultMsg("r1", "c1", models.ToolResultStatusFailed, "stopped", meta)})
-		if started.State != timeline.ToolFailed || started.Metadata[contract.MetaInterrupted] != "true" {
+		if started.State != timeline.ToolFailed || started.Metadata[contract.MetaExitCode] != "1" {
 			t.Fatalf("after its late result the call is %s with %v", started.State, started.Metadata)
 		}
+	}
+}
+
+// A call that was running when its Run ended as interrupted is marked
+// interrupted, and one that had not started is only failed.
+func TestACallOfAnInterruptedRunIsMarked(t *testing.T) {
+	q := newSeq()
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "",
+			call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"}),
+			call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "true"}))},
+		core.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolBash},
+		core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
+	})
+	started, waiting := s.Items()[0].Tool, s.Items()[1].Tool
+	if started.State != timeline.ToolFailed || !started.Interrupted {
+		t.Fatalf("the call that ran is %s, interrupted %v", started.State, started.Interrupted)
+	}
+	if waiting.State != timeline.ToolFailed || waiting.Interrupted {
+		t.Fatalf("the call that never started is %s, interrupted %v", waiting.State, waiting.Interrupted)
 	}
 }

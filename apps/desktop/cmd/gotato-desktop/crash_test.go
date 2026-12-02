@@ -18,11 +18,11 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -220,8 +220,8 @@ func storedEvents(t *testing.T, home, session string) []core.Event {
 	return events
 }
 
-// interruptedResults returns the stored results of the call.
-func interruptedResults(events []core.Event, call models.ToolCallID) []core.ToolResultCommitted {
+// resultsOfCall returns the stored results of the call.
+func resultsOfCall(events []core.Event, call models.ToolCallID) []core.ToolResultCommitted {
 	var out []core.ToolResultCommitted
 	for _, e := range events {
 		if r, ok := e.(core.ToolResultCommitted); ok && r.CallID == call {
@@ -266,9 +266,9 @@ func buildProgram(t *testing.T) string {
 }
 
 // A Daemon killed while bash runs leaves a call with no result. The next
-// Daemon writes an interrupted result for it into the Record, once, ends the
-// Run, and the next Prompt sends that result to the model; nothing runs the
-// call again.
+// Daemon ends the Run as interrupted and stores no result for the call; the
+// next Prompt sends the model the runtime's answer for it, and nothing runs
+// the call again.
 func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	bin := buildProgram(t)
 	provider := &crashProvider{}
@@ -301,12 +301,13 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	t.Cleanup(func() { _ = second.Shutdown(ctx) })
 	// The dead Daemon counts as alive until its liveness row lapses, and the
 	// new one settles the Session then.
-	loaded := watchUntil(t, second, session.ID, answers)
+	loaded := watchUntil(t, second, session.ID, runEnded)
 	checkInterrupted(t, loaded)
 	// A second load writes nothing more.
-	watchUntil(t, second, session.ID, answers)
-	if got := interruptedResults(storedEvents(t, home, session.ID), crashCall); len(got) != 1 {
-		t.Fatalf("the Record holds %d results of the call, want 1", len(got))
+	before := len(storedEvents(t, home, session.ID))
+	watchUntil(t, second, session.ID, runEnded)
+	if after := len(storedEvents(t, home, session.ID)); after != before {
+		t.Fatalf("a second load took the Record from %d to %d Events", before, after)
 	}
 
 	if err := second.Prompt(ctx, session.ID, contract.Prompt{Text: "what happened?"}); err != nil {
@@ -323,26 +324,18 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	checkNoReplay(t, storedEvents(t, home, session.ID))
 }
 
-// answers reports whether e is a result of the call.
-func answers(e core.Event) bool {
-	r, ok := e.(core.ToolResultCommitted)
-	return ok && r.CallID == crashCall
+// runEnded reports whether e ends a Run.
+func runEnded(e core.Event) bool {
+	_, ok := e.(core.RunEnded)
+	return ok
 }
 
 // checkInterrupted checks that the Events a new Daemon serves end the Run
-// and answer the call with the interrupted result.
+// as interrupted and hold no result of the call.
 func checkInterrupted(t *testing.T, events []core.Event) {
 	t.Helper()
-	results := interruptedResults(events, crashCall)
-	if len(results) != 1 {
-		t.Fatalf("the Session holds %d results of the call, want 1; its Events: %v", len(results), kinds(events))
-	}
-	result := results[0].Message.ToolResult
-	if result == nil || result.Status != models.ToolResultStatusFailed || !result.Executed {
-		t.Fatalf("the interrupted result is %+v", result)
-	}
-	if text := models.TextOf(results[0].Message); text != harness.InterruptedToolResult {
-		t.Fatalf("the interrupted result says %q", text)
+	if results := resultsOfCall(events, crashCall); len(results) != 0 {
+		t.Fatalf("the Session holds %d stored results of the call, want none; its Events: %v", len(results), kinds(events))
 	}
 	var ended *core.RunEnded
 	for _, e := range events {
@@ -350,13 +343,13 @@ func checkInterrupted(t *testing.T, events []core.Event) {
 			ended = &r
 		}
 	}
-	if ended == nil || ended.Status == core.RunStatusCompleted {
+	if ended == nil || ended.Status != core.RunStatusFailed || ended.Cause != contract.CauseInterrupted {
 		t.Fatalf("the interrupted Run ended as %+v", ended)
 	}
 }
 
 // checkNextRequest checks that the request after the crash carries the
-// interrupted result for the call.
+// runtime's answer for the call: it stopped, and its effect is unknown.
 func checkNextRequest(t *testing.T, bodies [][]byte) {
 	t.Helper()
 	if len(bodies) != 2 {
@@ -366,7 +359,7 @@ func checkNextRequest(t *testing.T, bodies [][]byte) {
 	if !ok {
 		t.Fatalf("the request after the crash holds no result of the call: %s", bodies[1])
 	}
-	if block["is_error"] != true || !strings.Contains(string(mustJSON(block["content"])), "The Daemon stopped while this call ran") {
+	if block["is_error"] != true || !strings.Contains(string(mustJSON(block["content"])), record.StoppedToolResult) {
 		t.Fatalf("the result the model reads is %v", block)
 	}
 }

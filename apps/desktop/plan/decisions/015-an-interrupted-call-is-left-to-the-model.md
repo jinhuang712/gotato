@@ -25,4 +25,4 @@ An interrupted call is interrupted. The harness resumes nothing and writes nothi
 
 ## Consequences
 
-One mechanism answers an interrupted call, and its wording is the runtime's. The stored Record keeps the call with no result. The harness's own writing goes with [I21: The harness still writes a result for an interrupted call](../ISSUES.md#i21-the-harness-still-writes-a-result-for-an-interrupted-call).
+One mechanism answers an interrupted call, and its wording is the runtime's. The stored Record keeps the call with no result, and a Client tells it from a failed call by the cause its Run ended with. The harness still takes a Session over once, so that a Run a stopped Daemon left is stored as ended; that detour stays until the Runner has a call for it.

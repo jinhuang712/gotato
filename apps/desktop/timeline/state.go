@@ -207,7 +207,7 @@ func (s *State) runStarted(e core.RunStarted) bool {
 func (s *State) runEnded(e core.RunEnded) bool {
 	s.closeOpen(e.Time)
 	clear(s.running)
-	s.endOpen(e.Status)
+	s.endOpen(e.Status, e.Cause)
 	s.compacting = false
 	s.run.ID = e.RunID
 	s.run.Running = false

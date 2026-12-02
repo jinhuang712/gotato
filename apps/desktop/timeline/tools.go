@@ -33,15 +33,17 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 }
 
 // endOpen ends the calls that have neither ended nor got a result when
-// their Run ends: no call of a Run that ended is still running. A result
+// their Run ends: no call of a Run that ended is still running. A call that
+// was running when its Run ended as interrupted is marked so. A result
 // stored after the Run's end still says how its call ended.
-func (s *State) endOpen(status core.RunStatus) {
+func (s *State) endOpen(status core.RunStatus, cause models.ErrorCode) {
 	state := ToolFailed
 	if status == core.RunStatusCanceled {
 		state = ToolCanceled
 	}
 	for id := range s.unended {
 		if item := s.tools[id]; item != nil {
+			item.Tool.Interrupted = cause == contract.CauseInterrupted && item.Tool.State == ToolRunning
 			item.Tool.State, item.Tool.endedByRun = state, true
 		}
 	}
@@ -96,7 +98,7 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 	item.Tool.Metadata = maps.Clone(result.Metadata)
 	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
-		item.Tool.endedByRun = false
+		item.Tool.endedByRun, item.Tool.Interrupted = false, false
 	}
 	if e.Status == models.ToolResultStatusOK {
 		s.note(item.Tool)

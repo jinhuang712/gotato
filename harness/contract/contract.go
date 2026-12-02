@@ -5,6 +5,11 @@
 // harness, the headless command and the window all read the same names.
 package contract
 
+// CauseInterrupted is the cause the runtime ends a Run with when the Instance
+// that ran it stopped. A call of such a Run that was running has no result:
+// it was interrupted, and nothing says whether it took effect.
+const CauseInterrupted = "interrupted"
+
 // The IDs of the 4 environment tools and the protocol tools.
 const (
 	// ToolRead reads a file.
@@ -44,9 +49,6 @@ const (
 	MetaLog = "log"
 	// MetaSkill is the name of the skill a call loaded.
 	MetaSkill = "skill"
-	// MetaInterrupted is "true" on the result a Daemon wrote for a call that
-	// was running, or waiting to run, when the Daemon before it stopped.
-	MetaInterrupted = "interrupted"
 )
 
 // The keys of a Session's metadata that the harness writes.

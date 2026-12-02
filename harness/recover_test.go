@@ -59,10 +59,10 @@ func resultsOf(events []core.Event) map[models.ToolCallID][]models.ToolResult {
 }
 
 // A Session a stopped Daemon left in a tool call is settled when a Daemon
-// first reads it: the call that ran gets the interrupted result, the one
-// that never started a not-run result, and the Run ends. A second read, and
-// a new Daemon, write nothing more; a Session that ended cleanly is left as
-// it is.
+// first reads it: the Run ends as interrupted, and neither the call that ran
+// nor the one that never started gets a stored result. A second read, and a
+// new Daemon, write nothing more; a Session that ended cleanly is left as it
+// is.
 func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	dir := t.TempDir()
 	head := core.NewHeader("crashed", "run-1", 1)
@@ -82,13 +82,8 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 		r.do(http.MethodGet, path(contract.RuntimeRouteContext, "clean"), nil, nil)
 	}
 	settled := r.storedOf("crashed")
-	results := resultsOf(settled)
-	if got := results["c1"]; len(got) != 1 || !got[0].Executed || got[0].Status != models.ToolResultStatusFailed ||
-		got[0].SafeError != InterruptedToolResult || got[0].Metadata[contract.MetaInterrupted] != "true" {
-		t.Errorf("the call that ran has the results %+v", got)
-	}
-	if got := results["c2"]; len(got) != 1 || got[0].Executed || got[0].SafeError != NotRunToolResult {
-		t.Errorf("the call that never started has the results %+v", got)
+	if results := resultsOf(settled); len(results) != 0 {
+		t.Errorf("the harness stored results for the open calls: %+v", results)
 	}
 	if n := r.runsEnded("crashed", core.RunStatusFailed); n != 1 {
 		t.Errorf("the interrupted Run ended %d times", n)
