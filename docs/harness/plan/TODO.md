@@ -26,6 +26,13 @@ The backend comes first, and the first two block its checks.
 - **Next**: decide what bounds a shell result, with [I24: A long shell output reaches the model without its end](ISSUES.md#i24-a-long-shell-output-reaches-the-model-without-its-end); read the same on Sessions of daily work once there are some.
 - **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
+### [P2][DISCUSSION] What the Scratchpad leaves open
+
+- **Open, the path**: how the Agent learns where its Scratchpad is. The instruction is the same for every Session of a Workspace today, so they share one entry of a provider's cache; the path of one Session in it ends that, and a Notice before the first Run does not.
+- **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
+- **Next**: measure what a new Session pays with the path in the instruction and with a Notice.
+- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
+
 ## Deferred discussions
 
 Each waits for a measurement, for daily use, or for a concrete need.

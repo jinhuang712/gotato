@@ -6,7 +6,8 @@ F3: Tools
 ├── F3.2: Write and edit a file
 ├── F3.3: Protocol tools — update_session, load_skill, spawn_agent, send_message, read_agent
 ├── F3.4: Shell and shared sandbox — foreground/background commands (covers file & content search)
-└── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
+├── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
+└── F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session
 ```
 
 The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
@@ -90,3 +91,18 @@ The person configures external MCP servers and resources once; the Daemon's `MCP
 **Stories** (1):
 
 - Ten parallel sub-agents query one shared MCP database or issue tracker without spawning ten separate MCP server processes or tearing down active calls when another server reloads.
+
+---
+
+## F3.6: Scratchpad
+
+Each Session has a folder of its own on the machine its tools run on, the Scratchpad, and the folder goes when the Session is deleted. The harness keeps there what a tool produces beside its result: the log of a background task, and the whole of an output the shell cut. The Agent is told where the folder is and may write its own temporary files there, outside the Workspace. Today one folder holds these files for every Session, nothing removes them, and the Agent learns of a file only from the result that names it.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+
+**Stories** (2):
+
+- A test run prints 3,000 lines; the Agent reads the end in the result, and searches the whole of it in the Scratchpad with `rg`.
+- The person deletes a conversation, and the files its commands left go with it.

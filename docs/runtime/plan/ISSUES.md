@@ -11,7 +11,8 @@ Issues
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
 ├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
-└── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
+├── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
+└── ⬜ I8: The Context estimate counts a Tool Result's text twice, at 4 bytes a token [P2 · bug]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -79,3 +80,14 @@ Issues
 - found: by a probe of the harness's shell tool on 2026-12-02, then read in `awaitTool` and `toolCallResult` of `core/toolworker.go`; a one-off probe with a tool that returns its content the moment its context ends kept it in 0 of 200 canceled calls.
 - next: choose between attaching the progress texts the core already receives to the canceled or late result, which asks nothing of the tool, and a short bounded wait for the tool's own result; then let the harness's shell tool return what was printed.
 - related: [F1.7: Limits](../FEATURES.md#f17-limits), [F13.5: Results and progress](../FEATURES.md#f135-results-and-progress)
+
+## I8: The Context estimate counts a Tool Result's text twice, at 4 bytes a token
+
+- status: ⬜ open
+- priority: P2
+- type: bug
+- created: 2026-12-02
+- description: The estimate of a request sizes each Message as its JSON and counts 4 bytes as a token (`estimateContext` in `core/request.go`). A Tool Result Message holds its text twice, in its Parts and in its Tool Result, so the text counts twice; the wire sends it once. A reasoning signature counts as well, though a request that followed a reply with one grew by only 93 to 279 tokens at the provider. And shell output cost the provider about 1 token per 2 bytes, not 4. The errors partly cancel: on 3 recorded Sessions of the harness, the estimate of the last request was between 6% under and 14% over the provider's count.
+- found: by reading 4 recorded Sessions of the harness beside the provider's usage, 23 requests with one model, 2026-12-02.
+- next: decide whether the estimate sizes what the wire sends and not the JSON of a Message, and whether a Tool Result Message needs its text in two places of the Record.
+- related: [F4.6: Inspect the next request](../FEATURES.md#f46-inspect-the-next-request)

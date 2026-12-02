@@ -7,11 +7,17 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 ## Now & Next
 
 - **Built ahead of its checks (`🟨 CP3`, `🟨 CP4.2`):** the 4 tools, rules and skills, and the Daemon with Detach and Reattach. Its checks are unit tests; [FEATURES.md](../FEATURES.md) names the gap of each item.
-- **Next, the backend first (2026-12-02):**
-  - **Harness & `/eval/` track (`🟨 CP3`):** owed: [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
-  - It joins the window's track at [CP4: The daily tool, 0.1](../../../apps/desktop/plan/ROADMAP.md#cp4-the-daily-tool-01). Owed there: the upgrade beside a running Daemon, the MCP pool and sub-agents.
+- **Next, in this order (2026-12-02):** work is taken from the top of this list, and an item that comes up is placed in the list before it is started.
+  1. [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad), the folder of a Session and its removal with the Session: it comes first because the next item needs a place for a whole output.
+  2. [I24: A long shell output reaches the model without its end](ISSUES.md#i24-a-long-shell-output-reaches-the-model-without-its-end).
+  3. [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad), the Agent's own use of it, once [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open) is measured.
+  4. [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command), for what the first cut built.
+  5. [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own).
+  6. [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), which is also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
+  7. [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease): the test is in, and the documents are owed.
+- **Waits for a choice of the maintainer:** [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), then [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), then [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) and [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text); [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool); how the sandbox learns what a command changed, for [I17: A file a shell command changed is not shown as changed](ISSUES.md#i17-a-file-a-shell-command-changed-is-not-shown-as-changed); what slows the growth from tool results, in [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly).
+- **After those:** [CP3.5: Shared MCP Pool](#cp35-shared-mcp-pool), then in [CP4.2: Sessions, Client Daemon, and Multi-Agent](#cp42-sessions-client-daemon-and-multi-agent) the upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)) and sub-agents ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)), where the window's track joins at [CP4: The daily tool, 0.1](../../../apps/desktop/plan/ROADMAP.md#cp4-the-daily-tool-01).
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
-- **Blocking / near-term discussions in [TODO.md](TODO.md):** [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly).
 
 ---
 
@@ -21,13 +27,13 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 Roadmap
 ├── 🟨 CP3: The harness works with no window — decoupled services behind one command + root /eval/
 │   ├── ⬜ CP3.1: Acceptance for the harness — /eval/ task set, CLI baselines, Tier 0 checks
-│   ├── ⬜ CP3.2: Model and headless command
-│   ├── ⬜ CP3.3: Tools & Shared Sandbox — minimal read, write/edit, shell + protocol tools
-│   ├── ⬜ CP3.4: Configuration & RCU Registry — skills, rules, layers, atomic swaps between Runs
+│   ├── 🟨 CP3.2: Model and headless command
+│   ├── 🟨 CP3.3: Tools & Shared Sandbox — minimal read, write/edit, shell + protocol tools + Scratchpad
+│   ├── 🟨 CP3.4: Configuration & RCU Registry — skills, rules, layers, atomic swaps between Runs
 │   ├── ⬜ CP3.5: Shared MCP Pool — pooled connections with RCU connection draining
 │   └── ⬜ CP3.6: Judgement of the harness — /eval/ suite & CLI comparison
 ├── 🟨 CP4: The daily tool, 0.1 — Client–Daemon separation, Multi-Agent, and a day of work
-│   └── ⬜ CP4.2: Sessions, Client Daemon, and Multi-Agent — self-spawn, Detach/Reattach, upgrade, Set Aside, self-report
+│   └── 🟨 CP4.2: Sessions, Client Daemon, and Multi-Agent — self-spawn, Detach/Reattach, upgrade, Set Aside, self-report
 └── ⬜ CP5: Remote and extensions — multi-node cloud cluster & declarative UI boundaries
 ```
 
@@ -37,9 +43,9 @@ CP3 does not depend on CP2, the window's checkpoint, and CP4 joins both.
 
 ## CP3: The harness works with no window
 
-**Status**: ⬜
+**Status**: 🟨
 
-Not started. Builds the headless cluster services, minimal tools, RCU Service Registry, Shared MCP Pool, and root `/eval/` pipeline before tying them to the window.
+A first cut of the tools, the configuration and the headless command is built ahead of its checks. Still to build: the Shared MCP Pool and the root `/eval/` pipeline, before the harness is tied to the window.
 
 **Exit criteria** (6):
 
@@ -73,7 +79,7 @@ Scaffolds the independent root `/eval/` module, collects CLI baselines, and buil
   - [C3: Memory of a headless run against agent CLIs](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis): baseline RSS recorded.
 - **Objectives**
   - [O2: A headless run finishes a task from one command](GOALS.md#o2-a-headless-run-finishes-a-task-from-one-command): check runs.
-  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): `Tier 0` RCU check runs and fails prior to implementation.
+  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): `Tier 0` RCU check runs; the first cut of the swap was built before it, so it is not seen to fail first.
 - **Constraints**
   - [R2: The harness imports no window](GOALS.md#r2-the-harness-imports-no-window): check passes.
   - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process): `Tier 0` pool check runs and fails prior to implementation.
@@ -84,7 +90,7 @@ Open: [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task
 
 ### CP3.2: Model and headless command
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
 Connects real model endpoints and strengthens `cmd/gotato-run` as a thin Client into the harness.
 
@@ -102,26 +108,34 @@ Connects real model endpoints and strengthens `cmd/gotato-run` as a thin Client 
 
 ### CP3.3: Tools & Shared Sandbox
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
 Builds the Shared Sandbox / Execution Service with minimal environment tools (`read`, `write`, `edit`, `bash` including search via `rg`/`fd`/`find` and background tasks; no separate `search` tool) plus initial harness protocol tools (`update_session`, `load_skill`, and multi-agent protocol surface) and changed-files/read-files ledgers.
 
-**Delivers** (4):
+**Delivers** (5):
 
 - [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file)
 - [F3.2: Write and edit a file](../features/F3-tools.md#f32-write-and-edit-a-file)
 - [F3.3: Protocol tools](../features/F3-tools.md#f33-protocol-tools)
 - [F3.4: Shell](../features/F3-tools.md#f34-shell)
+- [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad)
+
+**Owed from the first cut** (2):
+
+- [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text)
+- [I24: A long shell output reaches the model without its end](ISSUES.md#i24-a-long-shell-output-reaches-the-model-without-its-end)
 
 **Exit criteria** (1):
 
 - `Tier 0` tests of the 4 minimal environment tools, protocol tools, and crash recording pass.
 
+Open: [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
+
 ---
 
 ### CP3.4: Configuration & RCU Registry
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
 Builds disk configuration layers (`Global`, `Workspace`, `Folder`), on-demand `load_skill`, and the `Service Registry` (`atomic.Pointer[CatalogSnapshot]`, per-Run `Acquire`/`Release`).
 
@@ -182,7 +196,7 @@ Runs the `/eval/` suite (`Tier 0`–`Tier 3` as authorized) across the headless 
 
 A part of [CP4: The daily tool, 0.1](../../../apps/desktop/plan/ROADMAP.md#cp4-the-daily-tool-01), which joins the window and the harness.
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
 Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`), per-PID Unix socket + `adapters/http` SSE (`after_seq`) transport, zero-downtime `NotWriter` / Safe-Point draining upgrades, conversation-only left sidebar with `SettingsPanel` (`S6`), 30m/cold-cache `Set Aside` + lease-based Daemon exit, Shared Orchestration Multi-Agent delegation (`spawn_agent`, `send_message`, `read_agent`, `Notice` wakeup), and Objective vs Semantic state (`update_session` via Runtime `I3`). Multi-Workspace sidebar trees (`F2.1`) and manual `Done`/`Archived` groups stay deferred past v0.1.
 
@@ -203,6 +217,11 @@ Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`),
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly)
   - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
+
+**Owed from the first cut** (2):
+
+- [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux)
+- [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease)
 
 Open: [How a quick Session for a small job starts](../../../apps/desktop/plan/TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 
