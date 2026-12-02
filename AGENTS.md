@@ -296,7 +296,7 @@ A link points to what the document rests on, and a reference that the table allo
 | `FEATURES.md` (and `features/*.md`) | the guidelines it rests on, a stance of `PHILOSOPHY.md` only where it forces a feature, and down to its specs and decisions |
 | `plan/GOALS.md`, `plan/ROADMAP.md`, `plan/ISSUES.md`, `plan/TODO.md` | each other, `FEATURES.md` and `DESIGNS.md`; a goal up to the wants of `PROPOSAL.md` it serves; a checkpoint down to the features/issues it delivers |
 | `specs/` | up to the document they serve, and down to their decisions |
-| `plan/decisions/` | up to the document they serve, never beside them; a link may be repaired when a document moves, and the words stay |
+| `plan/decisions/` | up to the document they serve, never beside them |
 | Root `README.md` / `ROADMAP.md` | top-level docs and product-line entry points (`docs/runtime/`, `apps/desktop/`, `examples/`, `bench/`, `internal/cmd/gotato/`, `skills/`) |
 | Product `README.md` | every document of that product once in *Docs* |
 | `AGENTS.md` | `ROADMAP.md`, product `AGENTS.md`, and the docs in its fast-path read order |

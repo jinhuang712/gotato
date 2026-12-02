@@ -1,6 +1,6 @@
 # 008. Agents are flat, and the application composes them
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 Roles, hierarchy, orchestration, task structure and memory differ for every application. A runtime type for any of them is weight that each service embedding Gotato carries, and it would ship one application's idea of the others' work.

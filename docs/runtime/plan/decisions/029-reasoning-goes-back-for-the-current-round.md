@@ -1,6 +1,6 @@
 # 029. Reasoning goes back for the current Round where the provider allows it
 
-Decided: 2026-10-18    Status: current
+Decided: 2026-10-18
 
 ## The problem
 A thinking model writes a lot of reasoning. A Session can live for weeks, so reasoning sent back on every Turn fills the window, and the bill, long after it stopped helping.

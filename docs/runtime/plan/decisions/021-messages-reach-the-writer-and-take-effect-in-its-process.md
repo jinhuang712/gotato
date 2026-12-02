@@ -1,6 +1,6 @@
 # 021. Steer lands at a Turn boundary, Interrupt and Stop at once, and a late message starts a new Run
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 A Session's messages reach its writer through the load balancer's hash, so each kind can take effect in the writer's own process. The question is what happens to a message that arrives during a Run, and whether it waits in the store.

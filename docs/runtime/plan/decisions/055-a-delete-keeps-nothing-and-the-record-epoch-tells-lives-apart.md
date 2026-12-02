@@ -1,6 +1,6 @@
 # 055. A delete keeps nothing, and the Record epoch tells two lives of an ID apart
 
-Decided: 2026-11-04    Status: current
+Decided: 2026-11-04
 
 ## The problem
 A delete removes a Record, and a caller that chooses its own IDs (one Session per chat thread, say) may create the ID again. Outside the store, something can still hold the old Record: a client that resumes a stream from a number, a fork or a spilled result that points into it by position. Read against the new Record, each would get another conversation and not notice.

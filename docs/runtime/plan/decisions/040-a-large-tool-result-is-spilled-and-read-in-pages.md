@@ -1,6 +1,6 @@
 # 040. A large Tool Result is spilled into the Record, and read in pages
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 A tool can return far more than a Context should hold, and the Context is built from the Record on every Turn. A result over one page, about 8K tokens, would stay in every later request or be refused for its size.

@@ -1,6 +1,6 @@
 # 003. Gotato owns the shapes, and adapters own storage and telemetry
 
-Decided: 2026-10-15    Status: current
+Decided: 2026-10-15
 
 ## The problem
 Databases model schemas differently, and teams run different telemetry stacks. Neither belongs in the core.

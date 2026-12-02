@@ -1,6 +1,6 @@
 # 017. The Record is an append-only log
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 A save has to cost the size of what changed, and a stale copy has to fail instead of overwriting a newer one.

@@ -1,6 +1,6 @@
 # 019. One writer per Session, by a claim with an epoch
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 A second instance must stop before it calls the model, and a writer that lost its claim must not append. We studied how seven Go systems do this. The closest are CockroachDB's per-node liveness record, whose epoch ends all of a node's leases at once, and Temporal's range ID, which every write checks.

@@ -1,6 +1,6 @@
 # 036. A warm copy is a cache with a head check, not a lock
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 After a Run, the live Session can stay in memory so the next message finds its queue, tools and Transcript ready. The question is what the copy may claim while it waits.

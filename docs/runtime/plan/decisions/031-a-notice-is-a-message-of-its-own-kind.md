@@ -1,6 +1,6 @@
 # 031. A notice is a Message of its own kind, kept in the Record
 
-Decided: 2026-10-18    Status: current
+Decided: 2026-10-18
 
 ## The problem
 Gotato and the service sometimes have to tell the model something the user did not say: the last reply was cut at the output limit, the user has been away for hours, or something happened outside the conversation.

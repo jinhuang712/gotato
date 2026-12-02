@@ -1,6 +1,6 @@
 # 013. A conformance suite ships with the store contract
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 The store is the truth and each team backs it with its own adapter, so a team needs a way to know its adapter keeps what Gotato relies on.

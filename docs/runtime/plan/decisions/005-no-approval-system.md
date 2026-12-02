@@ -1,6 +1,6 @@
 # 005. The Effect cap and tools that check their own arguments replace an approval system
 
-Decided: 2026-10-15    Status: current
+Decided: 2026-10-15
 
 ## The problem
 Purpose-built agents have tools the team chooses and writes. A Run that pauses for a person adds a waiting state to every Session, and treats a broken stack as normal.

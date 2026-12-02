@@ -1,6 +1,6 @@
 # 002. The store is the truth, and memory is a cache
 
-Decided: 2026-10-15    Status: current
+Decided: 2026-10-15
 
 ## The problem
 A Session behaves like a live unit while it is in use and like a record while it waits. A message that arrives mid-Run needs a queue, a stream and a status to meet. Anything held only in memory is lost with its instance.

@@ -1,6 +1,6 @@
 # 039. A Tool is the unit of loading, found through a catalog
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 The tool list comes before the Transcript, so every tool definition in it is read on every request, and a change to it makes the provider read everything after it again. A service that connects MCP servers can offer hundreds of tools.

@@ -1,6 +1,6 @@
 # 028. Every step is written as it happens, as facts and a log
 
-Decided: 2026-10-17    Status: current
+Decided: 2026-10-17
 
 ## The problem
 A crash should lose as little as it can, and a rebuild should read only what it needs.

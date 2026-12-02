@@ -1,6 +1,6 @@
 # 014. A tool above the Effect cap is hidden from the model
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 The cap decides which tools a model may use. A tool above it can be refused when called, or never shown.

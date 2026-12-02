@@ -1,6 +1,6 @@
 # 016. `gotato.Session` is the live unit, and `session.Record` is what the store keeps
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 The object a caller builds and talks to has an ID, a Status and a state machine, a queue for Steer and FollowUp, a Transcript, a `ContextBuilder` and tools. It is what the glossary calls a Session. The stored thing needs another name.

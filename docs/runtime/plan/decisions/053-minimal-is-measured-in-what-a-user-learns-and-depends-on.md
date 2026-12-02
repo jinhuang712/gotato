@@ -1,6 +1,6 @@
 # 053. Minimal is measured in what a user learns and depends on, not in lines
 
-Decided: 2026-11-03    Status: current
+Decided: 2026-11-03
 
 ## The problem
 Gotato calls itself minimal, and [guideline 5](../../DESIGNS.md#5-keep-subtracting) asks only whether a feature should exist. On 2026-11-03 the shipped packages held about 32,000 lines (22,000 without comments and blank lines) and the core package `gotato` exported 217 names, and nothing said whether that was still minimal.

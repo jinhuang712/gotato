@@ -1,6 +1,6 @@
 # 004. An Agent is a definition, and a Session is the live unit
 
-Decided: 2026-10-15    Status: current
+Decided: 2026-10-15
 
 ## The problem
 Agent APIs in wide use name a definition and its running instance differently from Gotato's first code. A reader who knows those APIs would need a note for every term.

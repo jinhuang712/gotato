@@ -1,6 +1,6 @@
 # 009. One Loop, extended at fixed stages, with a concrete type until a second one exists
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 A better model makes the Loop better with no code change, while every node of a graph is code someone keeps. Every interface drawn early is a guess about the future, and every extension point is weight for each embedding service.

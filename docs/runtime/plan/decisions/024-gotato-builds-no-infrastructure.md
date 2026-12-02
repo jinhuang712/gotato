@@ -1,6 +1,6 @@
 # 024. Correctness is Gotato's, routing is the infrastructure's
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 Running a Session on many instances raises two problems: getting a request to the right instance, and keeping the Session correct once it is there. The first is infrastructure that every team already runs.

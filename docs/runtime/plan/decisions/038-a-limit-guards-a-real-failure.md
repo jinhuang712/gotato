@@ -1,6 +1,6 @@
 # 038. A limit guards a real failure, and sizes follow the model's window
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 A cap that fits no real failure either cuts off work that was going well or never fires. Four caps stopped a Run that goes on without end: Turns, tool calls, the size of a Tool Result and a Run's time.

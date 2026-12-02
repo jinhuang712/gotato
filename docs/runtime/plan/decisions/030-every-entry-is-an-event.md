@@ -1,6 +1,6 @@
 # 030. Every Entry is an Event, and the Record is the Session's Event log
 
-Decided: 2026-10-18    Status: current
+Decided: 2026-10-18
 
 ## The problem
 A Session's Record and its Events tell the same story. Kept apart, they say it twice under two sets of names, and an Event number that counts within one Run means nothing to another instance.

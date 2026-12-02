@@ -1,6 +1,6 @@
 # 037. When the hash missed, the answer names the writer
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 Decision [021](021-messages-reach-the-writer-and-take-effect-in-its-process.md) relies on the load balancer's hash. A caller that cannot route by Session, such as a chat bot whose platform delivers events to any instance, can still reach an instance that is not the writer.

@@ -8,16 +8,16 @@ A file is short, under one page, in plain words:
 
 ```text
 # NNN. <the choice, as a statement>
-Decided: YYYY-MM-DD    Status: current | superseded by NNN
+Decided: YYYY-MM-DD
 ## The problem        the force or limit, in one or two sentences
-## The choice         what we chose, in a sentence or two
+## The choice         what we chose, in a few sentences, or one line per fork
 ## Not chosen         one line per alternative: what it is, and why not
 ## Consequences       what it makes easy, and what it makes hard
 ```
 
 - **Numbers are never reused.** They are three digits, zero padded, in the order of the Decided date; decisions of one day are ordered by when they were first written.
-- **A decision is not rewritten.** When a later decision replaces it, the old file stays and its status says `superseded by NNN`.
-- **A link may be repaired.** A decision's links to other documents follow those documents when they move, and the decision's own words stay as they are.
+- **A decision that a later one replaces is deleted.** The later one carries what still holds of it, and git keeps the old file.
+- **A decision holds the choice and its reasons.** The steps that carried it out, the signatures and the defaults belong to git, the code and the specs, so a decision may be shortened, and its choice and its reasons stay.
 - **The date is the decision's identity,** not a story. A file says what we chose and why, and leaves the history to git.
 
 ## The index
@@ -65,7 +65,6 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [039](039-tools-load-one-by-one-from-a-catalog.md) | 2026-10-25 | A Tool is the unit of loading, found through a catalog |
 | [040](040-a-large-tool-result-is-spilled-and-read-in-pages.md) | 2026-10-25 | A large Tool Result is spilled into the Record, and read in pages |
 | [041](041-a-read-only-bash-for-large-results-is-another-project.md) | 2026-10-27 | A bash for large results lives in its own project |
-| [042](042-a-models-profile-is-its-own-value-apart-from-the-connection.md) | 2026-11-02 | A model's profile is its own value, apart from the connection to it |
 | [043](043-compaction-moves-content-out-and-never-makes-it-unreadable.md) | 2026-11-02 | Compaction moves content out of the Context and never makes it unreadable |
 | [044](044-an-agent-profile-and-a-task-spec-are-registered-inline-or-from-a-store.md) | 2026-11-02 | An Agent profile and a task spec are registered inline or from a store |
 | [045](045-the-gateway-is-layered-and-each-layer-can-be-replaced.md) | 2026-11-02 | The gateway is four layers a team can replace, over one core description of the model |
@@ -84,6 +83,5 @@ Decided: YYYY-MM-DD    Status: current | superseded by NNN
 | [058](058-the-extensions-of-a-package-are-one-file-in-a-layer-of-its-own.md) | 2026-11-27 | The Extensions of a package are one file, in a file layer of its own |
 | [059](059-a-name-is-exported-for-one-of-three-reasons.md) | 2026-11-27 | A name is exported for one of three reasons |
 | [060](060-gotato-is-a-monorepo-with-applications-under-apps.md) | 2026-11-29 | Gotato is a monorepo with applications under `apps/` |
-| [061](061-gotato-is-cut-by-who-deploys-it.md) | 2026-12-01 | Gotato is cut by who deploys it: the values of an agent, a model layer, a runtime, a harness and a UI |
 | [062](062-the-libraries-release-as-one-train-on-the-newest-go.md) | 2026-12-01 | The libraries release as one train, on the newest Go |
 | [063](063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md) | 2026-12-01 | The tree is cut by units, and the model layer stands alone |

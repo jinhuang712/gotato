@@ -947,7 +947,7 @@ The model bridge reads nothing from an address or a name. The team states what a
 
 - **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [042 A model's profile is its own value](plan/decisions/042-a-models-profile-is-its-own-value-apart-from-the-connection.md), [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+- **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
 
 **Stories:**
 
@@ -1028,7 +1028,7 @@ The team states how long its provider keeps the prompt cache, once, on the model
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
 - **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [042 A model's profile is its own value](plan/decisions/042-a-models-profile-is-its-own-value-apart-from-the-connection.md)
+- **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
 
 **Stories:**
 

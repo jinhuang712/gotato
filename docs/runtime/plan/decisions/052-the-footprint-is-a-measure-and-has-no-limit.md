@@ -1,6 +1,6 @@
 # 052. The footprint is a measure and has no limit
 
-Decided: 2026-11-03    Status: current
+Decided: 2026-11-03
 
 ## The problem
 A reflection bug put 1.6 MB into the reference service (10.6 MB, and 9.0 MB after the fix) and was found by a measurement made by hand. The footprint goal only records a value, so nothing failed. The question was whether it should fail past a limit, under [guideline 5](../../DESIGNS.md#5-keep-subtracting).

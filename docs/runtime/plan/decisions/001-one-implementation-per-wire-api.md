@@ -1,6 +1,6 @@
 # 001. A provider is configuration, and Gotato implements each wire API once
 
-Decided: 2026-09-17    Status: current
+Decided: 2026-09-17
 
 ## The problem
 Many vendors offer models, and the list keeps growing. Code for each vendor never ends, and each vendor SDK lands its dependencies in every service that embeds Gotato.

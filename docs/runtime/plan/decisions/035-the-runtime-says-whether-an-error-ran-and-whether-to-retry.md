@@ -1,6 +1,6 @@
 # 035. The runtime sets whether an error ran and whether a retry may succeed
 
-Decided: 2026-10-25    Status: current
+Decided: 2026-10-25
 
 ## The problem
 A caller that gets an error has two questions before it reads the code: did anything happen, and may I try again? The first decides whether the same request can go to another instance without running twice. Both answers depend on where the error was made.

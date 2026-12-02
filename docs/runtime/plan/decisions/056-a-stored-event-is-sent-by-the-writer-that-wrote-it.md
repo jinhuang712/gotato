@@ -1,6 +1,6 @@
 # 056. A stored Event is sent by the Writer that wrote it
 
-Decided: 2026-11-04    Status: current
+Decided: 2026-11-04
 
 ## The problem
 A Session's stored Events reached its Feed from two senders: the live Session sent what it wrote, and the host's Writer sent what it wrote outside the Session (a claim, a release, a notice, a compaction). Two senders could interleave, so a subscriber had to sort and drop duplicates on top of the catch-up it needs anyway when another Instance wrote.

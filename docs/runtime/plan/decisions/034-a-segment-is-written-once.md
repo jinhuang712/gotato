@@ -1,6 +1,6 @@
 # 034. A Segment is written once, and a Checkpoint points to it
 
-Decided: 2026-10-24    Status: current
+Decided: 2026-10-24
 
 ## The problem
 A provider's prompt cache reads bytes, so a Segment is only useful if its bytes never change.

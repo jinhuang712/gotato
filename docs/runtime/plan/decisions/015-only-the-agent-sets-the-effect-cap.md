@@ -1,6 +1,6 @@
 # 015. Only the Agent sets the Effect cap
 
-Decided: 2026-10-16    Status: current
+Decided: 2026-10-16
 
 ## The problem
 Someone has to set the cap. It could be the Agent's definition, or also each Session.
