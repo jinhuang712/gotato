@@ -26,8 +26,10 @@ import (
 
 // The limits a result is held to.
 const (
-	// maxResultBytes is the most text a read returns.
-	maxResultBytes = 50 * 1024
+	// maxReadBytes is the most file text a read returns. With its closing note
+	// a result stays within the default page of a ReadBack (32 KiB), past which
+	// the runtime would move it out of the Context and keep only its start.
+	maxReadBytes = 30 * 1024
 	// maxOutputBytes is the most of a command's output a result holds. It is
 	// half the default page of a ReadBack, past which the runtime would move
 	// the result out of the Context and keep only its start.
@@ -93,7 +95,7 @@ func (s *Sandbox) Tools() []models.Tool {
 
 // The descriptions the model reads.
 const (
-	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 50 KiB; " +
+	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 30 KiB; " +
 		"when lines remain it ends with a line that gives the offset to read on from."
 	writeDescription = "Creates a file inside the workspace or your Scratchpad, or replaces its whole content, creating " +
 		"missing directories. To change part of a file, use edit."

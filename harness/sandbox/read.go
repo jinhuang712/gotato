@@ -86,7 +86,7 @@ type window struct {
 
 // fileLine is one line of a file as nextLine read it.
 type fileLine struct {
-	text  []byte // the line with its line end, at most maxResultBytes+1 bytes of it
+	text  []byte // the line with its line end, at most maxReadBytes+1 bytes of it
 	size  int    // the line's length without its line end
 	whole bool   // text holds the whole line
 	none  bool   // the file had no more lines
@@ -103,14 +103,14 @@ func (w *window) add(n int, l fileLine) bool {
 		w.full = true
 		return false
 	}
-	if l.whole && w.text.Len()+len(line) <= maxResultBytes {
+	if l.whole && w.text.Len()+len(line) <= maxReadBytes {
 		w.text.Write(line)
 		w.last = n
 		return true
 	}
 	w.full = true
 	if w.last == 0 {
-		cut := cutRunes(line, maxResultBytes)
+		cut := cutRunes(line, maxReadBytes)
 		w.text.Write(cut)
 		fmt.Fprintf(&w.text, "\n[Line %d was cut at %d of %d bytes. Read the rest with bash, for example: cut -c %d- on that line.]\n",
 			n, len(cut), l.size, len(cut)+1)
@@ -189,14 +189,14 @@ func eachLine(r *bufio.Reader, fn func(n int, l fileLine) bool) (int, error) {
 	}
 }
 
-// nextLine reads one line, keeping at most maxResultBytes+1 of its bytes.
+// nextLine reads one line, keeping at most maxReadBytes+1 of its bytes.
 func nextLine(r *bufio.Reader) (fileLine, error) {
 	var l fileLine
 	total := 0
 	for {
 		piece, err := r.ReadSlice('\n')
 		total += len(piece)
-		if room := maxResultBytes + 1 - len(l.text); room > 0 {
+		if room := maxReadBytes + 1 - len(l.text); room > 0 {
 			l.text = append(l.text, piece[:min(room, len(piece))]...)
 		}
 		if errors.Is(err, bufio.ErrBufferFull) {

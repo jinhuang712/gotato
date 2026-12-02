@@ -17,11 +17,10 @@ Issues
     ├── ⬜ I17: A file a shell command changed is not shown as changed
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
-    ├── ⬜ I23: A message sent between two Runs starts a Run of its own
-    └── ⬜ I25: A long read is cut a second time by the runtime
+    └── ⬜ I23: A message sent between two Runs starts a Run of its own
 ```
 
-Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -130,16 +129,3 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - touches:
   - [F1.6: Control a Run in flight](../../../apps/desktop/features/F1-conversation.md#f16-control-a-run-in-flight)
 - next: Know from the watch that a Run left messages queued, or ask the Runner whether it holds the Session, and write a test that sends the message inside the gap.
-
----
-
-## I25: A long read is cut a second time by the runtime
-
-- status: ⬜ open
-- checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
-- type: bug
-- why: `read` returns at most 50 KiB or 2,000 lines, and ends with a line that gives the offset to read on from. The runtime moves a result longer than one page of 32 KiB out of the Context, and leaves its first 8,000 bytes with a ref. A probe with a fake model and the real tool read a file of 3,000 lines and 114 KB: the model was sent 8,140 bytes, the first 211 lines, and a note to read 2 pages with `read_result`, and the line with the offset was at the end of the second page. A read the model asked for in one call takes 3, and two ways of paging meet, the tool's offset and the runtime's pages.
-- found: by a probe, while the shell tool was given a cut that the runtime leaves whole, 2026-12-03
-- touches:
-  - [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file)
-- next: Decide what a read returns at most, so that the runtime leaves it whole, with [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly). Then keep the probe as a test.

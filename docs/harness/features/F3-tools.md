@@ -16,7 +16,7 @@ The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox
 
 ## F3.1: Read a file
 
-The Agent reads files within workspace/sandbox scope via `read`, with range/line windowing for large files. Code automatically records read/referenced paths into the Session's `Files` ledger.
+The Agent reads files within workspace/sandbox scope via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)

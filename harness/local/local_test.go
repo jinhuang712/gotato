@@ -3,6 +3,7 @@ package local_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -217,6 +218,49 @@ func TestALongOutputReachesTheModelWithItsStartAndItsEnd(t *testing.T) {
 	whole, err := os.ReadFile(saved)
 	if err != nil || strings.Count(string(whole), "\n") != 1000 {
 		t.Fatalf("the saved file holds %d lines (%v), want 1000", strings.Count(string(whole), "\n"), err)
+	}
+}
+
+// A read of a long file reaches the model whole, from the file's first line to
+// the closing line that gives the offset to read on from: its result stays
+// within a page, so the runtime does not move it out of the Context.
+func TestALongReadReachesTheModelWithItsContinuation(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolRead, contract.ReadArgs{Path: "long.txt"})),
+		testkit.Text("read"),
+	)
+	cfg, workspace := desk(t, model)
+	var file strings.Builder
+	for i := 1; i <= 3000; i++ {
+		fmt.Fprintf(&file, "line %04d %s\n", i, strings.Repeat("x", 27))
+	}
+	write(t, filepath.Join(workspace, "long.txt"), file.String())
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "read the long file", model, 2)
+
+	results := testkit.ToolResults(model.Requests()[1])
+	if len(results) != 1 {
+		t.Fatalf("the model was sent %d tool results, want 1", len(results))
+	}
+	text := results[0]
+	if strings.Contains(text, "read_result") || !strings.HasPrefix(text, "line 0001 ") {
+		t.Fatalf("the model was sent %d bytes, moved out of the Context or without the start:\n%.80s\n...\n%s", len(text), text, text[max(0, len(text)-120):])
+	}
+	body, note, _ := strings.Cut(text, "\n[Lines 1-")
+	var last int
+	if _, err := fmt.Sscanf(note, "%d of 3000. Read on with offset=%d.]", &last, new(int)); err != nil {
+		t.Fatalf("the result does not end with a continuation line (%v):\n%s", err, text[max(0, len(text)-120):])
+	}
+	if want := fmt.Sprintf("[Lines 1-%d of 3000. Read on with offset=%d.]", last, last+1); !strings.HasSuffix(text, want) {
+		t.Fatalf("the result ends %q, want a line %q", text[max(0, len(text)-60):], want)
+	}
+	if !strings.HasSuffix(body, fmt.Sprintf("line %04d %s", last, strings.Repeat("x", 27))) || last >= 3000 {
+		t.Fatalf("the last line of the text is not line %d of the file", last)
 	}
 }
 

@@ -53,21 +53,42 @@ func TestReadDefaultLimit(t *testing.T) {
 	}
 }
 
-// A read stops at 50 KiB on a line end, and cuts a single long line with a note.
+// pageBytes is the default page of a ReadBack, the most a result may hold for
+// the runtime to leave it whole in the Context.
+const pageBytes = 32 * 1024
+
+// A read stops at 30 KiB on a line end, and cuts a single long line with a note.
 func TestReadByteCap(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	line := strings.Repeat("x", 99) + "\n"
 	writeFile(t, filepath.Join(ws, "wide.txt"), strings.Repeat(line, 1000))
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "wide.txt"})
 	text := textOf(r)
-	body, note, _ := strings.Cut(text, "[Lines 1-512 of 1000.")
-	if note == "" || len(body) > maxResultBytes || !strings.HasSuffix(body, "\n") {
+	body, note, _ := strings.Cut(text, "[Lines 1-307 of 1000.")
+	if note == "" || len(body) > maxReadBytes || !strings.HasSuffix(body, "\n") {
 		t.Fatalf("cut wrong: %d bytes, tail %q", len(body), text[len(text)-80:])
 	}
 
-	writeFile(t, filepath.Join(ws, "long.txt"), strings.Repeat("y", 2*maxResultBytes)+"\nend\n")
+	writeFile(t, filepath.Join(ws, "long.txt"), strings.Repeat("y", 2*maxReadBytes)+"\nend\n")
 	r = call(t, s, contract.ToolRead, contract.ReadArgs{Path: "long.txt"})
-	wantContains(t, r, "[Line 1 was cut at 51200 of 102400 bytes.", "Read on with offset=2.]")
+	wantContains(t, r, "[Line 1 was cut at 30720 of 61440 bytes.", "Read on with offset=2.]")
+}
+
+// A read result, closing note included, stays within one page for a file of
+// many lines and for a file whose first line is longer than the bound.
+func TestReadResultStaysWithinOnePage(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	writeFile(t, filepath.Join(ws, "many.txt"), strings.Repeat(strings.Repeat("x", 99)+"\n", 3000))
+	writeFile(t, filepath.Join(ws, "long.txt"), strings.Repeat("y", 1<<20)+"\nend\n")
+	for _, name := range []string{"many.txt", "long.txt"} {
+		r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: name})
+		wantStatus(t, r, models.ToolResultStatusOK)
+		got := len(textOf(r))
+		t.Logf("%s: %d bytes", name, got)
+		if got > pageBytes {
+			t.Errorf("%s: the result holds %d bytes, want at most %d", name, got, pageBytes)
+		}
+	}
 }
 
 // Binary files, images, directories and missing files are failed results
