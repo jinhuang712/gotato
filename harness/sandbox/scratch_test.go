@@ -191,37 +191,35 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 }
 
 // A path in another Session's Scratchpad, or in the scratch directory itself,
-// is refused by write and edit like any path outside the workspace, and
-// nothing is written or changed.
-func TestWriteAndEditRefuseAnotherSessionsScratchpad(t *testing.T) {
-	s, ws := newTestSandbox(t)
+// is written and edited like any path outside the workspace, and the result
+// names it by its absolute path, not by the variable.
+func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
+	s, _ := newTestSandbox(t)
 	other := filepath.Join(s.cfg.ScratchDir, "b", "x.txt")
 	writeFile(t, other, "kept\n")
-	for _, path := range []string{other, filepath.Join(s.cfg.ScratchDir, "b", "new.txt"), filepath.Join(s.cfg.ScratchDir, "a")} {
-		r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: path, Content: "x"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantStatus(t, r, models.ToolResultStatusFailed)
-		wantContains(t, r, ws, "$"+contract.ScratchpadEnv)
-	}
-	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: other, Edits: []contract.Replacement{{OldText: "kept", NewText: "lost"}}}})
+	fresh := filepath.Join(s.cfg.ScratchDir, "b", "new.txt")
+	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: fresh, Content: "x\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	if got := readFile(t, other); got != "kept\n" {
-		t.Errorf("the other Session's file reads %q", got)
+	wantStatus(t, r, models.ToolResultStatusOK)
+	wantContains(t, r, "Wrote "+fresh)
+	if got := readFile(t, fresh); got != "x\n" {
+		t.Errorf("the new file reads %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(s.cfg.ScratchDir, "b", "new.txt")); !os.IsNotExist(err) {
-		t.Errorf("a refused write left a file in the other Scratchpad: %v", err)
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: other, Edits: []contract.Replacement{{OldText: "kept", NewText: "changed"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, other); got != "changed\n" {
+		t.Errorf("the other Session's file reads %q", got)
 	}
 }
 
-// A symbolic link inside the Scratchpad that points outside the workspace and
-// the Scratchpad is refused by write and edit, and the file it points to is
-// not changed.
-func TestWriteAndEditRefuseALinkOutOfTheScratchpad(t *testing.T) {
+// A symbolic link inside the Scratchpad that points elsewhere is written and
+// edited through.
+func TestWriteAndEditFollowALinkOutOfTheScratchpad(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	outside := t.TempDir()
 	writeFile(t, filepath.Join(outside, "x.txt"), "kept\n")
@@ -233,17 +231,20 @@ func TestWriteAndEditRefuseALinkOutOfTheScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(pad, "escape", "x.txt")
-	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: path, Content: "lost"}})
+	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, Edits: []contract.Replacement{{OldText: "kept", NewText: "edited"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, Edits: []contract.Replacement{{OldText: "kept", NewText: "lost"}}}})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: filepath.Join(pad, "escape", "y.txt"), Content: "new\n"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	if got := readFile(t, filepath.Join(outside, "x.txt")); got != "kept\n" {
-		t.Errorf("the file outside reads %q", got)
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, filepath.Join(outside, "x.txt")); got != "edited\n" {
+		t.Errorf("x.txt reads %q", got)
+	}
+	if got := readFile(t, filepath.Join(outside, "y.txt")); got != "new\n" {
+		t.Errorf("y.txt reads %q", got)
 	}
 }

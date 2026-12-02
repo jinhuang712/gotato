@@ -97,9 +97,9 @@ func (s *Sandbox) Tools() []models.Tool {
 const (
 	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 30 KiB; " +
 		"when lines remain it ends with a line that gives the offset to read on from."
-	writeDescription = "Creates a file inside the workspace or your Scratchpad, or replaces its whole content, creating " +
+	writeDescription = "Creates a file, or replaces its whole content, creating " +
 		"missing directories. To change part of a file, use edit."
-	editDescription = "Replaces exact pieces of text in a file inside the workspace or your Scratchpad. Give old_text " +
+	editDescription = "Replaces exact pieces of text in a file. Give old_text " +
 		"and new_text for one replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
 		"call; either every replacement applies or none does."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
@@ -248,9 +248,11 @@ func (s *Sandbox) expand(session models.SessionID, path string) string {
 	return path
 }
 
-// resolve returns path as an absolute cleaned path, relative to ws when it is
-// relative.
-func resolve(ws, path string) string {
+// resolvePath returns path as an absolute cleaned path, as every file tool
+// reads it: the Scratchpad's variable expanded, and a relative path taken
+// against ws.
+func (s *Sandbox) resolvePath(session models.SessionID, ws, path string) string {
+	path = s.expand(session, path)
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(ws, path)
 	}

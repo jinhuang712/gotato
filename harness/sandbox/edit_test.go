@@ -90,7 +90,8 @@ func TestEditRefusals(t *testing.T) {
 	}
 }
 
-// An edit of a missing file or outside the workspace is refused.
+// An edit of a missing file is refused, and one of a file outside the
+// workspace is applied.
 func TestEditMissingAndOutside(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "nope.txt", Edits: []contract.Replacement{{OldText: "a", NewText: "b"}}})
@@ -100,9 +101,9 @@ func TestEditMissingAndOutside(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "o.txt")
 	writeFile(t, outside, "a\n")
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{Path: outside, Edits: []contract.Replacement{{OldText: "a", NewText: "b"}}})
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "inside")
-	if readFile(t, outside) != "a\n" {
-		t.Fatal("outside file changed")
+	wantStatus(t, r, models.ToolResultStatusOK)
+	wantContains(t, r, "Edited "+outside)
+	if readFile(t, outside) != "b\n" {
+		t.Fatal("outside file not changed")
 	}
 }

@@ -54,22 +54,40 @@ func TestWriteReplacesKeepingMode(t *testing.T) {
 	}
 }
 
-// A write outside the workspace, directly or through a symbolic link, is a
-// failed result that names the workspace, and nothing is written.
-func TestWriteRefusesOutsideWorkspace(t *testing.T) {
+// A write outside the workspace, by an absolute path, a relative path that
+// leaves it, or a symbolic link, succeeds and reports the absolute path.
+func TestWriteAnywhere(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	outside := t.TempDir()
 	if err := os.Symlink(outside, filepath.Join(ws, "escape")); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{filepath.Join(outside, "x.txt"), "../x.txt", "escape/x.txt", "escape/new/x.txt"} {
-		r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: path, Content: "x"})
-		wantStatus(t, r, models.ToolResultStatusFailed)
-		wantContains(t, r, ws, "inside")
+	relative, err := filepath.Rel(ws, filepath.Join(outside, "rel.txt"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(outside)
-	if err != nil || len(entries) != 0 {
-		t.Fatalf("outside has %v, %v", entries, err)
+	cases := []struct{ path, file string }{
+		{filepath.Join(outside, "x.txt"), filepath.Join(outside, "x.txt")},
+		{relative, filepath.Join(outside, "rel.txt")},
+		{"escape/y.txt", filepath.Join(outside, "y.txt")},
+		{"escape/new/z.txt", filepath.Join(outside, "new", "z.txt")},
+	}
+	for _, c := range cases {
+		r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: c.path, Content: "x\n"})
+		wantStatus(t, r, models.ToolResultStatusOK)
+		if readFile(t, c.file) != "x\n" {
+			t.Errorf("%s not written", c.file)
+		}
+	}
+	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: filepath.Join(outside, "abs.txt"), Content: "x\n"})
+	if got, want := textOf(r), "Wrote "+filepath.Join(outside, "abs.txt")+" (+1 -0)"; got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+	if got := r.Metadata[contract.MetaPath]; got != filepath.Join(outside, "abs.txt") {
+		t.Errorf("path = %q", got)
+	}
+	if entries, err := os.ReadDir(ws); err != nil || len(entries) != 1 {
+		t.Errorf("the workspace holds %v, %v, want only the link", entries, err)
 	}
 }
 

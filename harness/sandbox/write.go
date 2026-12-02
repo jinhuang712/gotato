@@ -23,7 +23,7 @@ type writeTool struct{ s *Sandbox }
 // Spec describes write.
 func (t writeTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[1]) }
 
-// Execute creates or replaces one file inside the workspace.
+// Execute creates or replaces one file.
 func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
 		return models.ToolResult{}, err
@@ -33,7 +33,7 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	target, failure := t.s.scoped(use.SessionID, ws, args.Path)
+	target, failure := t.s.locate(use.SessionID, ws, args.Path)
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
@@ -61,8 +61,8 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 // target is a path a write or an edit changes.
 type target struct {
 	path    string // absolute and cleaned, as the model named it
-	real    string // the file that is written, with symbolic links resolved
-	rel     string // path relative to the workspace, or to the Scratchpad after its variable
+	real    string // the file that is written, with a link at its end followed
+	rel     string // path relative to the workspace, or to the Scratchpad after its variable, or path itself
 	scratch string // the Scratchpad when the path lies inside it, empty otherwise
 }
 
@@ -79,75 +79,39 @@ func (t target) changed(added, removed int) map[string]string {
 	return meta
 }
 
-// inside returns where real lies relative to dir, and whether it lies in dir
-// itself or below it, neither dir nor a path outside it.
-func inside(dir, real string) (string, bool) {
-	rel, err := filepath.Rel(dir, real)
+// inside returns where path lies relative to dir, and whether it lies below
+// dir, neither dir itself nor a path outside it.
+func inside(dir, path string) (string, bool) {
+	rel, err := filepath.Rel(dir, path)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", false
 	}
 	return rel, true
 }
 
-// scoped resolves path against ws and returns it when, with symbolic links
-// resolved, it lies inside ws or inside the Scratchpad of session. A
-// non-empty failure is the text of a failed result.
-func (s *Sandbox) scoped(session models.SessionID, ws, path string) (target, string) {
-	t := target{path: resolve(ws, s.expand(session, path))}
-	scratch, scratchErr := s.scratchpad(session)
-	outside := fmt.Sprintf("%s is outside the workspace %s and your Scratchpad $%s. Use a path inside one of them.", path, ws, contract.ScratchpadEnv)
-	realWS, err := filepath.EvalSymlinks(ws)
-	if err != nil {
-		return t, fmt.Sprintf("Cannot use the workspace %s: %v.", ws, err)
+// locate resolves path as read does and names the file a write or an edit
+// changes. A non-empty failure is the text of a failed result.
+func (s *Sandbox) locate(session models.SessionID, ws, path string) (target, string) {
+	t := target{path: s.resolvePath(session, ws, path)}
+	t.rel = t.path
+	if rel, ok := inside(ws, t.path); ok {
+		t.rel = rel
+	} else if scratch, err := s.scratchpad(session); err == nil {
+		if rel, ok := inside(scratch, t.path); ok {
+			t.scratch = scratch
+			t.rel = "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel)
+		}
 	}
-	real, err := resolveExisting(t.path)
-	if err != nil {
-		return t, fmt.Sprintf("Cannot resolve %s: %v.", path, err)
-	}
-	// [SECURITY] a path outside the workspace and the Session's own Scratchpad, or one that leaves them through a symbolic link, is never written.
-	if rel, ok := inside(realWS, real); ok {
+	// A file that is a symbolic link is written through, so the link stays.
+	t.real = t.path
+	real, err := filepath.EvalSymlinks(t.path)
+	switch {
+	case err == nil:
 		t.real = real
-		if t.rel, err = filepath.Rel(ws, t.path); err != nil || strings.HasPrefix(t.rel, "..") {
-			t.rel = rel
-		}
-		return t, ""
+	case !errors.Is(err, fs.ErrNotExist):
+		return t, fmt.Sprintf("Cannot resolve %s: %v.", t.rel, err)
 	}
-	if scratchErr != nil {
-		return t, outside
-	}
-	realScratch, err := resolveExisting(scratch)
-	if err != nil {
-		return t, fmt.Sprintf("Cannot use the Scratchpad: %v.", err)
-	}
-	rel, ok := inside(realScratch, real)
-	if !ok {
-		return t, outside
-	}
-	t.real, t.scratch = real, scratch
-	t.rel = "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel)
 	return t, ""
-}
-
-// resolveExisting resolves the symbolic links of path's nearest existing
-// part, path itself included, and joins the rest to it.
-func resolveExisting(path string) (string, error) {
-	rest := ""
-	for current := path; ; {
-		real, err := filepath.EvalSymlinks(current)
-		if err == nil {
-			return filepath.Join(real, rest), nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
-		parent := filepath.Dir(current)
-		// [LIVENESS] the walk ends at the root, which always exists.
-		if parent == current {
-			return "", err
-		}
-		rest = filepath.Join(filepath.Base(current), rest)
-		current = parent
-	}
 }
 
 // writeAtomic writes content to path through a temporary file in the same

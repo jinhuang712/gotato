@@ -44,7 +44,7 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	path := resolve(ws, t.s.expand(use.SessionID, args.Path))
+	path := t.s.resolvePath(use.SessionID, ws, args.Path)
 	meta := map[string]string{contract.MetaPath: path}
 	if failure := checkReadable(path); failure != "" {
 		return failedResult(failure, meta), nil
