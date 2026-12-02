@@ -300,8 +300,9 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = second.Shutdown(ctx) })
 	// The dead Daemon counts as alive until its liveness row lapses, and the
-	// new one settles the Session then.
-	loaded := watchUntil(t, second, session.ID, runEnded)
+	// new one settles the Session then. The settling ends with the release,
+	// which is written after the Run's end.
+	loaded := watchUntil(t, second, session.ID, releasedAfterRunEnded())
 	checkInterrupted(t, loaded)
 	// A second load writes nothing more.
 	before := len(storedEvents(t, home, session.ID))
@@ -322,6 +323,21 @@ func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	})
 	checkNextRequest(t, provider.requests())
 	checkNoReplay(t, storedEvents(t, home, session.ID))
+}
+
+// releasedAfterRunEnded reports the release of the Session that follows the
+// end of a Run.
+func releasedAfterRunEnded() func(core.Event) bool {
+	ended := false
+	return func(e core.Event) bool {
+		switch e.(type) {
+		case core.RunEnded:
+			ended = true
+		case core.SessionReleased:
+			return ended
+		}
+		return false
+	}
 }
 
 // runEnded reports whether e ends a Run.
