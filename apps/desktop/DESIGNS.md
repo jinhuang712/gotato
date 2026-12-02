@@ -47,7 +47,7 @@ It costs one Turn of latency when edits occur mid-Run, and changing prefixes bet
 
 ## 3. Failures stop honestly
 
-During a local binary upgrade or planned shutdown, a fresh Daemon starts immediately on a dedicated per-process endpoint for new and idle work while the old Daemon drains running work cleanly to Safe Points and routes finishing requests to its writer endpoint until it exits. When an unexpected hard kill strikes mid-tool-call, recovery records an explicit interruption on any dangling call rather than replaying side effects blindly, leaving judgment to the model on resume.
+During a local binary upgrade or planned shutdown, a fresh Daemon starts immediately on a dedicated per-process endpoint for new and idle work while the old Daemon drains running work cleanly to Safe Points and routes finishing requests to its writer endpoint until it exits. When an unexpected hard kill strikes mid-tool-call, recovery ends the Run as interrupted and makes up no result for a dangling call, rather than replaying side effects blindly, leaving judgment to the model on resume.
 
 It costs handing post-crash inspection back to the model instead of hiding interruptions behind automatic replay proxies.
 
@@ -71,9 +71,9 @@ It costs shared fate inside one Daemon process and strict discipline to avoid po
 
 ## 5. Code tracks facts, the Agent reports intent
 
-Every deterministically observable state — Session lifecycle, live execution activity, modified file diffs, read files, loaded skills, MCP server status, sub-agent trees, background tasks, and exact token and cost accounting — belongs to code at zero token cost. The Agent reports only sparse semantic state (conversation title, intent status, and structured step progress) via a single optional tool, skipping trivial turns and letting code reconcile stale progress whenever Runs finish or stop. Built-in environment tools stay minimal: read, write, edit, and shell execution (which also handles search), paired with crisp protocol tools and zero blocking approval modals.
+Every deterministically observable state — Session lifecycle, live execution activity, modified file diffs, read files, loaded skills, MCP server status, sub-agent trees, background tasks, and exact token and cost accounting — belongs to code at zero token cost. The Agent reports only sparse semantic state (conversation title, intent status, and structured step progress) via a single optional tool, skipping trivial turns; a report counts once the tool accepted it, and code changes none of it when a Run finishes or stops. Built-in environment tools stay minimal: read, write, edit, and shell execution (which also handles search), paired with crisp protocol tools and zero blocking approval modals.
 
-It costs keeping semantic steps slightly sparser than fixed code templates when an Agent chooses not to emit progress on trivial exchanges.
+It costs semantic steps sparser than fixed code templates when an Agent emits no progress on a trivial exchange, and a step that stays in progress after its Run when the Agent did not close it.
 
 **Ask:** Are we asking the model to track a fact or call a wrapper that code or a shell command can already observe directly?
 

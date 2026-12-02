@@ -126,7 +126,7 @@ The person opens a lightweight launcher (`⌘K`, `S5` in `UIUX.md`) to start an 
 Every Session combines an authoritative **Code State Machine** with sparse **Agent-reported Semantic State**:
 
 - **Objective state (code-maintained, zero tokens):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), resource ledger (`Changed files`, `Files`, loaded `Skills`, attached `MCP servers`, `Sub-agents`, `Background tasks`), and exact token/cache/cost/latency metrics.
-- **Semantic state (agent-reported via `update_session`):** `Title` (concise task topic), `Status` (current intent), and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]`, with counts/percentages computed by code). Simple Q&A turns skip calling `update_session`, and objective code state automatically reconciles any stale `in_progress` steps when a Run fails or finishes.
+- **Semantic state (agent-reported via `update_session`):** `Title` (concise task topic), `Status` (current intent), and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]`, with counts/percentages computed by code). Simple Q&A turns skip calling `update_session`. A report counts once the tool accepted it, code changes none of it when a Run fails or finishes, and the Agent is told when the person's own title is shown in place of the one it reported.
 
 - **Stance**: [3. What belongs to code, and what belongs to the model?](../PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
 - **Design**:

@@ -45,13 +45,13 @@ Asking a language model to maintain file diffs, elapsed timers, active subproces
 |---|---|---|
 | Execution & resources | Lifecycle, live activity, changed/read files, loaded skills, MCP status, sub-agents, background tasks | Semantic conversation title, high-level status, optional step checklist |
 | Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`) plus crisp protocol tools | Composing shell commands (`rg`, `fd`, scripts) and choosing when to delegate |
-| Hard crash recovery | Committing an honest interruption marker on dangling tool calls | Inspecting real filesystem state on resume and deciding what comes next |
+| Hard crash recovery | Ending the Run as interrupted, with no result made up for a dangling tool call | Inspecting real filesystem state on resume and deciding what comes next |
 
-Code truth always reconciles stale model state: if a Run fails, cancels, or settles, code overrides any lingering "in progress" step at once without another model round.
+Code does not decide for the model. It gives the model true information, keeps the state machine, and records and delivers Events; it starts no retry after a failure, resumes nothing after an interruption, and shows what the model reported as the model reported it.
 
 **The other side.** A model given explicit search tools (`grep`, `glob`) and automatic retry-on-crash proxies can feel slightly more guided on weak models, and mandatory structured progress reporting on every turn would make UI checklists uniformly populated even on simple chats.
 
-**What it costs.** We give up specialized tool wrappers that duplicate shell power, skip progress updates on trivial replies, and accept that after an unexpected kill the resumed model takes one inspection turn to verify side effects rather than trusting automatic replay.
+**What it costs.** We give up specialized tool wrappers that duplicate shell power, skip progress updates on trivial replies, and accept that after an unexpected kill the resumed model takes one inspection turn to verify side effects rather than trusting automatic replay. A step the model left in progress stays so until the model reports otherwise.
 
 ## 4. Who stands between the Agent and a tool?
 

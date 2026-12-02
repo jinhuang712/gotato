@@ -402,7 +402,7 @@ Shows collapsible inline tool call cards and live `ProgressView` inside the main
 
 **Exit criteria** (1):
 
-- The scripts of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) covering tool cards, `ProgressView` reconciliation, Steer, Interrupt, and Stop pass.
+- The scripts of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) covering tool cards, `ProgressView`, Steer, Interrupt, and Stop pass.
 
 ---
 

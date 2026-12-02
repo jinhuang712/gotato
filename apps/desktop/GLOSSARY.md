@@ -28,7 +28,7 @@ Gotato Desktop uses the runtime's terms as [../../docs/runtime/GLOSSARY.md](../.
   - Not: ChildAgent · WorkerAgent.
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
 - **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`).
-- **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed and stale steps reconciled by code.
+- **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed by code; a step shows the state the Agent last reported.
 - **Workspace / Folder**: Project directory and subdirectory scopes for configuration layers (Global, Workspace, Folder); multi-Workspace sidebar trees are deferred past v0.1 while the left sidebar stays conversation-only.
 - **Stop**: End the whole Run.
   - Gotato's runtime name for it is Abort.
