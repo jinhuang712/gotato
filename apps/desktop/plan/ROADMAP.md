@@ -13,7 +13,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
   - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests). Every item that designs or redesigns a part of the window waits behind the backend, in [TODO.md](TODO.md#design-of-the-window).
   - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapters/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
-- **Blocking / near-term discussions in [TODO.md](TODO.md):** [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
+- **Blocking / near-term discussions in [TODO.md](TODO.md):** [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly).
 
 ---
 

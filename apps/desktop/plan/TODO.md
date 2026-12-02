@@ -4,7 +4,7 @@ Open design discussions and ideas for `apps/desktop` and `harness`. A task with 
 
 ## Open discussions (near-term)
 
-The backend comes first, and these two block its checks.
+The backend comes first, and the first two block its checks.
 
 ### [P2][DISCUSSION] Which tasks the task set holds
 
@@ -17,6 +17,13 @@ The backend comes first, and these two block its checks.
 - **Today**: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox.
 - **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+
+### [P2][DISCUSSION] How the Context grows more slowly
+
+- **Today**: a read or a command returns at most 50 KB or 2,000 lines, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
+- **Open**: what makes a Context grow fastest in daily work, among tool results, the instruction and the tool specs, reasoning and repeated reads, and what slows each.
+- **Next**: measure the tokens each Turn adds, by source, on a few recorded Sessions, before any design.
+- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ## Design of the window
 
