@@ -23,7 +23,7 @@ Import the core as `gotato`. `adapter/http`'s package name is `http`, so alias i
 3. Open a Session with `gotato.NewSession(ctx, gotato.WithModel(...), gotato.WithInstruction(...), gotato.WithTools(...))`.
 4. Call `s.Prompt(ctx, gotato.UserMessage("..."))` and read `result.FinalMessage`.
 
-For multi-instance hosting, build a `host.Runner` over a `store.Store`, register `profile.AgentProfile` values, and optionally serve it over [adapter/http](../../adapter/http). See [examples/larkbot](../../examples/larkbot/README.md) for a complete multi-instance service example.
+For multi-instance hosting, build a `host.Runner` over a `store.Store`, register `profile.AgentProfile` values, and optionally serve it over `adapter/http`. The tag `v0.3.0` keeps a complete multi-instance service example, `examples/larkbot`.
 
 ## Architecture
 
@@ -63,7 +63,7 @@ Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.m
 | [plan/ISSUES.md](plan/ISSUES.md) | concrete open tasks and defects |
 | [plan/TODO.md](plan/TODO.md) | open discussions and ideas |
 | [plan/GOALS.md](plan/GOALS.md) | objectives, benchmarks, comparisons, and latest scores |
-| [plan/decisions/README.md](plan/decisions/README.md) | architecture decisions (001–060) |
+| [plan/decisions/README.md](plan/decisions/README.md) | architecture decisions |
 | [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md) | how the runtime layers fit together |
 | [specs/session.md](specs/session.md) | the Session, the Run, and its ending |
 | [specs/events.md](specs/events.md) | Events: written, numbered, streamed, resumed |
