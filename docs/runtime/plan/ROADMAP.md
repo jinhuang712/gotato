@@ -92,7 +92,7 @@ Each layer does one job, and a team replaces a default without copying the code 
 - [F2.4: Your own metadata](../FEATURES.md#f24-your-own-metadata)
 - [F3: Agent profiles and tasks](../FEATURES.md#f3-agent-profiles-and-tasks)
 - [F5.6: Replace a part](../FEATURES.md#f56-replace-a-part)
-- [F7.8: Replace a layer](../FEATURES.md#f78-replace-a-layer)
+- [F7.8: Replace a layer](../../models/FEATURES.md#f78-replace-a-layer)
 - [F8.3: Your own store](../FEATURES.md#f83-your-own-store)
 - [F8.8: Keep definitions](../FEATURES.md#f88-keep-definitions)
 - [F9.8: Admission](../FEATURES.md#f98-admission)

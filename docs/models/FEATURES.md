@@ -1,0 +1,135 @@
+# Gotato — Features of the model layer
+
+What the model layer does on its own, for any program that calls a model: the module `models`, which imports nothing else of this repository. What a Session does with its model is the runtime's, in [F7: Model](../runtime/FEATURES.md#f7-model). How the bridge works inside is in [specs/model.md](specs/model.md).
+
+Status marks: ✅ built · 🚧 built, with the gap named beside it · ⬜ planned. A ✅ says the feature is built, not that it has been proved in real use.
+
+## Summary
+
+```text
+Features
+└── ✅ F7: Model — any provider that speaks a supported wire API
+    ├── ✅ F7.1: Three wire APIs
+    ├── ✅ F7.2: State a model's facts — Gotato guesses none
+    ├── ✅ F7.3: Sampling — carried on a request, and refused where a wire cannot carry it
+    ├── ✅ F7.4: Retries — which errors, how often, how long
+    ├── ✅ F7.5: A request refused as too long — recognized, whatever the provider's words
+    ├── ✅ F7.6: Recover a cut stream — opened again for a caller that listens
+    ├── ✅ F7.7: Prompt cache retention — the cache the provider is asked for
+    └── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
+```
+
+## F7: Model
+
+A provider is configuration, not code. The model bridge has four layers, each with a default a team can replace, and any vendor that speaks a supported wire API works without new code.
+
+### F7.1: Three wire APIs
+
+Gotato speaks Chat Completions, Responses and Anthropic Messages, each implemented once. A connection is an endpoint, a key and headers; an empty key sends none, so a local server works.
+
+- **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [001 One implementation per wire API](../runtime/plan/decisions/001-one-implementation-per-wire-api.md), [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+
+**Stories:**
+
+- A team points the bridge at its provider's endpoint with a key and a wire API, and runs an agent with no new code.
+- A developer brings a model client of their own.
+
+- The cache key goes in the body field or header you name; a provider that keys by a session header needs it named, or every Turn is cold.
+- Gotato sends no cache markers on the chat wire, so a gain there needs something between you and the model to add them.
+
+### F7.2: State a model's facts
+
+The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it.
+
+- **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+
+**Stories:**
+
+- A team states its model's window once, and compaction takes its ceiling from it.
+
+| Fact | Means | If left out |
+|---|---|---|
+| window | the context window in tokens, or unknown written out | the bridge refuses the model |
+| cache retention | how long the provider keeps the prompt cache ([F7.7: Prompt cache retention](#f77-prompt-cache-retention)) | the provider's default |
+| round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
+| thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
+
+- Not yet run against a real provider: Gemini's thought signature on the chat wire, and DeepSeek's rule on reasoning.
+
+### F7.3: Sampling
+
+A request carries its Sampling: temperature, the output limit and reasoning settings. A model's description holds its defaults, and who overrides them is the caller's matter: in the runtime, the Agent ([F7.3: Sampling](../runtime/FEATURES.md#f73-sampling)).
+
+- **Design:** [10 Each layer does one job, and each default can be replaced](../runtime/DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md), [047 A value set only through its layer, any other way refused](../runtime/plan/decisions/047-a-value-a-layer-owns-is-set-only-through-that-layer.md)
+
+- The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent.
+
+### F7.4: Retries
+
+A call is sent again when no response came, on 429 except a hard quota, on 500, 502, 503, 504 or 529, or when the error says rate-limited, overloaded or unavailable. A provider's wait wins over the backoff.
+
+- **Design:** [4 A failure stays local](../runtime/DESIGNS.md#4-a-failure-stays-local)
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [035 Ran, and retry](../runtime/plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md)
+
+**Stories:**
+
+- A provider returns 503 for a second, and the caller never notices.
+
+- The default is 2 retries, a 200 ms backoff and a 60 s longest wait; a team sets its own or none.
+- A refusal as too long is never retried.
+- An error the provider sends mid-stream is marked retryable, but the bridge does not send it again once the stream started; a cut stream is the exception ([F7.6: Recover a cut stream](#f76-recover-a-cut-stream)).
+
+### F7.5: A request refused as too long
+
+A 400 or 413 that says the request is too long, or a stop for the context window mid-reply, is recognized as `context_overflow`. What follows is the caller's matter: a Session compacts and tries once more ([F7.5: A request refused as too long](../runtime/FEATURES.md#f75-a-request-refused-as-too-long)).
+
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [035 Ran, and retry](../runtime/plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md)
+
+**Stories:**
+
+- A team's provider words its refusal differently, and the team adds the wording to the default classifier.
+
+### F7.6: Recover a cut stream
+
+A stream cut after some output is opened again with the same request, within the retry count, when the caller listens for it. A caller that does not listen gets a Retryable error instead, because sending again would show it the same output twice. What a Session does with the reply it had is the runtime's ([F7.6: Recover a cut stream](../runtime/FEATURES.md#f76-recover-a-cut-stream)).
+
+- **Design:** [4 A failure stays local](../runtime/DESIGNS.md#4-a-failure-stays-local)
+- **How it works:** [specs/model.md](specs/model.md)
+
+### F7.7: Prompt cache retention
+
+The team states how long its provider keeps the prompt cache, once, on the model, and the bridge asks the provider for that cache. What a Session times by it is the runtime's ([F7.7: Prompt cache retention](../runtime/FEATURES.md#f77-prompt-cache-retention)).
+
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+
+- The Anthropic wire asks for the one-hour cache when retention is an hour or more, which doubles the price of a cache write.
+- The Responses wire asks for 30 minutes when it is exactly 30 minutes.
+- Any other retention keeps the provider's default.
+
+### F7.8: Replace a layer
+
+Each layer of the bridge has a default a team can replace.
+
+- **Design:** [10 Each layer does one job, and each default can be replaced](../runtime/DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
+- **How it works:** [specs/model.md](specs/model.md)
+- **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+
+**Stories:**
+
+- A team whose provider needs a signed request supplies its own HTTP client.
+
+| Layer | Default | A team replaces it with |
+|---|---|---|
+| wire API | the three above | its own encoder of a request and decoder of a reply |
+| connection | an HTTP client with a 10 s connect and a 60 s response-header timeout | a client that signs, refreshes a token or goes through a proxy |
+| retry | as in [F7.4: Retries](#f74-retries) | its own counts and waits, or none |
+| meaning of an error | the default classifier | usually a function that calls the default and changes its answer |

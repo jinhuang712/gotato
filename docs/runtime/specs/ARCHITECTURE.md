@@ -53,7 +53,7 @@ The units follow who deploys them. A program that only calls a model needs the m
 A Message and its parts, the interfaces of a Model and a Tool, a Tool built from a Go function, an error with its code, and the reading of one reply from a model's stream. Every other part is written in these, and none of them knows a Session, so the model bridge and a program that only calls a model take this module and nothing of the runtime.
 
 - Folder: `models/`.
-- Specs: [model.md](model.md), [tools.md](tools.md), [errors.md](errors.md).
+- Specs: [model.md](../../models/specs/model.md), [tools.md](tools.md), [errors.md](errors.md).
 
 ## The Loop and the live Session
 
@@ -116,7 +116,7 @@ A profile defines a kind of Agent, and a task a job that runs again and only nar
 The bridge is the one place that speaks to a provider. Four layers turn a model's configuration into a `models.Model`: the wire API, the connection, the retry and the meaning of an error. It imports `models` alone, and no layer imports it: your service puts it in a profile, or hands it to a Session directly. Which providers exist is no part of it: their catalog is `models/catalog`, and `models/provider` builds a connection to one.
 
 - Folder: `models/wire/`.
-- Spec: [model.md](model.md).
+- Spec: [model.md](../../models/specs/model.md).
 
 ## Hosting on many instances
 

@@ -21,9 +21,6 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: `gotato.CoreLimits` is `core.Limits`, and `model.WireAPI` is `wire.API`.
 - Breaking: The test kit is no longer shipped, so a test that built `testkit.FakeModel` writes a `models.Model` of its own, or points a `wire.Client` at the fake provider `models/wiretest`, which was `internal/fakemodel`.
 - Changed: `examples/larkbot` left the repository, and the tag `v0.3.0` keeps it.
-- Added: The model layer is the module `models`, which requires no other module of this repository, with two new packages: `models/catalog`, a catalog of providers and their models, and `models/provider`, which builds a `models.Model` from a catalog entry and a key.
-- Added: `models.ReplyBuilder` builds the assistant Message from the `ModelEvent`s of a stream, for a program that calls a Model without a Session, and its `CutOff` gives what arrived when a stream breaks.
-- Added: `models.WithModelRetryReporter` puts a function in the `ctx` that is told of each repeated call, for a program that calls a Model without a Session.
 - Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
 
 ### Go
@@ -33,10 +30,6 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 ### Monorepo
 
 - Added: The harness (`harness`) and Gotato Desktop (`apps/desktop`) join the repository, each a Go module of its own, and nothing is tagged or released from either yet.
-
-### Model
-
-- Changed: The Anthropic Messages wire sends `Sampling.ReasoningEffort` as `output_config.effort`, where it refused a request that set it as `not_supported`.
 
 ### Runs
 

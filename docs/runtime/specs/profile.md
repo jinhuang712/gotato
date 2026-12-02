@@ -22,7 +22,7 @@ An AgentProfile says what an agent can do, and a TaskSpec says what one job of i
 
 - **Typed fields only.** A profile holds values, not options that run after the Runner's own, so nothing a profile or a stored row carries can replace the Writer or raise the Effect cap (`session.md`, *Who may set what*).
 - **No Session state.** A profile is shared by every Session of its kind and holds no Run state.
-- **Sampling, never Facts.** What a model is belongs to the Model's own `ModelConfig` (`model.md`).
+- **Sampling, never Facts.** What a model is belongs to the Model's own `ModelConfig` (`docs/models/specs/model.md`).
 
 ## Registering a definition
 

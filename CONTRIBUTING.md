@@ -1,6 +1,6 @@
 # Contributing
 
-Gotato is a monorepo holding **Gotato Runtime** (`docs/runtime/`: the module `models`, the root module with `core` and `runtime`, and the adapters `adapters/http` and `adapters/mcp`), **the harness** (`docs/harness/`: the agent harness in `harness/`) and **Gotato Desktop** (`apps/desktop/`: the native desktop app). A change is welcome when it keeps each product line small, respects module boundaries, and keeps the contracts intact. For how to use Gotato, see [README.md](README.md) and [docs/runtime/README.md](docs/runtime/README.md); for current priorities, see [ROADMAP.md](ROADMAP.md).
+Gotato is a monorepo holding **the model layer** (`docs/models/`: the module `models`), **Gotato Runtime** (`docs/runtime/`: the root module with `core` and `runtime`, and the adapters `adapters/http` and `adapters/mcp`), **the harness** (`docs/harness/`: the agent harness in `harness/`) and **Gotato Desktop** (`apps/desktop/`: the native desktop app). A change is welcome when it keeps each product line small, respects module boundaries, and keeps the contracts intact. For how to use Gotato, see [README.md](README.md) and [docs/runtime/README.md](docs/runtime/README.md); for current priorities, see [ROADMAP.md](ROADMAP.md).
 
 ## Before you start
 
@@ -8,7 +8,7 @@ A change to the Runtime passes one test first: would a Go service that embeds an
 
 - **Ask first** in an issue for anything bigger than a fix, so the design is agreed before the code.
 - **A choice with another way open** becomes a decision in the active product's `plan/decisions/` ([runtime](docs/runtime/plan/decisions/README.md), [harness](docs/harness/plan/decisions/README.md) or [desktop](apps/desktop/plan/decisions/README.md)), written when the choice is made.
-- **A break** of the Go API, the HTTP contract or a stored shape needs a before-and-after note in [docs/runtime/CHANGELOG.md](docs/runtime/CHANGELOG.md).
+- **A break** of the Go API, the HTTP contract or a stored shape needs a before-and-after note in [docs/runtime/CHANGELOG.md](docs/runtime/CHANGELOG.md), or in [docs/models/CHANGELOG.md](docs/models/CHANGELOG.md) for the module `models`.
 
 ## Set up
 

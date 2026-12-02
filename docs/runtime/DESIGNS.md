@@ -53,7 +53,7 @@ It costs freedom to tidy: old content stays where it is, and every correction is
 **Ask:** does this change any byte the provider has already been sent?
 
 - **Decisions:** [006](plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md) the request is laid out for the cache; [031](plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md) notices; [029](plan/decisions/029-reasoning-goes-back-for-the-current-round.md) reasoning for the current Round; [039](plan/decisions/039-tools-load-one-by-one-from-a-catalog.md) tools load from a catalog; [034](plan/decisions/034-a-segment-is-written-once.md) a Segment is written once; [032](plan/decisions/032-compaction-closes-a-segment-and-never-rewrites-one.md) compaction closes a Segment; [045](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md) a model bridge in layers; [046](plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md) compaction as a frame with parts.
-- **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the Model Extension](specs/model.md).
+- **How it works:** [the Context](specs/context.md), [tools](specs/tools.md), [the Model Extension](../models/specs/model.md).
 
 ## 3. The Context is a bounded view
 
@@ -75,7 +75,7 @@ It costs an answer for every failure: each error says whether anything ran and w
 **Ask:** when this fails, what does it cost beyond itself?
 
 - **Decisions:** [023](plan/decisions/023-a-mistake-the-model-can-fix-is-a-tool-result.md) mistakes and settling; [035](plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md) ran, and retry; [038](plan/decisions/038-a-limit-guards-a-real-failure.md) a limit guards a real failure; [018](plan/decisions/018-events-are-typed-written-before-sent-and-never-awaited.md) typed Events, written before sent; [027](plan/decisions/027-instances-coordinate-through-the-stores-conditional-writes.md) conditional writes and liveness.
-- **How it works:** [errors](specs/errors.md), [the Model Extension](specs/model.md), [a Session](specs/session.md).
+- **How it works:** [errors](specs/errors.md), [the Model Extension](../models/specs/model.md), [a Session](specs/session.md).
 
 ## 5. Keep subtracting
 
@@ -88,7 +88,7 @@ It costs the features a team would have liked: what a Go service can do without 
 **Ask:** can a Go service that embeds an agent work without it? If it can, it stays out. If it stays, can it do its job with fewer terms, names or settings?
 
 - **Decisions:** [008](plan/decisions/008-agents-are-flat-and-the-application-composes-them.md) flat Agents; [009](plan/decisions/009-one-loop-extended-at-fixed-stages.md) one Loop; [010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md) a light library; [038](plan/decisions/038-a-limit-guards-a-real-failure.md) a limit guards a real failure; [001](plan/decisions/001-one-implementation-per-wire-api.md) one implementation per wire API; [041](plan/decisions/041-a-read-only-bash-for-large-results-is-another-project.md) a bash is another project; [052](plan/decisions/052-the-footprint-is-a-measure-and-has-no-limit.md) the footprint has no limit; [053](plan/decisions/053-minimal-is-measured-in-what-a-user-learns-and-depends-on.md) minimal is measured in what a user learns.
-- **How it works:** [a Session and its Loop](specs/session.md), [the Model Extension](specs/model.md).
+- **How it works:** [a Session and its Loop](specs/session.md), [the Model Extension](../models/specs/model.md).
 
 ## 6. Stay inside the boundary
 
@@ -99,7 +99,7 @@ It costs the batteries: a team supplies its own store, telemetry, authentication
 **Ask:** is this a job only an agent runtime has, or one the service around it already does?
 
 - **Decisions:** [024](plan/decisions/024-gotato-builds-no-infrastructure.md) no infrastructure; [003](plan/decisions/003-gotato-owns-the-shapes-and-adapters-own-storage.md) shapes and adapters; [025](plan/decisions/025-callers-credentials-and-quotas-belong-to-the-service.md) callers, credentials, quotas; [037](plan/decisions/037-when-the-hash-missed-the-answer-names-the-writer.md) the answer names the writer; [010](plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md) a light library; [001](plan/decisions/001-one-implementation-per-wire-api.md) one implementation per wire API; [026](plan/decisions/026-gotato-ships-no-machine-no-client-and-no-tool-catalog.md) no machine, client or catalog; [050](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) a transport is an adapter.
-- **How it works:** [the map](specs/ARCHITECTURE.md), [hosting](specs/host.md), [the Model Extension](specs/model.md), [MCP tools](specs/mcp.md), [the HTTP API](specs/http.md).
+- **How it works:** [the map](specs/ARCHITECTURE.md), [hosting](specs/host.md), [the Model Extension](../models/specs/model.md), [MCP tools](specs/mcp.md), [the HTTP API](specs/http.md).
 
 ## 7. What an Agent may do is read from its definition
 
@@ -147,7 +147,7 @@ It costs a contract for every Extension: each interface stays stable once it shi
 **Ask:** can a user replace this default without copying the code around it, and does this type hold one layer's concerns?
 
 - **Decisions:** [003](plan/decisions/003-gotato-owns-the-shapes-and-adapters-own-storage.md) shapes and adapters; [009](plan/decisions/009-one-loop-extended-at-fixed-stages.md) one Loop, extended at fixed stages; [013](plan/decisions/013-a-conformance-suite-ships-with-the-store-contract.md) a conformance suite; [044](plan/decisions/044-an-agent-profile-and-a-task-spec-are-registered-inline-or-from-a-store.md) profiles inline or from a store; [045](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md) a model bridge in layers; [046](plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md) compaction as a frame with parts; [047](plan/decisions/047-a-value-a-layer-owns-is-set-only-through-that-layer.md) a value set only through its layer, any other way refused; [048](plan/decisions/048-the-runner-and-the-session-are-built-from-parts-and-host-plumbing-is-internal.md) parts with one job; [049](plan/decisions/049-the-store-contract-holds-only-what-every-store-must-do.md) the store contract; [050](plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) one package per layer; [051](plan/decisions/051-a-session-is-opened-for-a-task-spec-when-it-is-created.md) a TaskSpec Session opened at create.
-- **How it works:** [the map](specs/ARCHITECTURE.md), [definitions](specs/profile.md), [who may set what](specs/session.md#who-may-set-what), [a Session's parts](specs/session.md#a-session-is-built-from-parts), [a Runner's parts](specs/host.md#a-runner-is-built-from-parts), [the model bridge](specs/model.md#the-model-bridge-is-four-layers), [the compaction frame](specs/compaction.md#the-frame-and-its-parts).
+- **How it works:** [the map](specs/ARCHITECTURE.md), [definitions](specs/profile.md), [who may set what](specs/session.md#who-may-set-what), [a Session's parts](specs/session.md#a-session-is-built-from-parts), [a Runner's parts](specs/host.md#a-runner-is-built-from-parts), [the model bridge](../models/specs/model.md#the-model-bridge-is-four-layers), [the compaction frame](specs/compaction.md#the-frame-and-its-parts).
 
 ## 11. A Session has one writer at a time
 

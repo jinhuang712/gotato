@@ -1,6 +1,6 @@
 # Runtime Issues
 
-Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`models`, `core`, `runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md).
+Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`core`, `runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md). The issues of the model layer are in [../../models/plan/ISSUES.md](../../models/plan/ISSUES.md).
 
 ## Summary
 
@@ -11,7 +11,6 @@ Issues
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
 ├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
-├── ⬜ I6: Three checks of the model layer do not exist yet [P2 · test]
 └── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
 ```
 
@@ -69,17 +68,6 @@ Issues
 - found: while the example was removed.
 - next: rebuild the scenarios on the reference service (`bench/refservice`), which is already the smallest service around Gotato, when the goals they played are next measured.
 - related: [F14.6: Test kit](../FEATURES.md#f146-test-kit)
-
-## I6: Three checks of the model layer do not exist yet
-
-- status: ⬜ open
-- priority: P2
-- type: test
-- created: 2026-12-01
-- description: The model layer became a module of its own on 2026-12-01. A test holds that it depends on nothing else of Gotato ([R3: The model layer depends on nothing else of Gotato](GOALS.md#r3-the-model-layer-depends-on-nothing-else-of-gotato)), and three other checks do not exist. No wire API has been written outside the package `wire` with its exported names alone. No benchmark measures a call of the layer apart from a Session. The program that takes the layer alone was built by hand, 9.5 MB not stripped on darwin/arm64, with no script that builds it again.
-- found: while the wants of the model layer were written down.
-- next: add a test module that requires `models` alone and writes a wire API there; add the benchmark to the module `models`; put the build of the model-call program in a script under `scripts/`.
-- related: [F7.8: Replace a layer](../FEATURES.md#f78-replace-a-layer)
 
 ## I7: A call that is canceled or past its deadline loses what its tool printed
 

@@ -1,6 +1,6 @@
 # AGENTS.md: how to work in Gotato
 
-Gotato is a monorepo holding three aligned product lines: **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the module `models`, the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato-run` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
+Gotato is a monorepo holding four aligned product lines: **the model layer** (the module `models`, which a program that calls a model takes alone), **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato-run` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
 
 Every runtime change passes the questions in *Keeping it small*; what fails them belongs to an application built on Gotato (the harness, `apps/desktop`) or to the service around it.
 
@@ -11,6 +11,7 @@ When a window is new or was compacted, follow this fast path before touching any
 1. Read this file (`AGENTS.md`).
 2. Read [ROADMAP.md](ROADMAP.md) to see the monorepo dashboard, current status, and next priorities.
 3. Open the product line you are working in and scan its planning docs:
+   - **The model layer** (`docs/models/`): [FEATURES.md](docs/models/FEATURES.md) · [plan/ISSUES.md](docs/models/plan/ISSUES.md) · [specs/model.md](docs/models/specs/model.md)
    - **Gotato Runtime** (`docs/runtime/`): [plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md) · [plan/ISSUES.md](docs/runtime/plan/ISSUES.md) · [plan/TODO.md](docs/runtime/plan/TODO.md)
    - **The harness** (`docs/harness/`): [plan/ROADMAP.md](docs/harness/plan/ROADMAP.md) · [plan/ISSUES.md](docs/harness/plan/ISSUES.md) · [plan/TODO.md](docs/harness/plan/TODO.md)
    - **Gotato Desktop** (`apps/desktop/`): [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) · [plan/ROADMAP.md](apps/desktop/plan/ROADMAP.md) · [plan/ISSUES.md](apps/desktop/plan/ISSUES.md) · [plan/TODO.md](apps/desktop/plan/TODO.md)
@@ -18,7 +19,7 @@ When a window is new or was compacted, follow this fast path before touching any
 
 ## Unified documentation layout
 
-Every product line (`docs/runtime/`, `docs/harness/` and `apps/desktop/`) uses the same symmetric structure so any session knows where every fact lives, and a product holds only the documents it has something to say in:
+Every product line (`docs/models/`, `docs/runtime/`, `docs/harness/` and `apps/desktop/`) uses the same symmetric structure so any session knows where every fact lives, and a product holds only the documents it has something to say in:
 
 | Doc | Role |
 |---|---|
@@ -55,6 +56,7 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 |---|---|
 | `README.md`, `ROADMAP.md`, `AGENTS.md`, `CONTRIBUTING.md` | Monorepo front page, master roadmap dashboard, unified rulebook, and contributing/release guide |
 | `docs/runtime/` | Gotato Runtime docs: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `FEATURES.md`, `RUNBOOK.md`, `CHANGELOG.md`, `plan/` (`GOALS`, `ROADMAP`, `ISSUES`, `TODO`, `decisions/`), `specs/` |
+| `docs/models/` | The model layer's docs: `FEATURES.md`, `CHANGELOG.md`, `plan/ISSUES.md` and `specs/model.md`; its guidelines, goals and decisions are among the runtime's |
 | `docs/harness/` | The harness's docs, in the same layout: what the Daemon, the tools and the configuration do, with no window |
 | `scripts/` | `check.sh` runs every check, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog`, `desktop-measure.sh` takes the app's measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
 | `models/` | The model layer, a Go module of its own that imports nothing else of this repository: the vocabulary an agent and a model are written in (`models`: the Message, the Model and Tool interfaces, an error and its code, the reading of one reply), the bridge to a model over HTTP (`models/wire`), the catalog of providers (`models/catalog`), the building of a connection to one (`models/provider`), and a fake provider over HTTP for tests (`models/wiretest`) |
@@ -299,7 +301,7 @@ A link points to what the document rests on, and a reference that the table allo
 | `plan/GOALS.md`, `plan/ROADMAP.md`, `plan/ISSUES.md`, `plan/TODO.md` | each other, `FEATURES.md` and `DESIGNS.md`; a goal up to the wants of `PROPOSAL.md` it serves; a checkpoint down to the features/issues it delivers |
 | `specs/` | up to the document they serve, and down to their decisions |
 | `plan/decisions/` | up to the document they serve, never beside them |
-| Root `README.md` / `ROADMAP.md` | top-level docs and product-line entry points (`docs/runtime/`, `docs/harness/`, `apps/desktop/`, `examples/`, `bench/`, `internal/cmd/gotato/`, `skills/`) |
+| Root `README.md` / `ROADMAP.md` | top-level docs and product-line entry points (`docs/models/`, `docs/runtime/`, `docs/harness/`, `apps/desktop/`, `examples/`, `bench/`, `internal/cmd/gotato/`, `skills/`) |
 | Product `README.md` | every document of that product once in *Docs* |
 | `AGENTS.md` | `ROADMAP.md`, product `AGENTS.md`, and the docs in its fast-path read order |
 
@@ -349,7 +351,7 @@ A body is optional but welcome when the why is not obvious from the diff. Name t
 A breaking change to the public Go API, the HTTP contract or the event kinds must:
 
 1. be called out in the commit subject with a `!` or in a `BREAKING CHANGE:` body line;
-2. add or update an entry under *Unreleased* in [docs/runtime/CHANGELOG.md](docs/runtime/CHANGELOG.md) with a before and after note;
+2. add or update an entry under *Unreleased* in [docs/runtime/CHANGELOG.md](docs/runtime/CHANGELOG.md), or in [docs/models/CHANGELOG.md](docs/models/CHANGELOG.md) for the module `models`, with a before and after note;
 3. prefer a deprecation period: keep the old symbol with a `// Deprecated:` comment for at least one release when the cost is low, and say in the entry when it goes.
 
 ### Generated files and notes

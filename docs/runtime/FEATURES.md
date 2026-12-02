@@ -87,15 +87,12 @@ Features
 │   │   └── ✅ F6.5.3: Switch a tool per Session
 │   ├── ✅ F6.6: Tool search — the model loads tools one by one from a catalog
 │   └── ✅ F6.7: Large results — kept whole, read in pages
-├── ✅ F7: Model — any provider that speaks a supported wire API
-│   ├── ✅ F7.1: Three wire APIs
-│   ├── ✅ F7.2: State a model's facts — Gotato guesses none
+├── ✅ F7: Model — what a Session does with its model
 │   ├── ✅ F7.3: Sampling — per Agent, narrowed by a task
-│   ├── ✅ F7.4: Retries — which errors, how often, how long
+│   ├── ✅ F7.4: Retries — a Run fails only when they run out
 │   ├── ✅ F7.5: A request refused as too long — handed to compaction
 │   ├── ✅ F7.6: Recover a cut stream — asked for again, not failed
-│   ├── ✅ F7.7: Prompt cache retention — the cache the provider is asked for
-│   └── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
+│   └── ✅ F7.7: Prompt cache retention — idle compaction is timed by it
 ├── ✅ F8: Store — each Session saved as a Record, and the store is the truth
 │   ├── ✅ F8.1: Memory store
 │   ├── ✅ F8.2: File store — a crash never tears a write
@@ -326,7 +323,7 @@ No call into your code can end the process or hold a lock of Gotato's. A panic c
 Every Run reports its token usage, cache reads and writes included. Gotato keeps no price table and reports no money.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
-- **How it works:** [specs/model.md](specs/model.md)
+- **How it works:** [../models/specs/model.md](../models/specs/model.md)
 
 **Stories:**
 
@@ -571,7 +568,7 @@ A cache key rides on every request, so a provider serves one conversation from o
 When the model's facts say the provider takes back only the current Round's reasoning, Gotato sends the reasoning of the current Round and drops the earlier, at the moment a new Round begins.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
-- **How it works:** [specs/model.md](specs/model.md)
+- **How it works:** [../models/specs/model.md](../models/specs/model.md)
 - **Why:** [029 Reasoning for the current Round](plan/decisions/029-reasoning-goes-back-for-the-current-round.md)
 
 **Stories:**
@@ -924,51 +921,14 @@ A text result over one page is kept whole in the Record, and the model gets a pr
 
 ## F7: Model
 
-A provider is configuration, not code. The model bridge has four layers, each with a default a team can replace, and any vendor that speaks a supported wire API works without new code.
-
-### F7.1: Three wire APIs
-
-Gotato speaks Chat Completions, Responses and Anthropic Messages, each implemented once. A connection is an endpoint, a key and headers; an empty key sends none, so a local server works.
-
-- **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
-- **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [001 One implementation per wire API](plan/decisions/001-one-implementation-per-wire-api.md), [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
-
-**Stories:**
-
-- A team points the bridge at its provider's endpoint with a key and a wire API, and runs an agent with no new code.
-- A developer brings a model client of their own.
-
-- The cache key goes in the body field or header you name; a provider that keys by a session header needs it named, or every Turn is cold.
-- Gotato sends no cache markers on the chat wire, so a gain there needs something between you and the model to add them.
-
-### F7.2: State a model's facts
-
-The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it.
-
-- **Design:** [6 Stay inside the boundary](DESIGNS.md#6-stay-inside-the-boundary)
-- **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
-
-**Stories:**
-
-- A team states its model's window once, and compaction takes its ceiling from it.
-
-| Fact | Means | If left out |
-|---|---|---|
-| window | the context window in tokens, or unknown written out | the bridge refuses the model |
-| cache retention | how long the provider keeps the prompt cache ([F7.7: Prompt cache retention](#f77-prompt-cache-retention)) | the provider's default |
-| round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
-| thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
-
-- Not yet run against a real provider: Gemini's thought signature on the chat wire, and DeepSeek's rule on reasoning.
+The model layer is a product of its own: its wire APIs, the facts of a model, its retries and its four layers are in [docs/models/FEATURES.md](../models/FEATURES.md). This group holds what a Session does with its model.
 
 ### F7.3: Sampling
 
 Temperature, the output limit and reasoning settings are set per Agent, under the model's own defaults field by field. A task may lower the output limit ([F3.3.1: A task only narrows](#f331-a-task-only-narrows)).
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
-- **How it works:** [specs/model.md](specs/model.md)
+- **How it works:** [../models/specs/model.md](../models/specs/model.md)
 - **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md), [047 A value set only through its layer, any other way refused](plan/decisions/047-a-value-a-layer-owns-is-set-only-through-that-layer.md)
 
 **Stories:**
@@ -976,43 +936,31 @@ Temperature, the output limit and reasoning settings are set per Agent, under th
 - A team runs a creative Agent warm and an extraction Agent cold on the same model.
 
 - The request carries only what the Agent and the Sampling set.
-- The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent.
 
 ### F7.4: Retries
 
-A call is sent again when no response came, on 429 except a hard quota, on 500, 502, 503, 504 or 529, or when the error says rate-limited, overloaded or unavailable. A provider's wait wins over the backoff.
+The model layer sends a call again by its retry policy ([F7.4: Retries](../models/FEATURES.md#f74-retries)). When the retries run out the Run fails with `model_failure`.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
-- **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [035 Ran, and retry](plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md)
 
 **Stories:**
 
 - A provider returns 503 for a second, and the Run never notices.
 
-- The default is 2 retries, a 200 ms backoff and a 60 s longest wait; a team sets its own or none.
-- A refusal as too long is never retried.
-- An error the provider sends mid-stream is marked retryable, but the bridge does not send it again once the stream started; a cut stream is the exception ([F7.6: Recover a cut stream](#f76-recover-a-cut-stream)).
-- When the retries run out the Run fails with `model_failure`.
-
 ### F7.5: A request refused as too long
 
-A 400 or 413 that says the request is too long, or a stop for the context window mid-reply, is recognized as `context_overflow`. The Session compacts and tries once more ([F5.5.2: After a refusal as too long](#f552-after-a-refusal-as-too-long)).
+A request the model layer recognizes as `context_overflow` ([F7.5: A request refused as too long](../models/FEATURES.md#f75-a-request-refused-as-too-long)) is handed to compaction: the Session compacts and tries once more ([F5.5.2: After a refusal as too long](#f552-after-a-refusal-as-too-long)).
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view)
-- **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [035 Ran, and retry](plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md)
-
-**Stories:**
-
-- A team's provider words its refusal differently, and the team adds the wording to the default classifier.
 
 ### F7.6: Recover a cut stream
 
 A reply cut off partway does not fail the Run. A stream cut after some output is asked for again, the way one cut before any output is.
 
 - **Design:** [4 A failure stays local](DESIGNS.md#4-a-failure-stays-local)
-- **How it works:** [specs/model.md](specs/model.md)
+- **How it works:** [../models/specs/model.md](../models/specs/model.md)
 
 **Stories:**
 
@@ -1025,39 +973,16 @@ A reply cut off partway does not fail the Run. A stream cut after some output is
 
 ### F7.7: Prompt cache retention
 
-The team states how long its provider keeps the prompt cache, once, on the model. Gotato asks the provider for that cache and times idle compaction by it.
+The team states how long its provider keeps the prompt cache, once, on the model ([F7.7: Prompt cache retention](../models/FEATURES.md#f77-prompt-cache-retention)), and Gotato times idle compaction by it.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
-- **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
 
 **Stories:**
 
 - A team on a provider with a one-hour cache states it once, and an idle Session is compacted before the cache expires.
 
-- The Anthropic wire asks for the one-hour cache when retention is an hour or more, which doubles the price of a cache write.
-- The Responses wire asks for 30 minutes when it is exactly 30 minutes.
-- Any other retention keeps the provider's default.
 - Gotato does not refresh a warm Session's cache.
-
-### F7.8: Replace a layer
-
-Each layer of the bridge has a default a team can replace.
-
-- **Design:** [10 Each layer does one job, and each default can be replaced](DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
-- **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
-
-**Stories:**
-
-- A team whose provider needs a signed request supplies its own HTTP client.
-
-| Layer | Default | A team replaces it with |
-|---|---|---|
-| wire API | the three above | its own encoder of a request and decoder of a reply |
-| connection | an HTTP client with a 10 s connect and a 60 s response-header timeout | a client that signs, refreshes a token or goes through a proxy |
-| retry | as in [F7.4: Retries](#f74-retries) | its own counts and waits, or none |
-| meaning of an error | the default classifier | usually a function that calls the default and changes its answer |
 
 ## F8: Store
 
@@ -1769,7 +1694,7 @@ Two parts ship for your own tests: a fake provider that plays each wire API over
 A program that only calls a model requires the module `models` alone (`models` and `models/wire`) and nothing of the runtime: it builds a Model on a wire API, sends a request, and reads the reply into a Message with `models.ReplyBuilder`. It can hand the model a Tool built from a Go function, and it runs the calls itself.
 
 - **Design:** [5 Keep subtracting](DESIGNS.md#5-keep-subtracting)
-- **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md), [specs/model.md](specs/model.md)
+- **How it works:** [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md), [../models/specs/model.md](../models/specs/model.md)
 - **Why:** [063 Cut by units](plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)
 
 **Stories:**

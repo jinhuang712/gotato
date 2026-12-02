@@ -30,4 +30,4 @@ Nothing was renumbered. A feature, a checkpoint, a goal, an issue and a decision
 
 - A document of one set links into the other, where a feature of the window rests on a guideline of the harness.
 - `PROPOSAL.md` is the harness's, whole: it is one pitch for the harness and its desktop client, and the app has no proposal of its own.
-- The model layer's documents are still part of the runtime's set.
+- The model layer has its documents under `docs/models/`: what it does alone is told there, and what a Session does with its model stays the runtime's.

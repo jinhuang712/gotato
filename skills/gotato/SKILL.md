@@ -15,7 +15,7 @@ Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model
 | one in-process agent, a tool, Events | `docs/runtime/specs/session.md`, `docs/runtime/specs/events.md` |
 | many pods, a Store, shutdown | `docs/runtime/specs/host.md`, `examples/larkbot/README.md` |
 | an HTTP API you can curl | `docs/runtime/specs/http.md` (`adapter/http`, a module of its own) |
-| your own Tool, ToolSet or Model | `docs/runtime/specs/tools.md`, `docs/runtime/specs/model.md` |
+| your own Tool, ToolSet or Model | `docs/runtime/specs/tools.md`, `docs/models/specs/model.md` |
 | your own database as the Store | `docs/runtime/specs/store.md`, `docs/runtime/specs/record.md` |
 | tests with no network | `docs/runtime/specs/testing.md` |
 | change what the model sees, or hook a Turn | `docs/runtime/specs/context.md`, `docs/runtime/specs/compaction.md` |

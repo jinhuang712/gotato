@@ -74,7 +74,7 @@ Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.m
 | [specs/profile.md](specs/profile.md) | AgentProfiles, TaskSpecs, and the Registry |
 | [specs/host.md](specs/host.md) | the host: Claims, takeover, warm copies, drain |
 | [specs/tools.md](specs/tools.md) | Effects, tool search, calls, MCP, large results |
-| [specs/model.md](specs/model.md) | the model bridge, its four layers, and retries |
+| [../models/specs/model.md](../models/specs/model.md) | the model bridge, its four layers, and retries |
 | [specs/errors.md](specs/errors.md) | what ran, and whether to retry |
 | [specs/http.md](specs/http.md) | the HTTP API: routes, statuses, streaming, resuming |
 | [specs/mcp.md](specs/mcp.md) | an MCP server's tools as a ToolSet |

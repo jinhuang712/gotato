@@ -113,11 +113,11 @@ The repository holds eight Go modules, each on the newest stable Go. The first f
 
 | Module | What it is | Entry doc |
 |---|---|---|
-| `models` | The model layer: the vocabulary, the wire APIs, the providers and their catalog | [docs/runtime/specs/model.md](docs/runtime/specs/model.md) |
+| `models` | The model layer: the vocabulary, the wire APIs, the providers and their catalog | [docs/models/FEATURES.md](docs/models/FEATURES.md) |
 | `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
 | `adapters/http` | The HTTP and server-sent-event API over the host | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
 | `adapters/mcp` | An MCP server's tools as a tool set | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
-| `harness` | The harness, its Daemon and the headless command `gotato-run` | [apps/desktop/README.md](apps/desktop/README.md) |
+| `harness` | The harness, its Daemon and the headless command `gotato-run` | [docs/harness/README.md](docs/harness/README.md) |
 | `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
 | `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
 | `internal/cmd/gotato` | The maintainers' test CLI, with no contract | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |
