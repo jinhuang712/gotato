@@ -37,7 +37,7 @@ The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each ite
 
 Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.md) to see what is open, or [../../ROADMAP.md](../../ROADMAP.md) for the whole monorepo.
 
-- [PROPOSAL.md](PROPOSAL.md): Why Gotato Desktop exists.
+- [PROPOSAL.md](../../docs/harness/PROPOSAL.md): Why the harness and its desktop client exist, kept with the harness.
 - [PHILOSOPHY.md](PHILOSOPHY.md): The stances it is built on.
 - [DESIGNS.md](DESIGNS.md): The guidelines every design must meet.
 - [GLOSSARY.md](GLOSSARY.md): What its words mean.

@@ -29,5 +29,5 @@ Nothing was renumbered. A feature, a checkpoint, a goal, an issue and a decision
 ## Consequences
 
 - A document of one set links into the other, where a feature of the window rests on a guideline of the harness.
-- `PROPOSAL.md` stays under `apps/desktop` for now: it is one pitch for both, and how it divides is open.
+- `PROPOSAL.md` is the harness's, whole: it is one pitch for the harness and its desktop client, and the app has no proposal of its own.
 - The model layer's documents are still part of the runtime's set.

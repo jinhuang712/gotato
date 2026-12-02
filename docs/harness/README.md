@@ -48,7 +48,7 @@ Gotato runtime  the loop, Session, Record, Claim/Drain/NotWriter, Context compac
 
 Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.md) to see what is open, or [../../ROADMAP.md](../../ROADMAP.md) for the whole monorepo.
 
-- [PROPOSAL.md](../../apps/desktop/PROPOSAL.md): Why the harness and its desktop client exist, one pitch for both, kept with the app for now.
+- [PROPOSAL.md](PROPOSAL.md): Why the harness and its desktop client exist, one pitch for both.
 - [PHILOSOPHY.md](PHILOSOPHY.md): The stances it is built on.
 - [DESIGNS.md](DESIGNS.md): The guidelines every design must meet.
 - [GLOSSARY.md](GLOSSARY.md): What its words mean.
