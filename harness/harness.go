@@ -50,6 +50,9 @@ type Config struct {
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
 	// Tasks are the background tasks. Nil is none.
 	Tasks TaskSource
+	// Forget is called once a Session is deleted, so that the services drop
+	// what they keep for it. Nil does nothing.
+	Forget func(session models.SessionID)
 	// Socket is the Daemon's socket, reported in Status.
 	Socket string
 }

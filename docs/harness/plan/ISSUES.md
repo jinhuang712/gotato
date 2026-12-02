@@ -142,4 +142,4 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - found: by a probe, while the cuts of a tool result were compared with those of other agent tools, 2026-12-02
 - touches:
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
-- next: First [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad), so that the whole output has a place that goes with its Session. Then decide where the fix belongs, which the maintainer has not chosen: a shell result that stays within one page and names the file, which is the harness's, or a preview that keeps the start and the end of a result, which is the runtime's. Then keep the probe as a test.
+- next: The whole output has a place that goes with its Session since 2026-12-03 ([F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad)). Decide where the fix belongs, which the maintainer has not chosen: a shell result that stays within one page and names the file, which is the harness's, or a preview that keeps the start and the end of a result, which is the runtime's. Then keep the probe as a test.

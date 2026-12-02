@@ -20,7 +20,7 @@ func TestTwoSessionsTwoWorkspaces(t *testing.T) {
 			}
 			return "", fmt.Errorf("no workspace for %s", id)
 		},
-		TaskDir: t.TempDir(),
+		ScratchDir: t.TempDir(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,12 +76,12 @@ func TestToolSpecs(t *testing.T) {
 	}
 }
 
-// New refuses a Config without a workspace or a task directory.
+// New refuses a Config without a workspace or a scratch directory.
 func TestNewRefusesIncompleteConfig(t *testing.T) {
-	if _, err := New(Config{TaskDir: t.TempDir()}); err == nil {
+	if _, err := New(Config{ScratchDir: t.TempDir()}); err == nil {
 		t.Error("New without Workspace succeeded")
 	}
 	if _, err := New(Config{Workspace: func(models.SessionID) (string, error) { return "", nil }}); err == nil {
-		t.Error("New without TaskDir succeeded")
+		t.Error("New without ScratchDir succeeded")
 	}
 }

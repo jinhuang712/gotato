@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 20 of the tree's 27 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 21 of the tree's 27 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -22,7 +22,7 @@ Features
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
-│   └── ⬜ F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session; today one folder holds the files of every Session and nothing removes them
+│   └── 🚧 F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session; the Agent is not told of it and cannot write there yet
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill

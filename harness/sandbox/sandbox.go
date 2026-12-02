@@ -1,7 +1,7 @@
 // Package sandbox holds the 4 environment tools of the harness: read, write,
 // edit and bash. One Sandbox serves every Session of the Daemon at once. It
-// asks for a Session's workspace on every call and keeps no per-Session state
-// except the background tasks that bash starts.
+// asks for a Session's workspace on every call and keeps, for a Session, only
+// its Scratchpad and the background tasks that bash starts.
 //
 // No tool asks for approval. A call that cannot do what was asked goes back
 // to the model as a failed result that says what to do next, and only a
@@ -16,6 +16,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -30,6 +32,9 @@ const (
 	maxResultLines = 2000
 	// dirMode is the mode of a directory a write creates.
 	dirMode = 0o755
+	// scratchMode is the mode of a Session's Scratchpad: what a command
+	// printed is the person's alone.
+	scratchMode = 0o700
 )
 
 // Config of a Sandbox.
@@ -37,9 +42,9 @@ type Config struct {
 	// Workspace returns the directory a Session's tools work in. It is asked
 	// on every call.
 	Workspace func(session models.SessionID) (string, error)
-	// TaskDir is where a background task writes its output and where a cut
-	// output is kept.
-	TaskDir string
+	// ScratchDir holds the Scratchpad of each Session, a folder named for the
+	// Session: the log of a background task and the whole of a cut output.
+	ScratchDir string
 }
 
 // Sandbox serves the environment tools to every Session of a Daemon.
@@ -53,22 +58,22 @@ type Sandbox struct {
 	closed bool
 }
 
-// New returns a Sandbox for cfg. It creates cfg.TaskDir when it is missing.
+// New returns a Sandbox for cfg. It creates cfg.ScratchDir when it is missing.
 func New(cfg Config) (*Sandbox, error) {
 	if cfg.Workspace == nil {
 		return nil, errors.New("sandbox: Config.Workspace is nil")
 	}
-	if cfg.TaskDir == "" {
-		return nil, errors.New("sandbox: Config.TaskDir is empty")
+	if cfg.ScratchDir == "" {
+		return nil, errors.New("sandbox: Config.ScratchDir is empty")
 	}
-	dir, err := filepath.Abs(cfg.TaskDir)
+	dir, err := filepath.Abs(cfg.ScratchDir)
 	if err != nil {
-		return nil, fmt.Errorf("sandbox: resolve the task directory: %w", err)
+		return nil, fmt.Errorf("sandbox: resolve the scratch directory: %w", err)
 	}
-	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return nil, fmt.Errorf("sandbox: create the task directory: %w", err)
+	if err := os.MkdirAll(dir, scratchMode); err != nil {
+		return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
 	}
-	cfg.TaskDir = dir
+	cfg.ScratchDir = dir
 	s := &Sandbox{cfg: cfg, shell: findShell()}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
@@ -138,6 +143,45 @@ func findShell() string {
 		return path
 	}
 	return "sh"
+}
+
+// scratchpad returns the folder of session under the scratch directory. It
+// does not create it: a Session that keeps nothing has none.
+func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
+	name := string(session)
+	// [SECURITY] a Session ID that is not one path element would name a folder outside the scratch directory.
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return "", fmt.Errorf("sandbox: the Session ID %q does not name a folder", name)
+	}
+	return filepath.Join(s.cfg.ScratchDir, name), nil
+}
+
+// Forget stops the background tasks of session, waits for them, and removes
+// its Scratchpad. A Session with neither is left as it is.
+func (s *Sandbox) Forget(session models.SessionID) error {
+	dir, err := s.scratchpad(session)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	var mine []*task
+	s.tasks = slices.DeleteFunc(s.tasks, func(t *task) bool {
+		if t.info.Session != session {
+			return false
+		}
+		mine = append(mine, t)
+		return true
+	})
+	s.mu.Unlock()
+	var wg sync.WaitGroup
+	for _, t := range mine {
+		wg.Go(t.stop)
+	}
+	wg.Wait()
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("sandbox: remove the Scratchpad of Session %s: %w", session, err)
+	}
+	return nil
 }
 
 // workspace returns the cleaned absolute workspace of session.

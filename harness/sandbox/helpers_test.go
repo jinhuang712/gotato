@@ -24,8 +24,8 @@ func newTestSandbox(t *testing.T) (*Sandbox, string) {
 	t.Helper()
 	ws := t.TempDir()
 	s, err := New(Config{
-		Workspace: func(models.SessionID) (string, error) { return ws, nil },
-		TaskDir:   filepath.Join(t.TempDir(), "tasks"),
+		Workspace:  func(models.SessionID) (string, error) { return ws, nil },
+		ScratchDir: filepath.Join(t.TempDir(), "scratch"),
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

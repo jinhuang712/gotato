@@ -2,7 +2,7 @@
 
 The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOSSARY.md) defines them, 10 of them: Agent · Session · Run · Turn · Context · Segment · Record · Steer · Interrupt · warm Session.
 
-The harness has 15 terms of its own:
+The harness has 16 terms of its own:
 
 - **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
   - Not: worker process · background service installed in launchd.
@@ -17,6 +17,9 @@ The harness has 15 terms of its own:
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.
   - Not: archive · delete.
 - **Safe Point**: A Run boundary (in-flight tool call settled and Turn committed to Record) where a draining Daemon cleanly persists state and hands off Writer ownership.
+- **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task and the whole of an output the shell cut.
+  - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`; on a desk `~/.gotato/scratch/<Session ID>`.
+  - Not: temp folder · task directory.
 - **Service Registry**: The RCU snapshot catalog (`atomic.Pointer`) managing active skills, rules, and MCP definitions with per-Run reference counting and Connection Draining.
 - **Shared Sandbox**: The harness execution service owning workspace file boundaries, `read`/`write`/`edit`/`bash` execution, background tasks, and resource/changed-file ledgers across Sessions.
 - **Shared Orchestration**: The harness service coordinating `host.Runner`, multi-agent spawning, cross-session messaging, and completion wakeups via Gotato `Notice` over flat Runtime Sessions.

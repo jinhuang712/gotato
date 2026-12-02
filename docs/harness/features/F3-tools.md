@@ -96,7 +96,7 @@ The person configures external MCP servers and resources once; the Daemon's `MCP
 
 ## F3.6: Scratchpad
 
-Each Session has a folder of its own on the machine its tools run on, the Scratchpad, and the folder goes when the Session is deleted. The harness keeps there what a tool produces beside its result: the log of a background task, and the whole of an output the shell cut. The Agent is told where the folder is and may write its own temporary files there, outside the Workspace. Today one folder holds these files for every Session, nothing removes them, and the Agent learns of a file only from the result that names it.
+Each Session has a folder of its own on the machine its tools run on, the Scratchpad, and the folder goes when the Session is deleted. The harness keeps there what a tool produces beside its result: the log of a background task, and the whole of an output the shell cut. The Agent is told where the folder is and may write its own temporary files there, outside the Workspace. The folder and its removal are built; the Agent is not yet told where the folder is and cannot write there, so it learns of a file only from the result that names it.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)

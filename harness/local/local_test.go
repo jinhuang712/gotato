@@ -121,6 +121,68 @@ func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
 	}
 }
 
+// The files a Session's commands left go with the Session. A background task
+// logs into the Session's Scratchpad; once the Session is deleted the task is
+// stopped and the folder is gone.
+func TestADeletedSessionTakesItsScratchpadWithIt(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolBash, contract.BashArgs{Command: "sleep 60", Background: true})),
+		testkit.Text("started"),
+	)
+	cfg, workspace := desk(t, model)
+	s := start(t, cfg)
+	defer s.close()
+	ctx := context.Background()
+	session, err := s.client.NewSession(ctx, contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "start a server", model, 2)
+	scratch := filepath.Join(cfg.DataDir, "scratch", session.ID)
+	if entries, err := os.ReadDir(scratch); err != nil || len(entries) != 1 {
+		t.Fatalf("the Scratchpad holds %d files (%v), want the log of 1 task", len(entries), err)
+	}
+	if n := s.local.Leases().Tasks; n != 1 {
+		t.Fatalf("%d tasks run, want 1", n)
+	}
+	if err := s.client.Delete(ctx, session.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	eventually(t, "the Scratchpad to go and its task to stop", func() bool {
+		_, err := os.Stat(scratch)
+		return os.IsNotExist(err) && s.local.Leases().Tasks == 0
+	})
+}
+
+// With no data directory the Scratchpads live in a temporary directory, and
+// Close removes it.
+func TestCloseRemovesATemporaryScratchDirectory(t *testing.T) {
+	cfg, _ := desk(t, testkit.NewFakeModel(testkit.Text("unused")))
+	cfg.DataDir = ""
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
+	scratch := func() []string {
+		found, err := filepath.Glob(filepath.Join(temp, "gotato-scratch-*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	l, err := local.New(cfg)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if n := len(scratch()); n != 1 {
+		t.Fatalf("%d temporary scratch directories, want 1", n)
+	}
+	if err := l.Close(context.Background()); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if left := scratch(); len(left) != 0 {
+		t.Fatalf("Close left %v", left)
+	}
+}
+
 // workspaceRule is the rule a desk's Workspace starts with.
 const workspaceRule = "This folder holds notes."
 
@@ -180,6 +242,18 @@ func (s *served) run(session, text string, model *testkit.FakeModel, calls int) 
 	for model.Calls() < calls || s.local.Leases().Runs > 0 {
 		if time.Now().After(deadline) {
 			s.t.Fatalf("after %q: %d model calls and %d Runs, want %d and 0", text, model.Calls(), s.local.Leases().Runs, calls)
+		}
+		time.Sleep(pollEvery)
+	}
+}
+
+// eventually fails the test when ok does not hold within waitFor.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(waitFor)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
 		}
 		time.Sleep(pollEvery)
 	}

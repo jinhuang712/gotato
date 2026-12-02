@@ -87,7 +87,7 @@ func (o *output) keep(p []byte) {
 		return
 	}
 	if o.file == nil {
-		if o.file, o.err = os.CreateTemp(o.dir, "output-*.log"); o.err != nil {
+		if o.file, o.err = o.create(); o.err != nil {
 			return
 		}
 		_, o.err = o.file.Write(o.all)
@@ -96,6 +96,15 @@ func (o *output) keep(p []byte) {
 	if o.err == nil {
 		_, o.err = o.file.Write(p)
 	}
+}
+
+// create makes the file a whole output is kept in, and its folder when it is
+// missing.
+func (o *output) create() (*os.File, error) {
+	if err := os.MkdirAll(o.dir, scratchMode); err != nil {
+		return nil, err
+	}
+	return os.CreateTemp(o.dir, "output-*.log")
 }
 
 // lines counts the lines of a text of size bytes with breaks line ends,
@@ -138,7 +147,7 @@ func (o *output) text() string {
 // could not. Caller holds o.mu.
 func (o *output) save() string {
 	if o.file == nil && o.err == nil {
-		if o.file, o.err = os.CreateTemp(o.dir, "output-*.log"); o.err == nil {
+		if o.file, o.err = o.create(); o.err == nil {
 			_, o.err = o.file.Write(o.all)
 		}
 	}

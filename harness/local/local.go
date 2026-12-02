@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 
@@ -21,14 +22,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/sandbox"
 )
 
-// tasksDir is the directory under the data directory where a background
-// task writes its output.
-const tasksDir = "tasks"
+// scratchDir is the directory under the data directory that holds the
+// Scratchpad of each Session.
+const scratchDir = "scratch"
 
 // Config is what a local harness is built from.
 type Config struct {
-	// DataDir holds the Sessions and the output of background tasks. Empty
-	// keeps the Sessions in memory and the output in a temporary directory.
+	// DataDir holds the Sessions and their Scratchpads. Empty keeps the
+	// Sessions in memory and the Scratchpads in a temporary directory, which
+	// Close removes.
 	DataDir string
 	// GlobalDir is the person's configuration directory: the Global layer of
 	// rules and skills, and the key file and models file.
@@ -46,23 +48,25 @@ type Config struct {
 type Local struct {
 	*harness.Harness
 	sandbox *sandbox.Sandbox
+	// temp is the scratch directory when it is a temporary one.
+	temp string
 }
 
 // New assembles the harness's services.
 func New(cfg Config) (*Local, error) {
-	tasks, err := taskDir(cfg.DataDir)
+	scratch, temp, err := scratchRoot(cfg.DataDir)
 	if err != nil {
 		return nil, err
 	}
-	l := &Local{}
+	l := &Local{temp: temp}
 	// The tools ask the Harness for a Session's workspace on every call, and
 	// the Harness is built after them.
 	l.sandbox, err = sandbox.New(sandbox.Config{
-		TaskDir:   tasks,
-		Workspace: func(session models.SessionID) (string, error) { return l.Workspace(session) },
+		ScratchDir: scratch,
+		Workspace:  func(session models.SessionID) (string, error) { return l.Workspace(session) },
 	})
 	if err != nil {
-		return nil, fmt.Errorf("local: start the sandbox: %w", err)
+		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())
 	}
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir})
 	// update_session asks the Harness, built after it, who gave a Session's title.
@@ -76,29 +80,46 @@ func New(cfg Config) (*Local, error) {
 		Pin:      pinWith(reg),
 		Describe: describeWith(reg),
 		Tasks:    taskSource{l.sandbox},
+		Forget:   l.forget,
 	})
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close())
+		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
 	return l, nil
 }
 
-// Close closes the Harness and stops every background task.
+// Close closes the Harness, stops every background task, and removes a
+// temporary scratch directory.
 func (l *Local) Close(ctx context.Context) error {
-	return errors.Join(l.Harness.Close(ctx), l.sandbox.Close())
+	return errors.Join(l.Harness.Close(ctx), l.sandbox.Close(), l.removeTemp())
 }
 
-// taskDir is where background tasks write: under the data directory, or in
-// a temporary directory when there is none.
-func taskDir(dataDir string) (string, error) {
+// scratchRoot is where the Scratchpads live: under the data directory, or in
+// a temporary directory when there is none, which it also returns as temp.
+func scratchRoot(dataDir string) (dir, temp string, err error) {
 	if dataDir != "" {
-		return filepath.Join(dataDir, tasksDir), nil
+		return filepath.Join(dataDir, scratchDir), "", nil
 	}
-	dir, err := os.MkdirTemp("", "gotato-tasks-")
+	dir, err = os.MkdirTemp("", "gotato-scratch-")
 	if err != nil {
-		return "", fmt.Errorf("local: make a directory for background tasks: %w", err)
+		return "", "", fmt.Errorf("local: make a scratch directory: %w", err)
 	}
-	return dir, nil
+	return dir, dir, nil
+}
+
+// removeTemp removes the temporary scratch directory, if there is one.
+func (l *Local) removeTemp() error {
+	if l.temp == "" {
+		return nil
+	}
+	return os.RemoveAll(l.temp)
+}
+
+// forget drops what the Sandbox keeps for a deleted Session.
+func (l *Local) forget(session models.SessionID) {
+	if err := l.sandbox.Forget(session); err != nil {
+		log.Printf("local: forget the Session %s: %v", session, err)
+	}
 }
 
 // pinWith pins a workspace's snapshot for a Run.

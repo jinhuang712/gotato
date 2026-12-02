@@ -52,7 +52,7 @@ func (t bashTool) Execute(ctx context.Context, use models.ToolUse, progress mode
 	if args.Background {
 		return t.s.startTask(use.SessionID, ws, args.Command), nil
 	}
-	return t.s.run(ctx, ws, args, progress)
+	return t.s.run(ctx, use.SessionID, ws, args, progress)
 }
 
 // timeoutOf is the timeout a call asks for, within the bounds.
@@ -73,8 +73,12 @@ func (s *Sandbox) command(ws, line string) *exec.Cmd {
 }
 
 // run runs one command until it exits, its timeout passes or ctx ends.
-func (s *Sandbox) run(ctx context.Context, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	out := newOutput(s.cfg.TaskDir, progress)
+func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
+	scratch, err := s.scratchpad(session)
+	if err != nil {
+		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
+	}
+	out := newOutput(scratch, progress)
 	cmd := s.command(ws, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = pipeGrace

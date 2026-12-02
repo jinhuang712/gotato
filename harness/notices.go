@@ -214,6 +214,9 @@ func (h *Harness) observe(event core.Event) {
 	case host.SessionDeleted:
 		delete(h.titles, id)
 		h.forget(id)
+		if h.cfg.Forget != nil {
+			h.cfg.Forget(models.SessionID(id))
+		}
 		h.hub.send(contract.NoticeSessions)
 	}
 }
