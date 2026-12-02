@@ -125,14 +125,14 @@ func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	return l, appendLine(filepath.Join(r.dir, trialsFile), l)
 }
 
-// play runs the agent on the task's prompt and returns its trace, with the
+// play runs the agent on the task's prompts and returns its trace, with the
 // run's setting. A trial the adapter returned from past its limit is marked
 // as stopped at it.
 func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string) (trace.Trace, error) {
 	date := time.Now().Format(time.RFC3339)
 	ctx, cancel := context.WithTimeout(ctx, t.Limit()+r.grace)
 	defer cancel()
-	job := adapter.Job{Prompt: t.Prompts[0], Dir: workspace, OutDir: outDir, Model: r.model, Effort: r.effort, Limit: t.Limit()}
+	job := adapter.Job{Prompts: t.Prompts, Dir: workspace, OutDir: outDir, Model: r.model, Effort: r.effort, Limit: t.Limit()}
 	res, err := r.adapter.Run(ctx, job)
 	if err != nil {
 		return trace.Trace{}, fmt.Errorf("%s: %w", t.ID, err)

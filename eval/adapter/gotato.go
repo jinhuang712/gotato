@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,17 +13,23 @@ import (
 	"github.com/jinhuang712/gotato/eval/trace"
 )
 
-// The variables gotato-run reads: the model and its effort.
+// The variables gotato-run reads: the model, its effort, and the file of
+// the prompts.
 const (
-	modelVariable  = "GOTATO_MODEL"
-	effortVariable = "GOTATO_EFFORT"
+	modelVariable   = "GOTATO_MODEL"
+	effortVariable  = "GOTATO_EFFORT"
+	promptsVariable = "GOTATO_PROMPTS"
 )
 
-// The raw output files of a gotato trial.
+// The raw output files of a gotato trial, and the prompts file it is given.
 const (
-	eventsFile = "events.jsonl"
-	stderrFile = "stderr.txt"
+	eventsFile  = "events.jsonl"
+	stderrFile  = "stderr.txt"
+	promptsFile = "prompts.json"
 )
+
+// promptsMode is the mode of the prompts file, which only gotato-run reads.
+const promptsMode = 0o600
 
 // stopGrace is how long gotato-run has, once interrupted at its limit, to
 // close its harness and exit before it is killed.
@@ -84,15 +91,23 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	return Result{Trace: tr, Files: files}, nil
 }
 
-// gotatoFiles are the paths of the raw output files under dir: the Events
-// and the standard error.
+// gotatoFiles are the paths of the files under dir: the Events, the
+// standard error and the prompts.
 func gotatoFiles(dir string) []string {
-	return []string{filepath.Join(dir, eventsFile), filepath.Join(dir, stderrFile)}
+	return []string{filepath.Join(dir, eventsFile), filepath.Join(dir, stderrFile), filepath.Join(dir, promptsFile)}
 }
 
-// command builds the gotato-run process of job, its output going to files,
-// and returns it with what closes those files.
+// command builds the gotato-run process of job, its prompts in files[2] and
+// its output going to files[0] and files[1], and returns it with what closes
+// those files.
 func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cmd, func() error, error) {
+	prompts, err := json.Marshal(job.Prompts)
+	if err != nil {
+		return nil, nil, fmt.Errorf("adapter: %w", err)
+	}
+	if err := os.WriteFile(files[2], prompts, promptsMode); err != nil {
+		return nil, nil, fmt.Errorf("adapter: %w", err)
+	}
 	stdout, err := os.Create(files[0])
 	if err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
@@ -101,9 +116,9 @@ func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cm
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
 	}
-	cmd := exec.CommandContext(ctx, g.Binary, job.Prompt)
+	cmd := exec.CommandContext(ctx, g.Binary)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
-	cmd.Env = append(os.Environ(), modelVariable+"="+job.Model, effortVariable+"="+job.Effort)
+	cmd.Env = append(os.Environ(), modelVariable+"="+job.Model, effortVariable+"="+job.Effort, promptsVariable+"="+files[2])
 	// [LIVENESS] an interrupt lets gotato-run close its harness and its tools' processes; the kill after stopGrace ends one that hangs.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = stopGrace

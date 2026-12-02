@@ -35,6 +35,11 @@ type summary struct {
 	CostUSD         *float64 `json:"cost_usd,omitempty"`
 	CostPerSuccess  *float64 `json:"cost_per_success,omitempty"`
 	CacheHitRate    *float64 `json:"cache_hit_rate,omitempty"`
+	// ContextGrowth and ToolResultShare are the means over the trials that
+	// report them, and CacheBreaks the sum.
+	ContextGrowth   *float64 `json:"context_growth,omitempty"`
+	CacheBreaks     *int     `json:"cache_breaks,omitempty"`
+	ToolResultShare *float64 `json:"tool_result_share,omitempty"`
 	// Counts are the task's counts, summed over its trials.
 	Counts map[string]int `json:"counts,omitempty"`
 }
@@ -46,11 +51,13 @@ type runReport struct {
 }
 
 // reportCommand is report: it reads a run's trials.jsonl and prints its
-// table, or its JSON under --json.
+// table, or its JSON under --json, and under --html writes the curves of
+// its trials to a page.
 func reportCommand(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("report", flag.ContinueOnError)
 	fs.SetOutput(out)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
+	page := fs.String("html", "", "also write the curves of the run's trials to this HTML file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -67,6 +74,11 @@ func reportCommand(args []string, out io.Writer) error {
 		return err
 	}
 	rep := summarize(lines)
+	if *page != "" {
+		if err := writePage(*page, filepath.Base(filepath.Clean(dir)), lines); err != nil {
+			return err
+		}
+	}
 	if *asJSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
@@ -102,14 +114,7 @@ func readLines(path string) ([]line, error) {
 // summarize sums the lines per task, in the order tasks first appear, and
 // over all of them.
 func summarize(lines []line) runReport {
-	byTask := map[string][]line{}
-	var order []string
-	for _, l := range lines {
-		if _, ok := byTask[l.Task]; !ok {
-			order = append(order, l.Task)
-		}
-		byTask[l.Task] = append(byTask[l.Task], l)
-	}
+	order, byTask := groupByTask(lines)
 	rep := runReport{Total: summaryOf(lines)}
 	for _, id := range order {
 		s := summaryOf(byTask[id])
@@ -142,7 +147,36 @@ func summaryOf(lines []line) summary {
 	s.CostUSD = totalCost(results)
 	s.CostPerSuccess = metrics.CostPerSuccess(results)
 	s.CacheHitRate = metrics.CacheHitRate(requests)
+	s.addCurves(results)
 	return s
+}
+
+// addCurves takes the numbers of the trials' curves: the means of the
+// growth and the Tool Result share, and the sum of the cache breaks, over
+// the trials that report each.
+func (s *summary) addCurves(results []metrics.Result) {
+	var growth, share []float64
+	for _, m := range results {
+		if m.ContextGrowth != nil {
+			growth = append(growth, *m.ContextGrowth)
+		}
+		if m.ToolResultShare != nil {
+			share = append(share, *m.ToolResultShare)
+		}
+		if m.CacheBreaks != nil {
+			n := valueOf(s.CacheBreaks) + *m.CacheBreaks
+			s.CacheBreaks = &n
+		}
+	}
+	s.ContextGrowth, s.ToolResultShare = mean(growth), mean(share)
+}
+
+// valueOf is *p, or 0 when p is nil.
+func valueOf(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 // add sums one trial's readings into s.
@@ -195,7 +229,7 @@ func mean(xs []float64) *float64 {
 // totals, with each task's counts under the table.
 func printReport(out io.Writer, rep runReport) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "TASK\tTRIALS\tPASS\tFALSE DONE\tWALL S\tREQUESTS\tCALLS\tWASTED\tERRORS (RECOVERED)\tCOST\tCOST/PASS\tCACHE HIT")
+	fmt.Fprintln(w, "TASK\tTRIALS\tPASS\tFALSE DONE\tWALL S\tREQUESTS\tCALLS\tWASTED\tERRORS (RECOVERED)\tCOST\tCOST/PASS\tCACHE HIT\tGROWTH/REQ\tCACHE BREAKS\tTOOL SHARE")
 	for _, s := range rep.Tasks {
 		printRow(w, s.Task, s)
 	}
@@ -213,10 +247,19 @@ func printReport(out io.Writer, rep runReport) error {
 
 // printRow prints one row of the table.
 func printRow(w io.Writer, name string, s summary) {
-	fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%s\t%d\t%d\t%d\t%d (%d)\t%s\t%s\t%s\n",
+	fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%s\t%d\t%d\t%d\t%d (%d)\t%s\t%s\t%s\t%s\t%s\t%s\n",
 		name, s.Trials, s.Passes, s.FalseCompletions, decimal(s.WallSeconds, "%.1f"),
 		s.Requests, s.ToolCalls, s.WastedCalls, s.ToolErrors, s.RecoveredErrors,
-		decimal(s.CostUSD, "$%.4f"), decimal(s.CostPerSuccess, "$%.4f"), percent(s.CacheHitRate))
+		decimal(s.CostUSD, "$%.4f"), decimal(s.CostPerSuccess, "$%.4f"), percent(s.CacheHitRate),
+		decimal(s.ContextGrowth, "%.0f"), count(s.CacheBreaks), percent(s.ToolResultShare))
+}
+
+// count formats *n, or notReported when it is absent.
+func count(n *int) string {
+	if n == nil {
+		return notReported
+	}
+	return fmt.Sprintf("%d", *n)
 }
 
 // countsText writes counts as name=n, ordered by name.

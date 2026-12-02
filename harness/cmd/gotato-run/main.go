@@ -1,12 +1,16 @@
-// Command gotato-run runs one prompt through the harness with no window. It
+// Command gotato-run runs prompts through the harness with no window. It
 // starts the harness in its own process, talks to it as any Client does,
-// prints each Event of the Run as a line of JSON and exits when the Run
-// settles. It is a tool for tests and measurements: its flags, fields and
-// exit codes promise nothing.
+// and sends the prompts in order to one Session, each once the Run before
+// it completed. It prints each Event of the Runs as a line of JSON and exits
+// when the last Run settles, or one ends without completing. One prompt is
+// the words of its arguments; several are a JSON array of strings in the
+// file GOTATO_PROMPTS names. It is a tool for tests and measurements: its
+// flags, fields and exit codes promise nothing.
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +38,10 @@ const (
 	effortVariable = "GOTATO_EFFORT"
 )
 
+// promptsVariable names a file that holds the prompts to send in order, as
+// a JSON array of strings, in place of the prompt the arguments give.
+const promptsVariable = "GOTATO_PROMPTS"
+
 // headerTimeout bounds how long the harness waits for a request's headers.
 const headerTimeout = 10 * time.Second
 
@@ -43,12 +52,14 @@ func main() {
 	}
 }
 
-// run sends the words of args as one prompt, in the current directory, on
-// the model GOTATO_MODEL names, and writes the Run's Events to out.
+// run sends the prompts, in the current directory, on the model
+// GOTATO_MODEL names, to one Session, and writes the Events of their Runs to
+// out. The prompts are the words of args as one prompt, or the JSON array of
+// strings in the file GOTATO_PROMPTS names.
 func run(args []string, out io.Writer) (err error) {
-	prompt := strings.TrimSpace(strings.Join(args, " "))
-	if prompt == "" {
-		return errors.New("no prompt given")
+	prompts, err := promptsOf(args, os.Getenv(promptsVariable))
+	if err != nil {
+		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -65,8 +76,42 @@ func run(args []string, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	p := contract.Prompt{Text: prompt, Model: os.Getenv(modelVariable), Effort: os.Getenv(effortVariable)}
-	return follow(ctx, daemon, session.ID, p, out)
+	c := conversation{prompts: prompts, model: os.Getenv(modelVariable), effort: os.Getenv(effortVariable)}
+	return follow(ctx, daemon, session.ID, c, out)
+}
+
+// promptsOf is the prompts of a run: those of the file named by path, a JSON
+// array of strings, or else the words of args as one prompt.
+func promptsOf(args []string, path string) ([]string, error) {
+	prompt := strings.TrimSpace(strings.Join(args, " "))
+	if path == "" {
+		if prompt == "" {
+			return nil, errors.New("no prompt given")
+		}
+		return []string{prompt}, nil
+	}
+	if prompt != "" {
+		return nil, fmt.Errorf("give the prompts either as arguments or in %s, not both", promptsVariable)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read the prompts: %w", err)
+	}
+	var prompts []string
+	if err := json.Unmarshal(raw, &prompts); err != nil {
+		return nil, fmt.Errorf("read the prompts of %s: %w", path, err)
+	}
+	if len(prompts) == 0 || slices.ContainsFunc(prompts, func(p string) bool { return strings.TrimSpace(p) == "" }) {
+		return nil, fmt.Errorf("%s holds no prompts, or an empty one", path)
+	}
+	return prompts, nil
+}
+
+// conversation is what a run sends: its prompts in order, each on the same
+// model and effort.
+type conversation struct {
+	prompts       []string
+	model, effort string
 }
 
 // serve starts a harness that keeps its Sessions in memory, on a socket
@@ -98,11 +143,12 @@ func serve() (*client.Client, func() error, error) {
 	return client.New(client.Config{Socket: socket}), closeAll, nil
 }
 
-// follow watches the Session, sends the prompt once the watch is attached,
-// and prints each Event until the Run ends.
-func follow(ctx context.Context, daemon *client.Client, session string, prompt contract.Prompt, out io.Writer) error {
+// follow watches the Session, sends the first prompt once the watch is
+// attached and each next one once the Run before it completed, and prints
+// each Event until the last Run ends or one does not complete.
+func follow(ctx context.Context, daemon *client.Client, session string, c conversation, out io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
-	p := &printer{out: out, attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, 1)}
+	p := &printer{out: out, runs: len(c.prompts), attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, len(c.prompts))}
 	watched, stopped := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -118,6 +164,17 @@ func follow(ctx context.Context, daemon *client.Client, session string, prompt c
 	case err := <-watched:
 		return err
 	}
+	for _, text := range c.prompts {
+		if err := prompt(ctx, daemon, session, contract.Prompt{Text: text, Model: c.model, Effort: c.effort}, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// prompt sends one prompt and waits for its Run to end, and fails unless it
+// completed.
+func prompt(ctx context.Context, daemon *client.Client, session string, prompt contract.Prompt, p *printer) error {
 	if err := daemon.Prompt(ctx, session, prompt); err != nil {
 		return err
 	}
@@ -135,10 +192,13 @@ func follow(ctx context.Context, daemon *client.Client, session string, prompt c
 	}
 }
 
-// printer writes the Events of one Run as lines of JSON, from the watch's
-// goroutine, and stops at the Run's end.
+// printer writes the Events of the Runs as lines of JSON, from the watch's
+// goroutine, and stops at the end of the last Run or of one that did not
+// complete.
 type printer struct {
-	out      io.Writer
+	out io.Writer
+	// runs is the count of Runs still to end.
+	runs     int
 	attached chan struct{}
 	ended    chan core.RunEnded
 
@@ -147,7 +207,7 @@ type printer struct {
 	failed error
 }
 
-// apply prints one Event, and nothing after the Run's end.
+// apply prints one Event, and nothing after the last Run's end.
 func (p *printer) apply(e core.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -156,7 +216,8 @@ func (p *printer) apply(e core.Event) {
 	}
 	p.failed = errors.Join(p.failed, printEvent(p.out, e))
 	if end, ok := e.(core.RunEnded); ok {
-		p.done = true
+		p.runs--
+		p.done = p.runs == 0 || end.Status != core.RunStatusCompleted
 		p.ended <- end
 	}
 }

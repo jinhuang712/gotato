@@ -35,6 +35,15 @@ type Result struct {
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 	// CacheHitRate is the share of prompt tokens read from the cache.
 	CacheHitRate *float64 `json:"cache_hit_rate,omitempty"`
+	// ContextGrowth is the prompt tokens added per request; see
+	// ContextGrowth.
+	ContextGrowth *float64 `json:"context_growth,omitempty"`
+	// CacheBreaks is the count of requests that read less from the cache
+	// than the one before held there; see CacheBreaks.
+	CacheBreaks *int `json:"cache_breaks,omitempty"`
+	// ToolResultShare is the estimated share of the prompt's growth that is
+	// Tool Results; see ToolResultShare.
+	ToolResultShare *float64 `json:"tool_result_share,omitempty"`
 	// Counts are the task's counts, by name.
 	Counts map[string]int `json:"counts,omitempty"`
 }
@@ -53,6 +62,9 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		RecoveredErrors: recovered,
 		CostUSD:         Cost(tr),
 		CacheHitRate:    CacheHitRate(tr.Requests),
+		ContextGrowth:   ContextGrowth(tr.Requests),
+		CacheBreaks:     CacheBreaks(tr),
+		ToolResultShare: ToolResultShare(tr),
 		Counts:          Counts(tr.Calls, counts),
 	}
 }

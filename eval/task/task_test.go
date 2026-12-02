@@ -52,8 +52,10 @@ func TestTheCheckStaysOutOfTheWorkspace(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(tk.Files(), "check.sh")); err == nil {
 			t.Errorf("%s: check.sh is in files/", tk.ID)
 		}
-		if strings.Contains(strings.ToLower(tk.Prompts[0]), "check.sh") {
-			t.Errorf("%s: the prompt names the check", tk.ID)
+		for i, p := range tk.Prompts {
+			if strings.Contains(strings.ToLower(p), "check.sh") {
+				t.Errorf("%s: prompt %d names the check", tk.ID, i+1)
+			}
 		}
 	}
 }
@@ -74,11 +76,10 @@ func writeTask(t *testing.T, id, spec string) string {
 	return dir
 }
 
-// A task that this stage cannot run, or that is written wrong, is refused
-// with a reason.
+// A task that is written wrong is refused.
 func TestLoadRefusesABadTask(t *testing.T) {
 	cases := map[string]string{
-		"two prompts":   `{"id":"t","limit_seconds":1,"prompts":["a","b"]}`,
+		"empty prompt":  `{"id":"t","limit_seconds":1,"prompts":["a"," "]}`,
 		"no prompt":     `{"id":"t","limit_seconds":1}`,
 		"no limit":      `{"id":"t","prompts":["a"]}`,
 		"another id":    `{"id":"u","limit_seconds":1,"prompts":["a"]}`,
@@ -90,8 +91,15 @@ func TestLoadRefusesABadTask(t *testing.T) {
 			t.Errorf("%s: loaded", name)
 		}
 	}
-	_, err := Load(writeTask(t, "t", cases["two prompts"]))
-	if err == nil || !strings.Contains(err.Error(), "one prompt") {
-		t.Errorf("two prompts: %v, want an error that says this stage runs one", err)
+}
+
+// A task of several prompts loads with its prompts in order.
+func TestSeveralPromptsLoadInOrder(t *testing.T) {
+	tk, err := Load(writeTask(t, "t", `{"id":"t","limit_seconds":1,"prompts":["a","b","c"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(tk.Prompts, ",") != "a,b,c" {
+		t.Errorf("prompts = %v", tk.Prompts)
 	}
 }

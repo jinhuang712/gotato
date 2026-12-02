@@ -36,4 +36,4 @@ A built-in catalog names the providers and their models: each model's name, cont
 
 `~/.config/gotato/models.json` is optional: it names the default model and effort, the models a Client offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier. A reply may be as long as the catalog says its model allows.
 
-`gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`.
+`gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`, and sends the prompts of the file `GOTATO_PROMPTS` names to one conversation in order.

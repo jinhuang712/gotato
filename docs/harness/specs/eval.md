@@ -18,7 +18,7 @@ task ──► adapter ──► trace ──► check ──► metrics ──�
 - A reading is compared with a kept baseline, never with an absolute number.
 - A run is as large as the change that asks for it.
 
-Built on 2026-12-03: the task, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, and the commands `run`, `report` and `list`. A section below says so where its part is not built.
+Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, and the commands `run`, `report` and `list`. A section below says so where its part is not built.
 
 ## Task
 
@@ -30,16 +30,17 @@ A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of pri
 | `files/` | the workspace the Agent starts in |
 | `check.sh` | run in the workspace after the trial, where exit 0 is a pass; the Agent never sees it |
 
-A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order; it is not built, since the headless command sends one prompt.
+A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed.
 
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run` and reads the Events it prints. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run`, gives it the prompts in the file `GOTATO_PROMPTS` names, and reads the Events it prints. The tree shows what a trace holds.
 
 ```text
 trace
-├── requests   each: input, output, cache-read and cache-write tokens, time to the first token, duration
+├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration
 ├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
+├── marks      a compaction or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
 └── env        date, machine, commit, agent, model, effort, the rates used
@@ -54,7 +55,8 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | Needs | Metrics | Built |
 |---|---|---|
 | One trial of any agent | `D1.T1` · `D1.T5` · `D2.L1` · `D2.L3` · `D3.C1` · `D3.C2` · `D3.C3` · `D4.B1` | yes |
-| Several trials, a curve or a variant | `D1.T2` · `D1.T4` · `D1.T6` · `D1.T8` · `D2.L2` · `D3.C4` · `D3.C6` · `D3.C8` | no |
+| A curve over the requests of one trial | `D3.C4` · `D3.C6` | yes |
+| Several trials or a variant | `D1.T2` · `D1.T4` · `D1.T6` · `D1.T8` · `D2.L2` · `D3.C8` | no |
 | A judge, a model that scores with a fixed prompt | `D1.T3` · `D3.C7` · `D4.B2` · `D4.B3` | no |
 | Other agents and models | `D1.T7` · `D5.S3` | no |
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
@@ -65,16 +67,16 @@ A false completion (`D1.T5`) is a Run that ended as completed while the check fa
 
 ## Curves
 
-Not built. A trace holds one entry per request, and a curve is one field of it against the number of the request, with a mark where something happened: a compaction, a Tool Result over one page, a cut output. The table shows the four curves and the number each gives.
+A trace holds one entry per request, and a curve is one field of it against the number of the request, with a mark where a compaction or a Tool Result over one page came. The table shows the four readings and the number each gives; the first, the second and the last are drawn.
 
 | Curve | Per request | The number taken |
 |---|---|---|
 | Context | prompt tokens | tokens added per request |
-| Cache | the share of the prompt read from the cache | breaks, where the share falls with no compaction before (`D3.C4`) |
-| Growth by source | tokens added, split into Tool Results, the model's text and the prompts | the share that is Tool Results (`D3.C6`) |
+| Cache | the share of the prompt read from the cache | breaks: a request that read less from the cache than the request before it held there, with no compaction between (`D3.C4`) |
+| Growth by source | tokens added where Tool Results entered, less the reply before | the share of the growth that is Tool Results, an estimate (`D3.C6`) |
 | Spend | dollars so far | the cost |
 
-`report` draws the curves of a run into one page, and `diff` draws two variants on the same axes. A curve needs length, so it is read on tasks of several prompts.
+`report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts. Drawing two variants on the same axes waits for `diff`. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
 
 ## Cost and the cap
 
@@ -99,7 +101,7 @@ Choosing the suites from the files a branch touched, as `scripts/check-changed.s
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 8 tasks chosen on 2026-12-03, of which the first 3 are built.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 8 tasks chosen on 2026-12-03, of which the first 3 and the one of 8 prompts are built.
 
 | Task | Kind | The clue |
 |---|---|---|

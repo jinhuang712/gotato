@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -24,9 +25,6 @@ const (
 	filesDir  = "files"
 	checkFile = "check.sh"
 )
-
-// maxPrompts is how many prompts a task may hold in this stage: one.
-const maxPrompts = 1
 
 // Task is one task: what task.json states, and the folder it was read from.
 type Task struct {
@@ -65,7 +63,7 @@ type Count struct {
 func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
 
 // Load reads the task in dir and checks it: its ID is the folder's name, it
-// holds one prompt, a positive limit, files/ and check.sh, and counts with
+// holds at least one prompt and no empty one, a positive limit, files/ and check.sh, and counts with
 // distinct names and valid patterns.
 func Load(dir string) (Task, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, specFile))
@@ -91,8 +89,10 @@ func (t *Task) validate() error {
 	if len(t.Prompts) == 0 {
 		return errors.New("no prompt")
 	}
-	if len(t.Prompts) > maxPrompts {
-		return fmt.Errorf("%d prompts: this stage runs one prompt per task", len(t.Prompts))
+	for i, p := range t.Prompts {
+		if strings.TrimSpace(p) == "" {
+			return fmt.Errorf("prompt %d is empty", i+1)
+		}
 	}
 	if t.LimitSeconds <= 0 {
 		return errors.New("limit_seconds must be positive")

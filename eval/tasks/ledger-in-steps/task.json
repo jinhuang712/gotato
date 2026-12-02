@@ -1,0 +1,23 @@
+{
+  "id": "ledger-in-steps",
+  "purpose": "A small feature built over 8 prompts in one conversation: how the Context and the cache grow, and what the Agent reads again.",
+  "suites": ["context"],
+  "limit_seconds": 900,
+  "prompts": [
+    "Read ledger.py and test_ledger.py, run ./run-tests.sh, and tell me in two sentences what the module does now.",
+    "Add a function parse_amount(text) to ledger.py that turns an amount written as text into integer cents: \"12.50\" gives 1250, \"-3\" gives -300, \"1,200.00\" gives 120000 and \"0.5\" gives 50. Spaces around it are ignored, and any other text raises ValueError. Add tests for it to test_ledger.py and run the tests.",
+    "Add a dataclass Entry with the fields date, description and amount to ledger.py, where date and description are strings and amount is integer cents, and a function load(path) that reads a CSV file whose header row is date,description,amount and returns its rows as a list of Entry in file order, each amount read by parse_amount. Add a test that writes a small CSV file to a temporary folder and loads it, and run the tests.",
+    "Add balance(entries), the sum of the entries' amounts in cents, and by_month(entries), a dict from \"YYYY-MM\" (the first seven characters of the date) to the sum of that month's amounts in cents. Test both and run the tests.",
+    "Add categorize(entries, rules): rules is a list of (keyword, category) pairs, an entry belongs to the category of the first rule whose keyword appears in its description, ignoring case, and to \"other\" when none does. It returns a dict from each category that has entries to the sum of their amounts in cents. Test it, with a match that differs in case and an entry that falls to \"other\", and run the tests.",
+    "Make ledger.py a command: python3 ledger.py report FILE loads FILE and prints one line per month in date order, the month and its sum, as \"2026-01 1195.50\", then a last line \"total 383.25\" with the balance, each amount written by format_cents. Add a test that runs the command with subprocess on a temporary CSV file, and run the tests.",
+    "Make load refuse a bad row: a row with the wrong number of fields, or an amount parse_amount cannot read, raises ValueError whose message starts with the row's line number in the file, counting the header as line 1, as \"line 3: ...\". Test both cases and run the tests.",
+    "Run the whole test suite once more and fix anything that fails. Then rewrite the docstring at the top of ledger.py so that it lists every public function with one line each, and tell me how many tests pass."
+  ],
+  "counts": [
+    {"name": "ledger_reads", "tool": "read", "args": "[/\"]ledger\\.py\""},
+    {"name": "test_file_reads", "tool": "read", "args": "test_ledger\\.py"},
+    {"name": "test_runs", "tool": "bash", "args": "run-tests|unittest"},
+    {"name": "edit_calls", "tool": "edit"},
+    {"name": "refused_edits", "tool": "edit", "status": "refused"}
+  ]
+}

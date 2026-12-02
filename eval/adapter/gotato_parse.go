@@ -49,13 +49,15 @@ func readEvents(path string) ([]core.Event, error) {
 	return events, nil
 }
 
-// parseGotato turns the Events of a Run, as gotato-run prints them, into a
-// trace: a reply's end gives a request with its tokens and the calls with
-// their arguments, a tool's end and its result give how each call ended, the
-// Run's end gives the final status, and the streamed text gives each reply's
-// time to its first token.
+// parseGotato turns the Events of the Runs of one Session, as gotato-run
+// prints them, into a trace: a reply's end gives a request with its tokens,
+// the Run it belongs to and the Tool Results that entered before it, and the
+// calls with their arguments; a tool's end and its result give how each call
+// ended; a compaction and a spilled Tool Result give a mark; the last Run's
+// end gives the final status; and the streamed text gives each reply's time
+// to its first token.
 func parseGotato(events []core.Event) trace.Trace {
-	p := &parser{starts: map[models.MessageID]time.Time{}, calls: map[models.ToolCallID]int{}}
+	p := &parser{starts: map[models.MessageID]time.Time{}, calls: map[models.ToolCallID]int{}, runs: map[models.RunID]int{}}
 	for _, e := range events {
 		p.event(e)
 	}
@@ -78,11 +80,22 @@ type parser struct {
 	replies []models.MessageID
 	// calls is the index in tr.Calls of each call.
 	calls map[models.ToolCallID]int
+	// runs is the number, from 1, of each Run, in the order they started.
+	runs map[models.RunID]int
+	// resultBytes is the size of the Tool Results committed since the last
+	// request.
+	resultBytes int
 }
 
 // event takes one Event.
 func (p *parser) event(event core.Event) {
 	switch e := event.(type) {
+	case core.RunStarted:
+		p.run(e.RunID)
+	case core.CompactionEnded:
+		p.mark(trace.Mark{Kind: trace.MarkCompaction})
+	case core.ToolResultSpilled:
+		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.ReplyStarted:
 		p.starts[e.MessageID] = e.Time
 	case core.ReplyEnded:
@@ -98,11 +111,29 @@ func (p *parser) event(event core.Event) {
 	}
 }
 
+// run is the number of the Run id, numbering it next when it is new.
+func (p *parser) run(id models.RunID) int {
+	n, ok := p.runs[id]
+	if !ok {
+		n = len(p.runs) + 1
+		p.runs[id] = n
+	}
+	return n
+}
+
+// mark adds m before the next request.
+func (p *parser) mark(m trace.Mark) {
+	m.Before = len(p.tr.Requests)
+	p.tr.Marks = append(p.tr.Marks, m)
+}
+
 // reply takes a reply that ended: one request, and the calls it made.
 func (p *parser) reply(h core.Header, m models.Message) {
 	u := m.Usage
+	results := p.resultBytes
+	p.resultBytes = 0
 	r := trace.Request{
-		Turn:        int(h.Turn),
+		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
 		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
 		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
 	}
@@ -151,6 +182,7 @@ func (p *parser) toolResult(e core.ToolResultCommitted) {
 	}
 	n := resultBytes(e.Message)
 	c.ResultBytes = &n
+	p.resultBytes += n
 }
 
 // resultBytes is the size of a Tool Result's text, or of its failure text

@@ -2,14 +2,16 @@
 // the results.
 //
 //	gotato-eval run --suite smoke --model anthropic/claude-haiku-5-5 --max-cost 0.2
-//	gotato-eval report [--json] eval/results/<run>
+//	gotato-eval report [--json] [--html page.html] eval/results/<run>
 //	gotato-eval list
 //
 // run plays each chosen task in a fresh copy of its files, checks it, takes
 // its counts and readings, and appends one JSON line per trial to
 // trials.jsonl in the run's folder, with the agent's raw output beside it.
 // It starts no trial once the trials' cost reaches --max-cost. report prints
-// a run as a table per task with totals, and list prints the tasks.
+// a run as a table per task with totals, and under --html also writes a page
+// of each task's curves over the requests of its trials; list prints the
+// tasks.
 package main
 
 import (
@@ -24,7 +26,7 @@ import (
 // usage is what the command prints when it is given no subcommand it knows.
 const usage = `usage:
   gotato-eval run (--suite S | --task ID) --model P/M --max-cost USD [flags]
-  gotato-eval report [--json] <run dir>
+  gotato-eval report [--json] [--html file] <run dir>
   gotato-eval list [--tasks dir] [--extra-tasks dir]
 Run "gotato-eval run -h" for the flags of run`
 

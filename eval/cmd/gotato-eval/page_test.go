@@ -1,0 +1,117 @@
+package main
+
+import (
+	"encoding/xml"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/eval/metrics"
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// request is a request of prompt with its input and cache tokens.
+func request(prompt int, input, read, write uint64) trace.Request {
+	output := uint64(50)
+	return trace.Request{Prompt: prompt, InputTokens: &input, OutputTokens: &output, CacheReadTokens: &read, CacheWriteTokens: &write}
+}
+
+// smallRun is the lines of a run of two tasks: one of two trials of two
+// prompts with marks, and one of a single trial that reports no tokens.
+func smallRun() []line {
+	rates := &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}
+	first := trace.Trace{
+		Requests: []trace.Request{request(1, 3000, 0, 3000), request(1, 4000, 3000, 1000), request(2, 4500, 4000, 500), request(2, 2000, 0, 2000)},
+		Marks:    []trace.Mark{{Kind: trace.MarkLargeResult, Before: 1, Tool: "bash", Bytes: 40000}, {Kind: trace.MarkCompaction, Before: 3}},
+		Env:      trace.Env{Rates: rates},
+	}
+	second := trace.Trace{Requests: []trace.Request{request(1, 3000, 0, 3000), request(2, 3500, 3000, 500)}, Env: trace.Env{Rates: rates}}
+	blind := trace.Trace{Requests: []trace.Request{{Prompt: 1}}}
+	var lines []line
+	for i, tr := range []trace.Trace{first, second, blind} {
+		id, n := "context-task", i+1
+		if i == 2 {
+			id, n = "<other> & task", 1
+		}
+		lines = append(lines, line{Task: id, Trial: n, Trace: tr, Metrics: metrics.Of(tr, true, nil)})
+	}
+	return lines
+}
+
+// The page of a run is well-formed markup with no script and no outside
+// asset, holds a chart per task and curve, a line per trial that reports
+// the curve, the marks of the trials, and colors for the dark scheme too.
+func TestThePageDrawsEachTasksCurves(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "curves.html")
+	if err := writePage(path, "run-1", smallRun()); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	checkWellFormed(t, page)
+	if n := strings.Count(page, `<svg class="chart"`); n != 2*3 {
+		t.Errorf("%d charts, want 3 per task for 2 tasks", n)
+	}
+	// Two trials on each of the first task's three charts; the other task has
+	// no values to draw.
+	if n := strings.Count(page, `<path class="line"`); n != 2*3 {
+		t.Errorf("%d lines, want 6", n)
+	}
+	if n := strings.Count(page, `class="mark compaction"`); n != 3+2 {
+		t.Errorf("%d compaction marks, want one per chart of the first task and one in each task's legend", n)
+	}
+	for _, want := range []string{"prefers-color-scheme: dark", "&lt;other&gt; &amp; task", "Tool Result of 40,000 bytes from bash", "prompt 2 starts at request 3"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not hold %q", want)
+		}
+	}
+	for _, banned := range []string{"<script", "http://", "https://", "<link"} {
+		if strings.Contains(page, banned) {
+			t.Errorf("the page holds %q", banned)
+		}
+	}
+}
+
+// checkWellFormed fails unless page, past its doctype, parses as XML.
+func checkWellFormed(t *testing.T, page string) {
+	t.Helper()
+	d := xml.NewDecoder(strings.NewReader(page))
+	for {
+		_, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			return
+		}
+		if err != nil {
+			t.Fatalf("the page is not well-formed: %v", err)
+		}
+	}
+}
+
+// report --html writes the page beside the table, which holds the curves'
+// numbers.
+func TestReportWritesThePage(t *testing.T) {
+	dir := t.TempDir()
+	for _, l := range smallRun() {
+		if err := appendLine(filepath.Join(dir, trialsFile), l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := filepath.Join(dir, "curves.html")
+	var out strings.Builder
+	if err := reportCommand([]string{dir, "--html", page}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(page); err != nil {
+		t.Errorf("no page: %v", err)
+	}
+	if !strings.Contains(out.String(), "GROWTH/REQ") || !strings.Contains(out.String(), "CACHE BREAKS") {
+		t.Errorf("the table has no curve numbers:\n%s", out.String())
+	}
+}

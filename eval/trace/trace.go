@@ -1,6 +1,6 @@
 // Package trace holds the one form every agent's output is turned into, so
 // that each metric is written once for every agent. A trace has the model
-// requests of a trial, its tool calls, how it ended, what the process used,
+// requests of a trial, its tool calls, the marks between requests, how it ended, what the process used,
 // and the setting it ran in. A value an agent does not report is absent (a
 // nil pointer, omitted from JSON), never 0.
 package trace
@@ -11,9 +11,34 @@ import "github.com/jinhuang712/gotato/models/catalog"
 type Trace struct {
 	Requests []Request `json:"requests"`
 	Calls    []Call    `json:"calls"`
-	Final    Final     `json:"final"`
-	Process  Process   `json:"process"`
-	Env      Env       `json:"env"`
+	// Marks are what happened between requests, in order.
+	Marks   []Mark  `json:"marks,omitempty"`
+	Final   Final   `json:"final"`
+	Process Process `json:"process"`
+	Env     Env     `json:"env"`
+}
+
+// The kinds of a Mark.
+const (
+	// MarkCompaction is a compaction of the Context.
+	MarkCompaction = "compaction"
+	// MarkLargeResult is a Tool Result over one page, kept whole apart
+	// from the Context, which holds its preview.
+	MarkLargeResult = "large_result"
+)
+
+// Mark is something that happened between two requests and bears on the
+// next one's prompt.
+type Mark struct {
+	// Kind is one of the Mark constants.
+	Kind string `json:"kind"`
+	// Before is the index in Requests of the request it came before; it is
+	// len(Requests) when no request came after it.
+	Before int `json:"before"`
+	// Tool and Bytes are, for a large result, the tool and the size of its
+	// whole text.
+	Tool  string `json:"tool,omitempty"`
+	Bytes int    `json:"bytes,omitempty"`
 }
 
 // Request is one model request: its tokens, and its timing where the agent
@@ -23,7 +48,13 @@ type Trace struct {
 type Request struct {
 	// Turn is the agent's number of the Turn the request belongs to, when it
 	// numbers them.
-	Turn             int     `json:"turn,omitempty"`
+	Turn int `json:"turn,omitempty"`
+	// Prompt is the number, from 1, of the task's prompt the request
+	// answers, when the agent tells its Runs apart.
+	Prompt int `json:"prompt,omitempty"`
+	// ToolResultBytes is the size of the Tool Results that entered the
+	// conversation since the request before, as the model reads them.
+	ToolResultBytes  *int    `json:"tool_result_bytes,omitempty"`
 	InputTokens      *uint64 `json:"input_tokens,omitempty"`
 	OutputTokens     *uint64 `json:"output_tokens,omitempty"`
 	CacheReadTokens  *uint64 `json:"cache_read_tokens,omitempty"`
