@@ -11,7 +11,8 @@ Issues
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
 ├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
-└── ⬜ I6: Three checks of the model layer do not exist yet [P2 · test]
+├── ⬜ I6: Three checks of the model layer do not exist yet [P2 · test]
+└── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -79,3 +80,14 @@ Issues
 - found: while the wants of the model layer were written down.
 - next: add a test module that requires `models` alone and writes a wire API there; add the benchmark to the module `models`; put the build of the model-call program in a script under `scripts/`.
 - related: [F7.8: Replace a layer](../FEATURES.md#f78-replace-a-layer)
+
+## I7: A call that is canceled or past its deadline loses what its tool printed
+
+- status: ⬜ open
+- priority: P2
+- type: bug
+- created: 2026-12-02
+- description: When a Run is stopped while a tool runs, or a call passes `ToolCallDeadline` and the Run goes on, the core writes the call's result itself and drops what the tool returns. The model reads `context canceled`, or that the tool did not finish and its outcome is unknown, and nothing the tool had produced by then. A shell command that printed for two minutes is the common case, and the model then picks its next step without that output. The tool's progress texts reach subscribers during the call and are never stored.
+- found: by a probe of the harness's shell tool on 2026-12-02, then read in `awaitTool` and `toolCallResult` of `core/toolworker.go`; a one-off probe with a tool that returns its content the moment its context ends kept it in 0 of 200 canceled calls.
+- next: choose between attaching the progress texts the core already receives to the canceled or late result, which asks nothing of the tool, and a short bounded wait for the tool's own result; then let the harness's shell tool return what was printed.
+- related: [F1.7: Limits](../FEATURES.md#f17-limits), [F13.5: Results and progress](../FEATURES.md#f135-results-and-progress)
