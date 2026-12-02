@@ -164,7 +164,7 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// watch follows every Session's Events: a title the Agent reports, a Session
+// watch follows every Session's Events: a title the tool accepted, a Session
 // created or deleted, and a title stored.
 func (h *Harness) watch() error {
 	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer))
@@ -191,9 +191,17 @@ func (h *Harness) observe(event core.Event) {
 	id := string(event.Head().SessionID)
 	switch e := event.(type) {
 	case core.ReplyEnded:
-		if title := reportedTitle(e.Message); title != "" {
+		h.awaitTitles(id, e.Message)
+	case core.ToolResultCommitted:
+		title, ok := h.titles[id][e.CallID]
+		delete(h.titles[id], e.CallID)
+		// [CONTRACT] a title is taken only once update_session accepted the report.
+		if ok && e.Status == models.ToolResultStatusOK {
 			h.report(id, title)
 		}
+	case core.RunEnded:
+		// [LIVENESS] a call whose result never came holds no title past its Run.
+		delete(h.titles, id)
 	case core.SessionCreated:
 		h.hub.send(contract.NoticeSessions)
 	case core.MetadataChanged:
@@ -201,24 +209,31 @@ func (h *Harness) observe(event core.Event) {
 			h.hub.send(contract.NoticeSessions)
 		}
 	case host.SessionDeleted:
+		delete(h.titles, id)
 		h.forget(id)
 		h.hub.send(contract.NoticeSessions)
 	}
 }
 
-// reportedTitle is the last title an update_session call of a reply names.
-func reportedTitle(message models.Message) string {
-	title := ""
+// awaitTitles keeps the title each update_session call of a reply names,
+// until the call's result says whether the tool accepted it.
+func (h *Harness) awaitTitles(id string, message models.Message) {
 	for _, call := range message.ToolCalls {
 		if call.ToolID != contract.ToolUpdateSession {
 			continue
 		}
 		var update contract.SessionUpdate
-		if json.Unmarshal(call.Arguments, &update) == nil && update.Title != "" {
-			title = update.Title
+		if json.Unmarshal(call.Arguments, &update) != nil || update.Title == "" {
+			continue
 		}
+		if h.titles == nil {
+			h.titles = map[string]map[models.ToolCallID]string{}
+		}
+		if h.titles[id] == nil {
+			h.titles[id] = map[models.ToolCallID]string{}
+		}
+		h.titles[id][call.ID] = update.Title
 	}
-	return title
 }
 
 // report remembers a title the Agent reported, for the list and the next

@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -109,5 +110,37 @@ func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
 		if got := firstLine(c.text); got != c.want {
 			t.Errorf("firstLine(%q) = %q, want %q", c.text, got, c.want)
 		}
+	}
+}
+
+// A title update_session refused shows neither in the list nor in the store:
+// the title stays the first line of the prompt.
+func TestARefusedTitleIsNotTaken(t *testing.T) {
+	long := strings.Repeat("x", 100)
+	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"` + long + `"}`)}
+	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{protocol.UpdateSession()}
+	})
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	var refused bool
+	for _, event := range r.storedOf(s.ID) {
+		if e, ok := event.(core.ToolResultCommitted); ok && e.CallID == "c1" {
+			refused = e.Status == models.ToolResultStatusFailed
+		}
+	}
+	if !refused {
+		t.Fatal("update_session did not refuse the long title")
+	}
+	if got := r.session(s.ID).Title; got != "first words" {
+		t.Errorf("listed title = %q, want the prompt's first words", got)
+	}
+	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "first words" {
+		t.Errorf("stored title = %q, want the prompt's first words", got)
 	}
 }

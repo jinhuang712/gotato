@@ -93,6 +93,9 @@ type Harness struct {
 	draining   bool
 	runs       sync.WaitGroup
 	watched    chan struct{}
+	// titles holds, by Session and call, the titles of the update_session
+	// calls that have no result yet. Only the watch reads and writes it.
+	titles map[string]map[models.ToolCallID]string
 
 	// settleMu guards settled, the Sessions settled after a stopped Daemon,
 	// and waiting, those whose last holder still counts as alive; settles
