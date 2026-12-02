@@ -30,7 +30,7 @@ Everything inside the window is what the app draws, and nothing else. A color or
 
 ## Pages
 
-Each table lists the pages of one folder. A page is one of two kinds: a `wireframe` is a screen or a part to build, and a `direction` shows where the design is heading and locks nothing, until [Which screens the UI spec locks for the first release](../plan/TODO.md#p2discussion-which-screens-the-ui-spec-locks-for-the-first-release) is settled.
+Each table lists the pages of one folder. A page is one of two kinds: a `wireframe` is a screen or a part to build, and a `direction` shows where the design is heading and locks nothing, until [How the conversation window looks](../plan/TODO.md#p2discussion-how-the-conversation-window-looks) is settled.
 
 ### Screens
 
