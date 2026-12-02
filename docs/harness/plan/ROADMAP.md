@@ -214,9 +214,10 @@ Open: [How a quick Session for a small job starts](../../../apps/desktop/plan/TO
 
 Long-term. Extends the Client–Daemon HTTP/SSE transport (`F7.1`) to remote cloud service clusters (`Shared Sandbox`, `MCP Pool`, `Orchestration` across pods) and adds Go extensions plus declarative, versioned custom UI component boundaries (`F7.2`) when daily work calls for them.
 
-**Delivers** (2):
+**Delivers** (3):
 
 - [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window)
 - [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries)
+- [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server)
 
 Open: [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes).

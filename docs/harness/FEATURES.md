@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 20 of the tree's 25 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 20 of the tree's 26 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -32,7 +32,8 @@ Features
 │   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet
 └── ⬜ F7: Remote and extensions — beyond one machine and one codebase
     ├── ⬜ F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
-    └── ⬜ F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
+    ├── ⬜ F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
+    └── ⬜ F7.3: The harness on a server — the same service as on a desk, with no window and no machine of one person assumed
 ```
 
 ---

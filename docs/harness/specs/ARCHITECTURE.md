@@ -10,7 +10,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 |---|---|---|---|
 | The service | Sessions and their Runs, the registry, the sandbox, the tools and the routes, with no window | `harness`, `harness/contract`, `harness/protocol`, `harness/registry`, `harness/sandbox` | a first cut is built |
 | On a desk | One Daemon for one person: a per-PID Unix socket, a Client that finds or starts it, leases and the end with the last one, and the person's keys and choices in files | `harness/local`, `harness/daemon`, `harness/accounts` | a first cut is built |
-| On a server | The same service behind HTTPS | none yet | planned, [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window) |
+| On a server | The same service behind HTTPS | none yet | planned, [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server) |
 
 ## Component map
 

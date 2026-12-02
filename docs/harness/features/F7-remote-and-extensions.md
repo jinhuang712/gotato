@@ -3,7 +3,8 @@
 ```text
 F7: Remote and extensions
 ├── F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
-└── F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
+├── F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
+└── F7.3: The harness on a server — the same service as on a desk, with no window and no machine of one person assumed
 ```
 
 This group extends the harness beyond a single Daemon on a desk and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start, while full multi-node cluster routing and third-party extensions wait until daily work proves the need.
@@ -36,3 +37,11 @@ A developer extends the harness with Go services, custom tools, or custom struct
 **Stories** (1):
 
 - A developer packages a custom MCP resource or workflow skill that renders clean native inspection summaries when daily work calls for it.
+
+---
+
+## F7.3: The harness on a server
+
+A team runs the harness on a server, where it serves the same routes with the same tools, rules and skills as on a desk, and assumes no window and no machine of one person.
+
+- **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
