@@ -20,3 +20,4 @@ Architecture decisions specific to `apps/desktop` (Gotato Desktop and its harnes
 | [012](012-the-providers-are-a-module-and-a-persons-choices-are-the-harnesss.md) | 2026-12-01 | The providers are a module of their own, and a person's choices are the harness's |
 | [013](013-the-harness-is-a-module-of-its-own.md) | 2026-12-01 | The harness is a module of its own |
 | [014](014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md) | 2026-12-02 | The configuration adds up by layer, lives in two roots, and is compared when a Run is admitted |
+| [015](015-an-interrupted-call-is-left-to-the-model.md) | 2026-12-02 | An interrupted call is left to the model, and the harness writes no result for it |

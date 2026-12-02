@@ -9,7 +9,7 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 | Product line | Modules | Current state | Open issues | Open discussions | Docs |
 |---|---|---|---|---|---|
 | **Gotato Runtime** (`docs/runtime/`) | `models`, `.`, `adapters/http`, `adapters/mcp` (plus `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); unreleased since: the tree cut by units with every import path changed, the module `models`, Go 1.27.4 in every module ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)) | 6 ([I1–I6](docs/runtime/plan/ISSUES.md)) | 1 (2 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
-| **Gotato Desktop** (`apps/desktop/`) | `harness` (the harness, `gotato-run`), `apps/desktop` (`gotato-desktop`) | `✅ CP1`; a first cut of `CP2`–`CP4` built ahead of its checks, none met; first readings beside other agent tools in [Goals](apps/desktop/plan/GOALS.md); architecture in `005`–`013` | 17 ([I2–I19](apps/desktop/plan/ISSUES.md)) | 28 near-term (3 deferred, 4 ideas) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
+| **Gotato Desktop** (`apps/desktop/`) | `harness` (the harness, `gotato-run`), `apps/desktop` (`gotato-desktop`) | `✅ CP1`; a first cut of `CP2`–`CP4` built ahead of its checks, none met; first readings beside other agent tools in [Goals](apps/desktop/plan/GOALS.md); architecture in `005`–`015` | 20 ([I2–I22](apps/desktop/plan/ISSUES.md)) | 2 near-term, 10 on the window's design (2 deferred, 4 ideas) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
 
 > Planned cross-product evaluation module: **`/eval/`** at the repository root (6 dimensions, 40 metrics, 4 gated execution tiers; tracked in [I5](apps/desktop/plan/ISSUES.md#i5-the-task-set-and-root-eval-pipeline) and [decision 007](apps/desktop/plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -19,7 +19,7 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
    - `CP1` is met. With the screen unlocked, watch a reply stream, and try the menus, an input method and the two dialogs.
 2. **Close what the first cut of Desktop `CP2`–`CP4` owes:**
    - The features ran ahead of the checkpoint rule. Build each checkpoint's checks (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines, `I7` minimal 4 env tools `read`/`write`/`edit`/`bash` + protocol tools + RCU registry), then judge the first cut by them.
-   - Settle the near-term open discussions in [apps/desktop/plan/TODO.md](apps/desktop/plan/TODO.md#open-discussions-near-term) that unblock those checks (Chinese input verification, visual polish of the prototype wireframes, initial `/eval/` task suite, config layer precedence, sandbox shell bounds, HTTP client placement).
+   - The backend comes first (2026-12-02): settle the two near-term discussions in [apps/desktop/plan/TODO.md](apps/desktop/plan/TODO.md#open-discussions-near-term), the first `/eval/` task set and the bounds of the shell tool; every item that designs a part of the window waits behind them.
 3. **Keep Gotato Runtime lean and clean ([docs/runtime/plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md)):**
    - Implement [I3](docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) (semantics-free mid-Run custom application event / metadata commit in `Record` & SSE) to unblock unified timeline persistence in `CP4.2` without adding role types to Runtime.
    - Address remaining runtime backlog when prioritized: [I1](docs/runtime/plan/ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet) (live goal drivers) and [I2](docs/runtime/plan/ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020) (`lookup` 0.01 ms per-Turn overhead).
@@ -34,10 +34,10 @@ Gotato Monorepo
 │   ├── ✅ CP3: Layers a team can replace — profiles, model layers, store/host seams (2026-11-03)
 │   └── ✅ CP4: The 0.3.0 release — goals re-verified, root + adapters tagged v0.3.0 (2026-11-29)
 └── Gotato Desktop (apps/desktop/)
-    ├── 🟨 CP1: A proof of concept — one window on one Session + headless gotato-run (4/5 met)
-    ├── ⬜ CP2: The native window holds a conversation — CP2.1 checks -> CP2.2 shell -> CP2.3 composer -> CP2.4 judge
-    ├── ⬜ CP3: The harness works with no window — /eval/ + 4 env tools & Shared Sandbox + RCU Registry + Shared MCP Pool -> CP3.6 judge
-    ├── ⬜ CP4: The daily tool, 0.1 — Client–Daemon self-spawn (Unix socket SSE), NotWriter/Drain upgrade, 30m Set Aside, Multi-Agent, Overview sidebar
+    ├── ✅ CP1: A proof of concept — one window on one Session + headless gotato-run (2026-11-30)
+    ├── 🟨 CP2: The native window holds a conversation — CP2.1 checks -> CP2.2 shell -> CP2.3 composer -> CP2.4 judge
+    ├── 🟨 CP3: The harness works with no window — /eval/ + 4 env tools & Shared Sandbox + RCU Registry + Shared MCP Pool -> CP3.6 judge
+    ├── 🟨 CP4: The daily tool, 0.1 — Client–Daemon self-spawn (Unix socket SSE), NotWriter/Drain upgrade, 30m Set Aside, Multi-Agent, Overview sidebar
     └── ⬜ CP5: Remote and extensions — multi-node cloud deployment & declarative UI extension boundaries
 ```
 

@@ -4,13 +4,23 @@ Open design discussions and ideas for `apps/desktop` and `harness`. A task with 
 
 ## Open discussions (near-term)
 
-Ordered by the checkpoint each blocks or informs.
+The backend comes first, and these two block its checks.
 
-### [P1][DISCUSSION] How Chinese input is checked
+### [P2][DISCUSSION] Which tasks the task set holds
 
-- **Open**: which of 3 proposed layers check composed input: editing tested offscreen with English text, composed input simulated offscreen, and a short list the maintainer types by hand with a real input method (metric `D5.S8`).
-- **Next**: the maintainer picks the layers, and [I4: Offscreen tests of the conversation window](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) verifies that composed input can be simulated.
-- **For**: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window), and the acceptance of O1 in [GOALS.md](GOALS.md).
+- **Open, the tasks**: the first public task set of the root `/eval/` pipeline, across coding, document and research tasks, multi-step context and compaction, and multi-agent coordination.
+- **Open, the metrics**: how many of the 40 metrics of [GOALS.md](GOALS.md#complete-40-metric-catalog) the first run must produce; a proposal is to read the catalog as a menu and name about 8, since some need a judge of their own, such as `D4.B2` and `D4.B4`.
+- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness); it blocks [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline).
+
+### [P2][DISCUSSION] What bounds the shell tool
+
+- **Today**: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox.
+- **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
+- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+
+## Design of the window
+
+On 2026-12-02 the maintainer put every item that designs or redesigns a part of the window after the backend logic. Ordered by checkpoint.
 
 ### [P2][DISCUSSION] How the conversation window looks
 
@@ -26,7 +36,7 @@ Ordered by the checkpoint each blocks or informs.
 
 - **Today**: a right click on a reply offers Quote in the composer, which puts the selection, or the whole reply, at the start of the draft.
 - **Open**: whether a message of the person, a tool's output and a selection across messages can be quoted, whether a key or a button does it, how a quote looks in the composer and once sent, and whether the Agent is told which message was quoted.
-- **Next**: the maintainer says what is missing from the quote that exists.
+- **Next**: quoting is designed again, as the maintainer asked on 2026-12-02.
 - **For**: [CP2.2](ROADMAP.md#cp22-conversation-shell), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy).
 
 ### [P2][DISCUSSION] How a person moves through a long conversation
@@ -43,35 +53,10 @@ Ordered by the checkpoint each blocks or informs.
 - **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
 - **For**: [CP2.2](ROADMAP.md#cp22-conversation-shell), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
 
-### [P2][DISCUSSION] Whether the progress stays unfolded
-
-- **Today**: the progress unfolds while a Run goes and folds to one line once the Run settles, unless the person turned that around.
-- **Open**: whether it stays unfolded after the Run settles, as the maintainer's request reads, and what then takes it away once its steps are done.
-- **For**: [CP2.2](ROADMAP.md#cp22-conversation-shell), [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress).
-
-### [P2][DISCUSSION] Which tasks the task set holds
-
-- **Open, the tasks**: the first public task set of the root `/eval/` pipeline, across coding, document and research tasks, multi-step context and compaction, and multi-agent coordination.
-- **Open, the metrics**: how many of the 40 metrics of [GOALS.md](GOALS.md#complete-40-metric-catalog) the first run must produce; a proposal is to read the catalog as a menu and name about 8, since some need a judge of their own, such as `D4.B2` and `D4.B4`.
-- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness); it blocks [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline).
-
-### [P2][DISCUSSION] What bounds the shell tool
-
-- **Today**: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox.
-- **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
-- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
 - **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent); it blocks [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job).
-
-### [P2][DISCUSSION] Where the result of an interrupted call lives
-
-- **Today**: two mechanisms answer a call the Daemon stopped in: the runtime works out a result at every load and writes nothing, and the harness writes a result of its own wording into the store, around `host.Runner` ([011](decisions/011-one-door-into-the-daemon-and-one-into-the-runtime.md)).
-- **Open**: keep the stored result, so the Record says what happened and an export shows it, or drop the harness's writing and let the runtime's answer serve, which removes the last detour.
-- **Next**: the maintainer picks one; if the stored result stays, the runtime needs a public call that stores it.
-- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording).
 
 ### [P2][DISCUSSION] What a Workspace is, and how the left sidebar shows it
 

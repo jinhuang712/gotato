@@ -28,10 +28,12 @@ Issues
     ├── ⬜ I17: A file a shell command changed is not shown as changed
     ├── ⬜ I18: A link or a path in the conversation cannot be clicked
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
-    └── ⬜ I20: Set Aside may need no warm-Session lease
+    ├── ⬜ I20: Set Aside may need no warm-Session lease
+    ├── ⬜ I21: The harness still writes a result for an interrupted call
+    └── ⬜ I22: The window folds the progress when a Run settles
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 9 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 11 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -271,3 +273,29 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 - next: Write a test that reloads a Session from disk and compares its prefix hash. If the hash holds, one idle timer is enough and the warm-Session lease can go.
+
+---
+
+## I21: The harness still writes a result for an interrupted call
+
+- status: ⬜ open
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- type: task
+- why: [Decision 015](decisions/015-an-interrupted-call-is-left-to-the-model.md) leaves an interrupted call to the model, with the result the runtime works out at each load. `harness/recover.go` still writes a result of its own wording into the store, under an Instance of its own, and is one of the 3 files that go around `host.Runner`.
+- found: when the maintainer settled the question, 2026-12-02
+- touches:
+  - [F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording)
+- next: Remove the writing of results from `recover.go`, check what else of that file the runtime's takeover already does, take the file off the list in `harness/boundary_test.go`, and keep a test that kills the Daemon in a call and reads what the model is told.
+
+---
+
+## I22: The window folds the progress when a Run settles
+
+- status: ⬜ open
+- checkpoint: [CP4.3](ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run)
+- type: task
+- why: On 2026-12-02 the maintainer settled that clearing the task list is the Agent's own job, and that code promises nothing about it. The window unfolds the progress while a Run goes and folds it to one line once the Run settles, so code takes the list away.
+- found: when the maintainer settled the question, 2026-12-02
+- touches:
+  - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
+- next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.

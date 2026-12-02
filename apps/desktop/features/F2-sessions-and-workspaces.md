@@ -61,7 +61,7 @@ The native window is a pure Client speaking HTTP + JSON + SSE (`after_seq` resum
 
 ## F2.4: Local storage and crash recording
 
-Every Turn and Event persists to Gotato's disk file store as it happens (`store.Records`). Planned stops or upgrades drain cleanly to Safe Points ([F2.3](#f23-session-lifecycle-detach-and-zero-downtime-upgrade)). If the Daemon suffers an unexpected `SIGKILL` or power loss mid-tool-call, the harness records truth honestly in `Record`: any dangling `ToolCallStarted` receives an explicit interrupted `ToolResult` stating that side effects are unknown, and recovery judgment is handed back to the model rather than performing speculative automatic tool replays.
+Every Turn and Event persists to Gotato's disk file store as it happens (`store.Records`). Planned stops or upgrades drain cleanly to Safe Points ([F2.3](#f23-session-lifecycle-detach-and-zero-downtime-upgrade)). If the Daemon suffers an unexpected `SIGKILL` or power loss mid-tool-call, the call stays interrupted: at the next load the runtime answers any dangling `ToolCallStarted` with a result stating that side effects are unknown, and recovery judgment is handed back to the model rather than performing speculative automatic tool replays ([decision 015](../plan/decisions/015-an-interrupted-call-is-left-to-the-model.md)).
 
 - **Stance**: [3. What belongs to code, and what belongs to the model?](../PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
 - **Design**:

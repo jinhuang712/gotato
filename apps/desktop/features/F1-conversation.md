@@ -146,7 +146,7 @@ A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queu
 
 ## F1.7: Live progress
 
-During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count, automatically reconciling any stale step once a Run settles or fails.
+During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count, automatically reconciling any stale step once a Run settles or fails. Clearing the list is the Agent's own job: the window neither folds nor removes it when a Run settles.
 
 - **Design**:
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)

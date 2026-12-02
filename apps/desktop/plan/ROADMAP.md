@@ -8,12 +8,12 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 - **Met (`✅ CP1`):** all 5 criteria, the last on 2026-11-30, when the maintainer opened the app on screen with a real model.
 - **Built ahead of its checks (`🟨 CP2`, `🟨 CP3`, `🟨 CP4`):** the window as a Client of the Daemon, the 4 tools, rules and skills, the Daemon with Detach and Reattach, tool cards, progress, the queue, the Overview pane and the Settings view. Its checks are unit tests, offscreen window tests and one end-to-end test; [FEATURES.md](../FEATURES.md) names the gap of each item.
-- **Next (in parallel):**
-  - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests).
+- **Next, the backend first (2026-12-02):**
   - **Harness & `/eval/` track (`🟨 CP3`):** owed: [CP3.1](#cp31-acceptance-for-the-harness) — [I5](ISSUES.md#i5-the-task-set-and-root-eval-pipeline) (root `/eval/` module & task set), [I6](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) (CLI baselines), [I7](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command) (tools, RCU, crash tests).
+  - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests). Every item that designs or redesigns a part of the window waits behind the backend, in [TODO.md](TODO.md#design-of-the-window).
   - Both tracks join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapters/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
-- **Blocking / near-term discussions in [TODO.md](TODO.md):** [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked), [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks), [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
+- **Blocking / near-term discussions in [TODO.md](TODO.md):** [Which tasks the task set holds](TODO.md#p2discussion-which-tasks-the-task-set-holds), [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool).
 
 ---
 
@@ -113,8 +113,6 @@ Builds every `Tier 0` window check before feature work and sees them fail on an 
 - **Constraints**
   - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): check runs.
   - [R3: Public API of the runtime only](GOALS.md#r3-public-api-of-the-runtime-only): check runs.
-
-Open: [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked).
 
 ---
 

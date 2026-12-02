@@ -29,5 +29,5 @@ The Daemon served two HTTP APIs on its socket: its own 16 routes, and all 18 of 
 ## Consequences
 
 - A Client that is not the window is held to the same routes, which is what a Session on a server needs.
-- The list began with 4 files and holds 3: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which writes the result of a call a stopped Daemon left open. Whether that result belongs in the store or is worked out at each load, as the runtime does, is open in [TODO.md](../TODO.md#p2discussion-where-the-result-of-an-interrupted-call-lives).
+- The list began with 4 files and holds 3: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which writes the result of a call a stopped Daemon left open. Decision 015 settled on 2026-12-02 that the harness writes none, so the list is to hold 2.
 - The runtime gained `Runner.SetMetadata`, which writes a Session's metadata outside a Run.

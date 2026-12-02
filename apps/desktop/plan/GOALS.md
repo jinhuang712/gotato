@@ -89,7 +89,7 @@ Text typed through an input method reaches the composer as the person meant it.
 
 - [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods)
 
-**Acceptance**: Not decided. A check in three layers is proposed in [How Chinese input is checked](TODO.md#p1discussion-how-chinese-input-is-checked) (`Tier 0` UI telemetry metric `D5.S8`).
+**Acceptance**: A check in three layers, picked on 2026-12-02: editing tested offscreen with English text, composed input simulated offscreen, and a short list the maintainer types by hand with a real input method (`Tier 0` UI telemetry metric `D5.S8`).
 
 **Status**: ⬜
 
