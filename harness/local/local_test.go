@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,26 +30,14 @@ const pollEvery = 5 * time.Millisecond
 // which is built from the Record, so a Session held in memory keeps no cache
 // warm.
 func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
-	data, global, workspace := t.TempDir(), t.TempDir(), t.TempDir()
-	write(t, filepath.Join(global, contract.KeyFile), "ANTHROPIC_API_KEY=test-key\n")
-	write(t, filepath.Join(global, contract.ModelsFile), `{"default": {"model": "anthropic/claude-haiku-5-5", "effort": "xhigh"}}`)
-	write(t, filepath.Join(global, "AGENTS.md"), "Answer in one line.\n")
-	write(t, filepath.Join(workspace, "AGENTS.md"), "This folder holds notes.\n")
-	write(t, filepath.Join(workspace, "note.txt"), "a note\n")
-	arguments, err := json.Marshal(contract.ReadArgs{Path: "note.txt"})
-	if err != nil {
-		t.Fatal(err)
-	}
 	model := testkit.NewFakeModel(
-		testkit.ToolCalls(models.ToolCall{ID: "call-1", ToolID: contract.ToolRead, Arguments: arguments}),
+		testkit.ToolCalls(call(t, "call-1", contract.ToolRead, contract.ReadArgs{Path: "note.txt"})),
 		testkit.Text("one"),
 		testkit.Text("two"),
 		testkit.Text("three"),
 	)
-	cfg := local.Config{
-		DataDir: data, GlobalDir: global, Version: "test",
-		NewModel: func(string, string) (models.Model, error) { return model, nil },
-	}
+	cfg, workspace := desk(t, model)
+	write(t, filepath.Join(workspace, "note.txt"), "a note\n")
 
 	first := start(t, cfg)
 	session, err := first.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
@@ -82,6 +71,83 @@ func TestARequestAfterARestartExtendsTheOneBeforeIt(t *testing.T) {
 			t.Errorf("%s: the request does not begin with the one before it:\n%s\nwas\n%s", step, got, want)
 		}
 	}
+}
+
+// A rule and a skill changed while a Run is under way count at the next Run
+// and not in this one: the Agent itself rewrites the Workspace's rule file and
+// adds a skill in its first Turn, its second Turn still carries the
+// instruction the Run started with, and the Run after it carries the new
+// rule and lists the new skill, with no reload asked for.
+func TestARuleChangedDuringARunCountsAtTheNextRun(t *testing.T) {
+	const newRule, newSkill = "Write every note in French.", "translate"
+	skill := "---\nname: " + newSkill + "\ndescription: Translate a note.\n---\nTranslate it.\n"
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(
+			call(t, "call-1", contract.ToolWrite, contract.WriteArgs{Path: "AGENTS.md", Content: newRule + "\n"}),
+			call(t, "call-2", contract.ToolWrite, contract.WriteArgs{Path: filepath.Join(".gotato", "skills", newSkill, "SKILL.md"), Content: skill}),
+		),
+		testkit.Text("changed"),
+		testkit.Text("seen"),
+	)
+	cfg, workspace := desk(t, model)
+
+	s := start(t, cfg)
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "change the rule", model, 2)
+	s.run(session.ID, "what now", model, 3)
+	s.close()
+
+	for _, name := range []string{"AGENTS.md", filepath.Join(".gotato", "skills", newSkill, "SKILL.md")} {
+		if _, err := os.Stat(filepath.Join(workspace, name)); err != nil {
+			t.Fatalf("the Agent did not write %s: %v", name, err)
+		}
+	}
+	requests := model.Requests()
+	began, sameRun, nextRun := requests[0].SystemInstructions, requests[1].SystemInstructions, requests[2].SystemInstructions
+	if !strings.Contains(began, workspaceRule) {
+		t.Fatalf("the Run began without the Workspace's rule:\n%s", began)
+	}
+	if sameRun != began {
+		t.Errorf("the instruction changed inside the Run:\n%s\nwas\n%s", sameRun, began)
+	}
+	if !strings.Contains(nextRun, newRule) || strings.Contains(nextRun, workspaceRule) {
+		t.Errorf("the next Run does not carry the new rule in place of the old one:\n%s", nextRun)
+	}
+	if !strings.Contains(nextRun, "- "+newSkill+": Translate a note.") {
+		t.Errorf("the next Run does not list the new skill:\n%s", nextRun)
+	}
+}
+
+// workspaceRule is the rule a desk's Workspace starts with.
+const workspaceRule = "This folder holds notes."
+
+// desk makes the directories of a local harness with a test key, a rule of
+// the Global layer and a rule of the Workspace, and returns the Config of a
+// harness on them whose every model is model, and the Workspace.
+func desk(t *testing.T, model models.Model) (cfg local.Config, workspace string) {
+	t.Helper()
+	data, global, workspace := t.TempDir(), t.TempDir(), t.TempDir()
+	write(t, filepath.Join(global, contract.KeyFile), "ANTHROPIC_API_KEY=test-key\n")
+	write(t, filepath.Join(global, contract.ModelsFile), `{"default": {"model": "anthropic/claude-haiku-5-5", "effort": "xhigh"}}`)
+	write(t, filepath.Join(global, "AGENTS.md"), "Answer in one line.\n")
+	write(t, filepath.Join(workspace, "AGENTS.md"), workspaceRule+"\n")
+	return local.Config{
+		DataDir: data, GlobalDir: global, Version: "test",
+		NewModel: func(string, string) (models.Model, error) { return model, nil },
+	}, workspace
+}
+
+// call is a Tool Call of the tool with arguments.
+func call(t *testing.T, id models.ToolCallID, tool string, arguments any) models.ToolCall {
+	t.Helper()
+	raw, err := json.Marshal(arguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return models.ToolCall{ID: id, ToolID: tool, Arguments: raw}
 }
 
 // served is one local harness behind an HTTP server, and a Client of it.

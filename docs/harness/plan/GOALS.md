@@ -100,7 +100,7 @@ A change to a skill, a rule, or an MCP server swaps atomically via the RCU `Serv
 
 **Acceptance**: A `Tier 0` fake-model test edits skills and MCP definitions mid-Run. It passes when every Turn of the in-flight Run retains an identical prefix hash and undisturbed MCP tool handles, the next Run sees the updated configuration automatically, and retired MCP connections close cleanly once the old snapshot's reference count reaches 0.
 
-**Status**: ⬜
+**Status**: ⬜ (the part of rules and skills passes its test since 2026-12-02: the Agent rewrites a rule and adds a skill in a Run, which keeps its instruction, and the next Run carries both; MCP servers are not built)
 
 ---
 

@@ -63,6 +63,7 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
   - [F3: Tools](../features/F3-tools.md)
   - [F4: Configuration](../features/F4-configuration.md)
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
+- next: The first cut came with its tests, so most of this exists: the 4 environment tools, `update_session` and `load_skill`, the Registry's snapshots, a Session a stopped Daemon left in a tool call, and the headless command. Since 2026-12-02 a test of `harness/local` changes a rule and a skill during a Run and reads the next. Owed, each with the feature it tests: `spawn_agent`, `send_message` and `read_agent` ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)), and the MCP pool with its draining ([F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)).
 
 ---
 
