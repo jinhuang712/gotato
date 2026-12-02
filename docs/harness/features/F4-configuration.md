@@ -2,7 +2,7 @@
 
 ```text
 F4: Configuration
-├── F4.1: Model and provider — which model answers (and inline Composer switching)
+├── F4.1: Model and provider — which model answers
 ├── F4.2: Skills — instructions the model loads when it needs them (load_skill)
 ├── F4.3: Rules — instructions every request carries
 ├── F4.4: Layers — Global, Workspace and Folder
@@ -15,7 +15,7 @@ The configuration is plain files on disk plus environment defaults: which models
 
 ## F4.1: Model and provider
 
-A catalog supplies the facts of each provider and model, and two plain files hold the person's choices ([decision 010](../plan/decisions/010-a-catalog-supplies-the-models-and-plain-files-hold-the-choices.md)). The catalog (a copy of the open one at models.dev, built into the app and refreshed on demand) names each model's wire, endpoint, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env` or in the environment, under the provider's own variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`). `~/.config/gotato/models.json` names the default model and effort, the models the selector shows, and any provider the catalog lacks. A person, the Settings view or an agent writes these files, and the Daemon reads them again each time it needs them. The person switches model or reasoning effort from the inline `ModelSelector` inside the floating Composer footer (`S1`–`S4`, `S5`) for the next Run.
+A catalog supplies the facts of each provider and model, and two plain files hold the person's choices ([decision 010](../plan/decisions/010-a-catalog-supplies-the-models-and-plain-files-hold-the-choices.md)). The catalog (a copy of the open one at models.dev, built into the app and refreshed on demand) names each model's wire, endpoint, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env` or in the environment, under the provider's own variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`). `~/.config/gotato/models.json` names the default model and effort, the models the selector shows, and any provider the catalog lacks. A person, a Client or an agent writes these files, and the Daemon reads them again each time it needs them. A model or a reasoning effort chosen for a Session counts at its next Run.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -23,13 +23,13 @@ A catalog supplies the facts of each provider and model, and two plain files hol
 
 **Stories** (1):
 
-- The person selects a lighter model for a quick question in the Composer footer without disrupting an active Run's prefix.
+- The person selects a lighter model for a quick question without disrupting an active Run's prefix.
 
 ---
 
 ## F4.2: Skills
 
-A skill is a `SKILL.md` file holding instructions for a specialized workflow. The Daemon's `Service Registry` discovers skill summaries in the active `CatalogSnapshot` and lets the Agent load the full body on demand via `load_skill`, keeping inactive instructions out of Context until needed (`Loaded skills` in the Overview sidebar).
+A skill is a `SKILL.md` file holding instructions for a specialized workflow. The Daemon's `Service Registry` discovers skill summaries in the active `CatalogSnapshot` and lets the Agent load the full body on demand via `load_skill`, keeping inactive instructions out of Context until needed.
 
 - **Design**:
   - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
@@ -61,7 +61,7 @@ The configuration has 3 layers:
 - **Workspace**: applies to one project directory.
 - **Folder**: applies to a specific subdirectory within a Workspace.
 
-Rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there. The person's files are in `~/.config/gotato`, and what the Daemon and the window write is in `~/.gotato` ([decision 014](../plan/decisions/014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md)).
+Rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there. On a desk, the person's files are in `~/.config/gotato`, and what the Daemon and its Clients write is in `~/.gotato` ([decision 014](../plan/decisions/014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md)).
 
 **Stories** (1):
 

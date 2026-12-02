@@ -9,8 +9,8 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 ```text
 Features
 ├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
-│   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it; multi-Workspace sidebar trees deferred past v0.1
-│   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and the window brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
+│   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it, a local folder only
+│   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and a Client brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
 │   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill is shown as interrupted, which the Agent is told at the next message
 │   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
@@ -23,7 +23,7 @@ Features
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   └── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
-│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, both also written from Settings; model and effort switch in the composer, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
+│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open

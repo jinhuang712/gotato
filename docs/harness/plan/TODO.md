@@ -31,7 +31,7 @@ Each waits for a measurement, for daily use, or for a concrete need.
 
 ### [P2][DISCUSSION] What shape the extension host takes
 
-- **Open**: whether extensions in Go and declarative UI components compile into Gotato Desktop, run as external MCP or service endpoints, or run as plugins.
+- **Open**: whether extensions in Go and declarative UI components compile into the harness, run as external MCP or service endpoints, or run as plugins.
 - **Waits for**: daily work to show concrete extension shapes; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries).
 
 ### [P2][DISCUSSION] When the file store gives way to SQLite

@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the harness are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
+The goals of the harness are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -165,7 +165,7 @@ An idle Session whose provider prompt cache is cold past its threshold (default 
 
 #### R3: Public API of the runtime only
 
-**Want**: Keep Gotato Desktop outside Gotato Runtime's core library.
+**Want**: Keep the harness outside Gotato Runtime's core library.
 
 **Checks**:
 
@@ -221,11 +221,11 @@ M1 = sum over Turns and Sub-agents of exact input + output + cache_read + cache_
 
 | Tool | Prompt tokens | Read from the cache | Output tokens | Cost |
 |---|---|---|---|---|
-| Gotato Desktop, headless command | 7,433 | 6,617 | 232 | $0.0003 at the catalog's rates |
+| The harness, headless command | 7,433 | 6,617 | 232 | $0.0003 at the catalog's rates |
 | Claude Code, without the person's settings | 60,044 | 51,572 | 374 | $0.0024 as it reports |
 | Claude Code, as configured on the machine | 105,188 | 80,632 | 1,259 | $0.0064 as it reports |
 
-A second task, run 3 times by hand the same day, has the Agent find and fix 3 bugs in a small Go package and run its tests; both tools passed every run. Median run: Gotato Desktop sent 13,552 prompt tokens in 4 requests for about $0.0009, and Claude Code without the person's settings 84,106 in 9 requests for $0.0023. On 2026-11-30 two tasks through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests)
+A second task, run 3 times by hand the same day, has the Agent find and fix 3 bugs in a small Go package and run its tests; both tools passed every run. Median run: the harness sent 13,552 prompt tokens in 4 requests for about $0.0009, and Claude Code without the person's settings 84,106 in 9 requests for $0.0023. On 2026-11-30 two tasks through the live smoke test cost $0.0013 and $0.0014 (5 and 6 requests)
 
 ---
 
@@ -245,7 +245,7 @@ A second task, run 3 times by hand the same day, has the Agent find and fix 3 bu
 M2 = wall seconds from task start to final Run settle (with 5-part D2.L2 attribution)
 ```
 
-**Last value**: 2026-12-01, loose, not from `/eval/`: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), median wall time of 3 runs, the process's start and end included: 2.7 s for Gotato Desktop's headless command, 5.3 s for Claude Code without the person's settings and 10.8 s with them, all three on `claude-haiku-5-5` in 3 requests. On their own models, so not comparable in time: Codex CLI 13.9 s, pi 10.7 s, agy 18.2 s. On the second task of M1 (fix 3 bugs, run the tests), Gotato Desktop took 6.2, 7.0 and 10.6 s and Claude Code without the person's settings 10.3, 10.5 and 17.7 s. No attribution. On 2026-11-30 the two tasks of the live smoke test took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply
+**Last value**: 2026-12-01, loose, not from `/eval/`: the small task of [M1: Tokens and cost for a task](#m1-tokens-and-cost-for-a-task), median wall time of 3 runs, the process's start and end included: 2.7 s for the harness's headless command, 5.3 s for Claude Code without the person's settings and 10.8 s with them, all three on `claude-haiku-5-5` in 3 requests. On their own models, so not comparable in time: Codex CLI 13.9 s, pi 10.7 s, agy 18.2 s. On the second task of M1 (fix 3 bugs, run the tests), the harness took 6.2, 7.0 and 10.6 s and Claude Code without the person's settings 10.3, 10.5 and 17.7 s. No attribution. On 2026-11-30 the two tasks of the live smoke test took 8.7 s and 9.9 s, with 0.66 s to the first token of a reply
 
 ---
 
@@ -326,7 +326,7 @@ C3 = peak_RSS(Gotato) / peak_RSS(cli), for each baseline CLI
 
 | Tool | Peak resident memory | Processes | C3 |
 |---|---|---|---|
-| Gotato Desktop, headless command | 23.9 MB | 1 | |
+| The harness, headless command | 23.9 MB | 1 | |
 | pi | 165 MB | 1 | 0.14 |
 | agy | 226 MB | 2 | 0.11 |
 | Claude Code, without the person's settings | 272 MB | 3 | 0.09 |

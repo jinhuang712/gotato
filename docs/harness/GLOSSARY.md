@@ -4,7 +4,7 @@ The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOS
 
 The harness has 15 terms of its own:
 
-- **Daemon**: The background process (`cmd/gotato-desktop daemon`) hosting the Harness logical services over a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`); self-spawned by the window client and exits automatically when all leases expire.
+- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
   - Not: worker process · background service installed in launchd.
 - **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
   - It has no window.
@@ -25,9 +25,9 @@ The harness has 15 terms of its own:
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
 - **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`).
 - **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed by code; a step shows the state the Agent last reported.
-- **Workspace / Folder**: Project directory and subdirectory scopes for configuration layers (Global, Workspace, Folder); multi-Workspace sidebar trees are deferred past v0.1 while the left sidebar stays conversation-only.
+- **Workspace / Folder**: Project directory and subdirectory scopes for configuration layers (Global, Workspace, Folder). On a desk a Workspace is a local folder.
 - **Stop**: End the whole Run.
   - Gotato's runtime name for it is Abort.
   - Not: cancel · kill.
-- **Baseline**: A product Gotato Desktop is measured against in `/eval/`, with the number recorded by the evaluation runner.
+- **Baseline**: A product the harness or the app is measured against in `/eval/`, with the number recorded by the evaluation runner.
   - Not: competitor.

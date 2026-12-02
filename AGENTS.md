@@ -1,6 +1,6 @@
 # AGENTS.md: how to work in Gotato
 
-Gotato is a monorepo holding two aligned product lines: **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the module `models`, the root module with `core` and `runtime`, and `adapters/*`) and **Gotato Desktop** (the agent harness and its `gotato-run` command under `harness`, and the native desktop app under `apps/desktop`). This file is the single repository-wide rulebook for every coding agent and contributor.
+Gotato is a monorepo holding three aligned product lines: **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the module `models`, the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato-run` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
 
 Every runtime change passes the questions in *Keeping it small*; what fails them belongs to an application built on Gotato (the harness, `apps/desktop`) or to the service around it.
 

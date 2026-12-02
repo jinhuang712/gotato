@@ -1,4 +1,4 @@
-# Gotato Desktop — Proposal
+# Harness — Proposal
 
 > **A general-purpose agent harness built like a Go service cluster.**
 >
@@ -8,15 +8,15 @@
 
 You want an agent to handle an ordinary task: look over a folder, read a long document, edit a report, run a script. The desktop agent app on your machine answers by starting a browser-backed process that holds hundreds of megabytes, so you do the small thing yourself. Later a longer multi-agent job runs on your laptop; you close the window, restart the app, or update it, and the work stops in the middle because the harness was welded to the window and cannot live apart from the server stack.
 
-Gotato Desktop is a general-purpose agent harness written in Go, and a native window over it: the harness is the module `harness`, and the window is the module `apps/desktop`. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
+The harness is a general-purpose agent harness written in Go, the module `harness`, and Gotato Desktop, the module `apps/desktop`, is a native window over it. Instead of embedding agent state inside a window or spawning a separate runtime process for every session, it shapes the harness as a small cluster of decoupled services — shared sandbox execution, shared MCP servers and resources, and shared multi-agent orchestration — running inside one lightweight local daemon on a desk and deployable as separate services in the cloud. An active Session is a goroutine while it works and a compact record on disk while it rests, and the native desktop window is simply one client talking to that harness over HTTP.
 
-> **Gotato Desktop is a service cluster first, and a native desktop app is only one way into it.**
+> **The harness is a service cluster first, and a native desktop app is only one way into it.**
 
 ## Why it should exist
 
 Agent harnesses today are built as desktop or terminal apps. Each session spawns a runtime process of its own and starts fresh copies of its tools and MCP servers, while the conversation's lifetime belongs to the terminal tab or browser window that displays it. That shape makes an agent expensive to start, expensive to leave open, fragile when a window restarts, and awkward to move between a personal computer and a server.
 
-A harness built like a service cluster removes those limits. Concurrent Sessions and helper sub-agents share one execution layer, one pool of MCP servers, and one orchestration service; closing or upgrading the window never interrupts active work; and a client on a desk speaks the exact same HTTP contract as a client reaching a server. Gotato's runtime gives Go that durable record and distributed ownership core, and Gotato Desktop builds the general harness and native client on top.
+A harness built like a service cluster removes those limits. Concurrent Sessions and helper sub-agents share one execution layer, one pool of MCP servers, and one orchestration service; closing or upgrading the window never interrupts active work; and a client on a desk speaks the exact same HTTP contract as a client reaching a server. Gotato's runtime gives Go that durable record and distributed ownership core, and the harness and its native client are built on top.
 
 One machine shows what the app shape leaves behind. On 2026-11-29 it ran two desktop agent apps and ten sessions of one agent CLI, in whatever state a working day had left them:
 
@@ -72,7 +72,7 @@ Before both existed in Go, building a service-shaped agent harness with a lightw
 
 ## The idea
 
-Gotato Desktop separates the pure Client from the Harness Daemon and structures the harness as decoupled logical services over Gotato Runtime:
+The design separates the pure Client from the Harness Daemon and structures the harness as decoupled logical services over Gotato Runtime:
 
 ```text
 Clients          native window · headless command · remote HTTP clients
@@ -82,13 +82,13 @@ Harness cluster  Shared Orchestration · Registry · Shared MCP & Resources · S
 Gotato Runtime   the Loop, Session, durable Record, Writer Claim, Drain, Compaction
 ```
 
-Running the single zero-cgo desktop binary opens the native window and automatically starts or attaches to the local background Daemon. Locally, those services talk through ordinary Go interfaces at function-call speed; remotely, clients reach the same logical cluster over HTTPS. During a local upgrade, the new client launches a new Daemon immediately for new work while the old Daemon drains active runs cleanly to Safe Points before exiting. Once idle sessions have cold provider prompt caches past their idle threshold (default 30 minutes), they leave memory into disk storage (`Set Aside`), and once all client and work leases expire, the Daemon exits cleanly down to zero memory.
+On a desk, running the single zero-cgo desktop binary opens the native window and automatically starts or attaches to the local background Daemon. Locally, those services talk through ordinary Go interfaces at function-call speed; remotely, clients reach the same logical cluster over HTTPS. During a local upgrade, the new client launches a new Daemon immediately for new work while the old Daemon drains active runs cleanly to Safe Points before exiting. Once idle sessions have cold provider prompt caches past their idle threshold (default 30 minutes), they leave memory into disk storage (`Set Aside`), and once all client and work leases expire, the Daemon exits cleanly down to zero memory.
 
-## Where Gotato Desktop fits
+## Where the harness fits
 
-Different agent tools make different bets on runtime weight, UI engine, and execution ownership. Gotato Desktop optimizes for low-cost concurrency and portability between desk and server.
+Different agent tools make different bets on runtime weight, UI engine, and execution ownership. The harness optimizes for low-cost concurrency and portability between desk and server.
 
-| Option | What it offers | What Gotato Desktop does instead |
+| Option | What it offers | What the harness does instead |
 |---|---|---|
 | Browser-backed desktop apps (Antigravity, Claude, Codex, OpenCode) | Rich web UI inside Electron/webview shells tied to local app state | One native zero-cgo Go binary as a thin HTTP client over a headless Daemon |
 | Terminal agent CLIs (Claude Code, Codex CLI, pi) | Fast terminal loops with one process per active session | One shared Daemon hosting dozens of Sessions as goroutines over shared MCP pools and sandboxes |
@@ -127,7 +127,7 @@ The goals group into four areas.
 
 ## What we don't want
 
-Six things Gotato Desktop refuses to become:
+Six things the harness and its desktop app refuse to become:
 
 - **A web app in a window:** Any webview brings back the browser runtime whose memory and startup weight Gotato Desktop exists to eliminate.
 - **An IDE:** Language servers and interactive debuggers are separate products, and dedicated editors already serve them well.

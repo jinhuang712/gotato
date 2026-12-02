@@ -62,7 +62,7 @@ Rather than bloating the environment toolset (file and content search run direct
 
 ## F3.4: Shell
 
-The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table and Overview sidebar). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`).
+The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`).
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:

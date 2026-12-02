@@ -1,6 +1,6 @@
 # Designs
 
-A request leaves a **Client**, travels over HTTP to a local or remote **Daemon** hosting the **Harness** service cluster, drives one or more **Sessions** through Gotato Runtime, and settles cleanly on disk. Six terms carry this page. A **Client** is any caller without execution ownership: the native window, the headless command, or a remote caller. A **Daemon** is the background process hosting one local Harness instance and exiting when no lease remains. The **Harness** is the cluster of decoupled Go services providing orchestration, configuration, MCP pooling, shared sandbox execution, storage, and model access. A **Session** is one durable conversation record running one Loop per active **Run**, where a **Safe Point** is any settled turn boundary where active tools have finished and state is durable on disk.
+A request leaves a **Client**, travels over HTTP to a local or remote **Daemon** hosting the **Harness** service cluster, drives one or more **Sessions** through Gotato Runtime, and settles cleanly on disk. Six terms carry this page. A **Client** is any caller without execution ownership: the native window, the headless command, or a remote caller. A **Daemon** is the process hosting one Harness instance; on a desk it is a background process that exits when no lease remains. The **Harness** is the cluster of decoupled Go services providing orchestration, configuration, MCP pooling, shared sandbox execution, storage, and model access. A **Session** is one durable conversation record running one Loop per active **Run**, where a **Safe Point** is any settled turn boundary where active tools have finished and state is durable on disk.
 
 The harness is designed around seven guidelines in three groups. Each guideline is a question asked of every requirement before code is written; reversible engineering choices live in decision records, and internal mechanics live in specs. The eighth, one zero-cgo binary and a native window, is the window's, in `apps/desktop/DESIGNS.md`.
 
@@ -18,7 +18,7 @@ The harness is designed around seven guidelines in three groups. Each guideline 
 
 **How the harness is built**
 
-7. **Gotato Runtime through its public API only:** `apps/desktop` imports nothing internal to the runtime and adds no desktop role types to it.
+7. **Gotato Runtime through its public API only:** The harness imports nothing internal to the runtime and adds no role types to it.
 
 ## 1. The Client never owns execution
 
@@ -26,7 +26,7 @@ All tools, skills, rules, shared sandboxes, MCP connections, and Session orchest
 
 It costs running and managing a local client–daemon transport even when a single laptop runs both halves.
 
-**Ask:** If the native window crashes, closes, or upgrades right now, do active Runs keep going uninterrupted and reattach cleanly?
+**Ask:** If a Client crashes, closes, or upgrades right now, do active Runs keep going uninterrupted and reattach cleanly?
 
 - **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Decisions:** [003](plan/decisions/003-a-headless-command-and-no-terminal-ui.md) headless runner and no TUI; [004](plan/decisions/004-one-go-module-until-someone-outside-imports-the-harness.md) one Go module; [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) client–daemon separation and self-spawn.
@@ -82,7 +82,7 @@ It costs semantic steps sparser than fixed code templates when an Agent emits no
 
 ## 6. Memory follows caches and leases, not manual cleanup
 
-Navigation stays conversation-only in the desktop UI for v0.1, deferring manual archive states and workspace trees until daily work calls for them. Memory leaves automatically once an idle Session's provider prompt cache cools past its idle threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, active clients, runs, background tasks, and warm cached Sessions hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
+Memory leaves automatically once an idle Session's provider prompt cache cools past its idle threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, on a desk, active clients, runs, background tasks, and warm cached Sessions hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
 
 It costs manual memory-flush buttons, trusting timeout thresholds and lease accounting to reclaim RAM accurately.
 
@@ -94,11 +94,11 @@ It costs manual memory-flush buttons, trusting timeout thresholds and lease acco
 
 ## 7. Gotato Runtime through its public API only
 
-`apps/desktop` lives in its own Go module using only Gotato Runtime's public packages, verified on every test run by import boundary tests barring internal runtime packages. Orchestration hierarchies (`Sub-agents`), semantic session state (`Title`, `Status`, `Progress`), and shared sandboxes stay in application composition over flat `core.Session` metadata rather than leaking application role types into the core library. Missing runtime primitives are designed cleanly into the root module first under runtime rules.
+The harness and `apps/desktop` each live in a Go module of their own using only Gotato Runtime's public packages, verified on every test run by import boundary tests barring internal runtime packages. Orchestration hierarchies (`Sub-agents`), semantic session state (`Title`, `Status`, `Progress`), and shared sandboxes stay in application composition over flat `core.Session` metadata rather than leaking application role types into the core library. Missing runtime primitives are designed cleanly into the root module first under runtime rules.
 
 It costs keeping cross-cutting abstractions honest instead of taking shortcuts across internal packages in the same checkout.
 
-**Ask:** Does this belong strictly to `apps/desktop` over Runtime's public API, without adding application roles or desktop assumptions to Runtime?
+**Ask:** Does this belong to the harness over Runtime's public API, without adding application roles or the assumptions of one deployment to Runtime?
 
 - **Stance:** [6. Why stay outside the runtime library?](PHILOSOPHY.md#6-why-stay-outside-the-runtime-library)
 - **Decisions:** [001](plan/decisions/001-the-desktop-app-and-harness-live-in-the-gotato-monorepo.md) monorepo module boundary; [007](plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md) standalone root evaluation module.

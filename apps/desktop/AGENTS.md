@@ -1,6 +1,6 @@
 # AGENTS.md (`apps/desktop` and `harness`)
 
-Gotato Desktop is two Go modules: the harness with its `gotato-run` headless command, at `harness/` in the repository root, and the native desktop app, here ([013](../../docs/harness/plan/decisions/013-the-harness-is-a-module-of-its-own.md)). The documents of the app live here, and those of the harness in [../../docs/harness/](../../docs/harness/README.md) ([016](../../docs/harness/plan/decisions/016-each-product-has-its-own-documents.md)). Repository-wide rules, doc conventions, status marks, guard tags, and git flow live in [../../AGENTS.md](../../AGENTS.md).
+The harness and Gotato Desktop are two Go modules: the harness with its `gotato-run` headless command, at `harness/` in the repository root, and the native desktop app, here ([013](../../docs/harness/plan/decisions/013-the-harness-is-a-module-of-its-own.md)). The documents of the app live here, and those of the harness in [../../docs/harness/](../../docs/harness/README.md) ([016](../../docs/harness/plan/decisions/016-each-product-has-its-own-documents.md)). Repository-wide rules, doc conventions, status marks, guard tags, and git flow live in [../../AGENTS.md](../../AGENTS.md).
 
 ## Start here
 

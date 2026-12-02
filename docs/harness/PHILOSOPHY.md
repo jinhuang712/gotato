@@ -27,7 +27,7 @@ We separate client from daemon and divide the harness into clear logical service
 
 Asking users to mark threads archived to save memory confuses two unrelated things: whether a task is finished for the human, and whether live structs should stay in RAM. Asking users to run reload commands after editing a skill or MCP server treats an internal synchronization bug as user interface.
 
-Memory reclamation follows cold prompt caches and active leases. Once an idle Session's provider prompt cache has cooled and its idle threshold passes (default 30 minutes), the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly. When no connected window client, active run, sub-agent, background task, or warm cached Session holds a lease, the daemon itself exits cleanly to zero memory.
+Memory reclamation follows cold prompt caches and active leases. Once an idle Session's provider prompt cache has cooled and its idle threshold passes (default 30 minutes), the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly. On a desk, when no connected client, active run, sub-agent, background task, or warm cached Session holds a lease, the daemon itself exits cleanly to zero memory.
 
 Configuration updates follow the same non-disruptive rule. Every active Run pins an immutable snapshot of skills, rules, and MCP tools from start to finish so provider prompt caches never break mid-flight and running tools keep their connections. Disk edits diff cleanly against the current snapshot, reuse unchanged MCP servers, publish the next snapshot for future Runs, and close retired connections only after active readers drain.
 
@@ -65,7 +65,7 @@ Asking confirmation before every read or shell command looks safe and works the 
 
 ## 6. Why stay outside the runtime library?
 
-**Gotato Desktop is a strict consumer of Gotato Runtime's public API, never one of its internal packages.**
+**The harness is a strict consumer of Gotato Runtime's public API, never one of its internal packages.**
 
 Gotato Runtime exists to embed lightweight, role-free loops inside Go cloud services. Pulling desktop tools, UI dependencies, workspace conventions, sub-agent types, or progress schemas into the root runtime module would tax every server adopter with complexity they never asked for. Enforcing a clean public-API boundary guarantees that whenever the harness genuinely lacks a primitive — such as persisting generic mid-Run application events on a unified timeline — that capability is distilled down to its smallest role-free form and added to Runtime by Runtime's own rules.
 

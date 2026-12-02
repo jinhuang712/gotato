@@ -5,7 +5,7 @@ F6: Headless command
 └── F6.1: One prompt in and events out
 ```
 
-The headless command runs the harness with no window. It exists for tests and measurements: it lets the harness be checked before the window works, and it lets Gotato Desktop be measured against agent CLIs in their own headless modes. Its flags, fields and exit codes promise nothing to a script outside the project.
+The headless command runs the harness with no window. It exists for tests and measurements: it lets the harness be checked before the window works, and it lets the harness be measured against agent CLIs in their own headless modes. Its flags, fields and exit codes promise nothing to a script outside the project.
 
 ---
 
@@ -22,4 +22,4 @@ The person or a script gives the command one prompt. The command runs it with th
 **Stories** (2):
 
 - A test runs a task through the harness, to check a tool with no window on screen.
-- A measurement script runs the same task in Gotato Desktop and in an agent CLI, to compare what each takes.
+- A measurement script runs the same task in the harness and in an agent CLI, to compare what each takes.

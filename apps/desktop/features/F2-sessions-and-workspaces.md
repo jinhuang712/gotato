@@ -12,7 +12,7 @@ A Session is one conversation running inside the Harness Daemon. This group cove
 
 ## F2.2: Session list
 
-The left sidebar presents a flat conversation-only list showing each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk.
+The left sidebar presents a flat conversation-only list showing each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. For `CP2`–`CP4` (v0.1), navigation stays strictly **conversation-only** in the left sidebar; multi-Workspace sidebar trees and cross-project workspace switching are deferred until daily use asks for them.
 
 **Stories** (1):
 

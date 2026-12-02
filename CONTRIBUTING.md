@@ -1,6 +1,6 @@
 # Contributing
 
-Gotato is a monorepo holding **Gotato Runtime** (`docs/runtime/`: the module `models`, the root module with `core` and `runtime`, and the adapters `adapters/http` and `adapters/mcp`) and **Gotato Desktop** (`apps/desktop/`: the agent harness in `harness/` and the native desktop app). A change is welcome when it keeps each product line small, respects module boundaries, and keeps the contracts intact. For how to use Gotato, see [README.md](README.md) and [docs/runtime/README.md](docs/runtime/README.md); for current priorities, see [ROADMAP.md](ROADMAP.md).
+Gotato is a monorepo holding **Gotato Runtime** (`docs/runtime/`: the module `models`, the root module with `core` and `runtime`, and the adapters `adapters/http` and `adapters/mcp`), **the harness** (`docs/harness/`: the agent harness in `harness/`) and **Gotato Desktop** (`apps/desktop/`: the native desktop app). A change is welcome when it keeps each product line small, respects module boundaries, and keeps the contracts intact. For how to use Gotato, see [README.md](README.md) and [docs/runtime/README.md](docs/runtime/README.md); for current priorities, see [ROADMAP.md](ROADMAP.md).
 
 ## Before you start
 

@@ -2,7 +2,7 @@
 
 ![Gotato Desktop](assets/hero.svg)
 
-> A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
+> The native desktop client of Gotato's harness: one zero-cgo Go binary that draws its own window, with no webview.
 
 Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness inside the [Gotato](../../README.md) monorepo, and the binary that starts the harness's local Daemon. The harness under it has documents of its own, in [../../docs/harness/README.md](../../docs/harness/README.md). The desktop window (`window/`) draws native UI with zero cgo and zero webview.
 
@@ -47,6 +47,7 @@ Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.m
 - [plan/ISSUES.md](plan/ISSUES.md): Concrete test, baseline, and acceptance work.
 - [plan/TODO.md](plan/TODO.md): Open discussions and ideas.
 - [plan/decisions/README.md](plan/decisions/README.md): The choices made and the ones not taken.
+- [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md): The app's packages, what the window owns, and how it is tested.
 - [specs/UIUX.md](specs/UIUX.md): Window layout, conversation stream, controls, and Overview UI/UX spec.
 - [prototype/README.md](prototype/README.md): Visual wireframe pages for evaluating UI options.
 - [CHANGELOG.md](CHANGELOG.md): What changed in each release.

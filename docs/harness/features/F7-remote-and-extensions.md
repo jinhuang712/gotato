@@ -6,7 +6,7 @@ F7: Remote and extensions
 └── F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
 ```
 
-This group extends Gotato Desktop beyond a single laptop Daemon and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start, while full multi-node cluster routing and third-party extensions wait until daily work proves the need.
+This group extends the harness beyond a single Daemon on a desk and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start, while full multi-node cluster routing and third-party extensions wait until daily work proves the need.
 
 ---
 
@@ -29,7 +29,7 @@ Because the native desktop window (`window/`) already acts as a pure Client talk
 
 ## F7.2: Extensions in Go and UI boundaries
 
-A developer extends Gotato Desktop with Go services, custom tools, or custom structured rendering components. While the extension host runtime is deferred past v0.1, Skills (`F4.2`) and MCP (`F3.5`) keep declarative, versioned boundaries so mid/long-term custom UI extensions (such as custom component payloads emitted into the timeline) can plug in cleanly without embedding a webview or rewriting native view contracts.
+A developer extends the harness with Go services, custom tools, or custom structured rendering components. While the extension host runtime is deferred past v0.1, Skills (`F4.2`) and MCP (`F3.5`) keep declarative, versioned boundaries so mid/long-term custom UI extensions (such as custom component payloads emitted into the timeline) can plug in cleanly without embedding a webview or rewriting native view contracts.
 
 - **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 

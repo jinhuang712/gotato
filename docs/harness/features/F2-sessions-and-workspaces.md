@@ -2,7 +2,7 @@
 
 ```text
 F2: Sessions, Client–Daemon, and Multi-Agent
-├── F2.1: Workspaces — project scope for configuration; multi-Workspace sidebar trees deferred past v0.1
+├── F2.1: Workspaces — project scope for configuration
 ├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & Safe-Point Daemon draining
 ├── F2.4: Local storage and crash recording — durable Record with honest SIGKILL interruption capture
 ├── F2.5: Automatic Set Aside — 30 min / cold prompt cache eviction & lease-based Daemon exit
@@ -17,21 +17,20 @@ A Session is one conversation running inside the Harness Daemon. This group cove
 
 ## F2.1: Workspaces
 
-A Workspace identifies a project directory scope for configuration layers (`Global`, `Workspace`, `Folder`) and Sandbox execution boundaries. For `CP2`–`CP4` (v0.1), navigation stays strictly **conversation-only** in the left sidebar; multi-Workspace sidebar trees and cross-project workspace switching are deferred until daily use asks for them.
+A Workspace identifies a project directory scope for configuration layers (`Global`, `Workspace`, `Folder`) and Sandbox execution boundaries. On a desk it is a local folder.
 
 **Stories** (1):
 
-- A conversation carries project rules, skills, and execution directory scope cleanly without cluttering the sidebar with folder trees before they are needed.
+- A conversation carries project rules, skills, and execution directory scope cleanly.
 
 ---
 
 ## F2.3: Session lifecycle, Detach, and zero-downtime upgrade
 
-The native window is a pure Client speaking HTTP + JSON + SSE (`after_seq` resumable streams) over a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`) spawned automatically by `cmd/gotato-desktop`.
+A Client speaks HTTP + JSON + SSE (`after_seq` resumable streams) to the Daemon. On a desk the Daemon listens on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`) and is started automatically by `cmd/gotato-desktop`.
 
-- **Detach and Reattach:** Closing, restarting, or crashing the window drops only the socket stream; active Runs and sub-agents continue inside the Daemon, and reopening reattaches via `after_seq` without duplicate or lost Events.
+- **Detach and Reattach:** Closing, restarting, or crashing a Client drops only its stream; active Runs and sub-agents continue inside the Daemon, and reopening reattaches via `after_seq` without duplicate or lost Events.
 - **Zero-downtime local upgrade:** Upgrading `cmd/gotato-desktop` immediately launches a fresh Daemon on a new per-PID socket for new or idle Sessions while the previous Daemon refuses new claims and drains running Runs cleanly to **Safe Points**. Runtime `NotWriter` routes client requests for still-finishing Runs to the old Daemon's socket until they settle.
-- **Manual Done / Archived deferred:** Conversations are never hidden behind manual archive lists in v0.1; memory release is handled automatically by [F2.5](#f25-idle-sessions-leave-memory).
 
 - **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
@@ -66,7 +65,7 @@ Every Turn and Event persists to Gotato's disk file store as it happens (`store.
 
 Idle memory reclamation is automatic (`Set Aside`): once an idle Session's provider prompt cache has cooled and it has sat idle past its threshold (default **30 minutes**), the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk.
 
-At the process level, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, warm Sessions with live caches, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
+At the process level, on a desk, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, warm Sessions with live caches, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
 
 - **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
 - **Design**:
