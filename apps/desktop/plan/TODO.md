@@ -61,24 +61,6 @@ Ordered by the checkpoint each blocks or informs.
 - **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
-### [P2][DISCUSSION] How two layers that disagree combine
-
-- **Today**: rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there.
-- **Next**: the maintainer confirms the first cut's choice or changes it.
-- **For**: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry), [F4.4: Layers](../features/F4-configuration.md#f44-layers).
-
-### [P2][DISCUSSION] Where Gotato Desktop keeps its files
-
-- **Today**: what the person writes is in `~/.config/gotato` (the key file `env`, the Global `AGENTS.md`, `skills/`, `models.json`), and what the Daemon and the window write is in `~/.gotato` (`sessions/`, `run/`, `tasks/`, `logs/`, `catalog.json`, `window.json`).
-- **Next**: the maintainer confirms the split or changes it.
-- **For**: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry), [F4.4: Layers](../features/F4-configuration.md#f44-layers).
-
-### [P2][DISCUSSION] Whether the configuration needs a file watcher
-
-- **Today**: a change is found by comparing the files when a Run is admitted, which meets [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run) with no watcher.
-- **Open**: a watcher would add one thing, the banner that says a change is waiting, at the cost of a dependency or a polling loop.
-- **For**: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry), [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).

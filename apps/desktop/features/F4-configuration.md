@@ -10,7 +10,7 @@ F4: Configuration
 └── F4.6: Settings view — clean panel for provider, config layers, and shared MCP status
 ```
 
-The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` watches and applies changes seamlessly between Runs with zero reload commands.
+The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` compares the files when a Run is admitted, with no reload command and no watcher.
 
 ---
 
@@ -62,7 +62,7 @@ The configuration has 3 layers:
 - **Workspace**: applies to one project directory.
 - **Folder**: applies to a specific subdirectory within a Workspace.
 
-How two conflicting layers combine stays open in [How two layers that disagree combine](../plan/TODO.md#p2discussion-how-two-layers-that-disagree-combine).
+Rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there. The person's files are in `~/.config/gotato`, and what the Daemon and the window write is in `~/.gotato` ([decision 014](../plan/decisions/014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md)).
 
 **Stories** (1):
 
@@ -75,7 +75,7 @@ How two conflicting layers combine stays open in [How two layers that disagree c
 The `Service Registry` maintains the compiled rules, skills, and MCP server catalog as an immutable `CatalogSnapshot` published via `atomic.Pointer[CatalogSnapshot]`.
 
 - Every active Run calls `Acquire()` at admission, pinning its snapshot from start to settle so provider prompt caches and in-flight MCP tool handles never break mid-Run.
-- When files on disk change, the Daemon builds a new snapshot by diffing against the current one, reuses unchanged MCP connections, atomically swaps the pointer for subsequent Runs, and closes retired MCP clients (`Connection Draining`) only after the old snapshot's reference count drops to zero.
+- When a Run is admitted and the files on disk have changed, the Daemon builds a new snapshot by diffing against the current one, reuses unchanged MCP connections, atomically swaps the pointer for subsequent Runs, and closes retired MCP clients (`Connection Draining`) only after the old snapshot's reference count drops to zero.
 
 - **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
 - **Design**:
