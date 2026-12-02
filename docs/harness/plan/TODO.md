@@ -21,8 +21,9 @@ The backend comes first, and the first two block its checks.
 ### [P2][DISCUSSION] How the Context grows more slowly
 
 - **Today**: a read or a command returns at most 50 KB or 2,000 lines, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
-- **Open**: what makes a Context grow fastest in daily work, among tool results, the instruction and the tool specs, reasoning and repeated reads, and what slows each.
-- **Next**: measure the tokens each Turn adds, by source, on a few recorded Sessions, before any design.
+- **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. The reasoning of earlier Rounds added nothing the count shows.
+- **Open**: what slows the growth from tool results, and whether the same holds in daily work, where repeated reads and long Sessions appear.
+- **Next**: decide what bounds a shell result, with [I24: A long shell output reaches the model without its end](ISSUES.md#i24-a-long-shell-output-reaches-the-model-without-its-end); read the same on Sessions of daily work once there are some.
 - **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ## Deferred discussions
