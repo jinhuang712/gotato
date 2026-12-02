@@ -4,9 +4,9 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ## Open discussions
 
-### [P2][DISCUSSION] A soft and a hard compaction, beside the compaction of today
+### [P2][DISCUSSION] A soft and a hard compaction limit
 
-- description: Today a Session compacts in one way: it closes old Messages into a Segment behind a Checkpoint, for one of six reasons (past its budget, past its ceiling, on an overflow, before the provider's cache expires, before it leaves memory, or on demand). The maintainer wants this looked at again as a soft compaction and a hard compaction beside that one. What each of the two means, and what it would change in the request the model receives, is the first point to settle.
+- description: The maintainer wants two limits on the size of a Context (2026-12-02). Past the soft limit, 400K tokens as an example, a Session compacts at the end of a Turn, so that no work is cut short. Past the hard limit it compacts at once, whether or not a Run is going. Today the ceiling already acts as a hard limit: a Context past it is compacted before any model call, mid-Run included ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). Nothing acts at a size below the ceiling. Three points are open: whether the hard limit is the ceiling of today or a line of its own, whether the end of a Turn means every Turn or the last one of a Run, and whether the soft limit is a number of tokens or a share of the window.
 - created: 2026-12-01
 - status: open
 - found: in the review of 2026-12-01
