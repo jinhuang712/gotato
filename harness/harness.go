@@ -84,9 +84,14 @@ type Harness struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mu         sync.Mutex
-	sessions   map[string]*facts
-	running    map[string]bool
+	mu       sync.Mutex
+	sessions map[string]*facts
+	// running holds each Session with a Run in flight here, with the ID of
+	// that Run: empty while a Run the Harness launched has not started.
+	// lastEnded is the ID of the last Run of each Session that ended, made
+	// at the first.
+	running    map[string]models.RunID
+	lastEnded  map[string]models.RunID
 	ended      map[string]chan struct{}
 	registered map[string]bool
 	keySeen    bool
@@ -119,7 +124,7 @@ func New(cfg Config) (*Harness, error) {
 		started:    time.Now(),
 		profiles:   profile.NewRegistry(nil),
 		sessions:   map[string]*facts{},
-		running:    map[string]bool{},
+		running:    map[string]models.RunID{},
 		ended:      map[string]chan struct{}{},
 		registered: map[string]bool{},
 		settled:    map[string]bool{},

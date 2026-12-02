@@ -90,7 +90,7 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 // infoOf is the list entry of a Session.
 func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 	h.mu.Lock()
-	running := h.running[info.ID]
+	_, running := h.running[info.ID]
 	h.mu.Unlock()
 	return contract.SessionInfo{
 		ID:        info.ID,

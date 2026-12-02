@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 
 	"github.com/jinhuang712/gotato/core"
@@ -70,7 +71,8 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 func (h *Harness) isRunning(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.running[id]
+	_, running := h.running[id]
+	return running
 }
 
 // startRun starts a Run of the Session in a goroutine of the Harness and
@@ -115,16 +117,18 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 
 // launch runs request in a goroutine under the Harness's context, which no
 // request cancels, and waits for its admission. The Run counts as ended at
-// its run_ended, so a Prompt sent at once after it is not refused as busy.
+// its run_ended, so a Prompt sent at once after it is not refused as busy. A
+// Run the runtime starts by itself after it is followed through the watch
+// (runStarted, runEnded).
 func (h *Harness) launch(request host.RunRequest, release func()) error {
 	admitted := make(chan struct{})
 	refused := make(chan error, 1)
 	var once sync.Once
-	end := func() {
+	var started atomic.Value
+	end := func(run models.RunID) {
 		once.Do(func() {
 			release()
-			h.unreserve(request.SessionID)
-			h.hub.send(contract.NoticeSessions)
+			h.runEnded(request.SessionID, run)
 		})
 	}
 	go func() {
@@ -134,15 +138,20 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 			called = true
 			close(admitted)
 		}, func(event core.Event) error {
-			if _, ok := event.(core.RunEnded); ok {
-				end()
+			switch e := event.(type) {
+			case core.RunStarted:
+				started.Store(e.RunID)
+				h.runStarted(request.SessionID, e.RunID)
+			case core.RunEnded:
+				end(e.RunID)
 			}
 			return nil
 		})
 		if called {
 			h.storeTitle(request.SessionID)
 		}
-		end()
+		run, _ := started.Load().(models.RunID)
+		end(run)
 		if !called {
 			refused <- orDefaultError(err, errNotRun)
 		}
@@ -153,6 +162,46 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 	case err := <-refused:
 		return err
 	}
+}
+
+// runStarted marks the Run as the one in flight of the Session: the Run a
+// launch reserved for, or one the runtime started by itself with the messages
+// a Run left queued. A run_started the watch reads after its Run ended marks
+// nothing.
+// [CONCURRENCY] the launch and the watch read the same Run in two streams, in either order.
+func (h *Harness) runStarted(id string, run models.RunID) {
+	h.mu.Lock()
+	owner, ok := h.running[id]
+	switch {
+	case h.lastEnded[id] == run, ok && owner == run:
+		h.mu.Unlock()
+		return
+	case !ok:
+		h.ended[id] = make(chan struct{})
+	}
+	h.running[id] = run
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
+}
+
+// runEnded marks the Run of the Session as ended when it is the one in
+// flight: a run_ended read late never clears the mark of the Run that followed
+// it, nor of a launch that waits for its Run to start. An empty run is a
+// launched Run that never started.
+// [CONCURRENCY] the check of the Run in flight and its clear are one step under mu, so a late run_ended never clears the Run that followed.
+func (h *Harness) runEnded(id string, run models.RunID) {
+	h.mu.Lock()
+	if run != "" {
+		if h.lastEnded == nil {
+			h.lastEnded = map[string]models.RunID{}
+		}
+		h.lastEnded[id] = run
+	}
+	if owner, ok := h.running[id]; ok && owner == run {
+		h.clearRun(id)
+	}
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
 }
 
 // orDefaultError is err, or fallback when err is nil.
@@ -167,13 +216,13 @@ func orDefaultError(err, fallback error) error {
 func (h *Harness) reserve(id string) (ended <-chan struct{}, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	switch {
-	case h.draining:
+	if h.draining {
 		return nil, host.ErrDraining
-	case h.running[id]:
+	}
+	if _, running := h.running[id]; running {
 		return h.ended[id], host.ErrBusy
 	}
-	h.running[id] = true
+	h.running[id] = ""
 	h.ended[id] = make(chan struct{})
 	h.runs.Add(1)
 	return nil, nil
@@ -211,6 +260,11 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 func (h *Harness) unreserve(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.clearRun(id)
+}
+
+// clearRun forgets the Run of the Session in flight; the caller holds mu.
+func (h *Harness) clearRun(id string) {
 	delete(h.running, id)
 	if ended, ok := h.ended[id]; ok {
 		close(ended)

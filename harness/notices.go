@@ -164,8 +164,8 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// watch follows every Session's Events: a title the tool accepted, a Session
-// created or deleted, and a title stored.
+// watch follows every Session's Events: a Run started or ended, a title the
+// tool accepted, a Session created or deleted, and a title stored.
 func (h *Harness) watch() error {
 	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer))
 	if err != nil {
@@ -199,9 +199,12 @@ func (h *Harness) observe(event core.Event) {
 		if ok && e.Status == models.ToolResultStatusOK {
 			h.report(id, title)
 		}
+	case core.RunStarted:
+		h.runStarted(id, e.RunID)
 	case core.RunEnded:
 		// [LIVENESS] a call whose result never came holds no title past its Run.
 		delete(h.titles, id)
+		h.runEnded(id, e.RunID)
 	case core.SessionCreated:
 		h.hub.send(contract.NoticeSessions)
 	case core.MetadataChanged:
