@@ -128,7 +128,8 @@ The repository holds eight Go modules, each on the newest stable Go. The first f
 |---|---|
 | [ROADMAP.md](ROADMAP.md) | Where each commitment stands, what is next, and links into every product line |
 | [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, architecture, specs, features, goals and decisions |
-| [apps/desktop/README.md](apps/desktop/README.md) | The harness and Gotato Desktop: how to run them, design, features, goals and decisions |
+| [docs/harness/README.md](docs/harness/README.md) | The harness: how to run it, architecture, features, goals and decisions |
+| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: how to run it, design, features, goals and decisions |
 | [AGENTS.md](AGENTS.md) | The engineering rules of the repository, for people and coding agents |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, the checks, and how a release is cut |
 | [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | A coding-agent skill for embedding Gotato Runtime in a Go project |

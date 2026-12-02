@@ -13,7 +13,7 @@ Features
     ├── ✅ F7.2: State a model's facts — Gotato guesses none
     ├── ✅ F7.3: Sampling — carried on a request, and refused where a wire cannot carry it
     ├── ✅ F7.4: Retries — which errors, how often, how long
-    ├── ✅ F7.5: A request refused as too long — recognized, whatever the provider's words
+    ├── ✅ F7.5: A request refused as too long — recognized as `context_overflow`
     ├── ✅ F7.6: Recover a cut stream — opened again for a caller that listens
     ├── ✅ F7.7: Prompt cache retention — the cache the provider is asked for
     └── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
@@ -62,13 +62,11 @@ The model bridge reads nothing from an address or a name. The team states what a
 
 ### F7.3: Sampling
 
-A request carries its Sampling: temperature, the output limit and reasoning settings. A model's description holds its defaults, and who overrides them is the caller's matter: in the runtime, the Agent ([F7.3: Sampling](../runtime/FEATURES.md#f73-sampling)).
+A request carries its Sampling: temperature, the output limit and reasoning settings. The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent. A model's description holds its defaults, and who overrides them is the caller's matter: in the runtime, the Agent ([F7.3: Sampling](../runtime/FEATURES.md#f73-sampling)).
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](../runtime/DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
 - **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md), [047 A value set only through its layer, any other way refused](../runtime/plan/decisions/047-a-value-a-layer-owns-is-set-only-through-that-layer.md)
-
-- The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent.
 
 ### F7.4: Retries
 
@@ -110,6 +108,8 @@ The team states how long its provider keeps the prompt cache, once, on the model
 
 - **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+
+What the bridge asks for depends on the wire:
 
 - The Anthropic wire asks for the one-hour cache when retention is an hour or more, which doubles the price of a cache write.
 - The Responses wire asks for 30 minutes when it is exactly 30 minutes.
