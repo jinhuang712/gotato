@@ -104,8 +104,8 @@ const (
 		"call; either every replacement applies or none does."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
 		"It stops the command after timeout seconds (120 by default, at most 3,600). Of an output past 2,000 lines " +
-		"or 16 KiB it returns the start and the end, around a line that says which lines it left out and names the " +
-		"file that holds the whole output; use background for a command that keeps running. " +
+		"or 16 KiB it returns the start and the end, around a line that says which lines it left out, how to read just " +
+		"those, and names the file that holds the whole output; use background for a command that keeps running. " +
 		"$" + contract.ScratchpadEnv + " is your Scratchpad."
 )
 

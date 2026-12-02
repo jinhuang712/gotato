@@ -56,7 +56,7 @@ func TestOutputSpillsToFile(t *testing.T) {
 }
 
 // One line longer than the caps is cut inside the line, at whole runes, and
-// the note says so with the bytes it left out.
+// the note gives the bytes it left out and no read, which goes by lines.
 func TestOutputCutsInsideOneLongLine(t *testing.T) {
 	o := newOutput(t.TempDir(), nil)
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", maxOutputBytes) + "\n"))
@@ -70,7 +70,7 @@ func TestOutputCutsInsideOneLongLine(t *testing.T) {
 		t.Fatalf("the cut keeps %d and %d bytes", len(first), len(last))
 	}
 	total := 2*maxOutputBytes + 2
-	if want := fmt.Sprintf("[Output cut here: lines 1 to 1 of 1, %d bytes. ", total-len(first)-len(last)); !strings.HasPrefix(note, want) {
+	if want := fmt.Sprintf("[Output cut here: lines 1 to 1 of 1, %d of %d bytes. All of it: ", total-len(first)-len(last), total); !strings.HasPrefix(note, want) {
 		t.Fatalf("note = %q, want it to start with %q", note, want)
 	}
 	if got := len(readFile(t, saved)); got != total {

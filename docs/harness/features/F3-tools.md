@@ -63,7 +63,7 @@ Rather than bloating the environment toolset (file and content search run direct
 
 ## F3.4: Shell
 
-The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`). An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)).
+The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`). An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out, how to read just those, and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)).
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:

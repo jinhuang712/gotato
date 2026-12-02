@@ -43,20 +43,27 @@ func TestBashExitCode(t *testing.T) {
 
 // An output of many short lines keeps its first and its last 1,000 lines
 // around a line that says which lines it left out, and saves all of it to a
-// file.
+// file. The read that line names returns the lines left out and no other, so
+// the three parts together are the whole output.
 func TestBashCutsLongOutput(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "seq 1 3000"})
 	text := textOf(r)
 	note, saved := cutNote(t, text)
-	if want := "[Output cut here: lines 1001 to 2000 of 3000, 5000 bytes. All of it: "; !strings.HasPrefix(note, want) {
+	if want := "[Output cut here: lines 1001 to 2000 of 3000, 5000 of 13893 bytes. Read them with read, offset=1001 and limit=1000. All of it: "; !strings.HasPrefix(note, want) {
 		t.Fatalf("note = %q, want it to start with %q", note, want)
 	}
 	if !strings.HasPrefix(text, "1\n2\n") || !strings.Contains(text, "\n1000\n"+note+"\n2001\n") || !strings.HasSuffix(text, "\n3000\n") {
 		t.Fatalf("cut wrong:\n%.60s\n...\n%s", text, text[len(text)-60:])
 	}
-	if lines := strings.Count(readFile(t, saved), "\n"); lines != 3000 {
+	whole := readFile(t, saved)
+	if lines := strings.Count(whole, "\n"); lines != 3000 {
 		t.Fatalf("saved file has %d lines", lines)
+	}
+	first, last, _ := strings.Cut(text, note+"\n")
+	left, _, _ := strings.Cut(textOf(call(t, s, contract.ToolRead, contract.ReadArgs{Path: saved, Offset: 1001, Limit: 1000})), "[Lines ")
+	if first+left+last != whole {
+		t.Fatalf("the start, the %d bytes the read returned and the end are not the whole output", len(left))
 	}
 }
 
@@ -76,7 +83,7 @@ func TestBashCutsWideOutput(t *testing.T) {
 	if !strings.HasPrefix(first, strings.Repeat("0", 98)+"1\n") || !strings.HasSuffix(last, "1000\n") {
 		t.Fatalf("the cut does not keep the first and the last line")
 	}
-	if want := "[Output cut here: lines 82 to 919 of 1000, 83800 bytes. "; !strings.HasPrefix(note, want) {
+	if want := "[Output cut here: lines 82 to 919 of 1000, 83800 of 100000 bytes. Read them with read, offset=82 and limit=838. All of it: "; !strings.HasPrefix(note, want) {
 		t.Fatalf("note = %q, want it to start with %q", note, want)
 	}
 	if len(text) > maxOutputBytes+len(note)+1 {

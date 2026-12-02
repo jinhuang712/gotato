@@ -125,8 +125,8 @@ func lines(size, breaks int, last byte) int {
 }
 
 // text returns the output for the result: all of it within the caps, or its
-// first and its last lines around a line that says which lines were left out
-// and names the saved file.
+// first and its last lines around a line that says which lines were left out,
+// how to read just those, and names the saved file.
 func (o *output) text() string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -146,8 +146,13 @@ func (o *output) text() string {
 	if !whole {
 		to++
 	}
-	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d bytes. All of it: %s]\n", from, to, total, o.total-len(first)-len(last), o.save())
-	if len(first) > 0 && first[len(first)-1] != '\n' {
+	// The read that returns just the lines left out, when the cut falls between lines.
+	how := ""
+	if whole && bytes.HasSuffix(first, []byte("\n")) {
+		how = fmt.Sprintf(" Read them with read, offset=%d and limit=%d.", from, to-from+1)
+	}
+	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d of %d bytes.%s All of it: %s]\n", from, to, total, o.total-len(first)-len(last), o.total, how, o.save())
+	if !bytes.HasSuffix(first, []byte("\n")) {
 		note = "\n" + note
 	}
 	return string(first) + note + string(last)
