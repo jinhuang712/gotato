@@ -257,7 +257,10 @@ type sessionCommand struct {
 	kind    sessionCommandKind
 	ctx     context.Context
 	message models.Message
-	result  chan promptResponse
+	// source is where a Prompt's message came from: prompt, or the queue it
+	// waited in when a host starts a Run with it (promptQueued).
+	source MessageSource
+	result chan promptResponse
 }
 
 // promptResponse is the answer to a sessionCommand.
@@ -314,18 +317,32 @@ func (a *Session) Prompt(ctx context.Context, message models.Message) (RunResult
 	if err := validatePrompt(message); err != nil {
 		return RunResult{}, err
 	}
-	return a.submit(ctx, commandPrompt, "Prompt", message)
+	return a.submit(ctx, commandPrompt, "Prompt", message, MessageSourcePrompt)
+}
+
+// promptQueued is Prompt for a message a settled Run left queued, with which
+// its host starts the next Run: the message is committed with the source it
+// was queued under, and an Interrupt as a Steer, as requeue makes it.
+func (a *Session) promptQueued(ctx context.Context, queued Queued) (RunResult, error) {
+	if err := validatePrompt(queued.Message); err != nil {
+		return RunResult{}, err
+	}
+	source := queued.Source
+	if source == MessageSourceInterrupt {
+		source = MessageSourceSteer
+	}
+	return a.submit(ctx, commandPrompt, "Prompt", queued.Message, source)
 }
 
 // Continue runs the Loop without appending a user Message. It is valid only
 // when the committed transcript already ends in a Model-continuable state.
 func (a *Session) Continue(ctx context.Context) (RunResult, error) {
-	return a.submit(ctx, commandContinue, "Continue", models.Message{})
+	return a.submit(ctx, commandContinue, "Continue", models.Message{}, "")
 }
 
 // submit takes the admission token, hands a command to the Session goroutine
 // and waits for its RunResult. Only one Run is admitted at a time (CodeBusy).
-func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation string, message models.Message) (RunResult, error) {
+func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation string, message models.Message, source MessageSource) (RunResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -350,7 +367,7 @@ func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation
 		}
 	}()
 
-	cmd := sessionCommand{kind: kind, ctx: ctx, message: message, result: make(chan promptResponse, 1)}
+	cmd := sessionCommand{kind: kind, ctx: ctx, message: message, source: source, result: make(chan promptResponse, 1)}
 	select {
 	case a.life.commands <- cmd:
 		releaseAdmission = false

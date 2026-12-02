@@ -290,7 +290,7 @@ func (st *runState) promptWithDeadline(ctx context.Context, spec profile.AgentPr
 	case st.request.Continue:
 		return live.Continue(promptCtx)
 	case st.follow != nil:
-		return live.Prompt(promptCtx, st.follow.first.Message)
+		return promptQueued(promptCtx, live, st.follow.first)
 	default:
 		return live.Prompt(promptCtx, models.UserMessage(st.request.Prompt))
 	}

@@ -13,8 +13,8 @@ import (
 // values in internal/hostlink, and package host, testkit, record and store
 // assert their types once. They are in seven groups: the options that tie a
 // Session to its host (withFeed, withRunStart, withQueueHandoff,
-// withRequestID), the messages a Run leaves (takeQueued, requeue, dropQueued),
-// the Feeds (newFeed, newInstanceFeed, mirrorTo, setLabel, publish,
+// withRequestID), the messages a Run leaves (takeQueued, requeue, dropQueued,
+// promptQueued), the Feeds (newFeed, newInstanceFeed, mirrorTo, setLabel, publish,
 // publishLabeled) and the count of what a Session published (published), and
 // of what a Feed was given (lastNumber), the host's own notices and streams
 // (queueNotice, subscribeVerify, subscribeLabelFilter), the edits of a
@@ -31,6 +31,9 @@ func init() {
 	hostlink.TakeQueued = func(s *Session) []Queued { return s.takeQueued() }
 	hostlink.Requeue = func(s *Session, messages []Queued) []Queued { return s.requeue(messages) }
 	hostlink.DropQueued = func(s *Session, messages []Queued, why string) { s.dropQueued(messages, why) }
+	hostlink.PromptQueued = func(ctx context.Context, s *Session, queued Queued) (RunResult, error) {
+		return s.promptQueued(ctx, queued)
+	}
 	hostlink.Published = func(s *Session) uint64 { return s.published() }
 
 	hostlink.FeedLast = func(f *Feed) uint64 { return f.lastNumber() }

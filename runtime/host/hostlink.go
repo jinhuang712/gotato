@@ -23,9 +23,10 @@ var (
 	withQueueHandoff = hostlink.WithQueueHandoff.(func() core.SessionOption)
 	withRequestID    = hostlink.WithRequestID.(func(string) core.SessionOption)
 
-	takeQueued = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
-	requeue    = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
-	dropQueued = hostlink.DropQueued.(func(*core.Session, []core.Queued, string))
+	takeQueued   = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
+	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
+	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, string))
+	promptQueued = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
 
 	feedLast        = hostlink.FeedLast.(func(*core.Feed) uint64)
 	newFeed         = hostlink.NewFeed.(func(core.EventSource) *core.Feed)

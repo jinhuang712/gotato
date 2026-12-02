@@ -227,7 +227,8 @@ func (st *runState) callOnce(turn models.TurnNumber, current *turnBuild) (assist
 
 // executeRun runs the one canonical Loop. A nil prompt is a Continue: the Run
 // appends no user Message and picks up the committed transcript as it stands.
-func (a *Session) executeRun(ctx context.Context, prompt *models.Message) (RunResult, error) {
+// source is where the prompt came from.
+func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source MessageSource) (RunResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -253,7 +254,7 @@ func (a *Session) executeRun(ctx context.Context, prompt *models.Message) (RunRe
 		return st.fail(asRuntimeError(err))
 	}
 	if prompt != nil {
-		if err := st.commitPrompt(prompt); err != nil {
+		if err := st.commitPrompt(prompt, source); err != nil {
 			return st.fail(err)
 		}
 	}
@@ -300,8 +301,9 @@ func (a *Session) beginRun(cancel context.CancelFunc) (models.RunID, func(), *mo
 	}, failure
 }
 
-// commitPrompt commits the Prompt's user Message as the Run's first.
-func (st *runState) commitPrompt(prompt *models.Message) *models.RuntimeError {
+// commitPrompt commits the Prompt's user Message as the Run's first, with the
+// source it came from.
+func (st *runState) commitPrompt(prompt *models.Message, source MessageSource) *models.RuntimeError {
 	a := st.a
 	if prompt.ID == "" {
 		prompt.ID = models.MessageID(nextID("message"))
@@ -310,7 +312,7 @@ func (st *runState) commitPrompt(prompt *models.Message) *models.RuntimeError {
 	if err := a.commitMessage(*prompt); err != nil {
 		return asRuntimeError(err)
 	}
-	a.stage(MessageCommitted{Header: st.header(0), Message: prompt.Clone(), Source: MessageSourcePrompt})
+	a.stage(MessageCommitted{Header: st.header(0), Message: prompt.Clone(), Source: source})
 	return a.flush(st.runCtx)
 }
 

@@ -125,7 +125,7 @@ func (a *Session) serve(cmd sessionCommand) (closing bool) {
 	if cmd.kind == commandPrompt {
 		prompt = &cmd.message
 	}
-	result, err := a.executeRun(cmd.ctx, prompt)
+	result, err := a.executeRun(cmd.ctx, prompt, cmd.source)
 	closing = a.life.closeRequested.Load()
 	resp := promptResponse{result: result, err: err}
 	if closing {

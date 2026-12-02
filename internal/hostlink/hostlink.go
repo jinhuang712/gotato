@@ -58,6 +58,10 @@ var (
 	// DropQueued is func(*core.Session, []core.Queued, string): it reports
 	// messages that will not run, with why.
 	DropQueued any
+	// PromptQueued is func(context.Context, *core.Session, core.Queued)
+	// (core.RunResult, error): Prompt with a message a settled Run left
+	// queued, committed with the source it was queued under.
+	PromptQueued any
 	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any

@@ -153,6 +153,36 @@ func TestAMessageAcceptedAtTheEndRunsInAFollowingRun(t *testing.T) {
 	}
 }
 
+// The first message of a following Run is committed with the source it was
+// queued under, not as a prompt, and the prompt of the Run a caller started
+// stays a prompt.
+func TestAFollowingRunCommitsItsFirstMessageWithItsSource(t *testing.T) {
+	for _, kind := range []host.MessageKind{host.MessageKindSteer, host.MessageKindFollowUp} {
+		t.Run(string(kind), func(t *testing.T) {
+			rig := startHeld(t)
+			id := rig.send(t, kind, "late")
+			rig.release(t)
+			rig.waitRuns(t, 2)
+			events, err := rig.runner.Events(context.Background(), rig.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sources := map[string]core.MessageSource{}
+			for _, event := range events {
+				if e, ok := event.(core.MessageCommitted); ok && e.Message.Role == models.RoleUser {
+					sources[models.TextOf(e.Message)] = e.Source
+					if e.Message.ID == id && e.Source != core.MessageSource(kind) {
+						t.Fatalf("message %s was committed as %q, want %q", id, e.Source, kind)
+					}
+				}
+			}
+			if sources["hello"] != core.MessageSourcePrompt || sources["late"] != core.MessageSource(kind) {
+				t.Fatalf("committed sources = %v, want hello:prompt and late:%s", sources, kind)
+			}
+		})
+	}
+}
+
 // Several leftovers keep the order they were accepted in, a Steer and a
 // FollowUp alike, and run in one Run.
 func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {
