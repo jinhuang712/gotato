@@ -44,7 +44,7 @@ Issues
 - created: 2026-11-29
 - description: Applications built over Gotato Runtime (such as `apps/desktop` or cloud multi-agent services) maintain semantic state (`Title`, `Status`, `Progress`) and application-level observations that update mid-Run while tools execute. Without a generic runtime primitive, an application must run a second store/stream beside `record.Record` and `adapters/http` SSE, splitting resumable timeline replay (`after_seq`). Gotato Runtime needs a thin, semantics-free primitive to commit a generic application custom Event (or mid-Run `Session.Metadata` delta) into `record.Record` and publish it over existing `Subscription` / SSE streams — keeping `core` free of any `Subagent`, `Progress`, or UI types (`F2.4`, `AGENTS.md`).
 - found: while designing Client–Daemon state persistence and `update_session` for `apps/desktop` (`decision 006`).
-- next: design the minimal public-API shape (`Extension` or method on `Session` / `host.Runner`) under `AGENTS.md` *Keeping it small*, add store/SSE serialization and `storetest` coverage, and verify `Record` replay / compaction safety (`O1`, `O3`).
+- next: first check how much the stored `MetadataChanged` Event already covers, since `Runner.SetMetadata` writes one outside a Run; then design the minimal public-API shape (`Extension` or method on `Session` / `host.Runner`) under `AGENTS.md` *Keeping it small*, add store/SSE serialization and `storetest` coverage, and verify `Record` replay / compaction safety (`O1`, `O3`).
 - related: [F2.4: Your own metadata](../FEATURES.md#f24-your-own-metadata), [F10: Events](../FEATURES.md#f10-events)
 
 ## I4: The guides and the goals still describe 0.3.0

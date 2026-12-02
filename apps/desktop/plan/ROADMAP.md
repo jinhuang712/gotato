@@ -360,7 +360,7 @@ Writes end-to-end daily, failure, upgrade, `Set Aside`, and multi-agent scripts 
   - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole): `Tier 0` check runs and fails prior to implementation.
   - [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work): scenarios written.
 
-Open: [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means).
+Open: the scenarios of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios).
 
 ---
 

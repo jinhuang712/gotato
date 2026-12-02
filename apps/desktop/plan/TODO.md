@@ -79,28 +79,10 @@ Ordered by the checkpoint each blocks or informs.
 - **Open**: a watcher would add one thing, the banner that says a change is waiting, at the cost of a dependency or a polling loop.
 - **For**: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry), [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run).
 
-### [P2][DISCUSSION] What a changed configuration costs in cache
-
-- **Open**: a changed skill, rule or MCP tool changes the prefix from the next Run, and what that costs in daily work is unmeasured (metrics `D3.C3` and `D3.C4`).
-- **Next**: the first `/eval/` runs of Tier 1 or 2 measure it.
-- **For**: [CP3.4](ROADMAP.md#cp34-configuration--rcu-registry), [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run).
-
-### [P2][DISCUSSION] What a day of work in Gotato Desktop means
-
-- **Open**: the scenarios that make up a day of work: switching between concurrent conversations, spawning sub-agents, upgrading the binary mid-Run, closing and reattaching the window, and a `Set Aside` reload.
-- **For**: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use); it blocks the acceptance of O6 in [GOALS.md](GOALS.md) and [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
 - **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent); it blocks [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job).
-
-### [P2][DISCUSSION] Whether Set Aside waits for the prompt cache
-
-- **Today**: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive.
-- **Open**: whether one idle timer is enough, since the provider's cache follows the request's prefix, which Gotato builds again from the Record.
-- **Next**: a test that reloads a Session from disk and compares its prefix hash; if the hash holds, the warm-Session lease can go.
-- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory).
 
 ### [P2][DISCUSSION] Where the result of an interrupted call lives
 
@@ -148,19 +130,9 @@ Ordered by the checkpoint each blocks or informs.
 - **Next**: candidates come side by side on one sheet at both sizes, and the pick goes into the bundle that `scripts/desktop-app.sh` builds.
 - **For**: [CP4](ROADMAP.md#cp4-the-daily-tool-01).
 
-### [P2][DISCUSSION] Which parts of the runtime Gotato Desktop exercises
-
-- **Open**: which probes belong in the root `/eval/` and which in the Runtime's benchmarks, since the app exercises real-model economics and, through several Daemons side by side during a local upgrade, the runtime's path for several writers on one machine.
-- **Next**: before [I3: Support mid-Run custom application events or metadata updates in Record](../../../docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) designs a new primitive, check how much the stored `MetadataChanged` Event already covers.
-
 ## Deferred discussions
 
 Each waits for a measurement, for daily use, or for a concrete need.
-
-### [P2][DISCUSSION] Which limits to set once the first numbers exist
-
-- **Open**: which numbers become limits, and where each one sits; no goal carries a numeric limit yet.
-- **Waits for**: the baselines of the 4 desktop apps and the 5 agent CLIs, and the first numbers of Gotato Desktop.
 
 ### [P2][DISCUSSION] What shape the extension host takes
 

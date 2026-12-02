@@ -1,6 +1,6 @@
 # Goals
 
-The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and three constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit yet: Gotato Desktop measures first, and [Which limits to set once the first numbers exist](TODO.md#p2discussion-which-limits-to-set-once-the-first-numbers-exist) holds numeric thresholds until baseline numbers exist.
+The goals are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and three constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first.
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -180,7 +180,7 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../features/F3-tools.md)
 
-**Acceptance**: Not decided. [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means) holds the scenarios.
+**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios.
 
 **Status**: ⬜
 

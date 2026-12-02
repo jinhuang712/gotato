@@ -27,10 +27,11 @@ Issues
     ├── ⬜ I16: A model sometimes writes the list of an edit as broken text
     ├── ⬜ I17: A file a shell command changed is not shown as changed
     ├── ⬜ I18: A link or a path in the conversation cannot be clicked
-    └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+    ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+    └── ⬜ I20: Set Aside may need no warm-Session lease
 ```
 
-Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 8 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 9 issues are the acceptance checks themselves, and the last 9 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -125,7 +126,7 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
   - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
-- next: Cover: UI Client Detach/Reattach via SSE `after_seq`; zero-downtime `NotWriter`/Safe-Point local Daemon upgrade; 30-min/cold-cache `Set Aside` and Daemon lease exit; multi-agent `spawn_agent` + `Notice` wakeup + right Overview sidebar updates; Objective state overriding stale Agent `Progress`; plus scenarios settled in [What a day of work in Gotato Desktop means](TODO.md#p2discussion-what-a-day-of-work-in-gotato-desktop-means).
+- next: Cover: UI Client Detach/Reattach via SSE `after_seq`; zero-downtime `NotWriter`/Safe-Point local Daemon upgrade; 30-min/cold-cache `Set Aside` and Daemon lease exit; multi-agent `spawn_agent` + `Notice` wakeup + right Overview sidebar updates; Objective state overriding stale Agent `Progress`; and switching between concurrent conversations. The maintainer confirms that these scenarios make up a day of work, which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 ---
 
@@ -257,3 +258,16 @@ Each checkpoint builds its checks before its features, so the first 9 issues are
 - touches:
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
 - next: Give the shell tool a way to end a command and its children on Windows, and add a build for Linux and Windows to CI; then run the headless command on Linux, which is also the first step of the harness in the cloud.
+
+---
+
+## I20: Set Aside may need no warm-Session lease
+
+- status: ⬜ open
+- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- type: test
+- why: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm.
+- found: in the review of 2026-11-30
+- touches:
+  - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
+- next: Write a test that reloads a Session from disk and compares its prefix hash. If the hash holds, one idle timer is enough and the warm-Session lease can go.
