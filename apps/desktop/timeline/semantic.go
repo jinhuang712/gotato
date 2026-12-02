@@ -3,12 +3,11 @@ package timeline
 import (
 	"encoding/json"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// StepState is where one step of the Agent's Progress stands: the four states
-// the Agent reports, and StepInterrupted, which code sets.
+// StepState is where one step of the Agent's Progress stands: one of the four
+// states the Agent reports, kept as it reported it.
 type StepState string
 
 // The states of a Step.
@@ -17,9 +16,6 @@ const (
 	StepInProgress = StepState(contract.StepInProgress)
 	StepDone       = StepState(contract.StepDone)
 	StepBlocked    = StepState(contract.StepBlocked)
-	// StepInterrupted is a step that was in progress when its Run ended any
-	// way but completed.
-	StepInterrupted StepState = "interrupted"
 )
 
 // Step is one line of the Agent's Progress.
@@ -28,8 +24,8 @@ type Step struct {
 	State StepState
 }
 
-// Semantic is the state the Agent reports through update_session, reconciled
-// with how its Runs ended.
+// Semantic is the state the Agent reports through update_session, as the
+// tool accepted it.
 type Semantic struct {
 	Title, Status string
 	Steps         []Step
@@ -46,8 +42,8 @@ func (m Semantic) Done() int {
 	return n
 }
 
-// update folds the arguments of one update_session call in. Arguments that do
-// not parse change nothing.
+// update folds the arguments of one update_session call the tool accepted
+// in. Arguments that do not parse change nothing.
 func (m *Semantic) update(args []byte) {
 	var u contract.SessionUpdate
 	if json.Unmarshal(args, &u) != nil {
@@ -63,20 +59,6 @@ func (m *Semantic) update(args []byte) {
 		m.Steps = make([]Step, len(u.Steps))
 		for i, step := range u.Steps {
 			m.Steps[i] = Step{Label: step.Label, State: StepState(step.State)}
-		}
-	}
-}
-
-// reconcile overrides stale steps when a Run ends: a step still in progress is
-// done when the Run completed, and interrupted otherwise.
-func (m *Semantic) reconcile(status core.RunStatus) {
-	to := StepInterrupted
-	if status == core.RunStatusCompleted {
-		to = StepDone
-	}
-	for i := range m.Steps {
-		if m.Steps[i].State == StepInProgress {
-			m.Steps[i].State = to
 		}
 	}
 }

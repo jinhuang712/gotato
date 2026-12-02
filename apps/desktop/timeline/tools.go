@@ -14,11 +14,10 @@ import (
 )
 
 // toolCalled makes the pending Item of one call a reply asked for. A call of
-// update_session makes none: it updates the semantic state.
+// update_session makes none: its report waits for the tool to accept it.
 func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 	if c.ToolID == contract.ToolUpdateSession {
-		s.protocol[c.ID] = true
-		s.semantic.update(c.Arguments)
+		s.reports[c.ID] = c.Arguments
 		return
 	}
 	item := &Item{Kind: ItemTool, At: at, Tool: &ToolCall{
@@ -86,6 +85,15 @@ func (s *State) toolEnded(e core.ToolEnded) bool {
 func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 	delete(s.running, e.CallID)
 	delete(s.unended, e.CallID)
+	if args, ok := s.reports[e.CallID]; ok {
+		delete(s.reports, e.CallID)
+		// [CONTRACT] a report shows only once update_session accepted it.
+		if e.Status == models.ToolResultStatusOK {
+			s.semantic.update(args)
+			return true
+		}
+		return false
+	}
 	item := s.tools[e.CallID]
 	if item == nil {
 		return false

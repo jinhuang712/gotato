@@ -19,9 +19,11 @@ type State struct {
 	replies map[models.MessageID]*reply
 	open    *reply
 
-	tools    map[models.ToolCallID]*Item
-	protocol map[models.ToolCallID]bool
-	running  map[models.ToolCallID]bool
+	tools map[models.ToolCallID]*Item
+	// reports holds the arguments of the update_session calls that have no
+	// result yet.
+	reports map[models.ToolCallID][]byte
+	running map[models.ToolCallID]bool
 	// unended holds the calls that have neither ended nor got a result.
 	unended map[models.ToolCallID]bool
 
@@ -47,17 +49,17 @@ type State struct {
 // New returns an empty State.
 func New() *State {
 	return &State{
-		ids:      map[string]bool{},
-		replies:  map[models.MessageID]*reply{},
-		tools:    map[models.ToolCallID]*Item{},
-		protocol: map[models.ToolCallID]bool{},
-		running:  map[models.ToolCallID]bool{},
-		unended:  map[models.ToolCallID]bool{},
-		notes:    map[models.MessageID]string{},
-		changed:  map[string]int{},
-		seen:     map[string]bool{},
-		run:      Run{Activity: ActivityIdle},
-		clock:    turnClock{open: -1},
+		ids:     map[string]bool{},
+		replies: map[models.MessageID]*reply{},
+		tools:   map[models.ToolCallID]*Item{},
+		reports: map[models.ToolCallID][]byte{},
+		running: map[models.ToolCallID]bool{},
+		unended: map[models.ToolCallID]bool{},
+		notes:   map[models.MessageID]string{},
+		changed: map[string]int{},
+		seen:    map[string]bool{},
+		run:     Run{Activity: ActivityIdle},
+		clock:   turnClock{open: -1},
 	}
 }
 
@@ -200,7 +202,6 @@ func (s *State) activity() Activity {
 
 func (s *State) runStarted(e core.RunStarted) bool {
 	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: core.RunStatusRunning}
-	s.semantic.Status = ""
 	return true
 }
 
@@ -216,7 +217,6 @@ func (s *State) runEnded(e core.RunEnded) bool {
 	s.run.Turns = int(e.Turns)
 	s.run.ToolCalls = int(e.ToolCalls)
 	s.usage = addUsage(s.usage, e.Usage)
-	s.semantic.reconcile(e.Status)
 	if e.Status != core.RunStatusCompleted {
 		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause},
 			"run_end:"+keyOf(string(e.RunID), e.Number))

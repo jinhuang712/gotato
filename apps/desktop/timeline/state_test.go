@@ -2,6 +2,7 @@ package timeline_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -21,7 +22,10 @@ func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status core.
 	return append(events, core.RunEnded{Header: q.stored(), Status: status})
 }
 
-func TestUpdateSessionAndReconciliation(t *testing.T) {
+// A report shows once update_session accepted it, and stays as the Agent
+// reported it: a Run that ends rewrites no step, and a Run that starts keeps
+// the status.
+func TestUpdateSessionKeepsWhatTheAgentReported(t *testing.T) {
 	q := newSeq()
 	s := timeline.New()
 	update := contract.SessionUpdate{Title: "Fix tests", Status: "reading", Steps: []contract.Step{
@@ -31,6 +35,10 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 	}}
 	events := updateRun(t, q, update, core.RunStatusCompleted)
 	applyAll(s, events[:3])
+	if m := s.Semantic(); m.Title != "" || m.Status != "" || len(m.Steps) != 0 {
+		t.Fatalf("a report with no result yet shows: %+v", m)
+	}
+	applyAll(s, events[3:])
 	if len(s.Items()) != 0 {
 		t.Fatalf("update_session made items: %v", kinds(s.Items()))
 	}
@@ -38,37 +46,59 @@ func TestUpdateSessionAndReconciliation(t *testing.T) {
 	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 3 || m.Done() != 1 {
 		t.Fatalf("semantic = %+v", m)
 	}
-	applyAll(s, events[3:])
-	if len(s.Items()) != 0 {
-		t.Fatalf("update_session made items: %v", kinds(s.Items()))
-	}
-	if got := s.Semantic().Steps[1].State; got != timeline.StepDone {
-		t.Fatalf("completed Run left step %s", got)
+	if got := m.Steps[1].State; got != timeline.StepInProgress {
+		t.Fatalf("completed Run turned the step in progress into %s", got)
 	}
 
-	// The next Run clears Status, keeps the steps, and a failure interrupts them.
+	// The next Run keeps the status, and a failure leaves the steps as reported.
 	q.run = "run-2"
 	update = contract.SessionUpdate{Steps: []contract.Step{{Label: "more", State: contract.StepInProgress}}}
 	events = updateRun(t, q, update, core.RunStatusFailed)
 	s.Apply(events[0])
-	if m := s.Semantic(); m.Status != "" || m.Title != "Fix tests" || len(m.Steps) != 3 {
+	if m := s.Semantic(); m.Status != "reading" || m.Title != "Fix tests" || len(m.Steps) != 3 {
 		t.Fatalf("after run start semantic = %+v", m)
 	}
 	applyAll(s, events[1:])
 	m = s.Semantic()
-	if m.Title != "Fix tests" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepInterrupted {
+	if m.Title != "Fix tests" || m.Status != "reading" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepInProgress {
 		t.Fatalf("after failed Run semantic = %+v", m)
 	}
 	wantKinds(t, s, timeline.ItemRunEnd)
 }
 
+// A report update_session refused, and one whose result never comes, change
+// nothing the window shows.
+func TestARefusedReportChangesNothing(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	applyAll(s, updateRun(t, q, contract.SessionUpdate{Title: "T", Status: "kept",
+		Steps: []contract.Step{{Label: "a", State: contract.StepPending}}}, core.RunStatusCompleted))
+	q.run = "run-2"
+	refused := call(t, "u-refused", contract.ToolUpdateSession, contract.SessionUpdate{Title: strings.Repeat("x", 100), Status: "refused",
+		Steps: []contract.Step{{Label: "a", State: contract.StepInProgress}, {Label: "b", State: contract.StepInProgress}}})
+	lost := call(t, "u-lost", contract.ToolUpdateSession, contract.SessionUpdate{Title: "Lost", Status: "lost"})
+	events := []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", refused, lost)},
+	}
+	events = append(events, toolRun(q, refused.ID, contract.ToolUpdateSession, models.ToolResultStatusFailed, "", nil)...)
+	events = append(events, core.RunEnded{Header: q.stored(), Status: core.RunStatusCanceled})
+	applyAll(s, events)
+	m := s.Semantic()
+	if m.Title != "T" || m.Status != "kept" || len(m.Steps) != 1 || m.Steps[0].State != timeline.StepPending {
+		t.Fatalf("after a refused report semantic = %+v", m)
+	}
+}
+
 func TestUpdateSessionBadArgs(t *testing.T) {
 	q := newSeq()
 	bad := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
-	s := fold([]core.Event{
-		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))},
-		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)},
-	})
+	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))}}
+	events = append(events, toolRun(q, "c0", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
+	events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)})
+	events = append(events, toolRun(q, "c1", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
+	s := fold(events)
 	if s.Semantic().Title != "T" || len(s.Items()) != 0 {
 		t.Fatalf("semantic = %+v items %v", s.Semantic(), kinds(s.Items()))
 	}

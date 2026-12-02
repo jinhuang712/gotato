@@ -157,7 +157,7 @@ func (a *App) step(c *ui.Context, s timeline.Step) {
 		mark, ink = iconDone, a.look.muted
 	case timeline.StepState(contract.StepInProgress):
 		mark, ink = iconNow, a.look.text
-	case timeline.StepState(contract.StepBlocked), timeline.StepInterrupted:
+	case timeline.StepState(contract.StepBlocked):
 		mark, ink = iconAlert, a.look.warn
 	}
 	ui.Row(c).Height(stepRow).Gap(gapLoose).Children(func() {
