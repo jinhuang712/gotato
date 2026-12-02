@@ -8,7 +8,7 @@ F5: Inspection
 └── F5.4: Session overview and progress — right Overview sidebar and conversation-window progress
 ```
 
-Inspection shows the person what the model is given and what it costs. It reads what Gotato already reports about a Session and computes nothing of its own ([UI/UX spec](../specs/UIUX.md#3-right-inspector-drawer-cp44--f5), [Architecture](../specs/ARCHITECTURE.md)).
+Inspection shows the person what the model is given and what it costs. It reads what Gotato already reports about a Session and computes nothing of its own ([UI/UX spec](../specs/UIUX.md#3-right-inspector-drawer-cp44--f5), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
 
 ---
 
@@ -17,7 +17,7 @@ Inspection shows the person what the model is given and what it costs. It reads 
 For a Session, the Overview sidebar and full `Context Profile` (`S7`, `⇧⌘I`, [UIUX.md → Context Profile](../specs/UIUX.md#context-profile-s7)) show the 5 parts of the next request with Gotato's `context_built` token estimates, the 3 cache breakpoints, `Prefix Hash` hit/change status, `Cache Key`, Wire Stack preview, spilled `result:<call_id>` references, Segment Recaps, and per-Turn/Sub-agent cost breakdowns: the instruction · the tool definitions · the Segments · the history · the tool results.
 
 - **Design**:
-  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
 **Stories** (1):
 
@@ -30,7 +30,7 @@ For a Session, the Overview sidebar and full `Context Profile` (`S7`, `⇧⌘I`,
 When Gotato compacts a Session, the window shows that it happened, what it took out and the Segment that replaced it.
 
 - **Design**:
-  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
 **Stories** (1):
 
@@ -43,7 +43,7 @@ When Gotato compacts a Session, the window shows that it happened, what it took 
 Each Turn shows the tokens it used, with the tokens read from the provider's cache apart. It shows money too once the person has set a price for the model.
 
 - **Design**:
-  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
 **Stories** (1):
 
@@ -56,7 +56,7 @@ Each Turn shows the tokens it used, with the tokens read from the provider's cac
 The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M`), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
 
 - **Design**:
-  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+  - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
 
 **Stories** (2):
 

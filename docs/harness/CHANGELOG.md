@@ -1,0 +1,39 @@
+# Changelog
+
+---
+
+## Unreleased
+
+---
+
+### Sessions and the Daemon
+
+The Daemon answers its own routes and 6 of the runtime's, the ones a Client calls: the health check, and the stream, the context, compact, abort and delete of one conversation. Any other path answers 404.
+
+---
+
+### Tools
+
+An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `bash`. A command can run in the background. `write` and `edit` change files inside the folder only. `edit` takes one replacement as two strings, or several as a list that applies whole or not at all. No tool asks for approval. The Agent reports its progress beside its other tool calls, so a report costs no request of its own.
+
+---
+
+### Configuration
+
+Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run.
+
+---
+
+### Headless command
+
+`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON.
+
+---
+
+### Model
+
+A built-in catalog names the providers and their models: each model's name, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
+
+`~/.config/gotato/models.json` is optional: it names the default model and effort, the models the composer offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier. A reply may be as long as the catalog says its model allows.
+
+`gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`.

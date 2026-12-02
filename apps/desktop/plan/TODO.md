@@ -1,29 +1,6 @@
 # TODO
 
-Open design discussions and ideas for `apps/desktop` and `harness`. A task with a check lives in [ISSUES.md](ISSUES.md). An item says what exists today where that matters, what is open, and the next step.
-
-## Open discussions (near-term)
-
-The backend comes first, and the first two block its checks.
-
-### [P2][DISCUSSION] Which tasks the task set holds
-
-- **Open, the tasks**: the first public task set of the root `/eval/` pipeline, across coding, document and research tasks, multi-step context and compaction, and multi-agent coordination.
-- **Open, the metrics**: how many of the 40 metrics of [GOALS.md](GOALS.md#complete-40-metric-catalog) the first run must produce; a proposal is to read the catalog as a menu and name about 8, since some need a judge of their own, such as `D4.B2` and `D4.B4`.
-- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness); it blocks [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline).
-
-### [P2][DISCUSSION] What bounds the shell tool
-
-- **Today**: `write` and `edit` refuse a path outside the Workspace, `read` reads anywhere, and `bash` starts in the Workspace and is confined by nothing, though its service is named Shared Sandbox.
-- **Open**: what confines `bash`, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
-- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.4: Shell](../features/F3-tools.md#f34-shell).
-
-### [P2][DISCUSSION] How the Context grows more slowly
-
-- **Today**: a read or a command returns at most 50 KB or 2,000 lines, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
-- **Open**: what makes a Context grow fastest in daily work, among tool results, the instruction and the tool specs, reasoning and repeated reads, and what slows each.
-- **Next**: measure the tokens each Turn adds, by source, on a few recorded Sessions, before any design.
-- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
+Open design discussions for `apps/desktop`. A task with a check lives in [ISSUES.md](ISSUES.md). An item says what exists today where that matters, what is open, and the next step. The discussions and ideas of the harness are in [docs/harness/plan/TODO.md](../../../docs/harness/plan/TODO.md).
 
 ## Design of the window
 
@@ -63,7 +40,7 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
-- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent); it blocks [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job).
+- **For**: [CP4.2](../../../docs/harness/plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent); it blocks [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job).
 
 ### [P2][DISCUSSION] What a Workspace is, and how the left sidebar shows it
 
@@ -71,7 +48,7 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open, the Workspace**: whether it is a thing a person names and returns to or only a folder, what belongs to it (conversations, settings, a model of its own), and what it means once a Session runs on a server, where a local path names nothing.
 - **Open, the sidebar**: what it takes from the left sidebar of Calm, a terminal app, which by its file names has cards, groups with headers, pinned entries, reordering by drag, ages and a peek; groups would reopen Workspaces as a tree and states a person sets by hand.
 - **Next**: settle what a Workspace is first; then study Calm's sidebar (`Calm/Sessions/SidebarView*.swift` and its `specs/UIUX.md`), and the maintainer picks what carries over, one point at a time.
-- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F2.1: Workspaces](../features/F2-sessions-and-workspaces.md#f21-workspaces), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
+- **For**: [CP4.2](../../../docs/harness/plan/ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F2.1: Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f21-workspaces), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
 
 ### [P2][DISCUSSION] What the right sidebar and a status bar show
 
@@ -103,35 +80,3 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open**: a logo that serves the front page and an app icon that reads at 16 pixels.
 - **Next**: candidates come side by side on one sheet at both sizes, and the pick goes into the bundle that `scripts/desktop-app.sh` builds.
 - **For**: [CP4](ROADMAP.md#cp4-the-daily-tool-01).
-
-## Deferred discussions
-
-Each waits for a measurement, for daily use, or for a concrete need.
-
-### [P2][DISCUSSION] What shape the extension host takes
-
-- **Open**: whether extensions in Go and declarative UI components compile into Gotato Desktop, run as external MCP or service endpoints, or run as plugins.
-- **Waits for**: daily work to show concrete extension shapes; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries).
-
-### [P2][DISCUSSION] When the file store gives way to SQLite
-
-- **Open**: when the Store Service swaps in a SQLite implementation of Gotato's `store` interfaces ([F2.4: Local storage and crash recording](../features/F2-sessions-and-workspaces.md#f24-local-storage-and-crash-recording)).
-- **Waits for**: conversation search or listing latency to hurt.
-
-## Ideas
-
-### [P2][IDEA] The harness as a public Go SDK
-
-- The harness is a Go module of its own with no promise about its API ([013](decisions/013-the-harness-is-a-module-of-its-own.md)); once its interfaces settle through daily work and a cloud deployment, give it a versioned contract.
-
-### [P2][IDEA] Tasks that run on a schedule or on an event
-
-- The Daemon's lease model leaves a slot for cron and event listeners, once daily work asks for unattended background agents.
-
-### [P2][IDEA] Move a conversation between the desk and a server
-
-- A desk Daemon and a server Daemon share the Record's format and the HTTP and SSE API, so a Session could move between a laptop and a remote node.
-
-### [P2][IDEA] Agents that watch a conversation in the background
-
-- An idle helper Session costs a goroutine and its metadata, so a watcher Agent could audit the Context's growth, check assumptions or summarize a long background task.

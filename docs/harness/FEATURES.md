@@ -1,0 +1,60 @@
+# Features
+
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 20 of the tree's 25 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+
+---
+
+## Summary
+
+```text
+Features
+├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
+│   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it; multi-Workspace sidebar trees deferred past v0.1
+│   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and the window brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
+│   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill is shown as interrupted, which the Agent is told at the next message
+│   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
+│   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
+│   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
+│   └── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
+├── 🚧 F3: Tools — minimal reliable capabilities in a shared sandbox
+│   ├── 🚧 F3.1: Read a file — text with line windows; an image is refused
+│   ├── ✅ F3.2: Write and edit a file
+│   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
+│   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
+│   └── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
+├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
+│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, both also written from Settings; model and effort switch in the composer, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
+│   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
+│   ├── ✅ F4.3: Rules — instructions every request carries
+│   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open
+│   └── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
+├── 🚧 F6: Headless command — the harness with no window
+│   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet
+└── ⬜ F7: Remote and extensions — beyond one machine and one codebase
+    ├── ⬜ F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
+    └── ⬜ F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
+```
+
+---
+
+## Groups
+
+5 groups:
+
+- [F2: Sessions and Workspaces](features/F2-sessions-and-workspaces.md)
+- [F3: Tools](features/F3-tools.md)
+- [F4: Configuration](features/F4-configuration.md)
+- [F6: Headless command](features/F6-headless-command.md)
+- [F7: Remote and extensions](features/F7-remote-and-extensions.md)
+
+---
+
+## Not planned
+
+5 things the harness will not build in v0.1:
+
+- **Tool approval**: A dialog before each tool call trains the person to click through it, so the person steers or stops a Run instead ([F1.6: Control a Run in flight](../../apps/desktop/features/F1-conversation.md#f16-control-a-run-in-flight)).
+- **A dedicated search tool**: File and content search runs through [F3.4: Shell](features/F3-tools.md#f34-shell) (`rg`, `fd`, `find`), keeping the built-in toolset minimal ([F3: Tools](features/F3-tools.md)).
+- **A terminal UI**: It is a second interface to build and keep ([003: A headless command and no terminal UI](plan/decisions/003-a-headless-command-and-no-terminal-ui.md)).
+- **A language server and a debugger**: They are products of their own, and editors already do both.
+- **A hosted web evaluation platform**: A lightweight tiered CLI evaluation runner lives at `/eval/` ([GOALS.md](plan/GOALS.md)); no hosted web control plane is built ahead of daily use.

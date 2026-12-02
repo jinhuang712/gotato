@@ -12,12 +12,13 @@ When a window is new or was compacted, follow this fast path before touching any
 2. Read [ROADMAP.md](ROADMAP.md) to see the monorepo dashboard, current status, and next priorities.
 3. Open the product line you are working in and scan its planning docs:
    - **Gotato Runtime** (`docs/runtime/`): [plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md) · [plan/ISSUES.md](docs/runtime/plan/ISSUES.md) · [plan/TODO.md](docs/runtime/plan/TODO.md)
+   - **The harness** (`docs/harness/`): [plan/ROADMAP.md](docs/harness/plan/ROADMAP.md) · [plan/ISSUES.md](docs/harness/plan/ISSUES.md) · [plan/TODO.md](docs/harness/plan/TODO.md)
    - **Gotato Desktop** (`apps/desktop/`): [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) · [plan/ROADMAP.md](apps/desktop/plan/ROADMAP.md) · [plan/ISSUES.md](apps/desktop/plan/ISSUES.md) · [plan/TODO.md](apps/desktop/plan/TODO.md)
 4. Before modifying any behavior, design, or API, read the reference document that owns it (`PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `FEATURES.md`, `plan/GOALS.md`, `specs/`, `plan/decisions/`) **in full in your own window**. Never hand a project document to a subagent to read or write; subagents may read the code.
 
 ## Unified documentation layout
 
-Every product line (`docs/runtime/` and `apps/desktop/`) uses the same symmetric structure so any session knows where every fact lives:
+Every product line (`docs/runtime/`, `docs/harness/` and `apps/desktop/`) uses the same symmetric structure so any session knows where every fact lives, and a product holds only the documents it has something to say in:
 
 | Doc | Role |
 |---|---|
@@ -54,6 +55,7 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 |---|---|
 | `README.md`, `ROADMAP.md`, `AGENTS.md`, `CONTRIBUTING.md` | Monorepo front page, master roadmap dashboard, unified rulebook, and contributing/release guide |
 | `docs/runtime/` | Gotato Runtime docs: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `FEATURES.md`, `RUNBOOK.md`, `CHANGELOG.md`, `plan/` (`GOALS`, `ROADMAP`, `ISSUES`, `TODO`, `decisions/`), `specs/` |
+| `docs/harness/` | The harness's docs, in the same layout: what the Daemon, the tools and the configuration do, with no window |
 | `scripts/` | `check.sh` runs every check, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a macOS app, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog`, `desktop-measure.sh` takes the app's measures, and `desktop-compare.sh` reads its memory and time beside other agent tools |
 | `models/` | The model layer, a Go module of its own that imports nothing else of this repository: the vocabulary an agent and a model are written in (`models`: the Message, the Model and Tool interfaces, an error and its code, the reading of one reply), the bridge to a model over HTTP (`models/wire`), the catalog of providers (`models/catalog`), the building of a connection to one (`models/provider`), and a fake provider over HTTP for tests (`models/wiretest`) |
 | `core/`, `core/ref/` | The agent: the Loop and the live Session, in memory, and the form of a reference |
@@ -63,8 +65,8 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 | `adapters/http/`, `adapters/mcp/` | Adapters, each a Go module of its own |
 | `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato-run` |
 | `bench/refservice/` | The reference service that Runtime `GOALS` measures, a Go module of its own |
-| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `timeline`, `cmd/gotato-desktop`), and the product docs of the app and the harness, a Go module of its own |
-| `eval/` | *(Planned)* Independent Go module for the 6-dimension, 40-metric, 4-tier evaluation pipeline across Runtime, Desktop/Harness, and baseline CLIs (`apps/desktop/plan/decisions/007`) |
+| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `timeline`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
+| `eval/` | *(Planned)* Independent Go module for the 6-dimension, 40-metric, 4-tier evaluation pipeline across Runtime, Desktop/Harness, and baseline CLIs (`docs/harness/plan/decisions/007`) |
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |
 
@@ -217,7 +219,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 
 ### Evaluation tiers and trigger policy
 
-Evaluations across Runtime, Desktop/Harness, and baseline CLIs follow the 4-tier authorization table in [apps/desktop/plan/GOALS.md](apps/desktop/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers):
+Evaluations across Runtime, Desktop/Harness, and baseline CLIs follow the 4-tier authorization table in [docs/harness/plan/GOALS.md](docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers):
 
 | Tier | Scope & cost | Who triggers & when |
 |---|---|---|
@@ -297,7 +299,7 @@ A link points to what the document rests on, and a reference that the table allo
 | `plan/GOALS.md`, `plan/ROADMAP.md`, `plan/ISSUES.md`, `plan/TODO.md` | each other, `FEATURES.md` and `DESIGNS.md`; a goal up to the wants of `PROPOSAL.md` it serves; a checkpoint down to the features/issues it delivers |
 | `specs/` | up to the document they serve, and down to their decisions |
 | `plan/decisions/` | up to the document they serve, never beside them |
-| Root `README.md` / `ROADMAP.md` | top-level docs and product-line entry points (`docs/runtime/`, `apps/desktop/`, `examples/`, `bench/`, `internal/cmd/gotato/`, `skills/`) |
+| Root `README.md` / `ROADMAP.md` | top-level docs and product-line entry points (`docs/runtime/`, `docs/harness/`, `apps/desktop/`, `examples/`, `bench/`, `internal/cmd/gotato/`, `skills/`) |
 | Product `README.md` | every document of that product once in *Docs* |
 | `AGENTS.md` | `ROADMAP.md`, product `AGENTS.md`, and the docs in its fast-path read order |
 

@@ -7,7 +7,7 @@ Gotato is a monorepo holding **Gotato Runtime** (`docs/runtime/`: the module `mo
 A change to the Runtime passes one test first: would a Go service that embeds an agent want this on its own? Anything else belongs to an application built on Gotato (`harness/`, `apps/desktop/`), and *Not planned* in [docs/runtime/FEATURES.md](docs/runtime/FEATURES.md#not-planned) lists what was already ruled out, with the reason. For `apps/desktop/`, see [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) and *Not planned* in [apps/desktop/FEATURES.md](apps/desktop/FEATURES.md#not-planned).
 
 - **Ask first** in an issue for anything bigger than a fix, so the design is agreed before the code.
-- **A choice with another way open** becomes a decision in the active product's `plan/decisions/` ([runtime](docs/runtime/plan/decisions/README.md) or [desktop](apps/desktop/plan/decisions/README.md)), written when the choice is made.
+- **A choice with another way open** becomes a decision in the active product's `plan/decisions/` ([runtime](docs/runtime/plan/decisions/README.md), [harness](docs/harness/plan/decisions/README.md) or [desktop](apps/desktop/plan/decisions/README.md)), written when the choice is made.
 - **A break** of the Go API, the HTTP contract or a stored shape needs a before-and-after note in [docs/runtime/CHANGELOG.md](docs/runtime/CHANGELOG.md).
 
 ## Set up

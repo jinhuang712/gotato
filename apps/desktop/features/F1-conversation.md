@@ -18,7 +18,7 @@ F1: Conversation
 └── F1.7: Live progress — step checklist and objective activity inside the conversation window
 ```
 
-The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../specs/ARCHITECTURE.md)).
+The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
 
 ---
 
@@ -56,7 +56,7 @@ The composer is a floating rounded card anchored beneath the reading column (`UI
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-  - [2. Configuration changes only between Runs](../DESIGNS.md#2-configuration-changes-only-between-runs)
+  - [2. Configuration changes only between Runs](../../../docs/harness/DESIGNS.md#2-configuration-changes-only-between-runs)
 
 **Stories** (1):
 
@@ -99,7 +99,7 @@ A conversation of 1,000 messages or more scrolls without stutter, because the wi
 
 Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
 
-- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
+- **Stance**: [4. Who stands between the Agent and a tool?](../../../docs/harness/PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 
 **Stories** (1):
 
@@ -111,7 +111,7 @@ Each tool call of the Agent shows in the conversation where it happened: collaps
 
 While a Run goes, the person can change its course or end it. Nothing they do waits for the Run to finish first.
 
-- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
+- **Stance**: [4. Who stands between the Agent and a tool?](../../../docs/harness/PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 
 **Stories** (2):
 
@@ -149,7 +149,7 @@ A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queu
 During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither folds nor removes the list, when a Run settles or fails.
 
 - **Design**:
-  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+  - [5. Code tracks facts, the Agent reports intent](../../../docs/harness/DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 - **Specs**:
   - [UIUX.md](../specs/UIUX.md#component-inventory)
 
