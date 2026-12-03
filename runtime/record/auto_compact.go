@@ -253,13 +253,13 @@ func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 
 // PendingFor reports whether the next Run compacts the Session before it sends
 // its first request, because the Session's size is past the ceiling or the
-// soft ceiling. It counts request, the one the next model call would send,
-// whose instruction and tools count toward the size as they do before a model
-// call. A merge of Segments past their budget is not pending.
-func (a *AutoCompactor) PendingFor(request models.ModelRequest) bool {
+// soft ceiling, and why. It counts request, the one the next model call would
+// send, whose instruction and tools count toward the size as they do before a
+// model call. A merge of Segments past their budget is not pending.
+func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.CompactionWhy, bool) {
 	ceiling, soft := a.CeilingTokens(), max(a.compactor.SoftCeilingTokens, 0)
 	if isNilStore(a.store) || (ceiling <= 0 && soft <= 0) {
-		return false
+		return "", false
 	}
 	state := TurnState{
 		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.compactor.effectiveBudget(),
@@ -269,9 +269,12 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) bool {
 	var why core.CompactionWhy
 	var due bool
 	if err := guardPanic("Trigger", func() { why, due = trigger.Due(context.Background(), state) }); err != nil {
-		return false
+		return "", false
 	}
-	return due && why != core.CompactionWhyPastBudget
+	if !due || why == core.CompactionWhyPastBudget {
+		return "", false
+	}
+	return why, true
 }
 
 // CeilingTokens returns the estimated-token size past which a Session compacts

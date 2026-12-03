@@ -25,7 +25,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 ### Compaction
 
-- Added: A Session compacts at the start of a Run past the soft ceiling, `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
+- Added: A Session past the soft ceiling compacts as soon as its Run ends, or before the next Run's first call when a message came first or the host keeps no warm copy. The soft ceiling is `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
+- Breaking: `AutoCompactor.PendingFor` returns why the next Run compacts, with whether it does; it returned only whether.
 - Changed: The Segments' budget is half the lower of the ceiling and the soft ceiling; it was half the ceiling.
 
 ### Go

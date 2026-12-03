@@ -42,7 +42,7 @@ func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectCo
 	report.SessionID = s.ID()
 	report.Compactions = s.Compactions()
 	if auto != nil {
-		report.CompactionPending = auto.PendingFor(inspection.Request)
+		_, report.CompactionPending = auto.PendingFor(inspection.Request)
 		report.CompactCeilingTokens = auto.CeilingTokens()
 	}
 	return report, nil

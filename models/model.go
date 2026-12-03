@@ -83,7 +83,7 @@ type ModelFacts struct {
 	// PriceTierTokens is the prompt size, in tokens, past which the provider
 	// charges a higher rate for the whole request; 0 means none or unknown.
 	// The Runner reads it as the soft ceiling, past which a Session compacts
-	// at the start of a Run.
+	// when its Run ends.
 	PriceTierTokens int `json:"price_tier_tokens,omitempty"`
 	// RoundReasoning is set when the provider takes back only the reasoning
 	// of the current Round (the replies after the last user Message). Gotato

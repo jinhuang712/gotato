@@ -86,8 +86,8 @@ type CompactionWhy string
 const (
 	CompactionWhyOnDemand    CompactionWhy = "on_demand"
 	CompactionWhyPastCeiling CompactionWhy = "past_ceiling"
-	// CompactionWhyPastSoftCeiling means a Run started with the Context past
-	// the soft ceiling, a size that costs more and does not fail.
+	// CompactionWhyPastSoftCeiling means a Run ended, or started, with the
+	// Context past the soft ceiling, a size that costs more and does not fail.
 	CompactionWhyPastSoftCeiling CompactionWhy = "past_soft_ceiling"
 	CompactionWhyBeforeUnload    CompactionWhy = "before_unload"
 	// CompactionWhyBeforeCacheExpires means the Session was idle, and was

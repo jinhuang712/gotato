@@ -75,7 +75,7 @@ Features
 │   │   ├── ✅ F5.5.3: When idle — before the cache or the warm time ends
 │   │   ├── ✅ F5.5.4: Past the Segment budget — a merge alone, at a Run's start
 │   │   ├── ✅ F5.5.5: On demand
-│   │   └── ✅ F5.5.6: Past the soft ceiling — at a Run's start, never in its middle
+│   │   └── ✅ F5.5.6: Past the soft ceiling — when a Run ends, never in its middle
 │   └── ✅ F5.6: Replace a part — the frame keeps the guarantees
 ├── ✅ F6: Tools — what an Agent can do, and how much it may change
 │   ├── ✅ F6.1: A Go function as a tool — arguments checked before it runs
@@ -740,7 +740,7 @@ The ceiling is the size a Context may reach: the model's window less the larger 
 - A team states its model's window and never sees a request refused as too long.
 
 - A Run still past the ceiling after the Turn's compaction ends with `limit_exceeded`, whoever set it.
-- The line for cost is the soft ceiling, which compacts only at a Run's start ([F5.5.6: Past the soft ceiling](#f556-past-the-soft-ceiling)).
+- The line for cost is the soft ceiling, which compacts only when a Run ends ([F5.5.6: Past the soft ceiling](#f556-past-the-soft-ceiling)).
 - A team that wants a cap on what a Run spends writes its own stop at the end of a Turn ([F11.5: At a Turn's end](#f115-at-a-turns-end)).
 - With no window and no ceiling there is no compaction by size; it runs only after a refusal as too long, if the refusal is recognized.
 
@@ -778,7 +778,7 @@ You compact a Session by a call, keeping a number of recent messages, or only wh
 
 #### F5.5.6: Past the soft ceiling
 
-The soft ceiling is a size that costs more and does not fail: the model's price tier, unless the Agent sets its own or turns it off, and none for a model priced alike at every size. A Run that starts past it is compacted before its first call, and a Run that grows past it goes on, so no work is cut short. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Not yet measured against a real model ([064: A soft ceiling at a Run's start](plan/decisions/064-a-soft-ceiling-compacts-at-a-runs-start-at-the-models-price-tier.md)).
+The soft ceiling is a size that costs more and does not fail: the model's price tier, unless the Agent sets its own or turns it off, and none for a model priced alike at every size. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, while nobody waits for it. A message that arrives during that compaction cancels it and is served first, and its Run compacts before its first call instead; so does a Session the host keeps no warm copy of, or whose idle compaction is turned off. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Not yet measured against a real model ([064: Past the soft ceiling, compact when a Run ends](plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
 ### F5.6: Replace a part
 

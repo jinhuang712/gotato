@@ -80,11 +80,11 @@ func TestTheSegmentBudgetIsHalfTheLowerCeiling(t *testing.T) {
 func TestPendingForCountsTheSoftCeiling(t *testing.T) {
 	l := newLive(t, record.Compactor{SoftCeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
-	if l.auto.PendingFor(models.ModelRequest{}) {
+	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {
 		t.Fatal("a short Session is pending")
 	}
 	l.must(testkit.NewFakeModel(costly("long")), "again")
-	if !l.auto.PendingFor(models.ModelRequest{}) {
-		t.Fatal("a Session whose last call reported 9500 tokens is not pending")
+	if why, due := l.auto.PendingFor(models.ModelRequest{}); !due || why != core.CompactionWhyPastSoftCeiling {
+		t.Fatalf("a Session whose last call reported 9500 tokens is pending %v, why %q", due, why)
 	}
 }

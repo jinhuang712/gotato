@@ -6,7 +6,7 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ### [P2][DISCUSSION] A soft ceiling for a model priced alike at every size
 
-- description: Since 2026-12-03 a Session compacts at the start of a Run past the soft ceiling, which is the model's price tier ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). A model priced alike at every size has none, so only the ceiling, near its window, compacts it ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). Open: whether such a model gets a soft ceiling too, as a fixed number of tokens or a share of the window, and by what measure, since a longer Context costs more on every request and a compaction costs a Recap and the cache of what it closes. In four other agent tools read on 2026-12-02 the limit is a fixed number of tokens or a share of the window.
+- description: Since 2026-12-03 a Session past the soft ceiling, which is the model's price tier, compacts when its Run ends ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). A model priced alike at every size has none, so only the ceiling, near its window, compacts it ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). Open: whether such a model gets a soft ceiling too, as a fixed number of tokens or a share of the window, and by what measure, since a longer Context costs more on every request and a compaction costs a Recap and the cache of what it closes. In four other agent tools read on 2026-12-02 the limit is a fixed number of tokens or a share of the window.
 - created: 2026-12-01
 - status: open
 - found: in the review of 2026-12-01

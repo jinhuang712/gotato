@@ -132,6 +132,8 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	// A message that arrives while the Session compacts while idle cancels
 	// that compaction and is served first, so it never finds the Session busy.
 	defer r.runs.Locked()()
+	// Runs once the lock and the hold are let go, so the compaction finds the Session free.
+	defer r.compactPastCeiling(sessionID)
 	unhold, err := r.holdWarm(ctx, sessionID)
 	if err != nil {
 		return err

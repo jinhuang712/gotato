@@ -46,7 +46,8 @@ type WarmPolicy struct {
 	// 60 minutes. A negative TTL keeps no Session warm: each Run loads it
 	// and lets it go.
 	TTL time.Duration
-	// NoIdleCompaction turns off the compaction of an idle Session.
+	// NoIdleCompaction turns off the compaction of an idle Session, the one
+	// right after a Run that left it past a ceiling included.
 	NoIdleCompaction bool
 	// IdleLead is how long before the cache expires, or before the Session
 	// leaves memory, the idle compaction runs. Zero means 5 minutes. It
@@ -191,13 +192,50 @@ func (r *Runner) holdWarm(ctx context.Context, id string) (func(), error) {
 
 // idleCompact is the warm Session's own timer: it compacts the idle Session
 // with the compaction a service's timer calls (Runner.Compact with
-// min_tokens), shortly before its prompt cache expires or it leaves memory. A
-// caller that needs the Session cancels it (holdWarm) and is served first. A
-// Session whose Record another Instance wrote is dropped instead, and one whose
-// stretch is below the minimum is left alone, with no write. A compaction
-// that cannot be written leaves the copy ahead of the store, so the copy is
-// dropped and the next Run loads the Session again.
+// min_tokens), shortly before its prompt cache expires or it leaves memory.
+// One whose stretch is below the minimum is left alone, with no write.
 func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why core.CompactionWhy) {
+	r.compactWarm(entry, func(rec *record.Record, _ profile.AgentProfile) (core.CompactionWhy, int, bool) {
+		minTokens := r.warmPolicy.minTokens()
+		return why, minTokens, minTokens == 0 || estimateTokens(rec.Tail()) >= minTokens
+	})
+}
+
+// compactPastCeiling compacts a warm Session as soon as the call that used it
+// lets go of it, when the next Run would compact it before its first call:
+// past the soft ceiling, or the ceiling. The end of a Run is when nobody waits
+// for the Session. The setting that turns the idle compaction off turns this
+// one off too, and the next Run then compacts first.
+func (r *Runner) compactPastCeiling(id string) {
+	entry := r.warm.Get(id)
+	if entry == nil || r.warmPolicy.NoIdleCompaction {
+		return
+	}
+	if _, due := pendingCompaction(entry.Value.writer.Record(), entry.Value.spec); !due {
+		return
+	}
+	go r.compactWarm(entry, func(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, int, bool) {
+		why, due := pendingCompaction(rec, spec)
+		return why, 0, due
+	})
+}
+
+// pendingCompaction says whether the next Run of the Session rec holds
+// compacts it before its first call, and why.
+func pendingCompaction(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, bool) {
+	return record.AutoCompact(rec, compactorFor(spec)).PendingFor(models.ModelRequest{})
+}
+
+// idleCompaction says, under the Session's lock, whether a warm Session is
+// compacted now, why, and the min_tokens of that compaction.
+type idleCompaction func(rec *record.Record, spec profile.AgentProfile) (why core.CompactionWhy, minTokens int, ok bool)
+
+// compactWarm compacts the idle Session of entry when decide says so. A caller
+// that needs the Session cancels it (holdWarm) and is served first. A Session
+// whose Record another Instance wrote is dropped instead. A compaction that
+// cannot be written leaves the copy ahead of the store, so the copy is dropped
+// and the next Run loads the Session again.
+func (r *Runner) compactWarm(entry *warm.Entry[*warmCopy], decide idleCompaction) {
 	ctx, end, ok := entry.BeginIdle()
 	if !ok {
 		return
@@ -208,12 +246,12 @@ func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why core.CompactionWh
 		return
 	}
 	defer r.locks.release(entry.ID)
-	r.compactIdleLocked(ctx, entry, why)
+	r.compactIdleLocked(ctx, entry, decide)
 }
 
-// compactIdleLocked is idleCompact once it holds the Session's lock: check
+// compactIdleLocked is compactWarm once it holds the Session's lock: check
 // that the copy is still the Session's, resume its Writer, compact, release.
-func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmCopy], why core.CompactionWhy) {
+func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmCopy], decide idleCompaction) {
 	if r.warm.Get(entry.ID) != entry || ctx.Err() != nil {
 		return
 	}
@@ -228,8 +266,8 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 	if current, err := r.agentOf(ctx, rec); err == nil {
 		spec = current
 	}
-	minTokens := r.warmPolicy.minTokens()
-	if minTokens > 0 && estimateTokens(rec.Tail()) < minTokens {
+	why, minTokens, ok := decide(rec, spec)
+	if !ok {
 		return
 	}
 	if !r.resumeIdle(ctx, entry, writer) {

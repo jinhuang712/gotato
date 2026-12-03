@@ -86,6 +86,7 @@ After a Run the Instance keeps the Record and its Writer in memory, with no Clai
 
 ```text
  Run ends ─▶ release (busy = false) ─▶ warm copy: Record + Writer, no Claim, timers armed
+                                         │ past a ceiling: compacted at once
                                          │ idle compaction before the cache expires or the TTL
                                          │ TTL ends, or the Instance is full ─▶ copy dropped
  next request, on this Instance:

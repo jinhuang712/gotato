@@ -211,14 +211,14 @@ func TestACompactionClearsTheUsageOfTheMessagesItKeeps(t *testing.T) {
 func TestPendingFollowsTheReportedUsage(t *testing.T) {
 	l := newLive(t, record.Compactor{CeilingTokens: 5000})
 	l.must(testkit.NewFakeModel(answering("short")), "hi")
-	if l.auto.PendingFor(models.ModelRequest{}) {
+	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {
 		t.Fatal("a short Session is pending")
 	}
 	big := answering("long")
 	big[len(big)-1].Usage = models.Usage{InputTokens: 9000, OutputTokens: 1000}
 	l.must(testkit.NewFakeModel(big), "again")
-	if !l.auto.PendingFor(models.ModelRequest{}) {
-		t.Fatal("a Session whose last call reported 10000 tokens is not pending")
+	if why, due := l.auto.PendingFor(models.ModelRequest{}); !due || why != core.CompactionWhyPastCeiling {
+		t.Fatalf("a Session whose last call reported 10000 tokens is pending %v, why %q", due, why)
 	}
 }
 
@@ -227,11 +227,11 @@ func TestPendingFollowsTheReportedUsage(t *testing.T) {
 func TestPendingForCountsTheInstructionAndTheTools(t *testing.T) {
 	l := newLive(t, record.Compactor{CeilingTokens: 500})
 	l.must(testkit.NewFakeModel(testkit.Text("short")), "hi")
-	if l.auto.PendingFor(models.ModelRequest{}) {
+	if _, due := l.auto.PendingFor(models.ModelRequest{}); due {
 		t.Fatal("a short Session is pending")
 	}
 	request := models.ModelRequest{SystemInstructions: strings.Repeat("be careful ", 400)}
-	if !l.auto.PendingFor(request) {
+	if _, due := l.auto.PendingFor(request); !due {
 		t.Fatal("a long instruction does not make the Session pending")
 	}
 }
