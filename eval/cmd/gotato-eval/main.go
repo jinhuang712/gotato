@@ -6,6 +6,7 @@
 //	gotato-eval diff [--html page.html] <A> <B>
 //	gotato-eval keep [--dir folder] eval/results/<run> <name>
 //	gotato-eval list
+//	gotato-eval changed [-n] [--base BRANCH] --max-cost USD
 //
 // run plays each chosen task in a fresh copy of its files, checks it, takes
 // its counts and readings, and appends one JSON line per trial to
@@ -18,7 +19,11 @@
 // runs task by task, marks a reading whose spreads do not overlap, and fails
 // when a task that passed in A passes no trial in B. keep writes a run's
 // lines, stripped, to eval/baselines/<name>.jsonl, which report and diff
-// read as they read a run's folder. list prints the tasks.
+// read as they read a run's folder. list prints the tasks. changed reads the
+// files a branch touched since its base and chooses what they run: the light
+// part, 1 trial of each task, it plays with the newest baseline's model and
+// prints beside that baseline; the heavy part, 3 trials of each, it prints
+// as a proposal with its cost at the baseline's cost per trial.
 package main
 
 import (
@@ -37,6 +42,7 @@ const usage = `usage:
   gotato-eval diff [--html file] <A> <B>   (each a run dir or a kept file)
   gotato-eval keep [--dir folder] <run dir> <name>
   gotato-eval list [--tasks dir] [--extra-tasks dir]
+  gotato-eval changed [-n] [--base branch] --max-cost USD
 Run "gotato-eval run -h" for the flags of run`
 
 // errUsage is a command line the command does not understand.
@@ -68,6 +74,8 @@ func dispatch(ctx context.Context, args []string, out io.Writer) error {
 		return keepCommand(args[1:], out)
 	case "list":
 		return listCommand(args[1:], out)
+	case "changed":
+		return changedCommand(ctx, args[1:], out)
 	}
 	return errUsage
 }

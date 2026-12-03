@@ -18,7 +18,7 @@ task ──► adapter ──► trace ──► check ──► metrics ──�
 - A reading is compared with a kept baseline, never with an absolute number.
 - A run is as large as the change that asks for it.
 
-Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the curves by part, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep` and `list`. A section below says so where its part is not built.
+Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the curves by part, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep`, `list` and `changed`. A section below says so where its part is not built.
 
 ## Task
 
@@ -99,16 +99,19 @@ A baseline is a run the maintainer chose to keep. `keep` writes its lines to `ev
 
 ## What a change runs
 
-A trial costs money and a metric does not, so less is run by choosing fewer tasks and fewer trials. A suite is a tag on tasks. The table shows the four sizes, which are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization).
+A trial costs money and a metric does not, so less is run by choosing fewer tasks and fewer trials. A suite is a tag on tasks. A change runs a light part, 1 trial of each task, which whoever made the change plays at once (`Tier 1`), and may propose a heavy part, 3 trials of each, which the maintainer approves (`Tier 2`); these are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization). The table shows what each kind of change runs.
 
-| The change | Runs |
-|---|---|
-| Documents, the window, a test | no trial |
-| A tool, its description, the instruction | the suite `smoke`, 1 trial |
-| The Context, compaction, caching | `smoke` and `context`, 3 trials, against the baseline |
-| A checkpoint or a release | every suite, on several models; the maintainer starts it |
+| The change | Light | Heavy |
+|---|---|---|
+| Documents, a test, test data, any other code | no trial | |
+| A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` | |
+| A protocol tool or the instruction | `smoke` | |
+| How the rules and skills of a folder are found (`harness/registry/`) | `configuration` | |
+| The Context, compaction, caching | `smoke` | `smoke` and `context`, against the baseline |
+| A task | that task | |
+| A checkpoint or a release | | every suite, on several models; the maintainer starts it |
 
-Choosing the suites from the files a branch touched, as `scripts/check-changed.sh` chooses modules, is not built.
+`changed` makes this choice from the files a branch touched since its base, as `scripts/check-changed.sh` chooses modules. It plays the light part with the model of the newest baseline and prints the run beside that baseline, where 1 trial marks no reading and only a lost pass fails. It prints the heavy part as a proposal, with its cost at the baseline's cost per trial.
 
 ## The task set
 

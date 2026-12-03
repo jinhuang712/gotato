@@ -87,11 +87,14 @@ type envField struct {
 // variantField is the variant a run tries.
 var variantField = envField{"variant", func(e trace.Env) string { return e.Variant }}
 
+// modelField is the model a run plays.
+var modelField = envField{"model", func(e trace.Env) string { return e.Model }}
+
 // envFields are the parts of the setting the head names, in order.
 var envFields = []envField{
 	variantField,
 	{"commit", func(e trace.Env) string { return shortCommit(e.Commit) }},
-	{"model", func(e trace.Env) string { return e.Model }},
+	modelField,
 	{"effort", func(e trace.Env) string { return e.Effort }},
 }
 
