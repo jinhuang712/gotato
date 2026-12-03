@@ -10,7 +10,8 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP4 · Models and configuration
 │   ├── ⬜ I25: A sign-in that OpenAI refuses on its own page leaves the command waiting
-│   └── ⬜ I26: A plan request past about 1 MiB may be refused
+│   ├── ⬜ I26: A plan request past about 1 MiB may be refused
+│   └── ⬜ I27: A ChatGPT plan's requests read little from the cache
 ├── CP5 · Tools
 │   └── ⬜ I17: A file a shell command changed is not shown as changed
 ├── CP6 · Sessions and the Daemon
@@ -24,7 +25,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 7 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -144,3 +145,16 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
 - next: once a plan signs in, send a request past 1 MiB, and compress it only if it is refused.
+
+---
+
+## I27: A ChatGPT plan's requests read little from the cache
+
+- status: ⬜ open
+- checkpoint: [CP4: Models and configuration](ROADMAP.md#cp4-models-and-configuration)
+- type: perf
+- why: In the suite `smoke` of 2026-12-04, `chatgpt/gpt-6-luna` read a median of 0% to 18% of each task's prompts from the cache, where `anthropic/claude-haiku-5-5` read 56% to 81% of the same tasks', and `many-edits` broke the cache 1 to 3 times a trial. A plan's cost is read at the API's rates, so its runs read dearer than they would with the cache. The cause is not yet verified: a plan's request drops `prompt_cache_options` with the fields a plan refuses, and a plan may not report its cached tokens.
+- found: in the suite `smoke` played on both wires, 2026-12-04
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+- next: send the same request twice on the plan and read `cached_tokens`, with and without `prompt_cache_options`.

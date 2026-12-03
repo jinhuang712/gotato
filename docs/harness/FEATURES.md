@@ -24,7 +24,7 @@ Features
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 │   └── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
-│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, a ChatGPT plan signed in as the provider `chatgpt`, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model, and the sign-in only against a fake of OpenAI
+│   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, a ChatGPT plan signed in as the provider `chatgpt`, and a reply may be as long as its model allows; the chat-completions wire alone has not run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── ✅ F4.4: Layers — Global and Workspace rules add up, a Workspace skill replaces a Global one of its name, and a Folder's rules are listed for the model to read
