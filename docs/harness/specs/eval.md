@@ -81,7 +81,7 @@ A trace holds one entry per request, and a curve is one field of it against the 
 
 ## Cost and the cap
 
-The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run.
+The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run, except that `changed` plays a model of a ChatGPT plan, which draws on the person's plan and costs nothing per call.
 
 ## Variants, baselines and noise
 
@@ -113,6 +113,9 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
 | The Context, compaction, caching | `context` |
 | A task | that task |
+| The code of a model wire (`models/wire/`, `models/provider/`, `harness/accounts/`) | `smoke`, on a model of each wire it touches |
+
+A file of one wire, such as `models/wire/responses.go` or the sign-in with a ChatGPT plan, touches that wire, and any other code of those folders touches every wire. A wire plays on the model that `--on <wire>=<provider>/<model>` names, or else on the baseline's model when that model is on it. A touched wire with neither is printed as not played, which is no failure, and a provider the base does not have plays on the change alone. Each wire's two runs carry the wire in their names.
 
 The comparison of one change is `Tier 1`, which the agent that made the change plays under `--max-cost` and reports. A new baseline, a suite against a baseline and a variant tried for its own sake are `Tier 2`, which the maintainer approves, and a checkpoint or a release plays every suite on several models, which the maintainer starts; these are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization).
 
