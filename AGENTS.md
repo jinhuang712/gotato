@@ -198,7 +198,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.
-6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel` in `internal/testkit`) for deterministic tests. Never make a unit test depend on a network provider or a credential.
+6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel` in `internal/testkit`) for deterministic tests. Never make a unit test depend on a network provider or a credential. Use a fake only where a real model cannot run: a unit test, CI, or a failure a real model cannot be made to produce. A claim that something works rests on a run with a real model, and no fake-model test is added where such a run shows the same.
 7. **Use CLI integration tests** (`internal/cmd/gotato/cli_test.go`) as one way to test runtime behavior end to end, and assert on JSON, not on prose.
 8. **Update the documents when public behavior changes:** package doc comments, the product line's `FEATURES.md` status mark, `README.md` examples, and `CHANGELOG.md` (*Unreleased*, with a before and after note for breaks).
 9. **Keep the CLI honest.** Update its tests and `internal/cmd/gotato/README.md` with it, and add no `CHANGELOG.md` entry for it, since it promises no contract.
