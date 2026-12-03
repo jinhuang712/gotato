@@ -28,3 +28,11 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 - created: 2026-11-03
 - status: open
 - related: [B8: Memory per task](GOALS.md#b8-memory-per-task)
+
+### [P3][IDEA] A Tool Result Message holds its text twice
+
+- description: A Tool Result Message keeps the result's content in its Parts and again in its Tool Result, so the Record and a warm Session hold that text twice; the wire sends it once, and since 2026-12-03 the estimate counts it once. Open: whether one of the two copies can go, and what then reads the other.
+- created: 2026-12-03
+- status: open
+- found: closing I8, the Context estimate that counted the text twice, on 2026-12-03.
+- related: [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), [B8: Memory per task](GOALS.md#b8-memory-per-task)
