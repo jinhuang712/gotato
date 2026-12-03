@@ -293,7 +293,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 B1 = pass@1 (D1.T1) and pass^k (D1.T2) over tasks in /eval/ (+ private --extra-tasks overlay)
 ```
 
-**Last score**: none yet
+**Last score**: 8 of the 11 tasks on 2026-12-03, with `claude-haiku-5-5`, 3 trials each: all 24 passed, so `pass^3` holds on each of the 8; `contradictory-tests`, `folder-rules` and `trace-a-setting` were not played that day.
 
 ---
 

@@ -8,8 +8,6 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 
 ```text
 Issues
-├── CP3 · Heavy evaluation
-│   └── ⬜ I5: The task set and root /eval/ pipeline
 ├── CP5 · Tools
 │   └── ⬜ I17: A file a shell command changed is not shown as changed
 ├── CP6 · Sessions and the Daemon
@@ -18,6 +16,7 @@ Issues
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 └── CP13 · Full evaluation
+    ├── ⬜ I5: The task set and root /eval/ pipeline
     └── ⬜ I6: A baseline of the five agent CLIs
 ```
 
@@ -28,7 +27,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 ## I5: The task set and root /eval/ pipeline
 
 - status: ⬜ open
-- checkpoint: [CP3: Heavy evaluation](ROADMAP.md#cp3-heavy-evaluation)
+- checkpoint: [CP13: Full evaluation](ROADMAP.md#cp13-full-evaluation), or before it with the first task that needs a judge
 - type: test
 - why: Evaluating Gotato Runtime, `apps/desktop`, and baseline CLIs cleanly across the 6 dimensions and 40 metrics in [GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers) requires building the independent `/eval/` Go module first ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 - found: while goals and evaluation framework were set, 2026-11-29

@@ -8,7 +8,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next are [CP3: Heavy evaluation](#cp3-heavy-evaluation), whose runs the maintainer approves, and [CP4: Models and configuration](#cp4-models-and-configuration). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP4: Models and configuration](#cp4-models-and-configuration). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -18,7 +18,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
-├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
+├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
 ├── 🟨 CP4: Models and configuration — every wire against a real model, how the layers combine
 ├── 🟨 CP5: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
@@ -81,21 +81,22 @@ What every change runs, at no cost or a few cents, so each step shows whether it
 
 ## CP3: Heavy evaluation
 
-**Status**: 🟨, the current `main` measured on 2026-12-03, as its first item says
+**Status**: ✅ 2026-12-03, met when the current `main` was measured. The maintainer chose that day to leave the rest to the first change that needs each, since a heavy run answers a question and none of the three had one; the scores of [B1: The task set](GOALS.md#b1-the-task-set) went with them to [CP13: Full evaluation](#cp13-full-evaluation).
 
 What a checkpoint runs at its end, with several trials, so a reading is told apart from noise.
 
-**Delivers** (4):
+**Delivers** (1):
 
 - ✅ The current `main` measured: the suites `smoke` and `context`, 3 trials each, since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) and two changes of compaction came after the kept baseline with no run recorded, and `smoke` took 3 tasks of everyday work. On 2026-12-03 the 6 tasks of `smoke` were played as the head of the platform change, and `ledger-in-steps` 3 times for $0.0609, all passed, both recorded in `eval/runs/`; against the kept baseline no reading of `ledger-in-steps` moved past the spread of the two, and its cost per trial went from $0.0254 to $0.0209.
-- [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), which owes a judge with the first task that needs one.
-- [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly), read part by part.
-- Variants read against the baseline, such as another description of `edit`.
+**Left to their first use** (3):
+
+- [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline): a judge, with the first task that needs one, and at the latest in [CP13: Full evaluation](#cp13-full-evaluation).
+- [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly), read part by part with the first change of the Context.
+- Variants read against their base, such as another description of `edit`, with the first change of a tool's description in [CP5: Tools](#cp5-tools).
 
 **Exit criteria** (1):
 
-- **Benchmarks**
-  - [B1: The task set](GOALS.md#b1-the-task-set): `/eval/` runs, and the harness's scores (`D1.T1`–`D1.T8`, `D2.L1`–`D2.L3`, `D3.C1`–`D3.C3`) are recorded.
+- The current `main` plays the suites `smoke` and `context`, 3 trials each, recorded in `eval/runs/` and read against the kept baseline.
 
 **Measure**: `Tier 2`, each run proposed with its cost and approved by the maintainer.
 
@@ -299,15 +300,16 @@ Developers script the harness from a command and embed it in their programs, so 
 
 The numbers that make the harness a benchmark: the whole task set on several models, beside the agent CLIs people use today.
 
-**Delivers** (2):
+**Delivers** (3):
 
 - [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis).
 - The task set on several models with `pass^3`.
+- [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline): its judge, for the rubric score `D1.T3`, unless a task needed it before.
 
 **Exit criteria** (7):
 
 - **Benchmarks**
-  - [B1: The task set](GOALS.md#b1-the-task-set): beside the five agent CLIs.
+  - [B1: The task set](GOALS.md#b1-the-task-set): its scores (`D1.T1`–`D1.T8`, `D2.L1`–`D2.L3`, `D3.C1`–`D3.C3`) recorded, and beside the five agent CLIs.
 - **Comparisons**
   - [C3: Memory of a headless run against agent CLIs](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis): recorded.
 - **Constraints**

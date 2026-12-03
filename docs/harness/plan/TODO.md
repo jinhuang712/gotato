@@ -14,7 +14,7 @@ The backend comes first.
 - **Open**: what slows the growth from tool results, whether the same holds in real Sessions, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
 - **Third reading (2026-12-03)**: one run of a task of 8 prompts, 35 requests with `claude-haiku-5-5`, read as a curve. The prompt grew from 2,648 to 31,271 tokens in a straight line, 842 tokens a request; 95% of the prompt tokens were read from the cache, and no request broke the cache; about a third of the growth came with Tool Results, by an estimate. No compaction came.
 - **Next**: read the curves part by part, which `/eval/` draws since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) was built on 2026-12-03, on a task long enough to compact, and on Sessions of daily work once there are some.
-- **For**: [CP3: Heavy evaluation](ROADMAP.md#cp3-heavy-evaluation), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
+- **For**: the first change of the Context, in the harness or in the runtime's CP10: Compaction and the Context; the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
