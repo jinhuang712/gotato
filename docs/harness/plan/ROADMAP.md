@@ -81,13 +81,13 @@ What every change runs, at no cost or a few cents, so each step shows whether it
 
 ## CP3: Heavy evaluation
 
-**Status**: 🟨, a first baseline is kept
+**Status**: 🟨, the current `main` measured on 2026-12-03, as its first item says
 
 What a checkpoint runs at its end, with several trials, so a reading is told apart from noise.
 
 **Delivers** (4):
 
-- A baseline of the current `main`: the suites `smoke` and `context`, 3 trials each, since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) changed the instruction on 2026-12-03 and `smoke` took 3 tasks of everyday work the same day.
+- ✅ The current `main` measured: the suites `smoke` and `context`, 3 trials each, since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) and two changes of compaction came after the kept baseline with no run recorded, and `smoke` took 3 tasks of everyday work. On 2026-12-03 the 6 tasks of `smoke` were played as the head of the platform change, and `ledger-in-steps` 3 times for $0.0609, all passed, both recorded in `eval/runs/`; against the kept baseline no reading of `ledger-in-steps` moved past the spread of the two, and its cost per trial went from $0.0254 to $0.0209.
 - [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), which owes a judge with the first task that needs one.
 - [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly), read part by part.
 - Variants read against the baseline, such as another description of `edit`.
