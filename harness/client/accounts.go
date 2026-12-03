@@ -45,6 +45,24 @@ func (c *Client) RemoveKey(ctx context.Context, provider string) error {
 	return c.call(ctx, http.MethodDelete, pathOf(contract.RouteProviderKey, provider), nil, nil)
 }
 
+// SignIn starts a sign-in to a provider, which only
+// contract.ProviderChatGPT has, and returns its URL, which the person opens
+// in their browser. The Daemon finishes it in the background; SignInState
+// reports how it stands.
+func (c *Client) SignIn(ctx context.Context, provider string) (contract.SignIn, error) {
+	var out contract.SignIn
+	err := c.call(ctx, http.MethodPost, pathOf(contract.RouteProviderSignIn, provider), nil, &out)
+	return out, err
+}
+
+// SignInState returns the last sign-in to a provider: pending, connected or
+// failed.
+func (c *Client) SignInState(ctx context.Context, provider string) (contract.SignIn, error) {
+	var out contract.SignIn
+	err := c.call(ctx, http.MethodGet, pathOf(contract.RouteProviderSignIn, provider), nil, &out)
+	return out, err
+}
+
 // ShowModel shows a model in the composer, or stops showing it.
 func (c *Client) ShowModel(ctx context.Context, m contract.ShowModel) error {
 	return c.call(ctx, http.MethodPost, contract.RouteShowModel, m, nil)

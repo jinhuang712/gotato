@@ -4,8 +4,11 @@
 // it completed. It prints each Event of the Runs as a line of JSON and exits
 // when the last Run settles, or one ends without completing. One prompt is
 // the words of its arguments; several are a JSON array of strings in the
-// file GOTATO_PROMPTS names. It is a tool for tests and measurements: its
-// flags, fields and exit codes promise nothing.
+// file GOTATO_PROMPTS names. With GOTATO_SIGN_IN=chatgpt it sends no prompt:
+// it starts a sign-in with ChatGPT, writes the URL to open to stderr, waits
+// until the sign-in connects or fails, prints its outcome as one line of
+// JSON and exits. It is a tool for tests and measurements: its flags, fields
+// and exit codes promise nothing.
 package main
 
 import (
@@ -42,6 +45,13 @@ const (
 // a JSON array of strings, in place of the prompt the arguments give.
 const promptsVariable = "GOTATO_PROMPTS"
 
+// signInVariable names a provider to sign in to, in place of sending a
+// prompt.
+const signInVariable = "GOTATO_SIGN_IN"
+
+// signInPoll is how often a sign-in's state is read while it is pending.
+const signInPoll = 250 * time.Millisecond
+
 // headerTimeout bounds how long the harness waits for a request's headers.
 const headerTimeout = 10 * time.Second
 
@@ -57,13 +67,21 @@ func main() {
 // out. The prompts are the words of args as one prompt, or the JSON array of
 // strings in the file GOTATO_PROMPTS names.
 func run(args []string, out io.Writer) (err error) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find the home directory: %w", err)
+	}
+	cfg := local.Config{GlobalDir: local.DirsOf(home).Global}
+	if id := os.Getenv(signInVariable); id != "" {
+		return signIn(ctx, cfg, id, os.Stderr, out)
+	}
 	prompts, err := promptsOf(args, os.Getenv(promptsVariable))
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	daemon, closeHarness, err := serve()
+	daemon, closeHarness, err := serve(cfg)
 	if err != nil {
 		return err
 	}
@@ -117,12 +135,8 @@ type conversation struct {
 // serve starts a harness that keeps its Sessions in memory, on a socket
 // only this process's user can reach, and returns a Client of it. It reads
 // the person's key file and models file as the Daemon does.
-func serve() (*client.Client, func() error, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, nil, fmt.Errorf("find the home directory: %w", err)
-	}
-	harness, err := local.New(local.Config{GlobalDir: local.DirsOf(home).Global})
+func serve(cfg local.Config) (*client.Client, func() error, error) {
+	harness, err := local.New(cfg)
 	if err != nil {
 		return nil, nil, err
 	}

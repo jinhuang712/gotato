@@ -37,6 +37,11 @@ type Models interface {
 	// person's own when p has a name, and returns it as the catalog route
 	// lists it.
 	AddProvider(p contract.NewProvider) (contract.ProviderInfo, error)
+	// SignIn starts the sign-in of the provider of an ID and returns the URL
+	// the person opens. It goes on in the background, bounded by ctx, and
+	// finished is called once with its outcome: nil when the provider is
+	// connected.
+	SignIn(ctx context.Context, id string, finished func(error)) (string, error)
 }
 
 // errNoModels refuses a change of the person's choices when the Harness has
@@ -74,3 +79,5 @@ func (noModels) SetDefault(string) error { return errNoModels }
 func (noModels) AddProvider(contract.NewProvider) (contract.ProviderInfo, error) {
 	return contract.ProviderInfo{}, errNoModels
 }
+
+func (noModels) SignIn(context.Context, string, func(error)) (string, error) { return "", errNoModels }

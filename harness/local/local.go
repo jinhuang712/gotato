@@ -42,6 +42,9 @@ type Config struct {
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// on its provider.
 	NewModel func(model, effort string) (models.Model, error)
+	// ChatGPT is where Sign in with ChatGPT and the plan's API are reached.
+	// The zero value is OpenAI's.
+	ChatGPT accounts.ChatGPTConfig
 }
 
 // Local is a Harness with the services it was assembled from.
@@ -74,7 +77,7 @@ func New(cfg Config) (*Local, error) {
 	tools := append(l.sandbox.Tools(), protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held))
 	l.Harness, err = harness.New(harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket,
-		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir}),
+		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT}),
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
 		Pin:      pinWith(reg),

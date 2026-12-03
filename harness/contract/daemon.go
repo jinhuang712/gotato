@@ -43,6 +43,13 @@ const (
 	// provider {id} is written to KeyFile, and DELETE with 204 once it is
 	// removed from it. No route ever answers with a key.
 	RouteProviderKey = "/daemon/v1/providers/{id}/key"
+	// RouteProviderSignIn answers POST with the SignIn of a new sign-in to
+	// the provider {id}, which only ProviderChatGPT has: its URL, which the
+	// person opens, and SignInPending. The Daemon finishes the sign-in in
+	// the background, bounded by a timeout, and sends NoticeCatalog once the
+	// provider is connected. GET answers the SignIn of the last sign-in, and
+	// 404 when there was none.
+	RouteProviderSignIn = "/daemon/v1/providers/{id}/sign-in"
 	// RouteShowModel answers POST (ShowModel) with 204 once the model is
 	// shown in the composer, or no longer is.
 	RouteShowModel = "/daemon/v1/models/shown"
@@ -246,6 +253,32 @@ type NewProvider struct {
 // SetKey is the body of POST RouteProviderKey.
 type SetKey struct {
 	Value string `json:"value"`
+}
+
+// ProviderChatGPT is the provider that runs models on the person's ChatGPT
+// plan once they sign in with ChatGPT (RouteProviderSignIn).
+const ProviderChatGPT = "chatgpt"
+
+// The states of a SignIn.
+const (
+	// SignInPending is a sign-in that waits for the person's browser.
+	SignInPending = "pending"
+	// SignInConnected is a sign-in that connected the provider.
+	SignInConnected = "connected"
+	// SignInFailed is a sign-in that ended without connecting it; its
+	// Message says why.
+	SignInFailed = "failed"
+)
+
+// SignIn is the answer of RouteProviderSignIn: a sign-in to a provider.
+type SignIn struct {
+	// URL is where the person signs in, in their browser. It holds no
+	// token.
+	URL string `json:"url,omitempty"`
+	// State is one of SignInPending, SignInConnected and SignInFailed.
+	State string `json:"state"`
+	// Message says why a sign-in failed.
+	Message string `json:"message,omitempty"`
 }
 
 // ShowModel is the body of POST RouteShowModel. Model is

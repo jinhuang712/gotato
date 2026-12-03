@@ -99,6 +99,12 @@ type Harness struct {
 	registered map[string]bool
 	keySeen    bool
 	draining   bool
+	// signIns holds the last sign-in of each provider, signInSeq the number
+	// of the newest, so an older one that ends later changes nothing, and
+	// signInDone the number of the last that ended.
+	signIns    map[string]contract.SignIn
+	signInSeq  map[string]int
+	signInDone map[string]int
 	runs       sync.WaitGroup
 	watched    chan struct{}
 	// titles holds, by Session and call, the titles of the update_session
@@ -130,6 +136,9 @@ func New(cfg Config) (*Harness, error) {
 		running:    map[string]models.RunID{},
 		ended:      map[string]chan struct{}{},
 		registered: map[string]bool{},
+		signIns:    map[string]contract.SignIn{},
+		signInSeq:  map[string]int{},
+		signInDone: map[string]int{},
 		settled:    map[string]bool{},
 		waiting:    map[string]bool{},
 		watched:    make(chan struct{}),

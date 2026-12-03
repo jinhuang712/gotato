@@ -317,8 +317,12 @@ func TestARefreshUsesATokenAnotherProcessRenewed(t *testing.T) {
 	}
 }
 
-// Only the ChatGPT provider signs in, and only with a directory to keep it.
+// Only the ChatGPT provider signs in, and only with a directory to keep it;
+// its ID is the one the Daemon's contract names.
 func TestOnlyChatGPTSignsIn(t *testing.T) {
+	if provider.ChatGPT != contract.ProviderChatGPT {
+		t.Errorf("the provider's ID %q differs from the contract's %q", provider.ChatGPT, contract.ProviderChatGPT)
+	}
 	if _, err := New(Config{Dir: t.TempDir()}).SignIn(context.Background(), "openai", func(error) {}); !errors.Is(err, errNoSignIn) {
 		t.Errorf("openai: %v", err)
 	}

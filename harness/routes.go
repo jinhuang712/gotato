@@ -43,6 +43,8 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteProviders, h.writesConfig(h.addProvider))
 	mux.HandleFunc("POST "+contract.RouteProviderKey, h.writesConfig(h.setKey))
 	mux.HandleFunc("DELETE "+contract.RouteProviderKey, h.writesConfig(h.removeKey))
+	mux.HandleFunc("POST "+contract.RouteProviderSignIn, h.writesConfig(h.signIn))
+	mux.HandleFunc("GET "+contract.RouteProviderSignIn, h.signInState)
 	mux.HandleFunc("POST "+contract.RouteShowModel, h.writesConfig(h.showModel))
 	mux.HandleFunc("POST "+contract.RouteDefaultModel, h.writesConfig(h.setDefault))
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
