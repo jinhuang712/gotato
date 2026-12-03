@@ -8,24 +8,27 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 
 ```text
 Issues
-├── CP3.1 · Acceptance for the harness & /eval/
-│   ├── ⬜ I5: The task set and root /eval/ pipeline
-│   └── ⬜ I6: A baseline of the five agent CLIs
-└── CP4.1 · Acceptance for daily use
-    ├── ⬜ I17: A file a shell command changed is not shown as changed
-    ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
-    ├── ⬜ I20: Set Aside may need no warm-Session lease
-    └── ⬜ I23: A message sent between two Runs starts a Run of its own
+├── CP3 · Heavy evaluation
+│   └── ⬜ I5: The task set and root /eval/ pipeline
+├── CP4 · Platforms
+│   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+├── CP6 · Tools
+│   └── ⬜ I17: A file a shell command changed is not shown as changed
+├── CP7 · Sessions and the Daemon
+│   ├── ⬜ I20: Set Aside may need no warm-Session lease
+│   └── ⬜ I23: A message sent between two Runs starts a Run of its own
+└── CP13 · Full evaluation
+    └── ⬜ I6: A baseline of the five agent CLIs
 ```
 
-Each checkpoint builds its checks before its features, so the first 2 issues are the acceptance checks themselves, and the last 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5` and `I6` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
 ## I5: The task set and root /eval/ pipeline
 
 - status: ⬜ open
-- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
+- checkpoint: [CP3: Heavy evaluation](ROADMAP.md#cp3-heavy-evaluation)
 - type: test
 - why: Evaluating Gotato Runtime, `apps/desktop`, and baseline CLIs cleanly across the 6 dimensions and 40 metrics in [GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers) requires building the independent `/eval/` Go module first ([007](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 - found: while goals and evaluation framework were set, 2026-11-29
@@ -39,7 +42,7 @@ Each checkpoint builds its checks before its features, so the first 2 issues are
 ## I6: A baseline of the five agent CLIs
 
 - status: ⬜ open
-- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
+- checkpoint: [CP13: Full evaluation](ROADMAP.md#cp13-full-evaluation)
 - type: test
 - why: Comparison [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis) and effectiveness/cost baselines need `claude --print`, `codex exec`, `agy`, `opencode run`, and `pi --print` adapters inside `/eval/` running on the same task set under `Tier 3`.
 - found: while the goals were set, 2026-11-29
@@ -52,7 +55,7 @@ Each checkpoint builds its checks before its features, so the first 2 issues are
 ## I17: A file a shell command changed is not shown as changed
 
 - status: ⬜ open
-- checkpoint: [CP4.4](../../../apps/desktop/plan/ROADMAP.md#cp44-inspection)
+- checkpoint: [CP6: Tools](ROADMAP.md#cp6-tools)
 - type: bug
 - why: The window learns that a file changed from the result of a `write` or an `edit` alone. A file that a `bash` command wrote, moved or deleted (a formatter, a script, `sed -i`, `mv`, `git checkout`) appears nowhere: not on the tool's line, not under Changed files in the Overview, not in the line counts. The person then sees a list of changes that is shorter than what happened, which [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent) rules out.
 - found: in the review of 2026-12-01
@@ -66,7 +69,7 @@ Each checkpoint builds its checks before its features, so the first 2 issues are
 ## I19: The harness does not build for Windows, and nothing has run on Linux
 
 - status: ⬜ open
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- checkpoint: [CP4: Platforms](ROADMAP.md#cp4-platforms)
 - type: task
 - why: The front page says "one language, one binary, every OS". On 2026-12-01 a build with no cgo for Linux succeeded in every module, and one for Windows failed in `harness` and so in `apps/desktop`: the shell tool starts its command in a process group of its own (`Setpgid`), which Windows does not have. The model layer and the runtime build for both. Nothing has been run on Linux or on Windows, the window least of all: every test and every reading so far is from macOS.
 - found: while the front page was rewritten on 2026-12-01, by `GOOS=linux` and `GOOS=windows` builds of each module
@@ -79,7 +82,7 @@ Each checkpoint builds its checks before its features, so the first 2 issues are
 ## I20: Set Aside may need no warm-Session lease
 
 - status: ⬜ open
-- checkpoint: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent)
+- checkpoint: [CP7: Sessions and the Daemon](ROADMAP.md#cp7-sessions-and-the-daemon)
 - type: test
 - why: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm.
 - found: in the review of 2026-11-30
@@ -92,7 +95,7 @@ Each checkpoint builds its checks before its features, so the first 2 issues are
 ## I23: A message sent between two Runs starts a Run of its own
 
 - status: ⬜ open
-- checkpoint: [CP4.3](../../../apps/desktop/plan/ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run)
+- checkpoint: [CP7: Sessions and the Daemon](ROADMAP.md#cp7-sessions-and-the-daemon)
 - type: bug
 - why: When a Run fails with a message queued, the runtime starts a following Run with it, and the harness learns of that Run at its `run_started`. For the milliseconds between the first Run's `run_ended` and that Event the harness holds the Session as not running, so a message sent then waits for the following Run to end and starts a Run of its own, where it should have been queued into the Run in flight.
 - found: while the harness was made to follow a Run the runtime starts, 2026-12-02

@@ -14,7 +14,7 @@ The backend comes first.
 - **Open**: what slows the growth from tool results, whether the same holds in daily work, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
 - **Third reading (2026-12-03)**: one run of a task of 8 prompts, 35 requests with `claude-haiku-5-5`, read as a curve. The prompt grew from 2,648 to 31,271 tokens in a straight line, 842 tokens a request; 95% of the prompt tokens were read from the cache, and no request broke the cache; about a third of the growth came with Tool Results, by an estimate. No compaction came.
 - **Next**: read the curves part by part, which `/eval/` draws since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) was built on 2026-12-03, on a task long enough to compact, and on Sessions of daily work once there are some.
-- **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
+- **For**: [CP3: Heavy evaluation](ROADMAP.md#cp3-heavy-evaluation), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
@@ -24,7 +24,7 @@ The backend comes first.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
 - **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
 - **Next**: read in daily work how large a Scratchpad grows.
-- **For**: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
+- **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
 ## Deferred discussions
 
@@ -36,7 +36,7 @@ Each waits for a measurement, for daily use, or for a concrete need.
 - **Open**: what confines the tools, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
 - **Waits for**: daily work on real projects, the first person other than the maintainer, or Runs that go on unwatched as a habit, whichever comes first.
-- **For**: [CP4.2](ROADMAP.md#cp42-sessions-client-daemon-and-multi-agent), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+- **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ### [P2][DISCUSSION] What shape the extension host takes
 

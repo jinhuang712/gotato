@@ -8,30 +8,33 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 
 ```text
 Issues
-├── CP2.1 · Acceptance for the window
+├── CP3 · Checks of the window
+│   ├── ⬜ I4: Offscreen tests of the conversation window
+│   ├── ⬜ I8: Scripts of daily scenarios
+│   └── ⬜ I9: A set of daily failures
+├── CP4 · Measures of the window
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
-│   └── ⬜ I4: Offscreen tests of the conversation window
-└── CP4.1 · Acceptance for daily use
-    ├── ⬜ I8: Scripts of daily scenarios
-    ├── ⬜ I9: A set of daily failures
-    ├── ⬜ I10: A measurement of a long stay
-    ├── ⬜ I11: A first run on screen with a real model
-    ├── ⬜ I13: The prototype pages are behind the window
-    ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
-    ├── ⬜ I15: The window keeps every conversation it opened
-    ├── ⬜ I18: A link or a path in the conversation cannot be clicked
-    └── ⬜ I22: The window folds the progress when a Run settles
+│   └── ⬜ I10: A measurement of a long stay
+├── CP5 · Conversation
+│   ├── ⬜ I11: A first run on screen with a real model
+│   ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
+│   ├── ⬜ I18: A link or a path in the conversation cannot be clicked
+│   └── ⬜ I22: The window folds the progress when a Run settles
+├── CP9 · Sessions and folders
+│   └── ⬜ I15: The window keeps every conversation it opened
+└── CP12 · The look of the window
+    └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so the first 6 issues are the acceptance checks themselves, and the last 6 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the 6 issues of `CP3` and `CP4` are the checks and measures themselves, and the other 6 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
 ## I2: A baseline of the four desktop apps
 
 - status: ⬜ open
-- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
+- checkpoint: [CP4: Measures of the window](ROADMAP.md#cp4-measures-of-the-window)
 - type: test
 - why: Comparisons [C1](GOALS.md#c1-memory-against-desktop-agent-apps) and [C2](GOALS.md#c2-idle-cpu-against-desktop-agent-apps) need a repeatable resident-memory and idle-CPU reading for each desktop app.
 - found: while the goals were set, 2026-11-29
@@ -44,7 +47,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I3: A frame-time probe
 
 - status: ⬜ open
-- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
+- checkpoint: [CP4: Measures of the window](ROADMAP.md#cp4-measures-of-the-window)
 - type: test
 - why: Measures [M5](GOALS.md#m5-frame-time-while-a-reply-streams) and [M6](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls) need frame render timings during streaming and 1,000-message scrolling (`Tier 0`).
 - found: while the goals were set, 2026-11-29
@@ -58,7 +61,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I4: Offscreen tests of the conversation window
 
 - status: ⬜ open
-- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
+- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
 - type: test
 - why: Window UI behavior must pass deterministically in CI without launching a screen window (`Tier 0`). Covers: streaming Markdown, cross-paragraph selection/copy, 1,000-message virtualized scroll, floating composer (`ModelSelector`, `ContextRing`, attachments), and IME safety.
 - found: while the roadmap was set, 2026-11-29
@@ -71,7 +74,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I8: Scripts of daily scenarios
 
 - status: ⬜ open
-- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
+- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
 - type: test
 - why: End-to-end daily verification (`Tier 0` fake-model & offscreen UI scenarios + `Tier 2` targeted runs) must exercise the full Client–Daemon lifecycle before v0.1 release.
 - found: while the roadmap was set, 2026-11-29
@@ -85,7 +88,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I9: A set of daily failures
 
 - status: ⬜ open
-- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
+- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
 - type: test
 - why: Every regression or failure mode met during daily dogfooding (bad edits, truncated commands, hung background jobs, stale progress, upgrade races) becomes a permanent regression case in `/eval/` and `Tier 0` suites.
 - found: in the first plan, 2026-11-29
@@ -97,7 +100,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I10: A measurement of a long stay
 
 - status: ⬜ open
-- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
+- checkpoint: [CP4: Measures of the window](ROADMAP.md#cp4-measures-of-the-window)
 - type: test
 - why: Measure [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay), idle CPU, automatic `Set Aside` after 30-min / cold prompt caches, and clean lease-based Daemon exit over a multi-hour scripted run.
 - found: in the first plan, 2026-11-29
@@ -110,7 +113,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I11: A first run on screen with a real model
 
 - status: ⬜ open
-- checkpoint: [CP1](ROADMAP.md#cp1-a-proof-of-concept)
+- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: test
 - why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion, the frame interval), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven.
 - found: while the first cut was built, 2026-11-30
@@ -123,7 +126,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I13: The prototype pages are behind the window
 
 - status: ⬜ open
-- checkpoint: [CP4](ROADMAP.md#cp4-the-daily-tool-01)
+- checkpoint: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window)
 - type: task
 - why: The window was polished on 2026-11-30 and [specs/UIUX.md](../specs/UIUX.md) follows it, but the pages of [prototype/](../prototype/README.md) still draw tool calls as cards with a status dot, a Daemon badge in the sidebar, model IDs in the selector and the `Activity` code in the progress header.
 - found: while the window was polished, 2026-11-30
@@ -136,7 +139,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I14: An idle window builds its whole view at each blink of the caret
 
 - status: ⬜ open
-- checkpoint: [CP2.1](ROADMAP.md#cp21-acceptance-for-the-window)
+- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: perf
 - why: With the composer focused and nothing going on, the window draws 19 frames in 10 seconds, one for each blink of the caret, and each builds the whole view. The toolkit's text area asks for its next blink through the view's timer, which ends in a build, so the window cannot change it; the blinking stops 30 seconds after the last key. Without the keyboard the window draws nothing. A waiting Run draws 129 frames in 10 seconds since 2026-12-01 (614 before): its pulse repaints 10 times a second without a build, and it builds once a second for its clock. A build of a 1,000-message conversation costs a few milliseconds offscreen, so the cost is small, but an idle window should cost nothing.
 - found: by `scripts/desktop-measure.sh`, 2026-11-30
@@ -149,7 +152,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I15: The window keeps every conversation it opened
 
 - status: ⬜ open
-- checkpoint: [CP4.1](ROADMAP.md#cp41-acceptance-for-daily-use)
+- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
 - type: perf
 - why: Each conversation the window opened stays in its memory with its whole history and its open watch until the window closes. A new window with one short conversation reads 68 MB; a window of an older build, open for 5 hours of use, read 122 MB. How much of the difference the kept conversations make is not measured.
 - found: while the window's memory was read, 2026-12-01
@@ -162,7 +165,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I18: A link or a path in the conversation cannot be clicked
 
 - status: ⬜ open
-- checkpoint: [CP2.2](ROADMAP.md#cp22-conversation-shell)
+- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: task
 - why: A URL in a reply is drawn as a link and a click on it does nothing: the toolkit's Markdown hands a clicked link to a function the window does not set. A path the Agent names, in a reply or on a tool's line, is plain text.
 - found: in the review of 2026-12-01
@@ -176,7 +179,7 @@ Each checkpoint builds its checks before its features, so the first 6 issues are
 ## I22: The window folds the progress when a Run settles
 
 - status: ⬜ open
-- checkpoint: [CP4.3](ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run)
+- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: task
 - why: On 2026-12-02 the maintainer settled that clearing the task list is the Agent's own job, and that code promises nothing about it. The window unfolds the progress while a Run goes and folds it to one line once the Run settles, so code takes the list away.
 - found: when the maintainer settled the question, 2026-12-02

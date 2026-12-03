@@ -1,21 +1,15 @@
 # Gotato Runtime — Roadmap
 
-**Current checkpoint:** none scheduled yet. [CP4: The 0.3.0 release](#cp4-the-030-release) was tagged on 2026-11-29.
+**Current checkpoint:** [CP5: Documents that serve the goal](#cp5-documents-that-serve-the-goal). [CP4: The 0.3.0 release](#cp4-the-030-release) was tagged on 2026-11-29.
 
 The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](../FEATURES.md) marks as planned. It adds no feature. The guidelines are in [DESIGNS.md](../DESIGNS.md), concrete issues are in [ISSUES.md](ISSUES.md), and open discussions and ideas are in [TODO.md](TODO.md).
 
 ## Now & Next
 
-- **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`.
-- **What drives the next runtime work:** Fixes and missing public-API capabilities surfaced by the harness ([../../harness/plan/ROADMAP.md](../../harness/plan/ROADMAP.md)) or cloud service use.
-- **Next, by stage (2026-12-03):** all work follows the nine stages of the root `ROADMAP.md`, where daily use of Gotato Desktop leads, and [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part) is built. The runtime's items, by stage:
-  - **2. Clear what stops daily work:** [I7: A call that is canceled or past its deadline loses what its tool printed](ISSUES.md#i7-a-call-that-is-canceled-or-past-its-deadline-loses-what-its-tool-printed).
-  - **4. Finish what 0.1 owes:** [I3: Support mid-Run custom application events or metadata updates in Record](ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record), which the timeline of the harness's `update_session` needs.
-  - **5. Make the Context lean:** [I9: The budgets of the Segments count 4 bytes a token](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small), once the curves by part of real Sessions show how a Claude model's Segments grow; [A soft ceiling for a model priced alike at every size](TODO.md#p2discussion-a-soft-ceiling-for-a-model-priced-alike-at-every-size), with its measurement on a real model; and the ideas [A warm Session holds about 550 bytes a Message](TODO.md#p3idea-a-warm-session-holds-about-550-bytes-a-message) and [A Tool Result Message holds its text twice](TODO.md#p3idea-a-tool-result-message-holds-its-text-twice).
-  - **8. Release 0.4.0,** the five libraries on one train with the harness, once the maintainer finds the harness sufficient: [I4: The guides and the goals still describe 0.3.0](ISSUES.md#i4-the-guides-and-the-goals-still-describe-030), [I1: Play the live goals that no driver plays yet](ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet), [I5: No scenario runs several Instances on a real cluster any more](ISSUES.md#i5-no-scenario-runs-several-instances-on-a-real-cluster-any-more) and [I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0](ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020), then the tags.
-  - **9. Beyond the desk:** [Operators see little of an instance](TODO.md#p3idea-operators-see-little-of-an-instance), with the harness on a server.
-- **Open issues:** 7 items in [ISSUES.md](ISSUES.md) (`I1` live goals driver, `I2` `lookup` 0.01 ms per-Turn overhead, `I3` mid-Run custom app events/metadata in `Record`, `I4` guides and goals that still describe 0.3.0, `I5` no scenario on a real cluster, `I7` the output a canceled or late tool call loses, `I9` the Segments' budgets at 4 bytes a token).
-- **Open discussions:** 1 in [TODO.md](TODO.md).
+- **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`, and [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part) is built since.
+- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, and the runtime is what a Go developer embeds to make a service an agent, and what the harness runs on. Its checkpoints are cut by feature group: documents that say so; measures, light before live; tools and their results; the Record; compaction and the Context; examples and a first agent; the release of 0.4.0; and what an operator sees.
+- **What drives the order:** what a developer needs to adopt and trust the library, and what the harness asks of its public API ([docs/harness/plan/ROADMAP.md](../../harness/plan/ROADMAP.md)).
+- **Next:** [CP5: Documents that serve the goal](#cp5-documents-that-serve-the-goal), then [CP6: Light measures](#cp6-light-measures). An item that comes up is placed in a checkpoint before it is started.
 
 ## Summary
 
@@ -24,12 +18,21 @@ Roadmap
 ├── ✅ CP1: The first release, 0.2.0 — a library that runs on many instances, tagged 2026-10-29
 ├── ✅ CP2: What a compaction takes out stays readable — the fixes from real use, and a reference for everything a compaction removes
 ├── ✅ CP3: Layers a team can replace — profiles, one model description, parts and one package per layer
-└── ✅ CP4: The 0.3.0 release — the goals checked again, tagged 2026-11-29
-    ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-28
-    ├── ✅ CP4.2: The scripted benchmarks — measured again beside 0.2.0
-    ├── ✅ CP4.3: The live run — named in the release notes as not measured
-    ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
-    └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
+├── ✅ CP4: The 0.3.0 release — the goals checked again, tagged 2026-11-29
+│   ├── ✅ CP4.1: Objectives and constraints — met again on 2026-11-28
+│   ├── ✅ CP4.2: The scripted benchmarks — measured again beside 0.2.0
+│   ├── ✅ CP4.3: The live run — named in the release notes as not measured
+│   ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
+│   └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
+├── ⬜ CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
+├── ⬜ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
+├── ⬜ CP7: Live measures — the live goals played, several Instances on a real cluster
+├── ⬜ CP8: Tools and their results — what a canceled or late call printed, a result held once
+├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a lighter warm Session
+├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
+├── ⬜ CP11: Examples and a first agent — runnable examples, the time to a first agent
+├── ⬜ CP12: The 0.4.0 release — the five libraries on one train, the guides on the new paths
+└── ⬜ CP13: What an operator sees — an instance read beyond Go
 ```
 
 ## CP1: The first release, 0.2.0
@@ -224,3 +227,159 @@ The Unreleased entries became the 0.3.0 entry of 2026-11-29. CI passed on the re
 **Exit criteria:**
 
 - [CP4.1: Objectives and constraints](#cp41-objectives-and-constraints) to [CP4.4: Breaking changes are written down](#cp44-breaking-changes-are-written-down) are met, and the tags are pushed.
+
+## CP5: Documents that serve the goal
+
+**Status:** ⬜
+
+The runtime's documents still speak as if they were all of Gotato: a stance for purpose-built agents in the cloud reads as Gotato's, and the harness, the desktop app and a Go program that is not a service are missing from them. Every later checkpoint reads them first.
+
+**Delivers:**
+
+- `PHILOSOPHY.md` and `DESIGNS.md`: the stance on tools that change a system, on coding products and on a general agent, said as the runtime's, with the harness and the desktop app named for a person who is present.
+- `GLOSSARY.md`: the Harness as the module `harness`, and an Application as what the runtime leaves to its users, the harness and the desktop app among them.
+- `PROPOSAL.md` and `FEATURES.md`: Go developers who embed an agent in any program, and the harness, among the people the runtime serves.
+- `plan/GOALS.md`: a reference task shaped like everyday desktop work, or a link to the harness's goals that cover it.
+- The model layer: [specs/model.md](../../models/specs/model.md) says how a stream recovers for any caller, and [FEATURES.md](../../models/FEATURES.md) has a feature for the catalog of providers.
+
+**Exit criteria:**
+
+- The documents above say what the front page promises, and the maintainer has read them.
+
+## CP6: Light measures
+
+**Status:** ⬜
+
+What every change to the runtime and the model layer runs at no cost, so each step shows whether it made the library better or worse.
+
+**Delivers:**
+
+- [I6: Three checks of the model layer do not exist yet](../../models/plan/ISSUES.md#i6-three-checks-of-the-model-layer-do-not-exist-yet)
+- [I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0](ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020)
+
+**Exit criteria:**
+
+- **Constraints**
+  - [R3: The model layer depends on nothing else of Gotato](GOALS.md#r3-the-model-layer-depends-on-nothing-else-of-gotato)
+- **Benchmarks**
+  - [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn): back to 0.2.0's on `lookup`.
+
+## CP7: Live measures
+
+**Status:** ⬜
+
+What a checkpoint of the runtime reads at its end with a real model or a real cluster, each run proposed with its cost and approved by the maintainer.
+
+**Delivers:**
+
+- [I1: Play the live goals that no driver plays yet](ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet)
+- [I5: No scenario runs several Instances on a real cluster any more](ISSUES.md#i5-no-scenario-runs-several-instances-on-a-real-cluster-any-more)
+
+**Exit criteria:**
+
+- **Measures:** played with `gotato-workload -live`
+  - [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-)
+  - [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-)
+  - [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
+- **Objectives**
+  - [O6: One owner across instances](GOALS.md#o6-one-owner-across-instances): played on the reference service.
+
+## CP8: Tools and their results
+
+**Status:** ⬜
+
+A tool's result reaches the model whole and is kept once, even when its call is canceled or runs late.
+
+**Delivers:**
+
+- [I7: A call that is canceled or past its deadline loses what its tool printed](ISSUES.md#i7-a-call-that-is-canceled-or-past-its-deadline-loses-what-its-tool-printed)
+- The idea [A Tool Result Message holds its text twice](TODO.md#p3idea-a-tool-result-message-holds-its-text-twice)
+
+**Exit criteria:**
+
+- A test with a tool that returns its content the moment its context ends keeps that content in a canceled call, and fails before the fix.
+
+## CP9: The Record
+
+**Status:** ⬜
+
+An application records what it observes in the middle of a Run in the same Record, and a warm Session holds less beside its Messages.
+
+**Delivers:**
+
+- [I3: Support mid-Run custom application events or metadata updates in Record](ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record), which the timeline of the harness's `update_session` needs.
+- The idea [A warm Session holds about 550 bytes a Message](TODO.md#p3idea-a-warm-session-holds-about-550-bytes-a-message)
+
+**Exit criteria:**
+
+- **Objectives**
+  - [O1: Session reconstructable](GOALS.md#o1-session-reconstructable-): with an event written in the middle of a Run.
+- **Benchmarks**
+  - [B8: Memory per task](GOALS.md#b8-memory-per-task): measured again.
+
+## CP10: Compaction and the Context
+
+**Status:** ⬜
+
+The Context's budgets count at the provider's rate, and a long Session stays lean on a model priced alike at every size. It reads the curves by part of real Sessions, which the harness's heavy evaluation records.
+
+**Delivers:**
+
+- [I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)
+- [A soft ceiling for a model priced alike at every size](TODO.md#p2discussion-a-soft-ceiling-for-a-model-priced-alike-at-every-size), with its measurement on a real model.
+
+**Exit criteria:**
+
+- **Objectives**
+  - [O4: A long Session stays within its window](GOALS.md#o4-a-long-session-stays-within-its-window-)
+- **Benchmarks**
+  - [B12: The Recap keeps the facts](GOALS.md#b12-the-recap-keeps-the-facts-)
+
+## CP11: Examples and a first agent
+
+**Status:** ⬜
+
+A Go developer who has never seen Gotato runs an agent in their own program from an example, and the time it takes is measured.
+
+**Delivers:**
+
+- Runnable examples, which [FEATURES.md](../FEATURES.md) lists under *Later, if needed*: one-shot use, a persistent Session, compaction, forks and dynamic tools.
+
+**Exit criteria:**
+
+- **Measures**
+  - [M4: Time to a first agent](GOALS.md#m4-time-to-a-first-agent): measured, in a plain Go program and in a service.
+
+## CP12: The 0.4.0 release
+
+**Status:** ⬜
+
+The five libraries (`models`, the root, `adapters/http`, `adapters/mcp` and `harness`) are released on one train, once the maintainer finds the harness sufficient.
+
+**Delivers:**
+
+- [I4: The guides and the goals still describe 0.3.0](ISSUES.md#i4-the-guides-and-the-goals-still-describe-030)
+- The goals checked again, as for 0.3.0, and the tags.
+
+**Exit criteria:**
+
+- **Objectives**
+  - [O11: Breaking changes are written down](GOALS.md#o11-breaking-changes-are-written-down)
+- **Benchmarks**
+  - [B13: What a user learns](GOALS.md#b13-what-a-user-learns): measured again.
+- **Comparisons**
+  - [C1: Footprint](GOALS.md#c1-footprint): measured again.
+
+## CP13: What an operator sees
+
+**Status:** ⬜
+
+A team that runs the runtime on servers reads an instance beyond Go, with the harness's CP8: Servers and remote Sessions.
+
+**Delivers:**
+
+- The idea [Operators see little of an instance](TODO.md#p3idea-operators-see-little-of-an-instance), on [F10.4: Watch an instance](../FEATURES.md#f104-watch-an-instance).
+
+**Exit criteria:**
+
+- An instance's Events, its metrics and its readiness are read by a tool outside Go.
