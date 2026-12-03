@@ -104,23 +104,24 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Models and configuration
 
-**Status**: 🟨, its layers and the part of O3 for rules and skills met; the wires `openai-chat-completions` and `openai-responses` wait for a key each, which the maintainer adds to `~/.config/gotato/env`
+**Status**: 🟨, its layers and the part of O3 for rules and skills met; `openai-responses` waits for the sign-in with a ChatGPT plan, under way since 2026-12-04, and `openai-chat-completions` went to [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model) in [CP13: Full evaluation](#cp13-full-evaluation) that day, as the maintainer has no key of a provider on it
 
 A person brings the model they already pay for, and their rules and skills count at the next Run.
 
-**Delivers** (3):
+**Delivers** (4):
 
-- [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): each of its 3 wires run against a real model, where only `anthropic-messages` has run.
+- [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): `anthropic-messages` and `openai-responses` run against a real model, where only the first has run.
+- A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost.
 - ✅ [F4.4: Layers](../features/F4-configuration.md#f44-layers): the layers add up as the feature says, which the registry's tests hold.
-- The suite `smoke` on a model of each wire, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation).
+- The suite `smoke` on a model of each of the two wires, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation).
 
 **Exit criteria** (2):
 
-- The suite `smoke` is played once on a model of each wire, and a task that fails on one wire and passes on another is named in [ISSUES.md](ISSUES.md).
+- The suite `smoke` is played once on a model of `anthropic-messages` and of `openai-responses`, and a task that fails on one and passes on the other is named in [ISSUES.md](ISSUES.md).
 - **Objectives**
   - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of rules and skills, whose test passes since 2026-12-02; its part of MCP servers is [CP9: MCP servers and hot reload](#cp9-mcp-servers-and-hot-reload)'s.
 
-**Measure**: `Tier 0`, and the suite `smoke` once on each wire.
+**Measure**: `Tier 0`, and the suite `smoke` once on each of the two wires.
 
 ---
 
@@ -304,11 +305,12 @@ Developers script the harness from a command and embed it in their programs, so 
 
 The numbers that make the harness a benchmark: the whole task set on several models, beside the agent CLIs people use today.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis).
 - The task set on several models with `pass^3`.
 - [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline): its judge, for the rubric score `D1.T3`, unless a task needed it before.
+- [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model), with the keys of the models it plays.
 
 **Exit criteria** (7):
 

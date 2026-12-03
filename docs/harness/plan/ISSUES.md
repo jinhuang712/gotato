@@ -17,10 +17,11 @@ Issues
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 └── CP13 · Full evaluation
     ├── ⬜ I5: The task set and root /eval/ pipeline
-    └── ⬜ I6: A baseline of the five agent CLIs
+    ├── ⬜ I6: A baseline of the five agent CLIs
+    └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5` and `I6` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -101,3 +102,16 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 - touches:
   - [F1.6: Control a Run in flight](../../../apps/desktop/features/F1-conversation.md#f16-control-a-run-in-flight)
 - next: Know from the watch that a Run left messages queued, or ask the Runner whether it holds the Session, and write a test that sends the message inside the gap.
+
+---
+
+## I24: The chat-completions wire has not run against a real model
+
+- status: ⬜ open
+- checkpoint: [CP13: Full evaluation](ROADMAP.md#cp13-full-evaluation)
+- type: test
+- why: 280 of the catalog's providers speak `openai-chat-completions`, more than the other two wires together, and its requests have been checked only against the fake provider. On 2026-12-04 the maintainer had no key of a provider on it, and chose to leave it to the full evaluation, which plays several models in any case.
+- found: while [CP4: Models and configuration](ROADMAP.md#cp4-models-and-configuration) was cut down to what can be run, 2026-12-04
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+- next: with the key of any provider on the wire, or a local server that speaks it, play the suite `smoke` once, and read it beside the readings of the other two wires.
