@@ -13,13 +13,13 @@ func TestGlobalLayerAlone(t *testing.T) {
 	writeFile(t, filepath.Join(l.global, "skills", "deploy", "SKILL.md"), skillFile("deploy", "Ship it", "steps"))
 	snap := current(t, l.registry(), l.workspace)
 	path := filepath.Join(l.global, "AGENTS.md")
-	block := "<instructions layer=\"global\" path=\"" + path + "\">\nglobal rule\n</instructions>"
-	if !strings.Contains(snap.Instruction, block) {
-		t.Errorf("instruction lacks %q:\n%s", block, snap.Instruction)
+	block := "<instructions layer=\"global\" path=\"" + path + "\">global rule</instructions>"
+	if !strings.Contains(rendered(snap), block) {
+		t.Errorf("instruction lacks %q:\n%s", block, rendered(snap))
 	}
 	skills := "<skills>\nLoad a skill with load_skill before you follow it:\n- deploy: Ship it\n</skills>"
-	if !strings.HasSuffix(snap.Instruction, skills) {
-		t.Errorf("instruction does not end with %q:\n%s", skills, snap.Instruction)
+	if !strings.HasSuffix(rendered(snap), skills) {
+		t.Errorf("instruction does not end with %q:\n%s", skills, rendered(snap))
 	}
 	if len(snap.Rules) != 1 || snap.Rules[0] != (Rule{Layer: LayerGlobal, Path: path, Bytes: 12}) {
 		t.Errorf("rules = %+v", snap.Rules)
@@ -38,10 +38,10 @@ func TestWorkspaceLayerAloneAndBothInOrder(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(l.global, "AGENTS.md"), "global rule")
 	snap = current(t, l.registry(), l.workspace)
-	g := strings.Index(snap.Instruction, "global rule")
-	w := strings.Index(snap.Instruction, "workspace rule")
+	g := strings.Index(rendered(snap), "global rule")
+	w := strings.Index(rendered(snap), "workspace rule")
 	if g < 0 || w < 0 || g > w {
-		t.Errorf("global at %d, workspace at %d, want global first:\n%s", g, w, snap.Instruction)
+		t.Errorf("global at %d, workspace at %d, want global first:\n%s", g, w, rendered(snap))
 	}
 	if len(snap.Rules) != 2 || snap.Rules[0].Layer != LayerGlobal || snap.Rules[1].Layer != LayerWorkspace {
 		t.Errorf("rules = %+v, want global then workspace", snap.Rules)
@@ -60,7 +60,7 @@ func TestClaudeFileIsTheFallback(t *testing.T) {
 	if len(snap.Rules) != 1 || filepath.Base(snap.Rules[0].Path) != "AGENTS.md" {
 		t.Errorf("rules = %+v, want AGENTS.md alone", snap.Rules)
 	}
-	if strings.Contains(snap.Instruction, "claude rule") {
+	if strings.Contains(rendered(snap), "claude rule") {
 		t.Errorf("instruction holds CLAUDE.md beside AGENTS.md")
 	}
 }
@@ -74,10 +74,10 @@ func TestALargeRuleFileIsCut(t *testing.T) {
 	if !rule.Cut || rule.Bytes != int64(size) {
 		t.Errorf("rule = %+v, want cut with %d bytes", rule, size)
 	}
-	if strings.Count(snap.Instruction, "a") < maxRuleBytes || strings.Contains(snap.Instruction, strings.Repeat("a", maxRuleBytes+1)) {
+	if strings.Count(rendered(snap), "a") < maxRuleBytes || strings.Contains(rendered(snap), strings.Repeat("a", maxRuleBytes+1)) {
 		t.Errorf("instruction does not hold exactly the first %d bytes", maxRuleBytes)
 	}
-	if !strings.Contains(snap.Instruction, fmt.Sprintf("[Cut at %d bytes", maxRuleBytes)) {
+	if !strings.Contains(rendered(snap), fmt.Sprintf("[Cut at %d bytes", maxRuleBytes)) {
 		t.Errorf("instruction has no cut note")
 	}
 }
@@ -103,8 +103,8 @@ func TestSkillsMergeSortAndSkip(t *testing.T) {
 	if err != nil || body != "workspace body\n" {
 		t.Errorf("SkillBody(review) = %q, %v, want the workspace body", body, err)
 	}
-	if !strings.Contains(snap.Instruction, "- review: Workspace review\n") {
-		t.Errorf("instruction lacks the workspace review:\n%s", snap.Instruction)
+	if !strings.Contains(rendered(snap), "- review: Workspace review\n") {
+		t.Errorf("instruction lacks the workspace review:\n%s", rendered(snap))
 	}
 	if _, ok := snap.Skill("silent"); ok {
 		t.Errorf("a skill with no description is listed")

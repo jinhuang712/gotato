@@ -20,7 +20,7 @@ An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `ba
 
 ### Configuration
 
-Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run.
+Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. Each rule file, the list of Folder rules and the skill list follow the fixed instruction as a tagged block of their own, so the size of each reads apart in the Context's parts.
 
 ---
 

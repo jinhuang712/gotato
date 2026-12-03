@@ -20,8 +20,8 @@ func TestFolderRulesAreListedWithinTheirLimits(t *testing.T) {
 		t.Errorf("folders = %v, want %v", snap.Folders, want)
 	}
 	section := "<folder_instructions>\nRead the file before you work in its folder:\n- a/AGENTS.md\n- a/b/c/AGENTS.md\n- z/AGENTS.md\n</folder_instructions>"
-	if !strings.Contains(snap.Instruction, section) || strings.Contains(snap.Instruction, "folder\n") {
-		t.Errorf("instruction lacks the folder list or holds a folder file:\n%s", snap.Instruction)
+	if !strings.Contains(rendered(snap), section) || strings.Contains(rendered(snap), "folder\n") {
+		t.Errorf("instruction lacks the folder list or holds a folder file:\n%s", rendered(snap))
 	}
 }
 

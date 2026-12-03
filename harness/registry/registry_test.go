@@ -133,7 +133,7 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ = model.LastRequest()
-	if request.SystemInstructions != snap.Instruction {
+	if request.SystemInstructions != rendered(snap) {
 		t.Errorf("pinned system =\n%s\nwant the snapshot's instruction", request.SystemInstructions)
 	}
 	if len(request.Messages) != 3 {

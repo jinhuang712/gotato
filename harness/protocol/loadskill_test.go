@@ -95,7 +95,7 @@ func TestLoadSkillThroughASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
-	if request.SystemInstructions != snap.Instruction {
+	if !strings.HasPrefix(request.SystemInstructions, snap.Instruction) {
 		t.Errorf("the model did not receive the pinned instruction")
 	}
 	last := request.Messages[len(request.Messages)-1]

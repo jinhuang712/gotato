@@ -3,6 +3,8 @@ package registry
 import (
 	"fmt"
 	"sync/atomic"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // Layer is where a rule file or a skill comes from.
@@ -45,8 +47,11 @@ type Skill struct {
 type Snapshot struct {
 	// Workspace is the workspace's absolute path.
 	Workspace string
-	// Instruction is the whole system instruction.
+	// Instruction is the fixed text of the system instruction, and Blocks
+	// the rule files, the Folder list and the skill list, each a tagged block
+	// that follows it.
 	Instruction string
+	Blocks      []core.ContextBlock
 	// Rules are the rule files in the instruction, Global first.
 	Rules []Rule
 	// Folders are the paths of Folder rule files, relative to the workspace.
@@ -55,7 +60,7 @@ type Snapshot struct {
 	Skills []Skill
 	// Problems are the files and directories that could not be read.
 	Problems []string
-	// Hash is the hex SHA-256 of Instruction.
+	// Hash is the hex SHA-256 of Instruction and Blocks.
 	Hash string
 
 	bodies  map[string]string

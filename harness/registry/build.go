@@ -3,6 +3,7 @@ package registry
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -39,8 +40,9 @@ func build(workspace string, sc *scan) *Snapshot {
 		snap.Rules = append(snap.Rules, rule.Rule)
 	}
 	snap.addSkills(sc.skills)
-	snap.Instruction = render(workspace, rules, snap.Folders, snap.Skills)
-	sum := sha256.Sum256([]byte(snap.Instruction))
+	snap.Instruction, snap.Blocks = render(workspace, rules, snap.Folders, snap.Skills)
+	encoded, _ := json.Marshal([]any{snap.Instruction, snap.Blocks})
+	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
 	return snap
 }

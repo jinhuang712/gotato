@@ -1,6 +1,10 @@
 package registry
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/jinhuang712/gotato/core"
+)
 
 // preamble opens every instruction.
 const preamble = "You are Gotato, an agent that works on the person's computer through a small set of tools. You read and change files, run commands, and report back plainly."
@@ -26,30 +30,31 @@ const rulesSection = `<rules>
 - Answer in the person's language, briefly, and give file paths where they help.
 </rules>`
 
-// render lays out the instruction. The same inputs give the same bytes, so
-// the provider's prompt cache holds across Runs.
-func render(workspace string, rules []ruleText, folders []string, skills []Skill) string {
-	sections := []string{preamble, toolsSection, rulesSection, "<workspace>\n" + workspace + "\n</workspace>"}
+// render lays out the instruction: its fixed text, and a tagged block for each
+// rule file, the Folder list and the skill list, which the core puts after it,
+// so the size of each reads apart in the Context's parts. The same inputs give
+// the same bytes, so the provider's prompt cache holds across Runs.
+func render(workspace string, rules []ruleText, folders []string, skills []Skill) (string, []core.ContextBlock) {
+	instruction := strings.Join([]string{preamble, toolsSection, rulesSection, "<workspace>\n" + workspace + "\n</workspace>"}, "\n\n")
+	var blocks []core.ContextBlock
 	for _, rule := range rules {
-		sections = append(sections, "<instructions layer=\""+string(rule.Layer)+"\" path=\""+rule.Path+"\">\n"+rule.text+"\n</instructions>")
+		blocks = append(blocks, core.ContextBlock{Tag: "instructions", Attrs: map[string]string{"layer": string(rule.Layer), "path": rule.Path}, Text: rule.text})
 	}
 	if len(folders) > 0 {
 		var b strings.Builder
-		b.WriteString("<folder_instructions>\nRead the file before you work in its folder:\n")
+		b.WriteString("Read the file before you work in its folder:")
 		for _, folder := range folders {
-			b.WriteString("- " + folder + "\n")
+			b.WriteString("\n- " + folder)
 		}
-		b.WriteString("</folder_instructions>")
-		sections = append(sections, b.String())
+		blocks = append(blocks, core.ContextBlock{Tag: "folder_instructions", Text: b.String()})
 	}
 	if len(skills) > 0 {
 		var b strings.Builder
-		b.WriteString("<skills>\nLoad a skill with load_skill before you follow it:\n")
+		b.WriteString("Load a skill with load_skill before you follow it:")
 		for _, skill := range skills {
-			b.WriteString("- " + skill.Name + ": " + skill.Description + "\n")
+			b.WriteString("\n- " + skill.Name + ": " + skill.Description)
 		}
-		b.WriteString("</skills>")
-		sections = append(sections, b.String())
+		blocks = append(blocks, core.ContextBlock{Tag: "skills", Text: b.String()})
 	}
-	return strings.Join(sections, "\n\n")
+	return instruction, blocks
 }
