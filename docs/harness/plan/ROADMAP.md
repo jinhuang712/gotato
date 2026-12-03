@@ -190,7 +190,7 @@ The front page promises one binary on every OS, and the people the harness serve
 
 ## CP8: Servers and remote Sessions
 
-**Status**: ⬜; a ChatGPT plan signs in on a server only once OpenAI admits the harness through its interest form for apps hosted remotely, as decision 019 says
+**Status**: ⬜; a ChatGPT plan signs in on a server only once OpenAI admits the harness through its interest form for apps hosted remotely
 
 The first promise of the front page: the same harness in the cloud and at a desk, for teams that run agents on servers.
 
