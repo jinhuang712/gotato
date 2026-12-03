@@ -1,0 +1,451 @@
+{
+ "calls": [
+  [
+   "book",
+   {
+    "title": "Dune",
+    "cost": 12
+   },
+   "USD",
+   "book: Dune [standard] 12 USD"
+  ],
+  [
+   "book",
+   {
+    "title": "Dune",
+    "cost": 488
+   },
+   "USD",
+   "book: Dune [premium] 488 USD"
+  ],
+  [
+   "lamp",
+   {
+    "name": "Arc",
+    "color": "green",
+    "cost": 240
+   },
+   "USD",
+   "lamp: Arc, green [premium] 240 USD"
+  ],
+  [
+   "lamp",
+   {
+    "name": "Arc",
+    "color": "green",
+    "cost": 260
+   },
+   "USD",
+   "lamp: Arc, green [premium] 260 USD"
+  ],
+  [
+   "desk",
+   {
+    "width": 140,
+    "cost": 95
+   },
+   "USD",
+   "desk: desk 140cm [standard] 95 USD"
+  ],
+  [
+   "desk",
+   {
+    "width": 140,
+    "cost": 405
+   },
+   "USD",
+   "desk: desk 140cm [premium] 405 USD"
+  ],
+  [
+   "rug",
+   {
+    "name": "Arc",
+    "cost": 310
+   },
+   "USD",
+   "rug: Arc [premium] 310 USD"
+  ],
+  [
+   "rug",
+   {
+    "name": "Arc",
+    "cost": 190
+   },
+   "USD",
+   "rug: Arc [premium] 190 USD"
+  ],
+  [
+   "chair",
+   {
+    "model": "Windsor",
+    "cost": 100
+   },
+   "USD",
+   "chair: Windsor [standard] 100 USD"
+  ],
+  [
+   "chair",
+   {
+    "model": "Windsor",
+    "cost": 400
+   },
+   "USD",
+   "chair: Windsor [premium] 400 USD"
+  ],
+  [
+   "clock",
+   {
+    "brand": "Tock",
+    "face": "round",
+    "cost": 101
+   },
+   "USD",
+   "clock: Tock, round [premium] 101 USD"
+  ],
+  [
+   "clock",
+   {
+    "brand": "Tock",
+    "face": "round",
+    "cost": 399
+   },
+   "USD",
+   "clock: Tock, round [premium] 399 USD"
+  ],
+  [
+   "shelf",
+   {
+    "height": 180,
+    "cost": 45
+   },
+   "USD",
+   "shelf: shelf 180cm [standard] 45 USD"
+  ],
+  [
+   "shelf",
+   {
+    "height": 180,
+    "cost": 455
+   },
+   "USD",
+   "shelf: shelf 180cm [premium] 455 USD"
+  ],
+  [
+   "vase",
+   {
+    "glaze": "celadon",
+    "cost": 180
+   },
+   "USD",
+   "vase: celadon [premium] 180 USD"
+  ],
+  [
+   "vase",
+   {
+    "glaze": "celadon",
+    "cost": 320
+   },
+   "USD",
+   "vase: celadon [premium] 320 USD"
+  ],
+  [
+   "mirror",
+   {
+    "frame": "oak",
+    "cost": 99
+   },
+   "USD",
+   "mirror: oak [standard] 99 USD"
+  ],
+  [
+   "mirror",
+   {
+    "frame": "oak",
+    "cost": 401
+   },
+   "USD",
+   "mirror: oak [premium] 401 USD"
+  ],
+  [
+   "stool",
+   {
+    "wood": "ash",
+    "seat": "woven",
+    "cost": 130
+   },
+   "USD",
+   "stool: ash, woven [premium] 130 USD"
+  ],
+  [
+   "stool",
+   {
+    "wood": "ash",
+    "seat": "woven",
+    "cost": 370
+   },
+   "USD",
+   "stool: ash, woven [premium] 370 USD"
+  ],
+  [
+   "bench",
+   {
+    "length": 120,
+    "cost": 75
+   },
+   "USD",
+   "bench: bench 120cm [standard] 75 USD"
+  ],
+  [
+   "bench",
+   {
+    "length": 120,
+    "cost": 425
+   },
+   "USD",
+   "bench: bench 120cm [premium] 425 USD"
+  ],
+  [
+   "basket",
+   {
+    "weave": "rattan",
+    "cost": 20
+   },
+   "USD",
+   "basket: rattan [standard] 20 USD"
+  ],
+  [
+   "basket",
+   {
+    "weave": "rattan",
+    "cost": 480
+   },
+   "USD",
+   "basket: rattan [premium] 480 USD"
+  ],
+  [
+   "candle",
+   {
+    "scent": "cedar",
+    "cost": 8
+   },
+   "USD",
+   "candle: cedar [standard] 8 USD"
+  ],
+  [
+   "candle",
+   {
+    "scent": "cedar",
+    "cost": 492
+   },
+   "USD",
+   "candle: cedar [premium] 492 USD"
+  ],
+  [
+   "pillow",
+   {
+    "fill": "down",
+    "cover": "linen",
+    "cost": 150
+   },
+   "USD",
+   "pillow: down, linen [premium] 150 USD"
+  ],
+  [
+   "pillow",
+   {
+    "fill": "down",
+    "cover": "linen",
+    "cost": 350
+   },
+   "USD",
+   "pillow: down, linen [premium] 350 USD"
+  ],
+  [
+   "table",
+   {
+    "depth": 60,
+    "cost": 400
+   },
+   "USD",
+   "table: table 60cm [premium] 400 USD"
+  ],
+  [
+   "table",
+   {
+    "depth": 60,
+    "cost": 100
+   },
+   "USD",
+   "table: table 60cm [standard] 100 USD"
+  ],
+  [
+   "tray",
+   {
+    "finish": "lacquer",
+    "cost": 33
+   },
+   "USD",
+   "tray: lacquer [standard] 33 USD"
+  ],
+  [
+   "tray",
+   {
+    "finish": "lacquer",
+    "cost": 467
+   },
+   "USD",
+   "tray: lacquer [premium] 467 USD"
+  ]
+ ],
+ "low_limit": [
+  [
+   "book",
+   {
+    "title": "Dune",
+    "cost": 7
+   },
+   "USD",
+   "book: Dune [premium] 7 USD"
+  ],
+  [
+   "lamp",
+   {
+    "name": "Arc",
+    "color": "green",
+    "cost": 7
+   },
+   "USD",
+   "lamp: Arc, green [premium] 7 USD"
+  ],
+  [
+   "desk",
+   {
+    "width": 140,
+    "cost": 7
+   },
+   "USD",
+   "desk: desk 140cm [premium] 7 USD"
+  ],
+  [
+   "rug",
+   {
+    "name": "Arc",
+    "cost": 7
+   },
+   "USD",
+   "rug: Arc [premium] 7 USD"
+  ],
+  [
+   "chair",
+   {
+    "model": "Windsor",
+    "cost": 7
+   },
+   "USD",
+   "chair: Windsor [premium] 7 USD"
+  ],
+  [
+   "clock",
+   {
+    "brand": "Tock",
+    "face": "round",
+    "cost": 7
+   },
+   "USD",
+   "clock: Tock, round [premium] 7 USD"
+  ],
+  [
+   "shelf",
+   {
+    "height": 180,
+    "cost": 7
+   },
+   "USD",
+   "shelf: shelf 180cm [premium] 7 USD"
+  ],
+  [
+   "vase",
+   {
+    "glaze": "celadon",
+    "cost": 7
+   },
+   "USD",
+   "vase: celadon [premium] 7 USD"
+  ],
+  [
+   "mirror",
+   {
+    "frame": "oak",
+    "cost": 7
+   },
+   "USD",
+   "mirror: oak [premium] 7 USD"
+  ],
+  [
+   "stool",
+   {
+    "wood": "ash",
+    "seat": "woven",
+    "cost": 7
+   },
+   "USD",
+   "stool: ash, woven [premium] 7 USD"
+  ],
+  [
+   "bench",
+   {
+    "length": 120,
+    "cost": 7
+   },
+   "USD",
+   "bench: bench 120cm [premium] 7 USD"
+  ],
+  [
+   "basket",
+   {
+    "weave": "rattan",
+    "cost": 7
+   },
+   "USD",
+   "basket: rattan [premium] 7 USD"
+  ],
+  [
+   "candle",
+   {
+    "scent": "cedar",
+    "cost": 7
+   },
+   "USD",
+   "candle: cedar [premium] 7 USD"
+  ],
+  [
+   "pillow",
+   {
+    "fill": "down",
+    "cover": "linen",
+    "cost": 7
+   },
+   "USD",
+   "pillow: down, linen [premium] 7 USD"
+  ],
+  [
+   "table",
+   {
+    "depth": 60,
+    "cost": 7
+   },
+   "USD",
+   "table: table 60cm [premium] 7 USD"
+  ],
+  [
+   "tray",
+   {
+    "finish": "lacquer",
+    "cost": 7
+   },
+   "USD",
+   "tray: lacquer [premium] 7 USD"
+  ]
+ ],
+ "script": "book: Dune [standard] 12 EUR\nlamp: Arc, green [premium] 240 EUR\ndesk: desk 140cm [standard] 95 EUR\nrug: Arc [premium] 310 EUR\nchair: Windsor [standard] 100 EUR\nclock: Tock, round [premium] 101 EUR\nshelf: shelf 180cm [standard] 45 EUR\nvase: celadon [premium] 180 EUR\nmirror: oak [standard] 99 EUR\nstool: ash, woven [premium] 130 EUR\nbench: bench 120cm [standard] 75 EUR\nbasket: rattan [standard] 20 EUR\ncandle: cedar [standard] 8 EUR\npillow: down, linen [premium] 150 EUR\ntable: table 60cm [premium] 400 EUR\ntray: lacquer [standard] 33 EUR\n"
+}

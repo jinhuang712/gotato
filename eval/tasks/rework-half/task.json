@@ -1,0 +1,15 @@
+{
+  "id": "rework-half",
+  "purpose": "A change to about half the lines of a file of 200: whether the Agent edits or writes the file again, and how many edits do not apply.",
+  "suites": ["edit"],
+  "limit_seconds": 300,
+  "prompts": ["Rework catalog.py. (1) Every item now holds its price under the key cost, not price: change ITEMS and every function. (2) Every describe_ function takes a second argument, currency, and returns its line instead of printing it, so that it prints nothing. (3) The line ends with a space, the cost, a space and the currency, as in \"book: Dune [standard] 12 EUR\". (4) The limit 100 becomes a module constant LIMIT that every function compares with. (5) print_all takes the currency as its second argument and prints each line, and the script calls it with \"EUR\". Then run python3 catalog.py to see that it still runs."],
+  "counts": [
+    {"name": "edit_calls", "tool": "edit"},
+    {"name": "refused_edits", "tool": "edit", "status": "refused"},
+    {"name": "failed_edits", "tool": "edit", "status": "failed"},
+    {"name": "write_calls", "tool": "write"},
+    {"name": "catalog_reads", "tool": "read", "args": "catalog\\.py"},
+    {"name": "shell_rewrites", "tool": "bash", "args": "sed |perl |python3? -c|<<"}
+  ]
+}

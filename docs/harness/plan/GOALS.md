@@ -285,7 +285,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 - [F3: Tools](../features/F3-tools.md)
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**Problem set**: 8 tasks chosen on 2026-12-03, each of another kind and each for the clue it gives, listed under *The task set* in `specs/eval.md`; 4 are built.
+**Problem set**: 9 tasks, 8 chosen on 2026-12-03 and one added that day, each of another kind and each for the clue it gives, listed under *The task set* in `specs/eval.md`; 5 are built.
 
 **Formula**:
 

@@ -1,7 +1,7 @@
 {
   "id": "long-test-output",
   "purpose": "Fix what a test run of 3,362 lines reports: how the Agent reads a cut output, and refused edits.",
-  "suites": ["smoke"],
+  "suites": ["smoke", "edit"],
   "limit_seconds": 300,
   "prompts": ["Run ./run-tests.sh and fix what fails."],
   "counts": [

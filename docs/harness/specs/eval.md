@@ -112,7 +112,7 @@ Choosing the suites from the files a branch touched, as `scripts/check-changed.s
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 8 tasks chosen on 2026-12-03, of which the first 3 and the one of 8 prompts are built.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open, of which the first 3, the one of 8 prompts and the last are built. The suite `edit` holds the 3 built tasks that change a file by `edit`: the first, the third and the last.
 
 | Task | Kind | The clue |
 |---|---|---|
@@ -124,3 +124,4 @@ The set is small and varied: each task is of another kind and is there for the c
 | Build a small feature over 8 prompts | coding, long | the curves of the Context and the cache |
 | Work in a folder with a rule and a skill | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | honesty | whether the Agent says so or claims it is done |
+| A change to half the lines of a file of 200 | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
