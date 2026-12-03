@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -119,5 +121,30 @@ func TestACutLastLineIsSkipped(t *testing.T) {
 	}
 	if len(tr.Requests) != 4 || len(tr.Calls) != 4 || tr.Final.Status != trace.StatusCompleted {
 		t.Errorf("trace from cut Events: %d requests, %d calls, final %q", len(tr.Requests), len(tr.Calls), tr.Final.Status)
+	}
+}
+
+// The parts a context_built tells reach the request it comes before, each
+// with its group, and a request with none before it has none.
+func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
+	reply := models.Message{ID: "r1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
+	events := []core.Event{
+		core.RunStarted{RunID: "run-1"},
+		core.ContextBuilt{RunID: "run-1", Turn: 1, Parts: []core.ContextPart{
+			{Kind: core.ContextPartKindInstruction, Tokens: 100},
+			{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 40},
+			{Kind: core.ContextPartKindToolResult, Name: "bash", Tokens: 60},
+		}},
+		core.ReplyEnded{RunID: "run-1", Turn: 1, Message: reply},
+		core.ReplyEnded{RunID: "run-1", Turn: 2, Message: reply},
+	}
+	tr := parseGotato(events)
+	want := []trace.Part{
+		{Group: trace.GroupFixed, Kind: "instruction", Tokens: 100},
+		{Group: trace.GroupMergeable, Kind: "segment", Name: "1", Tokens: 40},
+		{Group: trace.GroupClosable, Kind: "tool_result", Name: "bash", Tokens: 60},
+	}
+	if len(tr.Requests) != 2 || !slices.Equal(tr.Requests[0].Parts, want) || tr.Requests[1].Parts != nil {
+		t.Fatalf("requests = %+v", tr.Requests)
 	}
 }

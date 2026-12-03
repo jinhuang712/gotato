@@ -42,6 +42,34 @@ func smallRun() []line {
 	return lines
 }
 
+// A trial that tells its parts gets the three curves by part beside the
+// others, and the table names its largest closable part.
+func TestThePageDrawsThePartsOfATrialThatTellsThem(t *testing.T) {
+	lines := smallRun()
+	for i := range lines[0].Trace.Requests {
+		lines[0].Trace.Requests[i].Parts = []trace.Part{
+			{Group: trace.GroupFixed, Kind: "tools", Name: "bash", Tokens: 10},
+			{Group: trace.GroupClosable, Kind: "tool_result", Name: "bash", Tokens: 30},
+		}
+	}
+	path := filepath.Join(t.TempDir(), "curves.html")
+	if err := writePage(path, pageHead{heading: "Curves of a run", title: "run-1"}, runTrials(lines)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	checkWellFormed(t, page)
+	if n := strings.Count(page, `<svg class="chart"`); n != 6+3 {
+		t.Errorf("%d charts, want 6 for the task whose trial tells its parts and 3 for the other", n)
+	}
+	if !strings.Contains(page, "Prompt tokens a compaction closes") || !strings.Contains(page, "tool_result bash 75") {
+		t.Errorf("the page lacks the closable curve or the largest part")
+	}
+}
+
 // The page of a run is well-formed markup with no script and no outside
 // asset, holds a chart per task and curve, a line per trial that reports
 // the curve, the marks of the trials, and colors for the dark scheme too.

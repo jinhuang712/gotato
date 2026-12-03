@@ -63,6 +63,18 @@ type curve struct {
 	series   [][]*float64
 }
 
+// hasValues reports whether any trial has a value of the curve.
+func (c curve) hasValues() bool {
+	for _, series := range c.series {
+		for _, v := range series {
+			if v != nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // trialView is what a chart shows of one trial besides its values: who it
 // is, its color, its marks and where its prompts start.
 type trialView struct {
@@ -148,23 +160,36 @@ func groupBy[T any](items []T, key func(T) string) ([]string, map[string][]T) {
 	return order, groups
 }
 
-// writeTask writes one task's section: its legend, its three charts and a
-// table of its trials.
+// writeTask writes one task's section: its legend, its charts and a table of
+// its trials.
 func writeTask(b *strings.Builder, id string, trials []drawnTrial) {
 	fmt.Fprintf(b, `<section><h2>%s</h2>`, html.EscapeString(id))
 	views := make([]trialView, len(trials))
 	tokens := curve{title: "Prompt tokens", format: thousands}
 	cache := curve{title: "Share of the prompt read from the cache", format: percentOf, fixedMax: 1}
 	spend := curve{title: "Dollars so far", format: dollars}
+	fixed := curve{title: "Prompt tokens no compaction shortens: the instruction and the tools", format: thousands}
+	segments := curve{title: "Prompt tokens in Segments, which a merge shortens", format: thousands}
+	closable := curve{title: "Prompt tokens a compaction closes: what came since the last one", format: thousands}
 	for i, d := range trials {
 		tr := d.line.Trace
 		views[i] = trialView{trial: d.line.Trial, side: d.side, color: d.color, marks: tr.Marks, prompts: promptStarts(tr.Requests)}
 		tokens.series = append(tokens.series, inputsOf(tr.Requests))
 		cache.series = append(cache.series, metrics.CacheShare(tr.Requests))
 		spend.series = append(spend.series, pointers(metrics.Spend(tr), len(tr.Requests)))
+		fixed.series = append(fixed.series, metrics.GroupTokens(tr.Requests, trace.GroupFixed))
+		segments.series = append(segments.series, metrics.GroupTokens(tr.Requests, trace.GroupMergeable))
+		closable.series = append(closable.series, metrics.GroupTokens(tr.Requests, trace.GroupClosable))
 	}
 	writeLegend(b, views)
-	for _, c := range []curve{tokens, cache, spend} {
+	charts := []curve{tokens, cache, spend}
+	// The curves by part are drawn for an agent that tells its parts.
+	for _, c := range []curve{fixed, segments, closable} {
+		if c.hasValues() {
+			charts = append(charts, c)
+		}
+	}
+	for _, c := range charts {
 		fmt.Fprintf(b, `<h3>%s</h3><figure>`, html.EscapeString(c.title))
 		writeChart(b, c, views)
 		b.WriteString(`</figure>`)
@@ -194,12 +219,13 @@ func writeLegend(b *strings.Builder, views []trialView) {
 // writeTrialTable writes the readings of each trial as a table, the
 // charts' numbers in text, each trial named with its side.
 func writeTrialTable(b *strings.Builder, views []trialView, trials []drawnTrial) {
-	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th></tr></thead><tbody>`)
+	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th><th>largest closable part, last request</th></tr></thead><tbody>`)
 	for i, d := range trials {
 		m := d.line.Metrics
-		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
+		largest, share := metrics.LargestPart(d.line.Trace.Requests)
+		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
 			html.EscapeString(views[i].name()), m.Pass, m.Requests, decimal(m.CostUSD, "$%.4f"), decimal(m.ContextGrowth, "%.0f"),
-			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate))
+			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate), html.EscapeString(strings.TrimSpace(largest+" "+percent(share))))
 	}
 	b.WriteString(`</tbody></table>`)
 }

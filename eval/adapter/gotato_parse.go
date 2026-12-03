@@ -85,6 +85,9 @@ type parser struct {
 	// resultBytes is the size of the Tool Results committed since the last
 	// request.
 	resultBytes int
+	// parts is the parts of the request about to be sent, from its
+	// context_built.
+	parts []trace.Part
 }
 
 // event takes one Event.
@@ -96,6 +99,8 @@ func (p *parser) event(event core.Event) {
 		p.mark(trace.Mark{Kind: trace.MarkCompaction})
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
+	case core.ContextBuilt:
+		p.parts = partsOf(e.Parts)
 	case core.ReplyStarted:
 		p.starts[e.MessageID] = e.Time
 	case core.ReplyEnded:
@@ -136,7 +141,9 @@ func (p *parser) reply(h core.Header, m models.Message) {
 		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
 		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
 		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
+		Parts: p.parts,
 	}
+	p.parts = nil
 	if start, ok := p.starts[m.ID]; ok {
 		r.DurationMS = millisBetween(start, h.Time)
 	}
@@ -152,6 +159,19 @@ func (p *parser) reply(h core.Header, m models.Message) {
 	if text := models.TextOf(m); text != "" {
 		p.tr.Final.Text = text
 	}
+}
+
+// partsOf is the parts of a context_built in the trace's form, each with
+// its group.
+func partsOf(parts []core.ContextPart) []trace.Part {
+	if len(parts) == 0 {
+		return nil
+	}
+	out := make([]trace.Part, len(parts))
+	for i, part := range parts {
+		out[i] = trace.Part{Group: string(part.Kind.Group()), Kind: string(part.Kind), Name: part.Name, Tokens: part.Tokens}
+	}
+	return out
 }
 
 // call returns the call of id, adding one of tool when no reply named it.

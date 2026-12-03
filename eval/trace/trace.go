@@ -64,6 +64,26 @@ type Request struct {
 	FirstTokenMS *float64 `json:"first_token_ms,omitempty"`
 	// DurationMS is the time from the request to the end of its reply.
 	DurationMS *float64 `json:"duration_ms,omitempty"`
+	// Parts is the request part by part, as the agent estimates them before
+	// it sends it; absent when the agent tells none.
+	Parts []Part `json:"parts,omitempty"`
+}
+
+// The groups of a Part: what a compaction can do to it.
+const (
+	GroupFixed     = "fixed"
+	GroupMergeable = "mergeable"
+	GroupClosable  = "closable"
+)
+
+// Part is one part of a request: its group, what it holds, the name that
+// tells it apart, and its estimate in tokens, which is the agent's own and
+// not the provider's count.
+type Part struct {
+	Group  string `json:"group"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name,omitempty"`
+	Tokens int    `json:"tokens"`
 }
 
 // The statuses of a Call, as the runtime names a Tool Result's status.

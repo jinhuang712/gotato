@@ -18,7 +18,7 @@ task ──► adapter ──► trace ──► check ──► metrics ──�
 - A reading is compared with a kept baseline, never with an absolute number.
 - A run is as large as the change that asks for it.
 
-Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep` and `list`. A section below says so where its part is not built.
+Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the curves by part, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep` and `list`. A section below says so where its part is not built.
 
 ## Task
 
@@ -38,7 +38,7 @@ An adapter runs one agent as a command in the trial's folder and turns its outpu
 
 ```text
 trace
-├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration
+├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration, its parts
 ├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
 ├── marks      a compaction or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
@@ -46,7 +46,7 @@ trace
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used
 ```
 
-A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
+A request's parts are what the agent estimates of each part before it sends it, each with its group: fixed, mergeable by a merge of Segments, or closable by a compaction ([F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part)). A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
 
 ## Metrics
 
@@ -57,18 +57,17 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | One trial of any agent | `D1.T1` · `D1.T5` · `D2.L1` · `D2.L3` · `D3.C1` · `D3.C2` · `D3.C3` · `D4.B1` | yes |
 | A curve over the requests of one trial | `D3.C4` · `D3.C6` | yes |
 | Several trials or a variant | `D1.T2` · `D1.T8` | yes |
-| A reading or a task that is not there yet | `D1.T4` · `D1.T6` · `D2.L2` · `D3.C8` | no |
+| A reading or a task that is not there yet | `D1.T4` · `D1.T6` · `D2.L2` · `D3.C5` · `D3.C8` | no |
 | A judge, a model that scores with a fixed prompt | `D1.T3` · `D3.C7` · `D4.B2` · `D4.B3` | no |
 | Other agents and models | `D1.T7` · `D5.S3` | no |
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
-| A count of tokens by part from the harness | `D3.C5` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
 A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between.
 
 ## Curves
 
-A trace holds one entry per request, and a curve is one field of it against the number of the request, with a mark where a compaction or a Tool Result over one page came. The table shows the four readings and the number each gives; the first, the second and the last are drawn.
+A trace holds one entry per request, and a curve is one field of it against the number of the request, with a mark where a compaction or a Tool Result over one page came. The table shows the five readings and the number each gives; all but growth by source are drawn.
 
 | Curve | Per request | The number taken |
 |---|---|---|
@@ -76,8 +75,9 @@ A trace holds one entry per request, and a curve is one field of it against the 
 | Cache | the share of the prompt read from the cache | breaks: a request that read less from the cache than the request before it held there, with no compaction between (`D3.C4`) |
 | Growth by source | tokens added where Tool Results entered, less the reply before | the share of the growth that is Tool Results, an estimate (`D3.C6`) |
 | Spend | dollars so far | the cost |
+| By part | the prompt tokens of the fixed, the mergeable and the closable parts, each group's share of the parts times the provider's count of the request | the largest closable part of the last request, by kind and Tool, with its share |
 
-`report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts, and `diff --html` draws two runs on the same axes, a color per run. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
+`report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts and the curves by part for an agent that tells its parts, and `diff --html` draws two runs on the same axes, a color per run. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
 
 ## Cost and the cap
 
