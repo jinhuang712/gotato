@@ -75,7 +75,8 @@ type ReadArgs struct {
 // WriteArgs are the arguments of ToolWrite.
 type WriteArgs struct {
 	Path    string `json:"path" description:"Path of the file to write, absolute or relative to the workspace"`
-	Content string `json:"content" description:"The whole content of the file"`
+	Content string `json:"content" description:"The whole content of the file, or with append the text to add at its end"`
+	Append  bool   `json:"append,omitempty" description:"Add content at the end of the file, after its last byte, instead of replacing it; a missing file is created"`
 }
 
 // EditArgs are the arguments of ToolEdit: one replacement, as two strings. A

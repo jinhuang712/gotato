@@ -23,7 +23,7 @@ type writeTool struct{ s *Sandbox }
 // Spec describes write.
 func (t writeTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[1]) }
 
-// Execute creates or replaces one file.
+// Execute creates or replaces one file, or adds to its end.
 func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
 		return models.ToolResult{}, err
@@ -46,20 +46,33 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return failedResult(fmt.Sprintf("Cannot write %s: %v.", target.rel, err), target.meta()), nil
 	}
-	created, err := writeAtomic(target.real, []byte(args.Content))
+	content := args.Content
+	if args.Append {
+		content = string(old) + args.Content
+	}
+	created, err := writeAtomic(target.real, []byte(content))
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot write %s: %v.", target.rel, err), target.meta()), nil
 	}
-	added, removed := lineCounts(string(old), args.Content)
+	added, removed := lineCounts(string(old), content)
 	meta := target.changed(added, removed)
 	if created {
 		meta[contract.MetaCreated] = "true"
 	}
-	text := fmt.Sprintf("Wrote %s (+%d -%d)", target.rel, added, removed)
-	if lines := len(splitLines(string(old))); 2*removed < lines {
-		text += fmt.Sprintf("\nThis write kept %d of the %d lines of %s. When most of a file stays, edit sends only the lines that change.", lines-removed, lines, target.rel)
+	return okResult(writeText(target.rel, args, len(splitLines(string(old))), added, removed), meta), nil
+}
+
+// writeText is the text of a write's result: what it did and its counts, and
+// a note when a write over a file of lines kept more than half of them.
+func writeText(rel string, args contract.WriteArgs, lines, added, removed int) string {
+	if args.Append {
+		return fmt.Sprintf("Appended to %s (+%d -%d)", rel, added, removed)
 	}
-	return okResult(text, meta), nil
+	text := fmt.Sprintf("Wrote %s (+%d -%d)", rel, added, removed)
+	if 2*removed < lines {
+		text += fmt.Sprintf("\nThis write kept %d of the %d lines of %s. When most of a file stays, edit sends only the lines that change.", lines-removed, lines, rel)
+	}
+	return text
 }
 
 // target is a path a write or an edit changes.

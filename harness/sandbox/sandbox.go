@@ -97,8 +97,8 @@ func (s *Sandbox) Tools() []models.Tool {
 const (
 	readDescription = "Reads a text file and returns its lines as they are. It returns at most 2,000 lines or 30 KiB; " +
 		"when lines remain it ends with a line that gives the offset to read on from."
-	writeDescription = "Creates a file, or replaces its whole content, creating " +
-		"missing directories. To change part of a file, use edit."
+	writeDescription = "Creates a file, or replaces its whole content, creating missing directories; with append, " +
+		"adds content at the end of the file instead. To change part of a file, use edit."
 	editDescription = "Replaces one exact piece of text in a file: old_text must match the file exactly and be " +
 		"found once, or set replace_all to replace every place it is found. For several changes, make several calls."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +

@@ -55,6 +55,28 @@ func TestWriteReplacesKeepingMode(t *testing.T) {
 	}
 }
 
+// A write with append adds its content after the last byte of the file, says
+// so with no note, and creates a missing file.
+func TestWriteAppends(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	path := filepath.Join(ws, "notes.md")
+	writeFile(t, path, "a\nb\nc\n")
+	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "notes.md", Content: "d\n", Append: true})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := textOf(r); got != "Appended to notes.md (+1 -0)" {
+		t.Fatalf("text = %q", got)
+	}
+	if got := readFile(t, path); got != "a\nb\nc\nd\n" {
+		t.Fatalf("content = %q", got)
+	}
+
+	r = call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "new.md", Content: "first\n", Append: true})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if r.Metadata[contract.MetaCreated] != "true" || readFile(t, filepath.Join(ws, "new.md")) != "first\n" {
+		t.Fatalf("metadata = %v", r.Metadata)
+	}
+}
+
 // A write outside the workspace, by an absolute path, a relative path that
 // leaves it, or a symbolic link, succeeds and reports the absolute path.
 func TestWriteAnywhere(t *testing.T) {
