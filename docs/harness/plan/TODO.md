@@ -105,3 +105,10 @@ Each waits for a measurement or for the checkpoint that takes it.
 ### [P2][IDEA] Agents that watch a conversation in the background
 
 - An idle helper Session costs a goroutine and its metadata, so a watcher Agent could audit the Context's growth, check assumptions or summarize a long background task.
+
+### [P2][IDEA] Read a large file or an image in a fork
+
+- **Why (the maintainer, 2026-12-04)**: an image is mostly read for what it tells and used once, and the whole of it carries little the Session needs later. A fork shares the Session's prefix, so it reads the image with the Context from the cache, and hands back a conclusion; the Session keeps a line and goes on, its Context unfilled and its cache whole.
+- **Today**: `read` returns an image into the Session itself, and a compaction turns an old image into a line of text ([F3.1: Read a file](../features/F3-tools.md#f31-read-a-file)); `spawn_agent` is not built.
+- **Open**: what tells the model that a fork is worth it, since the model chooses; an image that is the work itself, such as a screenshot to compare or a page to rebuild, stays in the Session. A lighter way, a `read` that asks the model a question with the prefix and returns text alone, would make a tool call a model, and is not preferred.
+- **For**: [CP11: Many agents](ROADMAP.md#cp11-many-agents), [F3.3: Protocol tools](../features/F3-tools.md#f33-protocol-tools).
