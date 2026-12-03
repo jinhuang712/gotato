@@ -31,6 +31,9 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := choose(c.files)
+		if c.name == "a task" && !slices.Equal(got.files, []string{"eval/tasks/sort-downloads/"}) {
+			t.Errorf("a task's files are named %v, want its folder once", got.files)
+		}
 		if !slices.Equal(got.light, c.light) || !slices.Equal(got.heavy, c.heavy) || !slices.Equal(got.tasks, c.tasks) {
 			t.Errorf("%s: chose light %v, heavy %v, tasks %v; want %v, %v, %v", c.name, got.light, got.heavy, got.tasks, c.light, c.heavy, c.tasks)
 		}
@@ -97,5 +100,13 @@ func TestChangedNeedsACapToPlay(t *testing.T) {
 	}
 	if _, err := parseChangedFlags([]string{"--max-cost", "0.5", "extra"}, io.Discard); err == nil {
 		t.Error("an extra argument was accepted")
+	}
+}
+
+// A name of git's output under -z may hold a space.
+func TestSplitNamesKeepsSpaces(t *testing.T) {
+	got := splitNames("a/CV draft.docx\x00b.go\x00")
+	if !slices.Equal(got, []string{"a/CV draft.docx", "b.go"}) {
+		t.Errorf("split into %q", got)
 	}
 }

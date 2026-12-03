@@ -63,20 +63,26 @@ type choice struct {
 	light, heavy []string
 	// tasks are the ids of the changed tasks, played with the light part.
 	tasks []string
-	// files are the changed files that chose something.
+	// files are the changed files that chose something, a task's by its
+	// folder.
 	files []string
 }
 
 // empty reports whether the choice runs nothing.
 func (c choice) empty() bool { return len(c.light)+len(c.heavy)+len(c.tasks) == 0 }
 
-// choose reads what files run.
+// choose reads what files run. A changed task's files are named by its
+// folder, once.
 func choose(files []string) choice {
 	var c choice
 	for _, f := range files {
-		if !runsNothing(f) && c.add(f) {
-			c.files = append(c.files, f)
+		if runsNothing(f) || !c.add(f) {
+			continue
 		}
+		if id, ok := changedTask(f); ok {
+			f = tasksDir + id + "/"
+		}
+		c.files = addOnce(c.files, f)
 	}
 	return c
 }
@@ -205,7 +211,7 @@ func changedCommand(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	c := choose(files)
-	fmt.Fprintf(out, "changed since %s: %d files, %d of them choose trials\n", base, len(files), len(c.files))
+	fmt.Fprintf(out, "changed since %s: %d files, of which these choose trials:\n", base, len(files))
 	if c.empty() {
 		fmt.Fprintln(out, "no trial: nothing touched changes what the model sees or does")
 		return nil
@@ -283,17 +289,29 @@ func changedFiles(root, base string) ([]string, string, error) {
 	}
 	var files []string
 	for _, args := range [][]string{
-		{"diff", "--name-only", base + "...HEAD"},
-		{"diff", "--name-only", "HEAD"},
-		{"ls-files", "--others", "--exclude-standard"},
+		{"diff", "--name-only", "-z", base + "...HEAD"},
+		{"diff", "--name-only", "-z", "HEAD"},
+		{"ls-files", "-z", "--others", "--exclude-standard"},
 	} {
 		text, err := git(root, args...)
 		if err != nil {
 			return nil, "", err
 		}
-		files = addOnce(files, strings.Fields(text)...)
+		files = addOnce(files, splitNames(text)...)
 	}
 	return files, base, nil
+}
+
+// splitNames is the paths of git's output under -z, which ends each with a
+// NUL and quotes none, so a name may hold a space.
+func splitNames(text string) []string {
+	var names []string
+	for name := range strings.SplitSeq(text, "\x00") {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // git runs a git command in dir and returns its output, trimmed.
@@ -314,12 +332,11 @@ func printChoice(out io.Writer, p changedPlan) {
 	for _, f := range p.files {
 		fmt.Fprintf(out, "  %s\n", f)
 	}
-	why := append(slices.Clone(p.light), p.tasks...)
-	fmt.Fprintf(out, "light, 1 trial each (Tier 1), %s, with %s: %s, about $%.4f\n",
-		strings.Join(why, ", "), p.model, ids(p.lightTasks), estimate(p.baseline.report, p.lightTasks, 1))
+	fmt.Fprintf(out, "light (Tier 1, 1 trial each, %s, about $%.4f): %s\n",
+		p.model, estimate(p.baseline.report, p.lightTasks, 1), ids(p.lightTasks))
 	if len(p.heavyTasks) > 0 {
-		fmt.Fprintf(out, "heavy, %d trials each (Tier 2), %s, for the maintainer to approve: %s, about $%.4f\n",
-			heavyTrials, strings.Join(p.heavy, ", "), ids(p.heavyTasks), estimate(p.baseline.report, p.heavyTasks, heavyTrials))
+		fmt.Fprintf(out, "heavy (Tier 2, %d trials each, for the maintainer to approve, about $%.4f): the suites %s: %s\n",
+			heavyTrials, estimate(p.baseline.report, p.heavyTasks, heavyTrials), strings.Join(p.heavy, ", "), ids(p.heavyTasks))
 	}
 	fmt.Fprintf(out, "baseline: %s\n", p.baseline.path)
 }
