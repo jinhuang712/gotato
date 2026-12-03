@@ -20,7 +20,7 @@ Roadmap
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
 ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
-├── 🟨 CP5: Tools — images and documents, changed files, the Scratchpad
+├── 🟨 CP5: Tools — viewing an image, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
 ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
 ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
@@ -137,7 +137,7 @@ The tools of everyday work: read what a person hands over, change files they can
 
 **Delivers** (3):
 
-- [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file): images and documents too.
+- [F3.7: View an image](../features/F3-tools.md#f37-view-an-image), designed first as a feature of its own ([How view is designed](TODO.md#p2discussion-how-view-is-designed)); every wire carries an image in a tool result since 2026-12-04.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
 

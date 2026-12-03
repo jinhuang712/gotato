@@ -69,7 +69,7 @@ func checkReadable(path string) string {
 	if info.IsDir() {
 		return fmt.Sprintf("%s is a directory. List it with bash, for example: ls -la %s", path, path)
 	}
-	// [LIMITATION] images are not passed to the model yet, so read refuses them like a binary file.
+	// [LIMITATION] read returns text alone, and no tool shows an image to the model until view is built.
 	if slices.Contains(imageExtensions, strings.ToLower(filepath.Ext(path))) {
 		return fmt.Sprintf("%s is an image, and read returns text only. Inspect it with bash, for example: file %s", path, path)
 	}

@@ -25,6 +25,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 ### Context
 
+- Changed: The estimate counts an image by its pixels, width times height over 750 tokens, or 1,600 tokens when its size cannot be read; it counted its bytes, a 500 KB screenshot as 125,000 tokens.
 - Breaking: `context_built` and the inspection's Report carry the request part by part, as `parts`, each a `core.ContextPart` of a kind, a name and tokens; they carried five numbers, `estimate_system_tokens`, `estimate_tool_defs_tokens`, `estimate_segments_tokens`, `estimate_history_tokens` and `estimate_tool_results_tokens`, and `core.ContextEstimate` is gone.
 - Added: The parts tell apart each tagged Context block of the instruction, each Tool or ToolSet, each Segment, and the calls and results of each Tool, and `ContextPartKind.Group` says whether a part is fixed, mergeable or closable.
 - Added: The Report gives `compact_soft_ceiling_tokens` and `window_tokens` beside `compact_ceiling_tokens`.

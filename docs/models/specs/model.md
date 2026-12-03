@@ -77,7 +77,7 @@ The reply is a Message put together event by event, and each delta is also sent 
 
 A `wire.API` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies. A new protocol is one type outside Gotato, passed to `wire.New`: it reuses the connection, the retry and the classifier, and no vendor SDK enters your service. Nothing under the wire reads its bytes, so the wire keeps the rule that a request only grows at its end for its own bytes.
 
-The table shows how the facts steer a shipped wire.
+The table shows how the facts steer a shipped wire, and where each wire puts an image of a Tool Result.
 
 | Fact | Chat Completions | Responses | Anthropic Messages |
 |---|---|---|---|
@@ -86,6 +86,7 @@ The table shows how the facts steer a shipped wire.
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
 | `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
 | `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
+| An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output` | an `image` block in the `tool_result` |
 
 ### The connection
 

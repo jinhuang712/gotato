@@ -7,7 +7,8 @@ F3: Tools
 ├── F3.3: Protocol tools — update_session, load_skill, spawn_agent, send_message, read_agent
 ├── F3.4: Shell and shared sandbox — foreground/background commands (covers file & content search)
 ├── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
-└── F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session
+├── F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session
+└── F3.7: View an image — an image to the model, with the work on it done by the tool
 ```
 
 The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
@@ -16,16 +17,15 @@ The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox
 
 ## F3.1: Read a file
 
-The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger. Images and documents a person hands over, such as a photo, a PDF or an office file, are planned for `read`; today an image is refused.
+The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger. `read` returns text alone, and refuses an image, which is [F3.7: View an image](#f37-view-an-image)'s.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
-**Stories** (2):
+**Stories** (1):
 
 - The person asks about a file or document, and only the needed ranges enter Context while `Files` in Overview tracks what was read.
-- The person hands over a scanned receipt or a PDF report, and the Agent reads what it shows.
 
 ---
 
@@ -111,3 +111,18 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 - An export prints 3,000 lines; the Agent reads its start and its end in the result, and searches the whole of it in the Scratchpad.
 - The Agent drafts a script in its Scratchpad, runs it, and leaves no file of its own in the person's folder.
 - The person deletes a conversation, and the files its commands left go with it.
+
+---
+
+## F3.7: View an image
+
+`view` gives the model an image a person hands over, such as a photo, a scanned receipt or a screenshot, and does the work on it that the model would otherwise script: a format the model cannot take is converted, a large image is shrunk, and a part of it can be cut out to see its detail. The image goes to the model inside the tool's result, which every wire carries since 2026-12-04, and stays in the Context until a compaction turns it into a line of text; the model views it again when it needs it. How `view` is designed is open ([How view is designed](../plan/TODO.md#p2discussion-how-view-is-designed)).
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person hands over a photo of a receipt, and the Agent views it whole, then the line with the total, and files the amount.
+- The person drops a screenshot of an error, and the Agent reads what it shows.
