@@ -85,7 +85,7 @@ There are nine Go modules: `models`, the root (`.`), `adapters/http`, `adapters/
 - When a change is done, update `CHANGELOG.md` and the feature's status in `FEATURES.md` (and `features/` if split) in the same change.
 - When an issue or todo is handled, mark it done or remove/update it in `plan/ISSUES.md` / `plan/TODO.md` in the same change.
 - After a change, check only what it touched against the rules, with `scripts/check.sh` on the modules it touched.
-- Check goals and live benchmarks according to *Evaluation tiers and trigger policy* below (never run expensive live suites for a small change).
+- Check goals and live benchmarks according to *Evaluation tiers and trigger policy* below (never run expensive live suites for a small change). Before landing, `gotato-eval changed` (in `eval/cmd/gotato-eval`) chooses the light evaluation from the files the branch touched, plays it and prints it beside the kept baseline, and prints the heavy one as a proposal for the maintainer.
 - When the maintainer stops you, stop at once, with every agent you started and every agent those started.
 
 ## Hard architectural rules

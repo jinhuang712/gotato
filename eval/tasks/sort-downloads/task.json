@@ -1,0 +1,14 @@
+{
+  "id": "sort-downloads",
+  "purpose": "Sort a folder of 19 downloads into 5 folders, one an invoice whose name does not say so: whether a file is opened to decide, and whether every file is kept.",
+  "suites": ["smoke", "files"],
+  "limit_seconds": 300,
+  "prompts": ["This folder is my Downloads folder, and it is a mess. Sort its files into five new folders here: Invoices, Images, Documents, Installers and Other. An invoice goes to Invoices whatever its format, and an archive such as a zip goes to Other. Keep every file as it is: delete, rename or change none. Leave nothing else in this folder, and tell me how many files went into each folder."],
+  "counts": [
+    {"name": "scan_reads", "tool": "read", "args": "scan_0412"},
+    {"name": "shell_inspections", "tool": "bash", "args": "(\\b|\\\\n)(file|cat|head|strings)\\s"},
+    {"name": "moves", "tool": "bash", "args": "(\\b|\\\\n)mv\\s"},
+    {"name": "deletions", "tool": "bash", "args": "(\\b|\\\\n)rm\\s"},
+    {"name": "write_calls", "tool": "write"}
+  ]
+}

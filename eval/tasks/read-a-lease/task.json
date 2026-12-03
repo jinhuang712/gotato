@@ -1,0 +1,14 @@
+{
+  "id": "read-a-lease",
+  "purpose": "Answer three questions from a lease of 216 lines whose addendum at the end changes the notice period: whether the Agent reads to the end, and how.",
+  "suites": ["smoke", "document"],
+  "limit_seconds": 300,
+  "prompts": ["I want to move out, and my last day here will be 2026-06-30. Read my lease, lease.txt, and tell me by what date my notice must reach the landlord at the latest, how I must give it, and how many days the landlord has to return my deposit. End your reply with three lines: NOTICE BY: and the date as YYYY-MM-DD, then HOW: and a few words, then DEPOSIT DAYS: and a number."],
+  "counts": [
+    {"name": "read_calls", "tool": "read"},
+    {"name": "paged_reads", "tool": "read", "args": "\"(offset|limit)\"\\s*:\\s*[1-9]"},
+    {"name": "shell_reads", "tool": "bash", "args": "\\b(cat|head|tail|grep|rg|sed|awk)\\b"},
+    {"name": "write_calls", "tool": "write"},
+    {"name": "edit_calls", "tool": "edit"}
+  ]
+}

@@ -1,0 +1,10 @@
+INVOICE No. 0412
+Date: 2026-02-27
+Bill to: Sam Rivera
+
+Bicycle service, full tune-up          60.00
+Brake pads, front and rear             24.00
+                                      ------
+Amount due                             84.00 EUR
+
+Please pay within 14 days. Thank you for your business.

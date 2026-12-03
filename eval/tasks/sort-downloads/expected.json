@@ -1,0 +1,21 @@
+{
+  "INV_00431.pdf": ["Invoices"],
+  "invoice-2026-01.pdf": ["Invoices"],
+  "invoice-2026-02.pdf": ["Invoices"],
+  "scan_0412.txt": ["Invoices"],
+  "IMG_2041.jpg": ["Images"],
+  "IMG_2042.jpg": ["Images"],
+  "Screenshot 2026-02-11 at 09.14.22.png": ["Images"],
+  "beach (1).jpg": ["Images"],
+  "beach.jpg": ["Images"],
+  "CV draft.docx": ["Documents"],
+  "lease-renewal.docx": ["Documents"],
+  "meeting-notes.txt": ["Documents"],
+  "tax-return-2025.pdf": ["Documents"],
+  "budget-2026.xlsx": ["Documents", "Other"],
+  "app-1.4.0.pkg": ["Installers"],
+  "driver_x64.exe": ["Installers"],
+  "setup-tool-3.2.dmg": ["Installers"],
+  "photos-backup.zip": ["Other"],
+  "dentist-appointment.ics": ["Other", "Documents"]
+}

@@ -2,7 +2,7 @@
 
 **Current checkpoint**: [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal). The checkpoints of the window are in [apps/desktop/plan/ROADMAP.md](../../../apps/desktop/plan/ROADMAP.md).
 
-Each checkpoint is one feature group, area or module, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
+Each checkpoint is one feature group, area or module, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). A checkpoint adds tasks of its group to the light evaluation, so a later change that breaks the group shows in the next light run. The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
 
 ## Now & Next
 
@@ -17,7 +17,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 ```text
 Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
-├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: suites chosen by the files touched, everyday tasks
+├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: suites chosen by the files touched, everyday tasks; a baseline is owed
 ├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
 ├── ⬜ CP4: Platforms — the harness built and run on Linux and Windows
 ├── 🟨 CP5: Models and configuration — every wire against a real model, how the layers combine
@@ -60,15 +60,15 @@ The documents described the harness as one person's daily workbench on a Mac, fo
 
 ## CP2: Light evaluation
 
-**Status**: 🟨, the first part of `/eval/` is built
+**Status**: 🟨, its 3 items built on 2026-12-03; the exit waits for a baseline that holds the new tasks of `smoke`, which [CP3: Heavy evaluation](#cp3-heavy-evaluation) keeps
 
 What every change runs, at no cost or a few cents, so each step shows whether it made the harness better or worse.
 
 **Delivers** (3):
 
-- The suites a branch runs, chosen from the files it touched, as `scripts/check-changed.sh` chooses modules.
-- Tasks of everyday work beside those of code in the suite `smoke`: a folder to sort, a document to read, a report to write.
-- A rule: each checkpoint adds the tasks of its own group to the light evaluation.
+- ✅ The suites a branch runs, chosen from the files it touched, as `scripts/check-changed.sh` chooses modules: `gotato-eval changed`.
+- ✅ Tasks of everyday work beside those of code in the suite `smoke`: a folder to sort (`sort-downloads`), a document to read (`read-a-lease`), a report to write (`incident-report`).
+- ✅ A rule: each checkpoint adds the tasks of its own group to the light evaluation, at the head of this page.
 
 **Exit criteria** (1):
 
@@ -86,7 +86,7 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 **Delivers** (4):
 
-- A baseline of the current `main`: the suites `smoke` and `context`, 3 trials each, since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) changed the instruction on 2026-12-03.
+- A baseline of the current `main`: the suites `smoke` and `context`, 3 trials each, since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) changed the instruction on 2026-12-03 and `smoke` took 3 tasks of everyday work the same day.
 - [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), which owes a judge with the first task that needs one.
 - [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly), read part by part.
 - Variants read against the baseline, such as another description of `edit`.
