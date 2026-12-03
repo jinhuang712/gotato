@@ -9,7 +9,7 @@ The backend comes first.
 ### [P2][DISCUSSION] How the Context grows more slowly
 
 - **Today**: a read returns at most 30 KiB or 2,000 lines, a command 16 KiB or 2,000 lines with the whole of a longer output in a file, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
-- **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. That rate is the model's for every kind of text, not the output's: on 414 texts of the recorded runs `claude-haiku-5-5` counted 1 token for 2.25 bytes ([decision 065](../../runtime/plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)). The reasoning of earlier Rounds added nothing the count shows.
+- **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. That rate is the model's for every kind of text, not the output's: on 414 texts of the recorded runs `claude-haiku-5-5` counted 1 token for 2.25 bytes ([F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part)). The reasoning of earlier Rounds added nothing the count shows.
 - **Second reading (2026-12-03)**: in 3 runs of a task whose test run prints 3,362 lines, the model never read the saved output, neither with the read the cut names nor whole: each time it ran the command again behind a filter, which returned about 550 bytes.
 - **Open**: what slows the growth from tool results, whether the same holds in daily work, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
 - **Third reading (2026-12-03)**: one run of a task of 8 prompts, 35 requests with `claude-haiku-5-5`, read as a curve. The prompt grew from 2,648 to 31,271 tokens in a straight line, 842 tokens a request; 95% of the prompt tokens were read from the cache, and no request broke the cache; about a third of the growth came with Tool Results, by an estimate. No compaction came.
@@ -40,8 +40,40 @@ Each waits for a measurement, for daily use, or for a concrete need.
 
 ### [P2][DISCUSSION] What shape the extension host takes
 
-- **Open**: whether extensions in Go and declarative UI components compile into the harness, run as external MCP or service endpoints, or run as plugins.
-- **Waits for**: daily work to show concrete extension shapes; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries).
+- **Today**: the harness's services and tools are compiled into the Daemon, and rules and skills swap by snapshot at the next Run ([F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)). The runtime's MCP adapter can hand a Session an MCP server's tools as a ToolSet, but the harness connects no MCP server yet, and nothing starts or stops an extension on demand.
+- **Direction under discussion (2026-12-03)**: an extension, an MCP server among them, is a service of the harness like its six, so hot reload, activation and deactivation on demand come from the mechanisms the Daemon already has, with no new one. The table shows each mechanism and what it gives an extension.
+
+  | Mechanism | Today | For an extension |
+  |---|---|---|
+  | The registry's snapshot | rules and skills swap at the next Run | an extension declared there reloads at the next Run |
+  | A start on first use | a Client starts the Daemon when no socket answers | the first Run that uses an extension starts it |
+  | The end with the last lease | the Daemon exits when no lease is left | an extension no Run holds stops after a grace period |
+  | The drain | an old Daemon drains its Runs to a Safe Point | an old version serves its Runs to their end, then stops |
+  | One contract, any place | the services run in-process on a desk and over the network on a server | an extension of ours compiles in, another's runs as a process of its own, and on a server either is a network service |
+
+- **One process per extension**: every Session shares it, as the MCP Pool shares a server ([F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)), so the cost grows with the extensions and not with the Sessions.
+- **Why a process for an extension of someone else**: only a process can be stopped with all its memory returned to the system, and fail without the Daemon.
+- **Reading (2026-12-03)**: the same small extension loaded 10 times in four ways, on one Mac with Go 1.27.4, one run each. The table shows what each costs.
+
+  | Way | The first | Each more | Once all are stopped |
+  |---|---|---|---|
+  | A Go process over stdio | 5.3 MB; 2.7 ms to its first reply | 5.3 MB | all returned to the system |
+  | WebAssembly under `wazero` v1.12.0, the guest built by Go (1.8 MB) | 34 MB; 299 ms to compile | 2.3 MB | 57 MB still held, against 9.5 MB idle |
+  | Go source under the `yaegi` v0.16.3 interpreter | 3.9 MB; 2.8 ms | 1.8 MB | 38.9 MB still held, and a goroutine it started still runs |
+  | Go's `plugin` package | not measured: a plugin "is only initialized once, and cannot be closed", and it must be built with the program's exact toolchain and dependencies | | |
+
+- **Beside it**: an idle Node process holds 42 to 44 MB and an idle Bun process 12 MB, the cost of one process per extension in a harness written in TypeScript; the two such harnesses read on 2026-12-03 load their extensions into their own process instead. A WebAssembly guest built by a smaller compiler such as TinyGo may cost much less, not yet measured, and the worth of WebAssembly is its sandbox, an extension reaching only what the host gives it, more than its memory.
+- **The hooks of the runtime**: the table shows which of the runtime's Extensions a process could serve, by how the Loop calls them.
+
+  | Extension | Called | From a process |
+  |---|---|---|
+  | `ToolSource` | per tool call | as MCP already does |
+  | an `EventSource` subscriber | per Event, without waiting | as the Events' stream already does |
+  | `PreToolUse`, `PostToolUse` | per tool call, waited on | one more round trip per call, its time not yet measured |
+  | `ContextBuilder`, `ContextTransformer` | every Turn, waited on | possible, though a change to the prompt's prefix breaks the cache |
+
+- **Open**: the contract of a hook the Loop waits on, since tools have MCP and Events have their stream and nothing yet carries `PreToolUse` between processes; and whether extensions in Go and declarative UI components take this shape.
+- **Waits for**: daily work to show concrete extension shapes; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), and the MCP Pool of [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers) takes the start on first use and the end with the last lease when it is built.
 
 ### [P2][DISCUSSION] When the file store gives way to SQLite
 
