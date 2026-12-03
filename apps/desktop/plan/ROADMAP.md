@@ -8,9 +8,13 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 - **Met (`✅ CP1`):** all 5 criteria, the last on 2026-11-30, when the maintainer opened the app on screen with a real model.
 - **Built ahead of its checks (`🟨 CP2`, `🟨 CP4`):** the window as a Client of the Daemon, tool cards, progress, the queue, the Overview pane and the Settings view. Its checks are offscreen window tests and one end-to-end test; [FEATURES.md](../FEATURES.md) names the gap of each item.
-- **Next, the backend first (2026-12-02):**
-  - **Window track (`🟨 CP2`):** owed: [CP2.1](#cp21-acceptance-for-the-window) — [I2](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps) (desktop app baselines), [I3](ISSUES.md#i3-a-frame-time-probe) (frame-time probe), [I4](ISSUES.md#i4-offscreen-tests-of-the-conversation-window) (offscreen tests). Every item that designs or redesigns a part of the window waits behind the backend, in [TODO.md](TODO.md#design-of-the-window).
-  - The window's track and the harness's join at **`🟨 CP4`** (Daily tool 0.1: Client–Daemon self-spawn over per-PID Unix sockets + `adapters/http` SSE, 30m/cold-cache `Set Aside`, Multi-Agent Orchestration, Objective vs Semantic state, conversation-only UI + `Overview` sidebar). Owed: the upgrade beside a running Daemon, the MCP pool and sub-agents.
+- **Next, by stage (2026-12-03):** all work follows the nine stages of the root `ROADMAP.md`, where daily use leads: the maintainer works in this app every day, and what stops that work comes first. Every item that designs or redesigns a part of the window waits for stage 6. The app's items, by stage:
+  - **1. Use it every day:** [I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model), which the first day on a lit screen closes.
+  - **2. Clear what stops daily work:** [I22: The window folds the progress when a Run settles](ISSUES.md#i22-the-window-folds-the-progress-when-a-run-settles), [I18: A link or a path in the conversation cannot be clicked](ISSUES.md#i18-a-link-or-a-path-in-the-conversation-cannot-be-clicked), [I14: An idle window builds its whole view at each blink of the caret](ISSUES.md#i14-an-idle-window-builds-its-whole-view-at-each-blink-of-the-caret) and [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened), then what the log of the days adds.
+  - **3. Check against real days:** [CP4.1: Acceptance for daily use](#cp41-acceptance-for-daily-use), its scripts written from the days, then [CP2.1: Acceptance for the window](#cp21-acceptance-for-the-window).
+  - **4. Finish what 0.1 owes:** [CP4.3: Tool calls, progress, and control of a Run](#cp43-tool-calls-progress-and-control-of-a-run) and [CP4.4: Inspection](#cp44-inspection), with the harness's MCP pool and sub-agents.
+  - **6. Design the window:** the discussions of [TODO.md](TODO.md#design-of-the-window), one at a time and in their order, then [I13: The prototype pages are behind the window](ISSUES.md#i13-the-prototype-pages-are-behind-the-window), [CP2.2: Conversation shell](#cp22-conversation-shell) and [CP2.3: Composer](#cp23-composer).
+  - **7. Judge and release Gotato Desktop 0.1:** [CP2.4: Judgement of the window](#cp24-judgement-of-the-window) and [CP4.5: Judgement of daily use](#cp45-judgement-of-daily-use), which a working day closes.
 
 ---
 
@@ -62,9 +66,9 @@ One window on one Session reaches a real model, and a headless command runs one 
 
 ## CP2: The native window holds a conversation
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
-Not started. Proves that pure-Go native UI can carry an entire workday conversation cleanly without falling back to a webview. Failing UI behavior is fixed in `window/` or MyGo until every check passes.
+Proves that pure-Go native UI can carry an entire workday conversation cleanly without falling back to a webview. Failing UI behavior is fixed in `window/` or MyGo until every check passes.
 
 **Exit criteria** (4):
 
@@ -167,9 +171,9 @@ Runs every window check again and records Gotato Desktop against desktop app bas
 
 ## CP4: The daily tool, 0.1
 
-**Status**: ⬜
+**Status**: 🟨, a first cut built ahead of its checks
 
-Not started. Joins the native window Client and the decoupled Daemon cluster into Gotato Desktop 0.1 for daily work.
+Joins the native window Client and the decoupled Daemon cluster into Gotato Desktop 0.1 for daily work.
 
 **Exit criteria** (5):
 
