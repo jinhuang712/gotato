@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -211,94 +210,6 @@ func (a *Session) assembleTurn(ctx context.Context, snapshot ContextSnapshot) (M
 	return built, request, prefix, nil
 }
 
-// ContextEstimate is an estimate, in tokens, of what each part of a request
-// weighs. It uses the one rule the code already uses (the bytes of the JSON
-// encoding, over 4, rounded up), so the parts add up to the estimate of the
-// whole request within a few tokens of rounding.
-type ContextEstimate struct {
-	// System is the instruction.
-	System int
-	// ToolDefs is the tool definitions of the request.
-	ToolDefs int
-	// Segments is the Segment and Recap Messages, and the lines that stand
-	// for the Tool calls a Segment closed over.
-	Segments int
-	// History is the user and assistant Messages, and Notices.
-	History int
-	// ToolResults is the Messages that carry a Tool Result.
-	ToolResults int
-}
-
-// Total is the sum of the parts.
-func (e ContextEstimate) Total() int {
-	return e.System + e.ToolDefs + e.Segments + e.History + e.ToolResults
-}
-
-// estimateRequest estimates the parts of the request built from built and
-// request: the instruction and the tools come from request, the Messages from
-// built, sorted by what they are. A Message is sized as the model receives it
-// (see ForModel).
-func estimateRequest(built ModelContext, request models.ModelRequest) ContextEstimate {
-	return estimateContext(built, ForModel(built.Messages), request)
-}
-
-// estimateContext is estimateRequest with sent, the Messages of built as
-// ForModel reduces them: one for each Message of built that is not cut off, in
-// the same order.
-func estimateContext(built ModelContext, sent []models.Message, request models.ModelRequest) ContextEstimate {
-	tools, _ := json.Marshal(request.Tools)
-	est := ContextEstimate{
-		System:   estimatedTokens(len(request.SystemInstructions)),
-		ToolDefs: estimatedTokens(len(tools)),
-	}
-	// The array's two brackets count with the history; each Message counts
-	// its own comma, which the newline Encode ends it with stands for.
-	segments, history, results := 0, jsonBracketsBytes, 0
-	var encoded bytes.Buffer
-	encoder := json.NewEncoder(&encoded)
-	next := 0
-	for i := range built.Messages {
-		message := &built.Messages[i]
-		if message.StopReason == models.StopReasonCutOff {
-			continue
-		}
-		encoded.Reset()
-		_ = encoder.Encode(&sent[next])
-		next++
-		size := encoded.Len()
-		switch {
-		case message.ToolResult != nil:
-			results += size
-		case isSegmentMessage(message):
-			segments += size
-		default:
-			history += size
-		}
-	}
-	est.Segments, est.History, est.ToolResults = estimatedTokens(segments), estimatedTokens(history), estimatedTokens(results)
-	return est
-}
-
-// bytesPerToken is the bytes estimateRequest counts as one token.
-const bytesPerToken = 4
-
-// estimatedTokens is the tokens estimateRequest counts for n bytes, rounded up.
-func estimatedTokens(n int) int {
-	return (n + bytesPerToken - 1) / bytesPerToken
-}
-
-// isSegmentMessage reports whether a Message renders a Segment: it holds a
-// Part of the segment, recap or tool_calls tag.
-func isSegmentMessage(message *models.Message) bool {
-	for _, part := range message.Parts {
-		switch part.Metadata[MetaTag] {
-		case TagSegment, TagRecap, TagToolCalls:
-			return true
-		}
-	}
-	return false
-}
-
 // turnBuild is the request of a Turn with what it was built from.
 type turnBuild struct {
 	snapshot ContextSnapshot
@@ -339,14 +250,7 @@ func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 		SystemBytes:      len(b.request.SystemInstructions),
 		Tools:            len(b.request.Tools),
 	}
-	// The request's Messages are the built ones as ForModel reduces them
-	// (assembleRequest), so they are sized as they are.
-	estimate := estimateContext(b.built, b.request.Messages, b.request)
-	contextBuilt.EstimateSystemTokens = estimate.System
-	contextBuilt.EstimateToolDefsTokens = estimate.ToolDefs
-	contextBuilt.EstimateSegmentsTokens = estimate.Segments
-	contextBuilt.EstimateHistoryTokens = estimate.History
-	contextBuilt.EstimateToolResultsTokens = estimate.ToolResults
+	contextBuilt.Parts = contextParts(b.built, b.request)
 	// The builder's Metadata keeps its own key, so it can never replace
 	// a count above with its string form.
 	if len(b.built.Metadata) > 0 {

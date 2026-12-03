@@ -166,7 +166,7 @@ Opened via `⇧⌘I`, `Overview → Context → Open Context Profile ↗`, click
 └─────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Data contract:** Reads Runtime's `context_built` (`estimate_system_tokens`, `estimate_tool_defs_tokens`, `estimate_segments_tokens`, `estimate_history_tokens`, `estimate_tool_results_tokens`, `prefix_hash`), live `inspect` when idle (shows subtle non-blocking note when `busy`), Record Segments/Recaps, and Daemon `pricing.yaml` math.
+- **Data contract:** Reads Runtime's `context_built` (`parts`, each a kind, a name and tokens, summed into the five sections above; `prefix_hash`), live `inspect` when idle (shows subtle non-blocking note when `busy`), Record Segments/Recaps, and Daemon `pricing.yaml` math.
 
 ## Settings and Config Pages (`S6`)
 

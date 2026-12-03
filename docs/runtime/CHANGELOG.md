@@ -23,6 +23,14 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: `examples/larkbot` left the repository, and the tag `v0.3.0` keeps it.
 - Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
 
+### Context
+
+- Breaking: `context_built` and the inspection's Report carry the request part by part, as `parts`, each a `core.ContextPart` of a kind, a name and tokens; they carried five numbers, `estimate_system_tokens`, `estimate_tool_defs_tokens`, `estimate_segments_tokens`, `estimate_history_tokens` and `estimate_tool_results_tokens`, and `core.ContextEstimate` is gone.
+- Added: The parts tell apart each tagged Context block of the instruction, each Tool or ToolSet, each Segment, and the calls and results of each Tool, and `ContextPartKind.Group` says whether a part is fixed, mergeable or closable.
+- Added: The Report gives `compact_soft_ceiling_tokens` and `window_tokens` beside `compact_ceiling_tokens`.
+- Fixed: The estimate of a request counts the bytes the model reads, once; it counted a Tool Result's text twice, a reasoning signature and the JSON around each Message, and a user message a Segment kept word for word as history.
+- Changed: What came after the last reply counts at the rate of the provider's count of the request that reply answered, at most a token a byte; it counted 4 bytes a token.
+
 ### Compaction
 
 - Added: A Session past the soft ceiling compacts as soon as its Run ends, or before the next Run's first call when a message came first or the host keeps no warm copy. The soft ceiling is `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.

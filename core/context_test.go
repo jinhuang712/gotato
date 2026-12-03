@@ -61,8 +61,11 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 	if built.Strategy != "last_only" || built.Messages != 1 || built.SourceMessages != 3 || built.SelectedMessages != 1 {
 		t.Fatalf("ContextBuilt = %+v", *built)
 	}
-	if built.EstimateSystemTokens == 0 || built.EstimateHistoryTokens == 0 || built.EstimateSegmentsTokens != 0 || built.EstimateToolResultsTokens != 0 {
-		t.Fatalf("ContextBuilt estimates = %+v", *built)
+	// The builder kept the last user message: the instruction and that message
+	// are the parts.
+	if len(built.Parts) != 2 || built.Parts[0].Kind != ContextPartKindInstruction || built.Parts[1].Kind != ContextPartKindUser ||
+		built.Parts[0].Tokens == 0 || built.Parts[1].Tokens == 0 {
+		t.Fatalf("ContextBuilt parts = %+v", built.Parts)
 	}
 	if built.Metadata["source_messages"] != "99" || built.Metadata["dropped_messages"] != "2" || built.Metadata["strategy"] != "last_only" {
 		t.Fatalf("ContextBuilt metadata = %v", built.Metadata)
@@ -96,10 +99,11 @@ func TestRenderBlocks(t *testing.T) {
 	}
 }
 
-// TestContextBuiltOldRecordReadsEstimatesAsZero: a context_built written before
-// the estimates existed still decodes, and its estimates are 0; a 0 is written.
-func TestContextBuiltOldRecordReadsEstimatesAsZero(t *testing.T) {
-	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd","prefix_messages":2,"system_bytes":10,"tools":1}`
+// TestContextBuiltOldRecordReadsNoParts: a context_built written before the
+// parts existed still decodes, the five estimates it may hold are dropped, and
+// it reads no parts.
+func TestContextBuiltOldRecordReadsNoParts(t *testing.T) {
+	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd","prefix_messages":2,"system_bytes":10,"tools":1,"estimate_system_tokens":5,"estimate_history_tokens":9}`
 	event, err := UnmarshalEvent([]byte(old))
 	if err != nil {
 		t.Fatal(err)
@@ -108,20 +112,14 @@ func TestContextBuiltOldRecordReadsEstimatesAsZero(t *testing.T) {
 	if !ok {
 		t.Fatalf("decoded %T", event)
 	}
-	if built.Messages != 3 || built.PrefixHash != "abcd" || built.Tools != 1 {
-		t.Fatalf("old fields = %+v", built)
-	}
-	if built.EstimateSystemTokens != 0 || built.EstimateToolDefsTokens != 0 || built.EstimateSegmentsTokens != 0 ||
-		built.EstimateHistoryTokens != 0 || built.EstimateToolResultsTokens != 0 {
-		t.Fatalf("estimates of an old Record = %+v", built)
+	if built.Messages != 3 || built.PrefixHash != "abcd" || built.Tools != 1 || built.Parts != nil {
+		t.Fatalf("old Event = %+v", built)
 	}
 	encoded, err := MarshalEvent(built)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"estimate_system_tokens", "estimate_tool_defs_tokens", "estimate_segments_tokens", "estimate_history_tokens", "estimate_tool_results_tokens"} {
-		if !strings.Contains(string(encoded), `"`+key+`":0`) {
-			t.Fatalf("%s missing from %s", key, encoded)
-		}
+	if strings.Contains(string(encoded), "estimate_") || strings.Contains(string(encoded), `"parts"`) {
+		t.Fatalf("encoded = %s", encoded)
 	}
 }

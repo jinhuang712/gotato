@@ -23,16 +23,9 @@ func playLong(t *testing.T, task reftasks.Task) TaskReport {
 // against a fake Model with a 128K-token window, sends 0 requests over the
 // window and fails 0 Runs for its size. The Context stays bounded: the size of
 // the request levels off instead of growing with the Session's age (M1).
-// Under the race detector the Session is 300 Turns, which takes seconds and not
-// a minute.
 func TestALongSessionStaysWithinItsWindow(t *testing.T) {
-	task := reftasks.LongSessionTask()
 	turns := reftasks.LongSessionTurns
-	if raceEnabled {
-		task = reftasks.LongSession(reftasks.LongSessionConfig{Turns: 300, PerRun: reftasks.LongSessionTurnsPerRun, ResultBytes: reftasks.LongSessionResultBytes, Window: reftasks.LongSessionWindow})
-		turns = 300
-	}
-	report := playLong(t, task)
+	report := playLong(t, reftasks.LongSessionTask())
 	w := report.Window
 	if report.Turns != turns || report.Runs != turns/reftasks.LongSessionTurnsPerRun || report.Passed != 1 || len(report.Failures) != 0 {
 		t.Fatalf("turns %d, runs %d, passed %d, failures %+v", report.Turns, report.Runs, report.Passed, report.Failures)
@@ -41,7 +34,7 @@ func TestALongSessionStaysWithinItsWindow(t *testing.T) {
 		t.Fatalf("%d requests, %d over the %d window, largest %d", w.Requests, w.OverWindow, w.Window, w.MaxRequest)
 	}
 	if w.Compactions < turns/20 {
-		t.Errorf("%d compactions in %d Turns of 20 KB: the Session did not grow past its ceiling", w.Compactions, turns)
+		t.Errorf("%d compactions in %d Turns: the Session did not grow past its ceiling", w.Compactions, turns)
 	}
 	// The ceiling is the window less its reserve, 112K tokens; no request is past it.
 	if ceiling := 112_000; w.MaxRequest > ceiling+100 {
@@ -63,7 +56,7 @@ func TestALongSessionStaysWithinItsWindow(t *testing.T) {
 // The oldest Segments merge in a long Session: the Segments stay within their
 // budget, one merged Segment opens the Context, and no Run fails for it.
 func TestALongSessionMergesTheOldestSegments(t *testing.T) {
-	report := playLong(t, reftasks.LongSession(reftasks.LongSessionConfig{Turns: 300, PerRun: 10, ResultBytes: 4096, Window: 32_000}))
+	report := playLong(t, reftasks.LongSession(reftasks.LongSessionConfig{Turns: 600, PerRun: 10, ResultBytes: 4096, Window: 32_000}))
 	w := report.Window
 	if report.Passed != 1 || len(report.Failures) != 0 || w.OverWindow != 0 {
 		t.Fatalf("passed %d, failures %+v, %d requests over the window", report.Passed, report.Failures, w.OverWindow)

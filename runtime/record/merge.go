@@ -327,7 +327,7 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 		fmt.Sprintf("Segments %s, merged. Only their recap is kept here; the conversation, reasoning, intermediate\nsteps and tool results were left out. read_segment(n) returns each of them in full, for n in %s.", label, label)))
 	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
-		out.messages[i].ID = models.MessageID(fmt.Sprintf("segment-%d-%d", number, i+1))
+		out.messages[i].ID = models.MessageID(text.SegmentMessageID(number, i+1))
 	}
 	merged.Messages = out.messages
 	return merged

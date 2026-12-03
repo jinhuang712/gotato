@@ -69,11 +69,11 @@ func TestReportAlwaysCarriesTheCeiling(t *testing.T) {
 	}
 }
 
-// TestReportPartsAddUpToTheWhole: for a Context with a Segment, a Tool call
-// and a Tool Result, the parts add up to the estimate of the whole request,
-// within the rounding of bytes over 4 (up to 3 bytes lost per part).
-func TestReportPartsAddUpToTheWhole(t *testing.T) {
-	segment := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{
+// TestReportCarriesTheParts: for a Context with a Segment, a Tool call and a
+// Tool Result, the Report carries a part of each kind, the Segment's under its
+// number, and ApproxTokens is their sum.
+func TestReportCarriesTheParts(t *testing.T) {
+	segment := models.Message{ID: "segment-1-1", Role: models.RoleUser, Parts: []models.ContentPart{{
 		Kind: models.ContentKindText, Text: "<segment n=\"1\">\nearlier work\n</segment>",
 		Metadata: map[string]string{core.MetaTag: core.TagSegment},
 	}}}
@@ -83,39 +83,36 @@ func TestReportPartsAddUpToTheWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parts := []int{report.EstimateSystemTokens, report.EstimateToolDefsTokens, report.EstimateSegmentsTokens, report.EstimateHistoryTokens, report.EstimateToolResultsTokens}
+	kinds := map[core.ContextPartKind]string{}
 	sum := 0
-	for i, tokens := range parts {
-		if tokens <= 0 {
-			t.Fatalf("part %d is %d, want a positive estimate: %+v", i, tokens, report)
+	for _, part := range report.Parts {
+		if part.Tokens <= 0 {
+			t.Fatalf("part %+v has no tokens: %+v", part, report.Parts)
 		}
-		sum += tokens
+		kinds[part.Kind] = part.Name
+		sum += part.Tokens
 	}
-	encodedTools, _ := json.Marshal(report.Request.Tools)
-	whole := record.EstimateTokens(report.Request.Messages) + (len(report.Request.SystemInstructions)+len(encodedTools)+3)/4
-	if diff := sum - whole; diff < -1 || diff > len(parts) {
-		t.Fatalf("parts add up to %d, whole is %d", sum, whole)
+	for _, kind := range []core.ContextPartKind{core.ContextPartKindInstruction, core.ContextPartKindTools, core.ContextPartKindUser,
+		core.ContextPartKindReply, core.ContextPartKindToolCall, core.ContextPartKindToolResult} {
+		if _, ok := kinds[kind]; !ok {
+			t.Fatalf("no %s part: %+v", kind, report.Parts)
+		}
 	}
-	// The same numbers as the record package rule: the history part is the user
-	// and assistant Messages alone.
-	history := []models.Message{messages[1], messages[2], messages[4], messages[5], messages[6]}
-	if got := record.EstimateTokens(history); report.EstimateHistoryTokens < got-2 || report.EstimateHistoryTokens > got+1 {
-		t.Fatalf("history part = %d, EstimateTokens = %d", report.EstimateHistoryTokens, got)
+	if name, ok := kinds[core.ContextPartKindSegment]; !ok || name != "1" {
+		t.Fatalf("segment part named %q, present %v: %+v", name, ok, report.Parts)
 	}
-	if report.EstimateSystemTokens != (len(report.Request.SystemInstructions)+3)/4 {
-		t.Fatalf("system part = %d", report.EstimateSystemTokens)
+	if report.ApproxTokens != sum {
+		t.Fatalf("approx_tokens = %d, parts add up to %d", report.ApproxTokens, sum)
 	}
 }
 
-// TestReportCarriesPartsAlways: a 0 part is a key with 0, not a missing key.
+// TestReportCarriesPartsAlways: a Report with no parts still has the key.
 func TestReportCarriesPartsAlways(t *testing.T) {
 	encoded, err := json.Marshal(record.Report{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"estimate_system_tokens", "estimate_tool_defs_tokens", "estimate_segments_tokens", "estimate_history_tokens", "estimate_tool_results_tokens"} {
-		if !strings.Contains(string(encoded), `"`+key+`":0`) {
-			t.Fatalf("%s missing from %s", key, encoded)
-		}
+	if !strings.Contains(string(encoded), `"parts":`) {
+		t.Fatalf("parts missing from %s", encoded)
 	}
 }

@@ -227,7 +227,7 @@ Shows collapsible inline tool call cards and live `ProgressView` inside the main
 
 **Status**: ⬜
 
-Surfaces Context occupancy (`ContextRing` in Composer footer), Compactions, exact Turn/Session token & cost breakdowns, and the 7-section right `Overview` sidebar (`Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks`). The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part), which the harness's `CP3.1` builds first.
+Surfaces Context occupancy (`ContextRing` in Composer footer), Compactions, exact Turn/Session token & cost breakdowns, and the 7-section right `Overview` sidebar (`Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks`). The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part), built on 2026-12-03.
 
 **Delivers** (4):
 

@@ -6,6 +6,7 @@ The model never reads the Transcript directly. On every Turn Gotato builds a Con
 - A `ContextBuilder` turns the Transcript into the Context on every Turn; the default shows the whole committed history, and nothing is committed back.
 - The request is laid out static first: system, tools, then Messages. A cache breakpoint sits at the end of each of the three, and a Notice or a new Message is only ever appended.
 - Big Tool Results and old Segments leave the Context but not the Record: the model reads them back with `read_result` and `read_segment`.
+- Every request is told part by part, grouped by what a compaction can do to it, and each part is the bytes the model reads of it over 4.
 
 ## One Turn builds one request
 
@@ -98,6 +99,21 @@ A Notice is stored once, as a Message, so every Instance that builds the Context
 
 A Tool Result over one page is written to the Record first, and the request keeps only its start: a preview and a ref, in a Message written once, so the bytes already sent never change. The model reads the rest a page at a time with `read_result`. How a result is spilled is in `tools.md`.
 
+## The request by part
+
+Every Turn's `context_built` and every inspection tell the request part by part, so a run reads as a curve of each part. A part gathers the pieces of one kind and one name, in the order the request first holds them, and its kind says what a compaction can do to it.
+
+```text
+fixed       instruction    its own text, then each tagged block, named by its tag
+            tools          a Tool by its ID, a ToolSet's Tools under its name
+mergeable   segment        a Segment by its number: header, kept messages, call lines, Recap
+closable    user, notice, reply, reasoning
+            tool_call      the arguments, by Tool
+            tool_result    the output, by Tool
+```
+
+A piece is sized by the bytes the model reads of it, once: the text, a Tool call's ID, Tool and arguments, a Tool Result's output, and nothing for a signature or the JSON around a Message. A part is those bytes over 4. Each tokenizer packs bytes at its own rate, so the parts tell how the request divides, and the provider's count of the same request tells its size ([065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)). The Record gives every Message of a Segment an ID that names it, so a message the Segment kept word for word counts with its Segment. An application that wants its pieces of the instruction told apart hands them over as tagged Context blocks, as the harness does with its rule files and its skill list.
+
 ## Your own builder, and an inspection
 
 A team that wants retrieval, a window or any other choice of what the model sees writes its own `ContextBuilder` and sets it on the Agent. It writes nothing back, so it cannot lose history, and the next Turn builds again from the same Record.
@@ -105,4 +121,4 @@ A team that wants retrieval, a window or any other choice of what the model sees
 An inspection builds the request the next Turn would send, through steps 1 to 5 above, and returns it without calling the model. It runs the extensions and tool sources, which must therefore have no side effects, and it cannot know a tool the model will load later in that Run. During a Run it is refused as `busy`, since the Transcript is changing under it.
 
 ## See also
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [F4: Context](../FEATURES.md#f4-context) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [006: The request is laid out for the cache](../plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md), [007: The Context is a built value](../plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md), [029: Reasoning for the current Round](../plan/decisions/029-reasoning-goes-back-for-the-current-round.md), [031: Notices](../plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md) and [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [F4: Context](../FEATURES.md#f4-context) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md), [006: The request is laid out for the cache](../plan/decisions/006-the-request-is-laid-out-for-the-cache-and-a-change-is-appended.md), [007: The Context is a built value](../plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md), [029: Reasoning for the current Round](../plan/decisions/029-reasoning-goes-back-for-the-current-round.md), [031: Notices](../plan/decisions/031-a-notice-is-a-message-of-its-own-kind.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md) and [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md).

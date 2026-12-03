@@ -22,6 +22,7 @@ var fileLayer = map[string]int{
 	// values and contracts
 	"doc.go":         layerValues,
 	"clone.go":       layerValues,
+	"contextpart.go": layerValues,
 	"errors.go":      layerValues,
 	"eventcodec.go":  layerValues,
 	"eventheader.go": layerValues,
@@ -50,6 +51,7 @@ var fileLayer = map[string]int{
 	"toolset.go":      layerMechanism,
 	"transcript.go":   layerMechanism,
 	// Session and Loop
+	"estimate.go":         layerSession,
 	"eventwrite.go":       layerSession,
 	"hostlink.go":         layerSession,
 	"history.go":          layerSession,

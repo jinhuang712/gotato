@@ -103,7 +103,7 @@ func paymentsTools() []models.Tool {
 		Order   string `json:"order" description:"the order ID"`
 	}) (string, error) {
 		if line, ok := failedCharges[in.Order]; ok {
-			return line, nil
+			return gatewayLog(in.Order, line), nil
 		}
 		return "", fmt.Errorf("no log lines for order %s", in.Order)
 	})
@@ -131,6 +131,32 @@ func paymentsTools() []models.Tool {
 		models.ToolWithEffect(batch, models.ToolEffectRead), models.ToolWithEffect(logs, models.ToolEffectRead),
 		models.ToolWithEffect(orders, models.ToolEffectRead), models.ToolWithEffect(retry, models.ToolEffectWriteExternal),
 	}
+}
+
+// gatewaySteps are the steps the gateway logs for a charge before its outcome.
+var gatewaySteps = []string{
+	"charge.request received currency=CNY channel=card",
+	"fraud.check passed score=0.02 rules=14",
+	"card.tokenize ok vault=primary",
+	"route.select acquirer=acq-3 reason=lowest_cost",
+	"tls.handshake ok peer=acq-3 cipher=TLS_AES_128_GCM_SHA256",
+	"auth.request sent attempt=1",
+	"auth.response awaited deadline=6s",
+	"ledger.hold placed state=pending",
+}
+
+// gatewayFirstLine is the gateway's number of the first line of a charge's log.
+const gatewayFirstLine = 4100
+
+// gatewayLog is the log lines of an order's charge as the gateway writes them:
+// each step, then the failure.
+func gatewayLog(order, failure string) string {
+	var b strings.Builder
+	for i, step := range gatewaySteps {
+		fmt.Fprintf(&b, "gateway[%d] INFO order=%s %s\n", gatewayFirstLine+i, order, step)
+	}
+	b.WriteString(failure)
+	return b.String()
 }
 
 func must(err error) {
@@ -176,15 +202,18 @@ func (m paymentsModel) Stream(_ context.Context, request models.ModelRequest) (m
 // Config states nothing: no window, no retention, no sampling.
 func (m paymentsModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
-// recap writes the Recap, from the Tool Results in the request when faithful.
+// recap writes the Recap; when faithful it keeps the line of each Tool Result
+// in the request that holds its outcome, its last, as a model keeps the facts
+// and leaves the steps that led to them.
 func (m paymentsModel) recap(messages []models.Message) string {
 	var b strings.Builder
 	b.WriteString("## What happened\n- Found why 3 charges of batch B-20261018-07 failed; retried O-88502 at the user's request.\n")
 	if m.faithful {
 		b.WriteString("## Key facts\n")
 		for _, result := range testkit.ToolResults(models.ModelRequest{Messages: messages}) {
+			lines := strings.Split(strings.TrimSpace(result), "\n")
 			b.WriteString("- ")
-			b.WriteString(result)
+			b.WriteString(lines[len(lines)-1])
 			b.WriteString("\n")
 		}
 	}

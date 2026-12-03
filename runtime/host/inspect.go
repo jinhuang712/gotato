@@ -44,6 +44,8 @@ func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectCo
 	if auto != nil {
 		_, report.CompactionPending = auto.PendingFor(inspection.Request)
 		report.CompactCeilingTokens = auto.CeilingTokens()
+		compactor := compactorFor(spec)
+		report.CompactSoftCeilingTokens, report.WindowTokens = max(compactor.SoftCeilingTokens, 0), max(compactor.WindowTokens, 0)
 	}
 	return report, nil
 }

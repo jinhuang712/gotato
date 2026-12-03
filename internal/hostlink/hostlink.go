@@ -162,8 +162,8 @@ var (
 // copy's tail and describes a live Session's Context. Each is nil until record
 // is loaded, and set by its init.
 var (
-	// EstimateTokens is func([]models.Message) int: the bytes/4 estimate of
-	// the JSON encoding of the Messages a provider would receive.
+	// EstimateTokens is func([]models.Message) int: the bytes the model
+	// reads of the Messages, over 4.
 	EstimateTokens any
 	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
@@ -178,9 +178,15 @@ var (
 	// Context and the visible Tools, with its prefix hash.
 	AssembleRequest any
 	// EstimateContext is func(core.ModelContext, models.ModelRequest)
-	// core.ContextEstimate: the estimate, in tokens, of each part of the
-	// request built from a Context.
+	// []core.ContextPart: each part of the request built from a Context,
+	// with its estimate in tokens.
 	EstimateContext any
+	// MessagesBytes is func([]models.Message) int: the bytes the model reads
+	// of the Messages, the measure every estimate of their size starts from.
+	MessagesBytes any
+	// RequestBytes is func(models.ModelRequest) int: the bytes the model
+	// reads of a request's instruction and tool definitions.
+	RequestBytes any
 	// NewNotice is func(models.NoticeSource, string, string) models.Message: a
 	// notice Message of the source and kind, holding the text.
 	NewNotice any

@@ -28,13 +28,8 @@ import (
 )
 
 // compactingTurns is how many Turns the compacting plays take: enough for dozens
-// of compactions and several merges, fewer under the race detector.
-var compactingTurns = func() int {
-	if raceEnabled {
-		return 200
-	}
-	return 300
-}()
+// of compactions and several merges, under the race detector too.
+const compactingTurns = 300
 
 // windowedLogging gives the long_session Model its window, and keeps the JSON
 // of every request it received, in order.

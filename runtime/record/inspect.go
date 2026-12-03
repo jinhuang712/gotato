@@ -2,7 +2,6 @@ package record
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
@@ -30,7 +29,9 @@ func init() {
 //
 // CompactCeilingTokens is always present: 0 means the ceiling trigger is off
 // (no window and no CeilingTokens), so the Session compacts only after a
-// refusal as too long.
+// refusal as too long. CompactSoftCeilingTokens and WindowTokens stand beside
+// it, 0 when the Session has none or the model states none, so the room left
+// reads beside the parts.
 //
 // When CompactionPending is true, the next Run compacts the Session before
 // its first Turn, so that Turn sends a shorter request than this one.
@@ -45,47 +46,36 @@ type Report struct {
 	SelectedMessages int    `json:"selected_messages"`
 	ApproxTokens     int    `json:"approx_tokens"`
 	SystemBytes      int    `json:"system_bytes"`
-	// The estimates are in tokens (bytes over 4, as ApproxTokens): the
-	// instruction, the tool definitions, the Segment and Recap Messages, the
-	// user and assistant Messages, and the Tool Results. They add up to
-	// the estimate of the request's Messages plus the estimate of its
-	// instruction and tools, within the rounding of each part (ApproxTokens
-	// counts the whole encoding of the request, so it is a little larger).
-	// They are the numbers the context_built Event of that Turn carries.
-	EstimateSystemTokens      int                 `json:"estimate_system_tokens"`
-	EstimateToolDefsTokens    int                 `json:"estimate_tool_defs_tokens"`
-	EstimateSegmentsTokens    int                 `json:"estimate_segments_tokens"`
-	EstimateHistoryTokens     int                 `json:"estimate_history_tokens"`
-	EstimateToolResultsTokens int                 `json:"estimate_tool_results_tokens"`
-	PrefixHash                string              `json:"prefix_hash"`
-	CompactionPending         bool                `json:"compaction_pending"`
-	CompactCeilingTokens      int                 `json:"compact_ceiling_tokens"`
-	Metadata                  map[string]string   `json:"metadata,omitempty"`
-	Compactions               []core.Compaction   `json:"compactions,omitempty"`
-	Context                   core.ModelContext   `json:"context"`
-	Request                   models.ModelRequest `json:"request"`
+	// Parts is the request part by part, each with its estimate in tokens
+	// (core.ContextPart), the parts the context_built Event of that Turn
+	// carries; ApproxTokens is their sum.
+	Parts                    []core.ContextPart  `json:"parts"`
+	PrefixHash               string              `json:"prefix_hash"`
+	CompactionPending        bool                `json:"compaction_pending"`
+	CompactCeilingTokens     int                 `json:"compact_ceiling_tokens"`
+	CompactSoftCeilingTokens int                 `json:"compact_soft_ceiling_tokens"`
+	WindowTokens             int                 `json:"window_tokens"`
+	Metadata                 map[string]string   `json:"metadata,omitempty"`
+	Compactions              []core.Compaction   `json:"compactions,omitempty"`
+	Context                  core.ModelContext   `json:"context"`
+	Request                  models.ModelRequest `json:"request"`
 }
 
 // reportOf describes the ContextInspection a core.Session returns from
 // InspectContext.
 func reportOf(inspection core.ContextInspection) Report {
-	encoded, _ := json.Marshal(inspection.Request)
-	estimate := estimateContext(inspection.Context, inspection.Request)
+	parts := estimateContext(inspection.Context, inspection.Request)
 	return Report{
-		EstimateSystemTokens:      estimate.System,
-		EstimateToolDefsTokens:    estimate.ToolDefs,
-		EstimateSegmentsTokens:    estimate.Segments,
-		EstimateHistoryTokens:     estimate.History,
-		EstimateToolResultsTokens: estimate.ToolResults,
-		Strategy:                  inspection.Context.Metadata["strategy"],
-		SourceMessages:            inspection.SourceMessages,
-		SelectedMessages:          len(inspection.Context.Messages),
-		ApproxTokens:              tokensOf(len(encoded)),
-		SystemBytes:               len(inspection.Request.SystemInstructions),
-		PrefixHash:                inspection.PrefixHash,
-		Metadata:                  inspection.Context.Metadata,
-		Context:                   inspection.Context,
-		Request:                   inspection.Request,
+		Parts:            parts,
+		Strategy:         inspection.Context.Metadata["strategy"],
+		SourceMessages:   inspection.SourceMessages,
+		SelectedMessages: len(inspection.Context.Messages),
+		ApproxTokens:     partsTotal(parts),
+		SystemBytes:      len(inspection.Request.SystemInstructions),
+		PrefixHash:       inspection.PrefixHash,
+		Metadata:         inspection.Context.Metadata,
+		Context:          inspection.Context,
+		Request:          inspection.Request,
 	}
 }
 

@@ -41,7 +41,7 @@ The writer that numbers Events holds the span of the Run: it opens when `run_sta
 
 ## What a Turn's Context is made of
 
-`context_built` carries, next to its prefix hash and sizes, an estimate in tokens of each part of the request: the instruction, the tool definitions, the Segments, the history and the Tool Results. They use the one rule of the code, bytes of the JSON encoding over 4, so they are an estimate and not what the provider counts.
+`context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the `turn_ended` that follows, is its size.
 
 ## Written, then sent
 

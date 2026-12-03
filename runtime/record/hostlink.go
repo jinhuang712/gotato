@@ -18,5 +18,7 @@ var (
 	withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 
 	assembleRequest = hostlink.AssembleRequest.(func(core.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
-	estimateContext = hostlink.EstimateContext.(func(core.ModelContext, models.ModelRequest) core.ContextEstimate)
+	estimateContext = hostlink.EstimateContext.(func(core.ModelContext, models.ModelRequest) []core.ContextPart)
+	messagesBytes   = hostlink.MessagesBytes.(func([]models.Message) int)
+	requestBytes    = hostlink.RequestBytes.(func(models.ModelRequest) int)
 )

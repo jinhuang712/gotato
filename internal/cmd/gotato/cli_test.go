@@ -158,16 +158,21 @@ func TestContextInspectBuildCompact(t *testing.T) {
 		t.Fatalf("request = %+v", first.Request)
 	}
 	var parts struct {
-		System   int `json:"estimate_system_tokens"`
-		ToolDefs int `json:"estimate_tool_defs_tokens"`
-		History  int `json:"estimate_history_tokens"`
+		Parts []struct {
+			Kind   string `json:"kind"`
+			Tokens int    `json:"tokens"`
+		} `json:"parts"`
 	}
 	h.mustJSON(h.ok("context", "inspect", id, "--json"), &parts)
-	if parts.System == 0 || parts.ToolDefs == 0 || parts.History == 0 {
+	sized := map[string]bool{}
+	for _, part := range parts.Parts {
+		sized[part.Kind] = part.Tokens > 0
+	}
+	if !sized["instruction"] || !sized["tools"] || !sized["user"] || !sized["reply"] {
 		t.Fatalf("parts = %+v", parts)
 	}
 	text := h.ok("context", "inspect", id)
-	for _, want := range []string{"parts (estimate, tokens):", "system", "tool definitions", "segments", "history", "tool results", "%", "compact_ceiling_tokens"} {
+	for _, want := range []string{"parts (estimate, tokens):", "fixed", "instruction", "tools", "closable", "user", "reply", "%", "compact_ceiling_tokens"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("inspect text lacks %q:\n%s", want, text)
 		}

@@ -55,7 +55,7 @@ Features
 │   │   └── ✅ F4.4.3: The time-away notice — the user was gone a while
 │   ├── ✅ F4.5: Your own Context — retrieval or any other way to choose what the model sees
 │   ├── ✅ F4.6: Inspect the next request — without calling the model
-│   └── ⬜ F4.7: The Context by part — what each part holds, and what a compaction can take out
+│   └── ✅ F4.7: The Context by part — what each part holds, and what a compaction can take out
 ├── ✅ F5: Compaction — long conversations fit the window, and nothing becomes unreadable
 │   ├── ✅ F5.1: Close a Segment — what came since the last Checkpoint becomes one Segment
 │   │   ├── ✅ F5.1.1: The Record is never rewritten
@@ -634,8 +634,8 @@ You can see the request the next Turn would send, built as a Run builds it, with
 
 - A developer asks why a Session got expensive and reads the size of each part of the next request.
 
-- The report gives the prefix hash, a token estimate for each part (instruction, tool definitions, Segments, history, tool results) and whether the next Run compacts first.
-- Every Turn reports the same prefix hash and estimates in an Event.
+- The report gives the prefix hash, the parts of the request ([F4.7: The Context by part](#f47-the-context-by-part)) and whether the next Run compacts first.
+- Every Turn reports the same prefix hash and parts in an Event.
 - An inspection during a Run is refused as `busy`.
 - An inspection cannot know a tool loaded later in a Run, and it runs your extensions and tool sources, so they must have no side effects.
 
@@ -645,7 +645,7 @@ Each request is told part by part, grouped by what a compaction can do to it, so
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
 - **How it works:** [specs/context.md](specs/context.md)
-- **Why:** [007 The Context is a built value](plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md)
+- **Why:** [007 The Context is a built value](plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md), [065 The estimate sizes what the model reads](plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)
 
 **Stories:**
 
@@ -655,11 +655,11 @@ Each request is told part by part, grouped by what a compaction can do to it, so
 |---|---|---|
 | fixed: no compaction shortens it | the instruction | its tagged blocks, such as the rules and the skills an application adds |
 | | the tool definitions | their source: each Tool and each ToolSet |
-| a merge shortens it | the Segments | each Segment, with its Recap |
-| a compaction closes it | what came since the last Checkpoint | user messages, replies, reasoning, the arguments of tool calls, and tool results by tool |
+| mergeable: a merge shortens it | the Segments | each Segment, with its Recap and the messages it kept word for word |
+| closable: a compaction closes it | what came since the last Checkpoint | user messages, notices, replies and reasoning; the arguments of tool calls and the tool results, by tool |
 
-- The soft ceiling, the ceiling and the window stand beside the parts, so the room left reads at a glance.
-- The total is the provider's count where it reported one, and the parts are estimates, bytes over 4.
+- The inspection puts the soft ceiling, the ceiling and the window beside the parts, so the room left reads at a glance.
+- A part is sized by the bytes the model reads of it, once, over 4; the provider's count of the same request is its total, so a reader scales the parts to it.
 - Every Turn's `context_built` Event and the inspection carry the parts, so a run reads as a curve of each part.
 
 ## F5: Compaction

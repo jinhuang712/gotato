@@ -236,7 +236,7 @@ func TestAMergeWhoseWriteFailsLeavesTheSegmentsUnmerged(t *testing.T) {
 		t.Fatalf("kinds = %v, failed = %+v", kinds, failed)
 	}
 
-	more := models.UserMessage("more")
+	more := models.UserMessage("more work")
 	more.ID = "more-1"
 	if err := rec.Append(more); err != nil {
 		t.Fatal(err)

@@ -132,6 +132,16 @@ func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
 		if compacted != want {
 			t.Errorf("%s: compacted past the soft ceiling = %v, want %v", agent, compacted, want)
 		}
+		// The inspection puts the soft ceiling and the window beside the parts.
+		report, err := runner.Inspect(ctx, id, host.InspectConfig{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		soft := map[bool]int{true: 50, false: 0}[want]
+		if report.CompactSoftCeilingTokens != soft || report.WindowTokens != 200_000 || len(report.Parts) == 0 {
+			t.Errorf("%s: soft ceiling %d, window %d, %d parts; want %d, 200000 and some",
+				agent, report.CompactSoftCeilingTokens, report.WindowTokens, len(report.Parts), soft)
+		}
 	}
 }
 

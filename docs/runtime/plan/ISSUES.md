@@ -12,7 +12,7 @@ Issues
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
 ├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
 ├── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
-└── ⬜ I8: The Context estimate counts a Tool Result's text twice, at 4 bytes a token [P2 · bug]
+└── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -81,13 +81,13 @@ Issues
 - next: choose between attaching the progress texts the core already receives to the canceled or late result, which asks nothing of the tool, and a short bounded wait for the tool's own result; then let the harness's shell tool return what was printed.
 - related: [F1.7: Limits](../FEATURES.md#f17-limits), [F13.5: Results and progress](../FEATURES.md#f135-results-and-progress)
 
-## I8: The Context estimate counts a Tool Result's text twice, at 4 bytes a token
+## I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small
 
 - status: ⬜ open
 - priority: P2
 - type: bug
-- created: 2026-12-02
-- description: The estimate of a request sizes each Message as its JSON and counts 4 bytes as a token (`estimateContext` in `core/request.go`). A Tool Result Message holds its text twice, in its Parts and in its Tool Result, so the text counts twice; the wire sends it once. A reasoning signature counts as well, though a request that followed a reply with one grew by only 93 to 279 tokens at the provider. And shell output cost the provider about 1 token per 2 bytes, not 4. The errors partly cancel: on 3 recorded Sessions of the harness, the estimate of the last request was between 6% under and 14% over the provider's count.
-- found: by reading 4 recorded Sessions of the harness beside the provider's usage, 23 requests with one model, 2026-12-02.
-- next: decide whether the estimate sizes what the wire sends and not the JSON of a Message, and whether a Tool Result Message needs its text in two places of the Record.
-- related: [F4.6: Inspect the next request](../FEATURES.md#f46-inspect-the-next-request)
+- created: 2026-12-03
+- description: The Segments' budget, the cut of a compaction, a merge and the size of a Context with no count from the provider count 4 bytes a token. On 414 texts of the harness's recorded runs, Claude Haiku 5.5 counted 1 token for 2.25 bytes, so a Claude model's Segments hold about 1.8 times what the budget reads, and the first request after a compaction is sized at about 0.56 of its count; a GPT tokenizer counted 1 for 3.47 bytes, close to the rule. The size against the ceiling takes the provider's rate for what came after the last reply since 2026-12-03 ([decision 065](decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)), so a Run is guarded, and the Segments merge late.
+- found: by counting the texts of the 12 baseline runs of the harness with the provider's free token counter and with `o200k_base`, 2026-12-03.
+- next: carry the provider's rate to where a Session keeps none, such as the rate of the last count before a compaction, and measure whether a rate taken between two counts, which leaves out the tokens a provider adds of its own, holds on the first requests of a Session.
+- related: [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), [F5: Compaction](../FEATURES.md#f5-compaction)

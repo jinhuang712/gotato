@@ -230,17 +230,10 @@ type ContextBuilt struct {
 	PrefixMessages   int    `json:"prefix_messages"`
 	SystemBytes      int    `json:"system_bytes"`
 	Tools            int    `json:"tools"`
-	// The estimates are in tokens, by the rule of the Record's estimate
-	// (bytes of the JSON encoding over 4): the instruction, the tool
-	// definitions, the Segment and Recap Messages, the user and assistant
-	// Messages, and the Tool Results. A Record written before they existed
-	// reads them as 0.
-	EstimateSystemTokens      int               `json:"estimate_system_tokens"`
-	EstimateToolDefsTokens    int               `json:"estimate_tool_defs_tokens"`
-	EstimateSegmentsTokens    int               `json:"estimate_segments_tokens"`
-	EstimateHistoryTokens     int               `json:"estimate_history_tokens"`
-	EstimateToolResultsTokens int               `json:"estimate_tool_results_tokens"`
-	Metadata                  map[string]string `json:"metadata,omitempty"`
+	// Parts is the request part by part, each with its estimate in tokens
+	// (ContextPart). A Record written before they existed reads none.
+	Parts    []ContextPart     `json:"parts,omitempty"`
+	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
 // ReplyStarted is published when the model's reply starts. It is stored before

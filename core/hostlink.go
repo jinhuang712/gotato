@@ -21,7 +21,8 @@ import (
 // stored Event's Header and body that the Record and its writer make
 // (withNumber, withSession, withoutBody), and the calls of a request's layout and
 // of a notice that the inspection of a Record and the host's own notices make
-// (assembleRequest, estimateRequest, newNotice).
+// (assembleRequest, contextParts, messagesBytes, requestBytes,
+// newNotice).
 func init() {
 	hostlink.WithFeed = withFeed
 	hostlink.WithRunStart = withRunStart
@@ -55,6 +56,8 @@ func init() {
 	hostlink.WithoutBody = withoutBody
 
 	hostlink.AssembleRequest = assembleRequest
-	hostlink.EstimateContext = estimateRequest
+	hostlink.EstimateContext = contextParts
+	hostlink.MessagesBytes = messagesBytes
+	hostlink.RequestBytes = requestBytes
 	hostlink.NewNotice = newNotice
 }

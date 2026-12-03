@@ -66,8 +66,7 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		return core.TurnPrepared{}, nil
 	}
 	ceiling := a.CeilingTokens()
-	overhead := requestOverhead(pending.Request)
-	why, due := a.due(ctx, a.turnState(pending, ceiling, overhead))
+	why, due := a.due(ctx, a.turnState(pending, ceiling))
 	if !due {
 		return core.TurnPrepared{}, nil
 	}
@@ -80,12 +79,12 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 	if err != nil || pending.Overflow || ceiling <= 0 {
 		return prepared, err
 	}
-	return prepared, a.checkCeiling(prepared, dropped, overhead, ceiling)
+	return prepared, a.checkCeiling(prepared, dropped, pending.Request, ceiling)
 }
 
 // turnState is the TurnState the Trigger is asked about before pending's model
 // call.
-func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling, overhead int) TurnState {
+func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling int) TurnState {
 	segments := a.store.Segments()
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
@@ -95,7 +94,7 @@ func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling, overhead in
 	// The default Trigger reads Tokens only against a ceiling or a soft one,
 	// so with neither the Context is not sized; any other Trigger may read it.
 	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); ceiling > 0 || state.SoftCeilingTokens > 0 || !ceilingOnly {
-		state.Tokens = a.size(slices.Concat(flatten(segments), a.store.Tail()), overhead)
+		state.Tokens = a.size(slices.Concat(flatten(segments), a.store.Tail()), pending.Request)
 	}
 	if pending.Turn == 1 {
 		// Sized as a merge sizes them, one Segment at a time.
@@ -108,10 +107,12 @@ func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling, overhead in
 
 // checkCeiling returns an error of CodeLimitExceeded when the Context is still
 // past the ceiling after the Turn's compaction.
-func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, overhead, ceiling int) error {
+func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, request models.ModelRequest, ceiling int) error {
+	// A compaction clears the usage of the Messages it keeps, so the Context
+	// is sized afresh from what it is now.
 	// After a compaction the old usage no longer counts: the size is
 	// estimated afresh from what the Context is now.
-	fresh := estimateTokens(slices.Concat(flatten(a.store.Segments()), a.store.Tail())) + overhead
+	fresh := contextTokens(slices.Concat(flatten(a.store.Segments()), a.store.Tail()), request)
 	if fresh <= ceiling {
 		return nil
 	}
@@ -263,7 +264,7 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.Compaction
 	}
 	state := TurnState{
 		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.compactor.effectiveBudget(),
-		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), a.store.Tail()), requestOverhead(request)),
+		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), a.store.Tail()), request),
 	}
 	trigger := a.compactor.trigger()
 	var why core.CompactionWhy
@@ -282,18 +283,20 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.Compaction
 func (a *AutoCompactor) CeilingTokens() int { return a.compactor.EffectiveCeilingTokens() }
 
 // size is the Context's size in tokens: the input and output tokens the last
-// model call reported, plus an estimate of what came after it. With no reported
-// usage it is an estimate of everything, and overhead, the instruction and the
-// tools, which a reported input count already holds. A compaction clears the
-// usage of the Messages it keeps, so after it the size is estimated afresh.
-func (a *AutoCompactor) size(messages []models.Message, overhead int) int {
+// model call reported, plus what came after it at the rate of that count
+// (tailTokens). With no reported usage it is the estimate of the whole
+// request, the instruction and the tools of request with messages. A
+// compaction clears the usage of the Messages it keeps, so after it the size
+// is estimated afresh.
+func (a *AutoCompactor) size(messages []models.Message, request models.ModelRequest) int {
 	for i, message := range slices.Backward(messages) {
 		usage := message.Usage
 		if message.Role == models.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
-			return int(usage.InputTokens+usage.OutputTokens) + estimateTokens(messages[i+1:])
+			sent := requestBytes(request) + messagesBytes(messages[:i])
+			return int(usage.InputTokens+usage.OutputTokens) + tailTokens(messagesBytes(messages[i+1:]), int(usage.InputTokens), sent)
 		}
 	}
-	return estimateTokens(messages) + overhead
+	return contextTokens(messages, request)
 }
 
 // AutoCompactor implements this Extension, which the compiler checks here.

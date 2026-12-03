@@ -182,8 +182,10 @@ func TestLedger(t *testing.T) {
 func TestContext(t *testing.T) {
 	q := newSeq()
 	built := func(hash string) core.ContextBuilt {
-		return core.ContextBuilt{Header: q.stored(), PrefixHash: hash, EstimateSystemTokens: 1, EstimateToolDefsTokens: 2,
-			EstimateSegmentsTokens: 3, EstimateHistoryTokens: 4, EstimateToolResultsTokens: 5}
+		return core.ContextBuilt{Header: q.stored(), PrefixHash: hash, Parts: []core.ContextPart{
+			{Kind: core.ContextPartKindInstruction, Tokens: 1}, {Kind: core.ContextPartKindTools, Name: "read", Tokens: 2},
+			{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 3}, {Kind: core.ContextPartKindUser, Tokens: 3},
+			{Kind: core.ContextPartKindReply, Tokens: 1}, {Kind: core.ContextPartKindToolResult, Name: "read", Tokens: 5}}}
 	}
 	s := fold([]core.Event{
 		core.SessionCreated{Header: q.stored(), Compactions: []core.Compaction{{}}},

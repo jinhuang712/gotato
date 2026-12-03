@@ -213,7 +213,7 @@ func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded
 		}
 	}
 	for i := range messages {
-		messages[i].ID = models.MessageID(fmt.Sprintf("segment-%d-%d", info.Number, i+1))
+		messages[i].ID = models.MessageID(text.SegmentMessageID(info.Number, i+1))
 	}
 	_, _, source := stamps(closed, info.Position)
 	return core.Segment{

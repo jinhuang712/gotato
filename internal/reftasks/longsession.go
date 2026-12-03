@@ -147,12 +147,22 @@ const clockUnit = 60
 func tokensOf(n int) int { return (n + bytesPerToken - 1) / bytesPerToken }
 
 // RequestTokens estimates the tokens of a request the way the long_session
-// task's fake Model and the workload driver both count them: the bytes of its
-// instruction, Messages and Tools ÷ 4.
+// task's fake Model and the workload driver both count them: the bytes a
+// provider reads ÷ 4, which are the instruction, the Tools, and each Message's
+// text, reasoning, Tool calls and the ID a result answers, a result's text once.
 func RequestTokens(request models.ModelRequest) int {
-	messages, _ := json.Marshal(core.ForModel(request.Messages))
 	tools, _ := json.Marshal(request.Tools)
-	return tokensOf(len(request.SystemInstructions) + len(messages) + len(tools))
+	n := len(request.SystemInstructions) + len(tools)
+	for _, message := range core.ForModel(request.Messages) {
+		n += len(models.TextOf(message)) + len(models.ReasoningOf(message))
+		for _, call := range message.ToolCalls {
+			n += len(call.ID) + len(call.ToolID) + len(call.Arguments)
+		}
+		if message.ToolResult != nil {
+			n += len(message.ToolResult.CallID)
+		}
+	}
+	return tokensOf(n)
 }
 
 // longRecap is what the fake Model answers when it is asked for a Recap.

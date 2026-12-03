@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -178,29 +179,27 @@ func (rt *cliRuntime) modelRecap(ctx context.Context, sessionID, modelFlag strin
 	return record.ModelRecap{Model: spec.Model, MaxTokens: uint32(min(maxTokens, recapTokensCap)), Label: "model:" + spec.Name}, nil
 }
 
-// printParts writes the estimate per part of the request, in tokens and as a
-// share of the parts' sum.
+// printParts writes the estimate per part of the request, grouped by what a
+// compaction can do to it, in tokens and as a share of the parts' sum.
 func printParts(w io.Writer, report record.Report) {
-	parts := []struct {
-		name   string
-		tokens int
-	}{
-		{"system", report.EstimateSystemTokens},
-		{"tool definitions", report.EstimateToolDefsTokens},
-		{"segments", report.EstimateSegmentsTokens},
-		{"history", report.EstimateHistoryTokens},
-		{"tool results", report.EstimateToolResultsTokens},
-	}
 	total := 0
-	for _, part := range parts {
-		total += part.tokens
+	for _, part := range report.Parts {
+		total += part.Tokens
 	}
 	fmt.Fprintln(w, "parts (estimate, tokens):")
-	for _, part := range parts {
-		share := 0.0
-		if total > 0 {
-			share = float64(part.tokens) * 100 / float64(total)
+	for _, group := range []core.ContextGroup{core.ContextGroupFixed, core.ContextGroupMergeable, core.ContextGroupClosable} {
+		for _, part := range report.Parts {
+			if part.Kind.Group() == group {
+				fmt.Fprintf(w, "  %-9s %-28s %7d  %5.1f%%\n", group, strings.TrimSpace(string(part.Kind)+" "+part.Name), part.Tokens, percentOf(part.Tokens, total))
+			}
 		}
-		fmt.Fprintf(w, "  %-16s %7d  %5.1f%%\n", part.name, part.tokens, share)
 	}
+}
+
+// percentOf is n as a percentage of total, or 0 when total is 0.
+func percentOf(n, total int) float64 {
+	if total == 0 {
+		return 0
+	}
+	return float64(n) * 100 / float64(total)
 }
