@@ -155,6 +155,25 @@ func TestWirePlaysChoosesTheModel(t *testing.T) {
 	}
 }
 
+// A smoke task that a wire's play already plays on the baseline's model is
+// left out of the baseline's play, so no task is played twice on one model.
+func TestAddPlaysPlaysATaskOnceOnAModel(t *testing.T) {
+	smoke := stubTask(t, t.TempDir(), "a")
+	other := task.Task{ID: "b", Suites: []string{"context"}}
+	p := changePlan{model: "anthropic/claude-haiku-5-5"}
+	sel := selection{tasks: []task.Task{smoke, other}, wires: []catalog.Wire{anthropicWire}}
+	p.addPlays([]task.Task{smoke, other}, sel, nil)
+	if len(p.plays) != 2 {
+		t.Fatalf("plays = %+v", p.plays)
+	}
+	if p.plays[0].wire != anthropicWire || ids(p.plays[0].tasks) != "a" {
+		t.Errorf("the wire's play = %+v", p.plays[0])
+	}
+	if p.plays[1].wire != "" || ids(p.plays[1].tasks) != "b" {
+		t.Errorf("the baseline's play = %+v", p.plays[1])
+	}
+}
+
 // A play's folder and its recorded file keep today's names on the baseline's
 // model, and carry the wire otherwise.
 func TestRunNameCarriesTheWire(t *testing.T) {

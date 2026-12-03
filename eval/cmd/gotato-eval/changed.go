@@ -342,21 +342,38 @@ func (p *changePlan) readBaseline() (err error) {
 	return nil
 }
 
-// addPlays makes the plays of sel: its tasks on the baseline's model, and the
-// suite wireSuite on the model of each wire it touches.
+// addPlays makes the plays of sel: the suite wireSuite on the model of each
+// wire it touches, and its other tasks on the baseline's model.
 func (p *changePlan) addPlays(all []task.Task, sel selection, on map[catalog.Wire]string) {
 	cat := catalog.Embedded()
-	if len(sel.tasks) > 0 {
-		p.plays = append(p.plays, play{model: p.model, tasks: sel.tasks, rates: ratesOrNone(cat, p.model)})
-	}
 	plays, skipped := wirePlays(cat, sel.wires, on, p.model, pick(all, []string{wireSuite}, nil))
+	rest := sel.tasks
 	for _, pl := range plays {
 		// [LIMITATION] a suite with no task plays nothing, and says nothing.
-		if len(pl.tasks) > 0 {
-			p.plays = append(p.plays, pl)
+		if len(pl.tasks) == 0 {
+			continue
+		}
+		p.plays = append(p.plays, pl)
+		if pl.model == p.model {
+			rest = without(rest, pl.tasks)
 		}
 	}
+	if len(rest) > 0 {
+		p.plays = append(p.plays, play{model: p.model, tasks: rest, rates: ratesOrNone(cat, p.model)})
+	}
 	p.skipped = skipped
+}
+
+// without is tasks less those of played, so a task a wire's play already
+// plays on the baseline's model is not played twice.
+func without(tasks, played []task.Task) []task.Task {
+	var kept []task.Task
+	for _, t := range tasks {
+		if !slices.ContainsFunc(played, func(o task.Task) bool { return o.ID == t.ID }) {
+			kept = append(kept, t)
+		}
+	}
+	return kept
 }
 
 // cost is what both sides of pl cost at the baseline's cost per trial; a
