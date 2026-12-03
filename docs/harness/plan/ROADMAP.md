@@ -197,10 +197,11 @@ The front page promises one binary on every OS, and the people the harness serve
 
 The first promise of the front page: the same harness in the cloud and at a desk, for teams that run agents on servers.
 
-**Delivers** (6):
+**Delivers** (7):
 
 - [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
 - [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), since a Run on a server goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
+- [I28: What the changed files of a command leave out](ISSUES.md#i28-what-the-changed-files-of-a-command-leave-out), with the shell's bounds.
 - [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window).
 - [When the file store gives way to SQLite](TODO.md#p2discussion-when-the-file-store-gives-way-to-sqlite).
 - The ideas [Tasks that run on a schedule or on an event](TODO.md#p2idea-tasks-that-run-on-a-schedule-or-on-an-event) and [Move a conversation between the desk and a server](TODO.md#p2idea-move-a-conversation-between-the-desk-and-a-server).

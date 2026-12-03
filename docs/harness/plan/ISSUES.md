@@ -15,13 +15,15 @@ Issues
 │   └── ⬜ I23: A message sent between two Runs starts a Run of its own
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+├── CP8 · Servers and remote Sessions
+│   └── ⬜ I28: What the changed files of a command leave out
 └── CP13 · Full evaluation
     ├── ⬜ I5: The task set and root /eval/ pipeline
     ├── ⬜ I6: A baseline of the five agent CLIs
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -114,3 +116,22 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
 - next: once a plan signs in, send a request past 1 MiB, and compress it only if it is refused.
+
+---
+
+## I28: What the changed files of a command leave out
+
+- status: ⬜ open
+- checkpoint: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), with the shell's bounds
+- type: bug
+- why: Since 2026-12-04 a command's result names the files of the Workspace it changed, from the size and the modification time of each file before and after it. The list shows its 5 gaps.
+  - A command's change counts no lines, since a file's earlier content is not kept.
+  - A background task's changes are not tracked, nor those of a Workspace of more than 100,000 files.
+  - A result lists 100 files at most; the rest count on the command's line and are missing from Changed files.
+  - Two commands that run at once in one Workspace each name the other's changes as their own.
+  - The window's card and line were checked by unit tests of their text, and never drawn in an offscreen frame with a command's changes.
+- found: when the changed files of a command were built, 2026-12-04
+- touches:
+  - [F3.4: Shell](../features/F3-tools.md#f34-shell)
+  - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
+- next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the first 4; draw the card in an offscreen frame.
