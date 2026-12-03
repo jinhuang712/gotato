@@ -8,7 +8,11 @@ F3: Tools
 ├── F3.4: Shell and shared sandbox — foreground/background commands (covers file & content search)
 ├── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
 ├── F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session
-└── F3.7: View an image — an image to the model, with the work on it done by the tool
+├── F3.7: View an image — an image to the model, with the work on it done by the tool
+├── F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
+├── F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
+├── F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
+└── F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
 ```
 
 The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
@@ -17,7 +21,7 @@ The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox
 
 ## F3.1: Read a file
 
-The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger. `read` returns text alone, and refuses an image, which is [F3.7: View an image](#f37-view-an-image)'s.
+The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger. `read` returns text alone, and each other kind of file has a feature of its own: an image [F3.7: View an image](#f37-view-an-image), a PDF [F3.8: Read and change a PDF](#f38-read-and-change-a-pdf), a Word document [F3.9: Read and change a Word document](#f39-read-and-change-a-word-document), an Excel workbook [F3.10: Read and change an Excel workbook](#f310-read-and-change-an-excel-workbook) and a PowerPoint deck [F3.11: Read and change a PowerPoint deck](#f311-read-and-change-a-powerpoint-deck).
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
@@ -126,3 +130,63 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 
 - The person hands over a photo of a receipt, and the Agent views it whole, then the line with the total, and files the amount.
 - The person drops a screenshot of an error, and the Agent reads what it shows.
+
+---
+
+## F3.8: Read and change a PDF
+
+The Agent reads a PDF a person hands over, its text, its tables and its pages as they look, and changes one, such as filling in its form or merging and splitting its pages. Whether it does so with a tool, a skill or commands is not decided.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person hands over a PDF report, and the Agent answers from its text and its tables.
+- The person hands over a PDF form, and the Agent fills it in and saves a copy.
+
+---
+
+## F3.9: Read and change a Word document
+
+The Agent reads a Word document (`.docx`), its text with its headings, tables and comments, and changes one so its formatting stays, such as rewriting a section with tracked changes. Whether it does so with a tool, a skill or commands is not decided.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person hands over a contract, and the Agent sums up what it commits them to.
+- The person asks for a section rewritten, and the Agent changes it with tracked changes they can accept or reject.
+
+---
+
+## F3.10: Read and change an Excel workbook
+
+The Agent reads an Excel workbook (`.xlsx`), its sheets, values and formulas, and changes one so its formulas still work, such as adding a column or a sheet of totals. Whether it does so with a tool, a skill or commands is not decided.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person hands over a budget, and the Agent finds where it overspends.
+- The person asks for a monthly summary, and the Agent adds a sheet whose formulas follow the data.
+
+---
+
+## F3.11: Read and change a PowerPoint deck
+
+The Agent reads a PowerPoint deck (`.pptx`), the text and the speaker notes of its slides, and changes one, such as rewriting a slide or adding one in the deck's own layout. Whether it does so with a tool, a skill or commands is not decided.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person hands over a deck, and the Agent writes the talk track from its slides.
+- The person asks for a slide of last quarter's numbers, and the Agent adds it in the deck's layout.

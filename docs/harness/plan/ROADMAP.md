@@ -20,7 +20,7 @@ Roadmap
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
 ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
-├── 🟨 CP5: Tools — viewing an image, changed files, the Scratchpad
+├── 🟨 CP5: Tools — viewing an image, PDF and office files, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
 ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
 ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
@@ -135,9 +135,10 @@ A person brings the model they already pay for, and their rules and skills count
 
 The tools of everyday work: read what a person hands over, change files they can see, and run commands within a boundary that protects them.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image), designed first as a feature of its own ([How view is designed](TODO.md#p2discussion-how-view-is-designed)); every wire carries an image in a tool result since 2026-12-04.
+- [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf), [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document), [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook) and [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck), each a feature of its own, designed after `view`.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
 

@@ -17,13 +17,17 @@ Features
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   └── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 ├── 🚧 F3: Tools — minimal reliable capabilities in a shared sandbox
-│   ├── ✅ F3.1: Read a file — text with line windows; an image is F3.7's
+│   ├── ✅ F3.1: Read a file — text with line windows; an image, a PDF and an office file each have a feature of their own
 │   ├── ✅ F3.2: Write and edit a file
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
-│   └── ⬜ F3.7: View an image — an image to the model, converted, shrunk and cut by the tool; its design is open
+│   ├── ⬜ F3.7: View an image — an image to the model, converted, shrunk and cut by the tool; its design is open
+│   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
+│   ├── ⬜ F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
+│   ├── ⬜ F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
+│   └── ⬜ F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, a ChatGPT plan signed in as the provider `chatgpt`, and a reply may be as long as its model allows; the chat-completions wire alone has not run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
