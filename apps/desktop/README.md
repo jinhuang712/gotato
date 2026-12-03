@@ -7,7 +7,7 @@
 Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness inside the [Gotato](../../README.md) monorepo, and the binary that starts the harness's local Daemon. The harness under it has documents of its own, in [../../docs/harness/README.md](../../docs/harness/README.md). The desktop window (`window/`) draws native UI with zero cgo and zero webview.
 
 > [!NOTE]
-> A first cut of the app lives in this module, and nothing is released yet. It has run with a real model in a window on screen on macOS; its tests run offscreen on macOS and, in CI, on Linux, and it has not run on Windows. [FEATURES.md](FEATURES.md) names what each part still lacks.
+> A first cut of the app lives in this module, and nothing is released yet. It has run with a real model in a window on screen on macOS; its tests run offscreen on macOS and on Linux, and it has not run on Windows. [FEATURES.md](FEATURES.md) names what each part still lacks.
 
 ---
 

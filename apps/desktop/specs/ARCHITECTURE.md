@@ -17,6 +17,6 @@ Gotato Desktop is a Client of the harness, whose architecture is in [docs/harnes
 
 ## Testing architecture
 
-- **Offscreen window tests (`window/*_test.go`):** Driven by `ui.NewTester` against a fake `Backend` and a channel-backed `post` queue so UI tests run deterministically without opening a window; CI runs them on Linux, and they have not run on Windows. Snapshot tests draw each screen in both appearances and write PNG files when `GOTATO_SNAPSHOT_DIR` is set.
+- **Offscreen window tests (`window/*_test.go`):** Driven by `ui.NewTester` against a fake `Backend` and a channel-backed `post` queue so UI tests run deterministically without opening a window. On Linux they draw text with Pango and Cairo, which a desktop has and a bare container lacks; with those they passed in a Linux container on 2026-12-03 (`scripts/linux-check.sh`), CI runs them there, and they have not run on Windows. Snapshot tests draw each screen in both appearances and write PNG files when `GOTATO_SNAPSHOT_DIR` is set.
 - **End-to-end test (`e2e_test.go`):** One offscreen window on a real Daemon over a Unix socket, with a scripted model and the real tools: a task is typed, a file changes on disk, a second window reattaches, and a second Daemon lists the conversation from disk.
 - **Performance probes (`CP4`, `I3`):** Frame render timings are collected via `MYGO_FRAME_STATS` during long-conversation streaming (`M5`) and scrolling (`M6`) benchmarks; cross-module benchmarks and competitor CLI runs live in `/eval/` ([GOALS.md](../../../docs/harness/plan/GOALS.md)).

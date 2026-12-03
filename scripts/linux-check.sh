@@ -27,4 +27,6 @@ exec docker run --rm \
       curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /opt/lint "'"$lint_version"'" >/dev/null
     fi
     export PATH=/opt/lint:$PATH
+    # The window draws its text with Pango and Cairo, which every Linux desktop has and the image lacks.
+    apt-get update -qq >/dev/null && apt-get install -y -qq libpangocairo-1.0-0 >/dev/null
     scripts/check.sh "$@"' check "$@"
