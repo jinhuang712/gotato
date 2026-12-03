@@ -167,7 +167,7 @@ A conversation survives a closed window, a crash and an upgrade, and leaves memo
 
 ## CP7: Platforms
 
-**Status**: 🟨, put after [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) by the maintainer on 2026-12-03, as Linux and Windows wait behind the work on macOS; since that day the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows failed in 8 packages, which [I19](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) lists
+**Status**: 🟨, put after [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) by the maintainer on 2026-12-03, as Linux and Windows wait behind the work on macOS; since that day the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows failed in 8 packages, which [I19](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) lists, and the job is out of CI until this checkpoint starts
 
 The front page promises one binary on every OS, and the people the harness serves use Linux and Windows as much as macOS.
 
