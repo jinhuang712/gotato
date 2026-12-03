@@ -5,6 +5,9 @@
 package metrics
 
 import (
+	"encoding/json"
+	"path/filepath"
+
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
 )
@@ -31,6 +34,9 @@ type Result struct {
 	// RecoveredErrors counts the ToolErrors after which a later call of the
 	// same tool ended as ok.
 	RecoveredErrors int `json:"recovered_errors"`
+	// Rereads counts the reads of what the Context already holds; see
+	// Rereads.
+	Rereads int `json:"rereads"`
 	// CostUSD is the trial's cost in US dollars at the trace's rates.
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 	// CacheHitRate is the share of prompt tokens read from the cache.
@@ -60,6 +66,7 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		WastedCalls:     WastedCalls(tr.Calls),
 		ToolErrors:      errs,
 		RecoveredErrors: recovered,
+		Rereads:         Rereads(tr.Calls),
 		CostUSD:         Cost(tr),
 		CacheHitRate:    CacheHitRate(tr.Requests),
 		ContextGrowth:   ContextGrowth(tr.Requests),
@@ -84,6 +91,58 @@ func WastedCalls(calls []trace.Call) int {
 		}
 	}
 	return n
+}
+
+// fileArgs are the arguments of read, write and edit that say which part of
+// a file a call touched.
+type fileArgs struct {
+	Path   string `json:"path"`
+	Offset int    `json:"offset"`
+	Limit  int    `json:"limit"`
+}
+
+// Rereads is the count of read calls that read the same lines of a file as an
+// earlier read that ended as ok, with no write or edit of the file between:
+// a second copy of what the Context already holds.
+func Rereads(calls []trace.Call) int {
+	seen := map[fileArgs]bool{}
+	n := 0
+	for _, c := range calls {
+		a, ok := fileOf(c)
+		if !ok {
+			continue
+		}
+		switch c.Tool {
+		case "read":
+			if seen[a] {
+				n++
+			}
+			seen[a] = true
+		case "write", "edit":
+			forget(seen, a.Path)
+		}
+	}
+	return n
+}
+
+// fileOf returns the file arguments of a call that ended as ok and names a
+// path.
+func fileOf(c trace.Call) (fileArgs, bool) {
+	var a fileArgs
+	if c.Status != trace.StatusOK || json.Unmarshal([]byte(c.Arguments), &a) != nil || a.Path == "" {
+		return a, false
+	}
+	a.Path = filepath.Clean(a.Path)
+	return a, true
+}
+
+// forget drops from seen every read of path.
+func forget(seen map[fileArgs]bool, path string) {
+	for k := range seen {
+		if k.Path == path {
+			delete(seen, k)
+		}
+	}
 }
 
 // ToolErrors is the count of calls that ended with a status other than ok,

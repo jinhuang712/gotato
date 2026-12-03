@@ -1,0 +1,7 @@
+# Staging.
+
+[db]
+url = "postgresql://shop@db.staging/shop"
+
+[webhooks]
+retries = 1

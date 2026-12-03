@@ -1,0 +1,21 @@
+# Settings of every environment. The file of the environment named by SHOP_ENV is laid over these.
+
+[http]
+port = 8080
+timeout_seconds = 30
+
+[db]
+url = "sqlite:///shop.db"
+retries = 6
+
+[email]
+sender = "orders@shop.example"
+retries = 2
+
+[webhooks]
+timeout_seconds = 10
+retries = 4
+backoff_seconds = 2
+
+[cart]
+expires_hours = 48

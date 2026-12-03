@@ -1,0 +1,11 @@
+# Production. Merchants asked for more attempts after the outage of March.
+
+[http]
+port = 443
+
+[db]
+url = "postgresql://shop@db.internal/shop"
+
+[webhooks]
+retries = 7
+backoff_seconds = 5

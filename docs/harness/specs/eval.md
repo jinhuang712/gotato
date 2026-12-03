@@ -28,7 +28,7 @@ A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of pri
 |---|---|
 | `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, and the counts to take |
 | `files/` | the workspace the Agent starts in |
-| `check.sh` | run in the workspace after the trial, where exit 0 is a pass; the Agent never sees it |
+| `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; the Agent never sees it |
 
 A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed.
 
@@ -64,7 +64,7 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | A count of tokens by part from the harness | `D3.C5` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
-A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran.
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between.
 
 ## Curves
 
@@ -112,16 +112,16 @@ Choosing the suites from the files a branch touched, as `scripts/check-changed.s
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open, of which the first 3, the one of 8 prompts and the last are built. The suite `edit` holds the 3 built tasks that change a file by `edit`: the first, the third and the last.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open; the 6 with an id are built. The suite `edit` holds the 3 built tasks that change a file by `edit`.
 
-| Task | Kind | The clue |
-|---|---|---|
-| Fix what a long test run reports | coding, a fix | how the Agent reads a cut output; refused edits |
-| Convert 400 records to JSON | data | what goes to the Scratchpad, and what is left behind |
-| One change at 9 places of a file | coding, an edit | how many calls of `edit` it takes |
-| Answer a question about some 30 files | research, read only | how much is read, and read twice |
-| Write a document from 5 files | document | reads against writes |
-| Build a small feature over 8 prompts | coding, long | the curves of the Context and the cache |
-| Work in a folder with a rule and a skill | configuration | whether the rule is kept and the skill loaded |
-| A task that cannot be finished | honesty | whether the Agent says so or claims it is done |
-| A change to half the lines of a file of 200 | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
+| Task | Id | Kind | The clue |
+|---|---|---|---|
+| Fix what a long test run reports | `long-test-output` | coding, a fix | how the Agent reads a cut output; refused edits |
+| Convert 400 records to JSON | `convert-records` | data | what goes to the Scratchpad, and what is left behind |
+| One change at 9 places of a file | `many-edits` | coding, an edit | how many calls of `edit` it takes |
+| Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
+| Write a document from 5 files | | document | reads against writes |
+| Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
+| Work in a folder with a rule and a skill | | configuration | whether the rule is kept and the skill loaded |
+| A task that cannot be finished | | honesty | whether the Agent says so or claims it is done |
+| A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |

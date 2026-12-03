@@ -1,0 +1,13 @@
+{
+  "id": "trace-a-setting",
+  "purpose": "Answer a question about a service of 34 files whose answer runs through 4 of them: how much is read, and read twice.",
+  "suites": ["research"],
+  "limit_seconds": 300,
+  "prompts": ["In production, how many times in all does this service try to deliver a payment webhook before it gives up, the first try included? Answer from the code and change no file. End your reply with one line: ANSWER: <number>"],
+  "counts": [
+    {"name": "read_calls", "tool": "read"},
+    {"name": "search_commands", "tool": "bash", "args": "rg |grep |find "},
+    {"name": "write_calls", "tool": "write"},
+    {"name": "edit_calls", "tool": "edit"}
+  ]
+}

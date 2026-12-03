@@ -13,6 +13,26 @@ func call(tool, status string, executed bool, args string) trace.Call {
 	return trace.Call{Tool: tool, Status: status, Executed: &executed, Arguments: args}
 }
 
+// A reread is a read of the same lines as an earlier read that ended as ok;
+// a read of other lines, a read after a failed one and a read after the file
+// was written are not.
+func TestRereads(t *testing.T) {
+	ok := trace.StatusOK
+	calls := []trace.Call{
+		call("read", ok, true, `{"path":"a.py"}`),
+		call("read", ok, true, `{"path":"./a.py"}`),
+		call("read", ok, true, `{"path":"a.py","offset":10,"limit":5}`),
+		call("read", trace.StatusFailed, true, `{"path":"b.py"}`),
+		call("read", ok, true, `{"path":"b.py"}`),
+		call("edit", ok, true, `{"path":"a.py","old_text":"x","new_text":"y"}`),
+		call("read", ok, true, `{"path":"a.py"}`),
+		call("read", ok, true, `{"path":"a.py","offset":10,"limit":5}`),
+	}
+	if n := Rereads(calls); n != 1 {
+		t.Errorf("rereads = %d, want 1: the second read of a.py whole", n)
+	}
+}
+
 // A call refused before it ran is wasted and an error; an error is recovered
 // when a later call of the same tool ends as ok; a call that never ended is
 // neither.

@@ -17,10 +17,11 @@ import (
 )
 
 // stubAdapter stands in for an agent: it writes solved into the workspace
-// when set, reports one request of fixed tokens, and waits for its context
-// when block is set.
+// when set, ends with the text final, reports one request of fixed tokens,
+// and waits for its context when block is set.
 type stubAdapter struct {
 	solved string
+	final  string
 	block  bool
 	runs   int
 }
@@ -40,7 +41,7 @@ func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result,
 	in, out := uint64(1_000_000), uint64(0)
 	tr := trace.Trace{
 		Requests: []trace.Request{{InputTokens: &in, OutputTokens: &out}},
-		Final:    trace.Final{Status: trace.StatusCompleted},
+		Final:    trace.Final{Text: s.final, Status: trace.StatusCompleted},
 	}
 	return adapter.Result{Trace: tr}, nil
 }
@@ -98,6 +99,28 @@ func TestTrialsPassOrFailByTheCheck(t *testing.T) {
 		}
 		if m.CostUSD == nil || *m.CostUSD != 1 || lines[0].Trace.Env.Model != "p/m" {
 			t.Errorf("answer %s: cost %v, env %+v", solved, m.CostUSD, lines[0].Trace.Env)
+		}
+	}
+}
+
+// A check reads the Agent's last text in the file EVAL_FINAL names, which is
+// kept beside the trial's raw output.
+func TestACheckReadsTheLastText(t *testing.T) {
+	tk := stubTask(t, t.TempDir(), "said")
+	if err := os.WriteFile(tk.Check(), []byte(`tail -n 1 "$EVAL_FINAL" | grep -qx 'ANSWER: 42'`+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, final := range []string{"It is in b.py.\nANSWER: 42", "ANSWER: 41"} {
+		r, _ := testRunner(t, &stubAdapter{final: final}, 10)
+		l, err := r.trial(context.Background(), tk, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Metrics.Pass != strings.HasSuffix(final, "42") {
+			t.Errorf("final %q: pass %v", final, l.Metrics.Pass)
+		}
+		if kept, err := os.ReadFile(filepath.Join(r.dir, l.Dir, finalFileName)); err != nil || string(kept) != final {
+			t.Errorf("kept %q, %v", kept, err)
 		}
 	}
 }
