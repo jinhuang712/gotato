@@ -126,14 +126,15 @@ func (r planRecord) due() bool { return time.Until(r.ExpiresAt) <= refreshBefore
 
 // provider is the ChatGPT provider of the record, on the plan's API at api:
 // its models are the ones the plan listed, each with the facts of the
-// catalog's OpenAI model of that name put over the list's, and no rates,
-// since the plan pays.
+// catalog's OpenAI model of that name put over the list's. The facts keep the
+// API's rates, so a Run's cost reads as the API would charge it, though the
+// plan pays.
 func (r planRecord) provider(api string, openai map[string]catalog.Model) catalog.Provider {
 	p := catalog.Provider{Name: chatGPTName, Wire: catalog.WireResponses, Endpoint: api + "/responses", Models: map[string]catalog.Model{}}
 	for _, m := range r.Models {
 		facts := catalog.Model{Name: m.Name, Window: m.Window, Efforts: m.Efforts}
 		if known, ok := openai[m.ID]; ok {
-			known.Rates, known.Wire, known.Endpoint = nil, "", ""
+			known.Wire, known.Endpoint = "", ""
 			facts = facts.Over(known)
 		}
 		p.Models[m.ID] = facts

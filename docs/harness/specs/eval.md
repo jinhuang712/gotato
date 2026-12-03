@@ -81,7 +81,7 @@ A trace holds one entry per request, and a curve is one field of it against the 
 
 ## Cost and the cap
 
-The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run, except that `changed` plays a model of a ChatGPT plan, which draws on the person's plan and costs nothing per call.
+The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run. A model of a ChatGPT plan takes the rates of the OpenAI model of its name, so its cost reads as the API would charge it, though the plan pays.
 
 ## Variants, baselines and noise
 

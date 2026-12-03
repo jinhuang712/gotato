@@ -150,13 +150,13 @@ func TestAFirstSignInRegistersAndConnects(t *testing.T) {
 	}
 }
 
-// The catalog's facts of an OpenAI model are put over the plan's list,
-// without its rates.
+// The catalog's facts of an OpenAI model are put over the plan's list, its
+// rates included.
 func TestThePlansModelsTakeTheCatalogsFacts(t *testing.T) {
 	rec := planRecord{RefreshToken: "r", AccessToken: "a", Models: []planModel{{ID: "gpt-x", Name: "Listed", Window: 100, Efforts: []string{"low"}}, {ID: "gpt-y", Window: 7}}}
 	openai := map[string]catalog.Model{"gpt-x": {Name: "GPT X", Window: 400, Output: 128, Efforts: []string{"low", "high"}, Rates: &catalog.Rates{Input: 1}}}
 	p := rec.provider("https://api.test/v1", openai)
-	if x := p.Models["gpt-x"]; x.Name != "GPT X" || x.Window != 400 || len(x.Efforts) != 2 || x.Rates != nil || x.Output != 128 {
+	if x := p.Models["gpt-x"]; x.Name != "GPT X" || x.Window != 400 || len(x.Efforts) != 2 || x.Rates == nil || x.Rates.Input != 1 || x.Output != 128 {
 		t.Errorf("gpt-x = %+v", x)
 	}
 	if y := p.Models["gpt-y"]; y.Window != 7 || p.Endpoint != "https://api.test/v1/responses" || p.Wire != catalog.WireResponses {

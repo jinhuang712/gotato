@@ -14,6 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // trigger is a set of files and the suites a change of one of them plays,
@@ -376,12 +377,8 @@ func without(tasks, played []task.Task) []task.Task {
 	return kept
 }
 
-// cost is what both sides of pl cost at the baseline's cost per trial; a
-// model with no rates draws on the person's plan and costs nothing.
+// cost is what both sides of pl cost at the baseline's cost per trial.
 func (p changePlan) cost(pl play) float64 {
-	if pl.rates == nil {
-		return 0
-	}
 	return 2 * estimate(p.baseline.report, pl.tasks, p.trials)
 }
 
@@ -393,8 +390,10 @@ func (p changePlan) print(out io.Writer, base string) {
 	total := 0.0
 	for _, pl := range p.plays {
 		note := ""
-		if pl.rates == nil {
-			note = "; the model draws on the person's plan and has no rates in the catalog"
+		if strings.HasPrefix(pl.model, provider.ChatGPT+"/") {
+			note = "; the model draws on the person's plan, and its cost is read at the API's rates"
+		} else if pl.rates == nil {
+			note = "; the model has no rates in the catalog, so it does not play"
 		}
 		fmt.Fprintf(out, "%s: tasks %s, about $%.4f%s\n", pl.label(), ids(pl.tasks), p.cost(pl), note)
 		total += p.cost(pl)

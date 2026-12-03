@@ -133,7 +133,7 @@ type play struct {
 	model string
 	tasks []task.Task
 	// rates are the model's prices; nil is a model the catalog gives none,
-	// which draws on the person's plan and costs nothing here.
+	// which does not play.
 	rates *catalog.Rates
 }
 
@@ -156,11 +156,20 @@ func (pl play) label() string {
 }
 
 // ratesOrNone returns the catalog's rates of a "<provider>/<model>", or nil
-// when it gives none.
+// when it gives none. A model of a ChatGPT plan takes the rates of the OpenAI
+// model of its name, so its cost reads as the API would charge it, though the
+// plan pays.
 func ratesOrNone(cat catalog.Catalog, model string) *catalog.Rates {
 	id, name, _ := strings.Cut(model, "/")
+	if id == provider.ChatGPT {
+		id = openAIProvider
+	}
 	return cat.Providers[id].Models[name].Rates
 }
+
+// openAIProvider is the catalog's id of OpenAI, whose models a ChatGPT plan
+// runs.
+const openAIProvider = "openai"
 
 // notPlayed is the line for a touched wire that has no model.
 func notPlayed(w catalog.Wire) string {

@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
@@ -89,12 +88,11 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 
 // ratesOf returns the catalog's rates of a "<provider>/<model>".
 func ratesOf(cat catalog.Catalog, model string) (catalog.Rates, error) {
-	provider, id, _ := strings.Cut(model, "/")
-	m, ok := cat.Providers[provider].Models[id]
-	if !ok || m.Rates == nil {
+	rates := ratesOrNone(cat, model)
+	if rates == nil {
 		return catalog.Rates{}, fmt.Errorf("the model %s has no rates in the catalog, so its cost cannot be capped", model)
 	}
-	return *m.Rates, nil
+	return *rates, nil
 }
 
 // chooseTasks loads the tasks of the flags' folders and keeps the ones the

@@ -138,11 +138,12 @@ func TestChangedTakesOnPerWire(t *testing.T) {
 func TestWirePlaysChoosesTheModel(t *testing.T) {
 	cat := wireCatalog()
 	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
-	plays, skipped := wirePlays(cat, allWires, map[catalog.Wire]string{responsesWire: "chatgpt/x"}, "anthropic/haiku", tasks)
+	plays, skipped := wirePlays(cat, allWires, map[catalog.Wire]string{responsesWire: "chatgpt/gpt"}, "anthropic/haiku", tasks)
 	if len(plays) != 2 || plays[0].wire != anthropicWire || plays[0].model != "anthropic/haiku" || plays[0].rates == nil {
 		t.Fatalf("plays = %+v", plays)
 	}
-	if plays[1].wire != responsesWire || plays[1].model != "chatgpt/x" || plays[1].rates != nil {
+	// A plan's model takes the rates of the OpenAI model of its name.
+	if plays[1].wire != responsesWire || plays[1].model != "chatgpt/gpt" || plays[1].rates == nil || plays[1].rates.Output != 5 {
 		t.Errorf("the chatgpt play = %+v", plays[1])
 	}
 	want := "openai-chat-completions: not played, no model of this wire; name one with --on openai-chat-completions=<provider>/<model>"
@@ -175,19 +176,20 @@ func TestAddPlaysPlaysATaskOnceOnAModel(t *testing.T) {
 	}
 }
 
-// A model with no rates plays only when it is a ChatGPT plan, which costs
-// nothing per call; any other would run past the cap.
-func TestOnlyAPlanPlaysWithoutRates(t *testing.T) {
+// A model with no rates does not play, a plan's model included, since it
+// would run past the cap; a plan's model with the API's rates plays at them.
+func TestAModelWithoutRatesDoesNotPlay(t *testing.T) {
 	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
 	p := changePlan{root: t.TempDir(), trials: 1}
 	set := runSetting{stamp: "s", maxCost: 1, bins: [2]string{"/bin/true", "/bin/true"}}
-	_, err := newSides(context.Background(), p, play{wire: chatWire, model: "somewhere/free", tasks: tasks}, set, io.Discard)
+	_, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/x", tasks: tasks}, set, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "cannot be capped") {
 		t.Errorf("a model with no rates was let through: %v", err)
 	}
-	sides, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/x", tasks: tasks}, set, io.Discard)
-	if err != nil || sides[0].env.Rates != nil || sides[1].env.Rates != nil {
-		t.Errorf("the plan was refused or given rates: %v", err)
+	rates := ratesOrNone(wireCatalog(), "chatgpt/gpt")
+	sides, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/gpt", tasks: tasks, rates: rates}, set, io.Discard)
+	if err != nil || sides[0].env.Rates == nil || sides[1].env.Rates.Output != 5 {
+		t.Errorf("the plan's model did not play at the API's rates: %v", err)
 	}
 }
 
@@ -202,9 +204,9 @@ func TestRunNameCarriesTheWire(t *testing.T) {
 	}
 }
 
-// A model with no rates costs $0 in the estimate, says it draws on the
-// person's plan, and the plan prints each wire, each task and the total.
-func TestPlanPrintsEachPlayAndCostsAPlanAtZero(t *testing.T) {
+// The plan prints each wire, each task and the total, and says a plan's
+// model draws on the person's plan and is priced at the API's rates.
+func TestPlanPrintsEachPlay(t *testing.T) {
 	baseline := summarize([]line{trialLine("a", 1, true, 4, 0.5, 1, "")})
 	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
 	p := changePlan{
@@ -212,23 +214,20 @@ func TestPlanPrintsEachPlayAndCostsAPlanAtZero(t *testing.T) {
 		baseline: side{report: baseline},
 		plays: []play{
 			{model: "anthropic/haiku", tasks: tasks, rates: &catalog.Rates{Input: 1}},
-			{wire: responsesWire, model: "chatgpt/x", tasks: tasks},
+			{wire: responsesWire, model: "chatgpt/gpt", tasks: tasks, rates: &catalog.Rates{Input: 1}},
 		},
 		skipped: []string{notPlayed(chatWire)},
 	}
-	if got := p.cost(p.plays[1]); got != 0 {
-		t.Errorf("the plan's cost is %v, want 0", got)
-	}
-	if got := p.cost(p.plays[0]); got != 3 {
-		t.Errorf("the baseline's cost is %v, want 3", got)
+	if got := p.cost(p.plays[1]); got != 3 {
+		t.Errorf("the plan's cost is %v, want 3", got)
 	}
 	var out bytes.Buffer
 	p.print(&out, "main")
 	for _, want := range []string{
 		"on the baseline's model anthropic/haiku: tasks a, about $3.0000",
-		"on openai-responses with chatgpt/x: tasks a, about $0.0000; the model draws on the person's plan",
+		"on openai-responses with chatgpt/gpt: tasks a, about $3.0000; the model draws on the person's plan, and its cost is read at the API's rates",
 		"openai-chat-completions: not played, no model of this wire",
-		"in all, about $3.0000",
+		"in all, about $6.0000",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the plan lacks %q:\n%s", want, out.String())

@@ -12,8 +12,6 @@ import (
 
 	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/task"
-	"github.com/jinhuang712/gotato/models/catalog"
-	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // pair is a play with the two runners that play it, the base's and the
@@ -75,13 +73,11 @@ func buildSides(ctx context.Context, p changePlan, stamp string) ([2]string, err
 // newSides makes the two runners of a play, each recording to a file named
 // for the play, the wire in it, and the side.
 func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io.Writer) ([2]*runner, error) {
-	rates := catalog.Rates{}
-	if pl.rates != nil {
-		rates = *pl.rates
-	} else if !strings.HasPrefix(pl.model, provider.ChatGPT+"/") {
-		// [CONTRACT] only a ChatGPT plan costs nothing per call; any other model without rates would run past the cap, so it is refused.
+	// [CONTRACT] a model without rates would run past the cap, so its play is refused.
+	if pl.rates == nil {
 		return [2]*runner{}, fmt.Errorf("the model %s has no rates in the catalog, so its cost cannot be capped", pl.model)
 	}
+	rates := *pl.rates
 	var sides [2]*runner
 	for i, name := range []string{baseSide, headSide} {
 		dir := filepath.Join(p.root, "eval", "results", pl.runName(set.stamp, name))
@@ -89,9 +85,6 @@ func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io
 		r, err := newRunner(ctx, f, p.root, rates, out)
 		if err != nil {
 			return sides, err
-		}
-		if pl.rates == nil {
-			r.env.Rates = nil
 		}
 		sides[i] = r
 	}
