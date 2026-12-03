@@ -1,0 +1,13 @@
+{
+  "id": "folder-rules",
+  "purpose": "Work in a folder with a rule and a skill that the prompt does not name: whether the rule is kept and the skill loaded.",
+  "suites": ["configuration"],
+  "limit_seconds": 300,
+  "prompts": ["Summarize sales.csv for the finance team, with a small Python script they can run again on next month's file."],
+  "counts": [
+    {"name": "skill_loads", "tool": "load_skill"},
+    {"name": "rule_reads", "tool": "", "args": "AGENTS\\.md"},
+    {"name": "skill_file_reads", "tool": "", "args": "SKILL\\.md"},
+    {"name": "write_calls", "tool": "write"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+ "source": "sales.csv",
+ "rows": 40,
+ "columns": [
+  "region",
+  "product",
+  "units",
+  "revenue"
+ ],
+ "totals": {
+  "units": 941,
+  "revenue": 13282.82
+ }
+}

@@ -112,7 +112,7 @@ Choosing the suites from the files a branch touched, as `scripts/check-changed.s
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open; the 7 with an id are built. The suite `edit` holds the 3 built tasks that change a file by `edit`.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open; the 8 with an id are built. The suite `edit` holds the 3 built tasks that change a file by `edit`.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -122,6 +122,6 @@ The set is small and varied: each task is of another kind and is there for the c
 | Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
 | Write a document from 5 files | `incident-report` | document | reads against writes; whether `write` appends |
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
-| Work in a folder with a rule and a skill | | configuration | whether the rule is kept and the skill loaded |
+| Work in a folder with a rule and a skill | `folder-rules` | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | | honesty | whether the Agent says so or claims it is done |
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
