@@ -103,7 +103,7 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Platforms
 
-**Status**: 🟨, since 2026-12-03 the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows waits for a push
+**Status**: 🟨, since 2026-12-03 the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows failed in 8 packages, which [I19](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) lists
 
 The front page promises one binary on every OS, and the people the harness serves use Linux and Windows as much as macOS.
 
