@@ -20,7 +20,7 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 1. **Prove Desktop on a lit screen ([I11](apps/desktop/plan/ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)):**
    - `CP1` is met. With the screen unlocked, watch a reply stream, and try the menus, an input method and the two dialogs.
 2. **Close what the first cut of Desktop `CP2`–`CP4` owes:**
-   - The features ran ahead of the checkpoint rule. Build each checkpoint's checks (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines, `I7` minimal 4 env tools `read`/`write`/`edit`/`bash` + protocol tools + RCU registry), then judge the first cut by them.
+   - The features ran ahead of the checkpoint rule. Build each checkpoint's checks (`CP2.1` → `I2`, `I3`, `I4`; `CP3.1` → `I5` root `/eval/`, `I6` CLI baselines), then judge the first cut by them.
    - The backend comes first (2026-12-02): settle the near-term discussions in [docs/harness/plan/TODO.md](docs/harness/plan/TODO.md#open-discussions-near-term), above all how the Context grows more slowly; every item that designs a part of the window waits behind them. The order of the harness's work is in [docs/harness/plan/ROADMAP.md](docs/harness/plan/ROADMAP.md#now--next).
 3. **Keep Gotato Runtime lean and clean ([docs/runtime/plan/ROADMAP.md](docs/runtime/plan/ROADMAP.md)):**
    - Implement [I3](docs/runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) (semantics-free mid-Run custom application event / metadata commit in `Record` & SSE) to unblock unified timeline persistence in `CP4.2` without adding role types to Runtime.

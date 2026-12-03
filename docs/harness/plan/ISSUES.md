@@ -10,8 +10,7 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP3.1 · Acceptance for the harness & /eval/
 │   ├── ⬜ I5: The task set and root /eval/ pipeline
-│   ├── ⬜ I6: A baseline of the five agent CLIs
-│   └── ⬜ I7: Tests of the tools, RCU registry, crash recording, and headless command
+│   └── ⬜ I6: A baseline of the five agent CLIs
 └── CP4.1 · Acceptance for daily use
     ├── ⬜ I17: A file a shell command changed is not shown as changed
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
@@ -19,7 +18,7 @@ Issues
     └── ⬜ I23: A message sent between two Runs starts a Run of its own
 ```
 
-Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 2 issues are the acceptance checks themselves, and the last 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -47,21 +46,6 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - next: `scripts/desktop-compare.sh cli` runs one small task through the headless mode of all 5 (agy's is `agy --print`), and its first reading of 2026-12-01 is in [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis); opencode could not run, because its key had expired. Of low priority since 2026-12-03: the maintainer finds a comparison across harnesses, and with the scores a model was published with, too heavy for now, and the task set is for our own iteration first. When it is taken up, the open-source runner Harbor, which has adapters for these 5 CLIs, is tried before an adapter is written here; it runs an agent in a container, so the harness must run on Linux first ([I19](#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux)).
-
----
-
-## I7: Tests of the tools, RCU registry, crash recording, and headless command
-
-- status: ⬜ open
-- checkpoint: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness)
-- type: test
-- why: Every core harness capability needs `$0` `Tier 0` unit/integration tests before feature code ships: minimal 4 env tools (`read`, `write`, `edit`, `bash` foreground/background), protocol tools (`update_session`, `load_skill`, `spawn_agent`, `send_message`, `read_agent`), RCU `CatalogSnapshot` diff/swap & retired MCP connection draining, Shared MCP Pool reuse (`R4`), and `SIGKILL` faithful interrupted `ToolResult` recovery.
-- found: while the roadmap was set, 2026-11-29
-- touches:
-  - [F3: Tools](../features/F3-tools.md)
-  - [F4: Configuration](../features/F4-configuration.md)
-  - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- next: The first cut came with its tests, so most of this exists: the 4 environment tools, `update_session` and `load_skill`, the Registry's snapshots, a Session a stopped Daemon left in a tool call, and the headless command. Since 2026-12-02 a test of `harness/local` changes a rule and a skill during a Run and reads the next. Owed, each with the feature it tests: `spawn_agent`, `send_message` and `read_agent` ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)), and the MCP pool with its draining ([F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)).
 
 ---
 

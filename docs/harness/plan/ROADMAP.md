@@ -8,12 +8,12 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 - **Built ahead of its checks (`🟨 CP3`, `🟨 CP4.2`):** the 4 tools, rules and skills, and the Daemon with Detach and Reattach. Its checks are unit tests; [FEATURES.md](../FEATURES.md) names the gap of each item.
 - **Next, by checkpoint (2026-12-02):** work follows the checkpoints in their order, and inside one the order below. An item that comes up is placed under its checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
-  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command), for what the first cut built; then [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03, curves and variants included, and which owes a first kept baseline and the rest of its tasks. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits. [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice.
+  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03, curves and variants included, and which owes a first kept baseline and the rest of its tasks. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits. [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice.
   2. [CP3.2: Model and headless command](#cp32-model-and-headless-command): no issue is open, and its features name their gaps.
   3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): no issue is open, and its features name their gaps.
-  4. [CP3.4: Configuration & RCU Registry](#cp34-configuration--rcu-registry): its checks are part of I7.
-  5. [CP3.5: Shared MCP Pool](#cp35-shared-mcp-pool), then [CP3.6: Judgement of the harness](#cp36-judgement-of-the-harness).
-  6. [CP4.2: Sessions, Client Daemon, and Multi-Agent](#cp42-sessions-client-daemon-and-multi-agent): [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), which is also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server); [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed; then the upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)) and sub-agents ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
+  4. [CP3.4: Configuration & RCU Registry](#cp34-configuration--rcu-registry): no issue is open, and its check, a test of `harness/local` that changes a rule and a skill during a Run, is in.
+  5. [CP3.5: Shared MCP Pool](#cp35-shared-mcp-pool), whose tests come before the pool, then [CP3.6: Judgement of the harness](#cp36-judgement-of-the-harness).
+  6. [CP4.2: Sessions, Client Daemon, and Multi-Agent](#cp42-sessions-client-daemon-and-multi-agent): [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), which is also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server); [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed; then the upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)) and sub-agents ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)), whose tests come before the tools.
   7. With the window's checkpoints, where its track joins at [CP4: The daily tool, 0.1](../../../apps/desktop/plan/ROADMAP.md#cp4-the-daily-tool-01): [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own) with [CP4.3](../../../apps/desktop/plan/ROADMAP.md#cp43-tool-calls-progress-and-control-of-a-run), and [I17: A file a shell command changed is not shown as changed](ISSUES.md#i17-a-file-a-shell-command-changed-is-not-shown-as-changed) with [CP4.4](../../../apps/desktop/plan/ROADMAP.md#cp44-inspection), which waits for a choice of how the sandbox learns what a command changed.
 - **Cross-module dependency (`docs/runtime/`):** [I3](../../runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) adds generic mid-Run custom event / metadata persistence and SSE broadcast in Gotato Runtime before `CP4.2` wires `update_session` timeline persistence.
 
@@ -61,15 +61,14 @@ A first cut of the tools, the configuration and the headless command is built ah
 
 **Status**: 🟨, the first part of `/eval/` is built
 
-Scaffolds the independent root `/eval/` module, collects CLI baselines, and builds `Tier 0` checks for tools, RCU snapshots, shared MCP pools, and honest crash recording.
+Scaffolds the independent root `/eval/` module and collects CLI baselines. The `Tier 0` checks of the tools, the RCU snapshots, crash recording and the headless command came with the first cut; a feature not built yet gets its checks in the checkpoint that builds it.
 
-**Delivers** (3):
+**Delivers** (2):
 
 - [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline)
 - [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis)
-- [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command)
 
-**Exit criteria** (6):
+**Exit criteria** (5):
 
 - **Benchmarks**
   - [B1: The task set](GOALS.md#b1-the-task-set): `/eval/` runs and baseline CLI scores (`D1.T1`–`D1.T8`, `D2.L1`–`D2.L3`, `D3.C1`–`D3.C3`) are recorded.
@@ -80,7 +79,6 @@ Scaffolds the independent root `/eval/` module, collects CLI baselines, and buil
   - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): `Tier 0` RCU check runs; the first cut of the swap was built before it, so it is not seen to fail first.
 - **Constraints**
   - [R2: The harness imports no window](GOALS.md#r2-the-harness-imports-no-window): check passes.
-  - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process): `Tier 0` pool check runs and fails prior to implementation.
 
 ---
 
@@ -154,8 +152,9 @@ Brings shared MCP Servers & Resources into the harness through `adapters/mcp`, w
 
 - [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)
 
-**Exit criteria** (1):
+**Exit criteria** (2):
 
+- `Tier 0` tests of the pool and of how it drains a retired connection, written before the pool and seen to fail, pass.
 - **Constraints**
   - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process)
 
@@ -203,8 +202,9 @@ Wires the single-binary `cmd/gotato-desktop daemon` self-spawn (`Setsid: true`),
 - [F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)
 - Plus [F4.6: Settings view](../../../apps/desktop/features/F4-configuration.md#f46-settings-view) (9 total delivered sub-features).
 
-**Exit criteria** (2):
+**Exit criteria** (3):
 
+- `Tier 0` tests of `spawn_agent`, `send_message` and `read_agent`, written before the tools and seen to fail, pass.
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly)
   - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
