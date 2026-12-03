@@ -1,6 +1,11 @@
 package core
 
 import (
+	"bytes"
+	"image"
+	_ "image/gif"  // an image Part is measured by its header
+	_ "image/jpeg" // an image Part is measured by its header
+	_ "image/png"  // an image Part is measured by its header
 	"strings"
 
 	"github.com/jinhuang712/gotato/internal/text"
@@ -9,6 +14,14 @@ import (
 
 // bytesPerToken is the bytes a part counts as one token.
 const bytesPerToken = 4
+
+const (
+	// pixelsPerImageToken is the pixels of an image a model reads as one
+	// token, by Anthropic's rule of width*height/750.
+	pixelsPerImageToken = 750
+	// unmeasuredImageTokens is what an image counts whose size cannot be read.
+	unmeasuredImageTokens = 1600
+)
 
 // contextParts estimates each part of the request built from built: the
 // instruction and the tools come from request, the Messages from built. A
@@ -173,14 +186,29 @@ func messageBytes(message *models.Message) int {
 	return n
 }
 
-// partBytes is the bytes of a Part: its text, or the data of an image or a
-// file. A reasoning signature is left out: a provider counts little or nothing
-// for it.
+// partBytes is the bytes of a Part: its text, the bytes that stand for an
+// image's tokens, or the data of a file. A reasoning signature is left out: a
+// provider counts little or nothing for it.
 func partBytes(part models.ContentPart) int {
 	if part.Text != "" {
 		return len(part.Text)
 	}
+	if part.Kind == models.ContentKindImage && len(part.Data) > 0 {
+		return imageTokens(part.Data) * bytesPerToken
+	}
 	return len(part.Data)
+}
+
+// imageTokens is the tokens a model reads of an image: its pixels over 750,
+// or 1,600 when its size cannot be read. A model reads an image by its pixels,
+// so its bytes would count a 500 KB screenshot as 125k tokens.
+func imageTokens(data []byte) int {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	// [LIMITATION] a format the standard library cannot read, such as WebP, counts as a typical image.
+	if err != nil || config.Width <= 0 || config.Height <= 0 {
+		return unmeasuredImageTokens
+	}
+	return max(1, config.Width*config.Height/pixelsPerImageToken)
 }
 
 // callBytes is the bytes of a Tool call: its ID, its Tool and its arguments.

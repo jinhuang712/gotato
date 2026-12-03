@@ -1,7 +1,10 @@
 package core
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/png"
 	"slices"
 	"testing"
 
@@ -35,6 +38,30 @@ func estimateMessages() []models.Message {
 		{ID: "m5", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half a repl"}}, StopReason: models.StopReasonCutOff},
 		{ID: "m6", Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut notice"}}, Notice: &models.NoticeInfo{Kind: "k"}, StopReason: models.StopReasonCutOff},
 		{ID: "m7", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}},
+	}
+}
+
+// An image counts by its pixels, width*height/750 tokens, and one whose size
+// cannot be read counts as 1,600 tokens, whatever its bytes.
+func TestImagePartCountsByItsPixels(t *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewGray(image.Rect(0, 0, 1000, 1000))); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		data []byte
+		want int
+	}{
+		{"1000×1000 PNG", encoded.Bytes(), 1000 * 1000 / 750},
+		{"undecodable", bytes.Repeat([]byte("x"), 500_000), 1600},
+	} {
+		message := models.Message{Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindImage, MIMEType: "image/png", Data: tc.data}}}
+		parts := contextParts(ModelContext{Messages: []models.Message{message}}, models.ModelRequest{})
+		user := slices.IndexFunc(parts, func(p ContextPart) bool { return p.Kind == ContextPartKindUser })
+		if user < 0 || parts[user].Tokens != tc.want {
+			t.Fatalf("%s: parts = %+v, want %d user tokens", tc.name, parts, tc.want)
+		}
 	}
 }
 
