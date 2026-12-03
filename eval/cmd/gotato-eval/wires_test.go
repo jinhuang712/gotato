@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -171,6 +172,22 @@ func TestAddPlaysPlaysATaskOnceOnAModel(t *testing.T) {
 	}
 	if p.plays[1].wire != "" || ids(p.plays[1].tasks) != "b" {
 		t.Errorf("the baseline's play = %+v", p.plays[1])
+	}
+}
+
+// A model with no rates plays only when it is a ChatGPT plan, which costs
+// nothing per call; any other would run past the cap.
+func TestOnlyAPlanPlaysWithoutRates(t *testing.T) {
+	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
+	p := changePlan{root: t.TempDir(), trials: 1}
+	set := runSetting{stamp: "s", maxCost: 1, bins: [2]string{"/bin/true", "/bin/true"}}
+	_, err := newSides(context.Background(), p, play{wire: chatWire, model: "somewhere/free", tasks: tasks}, set, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "cannot be capped") {
+		t.Errorf("a model with no rates was let through: %v", err)
+	}
+	sides, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/x", tasks: tasks}, set, io.Discard)
+	if err != nil || sides[0].env.Rates != nil || sides[1].env.Rates != nil {
+		t.Errorf("the plan was refused or given rates: %v", err)
 	}
 }
 

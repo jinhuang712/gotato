@@ -13,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/provider"
 )
 
 // pair is a play with the two runners that play it, the base's and the
@@ -77,8 +78,8 @@ func newSides(ctx context.Context, p changePlan, pl play, set runSetting, out io
 	rates := catalog.Rates{}
 	if pl.rates != nil {
 		rates = *pl.rates
-	} else if pl.wire == "" {
-		// [FAILURE-CLASS] a cap on the baseline's model cannot hold without its rates, so the play is refused, not run uncapped.
+	} else if !strings.HasPrefix(pl.model, provider.ChatGPT+"/") {
+		// [CONTRACT] only a ChatGPT plan costs nothing per call; any other model without rates would run past the cap, so it is refused.
 		return [2]*runner{}, fmt.Errorf("the model %s has no rates in the catalog, so its cost cannot be capped", pl.model)
 	}
 	var sides [2]*runner
