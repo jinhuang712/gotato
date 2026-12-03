@@ -95,6 +95,14 @@ type ModelFacts struct {
 	// block was written under, so a wire API that can may ask it to drop a
 	// block whose prefix changed instead of refusing the request.
 	ThinkingBinding bool `json:"thinking_binding,omitempty"`
+	// Images is set when the model takes images. Left unset, the model is
+	// taken to read text alone.
+	Images bool `json:"images,omitempty"`
+	// ImageEdgePixels and ImagePixels are the longest edge and the most
+	// pixels of an image the model reads in full; the provider shrinks a
+	// larger one itself. Zero means unknown.
+	ImageEdgePixels int `json:"image_edge_pixels,omitempty"`
+	ImagePixels     int `json:"image_pixels,omitempty"`
 }
 
 // Sampling carries sampling and reasoning hints. A model's defaults are in

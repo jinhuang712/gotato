@@ -65,11 +65,12 @@ func TestFromModelsDevKeepsTheFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 	models := c.Providers["anthropic"].Models
-	if len(models) != 1 {
-		t.Fatalf("anthropic models = %v, want claude-a only", slices.Sorted(maps.Keys(models)))
+	if len(models) != 2 {
+		t.Fatalf("anthropic models = %v, want claude-a and claude-sonnet-5", slices.Sorted(maps.Keys(models)))
 	}
 	want := Model{
 		Name: "Claude A", Window: 200000, Output: 64000, Efforts: []string{"low", "high"}, Released: "2026-10-01",
+		Inputs: []string{"text", "image", "pdf"},
 		Rates: &Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5, Tiers: []RateTier{
 			{AboveTokens: 100000, Input: 2, CacheRead: 0.2, CacheWrite: 1.25, Output: 10},
 		}},
@@ -79,5 +80,21 @@ func TestFromModelsDevKeepsTheFacts(t *testing.T) {
 	}
 	if got := c.Providers["deepseek"].Models["deepseek-flash"].Rates; got == nil || !reflect.DeepEqual(*got, Rates{Input: 0.1, Output: 0.2}) {
 		t.Errorf("deepseek rates = %+v, want input and output only", got)
+	}
+}
+
+// An Anthropic model whose image limits were measured carries them, since the
+// source does not state them; a model not measured knows none.
+func TestFromModelsDevKnowsAnthropicsImageLimits(t *testing.T) {
+	c, err := FromModelsDev(source(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := c.Providers["anthropic"].Models
+	if m := models["claude-sonnet-5"]; !m.TakesImages() || m.ImageEdgePixels != 2576 || m.ImagePixels != 3_750_000 {
+		t.Errorf("claude-sonnet-5 = %+v, want images of 2576 pixels and 3.75 megapixels", m)
+	}
+	if m := models["claude-a"]; m.ImageEdgePixels != 0 || m.ImagePixels != 0 {
+		t.Errorf("claude-a = %+v, want no image limits", m)
 	}
 }

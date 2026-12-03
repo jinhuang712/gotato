@@ -58,6 +58,9 @@ type devModel struct {
 		Type   string   `json:"type"`
 		Values []string `json:"values"`
 	} `json:"reasoning_options"`
+	Modalities struct {
+		Input []string `json:"input"`
+	} `json:"modalities"`
 	Cost     *devCost `json:"cost"`
 	Provider *struct {
 		NPM   string `json:"npm"`
@@ -101,7 +104,56 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 			out.Providers[id] = provider
 		}
 	}
+	if anthropic, ok := out.Providers[anthropicID]; ok {
+		out.Providers[anthropicID] = withImageLimits(anthropic, anthropicImages)
+	}
 	return out, nil
+}
+
+// anthropicID is the source's ID of Anthropic, whose image limits it does not
+// state.
+const anthropicID = "anthropic"
+
+// imageLimit is the longest edge and the most pixels of an image a model reads
+// in full.
+type imageLimit struct{ edge, pixels int }
+
+// The image limits of Anthropic's models: the high-resolution ones read 2,576
+// pixels on the long edge and 3.75 megapixels, the earlier ones 1,568 and
+// about 1.15 megapixels. Measured on 2026-12-04 by counting the tokens of
+// images of growing size: a count stops growing at a model's limit.
+var (
+	highResolution = imageLimit{edge: 2576, pixels: 3_750_000}
+	lowResolution  = imageLimit{edge: 1568, pixels: 1_150_000}
+)
+
+// anthropicImages are the image limits of Anthropic's models by model ID.
+var anthropicImages = map[string]imageLimit{
+	"claude-haiku-4-5":          lowResolution,
+	"claude-haiku-4-5-20251001": lowResolution,
+	"claude-opus-4-6":           lowResolution,
+	"claude-sonnet-4-6":         lowResolution,
+	"claude-opus-4-7":           highResolution,
+	"claude-opus-4-8":           highResolution,
+	"claude-opus-5":             highResolution,
+	"claude-sonnet-5":           highResolution,
+	"claude-fable-5":            highResolution,
+	"claude-fable-5-1":          highResolution,
+	"claude-fable-5-2":          highResolution,
+	"claude-opus-5-5":           highResolution,
+	"claude-sonnet-5-5":         highResolution,
+	"claude-haiku-5-5":          highResolution,
+}
+
+// withImageLimits is p with the image limits of the models limits names.
+func withImageLimits(p Provider, limits map[string]imageLimit) Provider {
+	for id, m := range p.Models {
+		if limit, ok := limits[id]; ok {
+			m.ImageEdgePixels, m.ImagePixels = limit.edge, limit.pixels
+			p.Models[id] = m
+		}
+	}
+	return p
 }
 
 // providerOf is the Provider of a source provider, and false when no wire
@@ -127,7 +179,7 @@ func modelOf(p devProvider, provider Provider, m devModel) (Model, bool) {
 		return Model{}, false
 	}
 	out := Model{Name: m.Name, Window: m.Limit.Context, Output: m.Limit.Output, Released: m.Released,
-		Rates: ratesOf(m.Cost), Efforts: effortsOf(m)}
+		Rates: ratesOf(m.Cost), Efforts: effortsOf(m), Inputs: m.Modalities.Input}
 	if m.Provider == nil {
 		return out, true
 	}

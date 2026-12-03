@@ -25,6 +25,22 @@ func TestThePriceTierIsTheFirstHigherRate(t *testing.T) {
 	}
 }
 
+// A model says it takes images, and how large, as the catalog states it; a
+// model the catalog states no inputs for takes none.
+func TestAModelSaysWhichImagesItTakes(t *testing.T) {
+	var seeing Found
+	seeing.Inputs = []string{"text", catalog.InputImage}
+	seeing.ImageEdgePixels, seeing.ImagePixels = 2576, 3_750_000
+	got := seeing.Describe("").Facts
+	if !got.Images || got.ImageEdgePixels != 2576 || got.ImagePixels != 3_750_000 {
+		t.Errorf("a model that takes images = %+v", got)
+	}
+	var unknown Found
+	if got := unknown.Describe("").Facts; got.Images || got.ImageEdgePixels != 0 || got.ImagePixels != 0 {
+		t.Errorf("a model with no inputs stated = %+v, want no images", got)
+	}
+}
+
 // A model's effort is one it takes, else high, else its least, else none.
 func TestEffortsAreTheModelsOwn(t *testing.T) {
 	for _, c := range []struct {

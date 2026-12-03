@@ -40,3 +40,18 @@ func TestOverPutsFactsOver(t *testing.T) {
 		t.Errorf("models = %+v, base = %+v", got.Models, base.Models)
 	}
 }
+
+// A team states a model's images over the catalog's: an empty list of inputs
+// says the model takes text alone, and an edge or a size puts its own over.
+func TestOverStatesWhichImagesAModelTakes(t *testing.T) {
+	seeing := Model{Inputs: []string{"text", InputImage}, ImageEdgePixels: 2576, ImagePixels: 3_750_000}
+	if m := seeing.Over(Model{Inputs: []string{}}); m.TakesImages() || m.ImageEdgePixels != 2576 {
+		t.Errorf("inputs stated empty = %+v, want text alone", m)
+	}
+	if m := (Model{}).Over(Model{Inputs: []string{InputImage}, ImageEdgePixels: 1024}); !m.TakesImages() || m.ImageEdgePixels != 1024 || m.ImagePixels != 0 {
+		t.Errorf("images stated over an unknown model = %+v", m)
+	}
+	if m := seeing.Over(Model{Window: 1}); !m.TakesImages() || m.ImagePixels != 3_750_000 {
+		t.Errorf("a fact that says nothing of images = %+v, want the catalog's", m)
+	}
+}

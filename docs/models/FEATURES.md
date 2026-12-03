@@ -42,7 +42,7 @@ Gotato speaks Chat Completions, Responses and Anthropic Messages, each implement
 
 ### F7.2: State a model's facts
 
-The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it.
+The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it. The catalog takes whether a model takes images from its source, and the image size of Anthropic's models, which the source does not state, from a measure of 2026-12-04: the count of an image's tokens stops growing at a model's limit.
 
 - **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/model.md](specs/model.md)
@@ -59,6 +59,8 @@ The model bridge reads nothing from an address or a name. The team states what a
 | price tier | the prompt size past which the provider charges a higher rate ([F5.5.6: Past the soft ceiling](../runtime/FEATURES.md#f556-past-the-soft-ceiling)) | no soft ceiling |
 | round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
 | thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
+| images | the model takes images | the model is taken to read text alone |
+| image size | the longest edge and the most pixels of an image the model reads in full | unknown |
 
 - Not yet run against a real provider: Gemini's thought signature on the chat wire, and DeepSeek's rule on reasoning.
 

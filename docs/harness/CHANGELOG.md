@@ -34,7 +34,7 @@ A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving
 
 ### Model
 
-A built-in catalog names the providers and their models: each model's name, context window, efforts and rates. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
+A built-in catalog names the providers and their models: each model's name, context window, efforts and rates, whether it takes images, and for Anthropic's models the largest image it reads in full. A provider is connected when its key is in `~/.config/gotato/env`, a file of `NAME=value` lines, or in the environment, under the provider's own variable such as `ANTHROPIC_API_KEY` or `DEEPSEEK_API_KEY`. The Daemon reads the file again for each prompt, so a key written while it runs serves the next one.
 
 `~/.config/gotato/models.json` is optional: it names the default model and effort, the models a Client offers, and any provider the catalog lacks, with its endpoint, wire and models. Without it, a connected provider offers its 4 newest models and the cheapest one is the default. A model is named `<provider>/<model>`. The composer lists the models by provider, offers only the efforts a model takes, and switches both for the next Run. Cost follows the catalog's rates, with the higher rate past a model's context tier, and a conversation that has grown past that tier is compacted as soon as its prompt is answered. A reply may be as long as the catalog says its model allows.
 

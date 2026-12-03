@@ -2,10 +2,12 @@
   "anthropic": {"id": "anthropic", "name": "Anthropic", "env": ["ANTHROPIC_API_KEY"], "npm": "@ai-sdk/anthropic", "doc": "x",
     "models": {
       "claude-a": {"id": "claude-a", "name": "Claude A", "tool_call": true, "release_date": "2026-10-01",
-        "limit": {"context": 200000, "output": 64000},
+        "limit": {"context": 200000, "output": 64000}, "modalities": {"input": ["text", "image", "pdf"], "output": ["text"]},
         "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high"]}],
         "cost": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 1.25,
           "tiers": [{"input": 2, "output": 10, "cache_read": 0.2, "tier": {"type": "context", "size": 100000}}]}},
+      "claude-sonnet-5": {"id": "claude-sonnet-5", "name": "Claude Sonnet 5", "tool_call": true, "limit": {"context": 1000000, "output": 128000},
+        "modalities": {"input": ["text", "image", "pdf"], "output": ["text"]}},
       "claude-old": {"id": "claude-old", "name": "Claude Old", "tool_call": true, "status": "deprecated", "limit": {"context": 1, "output": 1}},
       "claude-embed": {"id": "claude-embed", "name": "Claude Embed", "tool_call": false, "limit": {"context": 1, "output": 1}}
     }},

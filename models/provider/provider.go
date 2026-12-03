@@ -152,9 +152,9 @@ func (f Found) build(effort string) (models.Model, error) {
 
 // Describe is what the Model of f at an effort says of itself: the name its
 // provider knows it by, its window, the prompt size where its first higher
-// rate starts, how hard it works and, when the catalog knows it, the longest
-// reply it may write; a model the catalog states no length for keeps its
-// wire's default.
+// rate starts, how hard it works, whether it takes images and how large, and,
+// when the catalog knows it, the longest reply it may write; a model the
+// catalog states no length for keeps its wire's default.
 func (f Found) Describe(effort string) models.ModelConfig {
 	window := models.WindowUnknown()
 	if f.Window > 0 {
@@ -165,8 +165,11 @@ func (f Found) Describe(effort string) models.ModelConfig {
 		sampling.MaxTokens = uint32(min(f.Output, math.MaxUint32))
 	}
 	return models.ModelConfig{
-		Name:     f.Name,
-		Facts:    models.ModelFacts{Window: window, CacheRetention: cacheRetention, PriceTierTokens: f.priceTier()},
+		Name: f.Name,
+		Facts: models.ModelFacts{
+			Window: window, CacheRetention: cacheRetention, PriceTierTokens: f.priceTier(),
+			Images: f.TakesImages(), ImageEdgePixels: f.ImageEdgePixels, ImagePixels: f.ImagePixels,
+		},
 		Sampling: sampling,
 	}
 }

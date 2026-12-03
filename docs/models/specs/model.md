@@ -37,7 +37,10 @@ The reply is a Message put together event by event, and each delta is also sent 
  │    ├── CacheRetention    how long the provider keeps the prompt cache (0 = unknown)
  │    ├── PriceTierTokens   the prompt size past which a higher rate starts (0 = none)
  │    ├── RoundReasoning    the provider takes back only the current Round's reasoning
- │    └── ThinkingBinding   the provider checks the prefix a thinking block was written under
+ │    ├── ThinkingBinding   the provider checks the prefix a thinking block was written under
+ │    ├── Images            the model takes images
+ │    └── ImageEdgePixels   the longest edge and the most pixels of an image it reads in full (0 = unknown),
+ │        ImagePixels       past which the provider shrinks it
  └── Sampling    the model's default Temperature, MaxTokens, ReasoningEffort, ReasoningSummary
 ```
 

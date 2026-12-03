@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 	"sync"
 )
 
@@ -73,7 +74,21 @@ type Model struct {
 	// Released is the day the model came out, as YYYY-MM-DD, which orders
 	// the newest first.
 	Released string `json:"released,omitempty"`
+	// Inputs are the kinds of input the model takes, such as "text" and
+	// InputImage. Nil is not known, which takes text alone.
+	Inputs []string `json:"inputs,omitempty"`
+	// ImageEdgePixels and ImagePixels are the longest edge and the most
+	// pixels of an image the model reads in full; it shrinks a larger one
+	// itself. Zero is not known.
+	ImageEdgePixels int `json:"image_edge_pixels,omitempty"`
+	ImagePixels     int `json:"image_pixels,omitempty"`
 }
+
+// InputImage is the kind of input of a model that takes images.
+const InputImage = "image"
+
+// TakesImages reports whether the model takes images.
+func (m Model) TakesImages() bool { return slices.Contains(m.Inputs, InputImage) }
 
 // Rates are the prices of a model, in US dollars per million tokens: input
 // sent fresh, input read from the prompt cache, input written to it, and
@@ -135,6 +150,15 @@ func (m Model) Over(o Model) Model {
 	}
 	if o.Rates != nil {
 		out.Rates = o.Rates
+	}
+	if o.Inputs != nil {
+		out.Inputs = o.Inputs
+	}
+	if o.ImageEdgePixels > 0 {
+		out.ImageEdgePixels = o.ImageEdgePixels
+	}
+	if o.ImagePixels > 0 {
+		out.ImagePixels = o.ImagePixels
 	}
 	return out
 }
