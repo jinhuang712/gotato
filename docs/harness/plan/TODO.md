@@ -24,14 +24,14 @@ The backend comes first.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
 - **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
 - **Next**: read in real Sessions how large a Scratchpad grows.
-- **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
+- **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
 ### [P2][DISCUSSION] Which shell the shell tool runs on Windows
 
 - **Today**: the tool runs `bash -c` when it finds `bash` on the PATH, and `sh -c` otherwise. Windows has neither of its own. Git for Windows brings a `bash.exe`, whose folder its installer does not put on the PATH by default (not yet verified here); and where WSL is installed, the `bash.exe` of the system folder is on the PATH and runs the command in Linux, where the person's folder has another path. The tool is named `bash`, and the instruction names `rg`, `fd` and `find` for a search.
 - **Open**: which shell runs a command on Windows (Git Bash where it is installed, PowerShell, or `cmd`), what the tool's name and the instruction tell the model then, and what a person without Git gets.
 - **Next**: the maintainer chooses; then the tests of the shell tool run on Windows in CI, and one of them ends a command's process tree there.
-- **For**: [CP4: Platforms](ROADMAP.md#cp4-platforms), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+- **For**: [CP7: Platforms](ROADMAP.md#cp7-platforms), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ## Deferred discussions
 
@@ -42,8 +42,8 @@ Each waits for a measurement or for the checkpoint that takes it.
 - **Today**: no tool is confined. `read`, `write` and `edit` take a path anywhere, and `bash` starts in the Workspace and runs any command, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose this for now: no sandbox, and as few parts as can be. `write` and `edit` lost their limit to the Workspace and the Scratchpad that day: it stopped nothing a command could not do, and it kept the Agent from configuration outside the Workspace.
 - **Open**: what confines the tools, or gives a way back after a Run, such as undoing what it changed, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
-- **Waits for**: [CP6: Tools](ROADMAP.md#cp6-tools), since the harness serves people who cannot judge a command and Runs that nobody watches.
-- **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+- **Waits for**: [CP5: Tools](ROADMAP.md#cp5-tools), since the harness serves people who cannot judge a command and Runs that nobody watches.
+- **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ### [P2][DISCUSSION] What shape the extension host takes
 

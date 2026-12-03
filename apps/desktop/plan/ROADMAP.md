@@ -32,7 +32,7 @@ Roadmap
 └── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work, beside the desktop agent apps
 ```
 
-Some checkpoints follow the harness's: [CP6: Install and first run](#cp6-install-and-first-run) its CP4: Platforms, [CP7: Composer](#cp7-composer) its CP6: Tools, and [CP11: Settings](#cp11-settings) its CP9: MCP servers and hot reload.
+Some checkpoints follow the harness's: [CP6: Install and first run](#cp6-install-and-first-run) its CP7: Platforms, [CP7: Composer](#cp7-composer) its CP5: Tools, and [CP11: Settings](#cp11-settings) its CP9: MCP servers and hot reload.
 
 ---
 
@@ -165,7 +165,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 
 **Status**: ⬜
 
-A person who is not a developer installs the app on macOS, Windows or Linux, adds a key in Settings, and gets a first reply, with no file to edit and no command to type. It follows the harness's CP4: Platforms.
+A person who is not a developer installs the app on macOS, Windows or Linux, adds a key in Settings, and gets a first reply, with no file to edit and no command to type. It follows the harness's CP7: Platforms.
 
 **Delivers** (3):
 
@@ -186,7 +186,7 @@ A person who is not a developer installs the app on macOS, Windows or Linux, add
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person types in their own language, writes several lines, and hands over an image or a document with the message. The documents and images follow the harness's CP6: Tools, which reads them.
+A person types in their own language, writes several lines, and hands over an image or a document with the message. The documents and images follow the harness's CP5: Tools, which reads them.
 
 **Delivers** (2):
 
@@ -236,7 +236,7 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 - [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened)
 - [What a Workspace is, and how the left sidebar shows it](TODO.md#p2discussion-what-a-workspace-is-and-how-the-left-sidebar-shows-it)
 - [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
-- Sessions that leave memory and come back whole, through the harness's CP7: Sessions and the Daemon.
+- Sessions that leave memory and come back whole, through the harness's CP6: Sessions and the Daemon.
 
 **Exit criteria** (1):
 

@@ -10,13 +10,13 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP3 · Heavy evaluation
 │   └── ⬜ I5: The task set and root /eval/ pipeline
-├── CP4 · Platforms
-│   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
-├── CP6 · Tools
+├── CP5 · Tools
 │   └── ⬜ I17: A file a shell command changed is not shown as changed
-├── CP7 · Sessions and the Daemon
+├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I20: Set Aside may need no warm-Session lease
 │   └── ⬜ I23: A message sent between two Runs starts a Run of its own
+├── CP7 · Platforms
+│   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 └── CP13 · Full evaluation
     └── ⬜ I6: A baseline of the five agent CLIs
 ```
@@ -55,7 +55,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 ## I17: A file a shell command changed is not shown as changed
 
 - status: ⬜ open
-- checkpoint: [CP6: Tools](ROADMAP.md#cp6-tools)
+- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
 - type: bug
 - why: The window learns that a file changed from the result of a `write` or an `edit` alone. A file that a `bash` command wrote, moved or deleted (a formatter, a script, `sed -i`, `mv`, `git checkout`) appears nowhere: not on the tool's line, not under Changed files in the Overview, not in the line counts. The person then sees a list of changes that is shorter than what happened, which [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent) rules out.
 - found: in the review of 2026-12-01
@@ -69,7 +69,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 ## I19: The harness does not build for Windows, and nothing has run on Linux
 
 - status: ⬜ open
-- checkpoint: [CP4: Platforms](ROADMAP.md#cp4-platforms)
+- checkpoint: [CP7: Platforms](ROADMAP.md#cp7-platforms)
 - type: task
 - why: The front page says "one language, one binary, every OS". On 2026-12-01 a build with no cgo for Linux succeeded in every module, and one for Windows failed in `harness` and so in `apps/desktop`: the shell tool starts its command in a process group of its own (`Setpgid`), which Windows does not have. The model layer and the runtime build for both. Nothing has been run on Linux or on Windows, the window least of all: every test and every reading so far is from macOS.
 - found: while the front page was rewritten on 2026-12-01, by `GOOS=linux` and `GOOS=windows` builds of each module
@@ -82,7 +82,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 ## I20: Set Aside may need no warm-Session lease
 
 - status: ⬜ open
-- checkpoint: [CP7: Sessions and the Daemon](ROADMAP.md#cp7-sessions-and-the-daemon)
+- checkpoint: [CP6: Sessions and the Daemon](ROADMAP.md#cp6-sessions-and-the-daemon)
 - type: test
 - why: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm.
 - found: in the review of 2026-11-30
@@ -95,7 +95,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 ## I23: A message sent between two Runs starts a Run of its own
 
 - status: ⬜ open
-- checkpoint: [CP7: Sessions and the Daemon](ROADMAP.md#cp7-sessions-and-the-daemon)
+- checkpoint: [CP6: Sessions and the Daemon](ROADMAP.md#cp6-sessions-and-the-daemon)
 - type: bug
 - why: When a Run fails with a message queued, the runtime starts a following Run with it, and the harness learns of that Run at its `run_started`. For the milliseconds between the first Run's `run_ended` and that Event the harness holds the Session as not running, so a message sent then waits for the following Run to end and starts a Run of its own, where it should have been queued into the Run in flight.
 - found: while the harness was made to follow a Run the runtime starts, 2026-12-02

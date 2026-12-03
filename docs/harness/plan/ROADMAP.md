@@ -6,9 +6,9 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 ## Now & Next
 
-- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness on their system and with their model; the tools of everyday work; durable Sessions; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
+- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; [CP4: Platforms](#cp4-platforms) is under way, then [CP3: Heavy evaluation](#cp3-heavy-evaluation). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next are [CP3: Heavy evaluation](#cp3-heavy-evaluation), whose runs the maintainer approves, and [CP4: Models and configuration](#cp4-models-and-configuration). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -19,10 +19,10 @@ Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
-├── 🟨 CP4: Platforms — the harness built and run on Linux and Windows
-├── 🟨 CP5: Models and configuration — every wire against a real model, how the layers combine
-├── 🟨 CP6: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
-├── 🟨 CP7: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
+├── 🟨 CP4: Models and configuration — every wire against a real model, how the layers combine
+├── 🟨 CP5: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
+├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
+├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
 ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window
 ├── ⬜ CP9: MCP servers and hot reload — a shared pool, drained on a change, started on first use
 ├── ⬜ CP10: Extensions — the extension host and the contract of a hook
@@ -31,7 +31,7 @@ Roadmap
 └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
 ```
 
-The window's checkpoints follow some of these: its composer takes images and documents once CP6 reads them, it runs on Linux and Windows once CP4 is met, and its Settings show MCP servers once CP9 is.
+The window's checkpoints follow some of these: its composer takes images and documents once CP5 reads them, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
 
 ---
 
@@ -60,7 +60,7 @@ The documents described the harness as one person's daily workbench on a Mac, fo
 
 ## CP2: Light evaluation
 
-**Status**: ✅ 2026-12-03, met by the first change of a tool it measured: the shell tool's code split by system for [CP4: Platforms](#cp4-platforms), played against its base on 7 tasks, 3 trials a side, all 42 passed, for $0.1523, recorded in `eval/runs/`. It was played after the change had landed, and its runs landed in the next commit.
+**Status**: ✅ 2026-12-03, met by the first change of a tool it measured: the shell tool's code split by system for [CP7: Platforms](#cp7-platforms), played against its base on 7 tasks, 3 trials a side, all 42 passed, for $0.1523, recorded in `eval/runs/`. It was played after the change had landed, and its runs landed in the next commit.
 
 What every change runs, at no cost or a few cents, so each step shows whether it made the harness better or worse.
 
@@ -101,26 +101,7 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ---
 
-## CP4: Platforms
-
-**Status**: 🟨, since 2026-12-03 the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows failed in 8 packages, which [I19](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) lists
-
-The front page promises one binary on every OS, and the people the harness serves use Linux and Windows as much as macOS.
-
-**Delivers** (2):
-
-- [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
-- [Which shell the shell tool runs on Windows](TODO.md#p2discussion-which-shell-the-shell-tool-runs-on-windows), which the maintainer chooses.
-
-**Exit criteria** (1):
-
-- CI builds the module `harness` with no cgo and runs its tests on Linux and Windows.
-
-**Measure**: `Tier 0` on each system, and the suite `smoke` once on Linux.
-
----
-
-## CP5: Models and configuration
+## CP4: Models and configuration
 
 **Status**: 🟨, a first cut built ahead of its checks
 
@@ -140,7 +121,7 @@ A person brings the model they already pay for, and their rules and skills count
 
 ---
 
-## CP6: Tools
+## CP5: Tools
 
 **Status**: 🟨, a first cut built ahead of its checks
 
@@ -161,7 +142,7 @@ The tools of everyday work: read what a person hands over, change files they can
 
 ---
 
-## CP7: Sessions and the Daemon
+## CP6: Sessions and the Daemon
 
 **Status**: 🟨, a first cut built ahead of its checks
 
@@ -181,6 +162,25 @@ A conversation survives a closed window, a crash and an upgrade, and leaves memo
   - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
 
 **Measure**: `Tier 0` checks that detach, upgrade and kill the Daemon.
+
+---
+
+## CP7: Platforms
+
+**Status**: 🟨, put after [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) by the maintainer on 2026-12-03, as Linux and Windows wait behind the work on macOS; since that day the harness builds for Windows, passes its checks in a Linux container and plays the suite `smoke` there; CI's first run on Windows failed in 8 packages, which [I19](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux) lists
+
+The front page promises one binary on every OS, and the people the harness serves use Linux and Windows as much as macOS.
+
+**Delivers** (2):
+
+- [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
+- [Which shell the shell tool runs on Windows](TODO.md#p2discussion-which-shell-the-shell-tool-runs-on-windows), which the maintainer chooses.
+
+**Exit criteria** (1):
+
+- CI builds the module `harness` with no cgo and runs its tests on Linux and Windows.
+
+**Measure**: `Tier 0` on each system, and the suite `smoke` once on Linux.
 
 ---
 

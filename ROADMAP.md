@@ -22,8 +22,8 @@ Gotato aims to be the benchmark open-source Go-native harness, for people who ha
 ```text
 Now & Next
 ├── The harness (docs/harness/plan/ROADMAP.md)
-│   ├── now: CP4: Platforms; CP1: Documents that serve the goal waits for the maintainer's reading
-│   └── next: CP3: Heavy evaluation, then CP5: Models and configuration
+│   ├── now: CP3: Heavy evaluation, whose runs the maintainer approves; CP1: Documents that serve the goal waits for the maintainer's reading
+│   └── next: CP4: Models and configuration, CP5: Tools, then CP6: Sessions and the Daemon
 ├── Gotato Desktop (apps/desktop/plan/ROADMAP.md)
 │   ├── now: CP2: Documents that serve the goal
 │   └── next: CP3: Checks of the window, CP4: Measures of the window, then CP5: Conversation
@@ -43,7 +43,7 @@ Gotato Monorepo
 │   └── ⬜ CP11: Examples and a first agent · CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)
 │   ├── 🟨 CP1: Documents · ✅ CP2: Light evaluation · 🟨 CP3: Heavy evaluation
-│   ├── 🟨 CP4: Platforms · 🟨 CP5: Models and configuration · 🟨 CP6: Tools · 🟨 CP7: Sessions and the Daemon
+│   ├── 🟨 CP4: Models and configuration · 🟨 CP5: Tools · 🟨 CP6: Sessions and the Daemon · 🟨 CP7: Platforms
 │   ├── ⬜ CP8: Servers and remote Sessions · CP9: MCP servers and hot reload · CP10: Extensions · CP11: Many agents
 │   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)
