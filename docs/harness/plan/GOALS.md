@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the harness are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
+The goals of the harness are checked on macOS, Linux, Windows and a server; every result so far was taken on a Mac with Apple silicon, the others have none yet, and each result names its date and its machine. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 

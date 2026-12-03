@@ -32,7 +32,7 @@ When someone works with agents every day, five pains recur.
 
 #### An agent is too heavy for a small job
 
-You have a one-minute chore an agent could handle cleanly. Starting a conversation spawns a heavy runtime alongside duplicated MCP servers and tool processes, and starting MCP servers per session adds noticeable delay in the maintainer's own daily use (exact timings remain unmeasured). You end up doing small tasks yourself and avoiding parallel helper agents.
+You have a one-minute chore an agent could handle cleanly. Starting a conversation spawns a heavy runtime alongside duplicated MCP servers and tool processes, and starting MCP servers per session adds a delay to every new conversation (not yet measured). You end up doing small tasks yourself and avoiding parallel helper agents.
 
 #### The window owns the agent's life
 
@@ -93,7 +93,7 @@ Different agent tools make different bets on runtime weight, UI engine, and exec
 | Browser-backed desktop apps (Antigravity, Claude, Codex, OpenCode) | Rich web UI inside Electron/webview shells tied to local app state | One native zero-cgo Go binary as a thin HTTP client over a headless Daemon |
 | Terminal agent CLIs (Claude Code, Codex CLI, pi) | Fast terminal loops with one process per active session | One shared Daemon hosting dozens of Sessions as goroutines over shared MCP pools and sandboxes |
 | Cloud-only managed agent platforms | Hosted multi-agent orchestration disconnected from your local machine | The exact same Go harness services running locally on your disk and remotely in the cloud |
-| Gotato Runtime (the library below the harness) | A minimal, role-free library embedded inside purpose-built cloud Go services | A consumer built strictly on Runtime's public API adding coding/general tools, orchestration, and UI |
+| Gotato Runtime (the library below the harness) | A minimal, role-free library embedded inside purpose-built cloud Go services | A consumer built strictly on Runtime's public API adding general tools, orchestration, and UI |
 
 ## What we want
 
@@ -116,7 +116,7 @@ The goals group into four areas.
 ### Honest about state, tools, and failure
 
 - **Code facts separated from model intent:** Deterministic lifecycle, live execution activity, modified files, loaded skills, MCP status, sub-agent trees, and token/cache/cost math belong to code; the model reports only high-level title, intent status, and step progress.
-- **Minimal built-in environment tools:** Four general primitives (read, write, edit, and a shell inside the shared sandbox) handle everyday files, commands, and search alongside explicit protocol tools for skills and multi-agent coordination.
+- **Minimal built-in environment tools:** Four general primitives (read, write, edit, and a shell inside the shared sandbox) handle everyday files, the images and documents a person hands over, commands, and search alongside explicit protocol tools for skills and multi-agent coordination.
 - **Zero-reload hot swap:** Editing a rule, skill, or MCP configuration swaps snapshots cleanly between Runs with connection draining, keeping in-flight prompt prefixes unbroken.
 - **Honest crash recording:** Unexpected process termination commits an explicit interruption marker on dangling tool calls and lets the model inspect real state and decide what to do, instead of replaying side effects blindly.
 
@@ -132,7 +132,7 @@ Six things the harness and its desktop app refuse to become:
 - **A web app in a window:** Any webview brings back the browser runtime whose memory and startup weight Gotato Desktop exists to eliminate.
 - **An IDE:** Language servers and interactive debuggers are separate products, and dedicated editors already serve them well.
 - **An approval dialog system:** Clicking approve thirty times an hour trains people to stop reading; live execution cards and instant Steer, Interrupt, and Stop keep control real.
-- **A hosted web control plane:** Scheduled cloud fleets and web evaluation dashboards belong after everyday local use validates the core harness, starting only with a simple CLI eval runner.
+- **A hosted web control plane:** A web dashboard that runs fleets and shows evaluations is a product of its own; a server runs the same harness behind the same routes, and evaluation runs from a command.
 - **A terminal UI:** Maintaining a full-screen TUI creates a second interactive surface alongside the native window and the headless JSON-line command.
 - **A layer inside Gotato Runtime:** Core library users must never pay for desktop UI, shell sandboxes, or harness roles; boundary tests forbid importing runtime internals.
 
@@ -140,9 +140,9 @@ Six things the harness and its desktop app refuse to become:
 
 | Who | What they get |
 |---|---|
-| The maintainer, first | A fast, low-memory daily agent workbench written in Go from top to bottom |
-| Go developers, later | A proven multi-service harness architecture built cleanly on Gotato Runtime |
-| Teams running agents on servers, later | The exact same harness verified at the desk, ready for remote service deployment |
+| People who hand everyday work to an agent | A light native agent that sorts a folder, reads a document, writes a report or runs a script, on macOS, Windows or Linux, with the model they choose |
+| Go developers | A harness they embed, extend and script: its routes, extensions in Go, and a headless command with a contract |
+| Teams running agents on servers | The same harness that runs at a desk, deployed as a service |
 | Gotato Runtime | Real-world API pressure, multi-instance exercise, and live prompt-cache measurements |
 
 ## Risks
@@ -154,5 +154,5 @@ Seven honest risks remain:
 - **Service abstractions built ahead of cloud deployment:** The cluster layers must stay thin, idiomatic Go interfaces locally rather than speculative RPC boilerplate before remote deployment demands it.
 - **Multi-instance upgrade edge cases:** Per-process daemon handoffs, ownership forwarding, and lease-based daemon exits are subtle concurrency paths requiring strict `$0` simulated failure tests.
 - **Cache invalidation on configuration changes:** Hot-swapping snapshots between Runs spares in-flight turns, yet any altered rule, skill, or MCP schema still breaks subsequent cached prefixes until measured.
-- **Direct shell power without approval modals:** Removing per-call prompts leaves sandbox scoping and attentive live observation with Stop and Interrupt as the active safety boundaries.
+- **Direct shell power without approval modals:** With no prompt per call and no tool confined yet, Stop and Interrupt protect only a person who watches and can judge a command; a person who cannot, and a Run on a server that nobody watches, still need a boundary, and what it is remains open.
 - **Evaluation cost drift:** Comparing models and baseline CLIs across real tasks can burn API budget rapidly if smoke caps and approval tiers are ignored.

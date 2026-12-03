@@ -10,7 +10,7 @@ The harness has 16 terms of its own:
   - It has no window.
   - In code: the module `harness/`, at the repository root.
   - Not: backend · core.
-- **Headless command**: A CLI Client that runs prompts through the harness with no window, reading events as JSON lines for tests and evaluations.
+- **Headless command**: A CLI Client that runs prompts through the harness with no window and prints its events as JSON lines, for scripts, servers, tests and evaluations.
   - In code: `harness/cmd/gotato-run/`.
   - Not: CLI · TUI.
 - **Set Aside**: Automatic release of an idle Session's in-memory state once its provider prompt cache is cold and idle duration exceeds its threshold (default 30 minutes), while keeping its complete Record durable on disk.
@@ -28,7 +28,7 @@ The harness has 16 terms of its own:
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
 - **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`).
 - **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed by code; a step shows the state the Agent last reported.
-- **Workspace / Folder**: Project directory and subdirectory scopes for configuration layers (Global, Workspace, Folder). On a desk a Workspace is a local folder.
+- **Workspace / Folder**: The folder a conversation works in, such as a project or a folder of documents, and a folder within it; each is a scope of the configuration layers (Global, Workspace, Folder). On a desk a Workspace is a local folder.
 - **Stop**: End the whole Run.
   - Gotato's runtime name for it is Abort.
   - Not: cancel · kill.

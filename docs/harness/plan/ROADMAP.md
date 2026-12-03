@@ -16,7 +16,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 ```text
 Roadmap
-├── ⬜ CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
+├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: suites chosen by the files touched, everyday tasks
 ├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
 ├── ⬜ CP4: Platforms — the harness built and run on Linux and Windows
@@ -37,9 +37,9 @@ The window's checkpoints follow some of these: its composer takes images and doc
 
 ## CP1: Documents that serve the goal
 
-**Status**: ⬜
+**Status**: 🟨, the documents rewritten on 2026-12-03; the maintainer's reading is owed
 
-The documents still describe the harness as one person's daily workbench on a Mac, for code. Every later checkpoint reads them first, so they are put right before the work they steer. The audiences come in the maintainer's order, which is open.
+The documents described the harness as one person's daily workbench on a Mac, for code, and were rewritten on 2026-12-03 for the people it serves. Every later checkpoint reads them first, so they are put right before the work they steer. The audiences come in the maintainer's order of 2026-12-03: people who hand everyday work to an agent, Go developers, and teams that run agents on servers.
 
 **Delivers** (6):
 

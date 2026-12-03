@@ -7,7 +7,7 @@ F7: Remote and extensions
 └── F7.3: The harness on a server — the same service as on a desk, with no window and no machine of one person assumed
 ```
 
-This group extends the harness beyond a single Daemon on a desk and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start, while full multi-node cluster routing and third-party extensions wait until daily work proves the need.
+This group extends the harness beyond a single Daemon on a desk and beyond built-in Go tools. Thanks to Client–Daemon separation ([005](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)), the HTTP + SSE transport needed for remote Sessions is built from the start. Teams that run agents on servers and developers who extend the harness are among the people it serves, so a server and extensions are part of the plan; routing across several nodes comes after one server works.
 
 ---
 
@@ -30,13 +30,13 @@ Because the native desktop window (`window/`) already acts as a pure Client talk
 
 ## F7.2: Extensions in Go and UI boundaries
 
-A developer extends the harness with Go services, custom tools, or custom structured rendering components. While the extension host runtime is deferred past v0.1, Skills (`F4.2`) and MCP (`F3.5`) keep declarative, versioned boundaries so mid/long-term custom UI extensions (such as custom component payloads emitted into the timeline) can plug in cleanly without embedding a webview or rewriting native view contracts.
+A developer extends the harness with Go services, custom tools, or custom structured rendering components. Until the extension host is built, and its shape is still open, Skills (`F4.2`) and MCP (`F3.5`) keep declarative, versioned boundaries so mid/long-term custom UI extensions (such as custom component payloads emitted into the timeline) can plug in cleanly without embedding a webview or rewriting native view contracts.
 
 - **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 
 **Stories** (1):
 
-- A developer packages a custom MCP resource or workflow skill that renders clean native inspection summaries when daily work calls for it.
+- A developer packages a tool of their own as an extension, and it starts when a Session first uses it and stops after its last one, with no restart of the Daemon.
 
 ---
 

@@ -44,7 +44,7 @@ Asking a language model to maintain file diffs, elapsed timers, active subproces
 | Responsibility | Owned by code | Owned by the model |
 |---|---|---|
 | Execution & resources | Lifecycle, live activity, changed/read files, loaded skills, MCP status, sub-agents, background tasks | Semantic conversation title, high-level status, optional step checklist |
-| Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`) plus crisp protocol tools | Composing shell commands (`rg`, `fd`, scripts) and choosing when to delegate |
+| Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`) plus crisp protocol tools | Composing the commands of the machine's own shell and scripts, and choosing when to delegate |
 | Hard crash recovery | Ending the Run as interrupted, with no result made up for a dangling tool call | Inspecting real filesystem state on resume and deciding what comes next |
 
 Code does not decide for the model. It gives the model true information, keeps the state machine, and records and delivers Events; it starts no retry after a failure, resumes nothing after an interruption, and shows what the model reported as the model reported it.
@@ -61,13 +61,13 @@ Asking confirmation before every read or shell command looks safe and works the 
 
 **The other side.** A single errant shell command executes immediately without a guardrail prompt in front of it, and regulated environments often require policy gates for external side effects.
 
-**What it costs.** Removing tool-approval modals leaves workspace/sandbox boundaries and attentive human supervision as the primary defense against destructive commands.
+**What it costs.** With no approval modal and no tool confined yet, attentive supervision is the only defense against a destructive command. It protects a person who watches and can judge a command, and leaves unguarded a person who cannot and a Run on a server that nobody watches; a boundary for them is still open.
 
 ## 6. Why stay outside the runtime library?
 
 **The harness is a strict consumer of Gotato Runtime's public API, never one of its internal packages.**
 
-Gotato Runtime exists to embed lightweight, role-free loops inside Go cloud services. Pulling desktop tools, UI dependencies, workspace conventions, sub-agent types, or progress schemas into the root runtime module would tax every server adopter with complexity they never asked for. Enforcing a clean public-API boundary guarantees that whenever the harness genuinely lacks a primitive — such as persisting generic mid-Run application events on a unified timeline — that capability is distilled down to its smallest role-free form and added to Runtime by Runtime's own rules.
+Gotato Runtime exists to embed lightweight, role-free loops inside Go programs and services. Pulling desktop tools, UI dependencies, workspace conventions, sub-agent types, or progress schemas into the root runtime module would tax every server adopter with complexity they never asked for. Enforcing a clean public-API boundary guarantees that whenever the harness genuinely lacks a primitive — such as persisting generic mid-Run application events on a unified timeline — that capability is distilled down to its smallest role-free form and added to Runtime by Runtime's own rules.
 
 **The other side.** Reaching across internal helpers or baking `Subagent` and `Progress` types directly into Runtime is much faster to implement inside one monorepo.
 

@@ -16,21 +16,22 @@ The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox
 
 ## F3.1: Read a file
 
-The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger.
+The Agent reads a file at any path via `read`, with range/line windowing for large files: a read returns at most 30 KiB or 2,000 lines, and ends with the offset to read on from. Code automatically records read/referenced paths into the Session's `Files` ledger. Images and documents a person hands over, such as a photo, a PDF or an office file, are planned for `read`; today an image is refused.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
-**Stories** (1):
+**Stories** (2):
 
 - The person asks about a file or document, and only the needed ranges enter Context while `Files` in Overview tracks what was read.
+- The person hands over a scanned receipt or a PDF report, and the Agent reads what it shows.
 
 ---
 
 ## F3.2: Write and edit a file
 
-The Agent creates (`write`) or performs exact surgical replacements (`edit`) on a file at any path: no tool is confined for now, and the Agent also changes configuration that lies outside the Workspace, such as a rule or a skill of the person. `edit` replaces one exact piece of text, or every place it is found, so several changes are several calls, and `write` with `append` adds text at the end of a file. Code automatically computes diff stats (`+N -M`) and updates the Session's `Changed files` ledger. The result of an edit that replaced more than half a file, or of a write that kept more than half of one, says so and names the other tool, which would have sent less.
+The Agent creates (`write`) or performs exact surgical replacements (`edit`) on a file at any path, and also changes configuration that lies outside the Workspace, such as a rule or a skill of the person. No tool is confined yet, and what confines them, for a person who cannot judge a change and for a Run that nobody watches, is open. `edit` replaces one exact piece of text, or every place it is found, so several changes are several calls, and `write` with `append` adds text at the end of a file. Code automatically computes diff stats (`+N -M`) and updates the Session's `Changed files` ledger. The result of an edit that replaced more than half a file, or of a write that kept more than half of one, says so and names the other tool, which would have sent less.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
@@ -46,7 +47,7 @@ The Agent creates (`write`) or performs exact surgical replacements (`edit`) on 
 
 ## F3.3: Protocol tools
 
-Rather than bloating the environment toolset (file and content search run directly via [F3.4: Shell](#f34-shell) using `rg`, `fd`, and `find`), the harness exposes explicit protocol tools connecting Agents to the Shared Orchestration Layer and Service Registry:
+Rather than bloating the environment toolset (file and content search run directly via [F3.4: Shell](#f34-shell) with the system's own commands), the harness exposes explicit protocol tools connecting Agents to the Shared Orchestration Layer and Service Registry:
 
 - `update_session`: updates semantic `Title`, `Status`, and structured step `Progress` ([F2.8](F2-sessions-and-workspaces.md#f28-self-reporting-sessions)).
 - `load_skill`: loads an on-demand `SKILL.md` body from the pinned RCU `CatalogSnapshot` ([F4.2](F4-configuration.md#f42-skills)).
@@ -65,17 +66,18 @@ Rather than bloating the environment toolset (file and content search run direct
 
 ## F3.4: Shell
 
-The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search (`rg`, `fd`, `find`) run natively here, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`). An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out, how to read just those, and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)).
+The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search run here with the commands of the system's shell, such as `find`, or `rg` and `fd` where they are installed, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`). Which shell runs on Windows is open. An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out, how to read just those, and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)).
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
-**Stories** (2):
+**Stories** (3):
 
-- The Agent searches a codebase with `rg` or runs test suites synchronously via `bash` without needing bespoke search wrappers.
-- A long dev server or build watcher launches as a background task visible in Overview without blocking the main Run.
+- The Agent finds every invoice of March in a downloads folder and moves them into one folder, with no search tool of its own.
+- The Agent runs a report script, or a project's tests, synchronously via `bash`.
+- A long data export or a build watcher launches as a background task visible in Overview without blocking the main Run.
 
 ---
 
@@ -106,6 +108,6 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 
 **Stories** (3):
 
-- A test run prints 3,000 lines; the Agent reads its start and its end in the result, and searches the whole of it in the Scratchpad with `rg`.
-- The Agent drafts a script in its Scratchpad, runs it, and leaves no file of its own in the project.
+- An export prints 3,000 lines; the Agent reads its start and its end in the result, and searches the whole of it in the Scratchpad.
+- The Agent drafts a script in its Scratchpad, runs it, and leaves no file of its own in the person's folder.
 - The person deletes a conversation, and the files its commands left go with it.

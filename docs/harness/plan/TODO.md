@@ -11,7 +11,7 @@ The backend comes first.
 - **Today**: a read returns at most 30 KiB or 2,000 lines, a command 16 KiB or 2,000 lines with the whole of a longer output in a file, the runtime keeps the first 8,000 bytes of a result it spills, and compaction shrinks a Context only after it has grown.
 - **First reading (2026-12-02)**: 4 recorded Sessions of short tasks, 23 requests with one model, counted by the provider. A request starts near 2,900 tokens, the instruction and the tool specs. The 3 Sessions that used tools grew by 43,194 tokens, and 39,074 of them (90%) came in the requests that followed a `bash` or `read` result, at about 1 token per 2 bytes of result; one `bash` result of 18 KB added 8,692. That rate is the model's for every kind of text, not the output's: on 414 texts of the recorded runs `claude-haiku-5-5` counted 1 token for 2.25 bytes ([F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part)). The reasoning of earlier Rounds added nothing the count shows.
 - **Second reading (2026-12-03)**: in 3 runs of a task whose test run prints 3,362 lines, the model never read the saved output, neither with the read the cut names nor whole: each time it ran the command again behind a filter, which returned about 550 bytes.
-- **Open**: what slows the growth from tool results, whether the same holds in daily work, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
+- **Open**: what slows the growth from tool results, whether the same holds in real Sessions, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
 - **Third reading (2026-12-03)**: one run of a task of 8 prompts, 35 requests with `claude-haiku-5-5`, read as a curve. The prompt grew from 2,648 to 31,271 tokens in a straight line, 842 tokens a request; 95% of the prompt tokens were read from the cache, and no request broke the cache; about a third of the growth came with Tool Results, by an estimate. No compaction came.
 - **Next**: read the curves part by part, which `/eval/` draws since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) was built on 2026-12-03, on a task long enough to compact, and on Sessions of daily work once there are some.
 - **For**: [CP3: Heavy evaluation](ROADMAP.md#cp3-heavy-evaluation), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
@@ -23,19 +23,19 @@ The backend comes first.
 - **Open, the list**: a `write` into the Scratchpad reports its path like any other, so a Client shows the file among the changed ones.
 - **Open, the life**: a Session nobody deletes keeps its Scratchpad for good.
 - **Open, the size**: nothing bounds what a Scratchpad holds, and a command that prints a saved output whole saves it a second time.
-- **Next**: read in daily work how large a Scratchpad grows.
+- **Next**: read in real Sessions how large a Scratchpad grows.
 - **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
 ## Deferred discussions
 
-Each waits for a measurement, for daily use, or for a concrete need.
+Each waits for a measurement or for the checkpoint that takes it.
 
 ### [P2][DISCUSSION] What bounds the shell tool
 
 - **Today**: no tool is confined. `read`, `write` and `edit` take a path anywhere, and `bash` starts in the Workspace and runs any command, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose this for now: no sandbox, and as few parts as can be. `write` and `edit` lost their limit to the Workspace and the Scratchpad that day: it stopped nothing a command could not do, and it kept the Agent from configuration outside the Workspace.
 - **Open**: what confines the tools, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
-- **Waits for**: daily work on real projects, the first person other than the maintainer, or Runs that go on unwatched as a habit, whichever comes first.
+- **Waits for**: [CP6: Tools](ROADMAP.md#cp6-tools), since the harness serves people who cannot judge a command and Runs that nobody watches.
 - **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ### [P2][DISCUSSION] What shape the extension host takes
@@ -73,7 +73,7 @@ Each waits for a measurement, for daily use, or for a concrete need.
   | `ContextBuilder`, `ContextTransformer` | every Turn, waited on | possible, though a change to the prompt's prefix breaks the cache |
 
 - **Open**: the contract of a hook the Loop waits on, since tools have MCP and Events have their stream and nothing yet carries `PreToolUse` between processes; and whether extensions in Go and declarative UI components take this shape.
-- **Waits for**: daily work to show concrete extension shapes; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), and the MCP Pool of [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers) takes the start on first use and the end with the last lease when it is built.
+- **Waits for**: [CP9: MCP servers and hot reload](ROADMAP.md#cp9-mcp-servers-and-hot-reload) for an MCP server, and [CP10: Extensions](ROADMAP.md#cp10-extensions) for an extension; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), and the MCP Pool of [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers) takes the start on first use and the end with the last lease when it is built.
 
 ### [P2][DISCUSSION] When the file store gives way to SQLite
 
@@ -84,11 +84,11 @@ Each waits for a measurement, for daily use, or for a concrete need.
 
 ### [P2][IDEA] The harness as a public Go SDK
 
-- The harness is a Go module of its own with no promise about its API ([013](decisions/013-the-harness-is-a-module-of-its-own.md)); once its interfaces settle through daily work and a cloud deployment, give it a versioned contract.
+- The harness is a Go module of its own with no promise about its API ([013](decisions/013-the-harness-is-a-module-of-its-own.md)); once its interfaces settle through the window, the headless command and a server, give it a versioned contract.
 
 ### [P2][IDEA] Tasks that run on a schedule or on an event
 
-- The Daemon's lease model leaves a slot for cron and event listeners, once daily work asks for unattended background agents.
+- The Daemon's lease model leaves a slot for cron and event listeners, once a person or a team asks for an agent that runs unattended.
 
 ### [P2][IDEA] Move a conversation between the desk and a server
 

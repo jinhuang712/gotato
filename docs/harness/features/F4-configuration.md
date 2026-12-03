@@ -49,7 +49,7 @@ A rule file holds instructions carried in the system prefix for matching request
 
 **Stories** (1):
 
-- The person states house style and repository constraints once, so every Run carries them automatically.
+- The person states the constraints of their work once, such as the tone of a report or the rules of a repository, so every Run carries them automatically.
 
 ---
 
@@ -57,15 +57,15 @@ A rule file holds instructions carried in the system prefix for matching request
 
 The configuration has 3 layers:
 
-- **Global**: applies across every project scope.
-- **Workspace**: applies to one project directory.
+- **Global**: applies to every folder.
+- **Workspace**: applies to one folder of work, such as a project or a folder of documents.
 - **Folder**: applies to a specific subdirectory within a Workspace.
 
 Rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there. On a desk, the person's files are in `~/.config/gotato`, and what the Daemon and its Clients write is in `~/.gotato` ([decision 014](../plan/decisions/014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md)).
 
 **Stories** (1):
 
-- One repository carries project-specific rules and skills without leaking into unrelated folders.
+- One folder of work, such as a repository or a folder of contracts, carries its own rules and skills without leaking into unrelated folders.
 
 ---
 

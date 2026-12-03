@@ -5,7 +5,7 @@ F6: Headless command
 └── F6.1: One prompt in and events out
 ```
 
-The headless command runs the harness with no window. It exists for tests and measurements: it lets the harness be checked before the window works, and it lets the harness be measured against agent CLIs in their own headless modes. Its flags, fields and exit codes promise nothing to a script outside the project.
+The headless command runs the harness with no window, for a developer's script, a server and a measurement alike. The project's own tests check the harness through it, and the evaluation measures it against agent CLIs in their own headless modes. Its flags, fields and exit codes are not yet a contract that a script outside the project can rely on, and one is planned.
 
 ---
 
@@ -19,7 +19,8 @@ The person or a script gives the command one prompt. The command runs it with th
 - **Why**:
   - [003: A headless command and no terminal UI](../plan/decisions/003-a-headless-command-and-no-terminal-ui.md)
 
-**Stories** (2):
+**Stories** (3):
 
+- A developer's script hands a task to the harness on a server and reads its result from the events.
 - A test runs a task through the harness, to check a tool with no window on screen.
 - A measurement script runs the same task in the harness and in an agent CLI, to compare what each takes.

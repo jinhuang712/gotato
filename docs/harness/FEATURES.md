@@ -17,7 +17,7 @@ Features
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   └── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 ├── 🚧 F3: Tools — minimal reliable capabilities in a shared sandbox
-│   ├── 🚧 F3.1: Read a file — text with line windows; an image is refused
+│   ├── 🚧 F3.1: Read a file — text with line windows; images and documents are planned, and an image is refused
 │   ├── ✅ F3.2: Write and edit a file
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
@@ -31,7 +31,7 @@ Features
 │   └── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
 ├── 🚧 F6: Headless command — the harness with no window
 │   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet
-└── ⬜ F7: Remote and extensions — beyond one machine and one codebase
+└── ⬜ F7: Remote and extensions — beyond one machine and the built-in tools
     ├── ⬜ F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
     ├── ⬜ F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries
     └── ⬜ F7.3: The harness on a server — the same service as on a desk, with no window and no machine of one person assumed
@@ -56,7 +56,7 @@ Features
 5 things the harness will not build in v0.1:
 
 - **Tool approval**: A dialog before each tool call trains the person to click through it, so the person steers or stops a Run instead ([F1.6: Control a Run in flight](../../apps/desktop/features/F1-conversation.md#f16-control-a-run-in-flight)).
-- **A dedicated search tool**: File and content search runs through [F3.4: Shell](features/F3-tools.md#f34-shell) (`rg`, `fd`, `find`), keeping the built-in toolset minimal ([F3: Tools](features/F3-tools.md)).
+- **A dedicated search tool**: File and content search runs through [F3.4: Shell](features/F3-tools.md#f34-shell) with the system's own commands, keeping the built-in toolset minimal ([F3: Tools](features/F3-tools.md)).
 - **A terminal UI**: It is a second interface to build and keep ([003: A headless command and no terminal UI](plan/decisions/003-a-headless-command-and-no-terminal-ui.md)).
 - **A language server and a debugger**: They are products of their own, and editors already do both.
-- **A hosted web evaluation platform**: A lightweight tiered CLI evaluation runner lives at `/eval/` ([GOALS.md](plan/GOALS.md)); no hosted web control plane is built ahead of daily use.
+- **A hosted web evaluation platform**: A lightweight tiered CLI evaluation runner lives at `/eval/` ([GOALS.md](plan/GOALS.md)), and a hosted web control plane is a product of its own.
