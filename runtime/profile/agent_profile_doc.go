@@ -56,6 +56,7 @@ type ToolSetRef struct {
 // CompactDoc is the numbers of record.CompactPolicy a stored profile sets.
 type CompactDoc struct {
 	CeilingTokens       int  `json:"ceiling_tokens,omitempty"`
+	SoftCeilingTokens   int  `json:"soft_ceiling_tokens,omitempty"`
 	SegmentBudgetTokens int  `json:"segment_budget_tokens,omitempty"`
 	DropReasoning       bool `json:"drop_reasoning,omitempty"`
 	// Location is the name of a time zone, such as "Asia/Tokyo". Empty is UTC.
@@ -117,7 +118,8 @@ func decodeToolRefs(p *AgentProfile, d AgentProfileDoc, catalog *Catalog) error 
 
 // decodeCompact sets the CompactPolicy of p from c, and loads the time zone c names.
 func decodeCompact(p *AgentProfile, c *CompactDoc) error {
-	p.Compact.CompactPolicy = record.CompactPolicy{CeilingTokens: c.CeilingTokens, SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
+	p.Compact.CompactPolicy = record.CompactPolicy{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
+		SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
 	if c.Location == "" {
 		return nil
 	}
@@ -152,8 +154,9 @@ func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
 	if p.RunTimeout != 0 {
 		d.RunTimeout = p.RunTimeout.String()
 	}
-	if c.CeilingTokens != 0 || c.SegmentBudgetTokens != 0 || c.DropReasoning || c.Location != nil {
-		d.Compact = &CompactDoc{CeilingTokens: c.CeilingTokens, SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
+	if c.CeilingTokens != 0 || c.SoftCeilingTokens != 0 || c.SegmentBudgetTokens != 0 || c.DropReasoning || c.Location != nil {
+		d.Compact = &CompactDoc{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
+			SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
 		if c.Location != nil {
 			d.Compact.Location = c.Location.String()
 		}

@@ -9,8 +9,9 @@ import (
 
 // CeilingTrigger is the default Trigger: a compaction is due when the provider
 // refused the request as too long (why: overflow), when the Context is past the
-// ceiling in force (past_ceiling), and, on a Run's first Turn, when the Segments
-// together are past their budget (past_budget, which merges the oldest and closes
+// ceiling in force (past_ceiling), and, on a Run's first Turn, when the Context
+// is past the soft ceiling (past_soft_ceiling) and when the Segments together
+// are past their budget (past_budget, which merges the oldest and closes
 // nothing). It is checked in that order.
 type CeilingTrigger struct{}
 
@@ -21,6 +22,8 @@ func (CeilingTrigger) Due(_ context.Context, state TurnState) (core.CompactionWh
 		return core.CompactionWhyOverflow, true
 	case state.CeilingTokens > 0 && state.Tokens > state.CeilingTokens:
 		return core.CompactionWhyPastCeiling, true
+	case state.Turn == 1 && state.SoftCeilingTokens > 0 && state.Tokens > state.SoftCeilingTokens:
+		return core.CompactionWhyPastSoftCeiling, true
 	case state.Turn == 1 && state.SegmentTokens > state.BudgetTokens:
 		// A merge that failed before is tried again here.
 		return core.CompactionWhyPastBudget, true

@@ -120,5 +120,8 @@ func compactorFor(spec profile.AgentProfile) record.Compactor {
 	if compactor.WindowTokens <= 0 {
 		compactor.WindowTokens = facts.Window.Tokens()
 	}
+	if compactor.SoftCeilingTokens == 0 {
+		compactor.SoftCeilingTokens = facts.PriceTierTokens
+	}
 	return compactor
 }

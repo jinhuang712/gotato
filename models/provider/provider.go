@@ -145,9 +145,10 @@ func (f Found) build(effort string) (models.Model, error) {
 }
 
 // Describe is what the Model of f at an effort says of itself: the name its
-// provider knows it by, its window, how hard it works and, when the catalog
-// knows it, the longest reply it may write; a model the catalog states no
-// length for keeps its wire's default.
+// provider knows it by, its window, the prompt size where its first higher
+// rate starts, how hard it works and, when the catalog knows it, the longest
+// reply it may write; a model the catalog states no length for keeps its
+// wire's default.
 func (f Found) Describe(effort string) models.ModelConfig {
 	window := models.WindowUnknown()
 	if f.Window > 0 {
@@ -159,9 +160,24 @@ func (f Found) Describe(effort string) models.ModelConfig {
 	}
 	return models.ModelConfig{
 		Name:     f.Name,
-		Facts:    models.ModelFacts{Window: window, CacheRetention: cacheRetention},
+		Facts:    models.ModelFacts{Window: window, CacheRetention: cacheRetention, PriceTierTokens: f.priceTier()},
 		Sampling: sampling,
 	}
+}
+
+// priceTier is the smallest prompt size past which the catalog prices f
+// higher, or 0 when it prices every size alike or states no rates.
+func (f Found) priceTier() int {
+	if f.Rates == nil {
+		return 0
+	}
+	tier := 0
+	for _, t := range f.Rates.Tiers {
+		if t.AboveTokens > 0 && (tier == 0 || t.AboveTokens < tier) {
+			tier = t.AboveTokens
+		}
+	}
+	return tier
 }
 
 // Describe is what the Model of a model ID of accounts and an effort says of

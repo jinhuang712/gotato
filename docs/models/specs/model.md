@@ -35,6 +35,7 @@ The reply is a Message put together event by event, and each delta is also sent 
  ├── Facts       what the model is, as the team states it
  │    ├── Window            tokens, or "unknown", written out
  │    ├── CacheRetention    how long the provider keeps the prompt cache (0 = unknown)
+ │    ├── PriceTierTokens   the prompt size past which a higher rate starts (0 = none)
  │    ├── RoundReasoning    the provider takes back only the current Round's reasoning
  │    └── ThinkingBinding   the provider checks the prefix a thinking block was written under
  └── Sampling    the model's default Temperature, MaxTokens, ReasoningEffort, ReasoningSummary
@@ -42,6 +43,7 @@ The reply is a Message put together event by event, and each delta is also sent 
 
 - **Facts are not guessed.** Nothing is derived from a provider's address or a model's name, and a fact left out has the cautious answer, which every provider accepts.
 - **The window is stated.** `wire.New` refuses a window left out. An unknown window leaves compaction with no ceiling, so it runs only after a refusal as too long.
+- **A price tier is a soft ceiling.** A model priced higher past a prompt size compacts at the start of a Run past it; one that states none has no soft ceiling.
 - **Sampling holds defaults.** A Session's own sampling overrides them field by field.
 - **A wrapper forwards it for free.** A wrapper that embeds a `models.Model` has `Config` already, so no wrapper hides a fact.
 

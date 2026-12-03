@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -15,14 +16,15 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// windowedEcho is a Model that says how large its window is.
+// windowedEcho is a Model that says how large its window is, and where its
+// higher price starts.
 type windowedEcho struct {
 	testkit.EchoModel
-	window int
+	window, tier int
 }
 
 func (m windowedEcho) Config() models.ModelConfig {
-	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(m.window)}}
+	return models.ModelConfig{Facts: models.ModelFacts{Window: models.WindowTokens(m.window), PriceTierTokens: m.tier}}
 }
 
 // A compaction on demand takes what the call leaves unset from the Agent: its
@@ -97,6 +99,39 @@ func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 	}
 	if report, err = plain.Inspect(ctx, one.SessionID, host.InspectConfig{}); err != nil || report.CompactCeilingTokens != 0 {
 		t.Fatalf("ceiling = %d, %v; want none", report.CompactCeilingTokens, err)
+	}
+}
+
+// A model that says where its higher price starts gives the soft ceiling, so a
+// Session past it compacts at the start of a Run; an Agent's negative soft
+// ceiling turns it off.
+func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
+	runner, st := newRunner(t,
+		profile.AgentProfile{Name: "tiered", Model: windowedEcho{window: 200_000, tier: 50}},
+		profile.AgentProfile{Name: "flat", Model: windowedEcho{window: 200_000, tier: 50}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: -1}}})
+	ctx := context.Background()
+	for agent, want := range map[string]bool{"tiered": true, "flat": false} {
+		var id string
+		for _, word := range []string{"one", "two", "three"} {
+			result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Agent: agent, Prompt: strings.Repeat(word+" ", 100)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			id = result.SessionID
+		}
+		rec, err := store.View(ctx, st.Records, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		compacted := false
+		for _, event := range rec.Events() {
+			if ended, ok := event.(core.CompactionEnded); ok && ended.Why == core.CompactionWhyPastSoftCeiling {
+				compacted = true
+			}
+		}
+		if compacted != want {
+			t.Errorf("%s: compacted past the soft ceiling = %v, want %v", agent, compacted, want)
+		}
 	}
 }
 

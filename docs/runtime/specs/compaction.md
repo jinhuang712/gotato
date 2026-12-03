@@ -149,6 +149,8 @@ tokens ▲  (a compaction drops the size to Segments + tail)
        │
 ceiling┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
        │                         ● past_ceiling: checked before each model call
+soft   ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─
+       │                         ● past_soft_ceiling: checked before a Run's first call
        │            ● before_unload / before_cache_expires: a warm Session goes idle
        │   ● on_demand: the service asks, at any size
        │
@@ -158,6 +160,8 @@ ceiling┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ �
 An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
+
+The soft ceiling is a size that costs more and does not fail: the model's price tier (`ModelFacts.PriceTierTokens`) unless the Agent sets its own, and none for a model priced alike at every size. A Run that starts past it compacts before its first call, and a Run that grows past it goes on, so no work is cut short; the next Run compacts. With a soft ceiling the Segments' budget is half of it, so the Segments alone never keep the Context past it ([064: A soft ceiling at a Run's start](../plan/decisions/064-a-soft-ceiling-compacts-at-a-runs-start-at-the-models-price-tier.md)).
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`):
 
@@ -192,7 +196,7 @@ A crash leaves no half-compaction: the Context is what the last Checkpoint lists
 
 A compaction helps a Run but is not a step the Run needs, so a failure of a part, of the Recap or of the build is dropped and the Run goes on. A refused write is different, because the default `SegmentStore` only queues the batch: the Record is as it was, but the Writer fails on its first failed write like any other, and the Run ends `store_failure`.
 
-The ceiling is a hard line and not a cost knob: a team that wants a cost cap writes its own `TurnStopper`. A ceiling below the window must stay above what a compaction cannot remove: the instruction and tool definitions, the kept tail, a Recap if any, and the largest Tool Result one Turn can hold. This is a rule of thumb and is not measured.
+The ceiling is a hard line and not a cost knob; the soft ceiling is the line for cost, and a team that wants a cap on what a Run spends writes its own `TurnStopper`. A ceiling below the window must stay above what a compaction cannot remove: the instruction and tool definitions, the kept tail, a Recap if any, and the largest Tool Result one Turn can hold. This is a rule of thumb and is not measured.
 
 ## See also
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [F5: Compaction](../FEATURES.md#f5-compaction), and decisions [032: Compaction closes a Segment](../plan/decisions/032-compaction-closes-a-segment-and-never-rewrites-one.md), [033: Code builds a Segment](../plan/decisions/033-code-builds-a-segment-and-the-model-writes-only-the-recap.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [038: A limit guards a real failure](../plan/decisions/038-a-limit-guards-a-real-failure.md), [043: Moved content stays readable](../plan/decisions/043-compaction-moves-content-out-and-never-makes-it-unreadable.md) and [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [a request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end) and [the Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view), [F5: Compaction](../FEATURES.md#f5-compaction), and decisions [032: Compaction closes a Segment](../plan/decisions/032-compaction-closes-a-segment-and-never-rewrites-one.md), [033: Code builds a Segment](../plan/decisions/033-code-builds-a-segment-and-the-model-writes-only-the-recap.md), [034: A Segment is written once](../plan/decisions/034-a-segment-is-written-once.md), [038: A limit guards a real failure](../plan/decisions/038-a-limit-guards-a-real-failure.md), [043: Moved content stays readable](../plan/decisions/043-compaction-moves-content-out-and-never-makes-it-unreadable.md), [046: Compaction as a frame with parts](../plan/decisions/046-compaction-is-a-fixed-frame-around-parts-a-user-can-replace.md) and [064: A soft ceiling at a Run's start](../plan/decisions/064-a-soft-ceiling-compacts-at-a-runs-start-at-the-models-price-tier.md).

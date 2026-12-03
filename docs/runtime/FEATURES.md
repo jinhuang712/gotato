@@ -74,7 +74,8 @@ Features
 │   │   ├── ✅ F5.5.2: After a refusal as too long — then the call goes again once
 │   │   ├── ✅ F5.5.3: When idle — before the cache or the warm time ends
 │   │   ├── ✅ F5.5.4: Past the Segment budget — a merge alone, at a Run's start
-│   │   └── ✅ F5.5.5: On demand
+│   │   ├── ✅ F5.5.5: On demand
+│   │   └── ✅ F5.5.6: Past the soft ceiling — at a Run's start, never in its middle
 │   └── ✅ F5.6: Replace a part — the frame keeps the guarantees
 ├── ✅ F6: Tools — what an Agent can do, and how much it may change
 │   ├── ✅ F6.1: A Go function as a tool — arguments checked before it runs
@@ -696,7 +697,7 @@ Segments have a token budget. Past it, the oldest merge into one Segment, so a S
 
 #### F5.2.1: The Segment budget
 
-The budget is half the ceiling, or 32K tokens with no ceiling.
+The budget is half the lower of the ceiling and the soft ceiling, or 32K tokens with neither.
 
 #### F5.2.2: The merged Segment
 
@@ -739,7 +740,8 @@ The ceiling is the size a Context may reach: the model's window less the larger 
 - A team states its model's window and never sees a request refused as too long.
 
 - A Run still past the ceiling after the Turn's compaction ends with `limit_exceeded`, whoever set it.
-- A team that wants a cost cap writes its own stop at the end of a Turn ([F11.5: At a Turn's end](#f115-at-a-turns-end)).
+- The line for cost is the soft ceiling, which compacts only at a Run's start ([F5.5.6: Past the soft ceiling](#f556-past-the-soft-ceiling)).
+- A team that wants a cap on what a Run spends writes its own stop at the end of a Turn ([F11.5: At a Turn's end](#f115-at-a-turns-end)).
 - With no window and no ceiling there is no compaction by size; it runs only after a refusal as too long, if the refusal is recognized.
 
 ### F5.5: When it runs
@@ -774,6 +776,10 @@ At the start of a Run, when the Segments are past their budget and there is noth
 
 You compact a Session by a call, keeping a number of recent messages, or only when enough has come since the last Checkpoint. It answers that it did nothing when there is nothing to close or too little. During a drain it is refused as `draining`.
 
+#### F5.5.6: Past the soft ceiling
+
+The soft ceiling is a size that costs more and does not fail: the model's price tier, unless the Agent sets its own or turns it off, and none for a model priced alike at every size. A Run that starts past it is compacted before its first call, and a Run that grows past it goes on, so no work is cut short. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Not yet measured against a real model ([064: A soft ceiling at a Run's start](plan/decisions/064-a-soft-ceiling-compacts-at-a-runs-start-at-the-models-price-tier.md)).
+
 ### F5.6: Replace a part
 
 When to compact, where to cut, how a Segment reads, who writes the Recap and how many Segments merge are parts a team can replace. The frame that writes the batch and keeps the guarantees is fixed.
@@ -787,7 +793,7 @@ When to compact, where to cut, how a Segment reads, who writes the Recap and how
 - A team swaps when to compact, without copying the rest.
 
 - A part that fails, panics or breaks a rule drops that compaction with `compaction_failed`; nothing is written and the Run goes on.
-- The settings are numbers only: the ceiling, the window, the Segment budget, the reasoning drop, the tail size and the time zone of rendered times (UTC by default).
+- The settings are numbers only: the ceiling, the soft ceiling, the window, the Segment budget, the reasoning drop, the tail size and the time zone of rendered times (UTC by default).
 
 ## F6: Tools
 

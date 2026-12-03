@@ -65,7 +65,7 @@ func TestInlineAndStoredRegistration(t *testing.T) {
 	if err := reg.RegisterAgentProfileInline(inline()); err != nil {
 		t.Fatal(err)
 	}
-	defs := definitionsWith(t, profile.KindAgentProfile, "stored", `{"model":"b","instruction":"from a row","tools":["search"],"toolsets":[{"name":"mail","mode":"active"}],"max_effect":"read","run_timeout":"5m","sampling":{"max_tokens":50},"compact":{"ceiling_tokens":9000,"location":"UTC"}}`)
+	defs := definitionsWith(t, profile.KindAgentProfile, "stored", `{"model":"b","instruction":"from a row","tools":["search"],"toolsets":[{"name":"mail","mode":"active"}],"max_effect":"read","run_timeout":"5m","sampling":{"max_tokens":50},"compact":{"ceiling_tokens":9000,"soft_ceiling_tokens":4000,"location":"UTC"}}`)
 	if err := reg.RegisterAgentProfileWithStore("stored", defs); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,8 @@ func TestInlineAndStoredRegistration(t *testing.T) {
 	}
 	if got.Name != "stored" || got.Model != modelB || got.ModelName != "b" || got.Instruction != "from a row" ||
 		len(got.Tools) != 1 || got.Tools[0].Spec().ID != "search" || got.ToolSets[0].Mode != profile.ToolSetActive ||
-		got.MaxEffect != models.ToolEffectRead || got.RunTimeout != 5*time.Minute || got.Sampling.MaxTokens != 50 || got.Compact.CeilingTokens != 9000 {
+		got.MaxEffect != models.ToolEffectRead || got.RunTimeout != 5*time.Minute || got.Sampling.MaxTokens != 50 || got.Compact.CeilingTokens != 9000 ||
+		got.Compact.SoftCeilingTokens != 4000 {
 		t.Fatalf("stored: %+v", got)
 	}
 	if names := reg.AgentProfiles(); !slices.Equal(names, []string{"stored", "writer"}) {
@@ -240,6 +241,7 @@ func TestAStoredDocumentMustBeWhatItSays(t *testing.T) {
 func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 	p := inline()
 	p.Limits = &core.Limits{MaxMessages: 7}
+	p.Compact.SoftCeilingTokens = -1
 	doc, err := profile.EncodeAgentProfile(p)
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +252,7 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 	}
 	if got.Name != "writer" || got.ModelName != "a" || got.Instruction != "write" || len(got.Tools) != 2 || len(got.ToolSets) != 2 ||
 		got.ToolSets[1].Mode != profile.ToolSetFolded || got.MaxEffect != p.MaxEffect || got.RunTimeout != p.RunTimeout ||
-		got.Sampling != p.Sampling || got.Limits.MaxMessages != 7 {
+		got.Sampling != p.Sampling || got.Limits.MaxMessages != 7 || got.Compact.SoftCeilingTokens != -1 {
 		t.Fatalf("%+v", got)
 	}
 	for name, mutate := range map[string]func(*profile.AgentProfile){

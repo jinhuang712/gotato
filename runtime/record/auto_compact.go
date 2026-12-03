@@ -16,7 +16,8 @@ import (
 // Before every model call it asks the Compactor's Trigger whether a compaction
 // is due: by default past the ceiling (why: past_ceiling), when the provider
 // refused the request as too long (why: overflow), and, on a Run's first Turn,
-// when the Segments are past their budget (why: past_budget). A Turn compacts at
+// past the soft ceiling (why: past_soft_ceiling) and when the Segments are past
+// their budget (why: past_budget). A Turn compacts at
 // most once, whatever the Trigger says: once a compaction or a merge has
 // started in it, even one that was dropped. A Turn that is still past the
 // ceiling after its compaction ends the Run with an error of
@@ -34,10 +35,6 @@ type AutoCompactor struct {
 	// nothing to close or merge did not start one.
 	started bool
 }
-
-// laterTurn is a Turn number past the first, as which PendingFor asks the
-// Trigger.
-const laterTurn models.TurnNumber = 2
 
 type turnKey struct {
 	run  models.RunID
@@ -92,11 +89,12 @@ func (a *AutoCompactor) turnState(pending core.PendingTurn, ceiling, overhead in
 	segments := a.store.Segments()
 	state := TurnState{
 		Run: pending.RunID, Turn: pending.Turn, Overflow: pending.Overflow,
-		CeilingTokens: ceiling, BudgetTokens: a.compactor.effectiveBudget(),
+		CeilingTokens: ceiling, SoftCeilingTokens: max(a.compactor.SoftCeilingTokens, 0),
+		BudgetTokens: a.compactor.effectiveBudget(),
 	}
-	// The default Trigger reads Tokens only against a ceiling, so with none
-	// the Context is not sized; any other Trigger may read it.
-	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); ceiling > 0 || !ceilingOnly {
+	// The default Trigger reads Tokens only against a ceiling or a soft one,
+	// so with neither the Context is not sized; any other Trigger may read it.
+	if _, ceilingOnly := a.compactor.trigger().(CeilingTrigger); ceiling > 0 || state.SoftCeilingTokens > 0 || !ceilingOnly {
 		state.Tokens = a.size(slices.Concat(flatten(segments), a.store.Tail()), overhead)
 	}
 	if pending.Turn == 1 {
@@ -195,7 +193,7 @@ func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.Compactio
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
 	}
-	// The budget of the Segments is half the ceiling, or the default. On an
+	// The budget of the Segments is half the lower ceiling, or the default. On an
 	// overflow the limit the refusal names, if any, sizes it too.
 	budget := a.compactor.effectiveBudget()
 	if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
@@ -254,18 +252,17 @@ func refusalLimit(refusal error) int {
 func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 
 // PendingFor reports whether the next Run compacts the Session before it sends
-// its first request, because the Session's size is past the ceiling. It counts
-// request, the one the next model call would send, whose instruction and tools
-// count toward the size as they do before a model call.
-// It asks the Trigger as a Turn after the first would, so a merge of Segments
-// past their budget is not pending.
+// its first request, because the Session's size is past the ceiling or the
+// soft ceiling. It counts request, the one the next model call would send,
+// whose instruction and tools count toward the size as they do before a model
+// call. A merge of Segments past their budget is not pending.
 func (a *AutoCompactor) PendingFor(request models.ModelRequest) bool {
-	ceiling := a.CeilingTokens()
-	if isNilStore(a.store) || ceiling <= 0 {
+	ceiling, soft := a.CeilingTokens(), max(a.compactor.SoftCeilingTokens, 0)
+	if isNilStore(a.store) || (ceiling <= 0 && soft <= 0) {
 		return false
 	}
 	state := TurnState{
-		Turn: laterTurn, CeilingTokens: ceiling, BudgetTokens: a.compactor.effectiveBudget(),
+		Turn: 1, CeilingTokens: ceiling, SoftCeilingTokens: soft, BudgetTokens: a.compactor.effectiveBudget(),
 		Tokens: a.size(slices.Concat(flatten(a.store.Segments()), a.store.Tail()), requestOverhead(request)),
 	}
 	trigger := a.compactor.trigger()

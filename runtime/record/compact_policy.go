@@ -29,6 +29,13 @@ func defaultCeiling(window int) int {
 // model call that would send more; a request the provider refuses as too long
 // is compacted once and sent again (AutoCompactor).
 //
+// Past the soft ceiling, a Session is compacted at the start of a Run, before
+// its first model call, and never in the middle of one, so no work is cut
+// short. The ceiling guards a size that fails; the soft ceiling is a size that
+// costs more, such as a model's price tier. SoftCeilingTokens above 0 is the
+// soft ceiling in force. At 0 there is none, and a Runner fills it from the
+// Model's price tier (ModelFacts.PriceTierTokens); a negative one turns it off.
+//
 // CeilingTokens above 0 is the ceiling in force. At 0 it is
 // defaultCeiling(WindowTokens), so a model whose window is known is compacted
 // past it by default, and with no window there is no ceiling. A negative
@@ -44,12 +51,14 @@ func defaultCeiling(window int) int {
 // Model.Config().Facts.Window.Tokens(), or CeilingTokens to compact before the
 // limit. A Runner fills the window from the Agent's Model.
 type CompactPolicy struct {
-	CeilingTokens int
-	WindowTokens  int
-	DropReasoning bool
+	CeilingTokens     int
+	WindowTokens      int
+	SoftCeilingTokens int
+	DropReasoning     bool
 	// SegmentBudgetTokens is the most the Segments together may hold, in
-	// estimated tokens, before the oldest are merged. 0 means half the
-	// ceiling in force, or defaultSegmentsBudgetTokens with none (effectiveBudget).
+	// estimated tokens, before the oldest are merged. 0 means half the lower
+	// of the ceiling and the soft ceiling in force, or
+	// defaultSegmentsBudgetTokens with neither (effectiveBudget).
 	SegmentBudgetTokens int
 	// Location is the time zone of the times a Segment, a merge's digest or
 	// Recap, a Recap ask and read_segment show. Nil means UTC.
@@ -57,12 +66,19 @@ type CompactPolicy struct {
 }
 
 // effectiveBudget is the Segments' budget in force: SegmentBudgetTokens when set,
-// else half the ceiling in force, else defaultSegmentsBudgetTokens.
+// else half the lower of the ceiling and the soft ceiling in force, else
+// defaultSegmentsBudgetTokens.
 func (p CompactPolicy) effectiveBudget() int {
 	if p.SegmentBudgetTokens > 0 {
 		return p.SegmentBudgetTokens
 	}
-	return segmentsBudget(p.EffectiveCeilingTokens())
+	line := p.EffectiveCeilingTokens()
+	if soft := p.SoftCeilingTokens; soft > 0 && (line == 0 || soft < line) {
+		// Segments that alone pass the soft ceiling would compact every Run
+		// and never bring the Context under it.
+		line = soft
+	}
+	return segmentsBudget(line)
 }
 
 // EffectiveCeilingTokens is the ceiling in force: CeilingTokens when set, else the one the
@@ -78,14 +94,18 @@ func (p CompactPolicy) EffectiveCeilingTokens() int {
 }
 
 // overriddenBy returns p with every number that o sets in its place: a
-// CeilingTokens that is not 0 (a negative one turns the ceiling off), a positive
-// WindowTokens or SegmentBudgetTokens, a Location, and DropReasoning when o has it.
+// CeilingTokens or SoftCeilingTokens that is not 0 (a negative one turns that
+// ceiling off), a positive WindowTokens or SegmentBudgetTokens, a Location,
+// and DropReasoning when o has it.
 func (p CompactPolicy) overriddenBy(o CompactPolicy) CompactPolicy {
 	if o.CeilingTokens != 0 {
 		p.CeilingTokens = o.CeilingTokens
 	}
 	if o.WindowTokens > 0 {
 		p.WindowTokens = o.WindowTokens
+	}
+	if o.SoftCeilingTokens != 0 {
+		p.SoftCeilingTokens = o.SoftCeilingTokens
 	}
 	if o.SegmentBudgetTokens > 0 {
 		p.SegmentBudgetTokens = o.SegmentBudgetTokens

@@ -23,6 +23,11 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: `examples/larkbot` left the repository, and the tag `v0.3.0` keeps it.
 - Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
 
+### Compaction
+
+- Added: A Session compacts at the start of a Run past the soft ceiling, `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
+- Changed: The Segments' budget is half the lower of the ceiling and the soft ceiling; it was half the ceiling.
+
 ### Go
 
 - Breaking: Every module needs Go 1.27.4; the root module and `adapter/http` needed Go 1.24, and `adapter/mcp` Go 1.25.

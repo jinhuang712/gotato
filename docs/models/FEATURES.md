@@ -55,6 +55,7 @@ The model bridge reads nothing from an address or a name. The team states what a
 |---|---|---|
 | window | the context window in tokens, or unknown written out | the bridge refuses the model |
 | cache retention | how long the provider keeps the prompt cache ([F7.7: Prompt cache retention](#f77-prompt-cache-retention)) | the provider's default |
+| price tier | the prompt size past which the provider charges a higher rate ([F5.5.6: Past the soft ceiling](../runtime/FEATURES.md#f556-past-the-soft-ceiling)) | no soft ceiling |
 | round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
 | thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
 

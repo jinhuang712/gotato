@@ -49,7 +49,7 @@ A document holds text and numbers, and names what the Catalog resolves.
 |---|---|
 | `model`, `tools`, `toolsets` (with a mode) | the Catalog: models by name, Tools by ID, ToolSets by name |
 | `instruction`, `max_effect`, `sampling`, `run_timeout`, `limits` | read as they are |
-| `compact`: `ceiling_tokens`, `segment_budget_tokens`, `drop_reasoning`, `location` | the numbers of the compaction policy |
+| `compact`: `ceiling_tokens`, `soft_ceiling_tokens`, `segment_budget_tokens`, `drop_reasoning`, `location` | the numbers of the compaction policy |
 
 A stored definition selects from the Catalog and never adds to it, and a name it lacks is refused with `invalid_argument`. A document with a field the type does not know is refused too, so a typo cannot pass as a setting. The values that are Go code, such as an Extension or a ContextBuilder, are set inline only.
 

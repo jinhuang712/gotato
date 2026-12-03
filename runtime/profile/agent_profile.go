@@ -132,8 +132,10 @@ type AgentProfile struct {
 	// Compact is how the profile's Sessions compact: the frame and its parts
 	// (record.Compactor). Its numbers say when they compact by themselves:
 	// past the ceiling, which is the Model's window less a reserve unless
-	// CeilingTokens sets one (a negative CeilingTokens turns it off), and once
-	// when the provider refuses a request as too long. The ceiling is the
+	// CeilingTokens sets one (a negative CeilingTokens turns it off), at a
+	// Run's start past the soft ceiling, which is the Model's price tier unless
+	// SoftCeilingTokens sets one, and once when the provider refuses a request
+	// as too long. The ceiling is the
 	// profile's alone: no Session overrides it. A part left nil is its default; a
 	// part the profile sets replaces that step alone, and the frame keeps the
 	// guarantees whatever it returns. A Recap writer that names no Model gets

@@ -4,9 +4,9 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ## Open discussions
 
-### [P2][DISCUSSION] A soft and a hard compaction limit
+### [P2][DISCUSSION] A soft ceiling for a model priced alike at every size
 
-- description: The maintainer wants two limits on the size of a Context (2026-12-02). Past the soft limit, 400K tokens as an example, a Session compacts once its Run has ended, so that no work is cut short. The hard limit is the ceiling of today, which compacts a Context before any model call, mid-Run included ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). So one thing is new, a compaction by size at the end of a Run; today nothing acts at a size below the ceiling. One point is open, how the soft limit is set: a fixed number of tokens, a share of the window, either of the two, or a value worked out from the cost and the use of the Session. In four other agent tools read on 2026-12-02 the limit is a fixed number of tokens or a share of the window, and none was seen to work it out from cost or use.
+- description: Since 2026-12-03 a Session compacts at the start of a Run past the soft ceiling, which is the model's price tier ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). A model priced alike at every size has none, so only the ceiling, near its window, compacts it ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). Open: whether such a model gets a soft ceiling too, as a fixed number of tokens or a share of the window, and by what measure, since a longer Context costs more on every request and a compaction costs a Recap and the cache of what it closes. In four other agent tools read on 2026-12-02 the limit is a fixed number of tokens or a share of the window.
 - created: 2026-12-01
 - status: open
 - found: in the review of 2026-12-01

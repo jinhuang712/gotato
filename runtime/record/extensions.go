@@ -72,6 +72,9 @@ type TurnState struct {
 	Tokens int
 	// CeilingTokens is the ceiling in force, 0 for none.
 	CeilingTokens int
+	// SoftCeilingTokens is the soft ceiling, 0 for none: a size past which the
+	// default Trigger compacts on a Run's first Turn only.
+	SoftCeilingTokens int
 	// SegmentTokens is what the Segments hold, estimated, and BudgetTokens the
 	// most they may hold before the oldest merge. SegmentTokens is set on a
 	// Run's first Turn and is 0 on the others.

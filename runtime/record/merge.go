@@ -90,7 +90,7 @@ func mergeOldest(ctx context.Context, store SegmentStore, c Compactor, budget in
 		return MergeResult{}, errors.New("record: store is nil")
 	}
 	if budget <= 0 {
-		budget = segmentsBudget(c.EffectiveCeilingTokens())
+		budget = c.effectiveBudget()
 	}
 	if why == "" {
 		why = core.CompactionWhyPastBudget

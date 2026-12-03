@@ -84,9 +84,12 @@ type CompactionWhy string
 // The reasons a compaction ran. The ones with a comment are not obvious from
 // the name.
 const (
-	CompactionWhyOnDemand     CompactionWhy = "on_demand"
-	CompactionWhyPastCeiling  CompactionWhy = "past_ceiling"
-	CompactionWhyBeforeUnload CompactionWhy = "before_unload"
+	CompactionWhyOnDemand    CompactionWhy = "on_demand"
+	CompactionWhyPastCeiling CompactionWhy = "past_ceiling"
+	// CompactionWhyPastSoftCeiling means a Run started with the Context past
+	// the soft ceiling, a size that costs more and does not fail.
+	CompactionWhyPastSoftCeiling CompactionWhy = "past_soft_ceiling"
+	CompactionWhyBeforeUnload    CompactionWhy = "before_unload"
 	// CompactionWhyBeforeCacheExpires means the Session was idle, and was
 	// compacted shortly before the provider's prompt cache expired.
 	CompactionWhyBeforeCacheExpires CompactionWhy = "before_cache_expires"
