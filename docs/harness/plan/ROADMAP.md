@@ -104,14 +104,14 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Models and configuration
 
-**Status**: 🟨, its layers and the part of O3 for rules and skills met; `openai-responses` waits for the sign-in with a ChatGPT plan, under way since 2026-12-04, and `openai-chat-completions` went to [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model) in [CP13: Full evaluation](#cp13-full-evaluation) that day, as the maintainer has no key of a provider on it
+**Status**: 🟨, its layers and the part of O3 for rules and skills met; `openai-responses` waits for a ChatGPT plan whose organization lets open-source apps use it, since the sign-in, built on 2026-12-04 and checked against a fake of OpenAI, was refused that day by the policy of the maintainer's organization, and `openai-chat-completions` went to [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model) in [CP13: Full evaluation](#cp13-full-evaluation) that day, as the maintainer has no key of a provider on it
 
 A person brings the model they already pay for, and their rules and skills count at the next Run.
 
 **Delivers** (4):
 
 - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): `anthropic-messages` and `openai-responses` run against a real model, where only the first has run.
-- A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost.
+- A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost: built on 2026-12-04, with [I25: A sign-in that OpenAI refuses on its own page leaves the command waiting](ISSUES.md#i25-a-sign-in-that-openai-refuses-on-its-own-page-leaves-the-command-waiting) and [I26: A plan request past about 1 MiB may be refused](ISSUES.md#i26-a-plan-request-past-about-1-mib-may-be-refused) left.
 - ✅ [F4.4: Layers](../features/F4-configuration.md#f44-layers): the layers add up as the feature says, which the registry's tests hold.
 - The suite `smoke` on a model of each of the two wires, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation).
 
@@ -190,7 +190,7 @@ The front page promises one binary on every OS, and the people the harness serve
 
 ## CP8: Servers and remote Sessions
 
-**Status**: ⬜
+**Status**: ⬜; a ChatGPT plan signs in on a server only once OpenAI admits the harness through its interest form for apps hosted remotely, as decision 019 says
 
 The first promise of the front page: the same harness in the cloud and at a desk, for teams that run agents on servers.
 

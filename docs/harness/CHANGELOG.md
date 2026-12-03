@@ -22,11 +22,13 @@ An Agent has 4 tools for the folder it works in: `read`, `write`, `edit` and `ba
 
 Rules are read from `AGENTS.md` in `~/.config/gotato` and in the conversation's folder, and skills from `skills/<name>/SKILL.md` in `~/.config/gotato` and `.gotato/skills/<name>/SKILL.md` in the folder. A change on disk counts at the next Run. Each rule file, the list of Folder rules and the skill list follow the fixed instruction as a tagged block of their own, so the size of each reads apart in the Context's parts.
 
+A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving a key: the plan is the provider `chatgpt`, whose tokens are kept in `~/.config/gotato/chatgpt.json` and renewed when a Run needs them. A Client starts a sign-in with `POST /daemon/v1/providers/chatgpt/sign-in`, which answers the address to open, and reads how it went with `GET` on the same route.
+
 ---
 
 ### Headless command
 
-`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON.
+`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON. `GOTATO_SIGN_IN=chatgpt gotato-run` starts a sign-in with ChatGPT, prints the address to open, and ends with one line of JSON that says how it went.
 
 ---
 

@@ -11,7 +11,7 @@ The harness (`harness/`) is the agent harness inside the [Gotato](../../README.m
 
 ## Run
 
-Save a provider's key as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...` or `DEEPSEEK_API_KEY=...`. The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [features/F4-configuration.md](features/F4-configuration.md) describes it.
+Save a provider's key as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...` or `DEEPSEEK_API_KEY=...`, or, with a ChatGPT Plus or Pro plan and no key, run `GOTATO_SIGN_IN=chatgpt gotato-run` and open the address it prints. The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [features/F4-configuration.md](features/F4-configuration.md) describes it.
 
 ```sh
 (cd harness && go run ./cmd/gotato-run "your prompt")   # one prompt, events as JSON lines

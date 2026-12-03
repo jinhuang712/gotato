@@ -22,3 +22,4 @@ Architecture decisions of the harness. The numbers are shared with the decisions
 | [016](016-each-product-has-its-own-documents.md) | 2026-12-02 | Each product has its own documents |
 | [017](017-edit-takes-one-replacement-as-two-strings.md) | 2026-12-03 | `edit` takes one replacement as two strings |
 | [018](018-a-change-is-measured-against-its-base-and-every-run-is-kept.md) | 2026-12-03 | A change is measured against its base, and every run is kept |
+| [019](019-a-chatgpt-plan-signs-in-through-openais-flow-for-open-source-apps.md) | 2026-12-04 | A ChatGPT plan signs in through OpenAI's flow for open-source apps |

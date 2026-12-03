@@ -8,6 +8,9 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 
 ```text
 Issues
+├── CP4 · Models and configuration
+│   ├── ⬜ I25: A sign-in that OpenAI refuses on its own page leaves the command waiting
+│   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
 │   └── ⬜ I17: A file a shell command changed is not shown as changed
 ├── CP6 · Sessions and the Daemon
@@ -21,7 +24,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -115,3 +118,29 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
 - next: with the key of any provider on the wire, or a local server that speaks it, play the suite `smoke` once, and read it beside the readings of the other two wires.
+
+---
+
+## I25: A sign-in that OpenAI refuses on its own page leaves the command waiting
+
+- status: ⬜ open
+- checkpoint: [CP4: Models and configuration](ROADMAP.md#cp4-models-and-configuration)
+- type: bug
+- why: OpenAI shows some refusals of a sign-in on its own page and never calls the harness back, such as an organization's policy that keeps its plan from open-source apps (`3p_delegated_access_policy_denied`). `gotato-run` then waits until its timeout, and the terminal says nothing of why.
+- found: at the first sign-in with a real account, 2026-12-04
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+- next: say beside the address that a refusal shows only in the browser, and how to stop the wait.
+
+---
+
+## I26: A plan request past about 1 MiB may be refused
+
+- status: ⬜ open
+- checkpoint: [CP4: Models and configuration](ROADMAP.md#cp4-models-and-configuration)
+- type: bug
+- why: Another agent tool compresses its requests to a ChatGPT plan, and its code says the plan refuses a request past about 1 MiB that is not compressed. Not yet verified: OpenAI's documents of the sign-in say nothing of a size, and the standard library compresses with gzip but has no zstd. A long Session can send such a request.
+- found: while the sign-in was built, 2026-12-04
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+- next: once a plan signs in, send a request past 1 MiB, and compress it only if it is refused.
