@@ -1,0 +1,232 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/eval/task"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+const (
+	anthropicWire = catalog.WireAnthropicMessages
+	responsesWire = catalog.WireResponses
+	chatWire      = catalog.WireChatCompletions
+)
+
+// wireCatalog is a catalog of one provider on each wire, one of whose models
+// has its own wire, and one with rates.
+func wireCatalog() catalog.Catalog {
+	rates := &catalog.Rates{Input: 1, Output: 5}
+	return catalog.Catalog{Providers: map[string]catalog.Provider{
+		"anthropic": {Wire: anthropicWire, Models: map[string]catalog.Model{"haiku": {Rates: rates}}},
+		"openai":    {Wire: responsesWire, Models: map[string]catalog.Model{"gpt": {Rates: rates}}},
+		"gateway": {Wire: chatWire, Models: map[string]catalog.Model{
+			"chat": {Rates: rates},
+			"resp": {Wire: responsesWire},
+		}},
+	}}
+}
+
+// A file touches the wire it belongs to, every wire when it is other code of
+// the wires' folders, and none when it is a test, test data, a test tool in a
+// folder inside, the key of the cache or code elsewhere.
+func TestWiresOfFiles(t *testing.T) {
+	cases := []struct {
+		file string
+		want []catalog.Wire
+	}{
+		{"models/wire/anthropic.go", []catalog.Wire{anthropicWire}},
+		{"models/wire/anthropic_stream.go", []catalog.Wire{anthropicWire}},
+		{"models/wire/responses_types.go", []catalog.Wire{responsesWire}},
+		{"models/wire/chat.go", []catalog.Wire{chatWire}},
+		{"models/provider/chat.go", []catalog.Wire{chatWire}},
+		{"models/wire/http.go", allWires},
+		{"models/provider/provider.go", allWires},
+		{"harness/accounts/chatgpt.go", []catalog.Wire{responsesWire}},
+		{"harness/accounts/signin.go", []catalog.Wire{responsesWire}},
+		{"harness/accounts/idtoken.go", []catalog.Wire{responsesWire}},
+		{"harness/accounts/accounts.go", allWires},
+		{"models/wire/anthropic_test.go", nil},
+		{"models/wire/testdata/a.go", nil},
+		{"models/wire/cachekey.go", nil},
+		{"models/wire/README.md", nil},
+		{"harness/accounts/chatgpttest/server.go", nil},
+		{"models/wiretest/wiretest.go", nil},
+		{"harness/sessions.go", nil},
+	}
+	for _, c := range cases {
+		if got := wiresOf(c.file); !slices.Equal(got, c.want) {
+			t.Errorf("%s touches %v, want %v", c.file, got, c.want)
+		}
+	}
+}
+
+// A change to a wire's code chooses the wire, each once, and names the file;
+// the key of the cache still chooses the Context's suite alone.
+func TestChooseNamesTheWiresTouched(t *testing.T) {
+	got := choose([]string{"models/wire/responses.go", "models/wire/responses_stream.go", "models/wire/chat.go", "models/wire/chat_test.go"})
+	if !slices.Equal(got.wires, []catalog.Wire{responsesWire, chatWire}) || len(got.suites) != 0 || len(got.files) != 3 {
+		t.Errorf("chose wires %v, suites %v, files %v", got.wires, got.suites, got.files)
+	}
+	got = choose([]string{"models/wire/cachekey.go"})
+	if len(got.wires) != 0 || !slices.Equal(got.suites, []string{"context"}) {
+		t.Errorf("the cache key chose wires %v, suites %v", got.wires, got.suites)
+	}
+}
+
+// An --on names a wire and a model on it; a model whose provider is on
+// another wire, a provider or model the catalog lacks, and a form that is not
+// <wire>=<provider>/<model> are refused. The provider chatgpt is on the
+// Responses wire and takes any model name, and a model's own wire is its wire.
+func TestParseOn(t *testing.T) {
+	cat := wireCatalog()
+	ok := map[string]catalog.Wire{
+		"anthropic-messages=anthropic/haiku":   anthropicWire,
+		"openai-responses=openai/gpt":          responsesWire,
+		"openai-responses=chatgpt/any-model":   responsesWire,
+		"openai-responses=gateway/resp":        responsesWire,
+		"openai-chat-completions=gateway/chat": chatWire,
+	}
+	for value, w := range ok {
+		got, model, err := parseOn(cat, value)
+		if err != nil || got != w || !strings.HasSuffix(value, "="+model) {
+			t.Errorf("--on %s = %s %s, %v", value, got, model, err)
+		}
+	}
+	refused := []string{
+		"openai-responses=anthropic/haiku",
+		"anthropic-messages=chatgpt/gpt",
+		"openai-chat-completions=gateway/resp",
+		"openai-responses=openai/missing",
+		"openai-responses=nobody/gpt",
+		"openai-responses",
+		"openai-responses=gpt",
+		"openai-responses=openai/",
+		"carrier-pigeon=openai/gpt",
+	}
+	for _, value := range refused {
+		if _, _, err := parseOn(cat, value); err == nil {
+			t.Errorf("--on %s was accepted", value)
+		}
+	}
+}
+
+// --on repeats, once for each wire, and the flag refuses what parseOn does.
+func TestChangedTakesOnPerWire(t *testing.T) {
+	f, err := parseChangedFlags([]string{"-n", "--on", "openai-responses=chatgpt/a"}, io.Discard)
+	if err != nil || f.on[responsesWire] != "chatgpt/a" {
+		t.Errorf("on = %v, %v", f.on, err)
+	}
+	if _, err := parseChangedFlags([]string{"-n", "--on", "openai-responses=chatgpt/a", "--on", "openai-responses=chatgpt/b"}, io.Discard); err == nil {
+		t.Error("two models of one wire were accepted")
+	}
+	if _, err := parseChangedFlags([]string{"-n", "--on", "anthropic-messages=chatgpt/a"}, io.Discard); err == nil {
+		t.Error("a model of another wire was accepted")
+	}
+}
+
+// A touched wire plays on the model --on names; with none, on the baseline's
+// model when that is on the wire, and otherwise it is a line saying it is not
+// played, and no play.
+func TestWirePlaysChoosesTheModel(t *testing.T) {
+	cat := wireCatalog()
+	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
+	plays, skipped := wirePlays(cat, allWires, map[catalog.Wire]string{responsesWire: "chatgpt/x"}, "anthropic/haiku", tasks)
+	if len(plays) != 2 || plays[0].wire != anthropicWire || plays[0].model != "anthropic/haiku" || plays[0].rates == nil {
+		t.Fatalf("plays = %+v", plays)
+	}
+	if plays[1].wire != responsesWire || plays[1].model != "chatgpt/x" || plays[1].rates != nil {
+		t.Errorf("the chatgpt play = %+v", plays[1])
+	}
+	want := "openai-chat-completions: not played, no model of this wire; name one with --on openai-chat-completions=<provider>/<model>"
+	if !slices.Equal(skipped, []string{want}) {
+		t.Errorf("skipped = %q, want %q", skipped, want)
+	}
+	// A wire the change did not touch is not played, though a model is named.
+	plays, skipped = wirePlays(cat, []catalog.Wire{chatWire}, map[catalog.Wire]string{responsesWire: "chatgpt/x"}, "anthropic/haiku", tasks)
+	if len(plays) != 0 || len(skipped) != 1 {
+		t.Errorf("an untouched wire played: %+v %q", plays, skipped)
+	}
+}
+
+// A play's folder and its recorded file keep today's names on the baseline's
+// model, and carry the wire otherwise.
+func TestRunNameCarriesTheWire(t *testing.T) {
+	if got := (play{}).runName("20261204-010203", baseSide); got != "20261204-010203-base" {
+		t.Errorf("name %q", got)
+	}
+	if got := (play{wire: responsesWire}).runName("20261204-010203", headSide); got != "20261204-010203-openai-responses-head" {
+		t.Errorf("name %q", got)
+	}
+}
+
+// A model with no rates costs $0 in the estimate, says it draws on the
+// person's plan, and the plan prints each wire, each task and the total.
+func TestPlanPrintsEachPlayAndCostsAPlanAtZero(t *testing.T) {
+	baseline := summarize([]line{trialLine("a", 1, true, 4, 0.5, 1, "")})
+	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
+	p := changePlan{
+		trials:   3,
+		baseline: side{report: baseline},
+		plays: []play{
+			{model: "anthropic/haiku", tasks: tasks, rates: &catalog.Rates{Input: 1}},
+			{wire: responsesWire, model: "chatgpt/x", tasks: tasks},
+		},
+		skipped: []string{notPlayed(chatWire)},
+	}
+	if got := p.cost(p.plays[1]); got != 0 {
+		t.Errorf("the plan's cost is %v, want 0", got)
+	}
+	if got := p.cost(p.plays[0]); got != 3 {
+		t.Errorf("the baseline's cost is %v, want 3", got)
+	}
+	var out bytes.Buffer
+	p.print(&out, "main")
+	for _, want := range []string{
+		"on the baseline's model anthropic/haiku: tasks a, about $3.0000",
+		"on openai-responses with chatgpt/x: tasks a, about $0.0000; the model draws on the person's plan",
+		"openai-chat-completions: not played, no model of this wire",
+		"in all, about $3.0000",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the plan lacks %q:\n%s", want, out.String())
+		}
+	}
+}
+
+// A base whose every trial failed with its harness not offering the model
+// does not know the provider; one trial that did anything else does.
+func TestBaseRefusesAModelItDoesNotKnow(t *testing.T) {
+	dir := t.TempDir()
+	write := func(trial, text string) {
+		if err := os.MkdirAll(filepath.Join(dir, trial), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, trial, "stderr.txt"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refusal := "gotato-run: harness: model chatgpt/x is not offered\n"
+	write("a-1", refusal)
+	write("a-2", refusal)
+	base := side{path: dir, lines: []line{{Task: "a", Trial: 1, Dir: "a-1"}, {Task: "a", Trial: 2, Dir: "a-2"}}}
+	if !baseRefusesModel(base, "chatgpt/x") {
+		t.Error("a base that refused every trial was not noticed")
+	}
+	if baseRefusesModel(base, "chatgpt/y") {
+		t.Error("a refusal of another model was taken for this one")
+	}
+	write("a-2", "")
+	if baseRefusesModel(base, "chatgpt/x") {
+		t.Error("a base with a trial that ran was taken for a refusal")
+	}
+	if baseRefusesModel(side{path: dir}, "chatgpt/x") {
+		t.Error("a base with no trial was taken for a refusal")
+	}
+}

@@ -6,7 +6,7 @@
 //	gotato-eval diff [--html page.html] <A> <B>
 //	gotato-eval keep [--dir folder] eval/results/<run> <name>
 //	gotato-eval list
-//	gotato-eval changed [-n] [--base BRANCH] --max-cost USD
+//	gotato-eval changed [-n] [--base BRANCH] [--on WIRE=PROVIDER/MODEL] --max-cost USD
 //
 // run plays each chosen task in a fresh copy of its files, checks it, takes
 // its counts and readings, and appends one JSON line per trial to
@@ -23,7 +23,9 @@
 // files a branch touched since its base and chooses what they run: the light
 // part, 1 trial of each task, it plays with the newest baseline's model and
 // prints beside that baseline; the heavy part, 3 trials of each, it prints
-// as a proposal with its cost at the baseline's cost per trial.
+// as a proposal with its cost at the baseline's cost per trial. A change to
+// the code of a model wire also plays the suite smoke on a model of that wire,
+// the one --on names, with its own pair of runs in eval/runs.
 package main
 
 import (
@@ -42,7 +44,7 @@ const usage = `usage:
   gotato-eval diff [--html file] <A> <B>   (each a run dir or a kept file)
   gotato-eval keep [--dir folder] <run dir> <name>
   gotato-eval list [--tasks dir] [--extra-tasks dir]
-  gotato-eval changed [-n] [--base branch] --max-cost USD
+  gotato-eval changed [-n] [--base branch] [--on wire=provider/model] --max-cost USD
 Run "gotato-eval run -h" for the flags of run`
 
 // errUsage is a command line the command does not understand.

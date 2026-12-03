@@ -126,9 +126,9 @@ func TestSplitNamesKeepsSpaces(t *testing.T) {
 func TestTurnsAlternateTheSides(t *testing.T) {
 	root := t.TempDir()
 	base, head := &runner{}, &runner{}
-	p := changePlan{tasks: []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}, trials: 2}
+	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}
 	var got []string
-	for _, tn := range turns(p, [2]*runner{base, head}) {
+	for _, tn := range turnsOf(tasks, 2, [2]*runner{base, head}) {
 		side := "head"
 		if tn.side == base {
 			side = "base"
