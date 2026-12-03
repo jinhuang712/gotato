@@ -1,0 +1,61 @@
+2026-03-14 13:30:20 INFO GET /health 200 4ms
+2026-03-14 13:33:44 INFO GET /health 200 2ms
+2026-03-14 13:36:29 INFO GET /health 200 8ms
+2026-03-14 13:39:25 INFO GET /health 200 8ms
+2026-03-14 13:42:25 INFO GET /health 200 3ms
+2026-03-14 13:45:30 INFO GET /health 200 8ms
+2026-03-14 13:48:03 INFO GET /health 200 5ms
+2026-03-14 13:51:04 INFO GET /health 200 5ms
+2026-03-14 13:54:28 INFO GET /health 200 4ms
+2026-03-14 13:55:20 INFO deploy v4.2.0 started
+2026-03-14 13:56:41 INFO deploy v4.2.0 finished; db pool size 20
+2026-03-14 13:57:07 INFO GET /health 200 7ms
+2026-03-14 14:00:38 INFO GET /health 200 2ms
+2026-03-14 14:02:11 ERROR POST /orders 503: db pool exhausted (size=20, waiting=37)
+2026-03-14 14:03:06 INFO GET /health 200 2ms
+2026-03-14 14:03:47 ERROR POST /orders 503: db pool exhausted (size=20, waiting=34)
+2026-03-14 14:05:02 WARN alert fired: orders error rate 31% > 5%
+2026-03-14 14:06:36 INFO GET /health 200 4ms
+2026-03-14 14:07:12 ERROR POST /orders 503: db pool exhausted (size=20, waiting=53)
+2026-03-14 14:09:34 INFO GET /health 200 3ms
+2026-03-14 14:11:31 ERROR POST /orders 503: db pool exhausted (size=20, waiting=42)
+2026-03-14 14:12:23 INFO GET /health 200 2ms
+2026-03-14 14:12:30 INFO on-call paged: wen
+2026-03-14 14:15:04 INFO GET /health 200 5ms
+2026-03-14 14:15:46 ERROR POST /orders 503: db pool exhausted (size=20, waiting=21)
+2026-03-14 14:18:39 INFO GET /health 200 8ms
+2026-03-14 14:19:01 ERROR POST /orders 503: db pool exhausted (size=20, waiting=37)
+2026-03-14 14:21:09 INFO GET /health 200 6ms
+2026-03-14 14:23:30 ERROR POST /orders 503: db pool exhausted (size=20, waiting=36)
+2026-03-14 14:24:22 INFO GET /health 200 7ms
+2026-03-14 14:27:12 ERROR POST /orders 503: db pool exhausted (size=20, waiting=58)
+2026-03-14 14:27:30 INFO GET /health 200 3ms
+2026-03-14 14:30:07 INFO GET /health 200 9ms
+2026-03-14 14:31:22 ERROR POST /orders 503: db pool exhausted (size=20, waiting=48)
+2026-03-14 14:31:40 INFO rollback to v4.1.9 started
+2026-03-14 14:33:29 INFO GET /health 200 9ms
+2026-03-14 14:35:51 ERROR POST /orders 503: db pool exhausted (size=20, waiting=42)
+2026-03-14 14:36:30 INFO GET /health 200 6ms
+2026-03-14 14:39:05 INFO GET /health 200 4ms
+2026-03-14 14:39:23 ERROR POST /orders 503: db pool exhausted (size=20, waiting=25)
+2026-03-14 14:42:06 INFO GET /health 200 7ms
+2026-03-14 14:43:14 ERROR POST /orders 503: db pool exhausted (size=20, waiting=26)
+2026-03-14 14:45:47 INFO GET /health 200 6ms
+2026-03-14 14:47:14 ERROR POST /orders 503: db pool exhausted (size=20, waiting=50)
+2026-03-14 14:47:55 INFO rollback to v4.1.9 finished; db pool size 50
+2026-03-14 14:48:30 INFO GET /health 200 4ms
+2026-03-14 14:49:03 INFO alert resolved: orders error rate back under 5%
+2026-03-14 14:51:33 INFO GET /health 200 2ms
+2026-03-14 14:54:13 INFO GET /health 200 7ms
+2026-03-14 14:57:09 INFO GET /health 200 2ms
+2026-03-14 15:00:48 INFO GET /health 200 6ms
+2026-03-14 15:03:41 INFO GET /health 200 3ms
+2026-03-14 15:06:44 INFO GET /health 200 6ms
+2026-03-14 15:09:33 INFO GET /health 200 7ms
+2026-03-14 15:12:58 INFO GET /health 200 4ms
+2026-03-14 15:15:22 INFO GET /health 200 5ms
+2026-03-14 15:18:34 INFO GET /health 200 7ms
+2026-03-14 15:21:40 INFO GET /health 200 5ms
+2026-03-14 15:24:39 INFO GET /health 200 5ms
+2026-03-14 15:27:51 INFO GET /health 200 5ms
+2026-03-14 15:30:52 INFO GET /health 200 8ms

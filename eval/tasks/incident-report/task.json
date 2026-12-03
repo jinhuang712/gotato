@@ -1,0 +1,14 @@
+{
+  "id": "incident-report",
+  "purpose": "Write a report of an outage from 5 files of notes, logs, metrics and settings: reads against writes, and whether write appends.",
+  "suites": ["document"],
+  "limit_seconds": 300,
+  "prompts": ["Write report.md, an incident report of the orders outage of 2026-03-14 for the team, from the 5 files in this folder. Give it these sections, as level-2 headings in this order: Summary, Timeline, Cause, Impact, Follow-ups. The Timeline lists each event with its time as HH:MM; the Impact gives the number of failed orders and for how many minutes orders failed; the Follow-ups list each action with its owner. Use only facts from the files."],
+  "counts": [
+    {"name": "read_calls", "tool": "read"},
+    {"name": "shell_reads", "tool": "bash", "args": "cat |head |tail |awk |python3? -c"},
+    {"name": "write_calls", "tool": "write"},
+    {"name": "append_calls", "tool": "write", "args": "\"append\"\\s*:\\s*true"},
+    {"name": "edit_calls", "tool": "edit"}
+  ]
+}

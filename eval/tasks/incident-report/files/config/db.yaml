@@ -1,0 +1,6 @@
+# The database settings of the API, as of v4.2.0.
+url: postgresql://api@db.internal/shop
+pool:
+  size: 20          # was 50 before v4.2.0
+  wait_seconds: 2
+  recycle_minutes: 30

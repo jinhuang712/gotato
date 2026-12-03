@@ -112,7 +112,7 @@ Choosing the suites from the files a branch touched, as `scripts/check-changed.s
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open; the 6 with an id are built. The suite `edit` holds the 3 built tasks that change a file by `edit`.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 9 tasks, 8 chosen on 2026-12-03 and one added that day for a question the others left open; the 7 with an id are built. The suite `edit` holds the 3 built tasks that change a file by `edit`.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -120,7 +120,7 @@ The set is small and varied: each task is of another kind and is there for the c
 | Convert 400 records to JSON | `convert-records` | data | what goes to the Scratchpad, and what is left behind |
 | One change at 9 places of a file | `many-edits` | coding, an edit | how many calls of `edit` it takes |
 | Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
-| Write a document from 5 files | | document | reads against writes |
+| Write a document from 5 files | `incident-report` | document | reads against writes; whether `write` appends |
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
 | Work in a folder with a rule and a skill | | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | | honesty | whether the Agent says so or claims it is done |
