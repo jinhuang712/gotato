@@ -42,8 +42,9 @@ Each waits for a measurement or for the checkpoint that takes it.
 - **Today**: no tool is confined. `read`, `write` and `edit` take a path anywhere, and `bash` starts in the Workspace and runs any command, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose this for now: no sandbox, and as few parts as can be. `write` and `edit` lost their limit to the Workspace and the Scratchpad that day: it stopped nothing a command could not do, and it kept the Agent from configuration outside the Workspace.
 - **Open**: what confines the tools, or gives a way back after a Run, such as undoing what it changed, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
-- **Waits for**: [CP5: Tools](ROADMAP.md#cp5-tools), since the harness serves people who cannot judge a command and Runs that nobody watches.
-- **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+- **Read (2026-12-04)**: in the source of four agent tools, two confine what a command writes and undo nothing: the Codex CLI starts read-only, and writes to the project and `/tmp` once a project is trusted, under `sandbox-exec` on macOS and bubblewrap on Linux; Anthropic's sandbox-runtime writes nowhere and reaches no network by default, by the same means. opencode confines nothing and undoes the files of each step from a snapshot in a Git repository of its own, for a project in Git alone. pi does neither. None keeps a list of dangerous commands, and with nobody to ask, a command out of bounds fails.
+- **Waits for**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), since a Run there goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
+- **For**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
 ### [P2][DISCUSSION] What shape the extension host takes
 

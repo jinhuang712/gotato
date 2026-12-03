@@ -20,10 +20,10 @@ Roadmap
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
 ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
-├── 🟨 CP5: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
+├── 🟨 CP5: Tools — images and documents, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
 ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
-├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window
+├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
 ├── ⬜ CP9: MCP servers and hot reload — a shared pool, drained on a change, started on first use
 ├── ⬜ CP10: Extensions — the extension host and the contract of a hook
 ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
@@ -135,10 +135,9 @@ A person brings the model they already pay for, and their rules and skills count
 
 The tools of everyday work: read what a person hands over, change files they can see, and run commands within a boundary that protects them.
 
-**Delivers** (4):
+**Delivers** (3):
 
 - [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file): images and documents too.
-- [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), since people who cannot judge a command use the harness.
 - [I17: A file a shell command changed is not shown as changed](ISSUES.md#i17-a-file-a-shell-command-changed-is-not-shown-as-changed), once the maintainer chooses how the sandbox learns what a command changed.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
 
@@ -198,9 +197,10 @@ The front page promises one binary on every OS, and the people the harness serve
 
 The first promise of the front page: the same harness in the cloud and at a desk, for teams that run agents on servers.
 
-**Delivers** (5):
+**Delivers** (6):
 
 - [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
+- [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), since a Run on a server goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
 - [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window).
 - [When the file store gives way to SQLite](TODO.md#p2discussion-when-the-file-store-gives-way-to-sqlite).
 - The ideas [Tasks that run on a schedule or on an event](TODO.md#p2idea-tasks-that-run-on-a-schedule-or-on-an-event) and [Move a conversation between the desk and a server](TODO.md#p2idea-move-a-conversation-between-the-desk-and-a-server).
