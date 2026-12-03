@@ -10,7 +10,7 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 |---|---|---|---|---|---|
 | **The model layer** (`docs/models/`) | `models` | a module of its own since 2026-12-01 ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)), unreleased; three of its checks do not exist yet | 1 ([I6](docs/models/plan/ISSUES.md)) | 0 | [Features](docs/models/FEATURES.md) · [Issues](docs/models/plan/ISSUES.md) · [Spec](docs/models/specs/model.md) |
 | **Gotato Runtime** (`docs/runtime/`) | `.`, `adapters/http`, `adapters/mcp` (plus `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); unreleased since: the tree cut by units with every import path changed, the module `models`, Go 1.27.4 in every module ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)), the soft ceiling, a compaction when a Run ends past the model's price tier ([decision 064](docs/runtime/plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)), and the Context by part, sized by what the model reads ([decision 065](docs/runtime/plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)) | 7 ([I1–I9](docs/runtime/plan/ISSUES.md)) | 1 (2 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
-| **The harness** (`docs/harness/`) | `harness` (the harness, `gotato-run`) | a first cut of most feature groups built ahead of its checks, so its checkpoints `CP4`–`CP7` and `CP12` are in progress, and `CP2: Light evaluation` and `CP3: Heavy evaluation` are met; first readings beside other agent tools in [Goals](docs/harness/plan/GOALS.md); architecture in `003`–`017` | 10 ([I5–I27](docs/harness/plan/ISSUES.md)) | 2 near-term (3 deferred, 4 ideas) | [Roadmap](docs/harness/plan/ROADMAP.md) · [Features](docs/harness/FEATURES.md) · [Issues](docs/harness/plan/ISSUES.md) · [TODO](docs/harness/plan/TODO.md) · [Goals](docs/harness/plan/GOALS.md) |
+| **The harness** (`docs/harness/`) | `harness` (the harness, `gotato-run`) | a first cut of most feature groups built ahead of its checks, so its checkpoints `CP5`–`CP7` and `CP12` are in progress, and `CP2: Light evaluation`, `CP3: Heavy evaluation` and `CP4: Models and configuration` are met; first readings beside other agent tools in [Goals](docs/harness/plan/GOALS.md); architecture in `003`–`017` | 8 ([I5–I26](docs/harness/plan/ISSUES.md)) | 2 near-term (3 deferred, 4 ideas) | [Roadmap](docs/harness/plan/ROADMAP.md) · [Features](docs/harness/FEATURES.md) · [Issues](docs/harness/plan/ISSUES.md) · [TODO](docs/harness/plan/TODO.md) · [Goals](docs/harness/plan/GOALS.md) |
 | **Gotato Desktop** (`apps/desktop/`) | `apps/desktop` (`gotato-desktop`) | `✅ CP1`; a first cut of most feature groups built ahead of its checks, so its checkpoints `CP3`, `CP5` and `CP7`–`CP11` are in progress and none is met; first readings beside other desktop apps in [Goals](apps/desktop/plan/GOALS.md); the window in `002` and `009` | 12 ([I2–I22](apps/desktop/plan/ISSUES.md)) | 10 on the window's design | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
 
 > Cross-product evaluation module: **`/eval/`** at the repository root, whose first part is built since 2026-12-03, the run of one agent on a task (6 dimensions, 40 metrics, 4 gated execution tiers; tracked in [I5](docs/harness/plan/ISSUES.md#i5-the-task-set-and-root-eval-pipeline) and [decision 007](docs/harness/plan/decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
@@ -22,8 +22,8 @@ Gotato aims to be the benchmark open-source Go-native harness, for people who ha
 ```text
 Now & Next
 ├── The harness (docs/harness/plan/ROADMAP.md)
-│   ├── now: CP4: Models and configuration; CP1: Documents that serve the goal waits for the maintainer's reading
-│   └── next: CP5: Tools, CP6: Sessions and the Daemon, then CP7: Platforms
+│   ├── now: CP5: Tools; CP1: Documents that serve the goal waits for the maintainer's reading
+│   └── next: CP6: Sessions and the Daemon, then CP7: Platforms
 ├── Gotato Desktop (apps/desktop/plan/ROADMAP.md)
 │   ├── now: CP2: Documents that serve the goal
 │   └── next: CP3: Checks of the window, CP4: Measures of the window, then CP5: Conversation
@@ -43,7 +43,7 @@ Gotato Monorepo
 │   └── ⬜ CP11: Examples and a first agent · CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)
 │   ├── 🟨 CP1: Documents · ✅ CP2: Light evaluation · ✅ CP3: Heavy evaluation
-│   ├── 🟨 CP4: Models and configuration · 🟨 CP5: Tools · 🟨 CP6: Sessions and the Daemon · 🟨 CP7: Platforms
+│   ├── ✅ CP4: Models and configuration · 🟨 CP5: Tools · 🟨 CP6: Sessions and the Daemon · 🟨 CP7: Platforms
 │   ├── ⬜ CP8: Servers and remote Sessions · CP9: MCP servers and hot reload · CP10: Extensions · CP11: Many agents
 │   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)

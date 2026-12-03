@@ -8,7 +8,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP4: Models and configuration](#cp4-models-and-configuration). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP5: Tools](#cp5-tools). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -19,7 +19,7 @@ Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
-├── 🟨 CP4: Models and configuration — every wire against a real model, a first reading across models
+├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
 ├── 🟨 CP5: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
 ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
@@ -104,16 +104,20 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Models and configuration
 
-**Status**: 🟨, its exit met on 2026-12-04: the suite `smoke` passed 18 of 18 trials on `anthropic/claude-haiku-5-5` and 17 of 18 on `chatgpt/gpt-6-luna` through a ChatGPT plan, and every task passed at least 2 of its 3 trials on each; the part of O3 for rules and skills is met; `openai-chat-completions` went to [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model) in [CP13: Full evaluation](#cp13-full-evaluation) that day, as the maintainer has no key of a provider on it; [I25: A sign-in that OpenAI refuses on its own page leaves the command waiting](ISSUES.md#i25-a-sign-in-that-openai-refuses-on-its-own-page-leaves-the-command-waiting), [I26: A plan request past about 1 MiB may be refused](ISSUES.md#i26-a-plan-request-past-about-1-mib-may-be-refused) and [I27: A ChatGPT plan's requests read little from the cache](ISSUES.md#i27-a-chatgpt-plans-requests-read-little-from-the-cache) are left
+**Status**: ✅, met on 2026-12-04: the suite `smoke` passed 18 of 18 trials on `anthropic/claude-haiku-5-5` and 17 of 18 on `chatgpt/gpt-6-luna` through a ChatGPT plan, and every task passed at least 2 of its 3 trials on each; the part of O3 for rules and skills is met; `openai-chat-completions` went to [I24: The chat-completions wire has not run against a real model](ISSUES.md#i24-the-chat-completions-wire-has-not-run-against-a-real-model) in [CP13: Full evaluation](#cp13-full-evaluation) that day, as the maintainer has no key of a provider on it
 
 A person brings the model they already pay for, and their rules and skills count at the next Run.
 
 **Delivers** (4):
 
 - ✅ [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): `anthropic-messages` and `openai-responses` run against a real model, the second since 2026-12-04.
-- ✅ A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost, read at the API's rates: built on 2026-12-04 and signed in with a real plan that day, with [I25: A sign-in that OpenAI refuses on its own page leaves the command waiting](ISSUES.md#i25-a-sign-in-that-openai-refuses-on-its-own-page-leaves-the-command-waiting) and [I26: A plan request past about 1 MiB may be refused](ISSUES.md#i26-a-plan-request-past-about-1-mib-may-be-refused) left.
+- ✅ A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost, read at the API's rates: built on 2026-12-04 and signed in with a real plan that day; a refusal on OpenAI's page is named beside the address, since it never comes back to the command.
 - ✅ [F4.4: Layers](../features/F4-configuration.md#f44-layers): the layers add up as the feature says, which the registry's tests hold.
-- ✅ The suite `smoke` on a model of each of the two wires, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation): on 2026-12-04 the plan's model took 1.6 to 3.5 times the wall time and 1.25 to 4 times the requests of each task, and read a median of 0% to 18% of its prompts from the cache against 56% to 81%, which [I27: A ChatGPT plan's requests read little from the cache](ISSUES.md#i27-a-chatgpt-plans-requests-read-little-from-the-cache) holds.
+- ✅ The suite `smoke` on a model of each of the two wires, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation): on 2026-12-04 the plan's model took 1.6 to 3.5 times the wall time and 1.25 to 4 times the requests of each task, and read a median of 0% to 18% of its prompts from the cache against 56% to 81%, which is OpenAI's side, as [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider) says.
+
+**Left to its first use** (1):
+
+- [I26: A plan request past about 1 MiB may be refused](ISSUES.md#i26-a-plan-request-past-about-1-mib-may-be-refused), with the first Session on a plan whose request passes 1 MiB.
 
 **Exit criteria** (2):
 
