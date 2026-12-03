@@ -59,6 +59,19 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 
 // checkReadable returns why path cannot be read as text, or "".
 func checkReadable(path string) string {
+	if failure := checkFile(path); failure != "" {
+		return failure
+	}
+	// [LIMITATION] read returns text alone; an image is view's, which only a model that takes images has.
+	if slices.Contains(imageExtensions, strings.ToLower(filepath.Ext(path))) {
+		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool when it is among your tools; "+
+			"otherwise inspect it with bash, for example: file %s", path, path)
+	}
+	return ""
+}
+
+// checkFile returns why path names no file a tool can read, or "".
+func checkFile(path string) string {
 	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Sprintf("File not found: %s. Check the path, or look for the file with bash (ls, fd, find).", path)
@@ -68,10 +81,6 @@ func checkReadable(path string) string {
 	}
 	if info.IsDir() {
 		return fmt.Sprintf("%s is a directory. List it with bash, for example: ls -la %s", path, path)
-	}
-	// [LIMITATION] read returns text alone, and no tool shows an image to the model until view is built.
-	if slices.Contains(imageExtensions, strings.ToLower(filepath.Ext(path))) {
-		return fmt.Sprintf("%s is an image, and read returns text only. Inspect it with bash, for example: file %s", path, path)
 	}
 	return ""
 }

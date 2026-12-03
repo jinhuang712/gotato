@@ -1,5 +1,5 @@
-// Package sandbox holds the 4 environment tools of the harness: read, write,
-// edit and bash. One Sandbox serves every Session of the Daemon at once. It
+// Package sandbox holds the environment tools of the harness: read, write,
+// edit and bash, and view for a model that takes images. One Sandbox serves every Session of the Daemon at once. It
 // asks for a Session's workspace on every call and keeps, for a Session, only
 // its Scratchpad and the background tasks that bash starts.
 //
@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -59,6 +60,11 @@ type Sandbox struct {
 	cfg   Config
 	shell string
 	specs [4]models.ToolSpec
+	// viewSpec is the spec of view, which Tools does not return.
+	viewSpec models.ToolSpec
+	// system is the operating system the tools run on, as runtime.GOOS
+	// names it.
+	system string
 	// trackLimit is the most files of a Workspace whose changes a command
 	// tracks.
 	trackLimit int
@@ -84,7 +90,7 @@ func New(cfg Config) (*Sandbox, error) {
 		return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
 	}
 	cfg.ScratchDir = dir
-	s := &Sandbox{cfg: cfg, shell: findShell(), trackLimit: trackLimit}
+	s := &Sandbox{cfg: cfg, shell: findShell(), trackLimit: trackLimit, system: runtime.GOOS}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
 	}
@@ -111,7 +117,7 @@ const (
 		"$" + contract.ScratchpadEnv + " is your Scratchpad."
 )
 
-// buildSpecs derives the 4 specs from the contract's argument structs.
+// buildSpecs derives the specs from the contract's argument structs.
 func (s *Sandbox) buildSpecs() error {
 	var err error
 	specs := [4]func() (models.ToolSpec, error){
@@ -133,7 +139,8 @@ func (s *Sandbox) buildSpecs() error {
 			return err
 		}
 	}
-	return nil
+	s.viewSpec, err = specFor[contract.ViewArgs](contract.ToolView, viewDescription, models.ToolEffectRead, false)
+	return err
 }
 
 // specFor builds a ToolSpec whose InputSchema the runtime derives from In.

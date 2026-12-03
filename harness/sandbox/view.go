@@ -1,0 +1,345 @@
+package sandbox
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// viewDescription is the description of view the model reads.
+const viewDescription = "Shows you an image file (PNG, JPEG, GIF or WebP; HEIC, TIFF and BMP are converted first), " +
+	"turned upright and shrunk to what you read in full. With region, it shows one part at full detail; with tiles, " +
+	"an overview and then every part at full detail, at several times the tokens. Places are in the upright image's " +
+	"own pixels, as the result gives them. An image costs about width×height/750 tokens."
+
+// viewTool is the view tool, held to one model's limits.
+type viewTool struct {
+	s      *Sandbox
+	limits imageLimits
+}
+
+// View returns the view tool for a model that takes images, held to the
+// longest edge and the most pixels of an image the model reads in full. Zero
+// takes 1568 and 1,150,000.
+func (s *Sandbox) View(edgePixels, pixels int) models.Tool {
+	return viewTool{s: s, limits: limitsOf(edgePixels, pixels)}
+}
+
+// Spec describes view.
+func (t viewTool) Spec() models.ToolSpec { return cloneSpec(t.s.viewSpec) }
+
+// picture is an image file as view reads it.
+type picture struct {
+	data   []byte
+	format imageFormat
+	// from names the format the file was converted from, or is "".
+	from string
+	turn orientation
+	// width and height are the upright image's size; 0 when unknown.
+	width, height int
+}
+
+// shot is one image a view sends: the part of the upright image it shows,
+// the size it is sent at, and its encoding.
+type shot struct {
+	area          image.Rectangle
+	width, height int
+	mime          string
+	data          []byte
+}
+
+// viewing is one call of view.
+type viewing struct {
+	t       viewTool
+	ctx     context.Context
+	session models.SessionID
+	args    contract.ViewArgs
+	pic     picture
+}
+
+// Execute shows the model one image file.
+func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
+	if err := ctx.Err(); err != nil {
+		return models.ToolResult{}, err
+	}
+	v := &viewing{t: t, ctx: ctx, session: use.SessionID}
+	ws, failure := t.s.prepare(use, &v.args)
+	if failure != "" {
+		return failedResult(failure, nil), nil
+	}
+	path := t.s.resolvePath(use.SessionID, ws, v.args.Path)
+	meta := map[string]string{contract.MetaPath: path}
+	shots, failure := v.run(path)
+	if err := ctx.Err(); err != nil {
+		return models.ToolResult{}, err
+	}
+	if failure != "" {
+		return failedResult(failure, meta), nil
+	}
+	return v.result(shots, meta), nil
+}
+
+// run reads the image at path and returns the images to send, or why it
+// cannot.
+func (v *viewing) run(path string) ([]shot, string) {
+	if failure := v.load(path); failure != "" {
+		return nil, failure
+	}
+	area, failure := v.area()
+	if failure != "" {
+		return nil, failure
+	}
+	if s, sent, failure := v.passThrough(); sent || failure != "" {
+		return []shot{s}, failure
+	}
+	if v.pic.format.mime == mimeWebP {
+		if failure := v.convert(path, "WebP"); failure != "" {
+			return nil, failure
+		}
+	}
+	return v.render(area)
+}
+
+// load reads and measures the image at path, converting a format a model
+// does not take.
+func (v *viewing) load(path string) string {
+	if failure := checkFile(path); failure != "" {
+		return failure
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Sprintf("Cannot read %s: %v.", path, err)
+	}
+	v.pic = picture{data: data, format: sniffImage(data)}
+	switch {
+	case v.pic.format.foreign:
+		return v.convert(path, v.pic.format.name)
+	case v.pic.format.mime == "":
+		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
+			"Inspect it with bash, for example: file %s", path, path)
+	}
+	return v.measure()
+}
+
+// convert turns the file at path, in the format name, into a JPEG with sips,
+// in the Session's Scratchpad, and reads that.
+func (v *viewing) convert(path, name string) string {
+	// [LIMITATION] only macOS ships a converter view can count on, so elsewhere the model is told how to convert.
+	if v.t.s.system != "darwin" {
+		base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		return fmt.Sprintf("%s is a %s image, and view converts one only on macOS. Convert it to JPEG or PNG first, "+
+			"for example with ImageMagick: magick %s \"$%s/%s.jpg\", then view that.", path, name, shellQuote(path), contract.ScratchpadEnv, base)
+	}
+	data, err := v.sips(path)
+	if err != nil {
+		return fmt.Sprintf("%s is a %s image, and converting it to JPEG failed: %v.", path, name, err)
+	}
+	v.pic = picture{data: data, format: imageFormat{mime: mimeJPEG, name: imageFormatNames[mimeJPEG]}, from: name}
+	return v.measure()
+}
+
+// shellQuote quotes s for a POSIX shell.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// sips converts the image at path to a JPEG in the Session's Scratchpad and
+// returns its bytes; the copy is removed once read.
+func (v *viewing) sips(path string) ([]byte, error) {
+	dir, err := v.t.s.makeScratchpad(v.session)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.CreateTemp(dir, "view-*.jpg")
+	if err != nil {
+		return nil, err
+	}
+	out := f.Name()
+	defer func() { _ = os.Remove(out) }()
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(v.ctx, "sips", "-s", "format", "jpeg", path, "--out", out)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("%w: %s", err, bytes.TrimSpace(output))
+	}
+	return os.ReadFile(out)
+}
+
+// measure reads the size and orientation of the picture.
+func (v *viewing) measure() string {
+	p := &v.pic
+	p.turn = orientationUpright
+	if p.format.mime == mimeWebP {
+		p.width, p.height = webpSize(p.data)
+		return ""
+	}
+	config, _, err := image.DecodeConfig(bytes.NewReader(p.data))
+	if err != nil {
+		return fmt.Sprintf("Cannot decode the %s image %s: %v.", p.format.name, v.args.Path, err)
+	}
+	if p.format.mime == mimeJPEG {
+		p.turn = jpegOrientation(p.data)
+	}
+	p.width, p.height = p.turn.upright(config.Width, config.Height)
+	return ""
+}
+
+// area is the part of the upright image the call shows: its region, or the
+// whole image.
+func (v *viewing) area() (image.Rectangle, string) {
+	whole := image.Rect(0, 0, v.pic.width, v.pic.height)
+	r := v.args.Region
+	if r == nil {
+		return whole, ""
+	}
+	area := image.Rect(r.X, r.Y, r.X+r.Width, r.Y+r.Height)
+	// [CONTRACT] a region is a part of the image, so one that leaves it is refused, not clipped.
+	if r.Width <= 0 || r.Height <= 0 || !area.In(whole) {
+		return image.Rectangle{}, fmt.Sprintf("The region x=%d y=%d width=%d height=%d is not inside %s, which is %s pixels upright.",
+			r.X, r.Y, r.Width, r.Height, v.args.Path, describeSize(v.pic.width, v.pic.height))
+	}
+	return area, ""
+}
+
+// passThrough sends the file itself, its metadata dropped, when the call
+// asks for the whole image and the model reads it as it is stored; sent is
+// false when the image must be decoded first.
+func (v *viewing) passThrough() (s shot, sent bool, failure string) {
+	p := v.pic
+	if v.args.Region != nil || v.args.Tiles || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
+		return shot{}, false, ""
+	}
+	data, ok := stripMetadata(p.data, p.format.mime)
+	if !ok {
+		// A JPEG or PNG it cannot walk is decoded instead, which drops its metadata too.
+		return shot{}, false, ""
+	}
+	s = shot{area: image.Rect(0, 0, p.width, p.height), width: p.width, height: p.height, mime: p.format.mime, data: data}
+	return s, true, v.checkBytes(s)
+}
+
+// checkBytes returns why s is too large to send, or "".
+func (v *viewing) checkBytes(s shot) string {
+	// [LIMITATION] a provider refuses an image past its cap, and view shrinks no further than the model reads in full.
+	if len(s.data) > maxImageBytes {
+		return fmt.Sprintf("%s is %d bytes as sent at %s, over the %d a model takes. View a region of it, "+
+			"or shrink it with bash into $%s and view that.", v.args.Path, len(s.data), describeSize(s.width, s.height), maxImageBytes, contract.ScratchpadEnv)
+	}
+	return ""
+}
+
+// render decodes the picture, turns it upright and returns the images of
+// area the call asks for.
+func (v *viewing) render(area image.Rectangle) ([]shot, string) {
+	p := v.pic
+	// [LIVENESS] decoding holds 4 bytes a pixel twice over, so a huge image would take the machine's memory.
+	if p.width*p.height > maxDecodePixels {
+		return nil, fmt.Sprintf("%s is %s pixels, more than the %d view decodes. Shrink it with bash into $%s and view that.",
+			v.args.Path, describeSize(p.width, p.height), maxDecodePixels, contract.ScratchpadEnv)
+	}
+	stored, err := decodeRGBA(p.data)
+	if err != nil {
+		return nil, fmt.Sprintf("Cannot decode the %s image %s: %v.", p.format.name, v.args.Path, err)
+	}
+	img := p.turn.turn(stored)
+	areas := []image.Rectangle{area}
+	if v.args.Tiles {
+		tiles := planTiles(area, v.t.limits)
+		if tiles == nil {
+			return nil, fmt.Sprintf("%s would take more than %d tiles at full detail. View a region of it with tiles.", v.args.Path, maxTiles)
+		}
+		if len(tiles) > 1 {
+			areas = append(areas, tiles...)
+		}
+	}
+	return v.encodeAll(img, areas)
+}
+
+// encodeAll encodes each area of img, the first shrunk to fit the limits and
+// the rest at full scale.
+func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, string) {
+	mime := mimeJPEG
+	if v.pic.format.mime == mimePNG || v.pic.format.mime == mimeGIF {
+		mime = mimePNG
+	}
+	shots := make([]shot, len(areas))
+	for i, area := range areas {
+		width, height := v.t.limits.fit(area.Dx(), area.Dy())
+		data, err := encodeImage(shrink(img.SubImage(area).(*image.RGBA), width, height), mime)
+		if err != nil {
+			return nil, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
+		}
+		shots[i] = shot{area: area, width: width, height: height, mime: mime, data: data}
+		if failure := v.checkBytes(shots[i]); failure != "" {
+			return nil, failure
+		}
+	}
+	return shots, ""
+}
+
+// result is the ok result of shots: a text part that describes them, then
+// each image.
+func (v *viewing) result(shots []shot, meta map[string]string) models.ToolResult {
+	content := []models.ContentPart{{Kind: models.ContentKindText, Text: v.describe(shots)}}
+	for _, s := range shots {
+		content = append(content, models.ContentPart{Kind: models.ContentKindImage, MIMEType: s.mime, Data: s.data})
+	}
+	return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
+}
+
+// describe is the text of a result: the image, then each image sent, with
+// its place in the upright image and the scale it was sent at.
+func (v *viewing) describe(shots []shot) string {
+	var b strings.Builder
+	b.WriteString(v.describePicture())
+	for i, s := range shots {
+		fmt.Fprintf(&b, "\nImage %d, %s: x=%d y=%d width=%d height=%d, sent at %s (scale %.3g).",
+			i+1, v.label(i, len(shots)), s.area.Min.X, s.area.Min.Y, s.area.Dx(), s.area.Dy(),
+			describeSize(s.width, s.height), float64(s.width)/float64(max(1, s.area.Dx())))
+	}
+	if len(shots) > 1 {
+		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")
+	}
+	return b.String()
+}
+
+// describePicture is the first line of a result: the path as given, the
+// format, and the upright size.
+func (v *viewing) describePicture() string {
+	p := v.pic
+	line := v.args.Path + ": " + p.format.name
+	if p.from != "" {
+		line += " converted from " + p.from
+	}
+	if p.width > 0 {
+		line += ", " + describeSize(p.width, p.height) + " pixels"
+	}
+	if p.turn != orientationUpright {
+		line += fmt.Sprintf(", turned upright by its EXIF orientation %d", p.turn)
+	}
+	return line + "."
+}
+
+// label names image i of n.
+func (v *viewing) label(i, n int) string {
+	what := "the whole image"
+	if v.args.Region != nil {
+		what = "the region"
+	}
+	switch {
+	case n == 1:
+		return what
+	case i == 0:
+		return "overview of " + what
+	}
+	return fmt.Sprintf("tile %d of %d", i, n-1)
+}

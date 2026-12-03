@@ -10,7 +10,7 @@ package contract
 // it was interrupted, and nothing says whether it took effect.
 const CauseInterrupted = "interrupted"
 
-// The IDs of the 4 environment tools and the protocol tools.
+// The IDs of the environment tools and the protocol tools.
 const (
 	// ToolRead reads a file.
 	ToolRead = "read"
@@ -20,6 +20,9 @@ const (
 	ToolEdit = "edit"
 	// ToolBash runs a shell command.
 	ToolBash = "bash"
+	// ToolView shows the model an image file. Only a model that takes images
+	// has it.
+	ToolView = "view"
 	// ToolUpdateSession reports the Agent's semantic state.
 	ToolUpdateSession = "update_session"
 	// ToolLoadSkill loads the body of a skill.
@@ -109,6 +112,21 @@ type BashArgs struct {
 	Command    string `json:"command" description:"Shell command to run in the workspace"`
 	Timeout    int    `json:"timeout,omitempty" description:"Seconds before the command is stopped"`
 	Background bool   `json:"background,omitempty" description:"Start the command as a background task and return at once"`
+}
+
+// ViewArgs are the arguments of ToolView.
+type ViewArgs struct {
+	Path   string      `json:"path" description:"Path of the image file, absolute or relative to the workspace"`
+	Region *ViewRegion `json:"region,omitempty" description:"The part of the image to show at full detail, in the upright image's own pixels"`
+	Tiles  bool        `json:"tiles,omitempty" description:"Show an overview, then every part of the image or region at full detail, in tiles"`
+}
+
+// ViewRegion is a rectangle of an image, in the upright image's own pixels.
+type ViewRegion struct {
+	X      int `json:"x" description:"Left edge, from 0"`
+	Y      int `json:"y" description:"Top edge, from 0"`
+	Width  int `json:"width" description:"Width in pixels"`
+	Height int `json:"height" description:"Height in pixels"`
 }
 
 // LoadSkillArgs are the arguments of ToolLoadSkill.
