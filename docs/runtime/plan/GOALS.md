@@ -15,6 +15,7 @@ Every number is measured on this repository's own workloads.
 | Live run | the reference tasks against a real provider with a fixed model and its price, on demand with `go run ./internal/cmd/gotato-workload -live`, because CI has no provider credentials |
 | Fault injection | a store that fails or an instance that dies at a chosen write, and several instances over one store with random kills, in the tests of `internal/workload`, `host` and `adapters/http` |
 | Reference service | `bench/refservice`, the smallest service a team would write around Gotato; it gives startup, footprint and resident memory |
+| Everyday work | the runtime under the harness, on tasks of a person's machine such as files, documents and scripts, which [the harness's goals](../../harness/plan/GOALS.md) measure |
 
 - A benchmark is tracked against the previous release, and its 0.2.0 value is the reference.
 - Every number about a Run can also be computed from Events and `Usage` alone ([DESIGNS.md → 9](../DESIGNS.md#9-a-session-can-be-stopped-and-seen)), so a team gets the same numbers from its own telemetry.
@@ -226,7 +227,7 @@ taken out       = tokens removed from the Context / compactions  tokens
 
 **Want:** [One build and one deploy](../PROPOSAL.md#it-fits-into-your-service), under [Keep subtracting](../DESIGNS.md#5-keep-subtracting).
 
-**How:** timed sessions with developers new to Gotato, each from `go get` to an agent answering over HTTP in an existing Go service.
+**How:** timed sessions with developers new to Gotato, each from `go get` to an agent answering, over HTTP in an existing Go service and in a plain Go program.
 
 **Formula:**
 

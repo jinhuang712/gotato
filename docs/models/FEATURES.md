@@ -16,7 +16,8 @@ Features
     ├── ✅ F7.5: A request refused as too long — recognized as `context_overflow`
     ├── ✅ F7.6: Recover a cut stream — opened again for a caller that listens
     ├── ✅ F7.7: Prompt cache retention — the cache the provider is asked for
-    └── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
+    ├── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
+    └── ✅ F7.9: A catalog of providers — their models and facts, built in and refreshed on demand
 ```
 
 ## F7: Model
@@ -134,3 +135,14 @@ Each layer of the bridge has a default a team can replace.
 | connection | an HTTP client with a 10 s connect and a 60 s response-header timeout | a client that signs, refreshes a token or goes through a proxy |
 | retry | as in [F7.4: Retries](#f74-retries) | its own counts and waits, or none |
 | meaning of an error | the default classifier | usually a function that calls the default and changes its answer |
+
+### F7.9: A catalog of providers
+
+A catalog of providers and their models ships with the layer, in `models/catalog`: each provider's wire API and endpoint, and each model's window, efforts and rates. A copy is built in, and a program fetches a newer one when it asks and keeps it. `models/provider` builds a Model from a provider of the catalog and a key, so a program that lets a person pick a model needs no table of its own. The bridge itself never reads the catalog ([F7.2: State a model's facts](#f72-state-a-models-facts)).
+
+- **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
+
+**Stories:**
+
+- A program shows a person the models of the providers they have a key for, and builds the one they pick.
+- A provider adds a model, and a program refreshes the catalog to offer it, with no new release.

@@ -6,7 +6,7 @@ Agents are moving off developers' machines and into the systems they serve. The 
 >
 > — Erik S. and Barry Zhang, *Building effective agents*, Anthropic, 2024
 
-Gotato is built for that kind of agent: purpose-built, running inside an ordinary service, and light enough to have many of. This page asks four questions about that world and answers each one. The answers are reasoned for the cloud. A developer's own tool can embed Gotato, and the answers may weigh differently on a person's machine.
+Gotato Runtime is built for that kind of agent: purpose-built, running inside an ordinary service, and light enough to have many of. This page is the runtime's, and "Gotato" in it means the runtime. It asks four questions about that world and answers each one, reasoned for the cloud. Gotato's harness and its desktop app are a general agent on a person's machine, with the person present, and their own philosophy weighs the same questions there.
 
 ## 1. What actually changed?
 
@@ -58,9 +58,9 @@ Coding moved to the cloud first, yet coding needs the most environment, which ma
 >
 > — OpenAI, *Agents API: architecture*
 
-**The other side.** Cloud dev environments and cloud coding sessions work well for many web and backend projects that already build in CI, and running many attempts in parallel is a real gain. The gain is small next to its machinery, though: sandboxes, snapshots, remote browsers, environment sync and credential brokers, all to run in the cloud what mostly runs fine on a laptop. Coding products can carry that machinery. Gotato does not compete with them.
+**The other side.** Cloud dev environments and cloud coding sessions work well for many web and backend projects that already build in CI, and running many attempts in parallel is a real gain. The gain is small next to its machinery, though: sandboxes, snapshots, remote browsers, environment sync and credential brokers, all to run in the cloud what mostly runs fine on a laptop. Coding products can carry that machinery, and the runtime does not compete with them; work on a person's machine is the harness's.
 
-**What it costs.** A Gotato agent does not build code, run a browser or execute programs. Work that needs those stays on a laptop, in CI, or in a coding product.
+**What it costs.** An agent the runtime runs inside a service does not build code, run a browser or execute programs. Work that needs those stays on a person's machine, where Gotato's harness gives an agent the tools of that machine, in CI, or in a coding product.
 
 ## 3. How is a cloud session different from a local one?
 
@@ -77,7 +77,7 @@ A local session borrows a person. A cloud session has to work without one:
 
 A person may well start a cloud session, by messaging a bot or filing a ticket. What changes is that nobody is there to approve each step.
 
-General agents plan for that gap with people. A lab product serves anyone, with any request and thousands of plugins. It cannot know the tools or the jobs in advance, so it plans for a person to step in, and that is right for it:
+General agents plan for that gap with people. A lab product serves anyone, with any request and thousands of plugins. It cannot know the tools or the jobs in advance, so it plans for a person to step in, and that is right for it, as it is for Gotato's own harness on a person's machine:
 
 > High-risk actions: Actions that are sensitive, irreversible, or have high stakes should trigger human oversight until confidence in the agent’s reliability grows.
 >
@@ -87,7 +87,7 @@ A purpose-built agent is different. It runs privately, with a fixed set of tools
 
 A wall is not the same as a hand-off. A refund above a limit, or a change to production, can need a person by design. That is a step in the business process: the step is handed over, for example by opening a ticket, and the session finishes its job.
 
-A change to a production system is the clearest case. Most of what such an agent does ends in a report or a decision handed back to the service: investigating comes before acting. We take the stance that an agent does not change a production system on its own. The change is handed over, as a ticket or a message to the service, and the service's own code or a person makes it. Gotato ships no tool that changes a system. A team that writes one owns that choice, and the Effect cap bounds it.
+A change to a production system is the clearest case. Most of what such an agent does ends in a report or a decision handed back to the service: investigating comes before acting. We take the stance that an agent does not change a production system on its own. The change is handed over, as a ticket or a message to the service, and the service's own code or a person makes it. The runtime ships no tool that changes a system. A team that writes one owns that choice, and the Effect cap bounds it. The harness's tools change the files of a person's own machine, with the person present.
 
 The gap shows in time as well. A cloud session outlives the instance that serves it, so the instance is disposable and the conversation is not:
 

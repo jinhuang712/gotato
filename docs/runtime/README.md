@@ -6,6 +6,8 @@ Between messages, a Session is its Record in your Store: an append-only log that
 
 ## Install
 
+This page describes `v0.3.0`, the latest release. The branch `main` has moved on since, with new import paths and Go 1.27.4, and this page follows it at the 0.4.0 release.
+
 Pin a release tag (`v0.3.0` is the latest; never use `@main` in production). The root module and `adapter/http` require **Go 1.24**; `adapter/mcp` requires **Go 1.25**.
 
 ```sh

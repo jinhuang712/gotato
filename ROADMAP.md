@@ -38,7 +38,7 @@ Now & Next
 Gotato Monorepo
 ├── Gotato Runtime and the model layer (docs/runtime/)
 │   ├── ✅ CP1–CP4: 0.2.0 and 0.3.0, tagged 2026-10-29 and 2026-11-29
-│   ├── ⬜ CP5: Documents · CP6: Light measures · CP7: Live measures
+│   ├── 🟨 CP5: Documents · ⬜ CP6: Light measures · CP7: Live measures
 │   ├── ⬜ CP8: Tools and their results · CP9: The Record · CP10: Compaction and the Context
 │   └── ⬜ CP11: Examples and a first agent · CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)

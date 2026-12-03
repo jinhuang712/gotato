@@ -60,9 +60,9 @@ Pinning each conversation to one pod sends the next message to the right place u
 
 Katelyn Lesse makes the same point from the infrastructure side: Kubernetes was built for stateless applications, while an agent holds state and spends much of its time idle, waiting on a tool, a model or a person (Lesse, *The new set of problems for engineers to solve*).
 
-#### A simple task carries a coding agent's weight
+#### A simple task carries a machine for each session
 
-Coding-agent harnesses are built to write code, so each session brings a machine with it. Anthropic's hosting guide for its Agent SDK gives this starting point for each agent instance:
+Harness libraries built around coding agents give each session a machine of its own. Anthropic's hosting guide for its Agent SDK gives this starting point for each agent instance:
 
 ```text
 1 GiB RAM · 5 GiB disk · 1 CPU
@@ -206,6 +206,8 @@ These are what the runtime leaves out, so that a service pays for nothing it doe
 | The team that runs the service | no new system to operate, and no conversation lost when a pod is replaced |
 | Callers such as a bot, a job or another service | an endpoint to start and talk to a Session, like any other API |
 | The people who talk to the agent | a conversation that goes on across messages, pods and deploys |
+| A Go developer whose program is not a service, such as a command-line tool | the same Session in one process, with no server and no database |
+| Gotato's harness and desktop app | the runtime under them, used through its public API alone |
 
 ## Risks
 

@@ -24,7 +24,7 @@ Roadmap
 │   ├── ✅ CP4.3: The live run — named in the release notes as not measured
 │   ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
 │   └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
-├── ⬜ CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
+├── 🟨 CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
 ├── ⬜ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
 ├── ⬜ CP7: Live measures — the live goals played, several Instances on a real cluster
 ├── ⬜ CP8: Tools and their results — what a canceled or late call printed, a result held once
@@ -230,9 +230,9 @@ The Unreleased entries became the 0.3.0 entry of 2026-11-29. CI passed on the re
 
 ## CP5: Documents that serve the goal
 
-**Status:** ⬜
+**Status:** 🟨, the documents rewritten on 2026-12-03; the maintainer's reading is owed
 
-The runtime's documents still speak as if they were all of Gotato: a stance for purpose-built agents in the cloud reads as Gotato's, and the harness, the desktop app and a Go program that is not a service are missing from them. Every later checkpoint reads them first.
+The runtime's documents spoke as if they were all of Gotato, until 2026-12-03: a stance for purpose-built agents in the cloud reads as Gotato's, and the harness, the desktop app and a Go program that is not a service are missing from them. Every later checkpoint reads them first.
 
 **Delivers:**
 

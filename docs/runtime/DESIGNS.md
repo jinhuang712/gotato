@@ -2,7 +2,7 @@
 
 A message goes into a Session, and a settled result and a stream of Events come out. Between the two a Session is a Loop that calls the model and the tools it asks for, and every step counts only once the store holds it. Six terms carry this page. A **Run** is one request to a Session, from its input to its settled result. A **Turn** is one model call plus the tools it asked for. The **Record** is what the store keeps of a Session: an append-only log of everything that happened. The **Context** is what the model sees on one Turn. An **Event** is something that happened to a Session, stored in the Record and streamed to clients. An **Instance** is one running copy of your service.
 
-Gotato is designed around twelve guidelines, in five groups. A guideline is a question to ask of every new requirement. It is kept here without the forks that follow from it: each fork someone could reasonably reverse is a decision with its problem, its choice, what we did not choose and what it costs. Each guideline below lists its decisions and the specs that show how it works.
+These are the runtime's guidelines, and "Gotato" here means the runtime, as in the proposal; the harness and the desktop app have guidelines of their own. Gotato is designed around twelve guidelines, in five groups. A guideline is a question to ask of every new requirement. It is kept here without the forks that follow from it: each fork someone could reasonably reverse is a decision with its problem, its choice, what we did not choose and what it costs. Each guideline below lists its decisions and the specs that show how it works.
 
 **What Gotato guarantees**
 

@@ -114,7 +114,7 @@ The bridge's two layers act within its `Retry`: a count, a first wait that grows
 
 ## A stream cut after output
 
-A cut after output is sent again only when a Session listens, and the Session drops what it had.
+A cut after output is sent again only when its caller listens for the retry, and the caller drops what it had; a Session is one such caller.
 
 ```text
  reply_started A ─ text_delta ─ text_delta ─ ✂ cut
