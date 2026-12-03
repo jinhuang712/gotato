@@ -95,7 +95,7 @@ A variant is a name a run is given with `--variant`. What differs is read from t
 - It fails only when a task that passed a trial on the first side passes none on the second.
 - It says which of the variant, the commit, the model and the effort differ between the two.
 
-A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. No baseline is kept yet.
+A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. The first, `2026-12-03-haiku-5-5`, holds the suites `smoke` and `context`, 3 trials each, with `claude-haiku-5-5`.
 
 ## What a change runs
 
