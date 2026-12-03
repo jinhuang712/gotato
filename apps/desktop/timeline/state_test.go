@@ -147,6 +147,7 @@ func TestLedger(t *testing.T) {
 		call(t, "c8", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
 		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
 		call(t, "c10", contract.ToolBash, contract.BashArgs{Command: "gofmt -w a.go; rm b.go; touch d.go"}),
+		call(t, "c11", contract.ToolView, contract.ViewArgs{Path: "e.png"}),
 	}
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	meta := func(kv ...string) map[string]string {
@@ -168,6 +169,7 @@ func TestLedger(t *testing.T) {
 	events = append(events, toolRun(q, "c9", contract.ToolEdit, models.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
 	changed := `[{"path":"/w/a.go"},{"path":"/w/b.go","deleted":true},{"path":"/w/d.go","created":true}]`
 	events = append(events, toolRun(q, "c10", contract.ToolBash, ok, "", meta(contract.MetaExitCode, "0", contract.MetaChanged, changed))...)
+	events = append(events, toolRun(q, "c11", contract.ToolView, ok, "", meta(contract.MetaPath, "/w/e.png"))...)
 	l := fold(events).Ledger()
 
 	want := []timeline.FileChange{
@@ -178,7 +180,7 @@ func TestLedger(t *testing.T) {
 	if !slices.Equal(l.Changed, want) {
 		t.Fatalf("changed = %+v, want %+v", l.Changed, want)
 	}
-	if !slices.Equal(l.Read, []string{"/w/a.go"}) || !slices.Equal(l.Skills, []string{"go"}) {
+	if !slices.Equal(l.Read, []string{"/w/a.go", "/w/e.png"}) || !slices.Equal(l.Skills, []string{"go"}) {
 		t.Fatalf("read = %v skills = %v", l.Read, l.Skills)
 	}
 	if len(l.Tasks) != 1 || l.Tasks[0] != (timeline.TaskRef{ID: "t1", PID: 42, Log: "/tmp/t1.log", Command: "npm run dev"}) {

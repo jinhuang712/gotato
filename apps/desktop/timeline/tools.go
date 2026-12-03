@@ -173,7 +173,7 @@ func summary(toolID string, args []byte) string {
 		return ""
 	}
 	switch toolID {
-	case contract.ToolRead, contract.ToolWrite, contract.ToolEdit:
+	case contract.ToolRead, contract.ToolView, contract.ToolWrite, contract.ToolEdit:
 		return a.Path
 	case contract.ToolBash:
 		line, _, _ := strings.Cut(a.Command, "\n")
@@ -193,7 +193,7 @@ func (s *State) note(c *ToolCall) {
 	path := meta[contract.MetaPath]
 	switch {
 	case path == "":
-	case c.ToolID == contract.ToolRead:
+	case c.ToolID == contract.ToolRead || c.ToolID == contract.ToolView:
 		s.once(&s.ledger.Read, "read:", path)
 	case c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit:
 		s.noteChange(path, meta)
