@@ -127,6 +127,32 @@ func TestRunEventsJSONLStreamsThenResult(t *testing.T) {
 	}
 }
 
+// checkInspectedParts checks that the inspection of the Session id sizes its
+// instruction, tools, prompt and reply as parts, in JSON and in its text.
+func checkInspectedParts(t *testing.T, h *harness, id string) {
+	t.Helper()
+	var parts struct {
+		Parts []struct {
+			Kind   string `json:"kind"`
+			Tokens int    `json:"tokens"`
+		} `json:"parts"`
+	}
+	h.mustJSON(h.ok("context", "inspect", id, "--json"), &parts)
+	sized := map[string]bool{}
+	for _, part := range parts.Parts {
+		sized[part.Kind] = part.Tokens > 0
+	}
+	if !sized["instruction"] || !sized["tools"] || !sized["user"] || !sized["reply"] {
+		t.Fatalf("parts = %+v", parts)
+	}
+	text := h.ok("context", "inspect", id)
+	for _, want := range []string{"parts (estimate, tokens):", "fixed", "instruction", "tools", "closable", "user", "reply", "%", "compact_ceiling_tokens"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("inspect text lacks %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestContextInspectBuildCompact(t *testing.T) {
 	h := newHarness(t)
 	var created map[string]any
@@ -157,26 +183,7 @@ func TestContextInspectBuildCompact(t *testing.T) {
 	if len(first.Request.Tools) != 3 || len(first.Request.CacheBreakpoints) != 3 {
 		t.Fatalf("request = %+v", first.Request)
 	}
-	var parts struct {
-		Parts []struct {
-			Kind   string `json:"kind"`
-			Tokens int    `json:"tokens"`
-		} `json:"parts"`
-	}
-	h.mustJSON(h.ok("context", "inspect", id, "--json"), &parts)
-	sized := map[string]bool{}
-	for _, part := range parts.Parts {
-		sized[part.Kind] = part.Tokens > 0
-	}
-	if !sized["instruction"] || !sized["tools"] || !sized["user"] || !sized["reply"] {
-		t.Fatalf("parts = %+v", parts)
-	}
-	text := h.ok("context", "inspect", id)
-	for _, want := range []string{"parts (estimate, tokens):", "fixed", "instruction", "tools", "closable", "user", "reply", "%", "compact_ceiling_tokens"} {
-		if !strings.Contains(text, want) {
-			t.Fatalf("inspect text lacks %q:\n%s", want, text)
-		}
-	}
+	checkInspectedParts(t, h, id)
 	var second report
 	h.mustJSON(h.ok("context", "inspect", id, "--json"), &second)
 	if second.PrefixHash != first.PrefixHash {
