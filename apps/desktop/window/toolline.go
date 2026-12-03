@@ -1,6 +1,9 @@
 package window
 
 import (
+	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -119,7 +122,18 @@ func (a *App) toolMeta(c *ui.Context, t *timeline.ToolCall) string {
 	if code := t.Metadata[contract.MetaExitCode]; code != "" && code != "0" {
 		return "exit " + code
 	}
+	if n := changedCount(t.Metadata); n > 0 {
+		return fmt.Sprintf("%d changed", n)
+	}
 	return seconds(t.Elapsed)
+}
+
+// changedCount is how many files a command's result says it changed.
+func changedCount(meta map[string]string) int {
+	var files []contract.ChangedFile
+	_ = json.Unmarshal([]byte(meta[contract.MetaChanged]), &files)
+	more, _ := strconv.Atoi(meta[contract.MetaChangedMore])
+	return len(files) + more
 }
 
 // toolOutput is what a tool call wrote or returned, as its block shows it:

@@ -10,8 +10,6 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
-├── CP5 · Tools
-│   └── ⬜ I17: A file a shell command changed is not shown as changed
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I20: Set Aside may need no warm-Session lease
 │   └── ⬜ I23: A message sent between two Runs starts a Run of its own
@@ -23,7 +21,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -51,20 +49,6 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - next: `scripts/desktop-compare.sh cli` runs one small task through the headless mode of all 5 (agy's is `agy --print`), and its first reading of 2026-12-01 is in [C3](GOALS.md#c3-memory-of-a-headless-run-against-agent-clis); opencode could not run, because its key had expired. Of low priority since 2026-12-03: the maintainer finds a comparison across harnesses, and with the scores a model was published with, too heavy for now, and the task set is for our own iteration first. When it is taken up, the open-source runner Harbor, which has adapters for these 5 CLIs, is tried before an adapter is written here; it runs an agent in a container, so the harness must run on Linux first ([I19](#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux)).
-
----
-
-## I17: A file a shell command changed is not shown as changed
-
-- status: ⬜ open
-- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
-- type: bug
-- why: The window learns that a file changed from the result of a `write` or an `edit` alone. A file that a `bash` command wrote, moved or deleted (a formatter, a script, `sed -i`, `mv`, `git checkout`) appears nowhere: not on the tool's line, not under Changed files in the Overview, not in the line counts. The person then sees a list of changes that is shorter than what happened, which [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent) rules out.
-- found: in the review of 2026-12-01
-- touches:
-  - [F1.5: Tool calls](../../../apps/desktop/features/F1-conversation.md#f15-tool-calls)
-  - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
-- next: Decide how the sandbox learns what a command changed (the state of the Workspace before and after the command, or of the files Git tracks), report it as facts of the `bash` result, and show it where a `write` shows.
 
 ---
 

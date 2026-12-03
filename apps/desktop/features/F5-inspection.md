@@ -53,7 +53,7 @@ Each Turn shows the tokens it used, with the tokens read from the provider's cac
 
 ## F5.4: Session overview and progress
 
-The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M`), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
+The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M` for a `write` or an `edit`, and new, changed or deleted for a file a command changed), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

@@ -165,11 +165,13 @@ type Ledger struct {
 }
 
 // FileChange is what the calls did to one file: the lines added and removed,
-// summed, and whether one of them created it.
+// summed, whether one of them created it, and whether the last one deleted
+// it. A command's change counts no lines.
 type FileChange struct {
 	Path           string
 	Added, Removed int
 	Created        bool
+	Deleted        bool
 }
 
 // TaskRef names a background task a command started.

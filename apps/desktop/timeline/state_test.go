@@ -146,6 +146,7 @@ func TestLedger(t *testing.T) {
 		call(t, "c7", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
 		call(t, "c8", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}),
 		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
+		call(t, "c10", contract.ToolBash, contract.BashArgs{Command: "gofmt -w a.go; rm b.go; touch d.go"}),
 	}
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	meta := func(kv ...string) map[string]string {
@@ -165,9 +166,15 @@ func TestLedger(t *testing.T) {
 	events = append(events, toolRun(q, "c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
 	events = append(events, toolRun(q, "c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
 	events = append(events, toolRun(q, "c9", contract.ToolEdit, models.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
+	changed := `[{"path":"/w/a.go"},{"path":"/w/b.go","deleted":true},{"path":"/w/d.go","created":true}]`
+	events = append(events, toolRun(q, "c10", contract.ToolBash, ok, "", meta(contract.MetaExitCode, "0", contract.MetaChanged, changed))...)
 	l := fold(events).Ledger()
 
-	want := []timeline.FileChange{{Path: "/w/a.go", Added: 5, Removed: 3}, {Path: "/w/b.go", Added: 10, Created: true}}
+	want := []timeline.FileChange{
+		{Path: "/w/a.go", Added: 5, Removed: 3},
+		{Path: "/w/b.go", Added: 10, Created: true, Deleted: true},
+		{Path: "/w/d.go", Created: true},
+	}
 	if !slices.Equal(l.Changed, want) {
 		t.Fatalf("changed = %+v, want %+v", l.Changed, want)
 	}

@@ -134,12 +134,27 @@ func (a *App) changedCard(c *ui.Context, cv *conversation, changed []timeline.Fi
 			}
 			row := ui.Row(c.Key("changed-" + f.Path)).Height(cardRow).Gap(gapLoose).Children(func() {
 				a.pathLine(c, a.relative(cv, []string{f.Path})[0])
-				ui.Text(c, fmt.Sprintf("+%d \u2212%d", f.Added, f.Removed)).FontSize(sizeCaption).
+				ui.Text(c, changeFact(f)).FontSize(sizeCaption).
 					TextColor(a.look.muted).SingleLine().FontFeatures("tnum")
 			})
 			a.pathMenu(c, row, f.Path)
 		}
 	})
+}
+
+// changeFact is what the card says of one changed file: that it is gone,
+// or the lines its changes added and removed; a file only commands changed
+// has no line counts, and says it is new or changed.
+func changeFact(f timeline.FileChange) string {
+	switch {
+	case f.Deleted:
+		return "deleted"
+	case f.Added == 0 && f.Removed == 0 && f.Created:
+		return "new"
+	case f.Added == 0 && f.Removed == 0:
+		return "changed"
+	}
+	return fmt.Sprintf("+%d \u2212%d", f.Added, f.Removed)
 }
 
 // listCard builds a card that lists lines of text. It shows nothing when it

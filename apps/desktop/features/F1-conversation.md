@@ -98,7 +98,7 @@ A conversation of 1,000 messages or more scrolls without stutter, because the wi
 
 ## F1.5: Tool calls
 
-Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
+Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, and the lines a change added and removed, a command's exit code, the files a command changed, or the elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../../../docs/harness/PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 

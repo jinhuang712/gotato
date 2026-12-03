@@ -198,6 +198,9 @@ func (s *State) note(c *ToolCall) {
 	case c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit:
 		s.noteChange(path, meta)
 	}
+	for _, f := range commandChanges(meta) {
+		s.fileChanged(f, 0, 0)
+	}
 	if id := meta[contract.MetaTaskID]; id != "" {
 		pid, _ := strconv.Atoi(meta[contract.MetaPID])
 		var args contract.BashArgs
@@ -209,19 +212,36 @@ func (s *State) note(c *ToolCall) {
 	}
 }
 
+// noteChange adds what a write or an edit did to path to the ledger.
 func (s *State) noteChange(path string, meta map[string]string) {
-	i, ok := s.changed[path]
-	if !ok {
-		i = len(s.ledger.Changed)
-		s.changed[path] = i
-		s.ledger.Changed = append(s.ledger.Changed, FileChange{Path: path})
-	}
-	change := &s.ledger.Changed[i]
 	added, _ := strconv.Atoi(meta[contract.MetaAdded])
 	removed, _ := strconv.Atoi(meta[contract.MetaRemoved])
+	s.fileChanged(contract.ChangedFile{Path: path, Created: meta[contract.MetaCreated] == "true"}, added, removed)
+}
+
+// fileChanged adds one change of a file to the ledger: the lines it added and
+// removed, and whether it created or deleted the file.
+func (s *State) fileChanged(f contract.ChangedFile, added, removed int) {
+	i, ok := s.changed[f.Path]
+	if !ok {
+		i = len(s.ledger.Changed)
+		s.changed[f.Path] = i
+		s.ledger.Changed = append(s.ledger.Changed, FileChange{Path: f.Path})
+	}
+	change := &s.ledger.Changed[i]
 	change.Added += added
 	change.Removed += removed
-	change.Created = change.Created || meta[contract.MetaCreated] == "true"
+	change.Created = change.Created || f.Created
+	change.Deleted = f.Deleted
+}
+
+// commandChanges is the files a command's result says it changed.
+func commandChanges(meta map[string]string) []contract.ChangedFile {
+	var files []contract.ChangedFile
+	if raw := meta[contract.MetaChanged]; raw != "" {
+		_ = json.Unmarshal([]byte(raw), &files)
+	}
+	return files
 }
 
 // once appends value to list the first time it is seen.

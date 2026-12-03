@@ -138,7 +138,7 @@ The tools of everyday work: read what a person hands over, change files they can
 **Delivers** (3):
 
 - [F3.1: Read a file](../features/F3-tools.md#f31-read-a-file): images and documents too.
-- [I17: A file a shell command changed is not shown as changed](ISSUES.md#i17-a-file-a-shell-command-changed-is-not-shown-as-changed), once the maintainer chooses how the sandbox learns what a command changed.
+- ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
 
 **Exit criteria** (1):
