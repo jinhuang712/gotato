@@ -22,7 +22,7 @@ Roadmap
 ├── 🟨 CP3: Checks of the window — offscreen tests, scripts of everyday work, the failures of a day
 ├── ⬜ CP4: Measures of the window — frame time, a long stay, the four desktop apps beside it
 ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open
-├── ⬜ CP6: Install and first run — on macOS, Windows and Linux, a key added in Settings
+├── ⬜ CP6: Install and first run — on macOS, Windows and Linux, a key added or a ChatGPT plan signed in
 ├── 🟨 CP7: Composer — input methods, several lines, images and documents
 ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
 ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
@@ -165,12 +165,13 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 
 **Status**: ⬜
 
-A person who is not a developer installs the app on macOS, Windows or Linux, adds a key in Settings, and gets a first reply, with no file to edit and no command to type. It follows the harness's CP7: Platforms.
+A person who is not a developer installs the app on macOS, Windows or Linux, adds a key in Settings or signs in with a ChatGPT plan, and gets a first reply, with no file to edit and no command to type. It follows the harness's CP7: Platforms.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - An install for each system, beside the macOS app that `scripts/desktop-app.sh` builds.
 - A first start that leads to Settings → Models when no key is set.
+- The sign-in with a ChatGPT plan, which the harness has since 2026-12-04, as OpenAI asks of an app that uses a plan: a button **Continue with ChatGPT** at the first start beside adding a key, the words **Using ChatGPT plan** by the model selector, and a welcome shown at the first sign-in alone.
 - The window built and its offscreen tests run on Linux and Windows.
 
 **Exit criteria** (1):
