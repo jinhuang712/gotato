@@ -60,6 +60,9 @@ func TestASignInPrintsItsOutcome(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	if !strings.Contains(tell.String(), refusedHint) {
+		t.Errorf("the address came without the word on a refusal: %q", tell.String())
+	}
 	if status := fake.Approve(authorize, nil); status != http.StatusOK {
 		t.Fatalf("callback = %d", status)
 	}

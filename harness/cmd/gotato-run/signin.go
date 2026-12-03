@@ -13,6 +13,11 @@ import (
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
+// refusedHint follows the address: OpenAI shows some refusals, such as an
+// organization's policy, on its own page and never calls back, so the wait
+// would otherwise end only at the harness's timeout with no word of why.
+const refusedHint = "If OpenAI refuses the sign-in, it says so in the browser and not here: press Ctrl-C to stop waiting."
+
 // signInOutcome is the line of JSON a sign-in prints.
 type signInOutcome struct {
 	Provider string `json:"provider"`
@@ -33,7 +38,7 @@ func signIn(ctx context.Context, cfg local.Config, id string, tell, out io.Write
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(tell, "Open this address in your browser to sign in with ChatGPT:\n%s\n", started.URL); err != nil {
+	if _, err := fmt.Fprintf(tell, "Open this address in your browser to sign in with ChatGPT:\n%s\n%s\n", started.URL, refusedHint); err != nil {
 		return err
 	}
 	ended, err := waitSignIn(ctx, daemon, id)
