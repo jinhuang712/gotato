@@ -77,12 +77,12 @@ Now & Next
 │   ├── desktop CP2.4: Judgement of the window
 │   ├── desktop CP4.5: Judgement of daily use, which a working day closes
 │   └── exit: Gotato Desktop 0.1
-├── ⬜ 8. Release the runtime 0.4.0: the breaks since 0.3.0 go out together
+├── ⬜ 8. Release 0.4.0: the five libraries on one train, the harness among them, once the maintainer finds the harness sufficient
 │   ├── runtime I4: The guides and the goals still describe 0.3.0
 │   ├── runtime I1: Play the live goals that no driver plays yet
 │   ├── runtime I5: No scenario runs several Instances on a real cluster any more
 │   ├── runtime I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0
-│   └── exit: the root, the adapters and the module models are tagged
+│   └── exit: models, the root, both adapters and harness are tagged v0.4.0 on one commit
 └── ⬜ 9. Beyond the desk: the long-term track, with no exit
     ├── harness I19: The harness does not build for Windows, and nothing has run on Linux
     ├── harness CP5: F7.3 The harness on a server, F7.1 Local and remote Sessions in one window, F7.2 Extensions in Go and UI boundaries
