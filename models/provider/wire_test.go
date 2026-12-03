@@ -96,3 +96,31 @@ func TestAModelWithNoKeyIsNotBuilt(t *testing.T) {
 		t.Errorf("New with no key = %v, want ErrNotConnected", err)
 	}
 }
+
+// A model of the ChatGPT provider sends its access token as a bearer key and
+// takes the plan's shape: no max_output_tokens though the catalog states an
+// output, while a model of another Responses provider keeps it.
+func TestTheChatGPTProviderSendsThePlansShape(t *testing.T) {
+	for _, id := range []string{ChatGPT, "openai"} {
+		s := &seen{}
+		server := httptest.NewServer(http.HandlerFunc(s.serve))
+		p := NewAccount(id, catalog.Provider{Wire: catalog.WireResponses, Endpoint: server.URL + "/v1/responses",
+			Models: map[string]catalog.Model{"gpt": {Window: 1000, Output: 500}}}, "access-1")
+		m, err := New([]Account{p}, id+"/gpt", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream, err := m.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}, Sampling: m.Config().Sampling})
+		if err == nil {
+			_, _ = stream.Recv(context.Background())
+			_ = stream.Close()
+		}
+		server.Close()
+		s.mu.Lock()
+		_, capped := s.body["max_output_tokens"]
+		if s.header.Get("Authorization") != "Bearer access-1" || capped != (id != ChatGPT) {
+			t.Errorf("%s: Authorization %q, max_output_tokens sent %v", id, s.header.Get("Authorization"), capped)
+		}
+		s.mu.Unlock()
+	}
+}

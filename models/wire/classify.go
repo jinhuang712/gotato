@@ -58,6 +58,9 @@ type Verdict struct {
 // otherwise. It holds this package's own tables, and nothing in it names a
 // provider's address or model:
 //
+//   - a refusal of ChatGPT plan usage whose code says the person must act
+//     (a usage limit reached, a plan or request not eligible, a sign-in not
+//     accepted) is never retryable, wherever it came;
 //   - a request that could not be sent, or a stream cut off, is retryable
 //     unless its error says that sending again cannot help (a certificate
 //     the client does not trust, a host name that does not exist);
@@ -75,6 +78,10 @@ type Verdict struct {
 //     limit its text names.
 func DefaultClassifier(f Failure) Verdict {
 	var v Verdict
+	// [FAILURE-CLASS] a ChatGPT plan's refusal stays the same on every attempt until the person acts.
+	if _, ok := planRefusals[f.Code]; ok {
+		return v
+	}
 	switch {
 	case f.Status != 0:
 		v.Retryable = retryableStatus(f.Status, f.Message)
@@ -91,6 +98,35 @@ func DefaultClassifier(f Failure) Verdict {
 		v.Limit = limitIn(f.Message)
 	}
 	return v
+}
+
+// planLimitText is the text of a refusal because a ChatGPT plan's usage
+// limit, or the limit the person set for this app, was reached.
+const planLimitText = "the ChatGPT plan's usage limit was reached; see https://chatgpt.com/settings/usage"
+
+// planRefusals are the codes by which ChatGPT plan usage (Sign in with
+// ChatGPT) refuses a request that sending again cannot help, with the text
+// that says why. Its codes of a passing failure, subscription_sharing_usage_unavailable
+// and subscription_sharing_user_unavailable, are 503s and stay retryable.
+var planRefusals = map[string]string{
+	"subscription_sharing_usage_limit_exceeded":                      planLimitText,
+	"subscription_sharing_workplace_individual_usage_limit_exceeded": planLimitText,
+	"subscription_sharing_user_not_eligible":                         "ChatGPT plan usage is not available to this account",
+	"subscription_sharing_unsupported_capability":                    "the ChatGPT plan does not support part of this request",
+	"subscription_sharing_route_not_supported":                       "the ChatGPT plan does not serve this request",
+	"subscription_sharing_invalid_user":                              "the ChatGPT sign-in was not accepted; sign in again",
+	"chatpass_v2_scope_not_authorized":                               "the ChatGPT sign-in does not permit this request",
+	"chatpass_v2_invalid_authorization_context":                      "the ChatGPT sign-in does not permit this request",
+}
+
+// planMessage is the Message of a failure: the provider's own, led by the
+// text of a ChatGPT plan's refusal when its code is one.
+func planMessage(f Failure) string {
+	text, ok := planRefusals[f.Code]
+	if !ok {
+		return f.Message
+	}
+	return text + " (" + f.Code + "): " + f.Message
 }
 
 // statusOverloaded is the non-standard status a provider returns when it

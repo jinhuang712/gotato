@@ -24,6 +24,9 @@ func TestDefaultClassifierJudgesEveryKindOfFailure(t *testing.T) {
 		{"untrusted certificate", Failure{Message: transportMessage, Err: x509.UnknownAuthorityError{}}, Verdict{}},
 		{"stream overloaded", Failure{Message: "Overloaded", Type: "overloaded_error"}, Verdict{Retryable: true}},
 		{"stream invalid request", Failure{Message: "bad", Type: "invalid_request_error"}, Verdict{}},
+		{"plan limit", Failure{Status: 429, Message: "slow down", Code: "subscription_sharing_usage_limit_exceeded"}, Verdict{}},
+		{"plan limit in the stream", Failure{Message: "rate limit", Code: "subscription_sharing_usage_limit_exceeded"}, Verdict{}},
+		{"plan usage unavailable", Failure{Status: 503, Message: "later", Code: "subscription_sharing_usage_unavailable"}, Verdict{Retryable: true}},
 		{"stream overflow", Failure{Message: "the context window was exceeded during the reply", Code: "model_context_window_exceeded"}, Verdict{Overflow: true}},
 	} {
 		if got := DefaultClassifier(tc.failure); got != tc.want {

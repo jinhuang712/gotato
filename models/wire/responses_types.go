@@ -12,14 +12,22 @@ type responsesRequest struct {
 	Instructions      string              `json:"instructions,omitempty"`
 	Input             []any               `json:"input"`
 	Include           []string            `json:"include"`
-	ToolChoice        string              `json:"tool_choice"`
-	ParallelToolCalls bool                `json:"parallel_tool_calls"`
+	ToolChoice        string              `json:"tool_choice,omitempty"`
+	ParallelToolCalls *bool               `json:"parallel_tool_calls,omitempty"`
 	Tools             []any               `json:"tools,omitempty"`
 	Reasoning         *responsesReasoning `json:"reasoning,omitempty"`
 	Temperature       *float64            `json:"temperature,omitempty"`
 	MaxOutputTokens   uint32              `json:"max_output_tokens,omitempty"`
 	// PromptCacheOptions asks GPT-5.6 and later to keep the prompt cache.
 	PromptCacheOptions *responsesCacheOptions `json:"prompt_cache_options,omitempty"`
+}
+
+// responsesAdditionalTools is an input item that declares tools, the form a
+// ChatGPT plan takes them in.
+type responsesAdditionalTools struct {
+	Type  string `json:"type"`
+	Role  string `json:"role"`
+	Tools []any  `json:"tools"`
 }
 
 type responsesCacheOptions struct {

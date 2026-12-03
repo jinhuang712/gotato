@@ -35,6 +35,13 @@ type Responses struct {
 	// keeps the tool list of the request the same while tools load, so the
 	// prompt cache survives a load.
 	Deferred DeferredForm
+	// ChatGPTPlan shapes each request as ChatGPT plan usage (Sign in with
+	// ChatGPT) takes it: the tools go in an additional_tools input item in
+	// place of the top-level list, deferred tools take the list form (the
+	// plan takes no tool_search), and max_output_tokens, temperature and
+	// prompt_cache_options are left out. Instructions go in instructions as
+	// always, and store is false and stream true as on every request.
+	ChatGPTPlan bool
 }
 
 // Validate refuses a CacheKeyField that names a field the request already
@@ -69,14 +76,43 @@ func (w Responses) Encode(call Call) (*Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, names, err := encodeResponsesRequest(call.Model, call.Request, native)
+	payload, names, err := responsesPayload(call.Model, call.Request, native && !w.ChatGPTPlan)
+	if err != nil {
+		return nil, err
+	}
+	if w.ChatGPTPlan {
+		payload.forPlan()
+	}
+	body, err := marshalResponses(payload)
 	if err != nil {
 		return nil, err
 	}
 	return bearerRequest(call, body, w.cacheKeyField(), func() Decoder { return newResponsesDecoder(names) })
 }
 
+// encodeResponsesRequest is the JSON body of a call, with the names its
+// functions are sent by.
 func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest, native bool) ([]byte, map[string]string, error) {
+	payload, names, err := responsesPayload(model, request, native)
+	if err != nil {
+		return nil, nil, err
+	}
+	body, err := marshalResponses(payload)
+	return body, names, err
+}
+
+// marshalResponses is the JSON body of a request.
+func marshalResponses(payload *responsesRequest) ([]byte, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("model: encode Responses request: %w", err)
+	}
+	return body, nil
+}
+
+// responsesPayload is the request of a call, with the names its functions
+// are sent by.
+func responsesPayload(model models.ModelConfig, request models.ModelRequest, native bool) (*responsesRequest, map[string]string, error) {
 	names, err := functionNames(request)
 	if err != nil {
 		return nil, nil, err
@@ -99,6 +135,7 @@ func encodeResponsesRequest(model models.ModelConfig, request models.ModelReques
 		return nil, nil, err
 	}
 
+	parallel := true
 	payload := responsesRequest{
 		Model:             model.Name,
 		Store:             false,
@@ -107,15 +144,11 @@ func encodeResponsesRequest(model models.ModelConfig, request models.ModelReques
 		Input:             input,
 		Include:           []string{"reasoning.encrypted_content"},
 		ToolChoice:        "auto",
-		ParallelToolCalls: true,
+		ParallelToolCalls: &parallel,
 		Tools:             tools,
 	}
 	applyResponsesSampling(&payload, model, request.Sampling)
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, nil, fmt.Errorf("model: encode Responses request: %w", err)
-	}
-	return body, names, nil
+	return &payload, names, nil
 }
 
 // responsesInput converts the history into the request's input items.
@@ -182,6 +215,18 @@ func applyResponsesSampling(payload *responsesRequest, model models.ModelConfig,
 			summary = "auto"
 		}
 		payload.Reasoning = &responsesReasoning{Effort: sampling.ReasoningEffort, Summary: summary}
+	}
+}
+
+// forPlan leaves out of the request what ChatGPT plan usage refuses, and
+// moves its tools into an additional_tools item at the head of the input.
+func (p *responsesRequest) forPlan() {
+	p.MaxOutputTokens, p.Temperature, p.PromptCacheOptions = 0, nil, nil
+	p.ToolChoice, p.ParallelToolCalls = "", nil
+	if len(p.Tools) > 0 {
+		head := responsesAdditionalTools{Type: "additional_tools", Role: "developer", Tools: p.Tools}
+		p.Input = append([]any{head}, p.Input...)
+		p.Tools = nil
 	}
 }
 

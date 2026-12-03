@@ -30,7 +30,7 @@ type Error struct {
 
 // newError is the Error a Failure becomes under the Classifier's Verdict.
 func newError(failure Failure, verdict Verdict) *Error {
-	return &Error{StatusCode: failure.Status, retryable: verdict.Retryable, Message: failure.Message, cause: failure.Err, Overflow: verdict.Overflow, limit: verdict.Limit}
+	return &Error{StatusCode: failure.Status, retryable: verdict.Retryable, Message: planMessage(failure), cause: failure.Err, Overflow: verdict.Overflow, limit: verdict.Limit}
 }
 
 // ContextOverflow reports whether the request was refused for being too long.

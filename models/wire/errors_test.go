@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -67,6 +68,31 @@ var streamErrorCases = []struct {
 	{"responses failed server_error", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"server_error","message":"boom"}}}`}, true},
 	{"responses error rate limit", APIResponses, []string{`{"type":"error","code":"rate_limit_exceeded","message":"slow down"}`}, true},
 	{"responses failed invalid prompt", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"invalid_prompt","message":"bad"}}}`}, false},
+	{"responses failed plan limit", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"rate limit reached"}}}`}, false},
+}
+
+// A ChatGPT plan's usage limit refused before the stream opens is sent once,
+// and its text says the plan's limit was reached.
+func TestAPlanLimitIsNotRetriedAndSaysSo(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"slow down"}}`)
+	}))
+	defer server.Close()
+	client, err := New(Responses{}, Connection{Endpoint: server.URL}, modelOf(models.ModelFacts{}), WithRetry(Retry{Max: 3, Backoff: time.Millisecond}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
+	var modelErr *Error
+	if !errors.As(err, &modelErr) || modelErr.Retryable() || !strings.Contains(modelErr.Message, "usage limit was reached") {
+		t.Fatalf("err = %v, want a refusal that is not retryable and names the plan's limit", err)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("requests = %d, want 1", got)
+	}
 }
 
 func TestStreamErrorsAreClassifiedAlikeOnEveryWire(t *testing.T) {

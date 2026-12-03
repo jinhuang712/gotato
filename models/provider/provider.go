@@ -27,6 +27,12 @@ const (
 	cacheRetention = 5 * time.Minute
 )
 
+// ChatGPT is the ID of the provider that runs models on a person's ChatGPT
+// plan, signed in with ChatGPT: its key is the access token of the sign-in,
+// and its requests take the shape the plan accepts (wire.Responses
+// ChatGPTPlan).
+const ChatGPT = "chatgpt"
+
 // idSeparator parts a provider from a model in a model ID.
 const idSeparator = "/"
 
@@ -135,7 +141,7 @@ func (f Found) build(effort string) (models.Model, error) {
 	case catalog.WireAnthropicMessages:
 		wireAPI = wire.AnthropicMessages{Version: DefaultVersion}
 	case catalog.WireResponses:
-		wireAPI = wire.Responses{}
+		wireAPI = wire.Responses{ChatGPTPlan: f.Account.ID == ChatGPT}
 	case catalog.WireChatCompletions:
 		wireAPI = chatWithEffort{}
 	default:
