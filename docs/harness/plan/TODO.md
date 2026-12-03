@@ -26,6 +26,13 @@ The backend comes first.
 - **Next**: read in real Sessions how large a Scratchpad grows.
 - **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad).
 
+### [P2][DISCUSSION] Which shell the shell tool runs on Windows
+
+- **Today**: the tool runs `bash -c` when it finds `bash` on the PATH, and `sh -c` otherwise. Windows has neither of its own. Git for Windows brings a `bash.exe`, whose folder its installer does not put on the PATH by default (not yet verified here); and where WSL is installed, the `bash.exe` of the system folder is on the PATH and runs the command in Linux, where the person's folder has another path. The tool is named `bash`, and the instruction names `rg`, `fd` and `find` for a search.
+- **Open**: which shell runs a command on Windows (Git Bash where it is installed, PowerShell, or `cmd`), what the tool's name and the instruction tell the model then, and what a person without Git gets.
+- **Next**: the maintainer chooses; then the tests of the shell tool run on Windows in CI, and one of them ends a command's process tree there.
+- **For**: [CP4: Platforms](ROADMAP.md#cp4-platforms), [F3.4: Shell](../features/F3-tools.md#f34-shell).
+
 ## Deferred discussions
 
 Each waits for a measurement or for the checkpoint that takes it.

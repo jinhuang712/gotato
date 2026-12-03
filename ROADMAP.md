@@ -43,7 +43,7 @@ Gotato Monorepo
 │   └── ⬜ CP11: Examples and a first agent · CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)
 │   ├── 🟨 CP1: Documents · CP2: Light evaluation · 🟨 CP3: Heavy evaluation
-│   ├── ⬜ CP4: Platforms · 🟨 CP5: Models and configuration · 🟨 CP6: Tools · 🟨 CP7: Sessions and the Daemon
+│   ├── 🟨 CP4: Platforms · 🟨 CP5: Models and configuration · 🟨 CP6: Tools · 🟨 CP7: Sessions and the Daemon
 │   ├── ⬜ CP8: Servers and remote Sessions · CP9: MCP servers and hot reload · CP10: Extensions · CP11: Many agents
 │   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)

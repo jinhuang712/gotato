@@ -19,7 +19,7 @@ Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
-├── ⬜ CP4: Platforms — the harness built and run on Linux and Windows
+├── 🟨 CP4: Platforms — the harness built and run on Linux and Windows
 ├── 🟨 CP5: Models and configuration — every wire against a real model, how the layers combine
 ├── 🟨 CP6: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
 ├── 🟨 CP7: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
@@ -103,13 +103,14 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Platforms
 
-**Status**: ⬜
+**Status**: 🟨, since 2026-12-03 the harness builds for Windows and passes its checks in a Linux container; CI's first run on Windows waits for a push
 
 The front page promises one binary on every OS, and the people the harness serves use Linux and Windows as much as macOS.
 
-**Delivers** (1):
+**Delivers** (2):
 
 - [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
+- [Which shell the shell tool runs on Windows](TODO.md#p2discussion-which-shell-the-shell-tool-runs-on-windows), which the maintainer chooses.
 
 **Exit criteria** (1):
 

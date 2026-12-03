@@ -75,7 +75,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 - found: while the front page was rewritten on 2026-12-01, by `GOOS=linux` and `GOOS=windows` builds of each module
 - touches:
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
-- next: Give the shell tool a way to end a command and its children on Windows, and add a build for Linux and Windows to CI; then run the headless command on Linux, which is also the first step of the harness in the cloud.
+- next: Since 2026-12-03 the harness builds for Windows with no cgo: the shell tool ends a command's process tree there with the system's `taskkill`, and the Daemon asks Windows whether a process still runs, where it sent signal 0. `scripts/linux-check.sh` runs the checks of a module in a Linux container, and the harness passed all of them, after a test that read a process's session through a call Linux's `syscall` lacks read it from `/proc`. CI has a job that checks the harness on Windows. Owed: that job's first run, which waits for a push; a test that a command's process tree ends on Windows, with [Which shell the shell tool runs on Windows](TODO.md#p2discussion-which-shell-the-shell-tool-runs-on-windows); and the headless command run on Linux against a real model, which is also the first step of the harness in the cloud.
 
 ---
 
