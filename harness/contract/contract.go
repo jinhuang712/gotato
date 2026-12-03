@@ -53,7 +53,22 @@ const (
 	MetaLog = "log"
 	// MetaSkill is the name of the skill a call loaded.
 	MetaSkill = "skill"
+	// MetaChanged is the files of the Workspace a command created, changed or
+	// deleted, as a JSON array of ChangedFile.
+	MetaChanged = "changed"
+	// MetaChangedMore is how many files the command changed beyond those
+	// MetaChanged lists, in decimal.
+	MetaChangedMore = "changed_more"
 )
+
+// ChangedFile is one file of the Workspace a command changed: its absolute
+// path, and whether the command created or deleted it. A command's change
+// has no line counts, since the file's earlier content was not kept.
+type ChangedFile struct {
+	Path    string `json:"path"`
+	Created bool   `json:"created,omitempty"`
+	Deleted bool   `json:"deleted,omitempty"`
+}
 
 // The keys of a Session's metadata that the harness writes.
 const (

@@ -76,7 +76,14 @@ func (s *Sandbox) command(ws, scratch, line string) *exec.Cmd {
 	return cmd
 }
 
-// run runs one command until it exits, its timeout passes or ctx ends.
+// How a command that did not exit by itself was stopped.
+const (
+	stopCanceled = "canceled"
+	stopTimeout  = "timeout"
+)
+
+// run runs one command until it exits, its timeout passes or ctx ends. Its
+// result names the files of the Workspace the command changed.
 func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	scratch, err := s.makeScratchpad(session)
 	if err != nil {
@@ -86,34 +93,21 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 	cmd := s.command(ws, scratch, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = pipeGrace
+	before := takeSnapshot(ws, s.trackLimit)
 	if err := cmd.Start(); err != nil {
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
 	stopProgress := out.startProgress()
-	done := make(chan struct{})
-	go func() {
-		_ = cmd.Wait()
-		close(done)
-	}()
 	timeout := timeoutOf(args.Timeout)
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-	var stopped string
-	select {
-	case <-done:
-	case <-ctx.Done():
-		stopped = "canceled"
-		stopGroup(cmd.Process.Pid, done)
-	case <-timer.C:
-		stopped = "timeout"
-		stopGroup(cmd.Process.Pid, done)
-	}
+	stopped := waitCommand(ctx, cmd, timeout)
 	stopProgress()
-	switch stopped {
-	case "canceled":
+	if stopped == stopCanceled {
 		return models.ToolResult{}, ctx.Err()
-	case "timeout":
-		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(timeout/time.Second), out.text()), nil), nil
+	}
+	meta := map[string]string{}
+	s.trackChanges(meta, ws, before)
+	if stopped == stopTimeout {
+		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(timeout/time.Second), out.text()), meta), nil
 	}
 	code := exitCode(cmd)
 	text := out.text()
@@ -123,7 +117,30 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 		}
 		text += fmt.Sprintf("[exit code %d]", code)
 	}
-	return okResult(text, map[string]string{contract.MetaExitCode: strconv.Itoa(code)}), nil
+	meta[contract.MetaExitCode] = strconv.Itoa(code)
+	return okResult(text, meta), nil
+}
+
+// waitCommand waits until cmd exits, its timeout passes or ctx ends, and
+// says how it was stopped, or "" when it exited.
+func waitCommand(ctx context.Context, cmd *exec.Cmd, timeout time.Duration) string {
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(done)
+	}()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return ""
+	case <-ctx.Done():
+		stopGroup(cmd.Process.Pid, done)
+		return stopCanceled
+	case <-timer.C:
+		stopGroup(cmd.Process.Pid, done)
+		return stopTimeout
+	}
 }
 
 // exitCode is the exit code of a command that ended, 128 plus the signal for

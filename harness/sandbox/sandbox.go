@@ -59,6 +59,9 @@ type Sandbox struct {
 	cfg   Config
 	shell string
 	specs [4]models.ToolSpec
+	// trackLimit is the most files of a Workspace whose changes a command
+	// tracks.
+	trackLimit int
 
 	mu     sync.Mutex
 	tasks  []*task
@@ -81,7 +84,7 @@ func New(cfg Config) (*Sandbox, error) {
 		return nil, fmt.Errorf("sandbox: create the scratch directory: %w", err)
 	}
 	cfg.ScratchDir = dir
-	s := &Sandbox{cfg: cfg, shell: findShell()}
+	s := &Sandbox{cfg: cfg, shell: findShell(), trackLimit: trackLimit}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
 	}
