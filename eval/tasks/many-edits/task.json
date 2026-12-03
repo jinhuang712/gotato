@@ -1,12 +1,12 @@
 {
   "id": "many-edits",
-  "purpose": "One change at 9 places of one file: whether the Agent sends edit with a list of replacements.",
+  "purpose": "One change at 9 places of one file: how many edit calls and requests it takes.",
   "suites": ["smoke", "edit"],
   "limit_seconds": 300,
   "prompts": ["Change the function money in report.py so that it takes a second, required argument, the currency code, and returns the amount followed by a space and the code (money(5, \"EUR\") gives \"5.00 EUR\"). Update every call in report.py: pass the currency of the order being printed where there is one, and \"USD\" where no single order is involved. Then run python3 report.py to see that it still runs."],
   "counts": [
     {"name": "edit_calls", "tool": "edit"},
     {"name": "refused_edits", "tool": "edit", "status": "refused"},
-    {"name": "edit_lists", "tool": "edit", "args": "\"edits\"\\s*:\\s*\\["}
+    {"name": "replace_all_calls", "tool": "edit", "args": "\"replace_all\"\\s*:\\s*true"}
   ]
 }

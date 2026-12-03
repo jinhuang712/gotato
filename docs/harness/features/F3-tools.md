@@ -30,11 +30,13 @@ The Agent reads a file at any path via `read`, with range/line windowing for lar
 
 ## F3.2: Write and edit a file
 
-The Agent creates (`write`) or performs exact surgical replacements (`edit`) on a file at any path: no tool is confined for now, and the Agent also changes configuration that lies outside the Workspace, such as a rule or a skill of the person. Code automatically computes diff stats (`+N -M`) and updates the Session's `Changed files` ledger.
+The Agent creates (`write`) or performs exact surgical replacements (`edit`) on a file at any path: no tool is confined for now, and the Agent also changes configuration that lies outside the Workspace, such as a rule or a skill of the person. `edit` replaces one exact piece of text, or every place it is found, so several changes are several calls. Code automatically computes diff stats (`+N -M`) and updates the Session's `Changed files` ledger. The result of an edit that replaced more than half a file, or of a write that kept more than half of one, says so and names the other tool, which would have sent less.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+- **Why**:
+  - [017: `edit` takes one replacement as two strings](../plan/decisions/017-edit-takes-one-replacement-as-two-strings.md)
 
 **Stories** (1):
 

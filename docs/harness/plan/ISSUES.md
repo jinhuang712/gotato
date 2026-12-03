@@ -13,14 +13,13 @@ Issues
 │   ├── ⬜ I6: A baseline of the five agent CLIs
 │   └── ⬜ I7: Tests of the tools, RCU registry, crash recording, and headless command
 └── CP4.1 · Acceptance for daily use
-    ├── ⬜ I16: A model sometimes writes the list of an edit as broken text
     ├── ⬜ I17: A file a shell command changed is not shown as changed
     ├── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
     ├── ⬜ I20: Set Aside may need no warm-Session lease
     └── ⬜ I23: A message sent between two Runs starts a Run of its own
 ```
 
-Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so the first 3 issues are the acceptance checks themselves, and the last 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -63,19 +62,6 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
   - [F4: Configuration](../features/F4-configuration.md)
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - next: The first cut came with its tests, so most of this exists: the 4 environment tools, `update_session` and `load_skill`, the Registry's snapshots, a Session a stopped Daemon left in a tool call, and the headless command. Since 2026-12-02 a test of `harness/local` changes a rule and a skill during a Run and reads the next. Owed, each with the feature it tests: `spawn_agent`, `send_message` and `read_agent` ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)), and the MCP pool with its draining ([F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)).
-
----
-
-## I16: A model sometimes writes the list of an edit as broken text
-
-- status: ⬜ open
-- checkpoint: [CP3.3](ROADMAP.md#cp33-tools--shared-sandbox)
-- type: bug
-- why: On a task that fixes three bugs, `claude-haiku-5-5` sent `edit` calls whose `edits` was a text that began like a list and broke off; the runtime refused each for its shape, and the model sent them again a request later. The arguments were well-formed JSON and the decoder keeps the pieces of each call apart, which points to the model and not to the harness. On 2026-12-03 three rounds of runs with `claude-haiku-5-5` tried each form of `edit` alone as a variant, on the 3 tasks that edit and on a fourth, added that day, that changes half of a file of 200 lines. The model writes a list of one replacement as that broken text, with `new_text` beside it even when the tool no longer names it, so the list was refused in 7 of 22, 10 of 26 and 14 of 32 calls on the two short tasks, alone or beside the two strings, with an example in the description or without. The two strings alone and the search and replace blocks in plain text were never refused, in 392 and 179 calls, and every run passed with both, apart from 4 runs of the new task before its prompt was made plain. Calls that ran and did not apply were 4 of 392 with the two strings and 19 of 179 with the blocks: the model put 2 fixes in one call of blocks and wrote the second wrong, in 10 runs of 10 of the task that fixes 2 bugs, and the call applied neither. The blocks took 1 call and 3 requests where the two strings took 9 and 5 on the task of 9 replacements, and the two cost the same on the other tasks. On the change to half a file, no run of either form used `write`: each sent about 11 KB through `edit`, the old lines and the new, where the new file is 6 KB.
-- found: by a comparison run with a real model, 2026-12-01
-- touches:
-  - [F3.2: Write and edit a file](../features/F3-tools.md#f32-write-and-edit-a-file)
-- next: The maintainer chooses the form that stays: the two strings only, or the blocks in plain text. The list is ruled out by the runs of 2026-12-03. One model was read, so a second model is worth a run before a form is removed.
 
 ---
 

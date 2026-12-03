@@ -10,7 +10,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 - **Next, by checkpoint (2026-12-02):** work follows the checkpoints in their order, and inside one the order below. An item that comes up is placed under its checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
   1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I7: Tests of the tools, RCU registry, crash recording, and headless command](ISSUES.md#i7-tests-of-the-tools-rcu-registry-crash-recording-and-headless-command), for what the first cut built; then [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03, curves and variants included, and which owes a first kept baseline and the rest of its tasks. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits. [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice.
   2. [CP3.2: Model and headless command](#cp32-model-and-headless-command): no issue is open, and its features name their gaps.
-  3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text), whose forms ran in three rounds on 2026-12-03 and which waits for the choice of the form that stays.
+  3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): no issue is open, and its features name their gaps.
   4. [CP3.4: Configuration & RCU Registry](#cp34-configuration--rcu-registry): its checks are part of I7.
   5. [CP3.5: Shared MCP Pool](#cp35-shared-mcp-pool), then [CP3.6: Judgement of the harness](#cp36-judgement-of-the-harness).
   6. [CP4.2: Sessions, Client Daemon, and Multi-Agent](#cp42-sessions-client-daemon-and-multi-agent): [I19: The harness does not build for Windows, and nothing has run on Linux](ISSUES.md#i19-the-harness-does-not-build-for-windows-and-nothing-has-run-on-linux), which is also the first step of [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server); [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed; then the upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)) and sub-agents ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)).
@@ -115,10 +115,6 @@ Builds the Shared Sandbox / Execution Service with minimal environment tools (`r
 - [F3.3: Protocol tools](../features/F3-tools.md#f33-protocol-tools)
 - [F3.4: Shell](../features/F3-tools.md#f34-shell)
 - [F3.6: Scratchpad](../features/F3-tools.md#f36-scratchpad)
-
-**Owed from the first cut** (1):
-
-- [I16: A model sometimes writes the list of an edit as broken text](ISSUES.md#i16-a-model-sometimes-writes-the-list-of-an-edit-as-broken-text)
 
 **Exit criteria** (1):
 

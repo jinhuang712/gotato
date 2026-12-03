@@ -99,9 +99,8 @@ const (
 		"when lines remain it ends with a line that gives the offset to read on from."
 	writeDescription = "Creates a file, or replaces its whole content, creating " +
 		"missing directories. To change part of a file, use edit."
-	editDescription = "Replaces exact pieces of text in a file. Give old_text " +
-		"and new_text for one replacement, or edits for several. Each old_text must match the file exactly once, as it was before the " +
-		"call; either every replacement applies or none does."
+	editDescription = "Replaces one exact piece of text in a file: old_text must match the file exactly and be " +
+		"found once, or set replace_all to replace every place it is found. For several changes, make several calls."
 	bashDescription = "Runs a shell command in the workspace and returns its output, stdout and stderr together. " +
 		"It stops the command after timeout seconds (120 by default, at most 3,600). Of an output past 2,000 lines " +
 		"or 16 KiB it returns the start and the end, around a line that says which lines it left out, how to read just " +

@@ -149,7 +149,7 @@ func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
 	if info, err := os.Stat(filepath.Join(s.cfg.ScratchDir, "a")); err != nil || info.Mode().Perm() != scratchMode {
 		t.Errorf("the Scratchpad is %v, %v, want mode %v", info, err, os.FileMode(scratchMode))
 	}
-	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, Edits: []contract.Replacement{{OldText: "one", NewText: "two"}}}})
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, OldText: "one", NewText: "two"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 	plain, braced := "$"+contract.ScratchpadEnv+"/n.txt", "${"+contract.ScratchpadEnv+"}/n.txt"
 	calls := []toolCall{
 		{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: plain, Content: "one\n"}},
-		{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: braced, Edits: []contract.Replacement{{OldText: "one", NewText: "two"}}}},
+		{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: braced, OldText: "one", NewText: "two"}},
 		{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: plain}},
 	}
 	var last models.ToolResult
@@ -207,7 +207,7 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 	if got := readFile(t, fresh); got != "x\n" {
 		t.Errorf("the new file reads %q", got)
 	}
-	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: other, Edits: []contract.Replacement{{OldText: "kept", NewText: "changed"}}}})
+	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: other, OldText: "kept", NewText: "changed"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestWriteAndEditFollowALinkOutOfTheScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(pad, "escape", "x.txt")
-	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, Edits: []contract.Replacement{{OldText: "kept", NewText: "edited"}}}})
+	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolEdit, args: contract.EditArgs{Path: path, OldText: "kept", NewText: "edited"}})
 	if err != nil {
 		t.Fatal(err)
 	}

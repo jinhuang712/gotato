@@ -33,7 +33,8 @@ func TestWriteCreates(t *testing.T) {
 	}
 }
 
-// A write over a file keeps its mode and counts the changed lines.
+// A write over a file keeps its mode and counts the changed lines; one that
+// keeps more than half the lines says so, and names edit.
 func TestWriteReplacesKeepingMode(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "run.sh")
@@ -42,7 +43,7 @@ func TestWriteReplacesKeepingMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: path, Content: "a\nB\nc\nd\n"})
-	if got := textOf(r); got != "Wrote run.sh (+2 -1)" {
+	if got := textOf(r); got != "Wrote run.sh (+2 -1)\nThis write kept 2 of the 3 lines of run.sh. When most of a file stays, edit sends only the lines that change." {
 		t.Fatalf("text = %q", got)
 	}
 	if _, ok := r.Metadata[contract.MetaCreated]; ok {

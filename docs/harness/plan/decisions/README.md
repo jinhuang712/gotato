@@ -20,3 +20,4 @@ Architecture decisions of the harness. The numbers are shared with the decisions
 | [014](014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md) | 2026-12-02 | The configuration adds up by layer, lives in two roots, and is compared when a Run is admitted |
 | [015](015-an-interrupted-call-is-left-to-the-model.md) | 2026-12-02 | An interrupted call is left to the model, and the harness writes no result for it |
 | [016](016-each-product-has-its-own-documents.md) | 2026-12-02 | Each product has its own documents |
+| [017](017-edit-takes-one-replacement-as-two-strings.md) | 2026-12-03 | `edit` takes one replacement as two strings |

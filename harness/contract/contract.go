@@ -78,29 +78,14 @@ type WriteArgs struct {
 	Content string `json:"content" description:"The whole content of the file"`
 }
 
-// Replacement is one exact replacement of ToolEdit.
-type Replacement struct {
-	OldText string `json:"old_text" description:"Text to find, exactly as it is in the file, and found once"`
-	NewText string `json:"new_text" description:"Text that replaces it"`
-}
-
-// EditArgs are the arguments of ToolEdit. One replacement is OldText and
-// NewText; several are Edits. A model writes two strings more reliably than
-// a list of objects, so the common case needs no list.
+// EditArgs are the arguments of ToolEdit: one replacement, as two strings. A
+// model writes two strings more reliably than a list of objects or a text of
+// its own format, so several replacements are several calls.
 type EditArgs struct {
-	Path    string        `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
-	OldText string        `json:"old_text,omitempty" description:"For one replacement: text to find, exactly as it is in the file, and found once"`
-	NewText string        `json:"new_text,omitempty" description:"For one replacement: text that replaces old_text"`
-	Edits   []Replacement `json:"edits,omitempty" description:"For several replacements in one call, instead of old_text and new_text: each is matched against the file as it was before the call"`
-}
-
-// All returns the replacements of a call: the one OldText and NewText give,
-// then those of Edits.
-func (a EditArgs) All() []Replacement {
-	if a.OldText == "" {
-		return a.Edits
-	}
-	return append([]Replacement{{OldText: a.OldText, NewText: a.NewText}}, a.Edits...)
+	Path       string `json:"path" description:"Path of the file to edit, absolute or relative to the workspace"`
+	OldText    string `json:"old_text" description:"Text to find, exactly as it is in the file, with its whitespace and line breaks"`
+	NewText    string `json:"new_text" description:"Text that replaces old_text"`
+	ReplaceAll bool   `json:"replace_all,omitempty" description:"Replace every place old_text is found; without it, old_text must be found once"`
 }
 
 // BashArgs are the arguments of ToolBash.

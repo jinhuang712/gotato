@@ -118,7 +118,7 @@ The set is small and varied: each task is of another kind and is there for the c
 |---|---|---|
 | Fix what a long test run reports | coding, a fix | how the Agent reads a cut output; refused edits |
 | Convert 400 records to JSON | data | what goes to the Scratchpad, and what is left behind |
-| One change at 9 places of a file | coding, an edit | the list form of `edit` |
+| One change at 9 places of a file | coding, an edit | how many calls of `edit` it takes |
 | Answer a question about some 30 files | research, read only | how much is read, and read twice |
 | Write a document from 5 files | document | reads against writes |
 | Build a small feature over 8 prompts | coding, long | the curves of the Context and the cache |

@@ -73,7 +73,7 @@ func scriptedModel(t *testing.T) models.Model {
 			toolCall(t, "c1", contract.ToolUpdateSession, contract.SessionUpdate{Title: "Fix the note", Steps: steps}),
 			toolCall(t, "c2", contract.ToolRead, contract.ReadArgs{Path: "notes.txt"})),
 		testkit.ToolCalls(toolCall(t, "c3", contract.ToolEdit, contract.EditArgs{
-			Path: "notes.txt", Edits: []contract.Replacement{{OldText: "hello", NewText: "hello, world"}}})),
+			Path: "notes.txt", OldText: "hello", NewText: "hello, world"})),
 		testkit.ToolCalls(toolCall(t, "c4", contract.ToolBash, contract.BashArgs{Command: "cat notes.txt"})),
 		testkit.Text("Done. The note greets the world."),
 	)

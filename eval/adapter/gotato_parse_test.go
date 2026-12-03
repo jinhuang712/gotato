@@ -94,7 +94,7 @@ func TestARealTrialGivesItsReadings(t *testing.T) {
 	if m.CacheHitRate == nil || math.Abs(*m.CacheHitRate-14148.0/19699) > 1e-12 {
 		t.Errorf("cache hit rate = %v, want 14148/19699", m.CacheHitRate)
 	}
-	wantCounts := map[string]int{"edit_calls": 1, "refused_edits": 0, "edit_lists": 1}
+	wantCounts := map[string]int{"edit_calls": 1, "refused_edits": 0, "replace_all_calls": 0}
 	for name, n := range wantCounts {
 		if m.Counts[name] != n {
 			t.Errorf("count %s = %d, want %d", name, m.Counts[name], n)

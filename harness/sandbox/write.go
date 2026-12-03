@@ -55,7 +55,11 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if created {
 		meta[contract.MetaCreated] = "true"
 	}
-	return okResult(fmt.Sprintf("Wrote %s (+%d -%d)", target.rel, added, removed), meta), nil
+	text := fmt.Sprintf("Wrote %s (+%d -%d)", target.rel, added, removed)
+	if lines := len(splitLines(string(old))); 2*removed < lines {
+		text += fmt.Sprintf("\nThis write kept %d of the %d lines of %s. When most of a file stays, edit sends only the lines that change.", lines-removed, lines, target.rel)
+	}
+	return okResult(text, meta), nil
 }
 
 // target is a path a write or an edit changes.
