@@ -114,11 +114,11 @@ func TestStartDetachesTheDaemon(t *testing.T) {
 	if !New(Config{Socket: socket}).Healthy(context.Background()) {
 		t.Fatal("the started Daemon does not answer")
 	}
-	theirs, err := syscall.Getsid(pid)
+	theirs, err := sessionOf(pid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ours, _ := syscall.Getsid(0)
+	ours, _ := sessionOf(0)
 	if theirs == ours || theirs != pid {
 		t.Fatalf("the Daemon's session %d, ours %d, its pid %d: it is not a session of its own", theirs, ours, pid)
 	}

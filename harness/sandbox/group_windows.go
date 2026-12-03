@@ -1,0 +1,24 @@
+//go:build windows
+
+package sandbox
+
+import (
+	"os/exec"
+	"strconv"
+	"syscall"
+)
+
+// groupAttr starts a command in a process group of its own, as a console
+// counts one.
+func groupAttr() *syscall.SysProcAttr {
+	return &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
+}
+
+// stopGroup ends the process pid and every process it started, with the
+// system's taskkill, at once: Windows gives a console command no signal it
+// can end on cleanly. It returns once done is closed.
+func stopGroup(pid int, done <-chan struct{}) {
+	// [LIVENESS] the whole tree is ended, so a child the command started does not outlive it.
+	_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
+	<-done
+}

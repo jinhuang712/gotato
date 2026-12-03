@@ -207,19 +207,6 @@ func pidOf(socket string) int {
 	return pid
 }
 
-// alive reports whether a process of pid runs.
-func alive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	process, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-	err = process.Signal(syscall.Signal(0))
-	return err == nil || errors.Is(err, syscall.EPERM)
-}
-
 // answers reports whether something listens on socket.
 func answers(socket string) bool {
 	conn, err := net.DialTimeout("unix", socket, dialTimeout)

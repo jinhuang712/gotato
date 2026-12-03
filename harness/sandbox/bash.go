@@ -19,7 +19,8 @@ const (
 	defaultTimeout = 120 * time.Second
 	// maxTimeout is the longest a command may run.
 	maxTimeout = 3600 * time.Second
-	// killGrace is how long a stopped group has between SIGTERM and SIGKILL.
+	// killGrace is how long a stopped group has between SIGTERM and SIGKILL,
+	// where the system has signals.
 	killGrace = 2 * time.Second
 	// pipeGrace is how long a command's output is still read after the shell
 	// exits, while a process it left behind holds the output open.
@@ -71,7 +72,7 @@ func (s *Sandbox) command(ws, scratch, line string) *exec.Cmd {
 	cmd.Dir = ws
 	// [CONTRACT] Environ, not os.Environ, so that PWD names the workspace and not the Daemon's own folder.
 	cmd.Env = append(cmd.Environ(), contract.ScratchpadEnv+"="+scratch)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.SysProcAttr = groupAttr()
 	return cmd
 }
 
@@ -123,21 +124,6 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 		text += fmt.Sprintf("[exit code %d]", code)
 	}
 	return okResult(text, map[string]string{contract.MetaExitCode: strconv.Itoa(code)}), nil
-}
-
-// stopGroup ends the process group pid leads: SIGTERM, then SIGKILL after
-// killGrace if done is still open. It returns once done is closed.
-func stopGroup(pid int, done <-chan struct{}) {
-	// [LIVENESS] the whole group is signaled, so a child the command started does not outlive it.
-	_ = syscall.Kill(-pid, syscall.SIGTERM)
-	select {
-	case <-done:
-		return
-	case <-time.After(killGrace):
-	}
-	// [LIVENESS] a group that ignores SIGTERM is killed.
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
-	<-done
 }
 
 // exitCode is the exit code of a command that ended, 128 plus the signal for
