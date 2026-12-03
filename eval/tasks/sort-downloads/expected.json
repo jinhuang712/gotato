@@ -14,7 +14,7 @@
   "tax-return-2025.pdf": ["Documents"],
   "budget-2026.xlsx": ["Documents", "Other"],
   "app-1.4.0.pkg": ["Installers"],
-  "driver_x64.exe": ["Installers"],
+  "driver_x64.msi": ["Installers"],
   "setup-tool-3.2.dmg": ["Installers"],
   "photos-backup.zip": ["Other"],
   "dentist-appointment.ics": ["Other", "Documents"]
