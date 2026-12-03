@@ -8,7 +8,7 @@ Every checkpoint follows the same shape: build its acceptance checks first and s
 
 - **Built ahead of its checks (`🟨 CP3`, `🟨 CP4.2`):** the 4 tools, rules and skills, and the Daemon with Detach and Reattach. Its checks are unit tests; [FEATURES.md](../FEATURES.md) names the gap of each item.
 - **Next, by checkpoint (2026-12-02):** work follows the checkpoints in their order, and inside one the order below. An item that comes up is placed under its checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
-  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03, curves, variants, a first kept baseline and its 9 tasks included, and which owes a judge with the first task that needs one. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits. [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) waits for a choice.
+  1. [CP3.1: Acceptance for the harness](#cp31-acceptance-for-the-harness): first [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) (2026-12-03), built in the runtime, with the harness's rules and skills handed over as tagged blocks and `/eval/` drawing each part as a curve; [How the Context grows more slowly](TODO.md#p2discussion-how-the-context-grows-more-slowly) reads those curves next. Then [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline), whose first part is built since 2026-12-03, curves, variants, a first kept baseline and its 9 tasks included, and which owes a judge with the first task that needs one. [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis) is of low priority since 2026-12-03 and waits.
   2. [CP3.2: Model and headless command](#cp32-model-and-headless-command): no issue is open, and its features name their gaps.
   3. [CP3.3: Tools & Shared Sandbox](#cp33-tools--shared-sandbox): no issue is open, and its features name their gaps.
   4. [CP3.4: Configuration & RCU Registry](#cp34-configuration--rcu-registry): no issue is open, and its check, a test of `harness/local` that changes a rule and a skill during a Run, is in.
@@ -63,8 +63,9 @@ A first cut of the tools, the configuration and the headless command is built ah
 
 Scaffolds the independent root `/eval/` module and collects CLI baselines. The `Tier 0` checks of the tools, the RCU snapshots, crash recording and the headless command came with the first cut; a feature not built yet gets its checks in the checkpoint that builds it.
 
-**Delivers** (2):
+**Delivers** (3):
 
+- [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part), in the runtime, with its parts drawn by `/eval/`
 - [I5: The task set and root /eval/ pipeline](ISSUES.md#i5-the-task-set-and-root-eval-pipeline)
 - [I6: A baseline of the five agent CLIs](ISSUES.md#i6-a-baseline-of-the-five-agent-clis)
 

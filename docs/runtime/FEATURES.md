@@ -54,7 +54,8 @@ Features
 │   │   ├── ✅ F4.4.2: The continue notice — go on after the output limit
 │   │   └── ✅ F4.4.3: The time-away notice — the user was gone a while
 │   ├── ✅ F4.5: Your own Context — retrieval or any other way to choose what the model sees
-│   └── ✅ F4.6: Inspect the next request — without calling the model
+│   ├── ✅ F4.6: Inspect the next request — without calling the model
+│   └── ⬜ F4.7: The Context by part — what each part holds, and what a compaction can take out
 ├── ✅ F5: Compaction — long conversations fit the window, and nothing becomes unreadable
 │   ├── ✅ F5.1: Close a Segment — what came since the last Checkpoint becomes one Segment
 │   │   ├── ✅ F5.1.1: The Record is never rewritten
@@ -637,6 +638,29 @@ You can see the request the next Turn would send, built as a Run builds it, with
 - Every Turn reports the same prefix hash and estimates in an Event.
 - An inspection during a Run is refused as `busy`.
 - An inspection cannot know a tool loaded later in a Run, and it runs your extensions and tool sources, so they must have no side effects.
+
+### F4.7: The Context by part
+
+Each request is told part by part, grouped by what a compaction can do to it, so you see what makes a Context grow and how much a compaction would take out.
+
+- **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
+- **How it works:** [specs/context.md](specs/context.md)
+- **Why:** [007 The Context is a built value](plan/decisions/007-the-context-is-a-value-built-every-turn-and-a-team-can-replace-it.md)
+
+**Stories:**
+
+- A developer sees that the results of one tool hold most of what a compaction can close, and shortens that tool's output.
+
+| Group | Part | Told apart by |
+|---|---|---|
+| fixed: no compaction shortens it | the instruction | its tagged blocks, such as the rules and the skills an application adds |
+| | the tool definitions | their source: each Tool and each ToolSet |
+| a merge shortens it | the Segments | each Segment, with its Recap |
+| a compaction closes it | what came since the last Checkpoint | user messages, replies, reasoning, the arguments of tool calls, and tool results by tool |
+
+- The soft ceiling, the ceiling and the window stand beside the parts, so the room left reads at a glance.
+- The total is the provider's count where it reported one, and the parts are estimates, bytes over 4.
+- Every Turn's `context_built` Event and the inspection carry the parts, so a run reads as a curve of each part.
 
 ## F5: Compaction
 

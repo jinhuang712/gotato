@@ -8,6 +8,7 @@ The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](..
 
 - **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`.
 - **What drives the next runtime work:** Fixes and missing public-API capabilities surfaced by the harness ([../../harness/plan/ROADMAP.md](../../harness/plan/ROADMAP.md)) or cloud service use.
+- **Next (2026-12-03):** [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), the first item of the harness's `CP3.1`, so `/eval/` draws each part of a Context as a curve.
 - **Open issues:** 7 items in [ISSUES.md](ISSUES.md) (`I1` live goals driver, `I2` `lookup` 0.01 ms per-Turn overhead, `I3` mid-Run custom app events/metadata in `Record`, `I4` guides and goals that still describe 0.3.0, `I5` no scenario on a real cluster, `I6` three checks the model layer lacks, `I7` the output a canceled or late tool call loses).
 - **Open discussions:** 1 in [TODO.md](TODO.md).
 

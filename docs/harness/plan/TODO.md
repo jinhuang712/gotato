@@ -13,7 +13,7 @@ The backend comes first.
 - **Second reading (2026-12-03)**: in 3 runs of a task whose test run prints 3,362 lines, the model never read the saved output, neither with the read the cut names nor whole: each time it ran the command again behind a filter, which returned about 550 bytes.
 - **Open**: what slows the growth from tool results, whether the same holds in daily work, where repeated reads and long Sessions appear, and what the model does with a cut output when the command cannot be run again cheaply.
 - **Third reading (2026-12-03)**: one run of a task of 8 prompts, 35 requests with `claude-haiku-5-5`, read as a curve. The prompt grew from 2,648 to 31,271 tokens in a straight line, 842 tokens a request; 95% of the prompt tokens were read from the cache, and no request broke the cache; about a third of the growth came with Tool Results, by an estimate. No compaction came.
-- **Next**: read the same curves on a task long enough to compact, and on Sessions of daily work once there are some.
+- **Next**: read the curves part by part once [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) is built, on a task long enough to compact, and on Sessions of daily work once there are some.
 - **For**: [CP3.1](ROADMAP.md#cp31-acceptance-for-the-harness), the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
 ### [P2][DISCUSSION] What the Scratchpad leaves open
