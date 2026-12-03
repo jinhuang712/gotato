@@ -80,3 +80,9 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open**: a logo that serves the front page and an app icon that reads at 16 pixels.
 - **Next**: candidates come side by side on one sheet at both sizes, and the pick goes into the bundle that `scripts/desktop-app.sh` builds.
 - **For**: [CP4](ROADMAP.md#cp4-the-daily-tool-01).
+
+### [P2][IDEA] A tool that prints a text into the conversation as it is
+
+- **Idea**: a tool an Agent calls to put a text it wants shown into the conversation as it is, such as a part of a file or of a command's output. The person then reads the original, and the model writes none of it again in its reply.
+- **Open**: whether the tool belongs to the harness, with the window only drawing it; what it takes (a path with lines, a reference to a Tool Result, or a text); and how the printed text looks beside a reply.
+- **Next**: not placed in a checkpoint; the maintainer raised it on 2026-12-03.
