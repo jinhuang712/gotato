@@ -27,7 +27,7 @@ Features
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, and a reply may be as long as its model allows; only the Anthropic wire has run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
-│   ├── 🚧 F4.4: Layers — Global and Workspace built; a Folder's rules are listed for the model to read, and how layers combine is open
+│   ├── ✅ F4.4: Layers — Global and Workspace rules add up, a Workspace skill replaces a Global one of its name, and a Folder's rules are listed for the model to read
 │   └── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
 ├── 🚧 F6: Headless command — the harness with no window
 │   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet

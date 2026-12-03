@@ -19,7 +19,7 @@ Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
 ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
-├── 🟨 CP4: Models and configuration — every wire against a real model, how the layers combine
+├── 🟨 CP4: Models and configuration — every wire against a real model, a first reading across models
 ├── 🟨 CP5: Tools — images and documents, a safe default for the shell, changed files, the Scratchpad
 ├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
 ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
@@ -104,19 +104,21 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 ## CP4: Models and configuration
 
-**Status**: 🟨, a first cut built ahead of its checks
+**Status**: 🟨, its layers and the part of O3 for rules and skills met; the wires `openai-chat-completions` and `openai-responses` wait for a key each, which the maintainer adds to `~/.config/gotato/env`
 
 A person brings the model they already pay for, and their rules and skills count at the next Run.
 
-**Delivers** (2):
+**Delivers** (3):
 
-- [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): each of its wires run against a real model.
-- [F4.4: Layers](../features/F4-configuration.md#f44-layers): how the layers combine.
+- [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): each of its 3 wires run against a real model, where only `anthropic-messages` has run.
+- ✅ [F4.4: Layers](../features/F4-configuration.md#f44-layers): the layers add up as the feature says, which the registry's tests hold.
+- The suite `smoke` on a model of each wire, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation).
 
-**Exit criteria** (1):
+**Exit criteria** (2):
 
+- The suite `smoke` is played once on a model of each wire, and a task that fails on one wire and passes on another is named in [ISSUES.md](ISSUES.md).
 - **Objectives**
-  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run)
+  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of rules and skills, whose test passes since 2026-12-02; its part of MCP servers is [CP9: MCP servers and hot reload](#cp9-mcp-servers-and-hot-reload)'s.
 
 **Measure**: `Tier 0`, and the suite `smoke` once on each wire.
 
@@ -219,9 +221,11 @@ The tools a person already has as MCP servers reach every Session through one sh
 - [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run): retired MCP connections drained.
 - An MCP server started on first use and stopped after its last lease, as [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes) describes.
 
-**Exit criteria** (2):
+**Exit criteria** (3):
 
 - `Tier 0` tests of the pool and of how it drains a retired connection, written before the pool and seen to fail, pass.
+- **Objectives**
+  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of MCP servers, a retired connection drained once its last Run ends.
 - **Constraints**
   - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process)
 
