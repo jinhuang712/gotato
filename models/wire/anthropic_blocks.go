@@ -21,17 +21,39 @@ func anthropicUserBlocks(message models.Message) []anthropicBlock {
 			if len(part.Data) == 0 {
 				continue
 			}
-			blocks = append(blocks, anthropicBlock{"type": "image", "source": map[string]any{
-				"type": "base64", "media_type": part.MIMEType, "data": base64.StdEncoding.EncodeToString(part.Data),
-			}})
+			blocks = append(blocks, anthropicImageBlock(part))
 		}
 	}
 	return blocks
 }
 
+// anthropicImageBlock encodes an image Part as a base64 image block.
+func anthropicImageBlock(part models.ContentPart) anthropicBlock {
+	return anthropicBlock{"type": "image", "source": map[string]any{
+		"type": "base64", "media_type": part.MIMEType, "data": base64.StdEncoding.EncodeToString(part.Data),
+	}}
+}
+
+// anthropicToolResultContent is a Tool Result's content: its text alone as a
+// string, or, when it holds images, its text and its images as blocks.
+func anthropicToolResultContent(message models.Message) any {
+	images := toolResultImages(message)
+	if len(images) == 0 {
+		return toolResultOutput(message)
+	}
+	content := make([]anthropicBlock, 0, len(images)+1)
+	if caption := toolResultCaption(message); caption != "" {
+		content = append(content, anthropicBlock{"type": "text", "text": caption})
+	}
+	for _, image := range images {
+		content = append(content, anthropicImageBlock(image))
+	}
+	return content
+}
+
 // anthropicToolResultBlock encodes a Tool Result as one tool_result block.
 func anthropicToolResultBlock(message models.Message) anthropicBlock {
-	content := toolResultOutput(message)
+	content := anthropicToolResultContent(message)
 	callID := ""
 	failed := false
 	if message.ToolResult != nil {
@@ -106,12 +128,16 @@ func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Mes
 }
 
 // addToolReferences replaces the content of a single tool_result block with
-// its text followed by a tool_reference block for each tool in refs.
+// its content as blocks followed by a tool_reference block for each tool in
+// refs.
 func addToolReferences(blocks []anthropicBlock, refs []string, names map[string]string) error {
 	if len(refs) == 0 || len(blocks) != 1 {
 		return nil
 	}
-	content := []anthropicBlock{{"type": "text", "text": blocks[0]["content"]}}
+	content, isBlocks := blocks[0]["content"].([]anthropicBlock)
+	if !isBlocks {
+		content = []anthropicBlock{{"type": "text", "text": blocks[0]["content"]}}
+	}
 	for _, id := range refs {
 		name, err := assignFunctionName(names, id)
 		if err != nil {

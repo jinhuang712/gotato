@@ -122,5 +122,7 @@ type responsesFunctionCall struct {
 type responsesFunctionOutput struct {
 	Type   string `json:"type"`
 	CallID string `json:"call_id"`
-	Output string `json:"output"`
+	// Output is a string, or a list of input_text and input_image items when
+	// the result holds images.
+	Output any `json:"output"`
 }

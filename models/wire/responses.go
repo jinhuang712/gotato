@@ -1,7 +1,6 @@
 package wire
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -383,7 +382,25 @@ func responsesToolResultItems(message models.Message, names map[string]string, l
 		}
 		return []any{responsesToolSearchOutput{Type: "tool_search_output", Execution: "client", CallID: callID, Status: "completed", Tools: loaded}}, nil
 	}
-	return []any{responsesFunctionOutput{Type: "function_call_output", CallID: callID, Output: toolResultOutput(message)}}, nil
+	return []any{responsesFunctionOutput{Type: "function_call_output", CallID: callID, Output: responsesToolOutput(message)}}, nil
+}
+
+// responsesToolOutput is a function_call_output's output: a Tool Result's
+// text alone as a string, or, when it holds images, its text and its images
+// as input_text and input_image items.
+func responsesToolOutput(message models.Message) any {
+	images := toolResultImages(message)
+	if len(images) == 0 {
+		return toolResultOutput(message)
+	}
+	output := make([]map[string]any, 0, len(images)+1)
+	if caption := toolResultCaption(message); caption != "" {
+		output = append(output, map[string]any{"type": "input_text", "text": caption})
+	}
+	for _, image := range images {
+		output = append(output, responsesInputImage(image))
+	}
+	return output
 }
 
 // responsesLoadedTools lists, as deferred function Tools, the Tools a tool
@@ -441,15 +458,7 @@ func responsesInputItem(part models.ContentPart) (map[string]any, error) {
 
 // responsesInputImage is an image Part as an input_image with a data URL.
 func responsesInputImage(part models.ContentPart) map[string]any {
-	mimeType := part.MIMEType
-	if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
-	return map[string]any{
-		"type":      "input_image",
-		"detail":    "auto",
-		"image_url": "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(part.Data),
-	}
+	return map[string]any{"type": "input_image", "detail": "auto", "image_url": imageDataURL(part)}
 }
 
 // splitResponsesCallID reads a call ID as Sessions saved before

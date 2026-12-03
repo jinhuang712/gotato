@@ -2,6 +2,7 @@ package wire
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -47,14 +48,41 @@ func toolResultText(message models.Message) string {
 // output, or the safe error text when it has none, or a placeholder, since no
 // wire API accepts an empty one.
 func toolResultOutput(message models.Message) string {
-	text := toolResultText(message)
-	if text == "" && message.ToolResult != nil {
-		text = message.ToolResult.SafeError
-	}
+	text := toolResultCaption(message)
 	if text == "" {
 		text = "(no tool output)"
 	}
 	return text
+}
+
+// toolResultImages is the image Parts of a Tool Result that carry data.
+func toolResultImages(message models.Message) []models.ContentPart {
+	var images []models.ContentPart
+	for _, part := range message.Parts {
+		if part.Kind == models.ContentKindImage && len(part.Data) > 0 {
+			images = append(images, part)
+		}
+	}
+	return images
+}
+
+// toolResultCaption is the text that goes before a Tool Result's images: its
+// output, or the safe error text when it has none; "" when it has neither.
+func toolResultCaption(message models.Message) string {
+	text := toolResultText(message)
+	if text == "" && message.ToolResult != nil {
+		text = message.ToolResult.SafeError
+	}
+	return text
+}
+
+// imageDataURL is an image Part as a base64 data URL.
+func imageDataURL(part models.ContentPart) string {
+	mimeType := part.MIMEType
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+	return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(part.Data)
 }
 
 // toolSchema returns a Tool's input schema for the wire: the spec's own, or
