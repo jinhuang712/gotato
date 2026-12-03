@@ -51,19 +51,21 @@ type Setup struct {
 // connected or added. getenv reads the environment; nil is os.Getenv. A file
 // that cannot be read is a problem, and the rest still works.
 func Read(src catalog.Source, dir string, getenv func(string) string) Setup {
+	return readSetup(src, dir, getenv, defaultAPI)
+}
+
+// readSetup is Read with the ChatGPT provider on the plan's API at api.
+func readSetup(src catalog.Source, dir string, getenv func(string) string, api string) Setup {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
 	var s Setup
-	keys, err := readKeys(dir)
-	if err != nil {
-		s.problems = append(s.problems, err.Error())
+	keys, settings, record := s.readFiles(dir)
+	var chat *chatSource
+	if dir != "" {
+		chat = &chatSource{record: record, api: api}
 	}
-	settings, err := readSettings(dir)
-	if err != nil {
-		s.problems = append(s.problems, err.Error())
-	}
-	providers, err := providersOf(src, settings, keys, getenv)
+	providers, err := providersOf(src, settings, keys, getenv, chat)
 	if err != nil {
 		s.problems = append(s.problems, err.Error())
 	}
@@ -74,7 +76,11 @@ func Read(src catalog.Source, dir string, getenv func(string) string) Setup {
 			continue
 		}
 		_, added := settings.Providers[id]
-		a := provider.NewAccount(id, p, keyOf(p.Env, getenv, keys))
+		key := keyOf(p.Env, getenv, keys)
+		if id == provider.ChatGPT {
+			key = record.key()
+		}
+		a := provider.NewAccount(id, p, key)
 		s.Accounts = append(s.Accounts, Account{Account: a, Added: added})
 		s.reach = append(s.reach, a)
 	}
@@ -83,17 +89,39 @@ func Read(src catalog.Source, dir string, getenv func(string) string) Setup {
 	return s
 }
 
+// readFiles reads the person's files of dir: the key file, the models file
+// and the sign-in with ChatGPT. What cannot be read is a problem of s.
+func (s *Setup) readFiles(dir string) (map[string]string, Settings, planRecord) {
+	keys, err := readKeys(dir)
+	if err != nil {
+		s.problems = append(s.problems, err.Error())
+	}
+	settings, err := readSettings(dir)
+	if err != nil {
+		s.problems = append(s.problems, err.Error())
+	}
+	record, err := readPlan(dir)
+	if err != nil {
+		s.problems = append(s.problems, err.Error())
+	}
+	return keys, settings, record
+}
+
 // providersOf is every provider of src with the person's facts of the
-// models file put over it. It asks src for the models of only the providers
-// connected or added.
-func providersOf(src catalog.Source, settings Settings, keys map[string]string, getenv func(string) string) (map[string]catalog.Provider, error) {
+// models file put over it, and the ChatGPT provider of chat when it is not
+// nil. It asks src for the models of only the providers connected or added,
+// and of OpenAI's while the person is signed in with ChatGPT.
+func providersOf(src catalog.Source, settings Settings, keys map[string]string, getenv func(string) string, chat *chatSource) (map[string]catalog.Provider, error) {
 	c, err := src.Lean(func(id string, p catalog.Provider) bool {
 		_, added := settings.Providers[id]
-		return added || keyOf(p.Env, getenv, keys) != ""
+		return added || keyOf(p.Env, getenv, keys) != "" || id == openAIProvider && chat != nil && chat.record.signedIn()
 	})
 	providers := maps.Clone(c.Providers)
 	if providers == nil {
 		providers = map[string]catalog.Provider{}
+	}
+	if chat != nil {
+		providers[provider.ChatGPT] = chat.record.provider(chat.api, providers[openAIProvider].Models)
 	}
 	for id, p := range settings.Providers {
 		if p.Key != "" {
@@ -102,6 +130,13 @@ func providersOf(src catalog.Source, settings Settings, keys map[string]string, 
 		providers[id] = providers[id].Over(p.Provider)
 	}
 	return providers, err
+}
+
+// chatSource is the sign-in with ChatGPT a Setup lists as a provider, on
+// the plan's API at api.
+type chatSource struct {
+	record planRecord
+	api    string
 }
 
 // keyOf is the first key of names set in the environment or in the file.

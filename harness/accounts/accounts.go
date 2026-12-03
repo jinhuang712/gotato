@@ -14,12 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/models/provider"
 )
 
-// errNoProvider answers a change of a provider that does not exist.
-var errNoProvider = models.ErrorOf(models.CodeNotFound, "harness: no such provider")
-
-// errNoKey is the error of a model whose provider has no key.
-var errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "harness: no provider has a key")
-
 // Config is what an Accounts is built from.
 type Config struct {
 	// Dir is the person's configuration directory: its key file and models
@@ -33,6 +27,9 @@ type Config struct {
 	CatalogDir string
 	// CatalogSource is the URL Refresh fetches. Empty is catalog.SourceURL.
 	CatalogSource string
+	// ChatGPT is where Sign in with ChatGPT and the plan's API are reached.
+	// The zero value is OpenAI's.
+	ChatGPT ChatGPTConfig
 }
 
 // Accounts is the person's account as the harness asks for it: the
@@ -41,17 +38,38 @@ type Config struct {
 type Accounts struct {
 	cfg     Config
 	catalog *catalog.Store
+	plan    *plan
 }
 
 // New returns the Accounts of cfg. It reads nothing yet.
 func New(cfg Config) *Accounts {
-	return &Accounts{cfg: cfg, catalog: catalog.NewStore(catalog.StoreConfig{Dir: cfg.CatalogDir, Source: cfg.CatalogSource})}
+	cfg.ChatGPT = cfg.ChatGPT.withDefaults()
+	return &Accounts{
+		cfg:     cfg,
+		catalog: catalog.NewStore(catalog.StoreConfig{Dir: cfg.CatalogDir, Source: cfg.CatalogSource}),
+		plan:    &plan{cfg: cfg.ChatGPT, dir: cfg.Dir},
+	}
 }
 
 // read is the providers and the person's choices as their files stand,
 // with the models of the providers in use and of the providers of also.
 func (a *Accounts) read(also ...string) Setup {
-	return Read(asking{store: a.catalog, also: also}, a.cfg.Dir, a.cfg.Getenv)
+	return readSetup(asking{store: a.catalog, also: also}, a.cfg.Dir, a.cfg.Getenv, a.cfg.ChatGPT.API)
+}
+
+// SignIn starts the sign-in of the provider of an ID, which only the
+// ChatGPT provider has, and returns the URL the person opens. The sign-in
+// goes on in the background, bounded by ctx and by the ChatGPT Timeout, and
+// finished is called once with its outcome: nil when the provider is
+// connected.
+func (a *Accounts) SignIn(ctx context.Context, id string, finished func(error)) (string, error) {
+	if id != provider.ChatGPT {
+		return "", errNoSignIn
+	}
+	if a.cfg.Dir == "" {
+		return "", errNoDir
+	}
+	return a.plan.begin(ctx, finished)
 }
 
 // asking is the catalog in use, which also gives the models of the
@@ -121,7 +139,7 @@ func (a *Accounts) Choose(id, effort string) (model, chosen string, takes, ok bo
 // the providers and the person's files on each call, so a key written while
 // the Daemon runs serves the next Run.
 func (a *Accounts) Model(id, effort string) models.Model {
-	return &providerModel{read: func() Setup { return a.read() }, id: id, effort: effort}
+	return &providerModel{read: func() Setup { return a.read() }, fresh: a.plan.fresh, id: id, effort: effort}
 }
 
 // Refresh fetches the catalog of providers again and makes it the one in
@@ -248,7 +266,10 @@ func failureOf(err error) error {
 // providers and the person's files on each call, so a key written while the
 // Daemon runs serves the next Run.
 type providerModel struct {
-	read       func() Setup
+	read func() Setup
+	// fresh renews the sign-in with ChatGPT when its token is near its
+	// expiry.
+	fresh      func(ctx context.Context) error
 	id, effort string
 
 	mu    sync.Mutex
@@ -265,7 +286,7 @@ type reached struct {
 
 // Stream implements models.Model.
 func (m *providerModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	current, err := m.current()
+	current, err := m.current(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -273,9 +294,13 @@ func (m *providerModel) Stream(ctx context.Context, request models.ModelRequest)
 }
 
 // current is the Model as the files stand. It is built again only when
-// they changed it, so its connections are kept.
-func (m *providerModel) current() (models.Model, error) {
-	s := m.read()
+// they changed it, so its connections are kept. A model of the ChatGPT
+// provider has its sign-in renewed first when its token is near its expiry.
+func (m *providerModel) current(ctx context.Context) (models.Model, error) {
+	s, err := m.renewed(ctx)
+	if err != nil {
+		return nil, err
+	}
 	found, ok := s.Find(m.id)
 	if !ok || !found.Account.Connected() {
 		// [CONTRACT] with no key a Session can still be created and listed; its
@@ -294,6 +319,24 @@ func (m *providerModel) current() (models.Model, error) {
 	}
 	m.built, m.from = built, now
 	return built, nil
+}
+
+// renewed is the Setup as the files stand, read again after the sign-in
+// with ChatGPT is renewed when the model is the ChatGPT provider's.
+func (m *providerModel) renewed(ctx context.Context) (Setup, error) {
+	s := m.read()
+	if found, ok := s.Find(m.id); !ok || found.Account.ID != provider.ChatGPT {
+		return s, nil
+	}
+	err := m.fresh(ctx)
+	switch {
+	case err == nil:
+		return m.read(), nil
+	case errors.Is(err, errSignInAgain):
+		return Setup{}, err
+	}
+	// [FAILURE-CLASS] a sign-in that cannot be renewed refuses the Run as one with no key, which says to sign in again.
+	return Setup{}, errors.Join(errSignInAgain, err)
 }
 
 // Config implements models.Model.

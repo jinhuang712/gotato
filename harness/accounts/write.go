@@ -31,10 +31,6 @@ const (
 	keyProviders = "providers"
 )
 
-// ErrInvalid is the error of a change the writers refuse: a variable that
-// is not a name, a key that is not one line, a model no provider has.
-var ErrInvalid = errors.New("provider: the change is not valid")
-
 // variableName is what a variable of the key file looks like.
 var variableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
