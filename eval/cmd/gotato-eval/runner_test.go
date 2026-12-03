@@ -103,6 +103,28 @@ func TestTrialsPassOrFailByTheCheck(t *testing.T) {
 	}
 }
 
+// A run records each trial of a shared task, stripped, in its record file,
+// and a private task's trial in its own folder alone.
+func TestARunRecordsTheTrialsOfSharedTasks(t *testing.T) {
+	shared := t.TempDir()
+	public, private := stubTask(t, shared, "public"), stubTask(t, t.TempDir(), "private")
+	r, _ := testRunner(t, &stubAdapter{solved: "42"}, 10)
+	r.record, r.shared = filepath.Join(t.TempDir(), "runs", "run.jsonl"), shared
+	if err := r.runAll(context.Background(), []task.Task{public, private}); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := readLines(r.record)
+	if err != nil || len(recorded) != 1 || recorded[0].Task != "public" {
+		t.Fatalf("recorded %v, %v; want the trial of public alone", recorded, err)
+	}
+	if l := recorded[0]; l.Dir != "" || l.Trace.Final.Text != "" || l.Metrics.CostUSD == nil {
+		t.Errorf("the recorded line is not stripped, or lost its readings: %+v", l)
+	}
+	if all, _ := readLines(filepath.Join(r.dir, trialsFile)); len(all) != 2 {
+		t.Errorf("the run's own folder holds %d trials, want 2", len(all))
+	}
+}
+
 // A check reads the Agent's last text in the file EVAL_FINAL names, which is
 // kept beside the trial's raw output.
 func TestACheckReadsTheLastText(t *testing.T) {

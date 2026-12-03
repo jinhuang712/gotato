@@ -35,7 +35,7 @@ Each checkpoint builds its checks before its features, so `I5` and `I6` are meas
 - touches:
   - [F3: Tools](../features/F3-tools.md)
   - [GOALS.md](GOALS.md)
-- next: The first part is built since 2026-12-03, as `specs/eval.md` describes: a task as a folder, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the `--max-cost` cap, several prompts in a task, the curves of the Context and the cache with their page, trials read as a median with its spread, `--variant`, `gotato-eval diff`, `gotato-eval keep` and `gotato-eval changed`, with its 11 tasks; a check reads the Agent's last text, and a trial counts its rereads. The first baseline, `eval/baselines/2026-12-03-haiku-5-5.jsonl`, is kept: 12 trials of the suites `smoke` and `context`, all passed, for $0.097, from before `smoke` took 3 tasks of everyday work. Owed: a judge, with the first task that needs one.
+- next: The first part is built since 2026-12-03, as `specs/eval.md` describes: a task as a folder, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the `--max-cost` cap, several prompts in a task, the curves of the Context and the cache with their page, trials read as a median with its spread, `--variant`, `gotato-eval diff`, `gotato-eval keep`, and `gotato-eval changed`, which plays a change against its base, with its 11 tasks; every run is recorded in `eval/runs/`; a check reads the Agent's last text, and a trial counts its rereads. The first baseline, `eval/baselines/2026-12-03-haiku-5-5.jsonl`, is kept: 12 trials of the suites `smoke` and `context`, all passed, for $0.097, from before `smoke` took 3 tasks of everyday work. Owed: a judge, with the first task that needs one.
 
 ---
 

@@ -43,8 +43,8 @@ Evaluations execute through an independent Go module planned at **`/eval/`** in 
 | Tier | Scope & cost | Typical runtime | Who triggers & when |
 |---|---|---|---|
 | **Tier 0** | Deterministic checks (`$0`): `scripts/check.sh`, fake-model SSE Detach/Reattach, RCU snapshot/draining, `NotWriter`/Safe-Point upgrade, `SIGKILL` recovery, IME & frame probes | Seconds | **Mandatory in CI / every change** |
-| **Tier 1** | Smoke live suite (`~$0.5–2`): 5–8 representative tasks × 1 model × `pass@1`, bounded by `--max-cost` | 1–3 min | **Agent-autonomous** after prompt, tool, context, or compaction edits |
-| **Tier 2** | Targeted suites & `--variant` ablations: UI/Resources, Context/Compaction, Multi-Agent/Protocol, or A/B diffs | 5–15 min | **Agent proposes with cost/time estimate; maintainer approves** (or checkpoint gate) |
+| **Tier 1** | A change against its base (`gotato-eval changed`): the tasks it moves × 3 trials on each side × 1 model, a few cents with `claude-haiku-5-5`, bounded by `--max-cost`, every run recorded in `eval/runs/` | 1–10 min | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
+| **Tier 2** | Runs beyond one change: a new baseline, a suite against a baseline, `--variant` ablations tried for their own sake (UI/Resources, Context/Compaction, Multi-Agent/Protocol) | 5–15 min | **Agent proposes with cost/time estimate; maintainer approves** (or checkpoint gate) |
 | **Tier 3** | Full milestone suite: full task set × `pass^3` × multiple models × baseline CLIs × real-model `SIGKILL` crash recovery | Longer | **Maintainer-initiated only** / release & milestone gate |
 
 ### Complete 40-metric catalog

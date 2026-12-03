@@ -15,10 +15,10 @@ task ──► adapter ──► trace ──► check ──► metrics ──�
 - Every agent's output becomes one form, the trace, so a metric is written once.
 - A metric is a pure function of the trace and the check, and calls no model.
 - The Context and the cache are read as curves over the requests of a trial, and a number is taken from a curve.
-- A reading is compared with a kept baseline, never with an absolute number.
-- A run is as large as the change that asks for it.
+- A reading of a change is compared with its base, and one across checkpoints with a kept baseline, never with an absolute number.
+- A run is as large as the change that asks for it, and every run is kept beside the change it measured.
 
-Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the curves by part, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep`, `list` and `changed`. A section below says so where its part is not built.
+Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the curves by part, the reading of several trials, variants, a change played against its base, the record of every run, and the commands `run`, `report`, `diff`, `keep`, `list` and `changed`. A section below says so where its part is not built.
 
 ## Task
 
@@ -95,27 +95,30 @@ A variant is a name a run is given with `--variant`. What differs is read from t
 - It fails only when a task that passed a trial on the first side passes none on the second.
 - It says which of the variant, the commit, the model and the effort differ between the two.
 
+Every run in the repository records its trials, stripped as `keep` strips them below, in `eval/runs/`, a file per run, which is committed with the change it measured; the raw output stays in `eval/results/`, which Git ignores. A trial of a task of `--extra-tasks` is not recorded, since such a task stays outside Git.
+
 A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. The first, `2026-12-03-haiku-5-5`, holds the suites `smoke` and `context`, 3 trials each, with `claude-haiku-5-5`, from before `smoke` took its 3 tasks of everyday work, which no baseline holds yet.
 
 ## What a change runs
 
-A trial costs money and a metric does not, so less is run by choosing fewer tasks and fewer trials. A suite is a tag on tasks. A change runs a light part, 1 trial of each task, which whoever made the change plays at once (`Tier 1`), and may propose a heavy part, 3 trials of each, which the maintainer approves (`Tier 2`); these are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization). The table shows what each kind of change runs.
+A trial costs money and a metric does not, so a change plays only the tasks it means to move, and plays them against its base ([018: A change is measured against its base, and every run is kept](../plan/decisions/018-a-change-is-measured-against-its-base-and-every-run-is-kept.md)). `changed` builds `gotato-run` from the commit the branch was forked from and from the working tree, plays each task 3 times on each side, a trial of the base and then one of the change in turn, with the model of the newest baseline, and prints the two side by side. It fails only when a task that passed on the base passes no trial of the change. A task is chosen, or written, so that the reading the change moves is large beside its spread: `many-edits` took 9 calls of `edit` in each of 6 trials, where the requests of `ledger-in-steps` spread from 31 to 57.
 
-| The change | Light | Heavy |
-|---|---|---|
-| Documents, a test, test data, any other code | no trial | |
-| A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` | |
-| A protocol tool or the instruction | `smoke` | |
-| How the rules and skills of a folder are found (`harness/registry/`) | `configuration` | |
-| The Context, compaction, caching | `smoke` | `smoke` and `context`, against the baseline |
-| A task | that task | |
-| A checkpoint or a release | | every suite, on several models; the maintainer starts it |
+The tasks are the ones `--task` names, or else the ones the files the branch touched choose, as `scripts/check-changed.sh` chooses modules. A suite is a tag on tasks. The table shows what each kind of file chooses.
 
-`changed` makes this choice from the files a branch touched since its base, as `scripts/check-changed.sh` chooses modules. It plays the light part with the model of the newest baseline and prints the run beside that baseline, where 1 trial marks no reading and only a lost pass fails. It prints the heavy part as a proposal, with its cost at the baseline's cost per trial.
+| The change | Plays |
+|---|---|
+| Documents, a test, test data, any other code | no trial |
+| A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` |
+| A protocol tool or the instruction | `smoke` |
+| How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
+| The Context, compaction, caching | `context` |
+| A task | that task |
+
+The comparison of one change is `Tier 1`, which the agent that made the change plays under `--max-cost` and reports. A new baseline, a suite against a baseline and a variant tried for its own sake are `Tier 2`, which the maintainer approves, and a checkpoint or a release plays every suite on several models, which the maintainer starts; these are the tiers of [GOALS.md](../plan/GOALS.md#execution-tiers-and-trigger-authorization).
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 11 tasks, 8 chosen on 2026-12-03 and 3 added that day: one for a question the others left open, and 2 of everyday work. Each has the id of its folder. The suite `smoke`, the light evaluation of a tool or the instruction, holds 6, half of them everyday work: a folder to sort, a document to read and a report to write. The suite `edit` holds the 3 that change a file by `edit`.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 11 tasks, 8 chosen on 2026-12-03 and 3 added that day: one for a question the others left open, and 2 of everyday work. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 6, half of them everyday work: a folder to sort, a document to read and a report to write. The suite `edit` holds the 3 that change a file by `edit`.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|

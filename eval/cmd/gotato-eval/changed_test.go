@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -16,17 +17,16 @@ import (
 // a document and the rest of the code choose nothing.
 func TestChooseByTheFilesTouched(t *testing.T) {
 	cases := []struct {
-		name         string
-		files        []string
-		light, heavy []string
-		tasks        []string
+		name          string
+		files         []string
+		suites, tasks []string
 	}{
 		{name: "documents and tests", files: []string{"docs/harness/FEATURES.md", "harness/sandbox/edit_test.go", "harness/sandbox/testdata/a.txt", "eval/tasks/README.md"}},
 		{name: "other code", files: []string{"harness/sessions.go", "eval/metrics/metrics.go", "apps/desktop/window/window.go"}},
-		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, light: []string{"smoke", "edit"}},
-		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, light: []string{"smoke", "configuration"}},
-		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, light: []string{"smoke"}},
-		{name: "the Context", files: []string{"core/context.go", "runtime/record/compact_cut.go"}, light: []string{"smoke"}, heavy: []string{"smoke", "context"}},
+		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, suites: []string{"smoke", "edit"}},
+		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
+		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
+		{name: "the Context", files: []string{"core/context.go", "runtime/record/compact_cut.go"}, suites: []string{"context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}
 	for _, c := range cases {
@@ -34,17 +34,17 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		if c.name == "a task" && !slices.Equal(got.files, []string{"eval/tasks/sort-downloads/"}) {
 			t.Errorf("a task's files are named %v, want its folder once", got.files)
 		}
-		if !slices.Equal(got.light, c.light) || !slices.Equal(got.heavy, c.heavy) || !slices.Equal(got.tasks, c.tasks) {
-			t.Errorf("%s: chose light %v, heavy %v, tasks %v; want %v, %v, %v", c.name, got.light, got.heavy, got.tasks, c.light, c.heavy, c.tasks)
+		if !slices.Equal(got.suites, c.suites) || !slices.Equal(got.tasks, c.tasks) {
+			t.Errorf("%s: chose suites %v, tasks %v; want %v, %v", c.name, got.suites, got.tasks, c.suites, c.tasks)
 		}
-		if got.empty() != (len(c.light)+len(c.heavy)+len(c.tasks) == 0) {
-			t.Errorf("%s: empty is %v", c.name, got.empty())
+		if (len(got.files) == 0) != (len(c.suites)+len(c.tasks) == 0) {
+			t.Errorf("%s: named %v as choosing", c.name, got.files)
 		}
 	}
 }
 
-// The light part holds the tasks of its suites and the changed tasks, each
-// once and in the order of the set.
+// The tasks are the ones of the suites and the changed tasks, each once and
+// in the order of the set; a task named that no task has is refused.
 func TestPickTakesSuitesAndTasks(t *testing.T) {
 	root := t.TempDir()
 	all := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}
@@ -53,6 +53,12 @@ func TestPickTakesSuitesAndTasks(t *testing.T) {
 	}
 	if got := ids(pick(all, []string{"edit"}, []string{"b"})); got != "b" {
 		t.Errorf("picked %q, want b", got)
+	}
+	if got, err := named(all, []string{"b"}); err != nil || ids(got) != "b" {
+		t.Errorf("named %q, %v; want b", ids(got), err)
+	}
+	if _, err := named(all, []string{"b", "z"}); err == nil {
+		t.Error("an unknown task was named")
 	}
 }
 
@@ -90,10 +96,15 @@ func TestNewestBaseline(t *testing.T) {
 	}
 }
 
-// Playing costs money, so a cap is required unless nothing is played.
+// Playing costs money, so a cap is required unless nothing is played; a
+// side needs enough trials for a change to be marked, and --task repeats.
 func TestChangedNeedsACapToPlay(t *testing.T) {
-	if _, err := parseChangedFlags([]string{"-n"}, io.Discard); err != nil {
-		t.Errorf("-n alone: %v", err)
+	f, err := parseChangedFlags([]string{"-n", "--task", "a", "--task", "b"}, io.Discard)
+	if err != nil || f.trials != changeTrials || !slices.Equal(f.tasks, []string{"a", "b"}) {
+		t.Errorf("-n with two tasks: %+v, %v", f, err)
+	}
+	if _, err := parseChangedFlags([]string{"-n", "--trials", "1"}, io.Discard); err == nil {
+		t.Error("1 trial a side was accepted")
 	}
 	if _, err := parseChangedFlags(nil, io.Discard); err == nil {
 		t.Error("no cap was accepted")
@@ -108,5 +119,24 @@ func TestSplitNamesKeepsSpaces(t *testing.T) {
 	got := splitNames("a/CV draft.docx\x00b.go\x00")
 	if !slices.Equal(got, []string{"a/CV draft.docx", "b.go"}) {
 		t.Errorf("split into %q", got)
+	}
+}
+
+// The turns alternate the sides on each trial of each task, the base first.
+func TestTurnsAlternateTheSides(t *testing.T) {
+	root := t.TempDir()
+	base, head := &runner{}, &runner{}
+	p := changePlan{tasks: []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}, trials: 2}
+	var got []string
+	for _, tn := range turns(p, [2]*runner{base, head}) {
+		side := "head"
+		if tn.side == base {
+			side = "base"
+		}
+		got = append(got, fmt.Sprintf("%s%d%s", tn.task.ID, tn.n, side))
+	}
+	want := []string{"a1base", "a1head", "a2base", "a2head", "b1base", "b1head", "b2base", "b2head"}
+	if !slices.Equal(got, want) {
+		t.Errorf("turns %v, want %v", got, want)
 	}
 }

@@ -7,7 +7,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 ## Now & Next
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness on their system and with their model; the tools of everyday work; durable Sessions; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
-- **Measure:** every change runs the light evaluation, its `Tier 0` checks and the suite `smoke` once; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
+- **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
 - **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal), then [CP2: Light evaluation](#cp2-light-evaluation). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
@@ -17,7 +17,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 ```text
 Roadmap
 ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
-├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: suites chosen by the files touched, everyday tasks; a baseline is owed
+├── 🟨 CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
 ├── 🟨 CP3: Heavy evaluation — Tier 2 at a checkpoint's end: a baseline of the current main, a judge, variants
 ├── ⬜ CP4: Platforms — the harness built and run on Linux and Windows
 ├── 🟨 CP5: Models and configuration — every wire against a real model, how the layers combine
@@ -60,19 +60,20 @@ The documents described the harness as one person's daily workbench on a Mac, fo
 
 ## CP2: Light evaluation
 
-**Status**: 🟨, its 3 items built on 2026-12-03; the exit waits for a baseline that holds the new tasks of `smoke`, which [CP3: Heavy evaluation](#cp3-heavy-evaluation) keeps
+**Status**: 🟨, its 4 items built on 2026-12-03; the exit waits for the first change of a tool or the instruction it measures
 
 What every change runs, at no cost or a few cents, so each step shows whether it made the harness better or worse.
 
-**Delivers** (3):
+**Delivers** (4):
 
-- ✅ The suites a branch runs, chosen from the files it touched, as `scripts/check-changed.sh` chooses modules: `gotato-eval changed`.
+- ✅ The tasks a change moves, played on its base and on itself, 3 trials a side, and every run recorded in `eval/runs/` with the change, as the maintainer chose on 2026-12-03: `gotato-eval changed`.
+- ✅ The tasks a branch plays, when it names none, chosen from the files it touched, as `scripts/check-changed.sh` chooses modules.
 - ✅ Tasks of everyday work beside those of code in the suite `smoke`: a folder to sort (`sort-downloads`), a document to read (`read-a-lease`), a report to write (`incident-report`).
 - ✅ A rule: each checkpoint adds the tasks of its own group to the light evaluation, at the head of this page.
 
 **Exit criteria** (1):
 
-- A change to a tool or to the instruction runs the suite `smoke` once, chosen without a person, and its result is read beside the kept baseline.
+- A change to a tool or to the instruction plays the tasks it moves on its base and on itself, with no person to start it, and the two are read side by side and recorded with the change.
 
 **Measure**: `Tier 0` and `Tier 1`, on every change.
 
@@ -155,7 +156,7 @@ The tools of everyday work: read what a person hands over, change files they can
 
 - `Tier 0` tests of the 4 environment tools, the protocol tools and crash recording pass.
 
-**Measure**: the suites `smoke` and `edit` once on each change of a tool or its description; the heavy evaluation of `edit` at the end.
+**Measure**: the suites `smoke` and `edit` against the base on each change of a tool or its description; the heavy evaluation of `edit` at the end.
 
 ---
 

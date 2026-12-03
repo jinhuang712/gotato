@@ -85,7 +85,7 @@ There are nine Go modules: `models`, the root (`.`), `adapters/http`, `adapters/
 - When a change is done, update `CHANGELOG.md` and the feature's status in `FEATURES.md` (and `features/` if split) in the same change.
 - When an issue or todo is handled, mark it done or remove/update it in `plan/ISSUES.md` / `plan/TODO.md` in the same change.
 - After a change, check only what it touched against the rules, with `scripts/check.sh` on the modules it touched.
-- Check goals and live benchmarks according to *Evaluation tiers and trigger policy* below (never run expensive live suites for a small change). Before landing, `gotato-eval changed` (in `eval/cmd/gotato-eval`) chooses the light evaluation from the files the branch touched, plays it and prints it beside the kept baseline, and prints the heavy one as a proposal for the maintainer.
+- Check goals and live benchmarks according to *Evaluation tiers and trigger policy* below (never run expensive live suites for a small change). Before landing, `gotato-eval changed` (in `eval/cmd/gotato-eval`) plays the tasks the change moves, named by `--task` or chosen from the files the branch touched, on its base and on the change, 3 trials a side, and prints the two side by side; commit the two runs it records in `eval/runs/` with the change.
 - When the maintainer stops you, stop at once, with every agent you started and every agent those started.
 
 ## Hard architectural rules
@@ -227,8 +227,8 @@ Evaluations across Runtime, Desktop/Harness, and baseline CLIs follow the 4-tier
 | Tier | Scope & cost | Who triggers & when |
 |---|---|---|
 | **Tier 0** | `$0` deterministic checks (`scripts/check.sh`, fake-model SSE reattach, RCU, upgrade drain, `SIGKILL` recovery, IME & frame probes) | **Mandatory** in CI and on every change |
-| **Tier 1** | Smoke live suite (`~$0.5–2`, 5–8 tasks × 1 model × `pass@1`), capped by `--max-cost` | **Agent-autonomous** after prompt, tool, context, or compaction edits |
-| **Tier 2** | Targeted suites & `--variant` ablations | **Agent proposes** with cost/time estimate; **maintainer approves** (or checkpoint gate) |
+| **Tier 1** | A change against its base (`gotato-eval changed`, the tasks it moves × 3 trials a side, a few cents), capped by `--max-cost` | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
+| **Tier 2** | Runs beyond one change: a new baseline, a suite against a baseline, `--variant` ablations | **Agent proposes** with cost/time estimate; **maintainer approves** (or checkpoint gate) |
 | **Tier 3** | Full task set × `pass^3` × multiple models × baseline CLIs × real-model crash recovery | **Maintainer-initiated only** / milestone release gate |
 
 ## Deterministic testing toolkit

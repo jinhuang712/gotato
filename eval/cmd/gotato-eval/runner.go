@@ -45,6 +45,11 @@ const (
 	fileMode = 0o644
 )
 
+// runsDir is the folder, from the repository's root, that records every
+// run's trials, stripped, so a reading stays with the change it was taken
+// for; a run's raw output stays in eval/results, which Git ignores.
+const runsDir = "eval/runs"
+
 // errCostCap is a run that stopped at its --max-cost.
 var errCostCap = errors.New("the run stopped at its --max-cost")
 
@@ -60,6 +65,10 @@ type runner struct {
 	log        io.Writer
 	checkLimit time.Duration
 	grace      time.Duration
+	// record is the file each trial's line is appended to, stripped, and
+	// shared the folder of the tasks it records: a private task's line is
+	// not recorded. An empty record records nothing.
+	record, shared string
 
 	spent float64
 }
@@ -131,7 +140,16 @@ func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	}
 	pass := r.check(ctx, t, workspace, outDir, tr.Final.Text)
 	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
-	return l, appendLine(filepath.Join(r.dir, trialsFile), l)
+	if err := appendLine(filepath.Join(r.dir, trialsFile), l); err != nil {
+		return l, err
+	}
+	if r.record == "" || filepath.Dir(t.Dir()) != r.shared {
+		return l, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(r.record), dirMode); err != nil {
+		return l, err
+	}
+	return l, appendLine(r.record, stripped(l))
 }
 
 // play runs the agent on the task's prompts and returns its trace, with the

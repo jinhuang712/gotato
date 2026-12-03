@@ -150,12 +150,17 @@ func newRunner(ctx context.Context, f runFlags, root string, rates catalog.Rates
 			return nil, err
 		}
 	}
-	fmt.Fprintf(out, "run %s\n", dir)
-	return &runner{
+	r := &runner{
 		adapter: &adapter.Gotato{Binary: bin}, dir: dir, model: f.model, effort: f.effort,
 		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
 		checkLimit: checkLimit, grace: limitGrace,
-	}, nil
+	}
+	if root != "" {
+		r.record = filepath.Join(root, runsDir, filepath.Base(dir)+".jsonl")
+		r.shared = filepath.Join(root, "eval", "tasks")
+	}
+	fmt.Fprintf(out, "run %s, recorded in %s\n", dir, orDefault(r.record, "nothing"))
+	return r, nil
 }
 
 // orDefault is s, or def when s is empty.

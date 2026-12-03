@@ -11,35 +11,31 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// trigger is a set of files and what a change of one of them runs, as the
-// table "What a change runs" of docs/harness/specs/eval.md says.
+// trigger is a set of files and the suites a change of one of them plays,
+// as the table "What a change runs" of docs/harness/specs/eval.md says.
 type trigger struct {
 	// paths are prefixes of a file's path from the repository's root.
 	paths []string
-	// light are the suites played once, by whoever made the change.
-	light []string
-	// heavy are the suites proposed to the maintainer, heavyTrials each.
-	heavy []string
+	// suites are the suites whose readings the change moves.
+	suites []string
 }
 
-// heavyTrials is how many trials of each task the heavy part proposes, so a
-// reading is told apart from noise.
-const heavyTrials = 3
-
 // triggers are the files whose change shows in what the model sees or does.
-// Any other file runs no trial: its Tier 0 tests cover it.
+// Any other file plays no trial: its Tier 0 tests cover it.
 var triggers = []trigger{
 	// The tools of a machine, their descriptions and the cutting of their output.
-	{paths: []string{"harness/sandbox/"}, light: []string{"smoke", "edit"}},
+	{paths: []string{"harness/sandbox/"}, suites: []string{"smoke", "edit"}},
 	// The protocol tools and the instruction.
-	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, light: []string{"smoke"}},
+	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// How the rules and skills of a folder are found and loaded.
-	{paths: []string{"harness/registry/"}, light: []string{"configuration"}},
+	{paths: []string{"harness/registry/"}, suites: []string{"configuration"}},
 	// The Context, compaction and caching.
 	{
 		paths: []string{
@@ -48,30 +44,36 @@ var triggers = []trigger{
 			"runtime/record/segment", "runtime/record/read_segment",
 			"runtime/host/compact", "models/wire/cachekey",
 		},
-		light: []string{"smoke"},
-		heavy: []string{"smoke", "context"},
+		suites: []string{"context"},
 	},
 }
 
 // tasksDir is the folder of the tasks, from the repository's root; a changed
-// task is played once.
+// task is played itself.
 const tasksDir = "eval/tasks/"
 
-// choice is what a set of changed files runs.
+// The two sides of a comparison: the change's base, and the change.
+const (
+	baseSide = "base"
+	headSide = "head"
+)
+
+// minTrials is the fewest trials of a side, since diff marks a reading only
+// with that many on each side.
+const minTrials = minMarked
+
+// choice is what a set of changed files plays.
 type choice struct {
-	// light and heavy are the suites of each part, each named once.
-	light, heavy []string
-	// tasks are the ids of the changed tasks, played with the light part.
+	// suites are the suites the files choose, each named once.
+	suites []string
+	// tasks are the ids of the changed tasks.
 	tasks []string
 	// files are the changed files that chose something, a task's by its
 	// folder.
 	files []string
 }
 
-// empty reports whether the choice runs nothing.
-func (c choice) empty() bool { return len(c.light)+len(c.heavy)+len(c.tasks) == 0 }
-
-// choose reads what files run. A changed task's files are named by its
+// choose reads what files play. A changed task's files are named by its
 // folder, once.
 func choose(files []string) choice {
 	var c choice
@@ -92,7 +94,7 @@ func runsNothing(file string) bool {
 	return strings.HasSuffix(file, "_test.go") || strings.HasSuffix(file, ".md") || strings.Contains(file, "/testdata/")
 }
 
-// add adds what a change of file runs, and reports whether it runs anything.
+// add adds what a change of file plays, and reports whether it plays anything.
 func (c *choice) add(file string) bool {
 	chose := false
 	if id, ok := changedTask(file); ok {
@@ -101,8 +103,7 @@ func (c *choice) add(file string) bool {
 	}
 	for _, t := range triggers {
 		if slices.ContainsFunc(t.paths, func(p string) bool { return strings.HasPrefix(file, p) }) {
-			c.light = addOnce(c.light, t.light...)
-			c.heavy = addOnce(c.heavy, t.heavy...)
+			c.suites = addOnce(c.suites, t.suites...)
 			chose = true
 		}
 	}
@@ -139,6 +140,17 @@ func pick(all []task.Task, suites, ids []string) []task.Task {
 		}
 	}
 	return out
+}
+
+// named is the tasks of all that ids name, or an error naming one no task
+// has.
+func named(all []task.Task, ids []string) ([]task.Task, error) {
+	for _, id := range ids {
+		if !slices.ContainsFunc(all, func(t task.Task) bool { return t.ID == id }) {
+			return nil, fmt.Errorf("changed: no task is named %q", id)
+		}
+	}
+	return pick(all, nil, ids), nil
 }
 
 // costPerTrial is the cost of one trial of each task the baseline holds, and
@@ -188,15 +200,18 @@ func newestBaseline(dir string) (string, error) {
 // changedFlags are the flags of changed.
 type changedFlags struct {
 	base    string
+	tasks   []string
+	trials  int
 	maxCost float64
 	dryRun  bool
 }
 
-// changedCommand is changed: it reads the files the branch touched since its
-// base, plays the light part they choose once with the newest baseline's
-// model, reads the run beside that baseline, and prints the heavy part as a
-// proposal with its cost. It fails when a task that passed in the baseline
-// passes no trial of the run.
+// changedCommand is changed: it plays the tasks a change moves on the
+// change's base and on the change, the two sides' trials in turn with the
+// newest baseline's model, and prints the two side by side. The tasks are
+// the ones --task names, or else the ones the files the branch touched
+// choose. It fails when a task that passed on the base passes no trial of
+// the change.
 func changedCommand(ctx context.Context, args []string, out io.Writer) error {
 	f, err := parseChangedFlags(args, out)
 	if err != nil {
@@ -206,72 +221,109 @@ func changedCommand(ctx context.Context, args []string, out io.Writer) error {
 	if root == "" {
 		return errors.New("changed: not inside the repository")
 	}
-	files, base, err := changedFiles(root, f.base)
-	if err != nil {
+	p, err := planChange(root, f, out)
+	if err != nil || len(p.tasks) == 0 || f.dryRun {
 		return err
 	}
-	c := choose(files)
-	fmt.Fprintf(out, "changed since %s: %d files, of which these choose trials:\n", base, len(files))
-	if c.empty() {
-		fmt.Fprintln(out, "no trial: nothing touched changes what the model sees or does")
-		return nil
-	}
-	all, err := task.LoadAll(filepath.Join(root, "eval", "tasks"))
-	if err != nil {
-		return err
-	}
-	kept, err := newestBaseline(filepath.Join(root, "eval", "baselines"))
-	if err != nil {
-		return err
-	}
-	baseline, err := readSide(kept)
-	if err != nil {
-		return err
-	}
-	p := changedPlan{
-		choice: c, root: root, baseline: baseline, model: envValue(baseline.lines, modelField),
-		lightTasks: pick(all, c.light, c.tasks), heavyTasks: pick(all, c.heavy, nil),
-	}
-	if p.model == notReported || strings.Contains(p.model, ",") {
-		return fmt.Errorf("changed: the baseline %s names no single model: %s", kept, p.model)
-	}
-	printChoice(out, p)
-	if len(p.lightTasks) == 0 || f.dryRun {
-		return nil
-	}
-	return playLight(ctx, p, f.maxCost, out)
-}
-
-// changedPlan is what changed runs, and what it reads the run beside.
-type changedPlan struct {
-	choice
-	// root is the repository's root.
-	root string
-	// lightTasks and heavyTasks are the tasks of each part.
-	lightTasks, heavyTasks []task.Task
-	// baseline is the newest kept run, and model the model it played.
-	baseline side
-	model    string
+	return playBoth(ctx, p, f.maxCost, out)
 }
 
 // parseChangedFlags reads the flags of changed.
 func parseChangedFlags(args []string, out io.Writer) (changedFlags, error) {
-	var f changedFlags
+	f := changedFlags{trials: changeTrials}
 	fs := flag.NewFlagSet("changed", flag.ContinueOnError)
 	fs.SetOutput(out)
 	fs.StringVar(&f.base, "base", "", "the branch the work was forked from (default the base the worktree tool recorded)")
-	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required unless -n)")
-	fs.BoolVar(&f.dryRun, "n", false, "print the choice and run nothing")
+	fs.Func("task", "play this task, the one the change means to move; repeat it for more", func(id string) error {
+		f.tasks = append(f.tasks, id)
+		return nil
+	})
+	fs.IntVar(&f.trials, "trials", f.trials, "trials of each task on each side")
+	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once both sides' trials cost this many US dollars (required unless -n)")
+	fs.BoolVar(&f.dryRun, "n", false, "print the plan and play nothing")
 	if err := fs.Parse(args); err != nil {
 		return f, err
 	}
-	if fs.NArg() > 0 {
+	switch {
+	case fs.NArg() > 0:
 		return f, fmt.Errorf("changed: unexpected %q", fs.Arg(0))
-	}
-	if !f.dryRun && f.maxCost <= 0 {
+	case f.trials < minTrials:
+		return f, fmt.Errorf("--trials must be at least %d, since a reading is marked only with that many on each side", minTrials)
+	case !f.dryRun && f.maxCost <= 0:
 		return f, errors.New("--max-cost is required, in US dollars")
 	}
 	return f, nil
+}
+
+// changeTrials is the trials of each task on each side by default, so a
+// reading is told apart from noise.
+const changeTrials = 3
+
+// changePlan is what changed plays, and against what.
+type changePlan struct {
+	// root is the repository's root, and fork the commit the change was
+	// forked from, which the base side is built from.
+	root, fork string
+	tasks      []task.Task
+	trials     int
+	// baseline is the newest kept run, which gives the model and the cost
+	// per trial.
+	baseline side
+	model    string
+}
+
+// planChange finds the change's fork and its tasks, and prints them with
+// their cost at the baseline's cost per trial.
+func planChange(root string, f changedFlags, out io.Writer) (changePlan, error) {
+	files, base, err := changedFiles(root, f.base)
+	if err != nil {
+		return changePlan{}, err
+	}
+	fork, err := git(root, "merge-base", base, "HEAD")
+	if err != nil {
+		return changePlan{}, err
+	}
+	all, err := task.LoadAll(filepath.Join(root, "eval", "tasks"))
+	if err != nil {
+		return changePlan{}, err
+	}
+	p := changePlan{root: root, fork: fork, trials: f.trials}
+	if p.tasks, err = chooseChange(out, all, files, f.tasks); err != nil || len(p.tasks) == 0 {
+		return p, err
+	}
+	kept, err := newestBaseline(filepath.Join(root, "eval", "baselines"))
+	if err != nil {
+		return p, err
+	}
+	if p.baseline, err = readSide(kept); err != nil {
+		return p, err
+	}
+	if p.model = envValue(p.baseline.lines, modelField); p.model == notReported || strings.Contains(p.model, ",") {
+		return p, fmt.Errorf("changed: the baseline %s names no single model: %s", kept, p.model)
+	}
+	fmt.Fprintf(out, "%s: %s at %s, against %s: this tree; %d trials of each task on each side, with %s, about $%.4f\n",
+		baseSide, base, shortCommit(fork), headSide, p.trials, p.model, 2*estimate(p.baseline.report, p.tasks, p.trials))
+	fmt.Fprintf(out, "tasks: %s\n", ids(p.tasks))
+	return p, nil
+}
+
+// chooseChange is the tasks the flags name, or else the ones files choose,
+// after printing the files that chose them.
+func chooseChange(out io.Writer, all []task.Task, files, flagged []string) ([]task.Task, error) {
+	if len(flagged) > 0 {
+		fmt.Fprintf(out, "%d files changed; the tasks are the ones --task names\n", len(files))
+		return named(all, flagged)
+	}
+	c := choose(files)
+	fmt.Fprintf(out, "%d files changed, of which these choose tasks:\n", len(files))
+	for _, f := range c.files {
+		fmt.Fprintf(out, "  %s\n", f)
+	}
+	tasks := pick(all, c.suites, c.tasks)
+	if len(tasks) == 0 {
+		fmt.Fprintln(out, "no trial: nothing touched changes what the model sees or does; name a task with --task to play one")
+	}
+	return tasks, nil
 }
 
 // changedFiles is what the branch committed since base and what the working
@@ -326,21 +378,6 @@ func git(dir string, args ...string) (string, error) {
 	return strings.TrimSpace(string(text)), nil
 }
 
-// printChoice prints the files that chose, then the light part and the heavy
-// part, each with its tasks and its cost at the baseline's cost per trial.
-func printChoice(out io.Writer, p changedPlan) {
-	for _, f := range p.files {
-		fmt.Fprintf(out, "  %s\n", f)
-	}
-	fmt.Fprintf(out, "light (Tier 1, 1 trial each, %s, about $%.4f): %s\n",
-		p.model, estimate(p.baseline.report, p.lightTasks, 1), ids(p.lightTasks))
-	if len(p.heavyTasks) > 0 {
-		fmt.Fprintf(out, "heavy (Tier 2, %d trials each, for the maintainer to approve, about $%.4f): the suites %s: %s\n",
-			heavyTrials, estimate(p.baseline.report, p.heavyTasks, heavyTrials), strings.Join(p.heavy, ", "), ids(p.heavyTasks))
-	}
-	fmt.Fprintf(out, "baseline: %s\n", p.baseline.path)
-}
-
 // ids is the tasks' ids, joined.
 func ids(tasks []task.Task) string {
 	names := make([]string, len(tasks))
@@ -350,28 +387,105 @@ func ids(tasks []task.Task) string {
 	return strings.Join(names, ", ")
 }
 
-// playLight plays each task of the light part once with the baseline's
-// model, under maxCost, and prints the run beside the baseline.
-func playLight(ctx context.Context, p changedPlan, maxCost float64, out io.Writer) error {
+// playBoth builds gotato-run on each side, plays each trial on the base and
+// then on the change, under maxCost for both, and prints the two runs side
+// by side.
+func playBoth(ctx context.Context, p changePlan, maxCost float64, out io.Writer) error {
 	rates, err := ratesOf(catalog.Embedded(), p.model)
 	if err != nil {
 		return err
 	}
-	r, err := newRunner(ctx, runFlags{model: p.model, trials: 1, maxCost: maxCost}, p.root, rates, out)
-	if err != nil {
-		return err
+	stamp := time.Now().Format("20060102-150405")
+	var sides [2]*runner
+	for i, name := range []string{baseSide, headSide} {
+		dir := filepath.Join(p.root, "eval", "results", stamp+"-"+name)
+		bin, err := buildSide(ctx, p, name, dir)
+		if err != nil {
+			return err
+		}
+		f := runFlags{model: p.model, trials: p.trials, maxCost: maxCost, variant: name, out: dir, gotatoRun: bin}
+		if sides[i], err = newRunner(ctx, f, p.root, rates, out); err != nil {
+			return err
+		}
 	}
-	played := r.runAll(ctx, p.lightTasks)
+	played := playInTurn(ctx, p, sides, maxCost)
 	if played != nil && !errors.Is(played, errCostCap) {
 		return played
 	}
-	run, err := readSide(r.dir)
+	a, err := readSide(sides[0].dir)
+	if err != nil {
+		return err
+	}
+	b, err := readSide(sides[1].dir)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintln(out)
-	if err := printDiff(out, p.baseline, run); err != nil {
+	if err := printDiff(out, a, b); err != nil {
 		return err
 	}
-	return errors.Join(played, lostPasses(p.baseline, run))
+	fmt.Fprintf(out, "\nrecorded in %s and %s; commit them with the change\n", sides[0].record, sides[1].record)
+	return errors.Join(played, lostPasses(a, b))
+}
+
+// buildSide builds gotato-run into dir: the change from the working tree,
+// and the base from a checkout of the fork in dir, removed once built.
+func buildSide(ctx context.Context, p changePlan, name, dir string) (string, error) {
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return "", err
+	}
+	if name == headSide {
+		return adapter.BuildGotato(ctx, filepath.Join(p.root, "harness"), dir)
+	}
+	src := filepath.Join(dir, "src")
+	if _, err := git(p.root, "worktree", "add", "--detach", src, p.fork); err != nil {
+		return "", err
+	}
+	bin, err := adapter.BuildGotato(ctx, filepath.Join(src, "harness"), dir)
+	if _, rmErr := git(p.root, "worktree", "remove", "--force", src); rmErr != nil {
+		return "", errors.Join(err, rmErr)
+	}
+	return bin, err
+}
+
+// turn is one trial of a comparison: a task, the trial's number, and the
+// side that plays it.
+type turn struct {
+	task task.Task
+	n    int
+	side *runner
+}
+
+// turns is every trial of the comparison in the order it is played: each
+// trial of each task on the base and then on the change, so a drift of the
+// provider over the run falls on both sides.
+func turns(p changePlan, sides [2]*runner) []turn {
+	var all []turn
+	for _, t := range p.tasks {
+		for n := 1; n <= p.trials; n++ {
+			for _, r := range sides {
+				all = append(all, turn{task: t, n: n, side: r})
+			}
+		}
+	}
+	return all
+}
+
+// playInTurn plays the comparison's turns in order, and starts no trial once
+// both sides' cost reaches maxCost.
+func playInTurn(ctx context.Context, p changePlan, sides [2]*runner, maxCost float64) error {
+	all := turns(p, sides)
+	for i, tn := range all {
+		if spent := sides[0].spent + sides[1].spent; spent >= maxCost {
+			fmt.Fprintf(tn.side.log, "stopped: $%.4f spent of the $%.2f cap; %d of %d trials not started\n", spent, maxCost, len(all)-i, len(all))
+			return errCostCap
+		}
+		l, err := tn.side.trial(ctx, tn.task, tn.n)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(tn.side.log, "%s ", tn.side.env.Variant)
+		tn.side.note(l)
+	}
+	return nil
 }
