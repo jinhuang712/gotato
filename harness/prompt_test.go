@@ -67,10 +67,12 @@ func TestNoKeyRefusesOnlyPrompts(t *testing.T) {
 }
 
 // The first line of the first prompt is the title until the Agent reports a
-// better one, which the list shows at once and the next Run stores.
+// better one, which the list shows at once and is stored once its Run ends.
 func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
-	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("done"))
+	// The model waits until the prompt's title is read, which the reported title would replace once the Run ends.
+	model, release := blocked(testkit.ToolCalls(call), testkit.Text("done"))
+	defer release()
 	r := newRig(t, model, func(cfg *testConfig) {
 		cfg.Tools = []models.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok")}
 	})
@@ -79,11 +81,14 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: long}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
+	stored := func() string { return r.metadata(s.ID)[contract.SessionTitle] }
+	eventually(t, "the prompt's title stored", func() bool {
+		return stored() == "The login page fails for every user who has a long password…"
+	})
+	release()
 	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	if got, want := r.metadata(s.ID)[contract.SessionTitle], "The login page fails for every user who has a long password…"; got != want {
-		t.Errorf("stored title = %q, want %q", got, want)
-	}
 	eventually(t, "the reported title", func() bool { return r.session(s.ID).Title == "Fix login" })
+	eventually(t, "the reported title stored", func() bool { return stored() == "Fix login" })
 	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d", status)
