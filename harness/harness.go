@@ -38,8 +38,11 @@ type Config struct {
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// with Models.
 	NewModel func(model, effort string) (models.Model, error)
-	// Tools are every tool of an Agent.
+	// Tools are the tools of every Agent.
 	Tools []models.Tool
+	// ModelTools returns the tools an Agent on a model of facts has besides
+	// Tools, such as one that shows it images. Nil is none.
+	ModelTools func(facts models.ModelFacts) []models.Tool
 	// ContextBuilder builds the Context. Nil is the runtime's default.
 	ContextBuilder core.ContextBuilder
 	// Pin is called when a Run is admitted, before it starts, and its release

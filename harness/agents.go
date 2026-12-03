@@ -3,6 +3,7 @@ package harness
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,7 +104,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Name:           name,
 		Model:          m,
 		ModelName:      model,
-		Tools:          h.cfg.Tools,
+		Tools:          h.toolsFor(m),
 		ContextBuilder: h.cfg.ContextBuilder,
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
@@ -113,6 +114,15 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	}
 	h.registered[name] = true
 	return name, nil
+}
+
+// toolsFor returns the tools of an Agent on m: Config.Tools, then
+// Config.ModelTools for its facts.
+func (h *Harness) toolsFor(m models.Model) []models.Tool {
+	if h.cfg.ModelTools == nil {
+		return h.cfg.Tools
+	}
+	return append(slices.Clone(h.cfg.Tools), h.cfg.ModelTools(m.Config().Facts)...)
 }
 
 // buildModel is the model of a model and effort: Config.NewModel's, or one

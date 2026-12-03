@@ -80,10 +80,11 @@ func New(cfg Config) (*Local, error) {
 		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT}),
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
-		Pin:      pinWith(reg),
-		Describe: describeWith(reg),
-		Tasks:    taskSource{l.sandbox},
-		Forget:   l.forget,
+		ModelTools: l.modelTools,
+		Pin:        pinWith(reg),
+		Describe:   describeWith(reg),
+		Tasks:      taskSource{l.sandbox},
+		Forget:     l.forget,
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())
@@ -116,6 +117,15 @@ func (l *Local) removeTemp() error {
 		return nil
 	}
 	return os.RemoveAll(l.temp)
+}
+
+// modelTools gives a model that takes images the view tool, held to the
+// largest image it reads in full.
+func (l *Local) modelTools(facts models.ModelFacts) []models.Tool {
+	if !facts.Images {
+		return nil
+	}
+	return []models.Tool{l.sandbox.View(facts.ImageEdgePixels, facts.ImagePixels)}
 }
 
 // forget drops what the Sandbox keeps for a deleted Session.
