@@ -97,11 +97,11 @@ func writeChart(b *strings.Builder, c curve, views []trialView) {
 	fmt.Fprintf(b, `<svg class="chart" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s over the request number">`,
 		chartWidth, chartHeight, html.EscapeString(c.title))
 	writeAxes(b, s, c.format)
-	for i, v := range views {
-		writeMarks(b, s, v, colorOf(i))
+	for _, v := range views {
+		writeMarks(b, s, v)
 	}
 	for i, values := range c.series {
-		writeSeries(b, s, series{values: values, color: colorOf(i), trial: views[i].trial, format: c.format})
+		writeSeries(b, s, series{values: values, color: views[i].color, name: views[i].name(), format: c.format})
 	}
 	b.WriteString(`</svg>`)
 }
@@ -129,29 +129,31 @@ func writeAxes(b *strings.Builder, s scale, format func(float64) string) {
 }
 
 // writeMarks writes a trial's marks as vertical lines between the requests
-// they came between, and its prompts' starts as ticks under the axis.
-func writeMarks(b *strings.Builder, s scale, v trialView, color string) {
+// they came between, and its prompts' starts as ticks under the axis in its
+// color.
+func writeMarks(b *strings.Builder, s scale, v trialView) {
 	for _, m := range v.marks {
 		x := s.x(float64(m.Before) + between)
 		what := "compaction"
 		if m.Kind == trace.MarkLargeResult {
 			what = fmt.Sprintf("Tool Result of %s bytes from %s", thousands(float64(m.Bytes)), m.Tool)
 		}
-		fmt.Fprintf(b, `<line class="mark %s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>trial %d, before request %d: %s</title></line>`,
-			html.EscapeString(m.Kind), x, marginTop, x, s.bottom(), v.trial, m.Before+1, html.EscapeString(what))
+		fmt.Fprintf(b, `<line class="mark %s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s, before request %d: %s</title></line>`,
+			html.EscapeString(m.Kind), x, marginTop, x, s.bottom(), html.EscapeString(v.name()), m.Before+1, html.EscapeString(what))
 	}
 	for _, p := range v.prompts {
 		x := s.x(float64(p.request) + between)
-		fmt.Fprintf(b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" style="stroke:%s;stroke-width:2"><title>trial %d: prompt %d starts at request %d</title></line>`,
-			x, s.bottom(), x, s.bottom()+promptTick, color, v.trial, p.prompt, p.request+1)
+		fmt.Fprintf(b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" style="stroke:%s;stroke-width:2"><title>%s: prompt %d starts at request %d</title></line>`,
+			x, s.bottom(), x, s.bottom()+promptTick, v.color, html.EscapeString(v.name()), p.prompt, p.request+1)
 	}
 }
 
-// series is one trial's line on a chart.
+// series is one trial's line on a chart, with the color and the name the
+// caller gave it.
 type series struct {
 	values []*float64
 	color  string
-	trial  int
+	name   string
 	format func(float64) string
 }
 
@@ -180,8 +182,8 @@ func writeSeries(b *strings.Builder, s scale, sr series) {
 	}
 	for i, v := range sr.values {
 		if v != nil {
-			fmt.Fprintf(b, `<circle cx="%.1f" cy="%.1f" r="3" style="fill:%s"><title>trial %d, request %d: %s</title></circle>`,
-				s.x(float64(i+1)), s.y(*v), sr.color, sr.trial, i+1, html.EscapeString(sr.format(*v)))
+			fmt.Fprintf(b, `<circle cx="%.1f" cy="%.1f" r="3" style="fill:%s"><title>%s, request %d: %s</title></circle>`,
+				s.x(float64(i+1)), s.y(*v), sr.color, html.EscapeString(sr.name), i+1, html.EscapeString(sr.format(*v)))
 		}
 	}
 }

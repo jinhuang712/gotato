@@ -34,7 +34,7 @@ Each checkpoint builds its checks before its features, so the first 3 issues are
 - touches:
   - [F3: Tools](../features/F3-tools.md)
   - [GOALS.md](GOALS.md)
-- next: The first part is built since 2026-12-03, as `specs/eval.md` describes: a task as a folder, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the `--max-cost` cap, several prompts in a task and the curves of the Context and the cache with their page, with 4 of the 8 tasks chosen that day. Owed, in this order: trials with their spread, `--variant`, `gotato-eval diff` and baselines; the other 4 tasks; a judge with the first task that needs one.
+- next: The first part is built since 2026-12-03, as `specs/eval.md` describes: a task as a folder, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the `--max-cost` cap, several prompts in a task, the curves of the Context and the cache with their page, trials read as a median with its spread, `--variant`, `gotato-eval diff` and `gotato-eval keep`, with 4 of the 8 tasks chosen that day. Owed, in this order: a first kept baseline; the other 4 tasks; a judge with the first task that needs one.
 
 ---
 

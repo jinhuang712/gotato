@@ -22,13 +22,13 @@ func TestASeriesBreaksAtAnAbsentValue(t *testing.T) {
 	one, two := 1.0, 2.0
 	s := scale{requests: 4, top: 2}
 	var b strings.Builder
-	writeSeries(&b, s, series{values: []*float64{&one, &two, nil, &one}, color: "red", trial: 1, format: thousands})
+	writeSeries(&b, s, series{values: []*float64{&one, &two, nil, &one}, color: "red", name: "trial 1", format: thousands})
 	path := b.String()
 	if strings.Count(path, "M") != 2 || strings.Count(path, "<circle") != 3 {
 		t.Errorf("the series with a gap drew:\n%s", path)
 	}
 	b.Reset()
-	writeSeries(&b, s, series{values: []*float64{nil, nil}, color: "red", trial: 1, format: thousands})
+	writeSeries(&b, s, series{values: []*float64{nil, nil}, color: "red", name: "trial 1", format: thousands})
 	if b.Len() != 0 {
 		t.Errorf("a series with no value drew %q", b.String())
 	}

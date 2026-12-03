@@ -7,78 +7,163 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
-	"github.com/jinhuang712/gotato/eval/trace"
 )
 
-// summary is the readings of a set of trials: one task's, or the run's.
+// summary is the readings of one task's trials.
 type summary struct {
-	Task             string `json:"task,omitempty"`
+	Task             string `json:"task"`
 	Trials           int    `json:"trials"`
 	Passes           int    `json:"passes"`
 	FalseCompletions int    `json:"false_completions"`
-	// WallSeconds is the mean over the trials that report it.
-	WallSeconds     *float64 `json:"wall_seconds,omitempty"`
-	Requests        int      `json:"requests"`
-	ToolCalls       int      `json:"tool_calls"`
-	WastedCalls     int      `json:"wasted_calls"`
-	ToolErrors      int      `json:"tool_errors"`
-	RecoveredErrors int      `json:"recovered_errors"`
-	TimedOut        int      `json:"timed_out"`
-	CostUSD         *float64 `json:"cost_usd,omitempty"`
-	CostPerSuccess  *float64 `json:"cost_per_success,omitempty"`
-	CacheHitRate    *float64 `json:"cache_hit_rate,omitempty"`
-	// ContextGrowth and ToolResultShare are the means over the trials that
-	// report them, and CacheBreaks the sum.
-	ContextGrowth   *float64 `json:"context_growth,omitempty"`
-	CacheBreaks     *int     `json:"cache_breaks,omitempty"`
-	ToolResultShare *float64 `json:"tool_result_share,omitempty"`
-	// Counts are the task's counts, summed over its trials.
-	Counts map[string]int `json:"counts,omitempty"`
+	TimedOut         int    `json:"timed_out"`
+	// CostUSD is the sum of the trials' costs, what was spent; it is absent
+	// when a trial's is.
+	CostUSD        *float64 `json:"cost_usd,omitempty"`
+	CostPerSuccess *float64 `json:"cost_per_success,omitempty"`
+	// Readings are each reading's spread over the trials that report it, by
+	// name; a reading no trial reports is absent.
+	Readings map[string]metrics.Spread `json:"readings,omitempty"`
 }
 
-// runReport is a run's report: a summary per task and one of all.
+// total is what a whole run spent over what passed. It holds no median, as
+// a median across different tasks means nothing.
+type total struct {
+	Trials         int      `json:"trials"`
+	Passes         int      `json:"passes"`
+	CostUSD        *float64 `json:"cost_usd,omitempty"`
+	CostPerSuccess *float64 `json:"cost_per_success,omitempty"`
+}
+
+// runReport is a run's report: a summary per task and the run's total.
 type runReport struct {
 	Tasks []summary `json:"tasks"`
-	Total summary   `json:"total"`
+	Total total     `json:"total"`
 }
 
-// reportCommand is report: it reads a run's trials.jsonl and prints its
-// table, or its JSON under --json, and under --html writes the curves of
-// its trials to a page.
+// column is a fixed reading: its name, its title in the table, how its
+// values are written, and how it is read from a trial.
+type column struct {
+	key, title string
+	format     func(float64) string
+	of         func(metrics.Result) *float64
+}
+
+// columns are the fixed readings, in the order the table and the JSON
+// list them.
+var columns = []column{
+	{"wall_seconds", "WALL S", oneDecimal, func(m metrics.Result) *float64 { return m.WallSeconds }},
+	{"requests", "REQUESTS", plain, func(m metrics.Result) *float64 { return number(m.Requests) }},
+	{"tool_calls", "CALLS", plain, func(m metrics.Result) *float64 { return number(m.ToolCalls) }},
+	{"wasted_calls", "WASTED", plain, func(m metrics.Result) *float64 { return number(m.WastedCalls) }},
+	{"tool_errors", "ERRORS", plain, func(m metrics.Result) *float64 { return number(m.ToolErrors) }},
+	{"recovered_errors", "RECOVERED", plain, func(m metrics.Result) *float64 { return number(m.RecoveredErrors) }},
+	{"cost_usd", "COST", cost, func(m metrics.Result) *float64 { return m.CostUSD }},
+	{"cache_hit_rate", "CACHE HIT", percentOf, func(m metrics.Result) *float64 { return m.CacheHitRate }},
+	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},
+	{"cache_breaks", "CACHE BREAKS", plain, func(m metrics.Result) *float64 { return optionalNumber(m.CacheBreaks) }},
+	{"tool_result_share", "TOOL SHARE", percentOf, func(m metrics.Result) *float64 { return m.ToolResultShare }},
+}
+
+// reading is one named value of a trial.
+type reading struct {
+	name  string
+	value float64
+}
+
+// readingsOf is a trial's readings: the fixed ones it reports, in the
+// order of columns, then its counts by name.
+func readingsOf(m metrics.Result) []reading {
+	var out []reading
+	for _, c := range columns {
+		if v := c.of(m); v != nil {
+			out = append(out, reading{c.key, *v})
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Counts)) {
+		out = append(out, reading{name, float64(m.Counts[name])})
+	}
+	return out
+}
+
+// number is n as a reading.
+func number(n int) *float64 {
+	v := float64(n)
+	return &v
+}
+
+// optionalNumber is *n as a reading, absent when n is.
+func optionalNumber(n *int) *float64 {
+	if n == nil {
+		return nil
+	}
+	return number(*n)
+}
+
+// readSource reads the trials of a run's folder, from its trials.jsonl, or
+// of a file of lines, such as a kept baseline.
+func readSource(path string) ([]line, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		path = filepath.Join(path, trialsFile)
+	}
+	return readLines(path)
+}
+
+// parseArgs parses fs over args, with its flags before, between or after
+// the operands, and returns the operands.
+func parseArgs(fs *flag.FlagSet, args []string) ([]string, error) {
+	var operands []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return operands, nil
+		}
+		operands = append(operands, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+}
+
+// reportCommand is report: it reads a run's trials, from its folder or a
+// kept file, and prints its table, or its JSON under --json, and under
+// --html writes the curves of its trials to a page.
 func reportCommand(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("report", flag.ContinueOnError)
 	fs.SetOutput(out)
 	asJSON := fs.Bool("json", false, "print the report as JSON")
 	page := fs.String("html", "", "also write the curves of the run's trials to this HTML file")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() == 0 {
-		return errors.New("report: name a run's folder")
-	}
-	dir := fs.Arg(0)
-	// The flags may also come after the folder.
-	if err := fs.Parse(fs.Args()[1:]); err != nil {
-		return err
-	}
-	lines, err := readLines(filepath.Join(dir, trialsFile))
+	operands, err := parseArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	rep := summarize(lines)
+	if len(operands) != 1 {
+		return errors.New("report: name a run's folder or a kept file")
+	}
+	lines, err := readSource(operands[0])
+	if err != nil {
+		return err
+	}
 	if *page != "" {
-		if err := writePage(*page, filepath.Base(filepath.Clean(dir)), lines); err != nil {
+		head := pageHead{heading: "Curves of a run", title: filepath.Base(filepath.Clean(operands[0]))}
+		if err := writePage(*page, head, runTrials(lines)); err != nil {
 			return err
 		}
 	}
+	rep := summarize(lines)
 	if *asJSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
@@ -111,93 +196,70 @@ func readLines(path string) ([]line, error) {
 	return lines, sc.Err()
 }
 
-// summarize sums the lines per task, in the order tasks first appear, and
-// over all of them.
+// summarize reads the lines per task, in the order tasks first appear, and
+// totals them.
 func summarize(lines []line) runReport {
 	order, byTask := groupByTask(lines)
-	rep := runReport{Total: summaryOf(lines)}
+	rep := runReport{Total: totalOf(lines)}
 	for _, id := range order {
-		s := summaryOf(byTask[id])
-		s.Task = id
-		rep.Tasks = append(rep.Tasks, s)
+		rep.Tasks = append(rep.Tasks, summaryOf(id, byTask[id]))
 	}
-	rep.Total.Counts = nil
 	return rep
 }
 
-// summaryOf sums a set of trials.
-func summaryOf(lines []line) summary {
-	s := summary{Trials: len(lines)}
-	var results []metrics.Result
-	var requests []trace.Request
-	var wall []float64
-	for _, l := range lines {
-		m := l.Metrics
-		results = append(results, m)
-		requests = append(requests, l.Trace.Requests...)
-		s.add(m)
+// summaryOf reads one task's trials.
+func summaryOf(id string, lines []line) summary {
+	s := summary{Task: id, Trials: len(lines)}
+	results := make([]metrics.Result, len(lines))
+	for i, l := range lines {
+		results[i] = l.Metrics
+		if l.Metrics.Pass {
+			s.Passes++
+		}
+		if l.Metrics.FalseCompletion {
+			s.FalseCompletions++
+		}
 		if l.Trace.Process.TimedOut {
 			s.TimedOut++
 		}
-		if m.WallSeconds != nil {
-			wall = append(wall, *m.WallSeconds)
-		}
 	}
-	s.WallSeconds = mean(wall)
 	s.CostUSD = totalCost(results)
 	s.CostPerSuccess = metrics.CostPerSuccess(results)
-	s.CacheHitRate = metrics.CacheHitRate(requests)
-	s.addCurves(results)
+	s.Readings = spreadsOf(results)
 	return s
 }
 
-// addCurves takes the numbers of the trials' curves: the means of the
-// growth and the Tool Result share, and the sum of the cache breaks, over
-// the trials that report each.
-func (s *summary) addCurves(results []metrics.Result) {
-	var growth, share []float64
+// totalOf is the total of a run's trials.
+func totalOf(lines []line) total {
+	t := total{Trials: len(lines)}
+	results := make([]metrics.Result, len(lines))
+	for i, l := range lines {
+		results[i] = l.Metrics
+		if l.Metrics.Pass {
+			t.Passes++
+		}
+	}
+	t.CostUSD = totalCost(results)
+	t.CostPerSuccess = metrics.CostPerSuccess(results)
+	return t
+}
+
+// spreadsOf is the spread of each reading over the trials that report it.
+func spreadsOf(results []metrics.Result) map[string]metrics.Spread {
+	values := map[string][]float64{}
 	for _, m := range results {
-		if m.ContextGrowth != nil {
-			growth = append(growth, *m.ContextGrowth)
-		}
-		if m.ToolResultShare != nil {
-			share = append(share, *m.ToolResultShare)
-		}
-		if m.CacheBreaks != nil {
-			n := valueOf(s.CacheBreaks) + *m.CacheBreaks
-			s.CacheBreaks = &n
+		for _, r := range readingsOf(m) {
+			values[r.name] = append(values[r.name], r.value)
 		}
 	}
-	s.ContextGrowth, s.ToolResultShare = mean(growth), mean(share)
-}
-
-// valueOf is *p, or 0 when p is nil.
-func valueOf(p *int) int {
-	if p == nil {
-		return 0
+	if len(values) == 0 {
+		return nil
 	}
-	return *p
-}
-
-// add sums one trial's readings into s.
-func (s *summary) add(m metrics.Result) {
-	if m.Pass {
-		s.Passes++
+	out := make(map[string]metrics.Spread, len(values))
+	for name, vs := range values {
+		out[name] = *metrics.SpreadOf(vs)
 	}
-	if m.FalseCompletion {
-		s.FalseCompletions++
-	}
-	s.Requests += m.Requests
-	s.ToolCalls += m.ToolCalls
-	s.WastedCalls += m.WastedCalls
-	s.ToolErrors += m.ToolErrors
-	s.RecoveredErrors += m.RecoveredErrors
-	for name, n := range m.Counts {
-		if s.Counts == nil {
-			s.Counts = map[string]int{}
-		}
-		s.Counts[name] += n
-	}
+	return out
 }
 
 // totalCost is the sum of the trials' costs, absent when one is.
@@ -212,46 +274,126 @@ func totalCost(results []metrics.Result) *float64 {
 	return &total
 }
 
-// mean is the mean of xs, absent when there are none.
-func mean(xs []float64) *float64 {
-	if len(xs) == 0 {
-		return nil
+// readingOrder is the names of the readings of any of sets: the fixed ones
+// in the order of columns, then the others, the counts, by name.
+func readingOrder(sets ...map[string]metrics.Spread) []string {
+	fixed := map[string]bool{}
+	var order []string
+	for _, c := range columns {
+		fixed[c.key] = true
+		if anyHas(sets, c.key) {
+			order = append(order, c.key)
+		}
 	}
-	sum := 0.0
-	for _, x := range xs {
-		sum += x
+	others := map[string]bool{}
+	for _, set := range sets {
+		for name := range set {
+			if !fixed[name] {
+				others[name] = true
+			}
+		}
 	}
-	m := sum / float64(len(xs))
-	return &m
+	return append(order, slices.Sorted(maps.Keys(others))...)
 }
 
-// printReport prints the report as a table, one row per task and a row of
-// totals, with each task's counts under the table.
+// anyHas reports whether one of sets holds key.
+func anyHas(sets []map[string]metrics.Spread, key string) bool {
+	for _, set := range sets {
+		if _, ok := set[key]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// formatOf is how a reading's values are written: its column's way, or as
+// a plain number for a count.
+func formatOf(name string) func(float64) string {
+	for _, c := range columns {
+		if c.key == name {
+			return c.format
+		}
+	}
+	return plain
+}
+
+// printReport prints the report as a table, one row per task, each task's
+// counts under the table, and the run's total.
 func printReport(out io.Writer, rep runReport) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "TASK\tTRIALS\tPASS\tFALSE DONE\tWALL S\tREQUESTS\tCALLS\tWASTED\tERRORS (RECOVERED)\tCOST\tCOST/PASS\tCACHE HIT\tGROWTH/REQ\tCACHE BREAKS\tTOOL SHARE")
-	for _, s := range rep.Tasks {
-		printRow(w, s.Task, s)
+	titles := []string{"TASK", "PASS", "FALSE DONE"}
+	for _, c := range columns {
+		titles = append(titles, c.title)
 	}
-	printRow(w, "total", rep.Total)
+	fmt.Fprintln(w, strings.Join(titles, "\t"))
+	for _, s := range rep.Tasks {
+		fmt.Fprintln(w, strings.Join(rowOf(s), "\t"))
+	}
 	if err := w.Flush(); err != nil {
 		return err
 	}
 	for _, s := range rep.Tasks {
-		if len(s.Counts) > 0 {
-			fmt.Fprintf(out, "%s: %s\n", s.Task, countsText(s.Counts))
+		if counts := countsText(s.Readings); counts != "" {
+			fmt.Fprintf(out, "%s: %s\n", s.Task, counts)
 		}
 	}
+	fmt.Fprintln(out, totalText(rep.Total))
 	return nil
 }
 
-// printRow prints one row of the table.
-func printRow(w io.Writer, name string, s summary) {
-	fmt.Fprintf(w, "%s\t%d\t%d\t%d\t%s\t%d\t%d\t%d\t%d (%d)\t%s\t%s\t%s\t%s\t%s\t%s\n",
-		name, s.Trials, s.Passes, s.FalseCompletions, decimal(s.WallSeconds, "%.1f"),
-		s.Requests, s.ToolCalls, s.WastedCalls, s.ToolErrors, s.RecoveredErrors,
-		decimal(s.CostUSD, "$%.4f"), decimal(s.CostPerSuccess, "$%.4f"), percent(s.CacheHitRate),
-		decimal(s.ContextGrowth, "%.0f"), count(s.CacheBreaks), percent(s.ToolResultShare))
+// rowOf is one task's row of the table.
+func rowOf(s summary) []string {
+	cells := []string{s.Task, passText(s), strconv.Itoa(s.FalseCompletions)}
+	for _, c := range columns {
+		cells = append(cells, spreadCell(s.Readings, c.key))
+	}
+	return cells
+}
+
+// passText is a task's passes over its trials, as 2/3.
+func passText(s summary) string { return fmt.Sprintf("%d/%d", s.Passes, s.Trials) }
+
+// spreadCell writes the spread of a reading, or notReported when it is
+// absent.
+func spreadCell(readings map[string]metrics.Spread, name string) string {
+	s, ok := readings[name]
+	if !ok {
+		return notReported
+	}
+	return spreadText(s, formatOf(name))
+}
+
+// spreadText writes a spread as its median, followed by [min–max] when it
+// holds more than one value and they differ.
+func spreadText(s metrics.Spread, format func(float64) string) string {
+	text := format(s.Median)
+	if s.N > 1 && s.Min != s.Max {
+		text += " [" + format(s.Min) + "–" + format(s.Max) + "]"
+	}
+	return text
+}
+
+// countsText writes a task's counts as name=spread, ordered by name.
+func countsText(readings map[string]metrics.Spread) string {
+	var parts []string
+	for _, name := range readingOrder(readings) {
+		if !isColumn(name) {
+			parts = append(parts, name+"="+spreadCell(readings, name))
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// isColumn reports whether name is a fixed reading.
+func isColumn(name string) bool {
+	return slices.ContainsFunc(columns, func(c column) bool { return c.key == name })
+}
+
+// totalText writes the run's total: trials, passes, dollars spent and
+// dollars per pass.
+func totalText(t total) string {
+	return fmt.Sprintf("total: %d trials, %d passes, %s spent, %s per pass",
+		t.Trials, t.Passes, decimal(t.CostUSD, "$%.4f"), decimal(t.CostPerSuccess, "$%.4f"))
 }
 
 // count formats *n, or notReported when it is absent.
@@ -260,20 +402,6 @@ func count(n *int) string {
 		return notReported
 	}
 	return fmt.Sprintf("%d", *n)
-}
-
-// countsText writes counts as name=n, ordered by name.
-func countsText(counts map[string]int) string {
-	names := make([]string, 0, len(counts))
-	for name := range counts {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	parts := make([]string, len(names))
-	for i, name := range names {
-		parts[i] = fmt.Sprintf("%s=%d", name, counts[name])
-	}
-	return strings.Join(parts, " ")
 }
 
 // notReported is how the table shows a reading that is absent.
@@ -294,6 +422,19 @@ func percent(v *float64) string {
 	}
 	return fmt.Sprintf("%.0f%%", *v*100)
 }
+
+// plain writes a value with as many decimals as it needs, as a count or a
+// median of counts.
+func plain(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+
+// oneDecimal writes a value to one decimal.
+func oneDecimal(v float64) string { return fmt.Sprintf("%.1f", v) }
+
+// rounded writes a value rounded to a whole number.
+func rounded(v float64) string { return fmt.Sprintf("%.0f", v) }
+
+// cost writes an amount of US dollars to the hundredth of a cent.
+func cost(v float64) string { return fmt.Sprintf("$%.4f", v) }
 
 // listCommand is list: it prints every task with its suites and purpose.
 func listCommand(args []string, out io.Writer) error {

@@ -60,8 +60,9 @@ type runner struct {
 type line struct {
 	Task  string `json:"task"`
 	Trial int    `json:"trial"`
-	// Dir is the folder of the trial's raw output, under the run's folder.
-	Dir     string         `json:"dir"`
+	// Dir is the folder of the trial's raw output, under the run's folder;
+	// a kept line has none.
+	Dir     string         `json:"dir,omitempty"`
 	Metrics metrics.Result `json:"metrics"`
 	Trace   trace.Trace    `json:"trace"`
 }

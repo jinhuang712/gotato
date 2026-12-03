@@ -1,0 +1,54 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// keep writes a run's lines without the calls' arguments, the final text
+// and the folder, replaces a file of the same name, and report reads the
+// kept file as it reads the run.
+func TestKeepWritesABaseline(t *testing.T) {
+	run := writeRun(t, trialLine("t", 1, true, 4, 1, 2, ""), trialLine("t", 2, true, 6, 1, 3, ""))
+	dir := t.TempDir()
+	var out strings.Builder
+	for range 2 {
+		if err := keepCommand([]string{"--dir", dir, run, "v0.2"}, &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := filepath.Join(dir, "v0.2.jsonl")
+	if !strings.Contains(out.String(), "kept 2 lines in "+path) {
+		t.Errorf("keep printed %q", out.String())
+	}
+	kept, err := readLines(path)
+	if err != nil || len(kept) != 2 {
+		t.Fatalf("kept %d lines, %v; want 2, the file replaced", len(kept), err)
+	}
+	l := kept[0]
+	if l.Dir != "" || l.Trace.Final.Text != "" || l.Trace.Calls[0].Arguments != "" || l.Trace.Calls[0].Tool != "edit" {
+		t.Errorf("a kept line holds %+v", l)
+	}
+	var fromRun, fromKept strings.Builder
+	if err := reportCommand([]string{run}, &fromRun); err != nil {
+		t.Fatal(err)
+	}
+	if err := reportCommand([]string{path}, &fromKept); err != nil {
+		t.Fatal(err)
+	}
+	if fromRun.String() != fromKept.String() {
+		t.Errorf("the kept file reads\n%s\nand the run\n%s", fromKept.String(), fromRun.String())
+	}
+}
+
+// A name must be lowercase letters, digits, dots and dashes, starting with
+// a letter or a digit.
+func TestKeepRefusesABadName(t *testing.T) {
+	run := writeRun(t, trialLine("t", 1, true, 4, 1, 2, ""))
+	for _, name := range []string{"Base", "../x", ".hidden", "a b", ""} {
+		if err := keepCommand([]string{"--dir", t.TempDir(), run, name}, &strings.Builder{}); err == nil {
+			t.Errorf("the name %q was kept", name)
+		}
+	}
+}

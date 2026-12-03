@@ -18,7 +18,7 @@ task ──► adapter ──► trace ──► check ──► metrics ──�
 - A reading is compared with a kept baseline, never with an absolute number.
 - A run is as large as the change that asks for it.
 
-Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, and the commands `run`, `report` and `list`. A section below says so where its part is not built.
+Built on 2026-12-03: the task with one prompt or several, the adapter of the harness, the trace, the check, the counts, the metrics of one trial, the curves with their page, the reading of several trials, variants, and the commands `run`, `report`, `diff`, `keep` and `list`. A section below says so where its part is not built.
 
 ## Task
 
@@ -43,7 +43,7 @@ trace
 ├── marks      a compaction or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
-└── env        date, machine, commit, agent, model, effort, the rates used
+└── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used
 ```
 
 A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
@@ -56,7 +56,8 @@ The table groups the 40 metrics by what each needs, which is also the order they
 |---|---|---|
 | One trial of any agent | `D1.T1` · `D1.T5` · `D2.L1` · `D2.L3` · `D3.C1` · `D3.C2` · `D3.C3` · `D4.B1` | yes |
 | A curve over the requests of one trial | `D3.C4` · `D3.C6` | yes |
-| Several trials or a variant | `D1.T2` · `D1.T4` · `D1.T6` · `D1.T8` · `D2.L2` · `D3.C8` | no |
+| Several trials or a variant | `D1.T2` · `D1.T8` | yes |
+| A reading or a task that is not there yet | `D1.T4` · `D1.T6` · `D2.L2` · `D3.C8` | no |
 | A judge, a model that scores with a fixed prompt | `D1.T3` · `D3.C7` · `D4.B2` · `D4.B3` | no |
 | Other agents and models | `D1.T7` · `D5.S3` | no |
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
@@ -76,7 +77,7 @@ A trace holds one entry per request, and a curve is one field of it against the 
 | Growth by source | tokens added where Tool Results entered, less the reply before | the share of the growth that is Tool Results, an estimate (`D3.C6`) |
 | Spend | dollars so far | the cost |
 
-`report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts. Drawing two variants on the same axes waits for `diff`. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
+`report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts, and `diff --html` draws two runs on the same axes, a color per run. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
 
 ## Cost and the cap
 
@@ -84,7 +85,17 @@ The rates are those of the model catalog, and a result line records the rates it
 
 ## Variants, baselines and noise
 
-Not built. A variant is a name and what differs: the commit the headless command is built from, a model, an effort, or a variable. A baseline is a result the maintainer chose to keep, committed under `eval/baselines/`. A real model answers differently each time, so a reading is the median of several trials with its spread, and `diff` marks a change only outside the spread of both sides. It fails only when a task that passed fails in every trial.
+A real model answers differently each time, so a task is read over several trials: `report` gives each reading as the median of the trials, with the least and the greatest beside it where they differ, and the passes as a count of the trials.
+
+A variant is a name a run is given with `--variant`. What differs is read from the trials: the commit `gotato-run` was built from, which the binary itself carries, the model and the effort. A variant of the code is a `gotato-run` built from another branch and named with `--gotato-run`. A variable is no part of a variant yet, since none changes what the harness does.
+
+`diff` reads two runs side by side, a row per reading. The list shows its three rules.
+
+- It marks a reading only where the two spreads share no value and each side has 2 trials or more.
+- It fails only when a task that passed a trial on the first side passes none on the second.
+- It says which of the variant, the commit, the model and the effort differ between the two.
+
+A baseline is a run the maintainer chose to keep. `keep` writes its lines to `eval/baselines/`, without the arguments of the calls and the last text, which are half of a line and which no reading needs; `report` and `diff` read such a file as they read a run. No baseline is kept yet.
 
 ## What a change runs
 

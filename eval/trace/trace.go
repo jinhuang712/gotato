@@ -128,13 +128,18 @@ type Process struct {
 // Env is the setting the trial ran in.
 type Env struct {
 	// Date is when the trial started, in RFC 3339.
-	Date   string `json:"date,omitempty"`
-	OS     string `json:"os,omitempty"`
-	Arch   string `json:"arch,omitempty"`
+	Date string `json:"date,omitempty"`
+	OS   string `json:"os,omitempty"`
+	Arch string `json:"arch,omitempty"`
+	// Commit is the commit the agent's binary was built from, with "+dirty"
+	// when it held changes not committed.
 	Commit string `json:"commit,omitempty"`
-	Agent  string `json:"agent,omitempty"`
-	Model  string `json:"model,omitempty"`
-	Effort string `json:"effort,omitempty"`
+	// Variant is the name the run gave what it tries, such as a change of
+	// prompt or of a setting.
+	Variant string `json:"variant,omitempty"`
+	Agent   string `json:"agent,omitempty"`
+	Model   string `json:"model,omitempty"`
+	Effort  string `json:"effort,omitempty"`
 	// Rates are the prices the trial's cost is taken at, kept so that an old
 	// result reads the same after a price changes.
 	Rates *catalog.Rates `json:"rates,omitempty"`

@@ -139,17 +139,17 @@ func TestATrialPastItsLimitIsMarked(t *testing.T) {
 	}
 }
 
-// --dry-run prints the trials and runs none; a model with no rates is an
+// --dry-run prints the trials, with their variant, and runs none; a model with no rates is an
 // error before anything runs; --max-cost is required.
 func TestRunCommandChecksBeforeRunning(t *testing.T) {
 	root := t.TempDir()
 	stubTask(t, root, "a")
 	var out bytes.Buffer
-	args := []string{"--suite", "smoke", "--model", "anthropic/claude-haiku-5-5", "--max-cost", "0.1", "--tasks", root, "--trials", "2", "--dry-run"}
+	args := []string{"--suite", "smoke", "--model", "anthropic/claude-haiku-5-5", "--max-cost", "0.1", "--tasks", root, "--trials", "2", "--variant", "short-prompt", "--dry-run"}
 	if err := runCommand(context.Background(), args, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "a #2") || !strings.Contains(out.String(), "2 trials") {
+	if !strings.Contains(out.String(), "a #2") || !strings.Contains(out.String(), "2 trials") || !strings.Contains(out.String(), "variant=short-prompt") {
 		t.Errorf("dry run printed:\n%s", out.String())
 	}
 	noRates := []string{"--suite", "smoke", "--model", "nobody/nothing", "--max-cost", "0.1", "--tasks", root}

@@ -19,6 +19,7 @@ import (
 // runFlags are the flags of run.
 type runFlags struct {
 	suite, task, model, effort string
+	variant                    string
 	trials                     int
 	maxCost                    float64
 	tasks, extraTasks, out     string
@@ -35,6 +36,7 @@ func parseRunFlags(args []string, out io.Writer) (runFlags, error) {
 	fs.StringVar(&f.task, "task", "", "run this task")
 	fs.StringVar(&f.model, "model", "", "the model, as <provider>/<model>")
 	fs.StringVar(&f.effort, "effort", "", "the model's effort; empty is the agent's default")
+	fs.StringVar(&f.variant, "variant", "", "a name for what this run tries, kept in each trial")
 	fs.IntVar(&f.trials, "trials", 1, "trials of each task")
 	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required)")
 	fs.StringVar(&f.tasks, "tasks", "", "the folder of tasks (default eval/tasks of the repository)")
@@ -124,7 +126,8 @@ func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
 	for _, t := range tasks {
 		for i := 1; i <= f.trials; i++ {
 			n++
-			fmt.Fprintf(out, "%s #%d  model=%s effort=%s limit=%ds\n", t.ID, i, f.model, orDefault(f.effort, "-"), t.LimitSeconds)
+			fmt.Fprintf(out, "%s #%d  model=%s effort=%s variant=%s limit=%ds\n",
+				t.ID, i, f.model, orDefault(f.effort, "-"), orDefault(f.variant, "-"), t.LimitSeconds)
 		}
 	}
 	fmt.Fprintf(out, "%d trials, at most $%.2f\n", n, f.maxCost)
@@ -150,7 +153,7 @@ func newRunner(ctx context.Context, f runFlags, root string, rates catalog.Rates
 	fmt.Fprintf(out, "run %s\n", dir)
 	return &runner{
 		adapter: &adapter.Gotato{Binary: bin}, dir: dir, model: f.model, effort: f.effort,
-		trials: f.trials, maxCost: f.maxCost, env: baseEnv(root, rates), log: out,
+		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
 		checkLimit: checkLimit, grace: limitGrace,
 	}, nil
 }

@@ -1,13 +1,13 @@
 package main
 
 import (
+	"debug/buildinfo"
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
+	"runtime/debug"
 
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
@@ -97,20 +97,39 @@ func repoRoot() string {
 }
 
 // baseEnv is the setting every trial of a run records: the machine, the
-// repository's commit and the rates.
-func baseEnv(root string, rates catalog.Rates) trace.Env {
-	return trace.Env{OS: runtime.GOOS, Arch: runtime.GOARCH, Commit: commitOf(root), Rates: &rates}
+// commit gotato-run was built from, the variant the run tries and the rates.
+func baseEnv(binary, variant string, rates catalog.Rates) trace.Env {
+	return trace.Env{OS: runtime.GOOS, Arch: runtime.GOARCH, Commit: binaryCommit(binary), Variant: variant, Rates: &rates}
 }
 
-// commitOf is the commit checked out in root, or empty when it cannot be
-// read.
-func commitOf(root string) string {
-	if root == "" {
-		return ""
-	}
-	out, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+// binaryCommit is the commit the Go binary at path was built from, as its
+// build stamped it, or empty when it has no stamp.
+func binaryCommit(path string) string {
+	info, err := buildinfo.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(string(out))
+	return commitOfSettings(info.Settings)
+}
+
+// dirtySuffix marks a commit built with changes not yet committed.
+const dirtySuffix = "+dirty"
+
+// commitOfSettings is the vcs.revision of a build's settings, with
+// dirtySuffix when vcs.modified is true, or empty when there is none.
+func commitOfSettings(settings []debug.BuildSetting) string {
+	var revision string
+	modified := false
+	for _, s := range settings {
+		switch s.Key {
+		case "vcs.revision":
+			revision = s.Value
+		case "vcs.modified":
+			modified = s.Value == "true"
+		}
+	}
+	if revision != "" && modified {
+		revision += dirtySuffix
+	}
+	return revision
 }

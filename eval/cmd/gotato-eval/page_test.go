@@ -47,7 +47,7 @@ func smallRun() []line {
 // the curve, the marks of the trials, and colors for the dark scheme too.
 func TestThePageDrawsEachTasksCurves(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "curves.html")
-	if err := writePage(path, "run-1", smallRun()); err != nil {
+	if err := writePage(path, pageHead{heading: "Curves of a run", title: "run-1"}, runTrials(smallRun())); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)

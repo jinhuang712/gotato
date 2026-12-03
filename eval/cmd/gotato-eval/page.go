@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/eval/metrics"
@@ -11,7 +12,7 @@ import (
 )
 
 // pageStyle is the page's style: its colors are tokens, chosen again for a
-// dark scheme. The series colors are a categorical order, one per trial.
+// dark scheme. The series colors are a categorical order, one per trial or per side.
 const pageStyle = `:root{--page:#f9f9f9;--surface:#ffffff;--ink:#191919;--ink-2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;
 --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink-2:#9c9c9c;--grid:#303030;--axis:#474747;
@@ -35,7 +36,7 @@ table{border-collapse:collapse;font-size:12px;margin:6px 0;width:100%}
 th,td{text-align:right;padding:3px 6px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}
 th{color:var(--ink-2);font-weight:600}`
 
-// seriesColors is how many trials get a color of their own; later trials
+// seriesColors is how many series get a color of their own; later ones
 // repeat the order.
 const seriesColors = 8
 
@@ -62,23 +63,63 @@ type curve struct {
 	series   [][]*float64
 }
 
-// trialView is what a chart shows of one trial besides its values.
+// trialView is what a chart shows of one trial besides its values: who it
+// is, its color, its marks and where its prompts start.
 type trialView struct {
-	trial   int
+	trial int
+	// side is the run the trial belongs to on a page of two, else empty.
+	side    string
+	color   string
 	marks   []trace.Mark
 	prompts []promptStart
 }
 
-// writePage writes the curves of a run's trials as one HTML page to path:
-// per task, a chart of each curve over the request number, a line per
-// trial.
-func writePage(path, title string, lines []line) error {
+// name is how a mark or a dot names the trial: "trial 2", or "A trial 2"
+// on a page of two runs.
+func (v trialView) name() string {
+	return strings.TrimSpace(v.side + " trial " + strconv.Itoa(v.trial))
+}
+
+// legendLabel is the trial's entry in the legend: its side on a page of two
+// runs, else its name.
+func (v trialView) legendLabel() string { return orDefault(v.side, v.name()) }
+
+// drawnTrial is a trial as the page draws it: its line, and the side and
+// color the caller gives it.
+type drawnTrial struct {
+	line  line
+	side  string
+	color string
+}
+
+// runTrials is a run's trials as its own page draws them: each task's
+// trials in the order of the series colors.
+func runTrials(lines []line) []drawnTrial {
+	seen := map[string]int{}
+	out := make([]drawnTrial, len(lines))
+	for i, l := range lines {
+		out[i] = drawnTrial{line: l, color: colorOf(seen[l.Task])}
+		seen[l.Task]++
+	}
+	return out
+}
+
+// pageHead is what a page says it shows: its heading, and the title under
+// it and in the tab.
+type pageHead struct {
+	heading, title string
+}
+
+// writePage writes the curves of trials as one HTML page to path: per task,
+// a chart of each curve over the request number, a line per trial in the
+// color the caller gave it.
+func writePage(path string, head pageHead, trials []drawnTrial) error {
 	var b strings.Builder
 	b.WriteString("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"/>")
 	b.WriteString(`<meta name="viewport" content="width=device-width, initial-scale=1"/>`)
-	fmt.Fprintf(&b, "<title>Curves %s</title><style>%s</style></head><body><main>", html.EscapeString(title), pageStyle)
-	fmt.Fprintf(&b, "<h1>Curves of a run</h1><p>%s</p>", html.EscapeString(title))
-	order, groups := groupByTask(lines)
+	fmt.Fprintf(&b, "<title>Curves %s</title><style>%s</style></head><body><main>", html.EscapeString(head.title), pageStyle)
+	fmt.Fprintf(&b, "<h1>%s</h1><p>%s</p>", html.EscapeString(head.heading), html.EscapeString(head.title))
+	order, groups := groupBy(trials, func(d drawnTrial) string { return d.line.Task })
 	for _, id := range order {
 		writeTask(&b, id, groups[id])
 	}
@@ -89,30 +130,38 @@ func writePage(path, title string, lines []line) error {
 // groupByTask is the lines of each task, and the tasks in the order they
 // first appear.
 func groupByTask(lines []line) ([]string, map[string][]line) {
-	groups := map[string][]line{}
+	return groupBy(lines, func(l line) string { return l.Task })
+}
+
+// groupBy is the items of each key, and the keys in the order they first
+// appear.
+func groupBy[T any](items []T, key func(T) string) ([]string, map[string][]T) {
+	groups := map[string][]T{}
 	var order []string
-	for _, l := range lines {
-		if _, ok := groups[l.Task]; !ok {
-			order = append(order, l.Task)
+	for _, item := range items {
+		k := key(item)
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
 		}
-		groups[l.Task] = append(groups[l.Task], l)
+		groups[k] = append(groups[k], item)
 	}
 	return order, groups
 }
 
 // writeTask writes one task's section: its legend, its three charts and a
 // table of its trials.
-func writeTask(b *strings.Builder, id string, lines []line) {
+func writeTask(b *strings.Builder, id string, trials []drawnTrial) {
 	fmt.Fprintf(b, `<section><h2>%s</h2>`, html.EscapeString(id))
-	views := make([]trialView, len(lines))
+	views := make([]trialView, len(trials))
 	tokens := curve{title: "Prompt tokens", format: thousands}
 	cache := curve{title: "Share of the prompt read from the cache", format: percentOf, fixedMax: 1}
 	spend := curve{title: "Dollars so far", format: dollars}
-	for i, l := range lines {
-		views[i] = trialView{trial: l.Trial, marks: l.Trace.Marks, prompts: promptStarts(l.Trace.Requests)}
-		tokens.series = append(tokens.series, inputsOf(l.Trace.Requests))
-		cache.series = append(cache.series, metrics.CacheShare(l.Trace.Requests))
-		spend.series = append(spend.series, pointers(metrics.Spend(l.Trace), len(l.Trace.Requests)))
+	for i, d := range trials {
+		tr := d.line.Trace
+		views[i] = trialView{trial: d.line.Trial, side: d.side, color: d.color, marks: tr.Marks, prompts: promptStarts(tr.Requests)}
+		tokens.series = append(tokens.series, inputsOf(tr.Requests))
+		cache.series = append(cache.series, metrics.CacheShare(tr.Requests))
+		spend.series = append(spend.series, pointers(metrics.Spend(tr), len(tr.Requests)))
 	}
 	writeLegend(b, views)
 	for _, c := range []curve{tokens, cache, spend} {
@@ -120,15 +169,22 @@ func writeTask(b *strings.Builder, id string, lines []line) {
 		writeChart(b, c, views)
 		b.WriteString(`</figure>`)
 	}
-	writeTrialTable(b, lines)
+	writeTrialTable(b, views, trials)
 	b.WriteString(`</section>`)
 }
 
-// writeLegend writes the color of each trial and the kinds of marks.
+// writeLegend writes the color of each entry, a trial or a side, once, and
+// the kinds of marks.
 func writeLegend(b *strings.Builder, views []trialView) {
 	b.WriteString(`<div class="legend">`)
-	for i, v := range views {
-		fmt.Fprintf(b, `<span><svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" class="line" style="stroke:%s"/></svg>trial %d</span>`, colorOf(i), v.trial)
+	seen := map[string]bool{}
+	for _, v := range views {
+		label := v.legendLabel()
+		if seen[label] {
+			continue
+		}
+		seen[label] = true
+		fmt.Fprintf(b, `<span><svg width="18" height="8" aria-hidden="true"><line x1="1" y1="4" x2="17" y2="4" class="line" style="stroke:%s"/></svg>%s</span>`, v.color, html.EscapeString(label))
 	}
 	b.WriteString(`<span><svg width="10" height="14" aria-hidden="true"><line x1="5" y1="0" x2="5" y2="14" class="mark compaction"/></svg>compaction</span>`)
 	b.WriteString(`<span><svg width="10" height="14" aria-hidden="true"><line x1="5" y1="0" x2="5" y2="14" class="mark large_result"/></svg>Tool Result over one page</span>`)
@@ -136,13 +192,13 @@ func writeLegend(b *strings.Builder, views []trialView) {
 }
 
 // writeTrialTable writes the readings of each trial as a table, the
-// charts' numbers in text.
-func writeTrialTable(b *strings.Builder, lines []line) {
+// charts' numbers in text, each trial named with its side.
+func writeTrialTable(b *strings.Builder, views []trialView, trials []drawnTrial) {
 	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th></tr></thead><tbody>`)
-	for _, l := range lines {
-		m := l.Metrics
-		fmt.Fprintf(b, `<tr><td>%d</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
-			l.Trial, m.Pass, m.Requests, decimal(m.CostUSD, "$%.4f"), decimal(m.ContextGrowth, "%.0f"),
+	for i, d := range trials {
+		m := d.line.Metrics
+		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
+			html.EscapeString(views[i].name()), m.Pass, m.Requests, decimal(m.CostUSD, "$%.4f"), decimal(m.ContextGrowth, "%.0f"),
 			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate))
 	}
 	b.WriteString(`</tbody></table>`)
@@ -186,7 +242,7 @@ func pointers(values []float64, n int) []*float64 {
 	return out
 }
 
-// colorOf is the color of the i-th trial of a task.
+// colorOf is the i-th of the series colors.
 func colorOf(i int) string { return fmt.Sprintf("var(--s%d)", i%seriesColors+1) }
 
 // digitGroup is how many digits a thousands separator parts.
