@@ -155,6 +155,7 @@ func startsWith(list, prefix []string) bool {
 // or, after a merge, with the merged Segment and then the Segments that were
 // left, as they were.
 func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
+	t.Parallel()
 	for _, recap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
@@ -547,6 +548,7 @@ func withoutReadSegment(tools []string) []string {
 //
 // Gotato places no cache mark at the end of the last Segment (specs/compaction.md), so there is none to check.
 func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
+	t.Parallel()
 	for _, recap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})

@@ -24,6 +24,7 @@ func playLong(t *testing.T, task reftasks.Task) TaskReport {
 // window and fails 0 Runs for its size. The Context stays bounded: the size of
 // the request levels off instead of growing with the Session's age (M1).
 func TestALongSessionStaysWithinItsWindow(t *testing.T) {
+	t.Parallel()
 	turns := reftasks.LongSessionTurns
 	report := playLong(t, reftasks.LongSessionTask())
 	w := report.Window
