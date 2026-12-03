@@ -44,8 +44,9 @@ The person selects any text in the conversation with the pointer and copies it. 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**Stories** (1):
+**Stories** (2):
 
+- The person copies a paragraph of a report out of a reply, to paste it into a document.
 - The person copies a command out of a reply, to run it in a terminal.
 
 ---
@@ -78,7 +79,7 @@ A message can hold several lines. The composer grows smoothly with the text (up 
 
 ### F1.3.3: Paste an image or a file
 
-The person pastes an image or picks a file into the composer (`+`), and it goes to the model as a removable attachment chip with the message.
+The person pastes an image or picks a file into the composer (`+`), such as a photo, a PDF or an office document, and it goes to the model as a removable attachment chip with the message.
 
 ---
 

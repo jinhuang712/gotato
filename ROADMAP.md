@@ -48,7 +48,7 @@ Gotato Monorepo
 │   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)
     ├── ✅ CP1: A proof of concept, 2026-11-30
-    ├── ⬜ CP2: Documents · 🟨 CP3: Checks of the window · ⬜ CP4: Measures of the window
+    ├── 🟨 CP2: Documents · CP3: Checks of the window · ⬜ CP4: Measures of the window
     ├── 🟨 CP5: Conversation · ⬜ CP6: Install and first run · 🟨 CP7: Composer · 🟨 CP8: Tool calls
     └── 🟨 CP9: Sessions and folders · CP10: Inspection · CP11: Settings · ⬜ CP12: The look · CP13: Release of 0.1
 ```

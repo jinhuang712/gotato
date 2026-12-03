@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the window are checked on the maintainer's machine, a Mac with Apple silicon, and each result names its date. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
+The goals of the window are checked on macOS, Windows and Linux; every result so far was taken on a Mac with Apple silicon, the offscreen tests also run on Linux in CI, and each result names its date and its machine. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
 
 ---
 
@@ -51,9 +51,9 @@ Text typed through an input method reaches the composer as the person meant it.
 
 #### O6: Gotato Desktop carries a day of work
 
-The maintainer works a full day in Gotato Desktop (conversation-only Client, Daemon self-spawn, minimal 4 env tools + protocol tools, multi-agent delegation, Overview sidebar) without falling back to another agent tool.
+A person who is not a developer carries a full day of everyday work in Gotato Desktop, such as sorting a folder, reading a document, writing a report and running a script, from the first start on a new machine, without falling back to another agent tool.
 
-**Want**: Build a fast, lightweight general-purpose agent workbench for daily work.
+**Want**: Build a fast, lightweight general-purpose agent for everyday work.
 
 **Checks**:
 
@@ -61,7 +61,7 @@ The maintainer works a full day in Gotato Desktop (conversation-only Client, Dae
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../../../docs/harness/features/F3-tools.md)
 
-**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios.
+**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios, which include a first start with no key set, an image and a document handed over, and work that is not code.
 
 **Status**: ⬜
 
@@ -185,7 +185,7 @@ How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 - [6. Memory follows caches and leases, not manual cleanup](../../../docs/harness/DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
 
-**Against**: 4 desktop apps: Antigravity · Claude · Codex · OpenCode.
+**Against**: the 4 desktop apps of [C1: Memory against desktop agent apps](#c1-memory-against-desktop-agent-apps). Claude stands for a general desktop assistant, and the other three for agents built around code.
 
 **How**: Measured in 2 states: a new empty conversation · a long conversation left idle (`I2: A baseline of the four desktop apps`).
 

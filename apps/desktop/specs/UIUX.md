@@ -26,7 +26,7 @@ Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`)
 - **Motion answers an action:** A fold, a panel, the sidebar and the Composer move over `150` to `220 ms`, ease-out, when the person acts, and the view glides to the end of a reply. Nothing loops but the live line of a Run and the mark of a running conversation, which pulse by repainting themselves alone. A reply's words show as they arrive, with no fade. Text fades over `16pt` at the upper and lower edge of the stream.
 - **Conversation-only navigation (until `CP9`):** Left sidebar holds `New conversation`, a flat `Conversations` list, and `Settings` at its foot. Multi-Workspace sidebar trees and manual `Done`/`Archived` groups stay deferred.
 - **Controls stay where you type:** `+` attachment, inline `ModelSelector`, clickable `ContextRing`, and dynamic Send/Queue/Interrupt/Stop actions live in the floating Composer footer.
-- **Never block the person:** Zero tool-approval modals ([FEATURES.md → Not planned](../FEATURES.md#not-planned)). Live `ProgressView` and inline tool call lines keep supervision immediate.
+- **Never block the person:** Zero tool-approval modals ([FEATURES.md → Not planned](../FEATURES.md#not-planned)). Live `ProgressView` and inline tool call lines keep supervision immediate. That protects a person who watches and can judge a command; what protects one who cannot is open with the harness's tools.
 - **OS theme native:** Palettes derive from `x.Theme()` (Light & Dark); prototypes explore options in [prototype/](../prototype/README.md).
 
 ## Screens inventory
@@ -185,6 +185,8 @@ Opened via `Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail pag
 ## Menus and Context Menus
 
 ### OS Top Menu Bar
+
+The bar below is the one of macOS. On Windows and Linux the menus sit in the window, `Ctrl` takes the place of `⌘`, and a file is shown in its folder rather than in the Finder; the menus there are open.
 
 | Top Menu | Items (with non-obvious semantics explicit) |
 |---|---|

@@ -33,7 +33,7 @@ Each waits for a measurement or for the checkpoint that takes it.
 ### [P2][DISCUSSION] What bounds the shell tool
 
 - **Today**: no tool is confined. `read`, `write` and `edit` take a path anywhere, and `bash` starts in the Workspace and runs any command, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose this for now: no sandbox, and as few parts as can be. `write` and `edit` lost their limit to the Workspace and the Scratchpad that day: it stopped nothing a command could not do, and it kept the Agent from configuration outside the Workspace.
-- **Open**: what confines the tools, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
+- **Open**: what confines the tools, or gives a way back after a Run, such as undoing what it changed, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
 - **Waits for**: [CP6: Tools](ROADMAP.md#cp6-tools), since the harness serves people who cannot judge a command and Runs that nobody watches.
 - **For**: [CP6: Tools](ROADMAP.md#cp6-tools), [F3.4: Shell](../features/F3-tools.md#f34-shell).

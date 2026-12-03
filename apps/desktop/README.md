@@ -2,23 +2,25 @@
 
 ![Gotato Desktop](assets/hero.svg)
 
-> The native desktop client of Gotato's harness: one zero-cgo Go binary that draws its own window, with no webview.
+> A light, native agent for everyday work: hand it a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no webview.
 
 Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness inside the [Gotato](../../README.md) monorepo, and the binary that starts the harness's local Daemon. The harness under it has documents of its own, in [../../docs/harness/README.md](../../docs/harness/README.md). The desktop window (`window/`) draws native UI with zero cgo and zero webview.
 
 > [!NOTE]
-> A first cut of the app lives in this module, and nothing is released yet. It has been checked with fake models and offscreen tests only: it has not run with a real model or in a window on screen. [FEATURES.md](FEATURES.md) names what each part still lacks.
+> A first cut of the app lives in this module, and nothing is released yet. It has run with a real model in a window on screen on macOS; its tests run offscreen on macOS and, in CI, on Linux, and it has not run on Windows. [FEATURES.md](FEATURES.md) names what each part still lacks.
 
 ---
 
 ## Run
 
-Save a provider's key as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...` or `DEEPSEEK_API_KEY=...` (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [F4: Configuration](../../docs/harness/features/F4-configuration.md) describes it.
+The app is built from source for now, and an install for macOS, Windows and Linux is planned.
 
 ```sh
-scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app
+scripts/desktop-app.sh                # from the repository root: builds apps/desktop/build/Gotato.app on macOS
 (cd apps/desktop && go run ./cmd/gotato-desktop)        # the window, which finds the Daemon or starts it
 ```
+
+Then add a provider's key in Settings → Models. The key is kept as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...`, and a developer may write that line by hand (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [F4: Configuration](../../docs/harness/features/F4-configuration.md) describes it.
 
 The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Check both from the repository root with `scripts/check.sh harness apps/desktop`.
 
@@ -28,8 +30,8 @@ The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Chec
 
 The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each item:
 
-- 🪶 **Client–Daemon with self-spawn**: One zero-cgo Go binary runs the pure native UI Client and auto-spawns the local Daemon (`Detach`/`Reattach` and zero-downtime `NotWriter`/`Drain` upgrades).
-- 🖥️ **Native window**: Go draws every pixel with live `Progress`, collapsible tool cards, Steer/Interrupt/Stop controls, conversation-only navigation, and the `Overview` sidebar.
+- 🪶 **Work that outlives the window**: One Go binary opens the window and starts the agent's service in the background, so closing, crashing or updating the window loses no work (`Detach`, `Reattach`, and an upgrade that drains).
+- 🖥️ **A native window**: Go draws every pixel: replies as they arrive, each step the agent takes, the controls to steer or stop it, and what the model sees and costs.
 
 ---
 

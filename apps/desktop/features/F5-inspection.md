@@ -8,7 +8,7 @@ F5: Inspection
 └── F5.4: Session overview and progress — right Overview sidebar and conversation-window progress
 ```
 
-Inspection shows the person what the model is given and what it costs. It reads what Gotato already reports about a Session and computes nothing of its own ([UI/UX spec](../specs/UIUX.md#3-right-inspector-drawer-cp10--f5), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
+Inspection shows the person what the model is given and what it costs. It speaks in plain words first, such as how full the conversation is and what it has cost, and opens the detail a developer reads, such as the cache and the parts of a request, on demand. It reads what Gotato already reports about a Session and computes nothing of its own ([UI/UX spec](../specs/UIUX.md#3-right-inspector-drawer-cp10--f5), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
 
 ---
 

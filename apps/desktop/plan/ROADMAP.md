@@ -18,7 +18,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 ```text
 Roadmap
 ├── ✅ CP1: A proof of concept — one window on one Session with a real model
-├── ⬜ CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default
+├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default
 ├── 🟨 CP3: Checks of the window — offscreen tests, scripts of everyday work, the failures of a day
 ├── ⬜ CP4: Measures of the window — frame time, a long stay, the four desktop apps beside it
 ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open
@@ -63,9 +63,9 @@ One window on one Session reaches a real model, and a headless command runs one 
 
 ## CP2: Documents that serve the goal
 
-**Status**: ⬜
+**Status**: 🟨, the documents rewritten on 2026-12-03; the maintainer's reading is owed
 
-The documents of the app still describe one person's all-day workbench on a Mac. Every later checkpoint reads them first, so they are put right before the work they steer.
+The documents of the app described one person's all-day workbench on a Mac, and were rewritten on 2026-12-03 for the people it serves. Every later checkpoint reads them first, so they are put right before the work they steer.
 
 **Delivers** (5):
 

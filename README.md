@@ -37,7 +37,7 @@ This page states what Gotato commits to, and one rough comparison beside it. Not
 
 ### The desktop app
 
-A native window over the harness, for a person who works with agents all day.
+A native window over the harness, for anyone who hands everyday work to an agent.
 
 - **Minimal.** It is one executable with no cgo and no webview, and every screen is native UI drawn in Go. It has four built-in tools (read, write, edit and a shell), no approval prompts, and no state for a person to tidy by hand.
 - **Light.** One more Session starts no process: a Session is a goroutine while it works and a record on disk while it waits. An idle Session leaves memory and comes back whole, and the Daemon exits when nothing holds it. Its memory and idle CPU are measured beside other desktop agent apps, and the readings are published as they are.
