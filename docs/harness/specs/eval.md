@@ -121,7 +121,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 11 tasks, 8 chosen on 2026-12-03 and 3 added that day: one for a question the others left open, and 2 of everyday work. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 6, half of them everyday work: a folder to sort, a document to read and a report to write. The suite `edit` holds the 3 that change a file by `edit`.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 12 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, and 1 added on 2026-12-04 with `view`. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -136,3 +136,4 @@ The set is small and varied: each task is of another kind and is there for the c
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
 | Sort a Downloads folder of 19 files into 5 folders | `sort-downloads` | everyday, files | whether a file is opened when its name does not say what it is; files kept, none left behind |
 | Answer 3 questions from a lease whose addendum changes one answer | `read-a-lease` | everyday, a document | whether the Agent reads to the end of a document |
+| Name the code in 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels | `receipt-small-print` | everyday, an image | how the Agent gets to a detail an overview cannot read: views of a region, with `zoom`, in tiles, or shell commands |

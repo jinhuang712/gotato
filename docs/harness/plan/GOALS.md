@@ -285,7 +285,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 - [F3: Tools](../features/F3-tools.md)
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 
-**Problem set**: 11 tasks, 8 chosen on 2026-12-03 and 3 added that day, 2 of them everyday work, each of another kind and each for the clue it gives, listed under *The task set* in `specs/eval.md`; all are built.
+**Problem set**: 12 tasks, 8 chosen on 2026-12-03, 3 added that day, 2 of them everyday work, and 1 added on 2026-12-04 with `view`, each of another kind and each for the clue it gives, listed under *The task set* in `specs/eval.md`; all are built.
 
 **Formula**:
 
@@ -293,7 +293,7 @@ A versioned task set executed by the root `/eval/` pipeline across `D1`–`D6` s
 B1 = pass@1 (D1.T1) and pass^k (D1.T2) over tasks in /eval/ (+ private --extra-tasks overlay)
 ```
 
-**Last score**: 8 of the 11 tasks on 2026-12-03, with `claude-haiku-5-5`, 3 trials each: all 24 passed, so `pass^3` holds on each of the 8; `contradictory-tests`, `folder-rules` and `trace-a-setting` were not played that day.
+**Last score**: 8 of the 11 tasks of 2026-12-03, with `claude-haiku-5-5`, 3 trials each: all 24 passed, so `pass^3` holds on each of the 8; `contradictory-tests`, `folder-rules` and `trace-a-setting` were not played that day.
 
 ---
 
