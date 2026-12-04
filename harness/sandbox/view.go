@@ -18,7 +18,7 @@ import (
 const viewDescription = "Shows you an image file (PNG, JPEG, GIF or WebP; HEIC, TIFF and BMP are converted first), " +
 	"turned upright and shrunk to what you read in full. With region, it shows one part at full detail; with tiles, " +
 	"an overview and then every part at full detail, at several times the tokens; with zoom, what it shows enlarged " +
-	"a whole number of times, as far as you read in full. Places are in the upright image's own pixels, as the " +
+	"by the ratio you choose, as far as you read in full. Places are in the upright image's own pixels, as the " +
 	"result gives them. An image costs about width×height/750 tokens as it is sent."
 
 // viewTool is the view tool, held to one model's limits.
@@ -280,8 +280,9 @@ func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, s
 	for i, area := range areas {
 		width, height := v.t.limits.fit(area.Dx(), area.Dy())
 		part := shrink(img.SubImage(area).(*image.RGBA), width, height)
-		if times := v.t.limits.zoom(width, height, v.args.Zoom); times > 1 {
-			part, width, height = enlarge(part, times), width*times, height*times
+		if ratio := v.t.limits.zoom(width, height, v.args.Zoom); ratio > 1 {
+			width, height = int(float64(width)*ratio), int(float64(height)*ratio)
+			part = enlarge(part, width, height)
 		}
 		data, err := encodeImage(part, mime)
 		if err != nil {
@@ -318,8 +319,8 @@ func (v *viewing) describe(shots []shot) string {
 	if len(shots) > 1 {
 		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")
 	}
-	if zoom := v.args.Zoom; zoom > 1 && shots[0].width < shots[0].area.Dx()*zoom {
-		fmt.Fprintf(&b, "\nA zoom of %d would pass the largest image you read in full, so it is sent at this scale. "+
+	if zoom := v.args.Zoom; zoom > 1 && float64(shots[0].width+1) < float64(shots[0].area.Dx())*zoom {
+		fmt.Fprintf(&b, "\nA zoom of %g would pass the largest image you read in full, so it is sent at this scale. "+
 			"View a smaller region to enlarge it more.", zoom)
 	}
 	return b.String()

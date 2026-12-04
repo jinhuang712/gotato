@@ -127,33 +127,59 @@ func (l imageLimits) fit(width, height int) (int, int) {
 	return w, h
 }
 
-// zoom returns how many times a width×height image is enlarged when a call
-// asks for times: the most, up to times, that still fits l, and at least 1.
-func (l imageLimits) zoom(width, height, times int) int {
-	if times <= 1 || width <= 0 || height <= 0 {
+// zoom returns the ratio a width×height image is enlarged by when a call asks
+// for ratio: the largest, up to ratio, that still fits l, and at least 1.
+func (l imageLimits) zoom(width, height int, ratio float64) float64 {
+	if ratio <= 1 || width <= 0 || height <= 0 {
 		return 1
 	}
-	byPixels := int(math.Sqrt(float64(l.pixels) / float64(width*height)))
-	return max(1, min(times, l.edge/max(width, height), byPixels))
+	byEdge := float64(l.edge) / float64(max(width, height))
+	byPixels := math.Sqrt(float64(l.pixels) / float64(width*height))
+	return max(1, min(ratio, byEdge, byPixels))
 }
 
-// enlarge returns src with each pixel repeated times across and down, so
-// print stays as sharp as it is stored.
-func enlarge(src *image.RGBA, times int) *image.RGBA {
+// tap is where a target pixel lies in the source, along one axis: between the
+// pixels lo and hi, the share toward of the way from lo to hi.
+type tap struct {
+	lo, hi int
+	toward float64
+}
+
+// taps places m target pixels over n source pixels, from first.
+func taps(first, n, m int) []tap {
+	out := make([]tap, m)
+	for i := range out {
+		at := min(max((float64(i)+0.5)*float64(n)/float64(m)-0.5, 0), float64(n-1))
+		lo := int(at)
+		out[i] = tap{lo: first + lo, hi: first + min(lo+1, n-1), toward: at - float64(lo)}
+	}
+	return out
+}
+
+// enlarge returns src enlarged to width×height, each target pixel a blend of
+// the 4 source pixels around it.
+func enlarge(src *image.RGBA, width, height int) *image.RGBA {
 	b := src.Bounds()
-	out := image.NewRGBA(image.Rect(0, 0, b.Dx()*times, b.Dy()*times))
-	for y := range out.Rect.Dy() {
-		row := out.Pix[out.PixOffset(0, y):][:out.Stride]
-		if y%times != 0 {
-			copy(row, out.Pix[out.PixOffset(0, y-1):][:out.Stride])
-			continue
-		}
-		from := src.Pix[src.PixOffset(b.Min.X, b.Min.Y+y/times):]
-		for x := range out.Rect.Dx() {
-			copy(row[x*4:][:4], from[x/times*4:][:4])
+	out := image.NewRGBA(image.Rect(0, 0, width, height))
+	columns := taps(b.Min.X, b.Dx(), width)
+	for y, row := range taps(b.Min.Y, b.Dy(), height) {
+		for x, col := range columns {
+			upper := [2]int{src.PixOffset(col.lo, row.lo), src.PixOffset(col.hi, row.lo)}
+			lower := [2]int{src.PixOffset(col.lo, row.hi), src.PixOffset(col.hi, row.hi)}
+			o := out.PixOffset(x, y)
+			for c := range 4 {
+				top := between(src.Pix[upper[0]+c], src.Pix[upper[1]+c], col.toward)
+				bottom := between(src.Pix[lower[0]+c], src.Pix[lower[1]+c], col.toward)
+				out.Pix[o+c] = uint8(top + (bottom-top)*row.toward + 0.5)
+			}
 		}
 	}
 	return out
+}
+
+// between is the value the share toward of the way from a to b.
+func between(a, b uint8, toward float64) float64 {
+	return float64(a) + (float64(b)-float64(a))*toward
 }
 
 // decodeRGBA decodes data into an RGBA image whose bounds start at 0, 0.

@@ -231,17 +231,19 @@ func TestViewRegionOutside(t *testing.T) {
 	wantContains(t, r, "is not inside grid.png, which is 100×80 pixels upright")
 }
 
-// A zoom enlarges a region a whole number of times, each pixel repeated.
+// A zoom enlarges a region by its ratio, a whole number or not, each pixel a
+// blend of the pixels of the image around it.
 func TestViewZoom(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{X: 10, Y: 20, Width: 30, Height: 40}, Zoom: 3})
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{X: 10, Y: 20, Width: 30, Height: 40}, Zoom: 2.5})
 	img := images(t, r)[0]
-	red, green, _, _ := img.At(5, 4).RGBA()
-	if b := img.Bounds(); b.Dx() != 90 || b.Dy() != 120 || red>>8 != 11 || green>>8 != 21 {
-		t.Fatalf("sent %v with red %d green %d at 5, 4; want 90×120 with the pixel at 11, 21", b, red>>8, green>>8)
+	// The pixel at 37, 50 lies at 14.5, 19.7 of the region, which is 24.5, 39.7 of the image.
+	red, green, _, _ := img.At(37, 50).RGBA()
+	if b := img.Bounds(); b.Dx() != 75 || b.Dy() != 100 || red>>8 < 24 || red>>8 > 25 || green>>8 < 39 || green>>8 > 40 {
+		t.Fatalf("sent %v with red %d green %d at 37, 50; want 75×100 with the blend of 24.5, 39.7", b, red>>8, green>>8)
 	}
-	wantContains(t, r, "Image 1, the region: x=10 y=20 width=30 height=40, sent at 90×120 (scale 3).")
+	wantContains(t, r, "Image 1, the region: x=10 y=20 width=30 height=40, sent at 75×100 (scale 2.5).")
 }
 
 // A zoom past what the model reads in full is held to the most that fits,
@@ -250,10 +252,10 @@ func TestViewZoomHeldToTheLimits(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "small.png", encodePNG(t, gradient(40, 30)))
 	r := view(t, s, imageLimits{edge: 100, pixels: 1_000_000}, contract.ViewArgs{Path: "small.png", Zoom: 8})
-	if b := images(t, r)[0].Bounds(); b.Dx() != 80 || b.Dy() != 60 {
-		t.Fatalf("sent %v, want 80×60", b)
+	if b := images(t, r)[0].Bounds(); b.Dx() != 100 || b.Dy() != 75 {
+		t.Fatalf("sent %v, want 100×75", b)
 	}
-	wantContains(t, r, "sent at 80×60 (scale 2).", "A zoom of 8 would pass the largest image you read in full")
+	wantContains(t, r, "sent at 100×75 (scale 2.5).", "A zoom of 8 would pass the largest image you read in full")
 }
 
 // A zoom with tiles is refused.
