@@ -25,7 +25,7 @@ The table shows the harness as a service and the two places it is meant to run, 
                             ├── Session & Orchestration Service   multi-service ready in cloud)
                             ├── Service Registry (RCU atomic.Pointer + RefCount Connection Draining)
                             ├── MCP Pool Service (Shared MCP Servers & Resources via adapters/mcp)
-                            ├── Shared Sandbox / Execution Service (read, write, edit, bash, bg tasks)
+                            ├── Shared Sandbox / Execution Service (read, write, edit, bash, view, bg tasks)
                             ├── Store Service (Record persistence, Liveness, Claim/Epoch, snapshots)
                             └── Model Gateway (model bridge)
                                                                    │
@@ -42,7 +42,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, and the routes that start a Run on the Daemon's side |
 | `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
 | `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
-| `harness/sandbox` | The 4 environment tools and the background tasks |
+| `harness/sandbox` | The 4 environment tools, `view` and the background tasks |
 | `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
 | `harness/protocol` | The protocol tools `update_session` and `load_skill` |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
@@ -69,7 +69,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 | **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, JSONL output | Business logic, tool loops, state machines |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn_agent`/`send_message`/`read_agent`, parent/child metadata (`Session.Metadata`), `Notice` completion wakeups, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
-| **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`), background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
+| **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
 | **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `models` | UI-specific state; custom runtime forks; knowledge of a provider |
 | **Gotato Runtime** | the modules `models`, the root and `adapters/*` | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |
 

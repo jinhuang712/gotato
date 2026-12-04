@@ -42,7 +42,7 @@ Settings has an Appearance page: the theme (the system's, light or dark), the te
 
 ### Inspection
 
-A ring in the composer shows how full the model's context is, and a click on it opens a panel with the parts of the last request and the cache rate. The Overview pane shows the same, the cost so far, the files changed with their line counts, and those a command changed as new, changed or deleted, the files read, the skills loaded and the background tasks, each running one with Stop.
+A ring in the composer shows how full the model's context is, and a click on it opens a panel with the parts of the last request and the cache rate. The Overview pane shows the same, the cost so far, the files changed with their line counts, and those a command changed as new, changed or deleted, the files read and the images viewed, the skills loaded and the background tasks, each running one with Stop.
 
 The Context view (Shift+Command+I) lists every request of the conversation: input, cache read, cache write and output tokens, the time to the first token and the cost, with totals and the share of the input read from the cache. It lists the compactions, copies everything as JSON, and compacts on demand. Cost shows for a model whose rates the catalog or `models.json` gives.
 

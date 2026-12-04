@@ -70,7 +70,7 @@ Rather than bloating the environment toolset (file and content search run direct
 
 ## F3.4: Shell
 
-The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search run here with the commands of the system's shell, such as `find`, or `rg` and `fd` where they are installed, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`). Which shell runs on Windows is open. A command that runs past its timeout, or whose Run is stopped, ends with every process it started: on macOS and Linux its process group gets `SIGTERM` and, 2 seconds later, `SIGKILL`; on Windows its process tree is ended at once, since a console command there gets no signal it can end on cleanly. An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out, how to read just those, and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)). A command's result names the files of the Workspace it created, changed or deleted, found by the size and the modification time of each file before and after it, so the window lists them with the files a `write` changed; it counts no lines, since a file's earlier content is not kept, and leaves out the folders of Git, a background task, and a Workspace of more than 100,000 files.
+The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Service, supporting both synchronous commands and background long-running tasks (`Background tasks` tracked in the Daemon lease table). File discovery and text search run here with the commands of the system's shell, such as `find`, or `rg` and `fd` where they are installed, keeping the environment tool surface to 4 minimal tools (`read`, `write`, `edit`, `bash`) and `view` for a model that takes images. Which shell runs on Windows is open. A command that runs past its timeout, or whose Run is stopped, ends with every process it started: on macOS and Linux its process group gets `SIGTERM` and, 2 seconds later, `SIGKILL`; on Windows its process tree is ended at once, since a console command there gets no signal it can end on cleanly. An output past 16 KiB or 2,000 lines comes back as its start and its end, around a line that says which lines were left out, how to read just those, and names the file that holds all of it, in the Session's Scratchpad ([F3.6: Scratchpad](#f36-scratchpad)). A command's result names the files of the Workspace it created, changed or deleted, found by the size and the modification time of each file before and after it, so the window lists them with the files a `write` changed; it counts no lines, since a file's earlier content is not kept, and leaves out the folders of Git, a background task, and a Workspace of more than 100,000 files.
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:
@@ -120,7 +120,27 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 
 ## F3.7: View an image
 
-`view` gives the model an image a person hands over, such as a photo, a scanned receipt or a screenshot, and does the work on it that the model would otherwise script: a format the model cannot take is converted, a large image is shrunk, and a part of it can be cut out to see its detail. The image goes to the model inside the tool's result, which every wire carries since 2026-12-04, and stays in the Context until a compaction turns it into a line of text; the model views it again when it needs it. How `view` is designed is open ([How view is designed](../plan/TODO.md#p2discussion-how-view-is-designed)).
+`view` shows the model an image a person hands over, such as a photo, a scanned receipt or a screenshot, and does the work on it that the model would otherwise script. It is a tool of its own, so `read` returns text alone and a model that takes no image is offered no `view`. The image goes to the model inside the tool's result, and stays in the Context until a compaction turns it into a line of text; the model views it again when it needs it. The table shows what a call takes: one path, and what to show of the image.
+
+| Input | Shows |
+|---|---|
+| `path` alone | the whole image, shrunk to the largest its model reads in full |
+| `region` | one part, given in the image's own pixels, at full detail |
+| `tiles` | an overview, then every part at full detail, at several times the tokens |
+| `zoom` | the image or region enlarged a whole number of times, as far as the model reads in full |
+
+8 points settle the rest:
+
+- **The order**: a part is cut first, and what is still over the model's limit is then shrunk to it.
+- **The result's text**: it gives the image's format and size, each part sent, and the size and scale it was sent at, so the model sees what was shrunk and where to cut next.
+- **The limit**: the longest edge and the most pixels a model reads in full are facts of the model ([F4.1: Model and provider](F4-configuration.md#f41-model-and-provider)), since a model shrinks a larger image itself, which would make the reported scale wrong; a model that states none takes 1,568 pixels and 1.15 megapixels.
+- **Which model**: only a model whose facts say it takes images is offered `view`, since a model that takes none fails on every request once an image is in its Context.
+- **Unasked**: a photo is turned upright by its EXIF orientation, no metadata is sent, so a photo's location stays on the machine, and HEIC, TIFF and BMP are converted with `sips` on macOS, or refused with how to convert them elsewhere.
+- **One image a call**: the model views several images by several calls in one reply, and an image that cannot be read fails alone.
+- **Tiles**: neighboring tiles share a band a tenth of a tile wide, so a line of text an edge cuts is whole in one of them.
+- **Zoom**: the model asks for it, since an enlarged part costs more tokens; with it `claude-haiku-5-5` read 14-pixel print in a corner of a 4,032 by 3,024 photo in 3 requests in each of 4 runs on 2026-12-04, and without it in 5 to 8, enlarging the part with shell commands.
+
+Not built: after a change to a model that takes no image, an image already in the Context still goes to it, where it is to reach it as one line with the image's path.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
@@ -128,7 +148,7 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 
 **Stories** (2):
 
-- The person hands over a photo of a receipt, and the Agent views it whole, then the line with the total, and files the amount.
+- The person hands over a photo of a receipt, and the Agent views it whole, then the line with the total enlarged, and files the amount.
 - The person drops a screenshot of an error, and the Agent reads what it shows.
 
 ---

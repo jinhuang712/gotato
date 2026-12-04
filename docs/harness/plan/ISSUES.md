@@ -10,6 +10,8 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
+├── CP5 · Tools
+│   └── ⬜ I29: What view has not been tried on
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I20: Set Aside may need no warm-Session lease
 │   └── ⬜ I23: A message sent between two Runs starts a Run of its own
@@ -23,7 +25,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -135,3 +137,20 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
   - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
 - next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the first 4; draw the card in an offscreen frame.
+
+---
+
+## I29: What view has not been tried on
+
+- status: ⬜ open
+- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
+- type: test
+- why: On 2026-12-04 `view` went through 16 runs with two real models, all on one JPEG photo a script drew; its other paths ran in unit tests alone, on files the tests build. The list shows its 4 gaps.
+  - No photo from a phone was viewed: whether the JPEG that `sips` writes from a HEIC photo is already upright is not known, and if it is, `view` may turn it a second time.
+  - No real TIFF, BMP or WebP file went to a model.
+  - A history that calls `view`, sent in a request that no longer offers it, was accepted by Anthropic's wire; `openai-responses` and `openai-chat-completions` are not tried.
+  - The window shows a view's path and draws nothing of the image.
+- found: when `view` was built, 2026-12-04
+- touches:
+  - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
+- next: view a HEIC photo taken with a phone held upright and one held sideways, and a TIFF, a BMP and a WebP; send the history to a model of each of the other two wires, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).

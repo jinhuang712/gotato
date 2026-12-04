@@ -46,7 +46,7 @@ The documents described the harness as one person's daily workbench on a Mac, fo
 - `PROPOSAL.md`: *Who it is for* names the people who hand everyday work to an agent, Go developers and teams on servers, with no row for the maintainer and no "later"; its pains and risks are told from their side.
 - `features/F6-headless-command.md` and `GLOSSARY.md`: the headless command is a supported way to use the harness, for scripts and servers, and not a test tool alone.
 - `PHILOSOPHY.md`, `features/F3-tools.md` and *Risks* in `PROPOSAL.md`: refusing a prompt per call stays, and a boundary that protects a person who cannot judge a command, or a server nobody watches, is planned.
-- `features/F3-tools.md`, `features/F4-configuration.md`, `GLOSSARY.md` and `PHILOSOPHY.md`: everyday work beside code in the stories, a Workspace as any folder of work, the shell and its search as they work on each OS, and images and documents in what `read` plans to take.
+- `features/F3-tools.md`, `features/F4-configuration.md`, `GLOSSARY.md` and `PHILOSOPHY.md`: everyday work beside code in the stories, a Workspace as any folder of work, the shell and its search as they work on each OS, and images and documents in what the tools plan to take.
 - `features/F7-remote-and-extensions.md`, `FEATURES.md` and *What we don't want* in `PROPOSAL.md`: servers and extensions are commitments to their audiences, with no wait for one person's daily work.
 - `plan/GOALS.md`: Linux, Windows and a server are named as places the goals are checked, each open until it is measured.
 
@@ -135,16 +135,17 @@ A person brings the model they already pay for, and their rules and skills count
 
 The tools of everyday work: read what a person hands over, change files they can see, and run commands within a boundary that protects them.
 
-**Delivers** (4):
+**Delivers** (5):
 
-- [F3.7: View an image](../features/F3-tools.md#f37-view-an-image), designed first as a feature of its own ([How view is designed](TODO.md#p2discussion-how-view-is-designed)); every wire carries an image in a tool result since 2026-12-04.
+- [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, offered to a model that takes images, and every wire carries an image in a tool result; owed is the Context built anew at a change of model ([What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image)).
+- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on).
 - [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf), [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document), [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook) and [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck), each a feature of its own, designed after `view`.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
 
 **Exit criteria** (1):
 
-- `Tier 0` tests of the 4 environment tools, the protocol tools and crash recording pass.
+- `Tier 0` tests of the 4 environment tools, `view`, the protocol tools and crash recording pass.
 
 **Measure**: the suites `smoke` and `edit` against the base on each change of a tool or its description; the heavy evaluation of `edit` at the end.
 

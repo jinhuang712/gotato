@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 21 of the tree's 27 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 22 of the tree's 32 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -23,7 +23,7 @@ Features
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
-│   ├── ⬜ F3.7: View an image — an image to the model, converted, shrunk and cut by the tool; its design is open
+│   ├── 🚧 F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool; a change of model does not yet build the Context anew
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
 │   ├── ⬜ F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 │   ├── ⬜ F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working

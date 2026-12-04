@@ -44,7 +44,7 @@ Asking a language model to maintain file diffs, elapsed timers, active subproces
 | Responsibility | Owned by code | Owned by the model |
 |---|---|---|
 | Execution & resources | Lifecycle, live activity, changed/read files, loaded skills, MCP status, sub-agents, background tasks | Semantic conversation title, high-level status, optional step checklist |
-| Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`) plus crisp protocol tools | Composing the commands of the machine's own shell and scripts, and choosing when to delegate |
+| Tool surface | Four minimal environment primitives (`read`, `write`, `edit`, `bash`), `view` for a model that takes images, plus crisp protocol tools | Composing the commands of the machine's own shell and scripts, and choosing when to delegate |
 | Hard crash recovery | Ending the Run as interrupted, with no result made up for a dangling tool call | Inspecting real filesystem state on resume and deciding what comes next |
 
 Code does not decide for the model. It gives the model true information, keeps the state machine, and records and delivers Events; it starts no retry after a failure, resumes nothing after an interruption, and shows what the model reported as the model reported it.

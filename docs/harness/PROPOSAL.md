@@ -116,7 +116,7 @@ The goals group into four areas.
 ### Honest about state, tools, and failure
 
 - **Code facts separated from model intent:** Deterministic lifecycle, live execution activity, modified files, loaded skills, MCP status, sub-agent trees, and token/cache/cost math belong to code; the model reports only high-level title, intent status, and step progress.
-- **Minimal built-in environment tools:** Four general primitives (read, write, edit, and a shell inside the shared sandbox) handle everyday files, the images and documents a person hands over, commands, and search alongside explicit protocol tools for skills and multi-agent coordination.
+- **Minimal built-in environment tools:** Four general primitives (read, write, edit, and a shell inside the shared sandbox) handle everyday files, commands, and search; `view` shows a model that takes images the ones a person hands over; explicit protocol tools cover skills and multi-agent coordination.
 - **Zero-reload hot swap:** Editing a rule, skill, or MCP configuration swaps snapshots cleanly between Runs with connection draining, keeping in-flight prompt prefixes unbroken.
 - **Honest crash recording:** Unexpected process termination commits an explicit interruption marker on dangling tool calls and lets the model inspect real state and decide what to do, instead of replaying side effects blindly.
 
