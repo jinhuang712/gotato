@@ -15,8 +15,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -97,7 +99,11 @@ func view(t *testing.T, s *Sandbox, limits imageLimits, args contract.ViewArgs) 
 		t.Fatal(err)
 	}
 	use := models.ToolUse{SessionID: testSession, CallID: "c1", ToolID: contract.ToolView, Arguments: raw}
-	r, err := s.View(limits.edge, limits.pixels).Execute(context.Background(), use, nil)
+	tool := viewTool{s: s, limits: limitsOf(limits.edge, limits.pixels)}
+	if limits.bytes > 0 {
+		tool.limits.bytes = limits.bytes
+	}
+	r, err := tool.Execute(context.Background(), use, nil)
 	if err != nil {
 		t.Fatalf("view: %v", err)
 	}
@@ -255,7 +261,7 @@ func TestViewZoomHeldToTheLimits(t *testing.T) {
 	if b := images(t, r)[0].Bounds(); b.Dx() != 100 || b.Dy() != 75 {
 		t.Fatalf("sent %v, want 100×75", b)
 	}
-	wantContains(t, r, "sent at 100×75 (scale 2.5).", "A zoom of 8 would pass the largest image you read in full")
+	wantContains(t, r, "sent at 100×75 (scale 2.5).", "A zoom of 8 would pass your limit")
 }
 
 // The description states the limit of its model, and its examples are what a
@@ -452,18 +458,134 @@ func TestViewRefusesHugeImage(t *testing.T) {
 	wantContains(t, r, "20000×20000 pixels, more than")
 }
 
-// An image over the byte cap even within the limits is refused.
+// noise is a width×height image of random pixels, which no encoding makes
+// small: a PNG of it takes about 3 bytes a pixel.
+func noise(width, height int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(rng.Uint32())
+	}
+	for i := 3; i < len(img.Pix); i += 4 {
+		img.Pix[i] = 255
+	}
+	return img
+}
+
+// sentBytes is the bytes of the images of a result, and their MIME types.
+func sentBytes(r models.ToolResult) (int, []string) {
+	total, mimes := 0, []string(nil)
+	for _, part := range r.Content {
+		if part.Kind == models.ContentKindImage {
+			total += len(part.Data)
+			mimes = append(mimes, part.MIMEType)
+		}
+	}
+	return total, mimes
+}
+
+// A PNG that takes more bytes than a result holds, as a photograph saved as
+// a PNG does, is sent as a JPEG; a PNG within them stays a PNG.
+func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	limits := imageLimits{edge: 2576, pixels: 3_750_000, bytes: 400_000}
+	writeImage(t, ws, "photo.png", encodePNG(t, noise(500, 400)))
+	writeImage(t, ws, "scan.png", encodePNG(t, gradient(500, 400)))
+	for _, args := range []contract.ViewArgs{{Path: "photo.png"}, {Path: "photo.png", Region: &contract.ViewRegion{X: 10, Y: 10, Width: 480, Height: 380}}} {
+		r := view(t, s, limits, args)
+		wantStatus(t, r, models.ToolResultStatusOK)
+		if total, mimes := sentBytes(r); total > limits.bytes || len(mimes) != 1 || mimes[0] != mimeJPEG {
+			t.Errorf("%+v sent %d bytes as %v, want at most %d as a JPEG", args, total, mimes, limits.bytes)
+		}
+	}
+	r := view(t, s, limits, contract.ViewArgs{Path: "scan.png"})
+	if _, mimes := sentBytes(r); len(mimes) != 1 || mimes[0] != mimePNG {
+		t.Errorf("a PNG within the bytes was sent as %v, want a PNG", mimes)
+	}
+}
+
+// A JPEG within the model's pixels and over a result's bytes is encoded
+// again, not sent as it is stored.
+func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	var stored bytes.Buffer
+	if err := jpeg.Encode(&stored, noise(500, 400), &jpeg.Options{Quality: 100}); err != nil {
+		t.Fatal(err)
+	}
+	limits := imageLimits{edge: 2576, pixels: 3_750_000, bytes: stored.Len() - 1}
+	writeImage(t, ws, "fine.jpg", stored.Bytes())
+	r := view(t, s, limits, contract.ViewArgs{Path: "fine.jpg"})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if total, _ := sentBytes(r); total > limits.bytes || images(t, r)[0].Bounds().Dx() != 500 {
+		t.Errorf("sent %d bytes at %v, want at most %d at 500 wide", total, images(t, r)[0].Bounds(), limits.bytes)
+	}
+}
+
+// An image that takes more bytes than a result holds even as a JPEG is
+// refused, and the bytes of a call's images are counted together, so tiles
+// that pass them are refused too.
 func TestViewRefusesTooManyBytes(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	noise := image.NewNRGBA(image.Rect(0, 0, 1000, 1000))
-	rng := rand.New(rand.NewPCG(1, 2))
-	for i := range noise.Pix {
-		noise.Pix[i] = uint8(rng.Uint32())
-	}
-	writeImage(t, ws, "noise.png", encodePNG(t, noise))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "noise.png"})
+	writeImage(t, ws, "noise.png", encodePNG(t, noise(500, 400)))
+	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000, bytes: 20_000}, contract.ViewArgs{Path: "noise.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "over the 3670016 a model takes")
+	wantContains(t, r, "even as a JPEG", "over the 20000 a result holds", "View a smaller region of it")
+
+	limits := imageLimits{edge: 250, pixels: 50_000, bytes: 150_000}
+	whole := view(t, s, limits, contract.ViewArgs{Path: "noise.png"})
+	wantStatus(t, whole, models.ToolResultStatusOK)
+	tiled := view(t, s, limits, contract.ViewArgs{Path: "noise.png", Tiles: true})
+	wantStatus(t, tiled, models.ToolResultStatusFailed)
+	wantContains(t, tiled, "a result holds for each of its")
+}
+
+// The bytes a result holds of images fit one Message of the runtime, which
+// holds each image twice, in base64.
+func TestViewResultFitsOneMessage(t *testing.T) {
+	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: mimeJPEG, Data: make([]byte, maxResultImageBytes)}
+	text := models.ContentPart{Kind: models.ContentKindText, Text: strings.Repeat("x", 4096)}
+	result := models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{text, image}}
+	message := models.Message{Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}
+	encoded, err := json.Marshal(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limit := core.DefaultLimits().MaxMessageBytes; uint64(len(encoded)) > limit {
+		t.Fatalf("a result of %d bytes of images takes a Message of %d bytes, over the runtime's %d", maxResultImageBytes, len(encoded), limit)
+	}
+}
+
+// A file that is no image is refused from its head, not read whole.
+func TestViewReadsOnlyTheHeadOfAFileThatIsNoImage(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	const size = 256 << 20
+	path := filepath.Join(ws, "disk.img")
+	if err := os.WriteFile(path, []byte("no image\x00"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, size); err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "disk.img"})
+	runtime.ReadMemStats(&after)
+	wantStatus(t, r, models.ToolResultStatusFailed)
+	wantContains(t, r, "is not an image view shows")
+	if read := after.TotalAlloc - before.TotalAlloc; read > size/8 {
+		t.Errorf("view took %d bytes of memory to refuse a file of %d that is no image", read, size)
+	}
+}
+
+// The description names the formats view converts only where it converts them.
+func TestViewDescriptionNamesConversionOnlyOnMacOS(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	for system, want := range map[string]bool{"darwin": true, "linux": false, "windows": false} {
+		s.system = system
+		if got := strings.Contains(viewTool{s: s, limits: limitsOf(0, 0)}.Spec().Description, "HEIC"); got != want {
+			t.Errorf("on %s the description names HEIC: %v, want %v", system, got, want)
+		}
+	}
 }
 
 // A file that is no image is refused.

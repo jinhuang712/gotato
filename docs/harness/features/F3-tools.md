@@ -130,13 +130,14 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 | `zoom` | the image or region enlarged by a ratio the model chooses, such as 2.5, as far as the model reads in full |
 | `inspect` | no image: the format, the size in pixels, and what the same call sends without it, with its tokens |
 
-11 points settle the rest:
+12 points settle the rest:
 
 - **The order**: a part is cut first, and what is still over the model's limit is then shrunk to it.
 - **The result's text**: it gives the image's format and size, each part sent, and the size and scale it was sent at, so the model sees what was shrunk and where to cut next.
 - **The limit**: the longest edge and the most pixels a model reads in full are facts of the model ([F4.1: Model and provider](F4-configuration.md#f41-model-and-provider)), since a model shrinks a larger image itself, which would make the reported scale wrong; a model that states none takes 1,568 pixels and 1.15 megapixels.
 - **Which model**: only a model whose facts say it takes images is offered `view`, since a model that takes none fails on every request once an image is in its Context.
 - **Unasked**: a photo is turned upright by its EXIF orientation, no metadata is sent, so a photo's location stays on the machine, and HEIC, TIFF and BMP are converted with `sips` on macOS, or refused with how to convert them elsewhere.
+- **The bytes**: an image is sent in the format of its file, a PNG as a PNG, so the print of a screenshot stays sharp, and a PNG that takes more bytes than one result holds is sent as a JPEG, since a photograph saved as a PNG takes 5 times the bytes of its JPEG at the same tokens; a call whose images still take too many is refused with why ([I30: The tiles of a photograph pass what one result holds](../plan/ISSUES.md#i30-the-tiles-of-a-photograph-pass-what-one-result-holds)). A file that is no image is told from its first 512 bytes, and is not read whole.
 - **One image a call**: the model views several images by several calls in one reply, and an image that cannot be read fails alone.
 - **Tiles**: neighboring tiles share a band a tenth of a tile wide, so a line of text an edge cuts is whole in one of them.
 - **Zoom**: the model asks for it and chooses the ratio, since an enlarged part costs more tokens and the model knows what it reads with ease; with a zoom of whole numbers `claude-haiku-5-5` read 14-pixel print in a corner of a 4,032 by 3,024 photo in 3 requests in each of 4 runs on 2026-12-04, and without it in 5 to 8, enlarging the part with shell commands. Since the ratio is free, two models asked for whole numbers from 2 to 12 in each of 67 calls, and never for a fraction.

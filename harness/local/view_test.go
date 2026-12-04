@@ -5,7 +5,9 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -76,6 +78,47 @@ func TestAModelWithImagesViewsWithinItsLimits(t *testing.T) {
 	config, err := png.DecodeConfig(bytes.NewReader(part.Data))
 	if err != nil || config.Width != 40 || config.Height != 20 {
 		t.Fatalf("the image reached the model as %d×%d (%v), want 40×20", config.Width, config.Height, err)
+	}
+}
+
+// An image whose file is too large for one Message of the runtime, as a
+// photograph saved as a PNG is, reaches the model all the same: view sends it
+// as a JPEG, and the runtime keeps the result.
+func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "photo.png"})),
+		testkit.Text("seen"),
+	)
+	facts := models.ModelFacts{Images: true, ImageEdgePixels: 2576, ImagePixels: 3_750_000}
+	cfg, workspace := desk(t, factModel{FakeModel: model, facts: facts})
+	// Random pixels, as a photograph's, take a PNG about 3 bytes each: 1.9 MB here.
+	noise := image.NewNRGBA(image.Rect(0, 0, 900, 700))
+	rng := rand.New(rand.NewPCG(1, 2))
+	for i := range noise.Pix {
+		noise.Pix[i] = uint8(rng.Uint32())
+	}
+	for i := 3; i < len(noise.Pix); i += 4 {
+		noise.Pix[i] = 255 // opaque
+	}
+	var stored bytes.Buffer
+	if err := png.Encode(&stored, noise); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workspace, "photo.png"), stored.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "look at photo.png", model, 2)
+	part := lastImage(t, model.Requests()[1])
+	config, err := jpeg.DecodeConfig(bytes.NewReader(part.Data))
+	if err != nil || config.Width != 900 || config.Height != 700 || len(part.Data) >= stored.Len() {
+		t.Fatalf("a PNG of %d bytes reached the model as %d bytes, %d×%d (%v); want a smaller JPEG of 900×700",
+			stored.Len(), len(part.Data), config.Width, config.Height, err)
 	}
 }
 

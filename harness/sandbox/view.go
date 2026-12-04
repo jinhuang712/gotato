@@ -35,13 +35,18 @@ const pixelsPerToken = 750
 // viewDescription is the description of view that a model held to l reads:
 // what a call returns, the limit and the cost, then 3 calls on one photo with
 // what each sends, worked out as a call works it out.
-func viewDescription(l imageLimits) string {
+func viewDescription(l imageLimits, system string) string {
+	formats := "PNG, JPEG, GIF or WebP"
+	// The formats view converts are named only where it converts them.
+	if system == "darwin" {
+		formats += ", and HEIC, TIFF or BMP, converted first"
+	}
 	example := func(args string, what string, areaWidth, areaHeight int, zoom float64) string {
 		width, height := l.sent(areaWidth, areaHeight, zoom)
 		return "\n  {\"path\": \"photo.jpg\"" + args + "}\n  -> " + what + ", " + describeSent(areaWidth, width, height)
 	}
 	region := `, "region": ` + exampleRegion
-	return "Shows you an image file: PNG, JPEG, GIF or WebP, and HEIC, TIFF or BMP, converted first.\n\n" +
+	return "Shows you an image file: " + formats + ".\n\n" +
 		"Returns  The image, upright, and a line for each image sent: its rectangle of the file, the size sent, " +
 		"and the scale (pixels sent per pixel of the file).\n" +
 		fmt.Sprintf("Limit    %d pixels on the longer edge, and %g megapixels. A larger image is sent shrunk to fit, "+
@@ -70,7 +75,7 @@ func (s *Sandbox) View(edgePixels, pixels int) models.Tool {
 // Spec describes view, with the limit of its model in the description.
 func (t viewTool) Spec() models.ToolSpec {
 	spec := cloneSpec(t.s.viewSpec)
-	spec.Description = viewDescription(t.limits)
+	spec.Description = viewDescription(t.limits, t.s.system)
 	return spec
 }
 
@@ -143,8 +148,8 @@ func (v *viewing) run(path string) ([]shot, string) {
 		areas, failure := v.areas(area)
 		return planShots(areas, v.t.limits, v.args.Zoom), failure
 	}
-	if s, sent, failure := v.passThrough(); sent || failure != "" {
-		return []shot{s}, failure
+	if s, sent := v.passThrough(); sent {
+		return []shot{s}, ""
 	}
 	if v.pic.format.mime == mimeWebP {
 		if failure := v.convert(path, "WebP"); failure != "" {
@@ -160,18 +165,24 @@ func (v *viewing) load(path string) string {
 	if failure := checkFile(path); failure != "" {
 		return failure
 	}
+	// The head tells what the file is, so a file that is no image, of any size, is not read whole.
+	head, err := readHead(path)
+	if err != nil {
+		return fmt.Sprintf("Cannot read %s: %v.", path, err)
+	}
+	format := sniffImage(head)
+	switch {
+	case format.foreign:
+		return v.convert(path, format.name)
+	case format.mime == "":
+		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
+			"Inspect it with bash, for example: file %s", path, path)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Sprintf("Cannot read %s: %v.", path, err)
 	}
-	v.pic = picture{data: data, format: sniffImage(data)}
-	switch {
-	case v.pic.format.foreign:
-		return v.convert(path, v.pic.format.name)
-	case v.pic.format.mime == "":
-		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
-			"Inspect it with bash, for example: file %s", path, path)
-	}
+	v.pic = picture{data: data, format: format}
 	return v.measure()
 }
 
@@ -274,30 +285,19 @@ func (v *viewing) areas(area image.Rectangle) ([]image.Rectangle, string) {
 }
 
 // passThrough sends the file itself, its metadata dropped, when the call
-// asks for the whole image and the model reads it as it is stored; sent is
-// false when the image must be decoded first.
-func (v *viewing) passThrough() (s shot, sent bool, failure string) {
+// asks for the whole image, the model reads it as it is stored, and a result
+// holds its bytes; sent is false when the image must be decoded first.
+func (v *viewing) passThrough() (s shot, sent bool) {
 	p := v.pic
 	if v.args.Region != nil || v.args.Tiles || v.args.Zoom > 1 || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
-		return shot{}, false, ""
+		return shot{}, false
 	}
 	data, ok := stripMetadata(p.data, p.format.mime)
-	if !ok {
-		// A JPEG or PNG it cannot walk is decoded instead, which drops its metadata too.
-		return shot{}, false, ""
+	// A JPEG or PNG it cannot walk is decoded instead, which drops its metadata too, and so is one of too many bytes.
+	if !ok || len(data) > v.t.limits.bytes {
+		return shot{}, false
 	}
-	s = shot{area: image.Rect(0, 0, p.width, p.height), width: p.width, height: p.height, mime: p.format.mime, data: data}
-	return s, true, v.checkBytes(s)
-}
-
-// checkBytes returns why s is too large to send, or "".
-func (v *viewing) checkBytes(s shot) string {
-	// [LIMITATION] a provider refuses an image past its cap, and view shrinks no further than the model reads in full.
-	if len(s.data) > maxImageBytes {
-		return fmt.Sprintf("%s is %d bytes as sent at %s, over the %d a model takes. View a region of it, "+
-			"or shrink it with bash into $%s and view that.", v.args.Path, len(s.data), describeSize(s.width, s.height), maxImageBytes, contract.ScratchpadEnv)
-	}
-	return ""
+	return shot{area: image.Rect(0, 0, p.width, p.height), width: p.width, height: p.height, mime: p.format.mime, data: data}, true
 }
 
 // render decodes the picture, turns it upright and returns the images of
@@ -327,24 +327,35 @@ func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, s
 	if v.pic.format.mime == mimePNG || v.pic.format.mime == mimeGIF {
 		mime = mimePNG
 	}
+	// A result holds the images of a call together, so each has an equal share of its bytes.
+	budget := v.t.limits.bytes / len(areas)
 	shots := make([]shot, len(areas))
 	for i, area := range areas {
-		fitWidth, fitHeight := v.t.limits.fit(area.Dx(), area.Dy())
-		part := shrink(img.SubImage(area).(*image.RGBA), fitWidth, fitHeight)
-		width, height := v.t.limits.sent(area.Dx(), area.Dy(), v.args.Zoom)
-		if width > fitWidth {
-			part = enlarge(part, width, height)
-		}
-		data, err := encodeImage(part, mime)
+		s, err := v.encode(img, area, mime, budget)
 		if err != nil {
 			return nil, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
 		}
-		shots[i] = shot{area: area, width: width, height: height, mime: mime, data: data}
-		if failure := v.checkBytes(shots[i]); failure != "" {
-			return nil, failure
+		// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
+		if len(s.data) > budget {
+			return nil, describeTooManyBytes(v.args.Path, s, budget, len(areas))
 		}
+		shots[i] = s
 	}
 	return shots, ""
+}
+
+// encode is one image of the call: area of img, shrunk to fit the limits or
+// enlarged by the call's zoom, and encoded as mime, or as a JPEG when that
+// takes more than budget bytes.
+func (v *viewing) encode(img *image.RGBA, area image.Rectangle, mime string, budget int) (shot, error) {
+	fitWidth, fitHeight := v.t.limits.fit(area.Dx(), area.Dy())
+	part := shrink(img.SubImage(area).(*image.RGBA), fitWidth, fitHeight)
+	width, height := v.t.limits.sent(area.Dx(), area.Dy(), v.args.Zoom)
+	if width > fitWidth {
+		part = enlarge(part, width, height)
+	}
+	data, sent, err := encodeWithin(part, mime, budget)
+	return shot{area: area, width: width, height: height, mime: sent, data: data}, err
 }
 
 // result is the ok result of shots: a text part that describes them, then
@@ -375,7 +386,7 @@ func (v *viewing) describe(shots []shot) string {
 		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")
 	}
 	if zoom := v.args.Zoom; zoom > 1 && float64(shots[0].width+1) < float64(shots[0].area.Dx())*zoom {
-		fmt.Fprintf(&b, "\nA zoom of %g would pass the largest image you read in full, so it is sent at this scale. "+
+		fmt.Fprintf(&b, "\nA zoom of %g would pass your limit, so it is sent at this scale. "+
 			"View a smaller region to enlarge it more.", zoom)
 	}
 	return b.String()

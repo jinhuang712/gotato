@@ -3,25 +3,36 @@ package sandbox
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"image"
 	"image/draw"
 	_ "image/gif" // view decodes a GIF to send its first frame
 	"image/jpeg"
 	"image/png"
+	"io"
 	"math"
 	"net/http"
+	"os"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 const (
-	// maxImageBytes is the most bytes of one encoded image view sends.
-	maxImageBytes = 3584 * 1024
+	// maxResultImageBytes is the most bytes the images of one result take. The
+	// runtime keeps a result in one Message of at most 4 MiB, which holds
+	// each image twice, in base64: 8 bytes of the Message for every 3.
+	maxResultImageBytes = 1_500_000
 	// maxDecodePixels is the most pixels of an image view decodes: 4 bytes
 	// each in memory, and a copy to turn it upright.
 	maxDecodePixels = 100_000_000
 	// imageJPEGQuality is the quality an image view encodes as a JPEG is
-	// encoded at.
-	imageJPEGQuality = 85
+	// encoded at, and imageJPEGLowQuality the one it falls back to for an
+	// image that takes too many bytes at the first.
+	imageJPEGQuality    = 85
+	imageJPEGLowQuality = 70
+	// headBytes is the head of a file view reads to tell what it is.
+	headBytes = 512
 	// defaultImageEdge and defaultImagePixels are the limits of a model that
 	// states none: the largest image the common providers read in full.
 	defaultImageEdge   = 1568
@@ -90,13 +101,13 @@ func isHEIFBrand(brand string) bool {
 }
 
 // imageLimits are the longest edge and the most pixels of an image a model
-// reads in full.
-type imageLimits struct{ edge, pixels int }
+// reads in full, and the most bytes the images of one result take.
+type imageLimits struct{ edge, pixels, bytes int }
 
 // limitsOf returns the limits of a model, the defaults for those it does not
 // state.
 func limitsOf(edge, pixels int) imageLimits {
-	return imageLimits{edge: cmp.Or(edge, defaultImageEdge), pixels: cmp.Or(pixels, defaultImagePixels)}
+	return imageLimits{edge: cmp.Or(edge, defaultImageEdge), pixels: cmp.Or(pixels, defaultImagePixels), bytes: maxResultImageBytes}
 }
 
 // fits reports whether a width×height image is within l.
@@ -231,15 +242,59 @@ func decodeRGBA(data []byte) (*image.RGBA, error) {
 	return out, nil
 }
 
-// encodeImage encodes img as mime, a PNG or a JPEG.
-func encodeImage(img image.Image, mime string) ([]byte, error) {
+// encodeImage encodes img as mime, a PNG, or a JPEG at quality.
+func encodeImage(img image.Image, mime string, quality int) ([]byte, error) {
 	var out bytes.Buffer
 	if mime == mimePNG {
 		err := png.Encode(&out, img)
 		return out.Bytes(), err
 	}
-	err := jpeg.Encode(&out, img, &jpeg.Options{Quality: imageJPEGQuality})
+	err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality})
 	return out.Bytes(), err
+}
+
+// encodeWithin encodes img as mime, and when that takes more than budget
+// bytes, as a JPEG, at the quality view sends at and then at the lower one:
+// a photograph saved as a PNG takes 5 times the bytes of its JPEG. It returns
+// the first that fits, or the last when none does, with its MIME type.
+func encodeWithin(img image.Image, mime string, budget int) ([]byte, string, error) {
+	data, err := encodeImage(img, mime, imageJPEGQuality)
+	if err == nil && len(data) > budget && mime != mimeJPEG {
+		mime = mimeJPEG
+		data, err = encodeImage(img, mime, imageJPEGQuality)
+	}
+	if err == nil && len(data) > budget {
+		data, err = encodeImage(img, mime, imageJPEGLowQuality)
+	}
+	return data, mime, err
+}
+
+// describeTooManyBytes says why s, one of the images of a call on path, is
+// not sent: it takes more than the budget bytes each of them has.
+func describeTooManyBytes(path string, s shot, budget, images int) string {
+	holds := fmt.Sprintf("the %d a result holds", budget)
+	if images > 1 {
+		holds += fmt.Sprintf(" for each of its %d images", images)
+	}
+	return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over %s. "+
+		"View a smaller region of it, or shrink it with bash into $%s and view that.",
+		path, len(s.data), describeSize(s.width, s.height), holds, contract.ScratchpadEnv)
+}
+
+// readHead returns the first headBytes of the file at path, or all of a
+// shorter one.
+func readHead(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	head := make([]byte, headBytes)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, err
+	}
+	return head[:n], nil
 }
 
 // span is the source rows or columns, lo to hi-1, one target pixel averages.
