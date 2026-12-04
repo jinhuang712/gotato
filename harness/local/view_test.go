@@ -78,6 +78,71 @@ func TestAModelWithImagesViewsWithinItsLimits(t *testing.T) {
 	}
 }
 
+// After a change to a model that takes no images, an image a view left in the
+// Context reaches that model as one line with the image's path, the same in
+// every request, and a model that takes images sees the image again.
+func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
+	const seeing, blind = "anthropic/claude-haiku-5-5", "anthropic/claude-sonnet-5-5"
+	sees := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
+		testkit.Text("seen"),
+		testkit.Text("seen again"),
+	)
+	reads := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"))
+	cfg, workspace := desk(t, nil)
+	cfg.NewModel = func(model, _ string) (models.Model, error) {
+		if model == blind {
+			return factModel{FakeModel: reads}, nil
+		}
+		return factModel{FakeModel: sees, facts: models.ModelFacts{Images: true}}, nil
+	}
+	writePNG(t, filepath.Join(workspace, "wide.png"), 20, 10)
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	prompt := func(text, model string, on *testkit.FakeModel, calls int) {
+		t.Helper()
+		if err := s.client.Prompt(context.Background(), session.ID, contract.Prompt{Text: text, Model: model}); err != nil {
+			t.Fatalf("Prompt %q: %v", text, err)
+		}
+		eventually(t, text, func() bool { return on.Calls() >= calls && s.local.Leases().Runs == 0 })
+	}
+	prompt("look at wide.png", seeing, sees, 2)
+	prompt("what was it?", blind, reads, 1)
+	prompt("and its size?", blind, reads, 2)
+	prompt("look again", seeing, sees, 3)
+
+	line := "[image: " + filepath.Join(workspace, "wide.png") + ", not shown: this model takes no images]"
+	first, second := reads.Requests()[0], reads.Requests()[1]
+	for i, r := range []models.ModelRequest{first, second} {
+		result := viewResult(t, r)
+		if len(result) != 2 || result[1].Kind != models.ContentKindText || result[1].Text != line {
+			t.Fatalf("request %d to the model without images carries %+v, want the view's text and the line %q", i+1, result, line)
+		}
+	}
+	if slices.Contains(toolIDs(first), contract.ToolView) {
+		t.Fatalf("the model without images is offered view: %v", toolIDs(first))
+	}
+	if part := lastImage(t, sees.Requests()[2]); len(part.Data) == 0 {
+		t.Fatal("the model that takes images got the image back empty")
+	}
+}
+
+// viewResult returns the content of the first Tool Result of a request.
+func viewResult(t *testing.T, r models.ModelRequest) []models.ContentPart {
+	t.Helper()
+	for _, m := range r.Messages {
+		if m.ToolResult != nil {
+			return m.ToolResult.Content
+		}
+	}
+	t.Fatal("the request carries no Tool Result")
+	return nil
+}
+
 // lastImage returns the last image part of a request's Messages.
 func lastImage(t *testing.T, r models.ModelRequest) models.ContentPart {
 	t.Helper()

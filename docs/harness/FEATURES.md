@@ -23,7 +23,7 @@ Features
 │   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
 │   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
-│   ├── 🚧 F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool; a change of model does not yet build the Context anew
+│   ├── ✅ F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool, and a line of text to a model that takes none
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
 │   ├── ⬜ F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 │   ├── ⬜ F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working

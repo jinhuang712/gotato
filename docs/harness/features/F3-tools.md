@@ -129,7 +129,7 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 | `tiles` | an overview, then every part at full detail, at several times the tokens |
 | `zoom` | the image or region enlarged a whole number of times, as far as the model reads in full |
 
-8 points settle the rest:
+9 points settle the rest:
 
 - **The order**: a part is cut first, and what is still over the model's limit is then shrunk to it.
 - **The result's text**: it gives the image's format and size, each part sent, and the size and scale it was sent at, so the model sees what was shrunk and where to cut next.
@@ -139,8 +139,7 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 - **One image a call**: the model views several images by several calls in one reply, and an image that cannot be read fails alone.
 - **Tiles**: neighboring tiles share a band a tenth of a tile wide, so a line of text an edge cuts is whole in one of them.
 - **Zoom**: the model asks for it, since an enlarged part costs more tokens; with it `claude-haiku-5-5` read 14-pixel print in a corner of a 4,032 by 3,024 photo in 3 requests in each of 4 runs on 2026-12-04, and without it in 5 to 8, enlarging the part with shell commands.
-
-Not built: after a change to a model that takes no image, an image already in the Context still goes to it, where it is to reach it as one line with the image's path.
+- **A change of model**: after a change to a model that takes no image, each image of the Context reaches it as one line with the image's path, the same in every request, so only the first request to the new model misses the cache; the Record keeps the image, and a model that takes images sees it again.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)

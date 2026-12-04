@@ -105,6 +105,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Model:          m,
 		ModelName:      model,
 		Tools:          h.toolsFor(m),
+		Extensions:     extensionsFor(m),
 		ContextBuilder: h.cfg.ContextBuilder,
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},

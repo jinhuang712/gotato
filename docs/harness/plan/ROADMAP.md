@@ -137,7 +137,7 @@ The tools of everyday work: read what a person hands over, change files they can
 
 **Delivers** (5):
 
-- [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, offered to a model that takes images, and every wire carries an image in a tool result; owed is the Context built anew at a change of model ([What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image)).
+- ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, offered to a model that takes images, every wire carries an image in a tool result, and a model that takes none gets a line in its place; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
 - [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on).
 - [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf), [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document), [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook) and [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck), each a feature of its own, designed after `view`.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.

@@ -35,11 +35,10 @@ The backend comes first.
 
 ### [P2][DISCUSSION] What a change of model does to an image
 
-- **Today**: `view` is built, and offered only to a model that takes images ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)). An image it returned stays in the Context, so after a change to a model that takes none, the image still goes to that model.
-- **Decided (2026-12-04, the maintainer's reasoning)**: a change of model loses the cache whole, so the first request to the new model, and no request after it, builds the Context for what that model takes; every later request writes the same bytes. Each image in the Context reaches a model that takes none as one line with the image's path; the Record keeps the image, so a model that takes images sees it again. The same line carries an image the person hands to such a model.
-- **Tried (2026-12-04)**: Anthropic's wire accepted a history that calls a tool the request no longer offers; the other two wires are not tried ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)).
-- **Open**: what the window shows of a viewed image, which waits for the window's turn; and the task of `/eval/` that measures `view`, an image whose small print in one corner holds a number the answer must name.
-- **Next**: build the change of model, and run it with a real model whose configuration says it takes text alone.
+- **Today**: `view` is offered only to a model that takes images, and after a change to a model that takes none, each image of the Context reaches that model as one line with the image's path ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)). The maintainer's reasoning of 2026-12-04: a change of model loses the cache whole, so the first request to the new model, and no request after it, builds the Context for what that model takes.
+- **Tried (2026-12-04)**: one conversation of 4 prompts on Anthropic's wire, `claude-haiku-5-5` and `claude-sonnet-5-5` configured to take text alone. Every Run completed, the second request to the model without images read 2,715 of its 3,009 prompt tokens from the cache, and the first model saw the image again. In each of 4 runs the model without images took the earlier reply about the image for its own guess and said it had made the colors up, under 3 wordings of the line, one of which named the earlier model.
+- **Open**: whether a model is told that the model changed, since it reads the earlier replies as its own; the other two wires ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)); what the window shows of a viewed image, which waits for the window's turn; and the task of `/eval/` that measures `view`, an image whose small print in one corner holds a number the answer must name.
+- **Next**: the maintainer chooses what a model is told at a change of model.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
 ## Deferred discussions
