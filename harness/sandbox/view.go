@@ -14,12 +14,40 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// viewDescription is the description of view the model reads.
-const viewDescription = "Shows you an image file (PNG, JPEG, GIF or WebP; HEIC, TIFF and BMP are converted first), " +
-	"turned upright and shrunk to what you read in full. With region, it shows one part at full detail; with tiles, " +
-	"an overview and then every part at full detail, at several times the tokens; with zoom, what it shows enlarged " +
-	"by the ratio you choose, as far as you read in full. Places are in the upright image's own pixels, as the " +
-	"result gives them. An image costs about width×height/750 tokens as it is sent."
+// The photo, the region and the zoom the examples of view's description are
+// worked on. They are of no image a task holds, so a model that copies an
+// example lands on nothing, and the enlarged region fits a model that states
+// no limit.
+const (
+	exampleWidth, exampleHeight             = 6000, 4000
+	exampleRegion                           = `{"x": 1200, "y": 900, "width": 400, "height": 150}`
+	exampleRegionWidth, exampleRegionHeight = 400, 150
+	exampleZoom                             = 2.5
+)
+
+// megapixel is the pixels in a megapixel.
+const megapixel = 1_000_000
+
+// viewDescription is the description of view that a model held to l reads:
+// what a call returns, the limit and the cost, then 3 calls on one photo with
+// what each sends, worked out as a call works it out.
+func viewDescription(l imageLimits) string {
+	example := func(args string, what string, areaWidth, areaHeight int, zoom float64) string {
+		width, height := l.sent(areaWidth, areaHeight, zoom)
+		return "\n  {\"path\": \"photo.jpg\"" + args + "}\n  -> " + what + ", " + describeSent(areaWidth, width, height)
+	}
+	region := `, "region": ` + exampleRegion
+	return "Shows you an image file: PNG, JPEG, GIF or WebP, and HEIC, TIFF or BMP, converted first.\n\n" +
+		"Returns  The image, upright, and a line for each image sent: its rectangle of the file, the size sent, " +
+		"and the scale (pixels sent per pixel of the file).\n" +
+		fmt.Sprintf("Limit    %d pixels on the longer edge, and %g megapixels. A larger image is sent shrunk to fit, "+
+			"at a scale below 1.\n", l.edge, float64(l.pixels)/megapixel) +
+		"Cost     About width×height/750 tokens, at the size sent.\n\n" +
+		fmt.Sprintf("Examples, on a photo of %s pixels:", describeSize(exampleWidth, exampleHeight)) +
+		example("", "the whole image", exampleWidth, exampleHeight, 1) +
+		example(region, "the region", exampleRegionWidth, exampleRegionHeight, 1) +
+		example(region+fmt.Sprintf(`, "zoom": %g`, exampleZoom), "the region", exampleRegionWidth, exampleRegionHeight, exampleZoom)
+}
 
 // viewTool is the view tool, held to one model's limits.
 type viewTool struct {
@@ -34,8 +62,12 @@ func (s *Sandbox) View(edgePixels, pixels int) models.Tool {
 	return viewTool{s: s, limits: limitsOf(edgePixels, pixels)}
 }
 
-// Spec describes view.
-func (t viewTool) Spec() models.ToolSpec { return cloneSpec(t.s.viewSpec) }
+// Spec describes view, with the limit of its model in the description.
+func (t viewTool) Spec() models.ToolSpec {
+	spec := cloneSpec(t.s.viewSpec)
+	spec.Description = viewDescription(t.limits)
+	return spec
+}
 
 // picture is an image file as view reads it.
 type picture struct {
@@ -278,10 +310,10 @@ func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, s
 	}
 	shots := make([]shot, len(areas))
 	for i, area := range areas {
-		width, height := v.t.limits.fit(area.Dx(), area.Dy())
-		part := shrink(img.SubImage(area).(*image.RGBA), width, height)
-		if ratio := v.t.limits.zoom(width, height, v.args.Zoom); ratio > 1 {
-			width, height = int(float64(width)*ratio), int(float64(height)*ratio)
+		fitWidth, fitHeight := v.t.limits.fit(area.Dx(), area.Dy())
+		part := shrink(img.SubImage(area).(*image.RGBA), fitWidth, fitHeight)
+		width, height := v.t.limits.sent(area.Dx(), area.Dy(), v.args.Zoom)
+		if width > fitWidth {
 			part = enlarge(part, width, height)
 		}
 		data, err := encodeImage(part, mime)
@@ -312,9 +344,9 @@ func (v *viewing) describe(shots []shot) string {
 	var b strings.Builder
 	b.WriteString(v.describePicture())
 	for i, s := range shots {
-		fmt.Fprintf(&b, "\nImage %d, %s: x=%d y=%d width=%d height=%d, sent at %s (scale %.3g).",
+		fmt.Fprintf(&b, "\nImage %d, %s: x=%d y=%d width=%d height=%d, %s.",
 			i+1, v.label(i, len(shots)), s.area.Min.X, s.area.Min.Y, s.area.Dx(), s.area.Dy(),
-			describeSize(s.width, s.height), float64(s.width)/float64(max(1, s.area.Dx())))
+			describeSent(s.area.Dx(), s.width, s.height))
 	}
 	if len(shots) > 1 {
 		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")

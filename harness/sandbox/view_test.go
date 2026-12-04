@@ -258,6 +258,38 @@ func TestViewZoomHeldToTheLimits(t *testing.T) {
 	wantContains(t, r, "sent at 100×75 (scale 2.5).", "A zoom of 8 would pass the largest image you read in full")
 }
 
+// The description states the limit of its model, and its examples are what a
+// call sends under that limit: the two of a region are played here.
+func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	writeImage(t, ws, "photo.png", encodePNG(t, gradient(1700, 1100)))
+	var region contract.ViewRegion
+	if err := json.Unmarshal([]byte(exampleRegion), &region); err != nil {
+		t.Fatalf("the example's region: %v", err)
+	}
+	for _, c := range []struct {
+		limits       imageLimits
+		limit, whole string
+	}{
+		{limitsOf(0, 0), "1568 pixels on the longer edge, and 1.15 megapixels", "sent at 1313×875 (scale 0.219)"},
+		{limitsOf(2576, 3_750_000), "2576 pixels on the longer edge, and 3.75 megapixels", "sent at 2371×1581 (scale 0.395)"},
+	} {
+		description := viewTool{s: s, limits: c.limits}.Spec().Description
+		for _, want := range []string{c.limit, `{"path": "photo.jpg"}` + "\n  -> the whole image, " + c.whole} {
+			if !bytes.Contains([]byte(description), []byte(want)) {
+				t.Errorf("the description lacks %q:\n%s", want, description)
+			}
+		}
+		for _, zoom := range []float64{0, exampleZoom} {
+			r := view(t, s, c.limits, contract.ViewArgs{Path: "photo.png", Region: &region, Zoom: zoom})
+			line := "the region, " + describeSent(region.Width, images(t, r)[0].Bounds().Dx(), images(t, r)[0].Bounds().Dy())
+			if !bytes.Contains([]byte(description), []byte("-> "+line)) {
+				t.Errorf("a call with zoom %g sent %q, which the description's examples lack:\n%s", zoom, line, description)
+			}
+		}
+	}
+}
+
 // A zoom with tiles is refused.
 func TestViewZoomWithTiles(t *testing.T) {
 	s, ws := newTestSandbox(t)

@@ -42,6 +42,14 @@ The backend comes first.
 - **Open**: the other two wires ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)); and what the window shows of a viewed image, which waits for the window's turn.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
+### [P2][DISCUSSION] How a model finds a detail of an image
+
+- **Seen (2026-12-04)**: in 40 runs that read 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels, every run found it, and the requests past the third went to finding the place, not to the ratio of the zoom. The first region a model asked for held the print in about 15 of 39 runs, counted against a place we estimated and did not measure: the model reads the place off an overview sent at scale 0.555, and a region cut close misses. `claude-sonnet-5-5` asked a shell command for the image's size before it viewed it in 14 of 16 runs, and `claude-haiku-5-5` in 6 of 24; one run that knew the size skipped the overview and took 3 requests.
+- **Proposed (2026-12-04, the maintainer)**: `view`, and perhaps `read`, answer a file's attributes alone when asked, before anything is read.
+- **Open**: whether an answer of the format and the size alone, with no image, saves the shell command and the overview of about 5,000 tokens; and what makes a first region hold its detail.
+- **Next**: try `view` with the attributes alone, on the same scan and the same two models.
+- **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
+
 ### [P2][DISCUSSION] Which events the model is told of
 
 - **Stated (2026-12-04, the maintainer)**: whatever happens outside the model's view, such as a compaction, a change of model or an interruption, is an Event; the Record keeps it, and it is put in the Context where the model needs it, since the model cannot otherwise know that it happened.

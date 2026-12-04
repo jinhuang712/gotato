@@ -139,7 +139,8 @@ func (s *Sandbox) buildSpecs() error {
 			return err
 		}
 	}
-	s.viewSpec, err = specFor[contract.ViewArgs](contract.ToolView, viewDescription, models.ToolEffectRead, false)
+	// The description is the model's own, since it states the model's limit: viewTool.Spec writes it.
+	s.viewSpec, err = specFor[contract.ViewArgs](contract.ToolView, "", models.ToolEffectRead, false)
 	return err
 }
 

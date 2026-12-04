@@ -138,6 +138,22 @@ func (l imageLimits) zoom(width, height int, ratio float64) float64 {
 	return max(1, min(ratio, byEdge, byPixels))
 }
 
+// sent returns the size a width×height part of an image is sent at: shrunk to
+// fit l, then enlarged by ratio as far as l allows.
+func (l imageLimits) sent(width, height int, ratio float64) (int, int) {
+	w, h := l.fit(width, height)
+	if by := l.zoom(w, h, ratio); by > 1 {
+		return int(float64(w) * by), int(float64(h) * by)
+	}
+	return w, h
+}
+
+// describeSent says the size a part areaWidth pixels wide was sent at, and
+// its scale: the pixels sent for each pixel of the image.
+func describeSent(areaWidth, width, height int) string {
+	return fmt.Sprintf("sent at %s (scale %.3g)", describeSize(width, height), float64(width)/float64(max(1, areaWidth)))
+}
+
 // tap is where a target pixel lies in the source, along one axis: between the
 // pixels lo and hi, the share toward of the way from lo to hi.
 type tap struct {
