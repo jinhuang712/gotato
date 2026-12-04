@@ -28,6 +28,10 @@ const (
 // megapixel is the pixels in a megapixel.
 const megapixel = 1_000_000
 
+// pixelsPerToken is the pixels of an image a token stands for, in the
+// estimate the description gives a model.
+const pixelsPerToken = 750
+
 // viewDescription is the description of view that a model held to l reads:
 // what a call returns, the limit and the cost, then 3 calls on one photo with
 // what each sends, worked out as a call works it out.
@@ -44,6 +48,7 @@ func viewDescription(l imageLimits) string {
 			"at a scale below 1.\n", l.edge, float64(l.pixels)/megapixel) +
 		"Cost     About width×height/750 tokens, at the size sent.\n\n" +
 		fmt.Sprintf("Examples, on a photo of %s pixels:", describeSize(exampleWidth, exampleHeight)) +
+		"\n  {\"path\": \"photo.jpg\", \"inspect\": true}\n  -> no image: the format, the size in pixels, and what the call would send" +
 		example("", "the whole image", exampleWidth, exampleHeight, 1) +
 		example(region, "the region", exampleRegionWidth, exampleRegionHeight, 1) +
 		example(region+fmt.Sprintf(`, "zoom": %g`, exampleZoom), "the region", exampleRegionWidth, exampleRegionHeight, exampleZoom)
@@ -133,6 +138,10 @@ func (v *viewing) run(path string) ([]shot, string) {
 	area, failure := v.area()
 	if failure != "" {
 		return nil, failure
+	}
+	if v.args.Inspect {
+		areas, failure := v.areas(area)
+		return planShots(areas, v.t.limits, v.args.Zoom), failure
 	}
 	if s, sent, failure := v.passThrough(); sent || failure != "" {
 		return []shot{s}, failure
@@ -247,6 +256,23 @@ func (v *viewing) area() (image.Rectangle, string) {
 	return area, ""
 }
 
+// areas is the parts of the upright image the call sends: area, and with
+// tiles each tile of it after it.
+func (v *viewing) areas(area image.Rectangle) ([]image.Rectangle, string) {
+	areas := []image.Rectangle{area}
+	if !v.args.Tiles {
+		return areas, ""
+	}
+	tiles := planTiles(area, v.t.limits)
+	if tiles == nil {
+		return nil, fmt.Sprintf("%s would take more than %d tiles at full detail. View a region of it with tiles.", v.args.Path, maxTiles)
+	}
+	if len(tiles) > 1 {
+		areas = append(areas, tiles...)
+	}
+	return areas, ""
+}
+
 // passThrough sends the file itself, its metadata dropped, when the call
 // asks for the whole image and the model reads it as it is stored; sent is
 // false when the image must be decoded first.
@@ -287,18 +313,11 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	if err != nil {
 		return nil, fmt.Sprintf("Cannot decode the %s image %s: %v.", p.format.name, v.args.Path, err)
 	}
-	img := p.turn.turn(stored)
-	areas := []image.Rectangle{area}
-	if v.args.Tiles {
-		tiles := planTiles(area, v.t.limits)
-		if tiles == nil {
-			return nil, fmt.Sprintf("%s would take more than %d tiles at full detail. View a region of it with tiles.", v.args.Path, maxTiles)
-		}
-		if len(tiles) > 1 {
-			areas = append(areas, tiles...)
-		}
+	areas, failure := v.areas(area)
+	if failure != "" {
+		return nil, failure
 	}
-	return v.encodeAll(img, areas)
+	return v.encodeAll(p.turn.turn(stored), areas)
 }
 
 // encodeAll encodes each area of img, the first shrunk to fit the limits, or
@@ -332,6 +351,10 @@ func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, s
 // each image.
 func (v *viewing) result(shots []shot, meta map[string]string) models.ToolResult {
 	content := []models.ContentPart{{Kind: models.ContentKindText, Text: v.describe(shots)}}
+	if v.args.Inspect {
+		content[0].Text += describeInspected(shots)
+		return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
+	}
 	for _, s := range shots {
 		content = append(content, models.ContentPart{Kind: models.ContentKindImage, MIMEType: s.mime, Data: s.data})
 	}

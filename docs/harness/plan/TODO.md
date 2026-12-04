@@ -45,9 +45,10 @@ The backend comes first.
 ### [P2][DISCUSSION] How a model finds a detail of an image
 
 - **Seen (2026-12-04)**: in 40 runs that read 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels, every run found it, and the requests past the third went to finding the place, not to the ratio of the zoom. The first region a model asked for held the print in about 15 of 39 runs, counted against a place we estimated and did not measure: the model reads the place off an overview sent at scale 0.555, and a region cut close misses. `claude-sonnet-5-5` asked a shell command for the image's size before it viewed it in 14 of 16 runs, and `claude-haiku-5-5` in 6 of 24; one run that knew the size skipped the overview and took 3 requests.
-- **Proposed (2026-12-04, the maintainer)**: `view`, and perhaps `read`, answer a file's attributes alone when asked, before anything is read.
-- **Open**: whether an answer of the format and the size alone, with no image, saves the shell command and the overview of about 5,000 tokens; and what makes a first region hold its detail.
-- **Next**: try `view` with the attributes alone, on the same scan and the same two models.
+- **Decided (2026-12-04, the maintainer)**: `view` answers an image's attributes alone when a call inspects ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)), which the maintainer proposed for `view` and perhaps `read`; `read` waits, since no run has shown what its attributes would change.
+- **Open**: what makes a first region hold its detail. With `inspect`, the first region of `claude-sonnet-5-5` held the print in 1 of 6 runs, and it took 4 to 7 requests where 3 would do: it cuts a region of about 220 by 90 pixels and enlarges it 8 times, though a region of 1,000 by 400 costs about 533 tokens and a miss costs a request.
+- **Idea**: an image's format and size written beside its path when a person hands it over, so the model has them at no request; it waits for the window to attach images.
+- **Next**: the maintainer chooses whether to try a description that gives each example's tokens, so a model sees that a wide region is cheap.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
 ### [P2][DISCUSSION] Which events the model is told of

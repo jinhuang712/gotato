@@ -148,6 +148,28 @@ func (l imageLimits) sent(width, height int, ratio float64) (int, int) {
 	return w, h
 }
 
+// planShots is what a call would send of areas, measured and not encoded:
+// the answer of a call that inspects.
+func planShots(areas []image.Rectangle, l imageLimits, zoom float64) []shot {
+	shots := make([]shot, len(areas))
+	for i, a := range areas {
+		width, height := l.sent(a.Dx(), a.Dy(), zoom)
+		shots[i] = shot{area: a, width: width, height: height}
+	}
+	return shots
+}
+
+// describeInspected is the last line of the answer of a call that inspects:
+// that nothing was sent, and the tokens the images would cost.
+func describeInspected(shots []shot) string {
+	pixels := 0
+	for _, s := range shots {
+		pixels += s.width * s.height
+	}
+	return fmt.Sprintf("\nInspected: no image was sent. Without inspect, this call sends the above, about %d tokens.",
+		pixels/pixelsPerToken)
+}
+
 // describeSent says the size a part areaWidth pixels wide was sent at, and
 // its scale: the pixels sent for each pixel of the image.
 func describeSent(areaWidth, width, height int) string {

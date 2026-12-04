@@ -275,7 +275,8 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 		{limitsOf(2576, 3_750_000), "2576 pixels on the longer edge, and 3.75 megapixels", "sent at 2371×1581 (scale 0.395)"},
 	} {
 		description := viewTool{s: s, limits: c.limits}.Spec().Description
-		for _, want := range []string{c.limit, `{"path": "photo.jpg"}` + "\n  -> the whole image, " + c.whole} {
+		for _, want := range []string{c.limit, `{"path": "photo.jpg", "inspect": true}` + "\n  -> no image",
+			`{"path": "photo.jpg"}` + "\n  -> the whole image, " + c.whole} {
 			if !bytes.Contains([]byte(description), []byte(want)) {
 				t.Errorf("the description lacks %q:\n%s", want, description)
 			}
@@ -288,6 +289,46 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A call that inspects sends no image: it answers the format, the size, and
+// what the same call sends without inspect, in the words of that call.
+func TestViewInspect(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	writeImage(t, ws, "photo.jpg", encodeJPEG(t, gradient(4032, 3024)))
+	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	region := &contract.ViewRegion{X: 3500, Y: 2850, Width: 500, Height: 120}
+	for _, c := range []struct {
+		args contract.ViewArgs
+		want string
+	}{
+		{contract.ViewArgs{Path: "photo.jpg"}, `photo.jpg: JPEG, 4032×3024 pixels.
+Image 1, the whole image: x=0 y=0 width=4032 height=3024, sent at 2236×1677 (scale 0.555).
+Inspected: no image was sent. Without inspect, this call sends the above, about 4999 tokens.`},
+		{contract.ViewArgs{Path: "photo.jpg", Region: region, Zoom: 2.5}, `photo.jpg: JPEG, 4032×3024 pixels.
+Image 1, the region: x=3500 y=2850 width=500 height=120, sent at 1250×300 (scale 2.5).
+Inspected: no image was sent. Without inspect, this call sends the above, about 500 tokens.`},
+	} {
+		sent := view(t, s, limits, c.args)
+		c.args.Inspect = true
+		r := view(t, s, limits, c.args)
+		wantStatus(t, r, models.ToolResultStatusOK)
+		if len(r.Content) != 1 || r.Content[0].Text != c.want {
+			t.Errorf("inspect answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), r.Content[0].Text, c.want)
+		}
+		// The call without inspect says the same of what it sends, and sends it.
+		if said, _, _ := bytes.Cut([]byte(c.want), []byte("\nInspected")); sent.Content[0].Text != string(said) || len(sent.Content) != 2 {
+			t.Errorf("the call without inspect said, in %d parts:\n%s\nwant 2 parts:\n%s", len(sent.Content), sent.Content[0].Text, said)
+		}
+	}
+	tiled := view(t, s, limits, contract.ViewArgs{Path: "photo.jpg", Tiles: true, Inspect: true})
+	wantContains(t, tiled, "Image 5, tile 4 of 4: x=1909 y=1432 width=2123 height=1592, sent at 2123×1592 (scale 1).", "about 23025 tokens")
+	if len(tiled.Content) != 1 {
+		t.Errorf("inspect with tiles answered %d parts, want 1", len(tiled.Content))
+	}
+	// A region outside the image fails an inspection as it fails a view.
+	outside := view(t, s, limits, contract.ViewArgs{Path: "photo.jpg", Inspect: true, Region: &contract.ViewRegion{X: 4000, Y: 0, Width: 100, Height: 100}})
+	wantStatus(t, outside, models.ToolResultStatusFailed)
 }
 
 // A zoom with tiles is refused.

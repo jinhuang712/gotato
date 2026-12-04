@@ -120,6 +120,8 @@ type ViewArgs struct {
 	Region *ViewRegion `json:"region,omitempty" description:"Rectangle to send in place of the whole image, in pixels of the file, from its top-left corner. Default: the whole image"`
 	Tiles  bool        `json:"tiles,omitempty" description:"Default: false. Also send the image or region cut into tiles, each at scale 1. Several times the cost"`
 	Zoom   float64     `json:"zoom,omitempty" description:"Number, 1 or more. Default: 1. Factor that enlarges what is sent, up to the limit. Not with tiles"`
+	// Inspect answers what the call would send, and sends no image.
+	Inspect bool `json:"inspect,omitempty" description:"Default: false. Send no image: answer the file's format and size in pixels, and what this call would send"`
 }
 
 // ViewRegion is a rectangle of an image, in the upright image's own pixels.

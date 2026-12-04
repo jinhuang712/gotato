@@ -9,6 +9,7 @@
     {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
     {"name": "zoomed_views", "tool": "view", "args": "\"zoom\"\\s*:"},
     {"name": "tiled_views", "tool": "view", "args": "\"tiles\"\\s*:\\s*true"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
     {"name": "shell_calls", "tool": "bash"}
   ]
 }

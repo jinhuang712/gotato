@@ -128,8 +128,9 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 | `region` | one part, given in the image's own pixels, at full detail |
 | `tiles` | an overview, then every part at full detail, at several times the tokens |
 | `zoom` | the image or region enlarged by a ratio the model chooses, such as 2.5, as far as the model reads in full |
+| `inspect` | no image: the format, the size in pixels, and what the same call sends without it, with its tokens |
 
-10 points settle the rest:
+11 points settle the rest:
 
 - **The order**: a part is cut first, and what is still over the model's limit is then shrunk to it.
 - **The result's text**: it gives the image's format and size, each part sent, and the size and scale it was sent at, so the model sees what was shrunk and where to cut next.
@@ -140,6 +141,7 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 - **Tiles**: neighboring tiles share a band a tenth of a tile wide, so a line of text an edge cuts is whole in one of them.
 - **Zoom**: the model asks for it and chooses the ratio, since an enlarged part costs more tokens and the model knows what it reads with ease; with a zoom of whole numbers `claude-haiku-5-5` read 14-pixel print in a corner of a 4,032 by 3,024 photo in 3 requests in each of 4 runs on 2026-12-04, and without it in 5 to 8, enlarging the part with shell commands. Since the ratio is free, two models asked for whole numbers from 2 to 12 in each of 67 calls, and never for a fraction.
 - **The description**: the model reads it as a page of a manual: what a call returns, its own limit, the cost, and 3 calls on one photo with what each sends, on a photo and a region that no task holds, so a copied example lands on nothing. On 2026-12-04, with it, `claude-haiku-5-5` read the 14-pixel print in 3 or 4 requests in each of 6 runs, and with a description of one paragraph in 3 to 6; `claude-sonnet-5-5` showed no difference in 4 runs of each, and neither model enlarged anything to read a store's name in large print. A draft that put each example in its parameter took the first model 3 to 10 requests. The task of the same print, played 3 times a side before the description landed, took 4 requests with the paragraph and 4 to 6 with the page, so these runs do not settle which costs fewer requests; the page is kept for what it states, the model's limit and what each call sends.
+- **Inspect**: a model asks for an image's size before it views it, and without `inspect` it asks a shell command: on 2026-12-04 `claude-sonnet-5-5` did so in 5 of 6 runs, with a Python library the machine lacked, and each failed. With `inspect` both models asked `view` in each of 6 runs and no shell command for the size; `claude-haiku-5-5` then skipped the whole image in 4 of them, at a fifth less cost, `claude-sonnet-5-5` viewed it all the same at the cost it had before, and neither inspected to read a store's name in large print. The answer is that of the call without `inspect`, so one piece of code says what is sent.
 - **A change of model**: after a change to a model that takes no image, each image of the Context reaches it as one line with the image's path, the same in every request, so only the first request to the new model misses the cache; the Record keeps the image, and a model that takes images sees it again.
 
 - **Design**:
