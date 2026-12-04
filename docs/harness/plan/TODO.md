@@ -37,8 +37,9 @@ The backend comes first.
 
 - **Today**: `view` is offered only to a model that takes images, and after a change to a model that takes none, each image of the Context reaches that model as one line with the image's path ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)). The maintainer's reasoning of 2026-12-04: a change of model loses the cache whole, so the first request to the new model, and no request after it, builds the Context for what that model takes.
 - **Tried (2026-12-04)**: one conversation of 4 prompts on Anthropic's wire, `claude-haiku-5-5` and `claude-sonnet-5-5` configured to take text alone. Every Run completed, the second request to the model without images read 2,715 of its 3,009 prompt tokens from the cache, and the first model saw the image again. In each of 4 runs the model without images took the earlier reply about the image for its own guess and said it had made the colors up, under 3 wordings of the line, one of which named the earlier model.
-- **Open**: whether a model is told that the model changed, since it reads the earlier replies as its own; the other two wires ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)); and what the window shows of a viewed image, which waits for the window's turn.
-- **Next**: the maintainer chooses what a model is told at a change of model.
+- **Decided (2026-12-04, the maintainer)**: a change of model is an event like a compaction or an interruption, so the model is told of it and the Record keeps it: the new model gets a notice that names the model that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
+- **Tried (2026-12-04), with the notice**: in 4 more runs, under 2 wordings of the notice, the model without images still called the earlier reply its own guess, and the first model, back in the conversation, still corrected "its" reply. The notice tells the model what happened; how it reads the earlier replies stays the model's.
+- **Open**: the other two wires ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)); and what the window shows of a viewed image, which waits for the window's turn.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
 ## Deferred discussions

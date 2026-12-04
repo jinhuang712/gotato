@@ -32,15 +32,19 @@ type facts struct {
 	// byPerson says the person gave the title: the Agent's reports then
 	// leave it as it is.
 	byPerson bool
+	// ran says a Run of the Session was admitted, so model wrote its replies.
+	ran bool
 }
 
 // shownTitle is the title the list shows.
 func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
 
-// factsOf reads the facts of a Session from its metadata.
-func factsOf(metadata map[string]string) facts {
+// factsOf reads the facts of a Session from its metadata and the number of
+// its Runs.
+func factsOf(metadata map[string]string, runs int) facts {
 	model, effort := parseProfile(metadata[agentKey])
 	return facts{
+		ran:       runs > 0,
 		workspace: metadata[contract.SessionWorkspace],
 		title:     metadata[contract.SessionTitle],
 		parent:    metadata[contract.SessionParent],
@@ -67,6 +71,7 @@ func (h *Harness) remember(id string, f facts) facts {
 	if old, ok := h.sessions[id]; ok {
 		f.reported = old.reported
 		f.byPerson = f.byPerson || old.byPerson
+		f.ran = f.ran || old.ran
 	}
 	h.sessions[id] = &f
 	return f
@@ -84,7 +89,7 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 	if err != nil {
 		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	return h.remember(id, factsOf(doc.Metadata)), nil
+	return h.remember(id, factsOf(doc.Metadata, len(doc.Runs))), nil
 }
 
 // infoOf is the list entry of a Session.
@@ -115,7 +120,7 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, len(page.Infos))}
 	for _, info := range page.Infos {
-		f := h.remember(info.ID, factsOf(info.Metadata))
+		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
 		list.Sessions = append(list.Sessions, h.infoOf(info, f))
 	}
 	writeJSON(w, http.StatusOK, list)
@@ -150,7 +155,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	f := h.remember(info.ID, factsOf(info.Metadata))
+	f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
 	h.hub.send(contract.NoticeSessions)
 	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
 }

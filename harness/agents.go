@@ -2,6 +2,7 @@ package harness
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -73,6 +74,24 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
 	}
 	return model, effort, nil
+}
+
+// noticeModelChanged is the kind of the notice that tells a model it took a
+// conversation over from another.
+const noticeModelChanged = "model_changed"
+
+// noteModelChange tells the model of the Run about to start that the replies
+// before it were written by another model, when the Session ran on one. The
+// notice is kept in the Record and follows the prompt in the Context.
+func (h *Harness) noteModelChange(ctx context.Context, id string, f facts, model string) error {
+	if !f.ran || f.model == "" || f.model == model {
+		return nil
+	}
+	text := "The model answering this conversation changed from " + f.model + " to " + model +
+		". The replies above were written by " + f.model + ", which was shown the results of its tool calls in full; " +
+		"a result may be shown differently now."
+	_, err := h.runner.Notice(ctx, host.NoticeRequest{SessionID: id, Kind: noticeModelChanged, Text: text})
+	return err
 }
 
 // shownModel is a Session's model as the list names it: by its whole ID,

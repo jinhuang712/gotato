@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -88,7 +89,7 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 		testkit.Text("seen"),
 		testkit.Text("seen again"),
 	)
-	reads := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"))
+	reads := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"), testkit.Text("hello"))
 	cfg, workspace := desk(t, nil)
 	cfg.NewModel = func(model, _ string) (models.Model, error) {
 		if model == blind {
@@ -129,6 +130,35 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 	if part := lastImage(t, sees.Requests()[2]); len(part.Data) == 0 {
 		t.Fatal("the model that takes images got the image back empty")
 	}
+	// Each change of model is told once, in a notice the Record keeps, and a
+	// Session that never ran on another model is told nothing.
+	for i, want := range map[*models.ModelRequest]int{&sees.Requests()[0]: 0, &first: 1, &second: 1, &sees.Requests()[2]: 2} {
+		if got := modelChanges(*i); got != want {
+			t.Errorf("a request holds %d notices of a change of model, want %d", got, want)
+		}
+	}
+	other, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	if err := s.client.Prompt(context.Background(), other.ID, contract.Prompt{Text: "hello", Model: blind}); err != nil {
+		t.Fatalf("Prompt: %v", err)
+	}
+	eventually(t, "the first prompt of a new Session", func() bool { return reads.Calls() >= 3 && s.local.Leases().Runs == 0 })
+	if got := modelChanges(reads.Requests()[2]); got != 0 {
+		t.Errorf("a Session whose first prompt names a model holds %d notices of a change of model, want 0", got)
+	}
+}
+
+// modelChanges counts the notices of a change of model in a request.
+func modelChanges(r models.ModelRequest) int {
+	n := 0
+	for _, m := range r.Messages {
+		if m.Role == models.RoleNotice && strings.Contains(models.TextOf(m), `kind="model_changed"`) {
+			n++
+		}
+	}
+	return n
 }
 
 // viewResult returns the content of the first Tool Result of a request.

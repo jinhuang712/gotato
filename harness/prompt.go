@@ -106,6 +106,11 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
+	if err := h.noteModelChange(ctx, id, f, model); err != nil {
+		release()
+		h.unreserve(id)
+		return err
+	}
 	update := h.titleUpdate(id, p.Text)
 	request := host.RunRequest{SessionID: id, Agent: agent, Prompt: p.Text, Update: update}
 	if err := h.launch(request, release); err != nil {
@@ -333,7 +338,7 @@ func firstLine(text string) string {
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
-		f.model, f.effort = model, effort
+		f.model, f.effort, f.ran = model, effort, true
 		if title, ok := update[contract.SessionTitle]; ok {
 			f.title = title
 			if f.reported == title {
