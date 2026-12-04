@@ -17,8 +17,9 @@ import (
 // viewDescription is the description of view the model reads.
 const viewDescription = "Shows you an image file (PNG, JPEG, GIF or WebP; HEIC, TIFF and BMP are converted first), " +
 	"turned upright and shrunk to what you read in full. With region, it shows one part at full detail; with tiles, " +
-	"an overview and then every part at full detail, at several times the tokens. Places are in the upright image's " +
-	"own pixels, as the result gives them. An image costs about width×height/750 tokens."
+	"an overview and then every part at full detail, at several times the tokens; with zoom, what it shows enlarged " +
+	"a whole number of times, as far as you read in full. Places are in the upright image's own pixels, as the " +
+	"result gives them. An image costs about width×height/750 tokens as it is sent."
 
 // viewTool is the view tool, held to one model's limits.
 type viewTool struct {
@@ -90,6 +91,10 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 // run reads the image at path and returns the images to send, or why it
 // cannot.
 func (v *viewing) run(path string) ([]shot, string) {
+	// [CONTRACT] zoom enlarges the one image a call shows, so it is refused with tiles, which show several at full detail.
+	if v.args.Tiles && v.args.Zoom > 1 {
+		return nil, "zoom enlarges one image, and tiles show several at full detail. View one region with zoom, or the tiles without it."
+	}
 	if failure := v.load(path); failure != "" {
 		return nil, failure
 	}
@@ -215,7 +220,7 @@ func (v *viewing) area() (image.Rectangle, string) {
 // false when the image must be decoded first.
 func (v *viewing) passThrough() (s shot, sent bool, failure string) {
 	p := v.pic
-	if v.args.Region != nil || v.args.Tiles || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
+	if v.args.Region != nil || v.args.Tiles || v.args.Zoom > 1 || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
 		return shot{}, false, ""
 	}
 	data, ok := stripMetadata(p.data, p.format.mime)
@@ -264,8 +269,8 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	return v.encodeAll(img, areas)
 }
 
-// encodeAll encodes each area of img, the first shrunk to fit the limits and
-// the rest at full scale.
+// encodeAll encodes each area of img, the first shrunk to fit the limits, or
+// enlarged by the call's zoom, and the rest at full scale.
 func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, string) {
 	mime := mimeJPEG
 	if v.pic.format.mime == mimePNG || v.pic.format.mime == mimeGIF {
@@ -274,7 +279,11 @@ func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, s
 	shots := make([]shot, len(areas))
 	for i, area := range areas {
 		width, height := v.t.limits.fit(area.Dx(), area.Dy())
-		data, err := encodeImage(shrink(img.SubImage(area).(*image.RGBA), width, height), mime)
+		part := shrink(img.SubImage(area).(*image.RGBA), width, height)
+		if times := v.t.limits.zoom(width, height, v.args.Zoom); times > 1 {
+			part, width, height = enlarge(part, times), width*times, height*times
+		}
+		data, err := encodeImage(part, mime)
 		if err != nil {
 			return nil, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
 		}
@@ -308,6 +317,10 @@ func (v *viewing) describe(shots []shot) string {
 	}
 	if len(shots) > 1 {
 		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")
+	}
+	if zoom := v.args.Zoom; zoom > 1 && shots[0].width < shots[0].area.Dx()*zoom {
+		fmt.Fprintf(&b, "\nA zoom of %d would pass the largest image you read in full, so it is sent at this scale. "+
+			"View a smaller region to enlarge it more.", zoom)
 	}
 	return b.String()
 }

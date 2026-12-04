@@ -119,6 +119,7 @@ type ViewArgs struct {
 	Path   string      `json:"path" description:"Path of the image file, absolute or relative to the workspace"`
 	Region *ViewRegion `json:"region,omitempty" description:"The part of the image to show at full detail, in the upright image's own pixels"`
 	Tiles  bool        `json:"tiles,omitempty" description:"Show an overview, then every part of the image or region at full detail, in tiles"`
+	Zoom   int         `json:"zoom,omitempty" description:"Enlarge the image or region this many times, 2 or more, to read small print; not with tiles"`
 }
 
 // ViewRegion is a rectangle of an image, in the upright image's own pixels.
