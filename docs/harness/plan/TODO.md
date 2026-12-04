@@ -48,7 +48,8 @@ The backend comes first.
 - **Decided (2026-12-04, the maintainer)**: `view` answers an image's attributes alone when a call inspects ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)), which the maintainer proposed for `view` and perhaps `read`; `read` waits, since no run has shown what its attributes would change.
 - **Open**: what makes a first region hold its detail. With `inspect`, the first region of `claude-sonnet-5-5` held the print in 1 of 6 runs, and it took 4 to 7 requests where 3 would do: it cuts a region of about 220 by 90 pixels and enlarges it 8 times, though a region of 1,000 by 400 costs about 533 tokens and a miss costs a request.
 - **Idea**: an image's format and size written beside its path when a person hands it over, so the model has them at no request; it waits for the window to attach images.
-- **Next**: the maintainer chooses whether to try a description that gives each example's tokens, so a model sees that a wide region is cheap.
+- **Tried and not kept (2026-12-04)**: the tokens of each image, written in every line of an answer and of the description's examples, so that a model would see a wide region is cheap. In 6 runs of each model a side, the regions grew smaller, not wider: their median fell from 43,200 to 12,300 pixels for `claude-haiku-5-5` and from 24,000 to 12,000 for `claude-sonnet-5-5`, the first region held the print in 3 of 6 runs where it had in 5, and in 0 of 6 where it had in 1, and the second model took 6.17 requests a run where it had taken 5.17. A model shown a price cuts closer.
+- **Next**: the maintainer chooses whether the miss is worth another try; every run so far found the print, at 1 to 4 requests past the 3 it needs.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
 ### [P2][DISCUSSION] Which events the model is told of
