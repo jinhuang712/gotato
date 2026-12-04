@@ -45,7 +45,7 @@ Gotato Monorepo
 │   ├── 🟨 CP1: Documents · ✅ CP2: Light evaluation · ✅ CP3: Heavy evaluation
 │   ├── ✅ CP4: Models and configuration · 🟨 CP5: Tools · 🟨 CP6: Sessions and the Daemon · 🟨 CP7: Platforms
 │   ├── ⬜ CP8: Servers and remote Sessions · CP9: MCP servers and hot reload · CP10: Extensions · CP11: Many agents
-│   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation
+│   └── 🟨 CP12: The headless command and a Go SDK · ⬜ CP13: Full evaluation · CP14: Events and notices
 └── Gotato Desktop (apps/desktop/)
     ├── ✅ CP1: A proof of concept, 2026-11-30
     ├── 🟨 CP2: Documents · CP3: Checks of the window · ⬜ CP4: Measures of the window

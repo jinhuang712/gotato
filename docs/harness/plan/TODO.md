@@ -42,6 +42,14 @@ The backend comes first.
 - **Open**: the other two wires ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)); and what the window shows of a viewed image, which waits for the window's turn.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
+### [P2][DISCUSSION] Which events the model is told of
+
+- **Stated (2026-12-04, the maintainer)**: whatever happens outside the model's view, such as a compaction, a change of model or an interruption, is an Event; the Record keeps it, and it is put in the Context where the model needs it, since the model cannot otherwise know that it happened.
+- **Today**: the runtime carries such a message as a notice ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)) and sends 2 of its own, after a reply cut at the output limit and after the user was away; the harness sends 1, for a change of model. By the documents, not read again on 2026-12-04, a compaction reaches the model as a Segment and a tool call cut by a crash as its result. Not known: what the model sees of a Run the person stopped. No notice tells a change of rules, skills or effort.
+- **Decided (2026-12-04, the maintainer)**: the harness holds the rule. The runtime gives the notice and lists notices for a settings change or an interrupted Run among what it does not plan, which stays as it is; the harness sends its own notices, as it does for a change of model.
+- **Next**: the inventory, a row for each kind of Event, from which the maintainer chooses the gaps to close.
+- **For**: [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices).
+
 ## Deferred discussions
 
 Each waits for a measurement or for the checkpoint that takes it.

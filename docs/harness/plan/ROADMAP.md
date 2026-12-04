@@ -8,7 +8,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP5: Tools](#cp5-tools). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP5: Tools](#cp5-tools), its image work first, and after that work [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -28,7 +28,8 @@ Roadmap
 ├── ⬜ CP10: Extensions — the extension host and the contract of a hook
 ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
 ├── 🟨 CP12: The headless command and a Go SDK — a supported contract for scripts and programs
-└── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
+├── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
+└── ⬜ CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up after the image work of CP5
 ```
 
 The window's checkpoints follow some of these: its composer takes images and documents once CP5 reads them, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
@@ -335,3 +336,23 @@ The numbers that make the harness a benchmark: the whole task set on several mod
   - [M4: Memory for one more Session](GOALS.md#m4-memory-for-one-more-session)
 
 **Measure**: `Tier 3`, which the maintainer starts.
+
+---
+
+## CP14: Events and notices
+
+**Status**: ⬜, opened by the maintainer on 2026-12-04, and taken up after the image work of [CP5: Tools](#cp5-tools)
+
+A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
+
+**Delivers** (3):
+
+- An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context ([Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of)).
+- The gaps the maintainer chooses from the inventory, each told to the model.
+- ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
+
+**Exit criteria** (1):
+
+- Every kind of Event is in the inventory, and each gap is closed or left with its reason.
+
+**Measure**: `Tier 0`, and a conversation with a real model for each event told.
