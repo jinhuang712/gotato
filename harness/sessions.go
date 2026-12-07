@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -214,6 +216,33 @@ func (h *Harness) storeTitle(id string) {
 		return
 	}
 	h.stored(id, update[contract.SessionTitle])
+}
+
+// storeTitlesLeft writes the titles that wait into the store, once the Runner
+// is closed and holds no Session.
+func (h *Harness) storeTitlesLeft(ctx context.Context) error {
+	h.mu.Lock()
+	left := map[string]map[string]string{}
+	for id, f := range h.sessions {
+		if f.reported != "" && f.reported != f.title {
+			left[id] = f.titleMetadata(f.reported)
+		}
+	}
+	h.mu.Unlock()
+	var errs []error
+	for id, update := range left {
+		// [WORKAROUND] a draining Runner refuses a write of metadata, so the title of a Run the stop ended goes straight into the store; the detour goes when the Runner stores metadata for a Run in flight.
+		err := h.takeOver(ctx, id, func(rec *record.Record) {
+			for _, key := range slices.Sorted(maps.Keys(update)) {
+				rec.Set(key, update[key])
+			}
+		})
+		if err == nil {
+			h.stored(id, update[contract.SessionTitle])
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // writeMetadata writes metadata into a Session that no Run holds.

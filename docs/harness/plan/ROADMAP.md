@@ -193,11 +193,11 @@ A conversation survives a closed window and a crash, and a message sent at any m
 **Delivers** (2):
 
 - [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own).
-- [I33: A title the Agent reported is lost when the Daemon stops during the Run](ISSUES.md#i33-a-title-the-agent-reported-is-lost-when-the-daemon-stops-during-the-run).
+- ✅ A title the Agent reported is kept when the Daemon stops, or is killed, during the Run that reported it ([F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions)), since 2026-12-07.
 
 **Exit criteria** (2):
 
-- The tests of the two issues above, each seen to fail first, pass.
+- The tests of the two items above, each seen to fail first, pass.
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its parts of Detach and Reattach and of a hard crash.
 

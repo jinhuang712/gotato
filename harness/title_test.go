@@ -1,9 +1,11 @@
 package harness
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -79,6 +81,41 @@ func TestATitleGivenDuringARunIsStoredAfterIt(t *testing.T) {
 		meta := r.metadata(s.ID)
 		return meta[contract.SessionTitle] == "Named while running" && meta[contract.SessionTitleBy] == contract.TitleByPerson
 	})
+}
+
+// A title the Agent reported in a Run that the Daemon's stop ends is stored,
+// so the Daemon started next on the same files lists the Session under it.
+func TestATitleReportedInARunTheStopEndsIsKept(t *testing.T) {
+	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	wait := models.ToolCall{ID: "c2", ToolID: "wait", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(testkit.ToolCalls(title), testkit.ToolCalls(wait), testkit.Text("done"))
+	waiting := testkit.NewFakeTool("wait", "ok")
+	waiting.Handler = func(ctx context.Context, _ models.ToolUse) (models.ToolResult, error) {
+		<-ctx.Done()
+		return models.ToolResult{}, ctx.Err()
+	}
+	dir := t.TempDir()
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.DataDir = dir
+		cfg.Tools = []models.Tool{testkit.NewFakeTool(contract.ToolUpdateSession, "ok"), waiting}
+	})
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the reported title in the list", func() bool { return r.session(s.ID).Title == "Fix login" })
+	// The Daemon stops as daemon.stop does: it drains, and then it closes.
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	_ = r.h.Drain(ctx)
+	closeCtx, cancelClose := context.WithTimeout(context.Background(), waitFor)
+	defer cancelClose()
+	_ = r.h.Close(closeCtx)
+
+	next := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.DataDir = dir })
+	if got := next.session(s.ID).Title; got != "Fix login" {
+		t.Errorf("the next Daemon lists the Session as %q, want the title the Agent reported", got)
+	}
 }
 
 // A blank title is refused, and so is a Session that does not exist.

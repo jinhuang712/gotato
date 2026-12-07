@@ -115,7 +115,7 @@ type Harness struct {
 	watched    chan struct{}
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
-	titles map[string]map[models.ToolCallID]string
+	titles map[string]titleCalls
 	// letters are the goroutines that hand the post office a letter the
 	// watch found. Only the watch adds one, and Close waits once it is over.
 	letters sync.WaitGroup
@@ -281,7 +281,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		<-h.watched
 		h.letters.Wait()
 		h.settles.Wait()
-		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx))
+		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx), h.storeTitlesLeft(ctx))
 	})
 	return h.closeErr
 }

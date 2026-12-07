@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -103,7 +104,34 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 			return false, err
 		}
 	}
-	return true, h.takeOver(ctx, id)
+	return true, h.settleLeft(ctx, id)
+}
+
+// settleLeft ends the Run a stopped Daemon left running, and stores the title
+// the Agent reported in it.
+func (h *Harness) settleLeft(ctx context.Context, id string) error {
+	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
+	title := ""
+	err := h.takeOver(ctx, id, func(rec *record.Record) {
+		if reported, behind := titleBehind(rec); behind {
+			rec.Set(contract.SessionTitle, reported)
+			title = reported
+		}
+	})
+	if err == nil && title != "" {
+		h.retitled(id, title)
+	}
+	return err
+}
+
+// retitled notes the title a settling stored, and tells the Clients.
+func (h *Harness) retitled(id, title string) {
+	h.mu.Lock()
+	if f, ok := h.sessions[id]; ok {
+		f.title = title
+	}
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
 }
 
 // leftRunning reports whether the Session's last Run never ended.
@@ -126,13 +154,17 @@ func (h *Harness) holderAlive(ctx context.Context, holder record.Claim) (bool, e
 }
 
 // takeOver takes the Session over and lets it go, which ends a Run left
-// running as interrupted.
-func (h *Harness) takeOver(ctx context.Context, id string) error {
+// running as interrupted. change, when given, writes into the Record in
+// between. The Runner must not hold the Session.
+func (h *Harness) takeOver(ctx context.Context, id string, change func(*record.Record)) error {
 	// [DATA-LOSS] a Client that goes away does not cut the settling write short.
 	ctx = context.WithoutCancel(ctx)
 	writer, err := store.OpenWriter(ctx, h.records, id, recoverWriter)
 	if err != nil {
 		return fmt.Errorf("harness: open session %s to settle it: %w", id, err)
+	}
+	if change != nil {
+		change(writer.Record())
 	}
 	if err := writer.Release(ctx); err != nil {
 		return fmt.Errorf("harness: settle session %s: %w", id, err)

@@ -58,6 +58,36 @@ func resultsOf(events []core.Event) map[models.ToolCallID][]models.ToolResult {
 	return out
 }
 
+// A title the Agent reported in a Run that a killed Daemon left running is
+// stored when a Daemon first reads the Session, and the list then shows it.
+func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) {
+	dir := t.TempDir()
+	head := core.NewHeader("killed", "run-1", 1)
+	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
+	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}}
+	sleep := models.ToolCall{ID: "c2", ToolID: contract.ToolBash, Arguments: []byte(`{"command":"sleep 60"}`)}
+	seed(t, dir, "killed",
+		core.RunStarted{Header: head},
+		core.MessageCommitted{Header: head, Message: models.UserMessage("first words"), Source: "prompt"},
+		core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}},
+		core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
+			Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}},
+		core.ReplyEnded{Header: head, Message: models.Message{ID: "m3", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{sleep}}},
+		core.ToolStarted{Header: head, MessageID: "m3", CallID: "c2", ToolID: contract.ToolBash})
+
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
+	if got := r.session("killed").Title; got != "" {
+		t.Fatalf("the Session is listed as %q before it is read, want no title", got)
+	}
+	r.do(http.MethodGet, path(contract.RuntimeRouteContext, "killed"), nil, nil)
+	if got := r.metadata("killed")[contract.SessionTitle]; got != "Fix login" {
+		t.Errorf("stored title = %q, want the title the Agent reported", got)
+	}
+	if got := r.session("killed").Title; got != "Fix login" {
+		t.Errorf("listed title = %q, want the title the Agent reported", got)
+	}
+}
+
 // A Session a stopped Daemon left in a tool call is settled when a Daemon
 // first reads it: the Run ends as interrupted, and neither the call that ran
 // nor the one that never started gets a stored result. A second read, and a

@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 const (
@@ -192,14 +193,9 @@ func (h *Harness) observe(event core.Event) {
 	id := string(event.Head().SessionID)
 	switch e := event.(type) {
 	case core.ReplyEnded:
-		h.awaitTitles(id, e.Message)
+		h.seeTitle(id, e.Message)
 	case core.ToolResultCommitted:
-		title, ok := h.titles[id][e.CallID]
-		delete(h.titles[id], e.CallID)
-		// [CONTRACT] a title is taken only once update_session accepted the report.
-		if ok && e.Status == models.ToolResultStatusOK {
-			h.report(id, title)
-		}
+		h.seeTitle(id, e.Message)
 	case core.RunStarted:
 		h.runStarted(id, e.RunID)
 	case core.RunEnded:
@@ -238,25 +234,61 @@ func (h *Harness) noteStop(ended core.RunEnded) {
 	})
 }
 
-// awaitTitles keeps the title each update_session call of a reply names,
-// until the call's result says whether the tool accepted it.
-func (h *Harness) awaitTitles(id string, message models.Message) {
+// seeTitle reads a reply or a Tool Result of the watch for a title the Agent
+// reported, and reports it.
+func (h *Harness) seeTitle(id string, message models.Message) {
+	if h.titles == nil {
+		h.titles = map[string]titleCalls{}
+	}
+	if h.titles[id] == nil {
+		h.titles[id] = titleCalls{}
+	}
+	if title, ok := h.titles[id].see(message); ok {
+		h.report(id, title)
+	}
+}
+
+// titleCalls holds, by call, the titles the update_session calls of one
+// Session name, until each call's result says whether the tool accepted it.
+type titleCalls map[models.ToolCallID]string
+
+// see reads one Message of the Session, a reply or a Tool Result, in order,
+// and returns the title of an update_session call once its result says the
+// tool accepted it.
+func (c titleCalls) see(message models.Message) (string, bool) {
 	for _, call := range message.ToolCalls {
 		if call.ToolID != contract.ToolUpdateSession {
 			continue
 		}
 		var update contract.SessionUpdate
-		if json.Unmarshal(call.Arguments, &update) != nil || update.Title == "" {
-			continue
+		if json.Unmarshal(call.Arguments, &update) == nil && update.Title != "" {
+			c[call.ID] = update.Title
 		}
-		if h.titles == nil {
-			h.titles = map[string]map[models.ToolCallID]string{}
-		}
-		if h.titles[id] == nil {
-			h.titles[id] = map[models.ToolCallID]string{}
-		}
-		h.titles[id][call.ID] = update.Title
 	}
+	result := message.ToolResult
+	if result == nil {
+		return "", false
+	}
+	title, ok := c[result.CallID]
+	delete(c, result.CallID)
+	// [CONTRACT] a title is taken only once update_session accepted the report.
+	return title, ok && result.Status == models.ToolResultStatusOK
+}
+
+// titleBehind returns the last title the Agent reported in the Messages of a
+// Record, when the Record stores another and the person gave none.
+func titleBehind(rec *record.Record) (string, bool) {
+	if by, _ := rec.Get(contract.SessionTitleBy); by == contract.TitleByPerson {
+		return "", false
+	}
+	calls, last := titleCalls{}, ""
+	for _, message := range rec.Messages() {
+		if title, ok := calls.see(message); ok {
+			last = title
+		}
+	}
+	stored, _ := rec.Get(contract.SessionTitle)
+	return last, last != "" && last != stored
 }
 
 // report remembers a title the Agent reported, for the list and the next
