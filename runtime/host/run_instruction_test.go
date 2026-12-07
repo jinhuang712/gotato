@@ -52,7 +52,7 @@ func TestAnInstructionInMetadataIsRefusedAndAnotherAgentIsTheWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
-	if request.SystemInstructions != "answer in French" {
-		t.Fatalf("instruction = %q, want the Agent's", request.SystemInstructions)
+	if instructionOf(request) != "answer in French" {
+		t.Fatalf("instruction = %q, want the Agent's", instructionOf(request))
 	}
 }

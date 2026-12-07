@@ -1,6 +1,7 @@
 package wireplay
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -141,5 +142,37 @@ func TestNoticeTextCannotBreakOutOnTheWire(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A provider binds reasoning to the system part it was written under, and
+// refuses it under another. A notice that enters a Session after a reply with
+// reasoning leaves the system part as it was, so the next request is taken
+// from a model that states no fact.
+func TestANoticeLeavesTheSystemPartOfEarlierReasoningAsItWas(t *testing.T) {
+	anthropic := fakeWires[0]
+	anthropic.model.Facts = models.ModelFacts{Window: models.WindowTokens(200_000)}
+	fake, client := newFake(t, anthropic)
+	session, _ := newFakeSession(t, client, core.WithInstruction("be brief"))
+	ctx := context.Background()
+	if result, err := session.Prompt(ctx, models.UserMessage("hello [quirk:reasoning]")); err != nil || result.Status != core.RunStatusCompleted {
+		t.Fatalf("the first prompt: %+v, %v", result, err)
+	}
+	if _, err := session.Notice(ctx, "order_update", "the order shipped"); err != nil {
+		t.Fatal(err)
+	}
+	result, err := session.Prompt(ctx, models.UserMessage("hello [quirk:reasoning]"))
+	requests := fake.Requests()
+	if len(requests) != 2 {
+		t.Fatalf("%d requests, want 2", len(requests))
+	}
+	if a, b := mustJSON(t, requests[0].JSON["system"]), mustJSON(t, requests[1].JSON["system"]); a != b {
+		t.Errorf("the system part changed with the notice\nbefore: %s\n after: %s", a, b)
+	}
+	if !strings.Contains(mustJSON(t, requests[1].JSON["messages"]), `"type":"thinking"`) {
+		t.Error("the request after the notice replays no reasoning, so it proves nothing")
+	}
+	if err != nil || result.Status != core.RunStatusCompleted || requests[1].Outcome != "ok" {
+		t.Fatalf("the prompt after the notice: %+v, %v, outcome %s", result, err, requests[1].Outcome)
 	}
 }

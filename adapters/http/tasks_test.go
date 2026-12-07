@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -107,7 +108,7 @@ func TestATaskSessionIsCreatedWithAnIDThenRunByIt(t *testing.T) {
 		t.Fatalf("model called %d times", len(requests))
 	}
 	for i, request := range requests {
-		if request.SystemInstructions != "You write.\n\nReport on yesterday." {
+		if request.SystemInstructions != "You write.\n\nReport on yesterday.\n\n"+core.TagsSentence {
 			t.Errorf("request %d read %q", i, request.SystemInstructions)
 		}
 	}

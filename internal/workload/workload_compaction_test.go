@@ -190,10 +190,8 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 			for n := 1; n < len(requests); n++ {
 				prev, next := requests[n-1], requests[n]
 				pair := fmt.Sprintf("requests %d and %d", n, n+1)
-				// The one change is the fixed sentence about the tags, which ends the
-				// system part from the request that holds the first Segment on.
-				if prev.SystemInstructions != next.SystemInstructions &&
-					next.SystemInstructions != prev.SystemInstructions+"\n\n"+core.TagsSentence && next.SystemInstructions != prev.SystemInstructions+core.TagsSentence {
+				// The system part is the same before and after the first Segment.
+				if prev.SystemInstructions != next.SystemInstructions {
 					t.Errorf("%s: system instruction changed", pair)
 				}
 				if !bytes.Equal(jsonOf(t, prev.Sampling), jsonOf(t, next.Sampling)) || prev.CacheKey != next.CacheKey {
@@ -635,8 +633,8 @@ func (w wirePair) checkOptions(t *testing.T) {
 func (w wirePair) checkInstruction(t *testing.T) {
 	t.Helper()
 	pair, prev, next := w.name, w.prev, w.next
-	if prev.instruction != next.instruction && next.instruction != prev.instruction+"\n\n"+core.TagsSentence && next.instruction != prev.instruction+core.TagsSentence {
-		t.Errorf("%s: the instruction changed beyond the sentence about the tags", pair)
+	if prev.instruction != next.instruction {
+		t.Errorf("%s: the instruction changed", pair)
 	}
 	if prev.instructionMarked != next.instructionMarked {
 		t.Errorf("%s: the cache mark on the instruction changed", pair)

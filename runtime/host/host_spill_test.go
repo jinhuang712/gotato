@@ -394,11 +394,11 @@ func TestInspectConfigOverridesTheInstructionForOneInspection(t *testing.T) {
 		t.Fatal(err)
 	}
 	over, err := runner.Inspect(ctx, s.ID, host.InspectConfig{Instruction: "once"})
-	if err != nil || over.Request.SystemInstructions != "once" {
-		t.Fatalf("override = %q, %v", over.Request.SystemInstructions, err)
+	if err != nil || instructionOf(over.Request) != "once" {
+		t.Fatalf("override = %q, %v", instructionOf(over.Request), err)
 	}
 	plain, err := runner.Inspect(ctx, s.ID, host.InspectConfig{})
-	if err != nil || plain.Request.SystemInstructions != "spec instruction" {
-		t.Fatalf("plain = %q, %v", plain.Request.SystemInstructions, err)
+	if err != nil || instructionOf(plain.Request) != "spec instruction" {
+		t.Fatalf("plain = %q, %v", instructionOf(plain.Request), err)
 	}
 }

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -19,7 +20,7 @@ func TestAssembleRequestLayout(t *testing.T) {
 	tools := []models.ToolSpec{{ID: "b", InputSchema: []byte(`{"type":"object"}`)}, {ID: "a", InputSchema: []byte(`{"type":"object"}`)}}
 	request, hash := assembleRequest(built, tools)
 
-	if request.SystemInstructions != "be helpful\n\n<rules>\n- one\n- two\n</rules>" {
+	if request.SystemInstructions != "be helpful\n\n<rules>\n- one\n- two\n</rules>\n\n"+TagsSentence {
 		t.Fatalf("system = %q", request.SystemInstructions)
 	}
 	if request.Tools[0].ID != "a" || request.Tools[1].ID != "b" {
@@ -55,11 +56,13 @@ func TestAssembleRequestLayout(t *testing.T) {
 func TestAssembleRequestCachesEvenTheFirstPrompt(t *testing.T) {
 	built := ModelContext{Messages: []models.Message{models.UserMessage("first")}}
 	request, _ := assembleRequest(built, nil)
-	want := models.CacheBreakpoint{After: models.CacheAnchorAfterMessage, Index: 0}
-	if len(request.CacheBreakpoints) != 1 || request.CacheBreakpoints[0] != want {
+	// With no instruction the system part is TagsSentence alone, so it has
+	// its breakpoint like any other.
+	want := []models.CacheBreakpoint{{After: models.CacheAnchorAfterSystem}, {After: models.CacheAnchorAfterMessage, Index: 0}}
+	if !slices.Equal(request.CacheBreakpoints, want) {
 		t.Fatalf("breakpoints for a one-message request = %+v, want %+v", request.CacheBreakpoints, want)
 	}
-	if empty, _ := assembleRequest(ModelContext{}, nil); len(empty.CacheBreakpoints) != 0 {
+	if empty, _ := assembleRequest(ModelContext{}, nil); !slices.Equal(empty.CacheBreakpoints, want[:1]) {
 		t.Fatalf("breakpoints for an empty request = %+v", empty.CacheBreakpoints)
 	}
 }

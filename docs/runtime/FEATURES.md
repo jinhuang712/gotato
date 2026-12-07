@@ -556,6 +556,7 @@ What never changes comes first and what grows comes last, and a change Gotato ma
 - A long support Session pays the full input price only for the newest messages of each Turn.
 
 - The tools are sorted by ID, so the same tools give the same bytes.
+- The system part ends with one fixed sentence about Gotato's tags in every request, so a Session's first notice or Segment leaves it as it was.
 - A few changes rewrite bytes already sent, on purpose and at a known moment: the last Round's reasoning, a compaction's tool list and a merge of the oldest Segments ([F5.2.4: The one rewrite of what was sent](#f524-the-one-rewrite-of-what-was-sent)).
 
 #### F4.2.1: Cache markers

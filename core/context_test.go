@@ -35,7 +35,7 @@ func TestContextBuilderShapesModelViewAndEmitsEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := model.lastRequest()
-	if request.SystemInstructions != "override" || len(request.Messages) != 1 || models.TextOf(request.Messages[0]) != "new" {
+	if request.SystemInstructions != "override\n\n"+TagsSentence || len(request.Messages) != 1 || models.TextOf(request.Messages[0]) != "new" {
 		t.Fatalf("model saw %+v", request)
 	}
 	// The Session still has everything: Context is a projection.

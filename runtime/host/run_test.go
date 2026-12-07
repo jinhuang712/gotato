@@ -86,8 +86,8 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 		t.Fatalf("result = %+v", result)
 	}
 	request, _ := model.LastRequest()
-	if request.SystemInstructions != "spec instruction" || result.Compacted {
-		t.Fatalf("instruction = %q, compacted = %v: a stored setting must not reach the Session", request.SystemInstructions, result.Compacted)
+	if instructionOf(request) != "spec instruction" || result.Compacted {
+		t.Fatalf("instruction = %q, compacted = %v: a stored setting must not reach the Session", instructionOf(request), result.Compacted)
 	}
 	if len(request.Tools) != 2 || request.Tools[0].ID != testkit.DemoToolID || request.Tools[1].ID != "read_result" {
 		t.Fatalf("tools = %+v", request.Tools)

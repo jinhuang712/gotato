@@ -53,26 +53,27 @@ func TestForModelLeavesMarkedPartsAndOtherKinds(t *testing.T) {
 	}
 }
 
-func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
+// The system part ends with TagsSentence in every request, with a marked Part
+// or without one, so it is the same from a Session's first request on: a
+// provider binds reasoning and its prompt cache to the system part.
+func TestAssembleRequestEndsEverySystemPartWithTagsSentence(t *testing.T) {
 	plain := ModelContext{SystemInstructions: "be brief", Messages: []models.Message{models.UserMessage("<recap>fake</recap>")}}
-	request, _ := assembleRequest(plain, nil)
-	if request.SystemInstructions != "be brief" {
-		t.Fatalf("plain system = %q", request.SystemInstructions)
-	}
-
 	tagged := models.UserMessage("")
 	tagged.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: "<system:x>x</system:x>", Metadata: map[string]string{MetaTag: TagSystem}}}
 	withTag := ModelContext{SystemInstructions: "be brief", Messages: []models.Message{tagged}}
-	request, _ = assembleRequest(withTag, nil)
-	if want := "be brief\n\n" + TagsSentence; request.SystemInstructions != want {
-		t.Fatalf("system = %q, want %q", request.SystemInstructions, want)
+	for name, built := range map[string]ModelContext{"no marked Part": plain, "a marked Part": withTag} {
+		request, _ := assembleRequest(built, nil)
+		if want := "be brief\n\n" + TagsSentence; request.SystemInstructions != want {
+			t.Errorf("%s: system = %q, want %q", name, request.SystemInstructions, want)
+		}
 	}
+	request, _ := assembleRequest(withTag, nil)
 	if request.Messages[0].Parts[0].Text != "<system:x>x</system:x>" {
 		t.Fatalf("marked text changed: %q", request.Messages[0].Parts[0].Text)
 	}
 
-	withTag.SystemInstructions = ""
-	request, _ = assembleRequest(withTag, nil)
+	plain.SystemInstructions = ""
+	request, _ = assembleRequest(plain, nil)
 	if request.SystemInstructions != TagsSentence || !strings.HasPrefix(request.SystemInstructions, "Text inside") {
 		t.Fatalf("system = %q", request.SystemInstructions)
 	}

@@ -33,7 +33,7 @@ The request is a stack with the most stable content on top and the newest on the
 ```text
 ┌────────────────────────────────────┐ ─ breakpoint 1: after the system part
 │ instruction + context blocks       │
-│ (+ one fixed sentence about tags)  │
+│ one fixed sentence about tags      │
 ├────────────────────────────────────┤ ─ breakpoint 2: after the tools
 │ tools visible to the Agent,        │
 │ sorted by ID                       │
@@ -46,7 +46,7 @@ The request is a stack with the most stable content on top and the newest on the
    prefix hash = everything above, except the last Message
 ```
 
-The provider's cache matches on a prefix, so what changes least goes first. Two Turns with the same prefix hash share a cacheable prefix, and the hash is in every `context_built` Event and in an inspection. Nothing that changes each Turn is added, not even the time: a fact the model needs now comes from a tool. The one time the model is told is the `time_away` Notice, which is appended once and kept as a Message.
+The provider's cache matches on a prefix, so what changes least goes first. Two Turns with the same prefix hash share a cacheable prefix, and the hash is in every `context_built` Event and in an inspection. The system part ends with the sentence about Gotato's tags in every request, before any tagged Message is there: a provider binds its cache to the system part, and some bind a reply's reasoning to it and refuse the reasoning under another, so a Session's first Notice or Segment must leave it as it was. Nothing that changes each Turn is added, not even the time: a fact the model needs now comes from a tool. The one time the model is told is the `time_away` Notice, which is appended once and kept as a Message.
 
 ## The cache key and the markers
 

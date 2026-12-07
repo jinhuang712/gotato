@@ -81,8 +81,8 @@ func TestATaskRunOpensANewSessionWithTheBackgroundOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, request := range model.Requests() {
-		if request.SystemInstructions != "You write.\n\nReport on yesterday." {
-			t.Fatalf("request %d: instruction %q, want the profile's with the Background once after it", i, request.SystemInstructions)
+		if instructionOf(request) != "You write.\n\nReport on yesterday." {
+			t.Fatalf("request %d: instruction %q, want the profile's with the Background once after it", i, instructionOf(request))
 		}
 	}
 	// A second Run of the Task opens another Session.
@@ -132,8 +132,8 @@ func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testi
 	}
 	for name, model := range map[string]*testkit.FakeModel{"a": modelA, "b": modelB} {
 		for _, request := range model.Requests() {
-			if request.SystemInstructions != "You write.\n\nv1" {
-				t.Fatalf("instance %s read %q, want the snapshot's Background", name, request.SystemInstructions)
+			if instructionOf(request) != "You write.\n\nv1" {
+				t.Fatalf("instance %s read %q, want the snapshot's Background", name, instructionOf(request))
 			}
 		}
 	}
@@ -145,8 +145,8 @@ func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testi
 		t.Fatal(err)
 	}
 	last, _ := modelA.LastRequest()
-	if last.SystemInstructions != "You write.\n\nv2" {
-		t.Fatalf("a new Run read %q", last.SystemInstructions)
+	if instructionOf(last) != "You write.\n\nv2" {
+		t.Fatalf("a new Run read %q", instructionOf(last))
 	}
 }
 
@@ -290,15 +290,15 @@ func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests := model.Requests()
-	if len(requests) != 2 || requests[0].SystemInstructions != "one" || requests[1].SystemInstructions != "one" {
-		t.Fatalf("the Run in flight read %d requests, first %q", len(requests), requests[0].SystemInstructions)
+	if len(requests) != 2 || instructionOf(requests[0]) != "one" || instructionOf(requests[1]) != "one" {
+		t.Fatalf("the Run in flight read %d requests, first %q", len(requests), instructionOf(requests[0]))
 	}
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "next"}); err != nil {
 		t.Fatal(err)
 	}
 	last, _ := model.LastRequest()
-	if last.SystemInstructions != "two" || len(last.Tools) != 0 {
-		t.Fatalf("the next Run read %q with tools %v", last.SystemInstructions, requestTools(last))
+	if instructionOf(last) != "two" || len(last.Tools) != 0 {
+		t.Fatalf("the next Run read %q with tools %v", instructionOf(last), requestTools(last))
 	}
 }
 
@@ -330,8 +330,8 @@ func TestAStoredProfileIsReadWhenASessionIsBuilt(t *testing.T) {
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "again"}); err != nil {
 		t.Fatal(err)
 	}
-	if last, _ := model.LastRequest(); last.SystemInstructions != "edited" {
-		t.Fatalf("read %q", last.SystemInstructions)
+	if last, _ := model.LastRequest(); instructionOf(last) != "edited" {
+		t.Fatalf("read %q", instructionOf(last))
 	}
 	// A row the Catalog cannot satisfy refuses the Run before it starts.
 	save(`{"model":"nowhere"}`)

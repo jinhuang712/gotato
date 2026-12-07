@@ -21,6 +21,17 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
+// instructionOf is the instruction a request's system part starts with: what
+// comes before the sentence that ends every system part. A system part
+// without the sentence equals no instruction a test names.
+func instructionOf(request models.ModelRequest) string {
+	rest, ok := strings.CutSuffix(request.SystemInstructions, core.TagsSentence)
+	if !ok {
+		return "the system part does not end with the tags sentence: " + request.SystemInstructions
+	}
+	return strings.TrimSuffix(rest, "\n\n")
+}
+
 // The Session metadata keys the Runner owns, as a client reads them from a Record.
 const (
 	metaAgentKey       = host.ReservedPrefix + "agent"

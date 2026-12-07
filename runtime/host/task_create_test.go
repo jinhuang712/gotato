@@ -55,7 +55,7 @@ func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
 			got.messages = append(got.messages, string(m.Role)+": "+models.TextOf(m))
 		}
 		for _, r := range model.Requests() {
-			got.instructions = append(got.instructions, r.SystemInstructions)
+			got.instructions = append(got.instructions, instructionOf(r))
 		}
 		return got
 	}

@@ -123,7 +123,7 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ := model.LastRequest()
-	if request.SystemInstructions != "own instruction" {
+	if request.SystemInstructions != "own instruction\n\n"+core.TagsSentence {
 		t.Errorf("unpinned system = %q, want the Session's own", request.SystemInstructions)
 	}
 
@@ -133,7 +133,7 @@ func TestTheContextBuilderSetsThePinnedInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	request, _ = model.LastRequest()
-	if request.SystemInstructions != rendered(snap) {
+	if request.SystemInstructions != rendered(snap)+"\n\n"+core.TagsSentence {
 		t.Errorf("pinned system =\n%s\nwant the snapshot's instruction", request.SystemInstructions)
 	}
 	if len(request.Messages) != 3 {

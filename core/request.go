@@ -19,8 +19,8 @@ import (
 // internal/hostlink, so inspection shows exactly the same bytes.
 //
 //   - Messages are reduced to what a provider needs (ForModel).
-//   - When a Message holds a Part marked MetaTag, the system part ends with
-//     TagsSentence; a request without one is unchanged.
+//   - The system part ends with TagsSentence in every request, so it stays the
+//     same when a Message first holds a tagged Part.
 //   - Cache breakpoints are placed after the system prompt, after the tools,
 //     and on the last Message, so the whole request is cached for the next
 //     Turn; a provider finds the previous Turn's entry by looking back from
@@ -38,12 +38,13 @@ import (
 func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
-	if hasTagMeta(built.Messages) {
-		if system != "" {
-			system += "\n\n"
-		}
-		system += TagsSentence
+	if system != "" {
+		system += "\n\n"
 	}
+	// The sentence is there from the first request on: a provider binds
+	// reasoning and its cache to the system part, so no later Message may
+	// change it.
+	system += TagsSentence
 	request := models.ModelRequest{
 		SystemInstructions: system,
 		Messages:           messages,
