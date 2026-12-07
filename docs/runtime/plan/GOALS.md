@@ -126,9 +126,9 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Want:** [One pod at a time](../PROPOSAL.md#it-runs-on-many-pods), under [A Session has one writer at a time](../DESIGNS.md#11-a-session-has-one-writer-at-a-time).
 
-**Acceptance:** three instances over one memory store, and over one file store, take concurrent prompts and messages (Steers, FollowUps and Interrupts that arrive mid-Run) sent to random instances, with one instance killed partway (`TestManyInstancesOneWriter` and `TestManyInstancesOneWriterWithMessages` in `host`). Every message lands in exactly one Turn: 0 lost, duplicated or reordered, and 0 model calls by an instance that does not hold the Session. A Run refused with 409 writes nothing, and a message sent to a non-writer is refused `not_writer` with the writer's address.
+**Acceptance:** three instances over one memory store, and over one file store, take concurrent prompts and messages (Steers, FollowUps and Interrupts that arrive mid-Run) sent to random instances, with one instance killed partway (`TestManyInstancesOneWriter` and `TestManyInstancesOneWriterWithMessages` in `host`). Every message lands in exactly one Turn: 0 lost, duplicated or reordered, and 0 model calls by an instance that does not hold the Session. A Run refused with 409 writes nothing, and a message sent to a non-writer is refused `not_writer` with the writer's address. The reference service plays it as separate processes over one file store behind a balancer of the test (`TestInstancesAsProcesses` in `bench/refservice`): a Session moves to another Instance, a rolling release drops no Run, and an Instance killed in the middle of a Run loses no committed Message.
 
-**Status:** ✅ 2026-11-27.
+**Status:** ✅ 2026-11-27, and as separate processes ✅ 2026-12-08, on one machine. Instances on several machines, clocks that differ, a remote store and a real load balancer are not played.
 
 #### O7: No silent stream cutoffs
 

@@ -68,5 +68,7 @@ Three tests break what a deploy breaks, and check that nothing is lost.
                            loses only the step in flight, and messages to one Session never interleave
 ```
 
+The reference service, `bench/refservice`, plays the same losses on separate processes over one file store: a Session that moves, a rolling release, and a process killed in the middle of a Run.
+
 ## See also
 [ARCHITECTURE.md](ARCHITECTURE.md), the guideline [a Session can be stopped and seen](../DESIGNS.md#9-a-session-can-be-stopped-and-seen), [F14.6: Test kit](../FEATURES.md#f146-test-kit), and decisions [010: A light library](../plan/decisions/010-gotato-is-a-light-library-with-a-versioned-contract.md) and [013: A conformance suite](../plan/decisions/013-a-conformance-suite-ships-with-the-store-contract.md).

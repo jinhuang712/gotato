@@ -26,7 +26,7 @@ Roadmap
 │   └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
 ├── 🟨 CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
 ├── ⬜ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
-├── ⬜ CP7: Live measures — the live goals played, several Instances on a real cluster
+├── 🟨 CP7: Live measures — the live goals played, several Instances as separate processes
 ├── ⬜ CP8: Tools and their results — what a canceled or late call printed, a result held once
 ├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a fork from an earlier Message, a lighter warm Session
 ├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
@@ -266,14 +266,14 @@ What every change to the runtime and the model layer runs at no cost, so each st
 
 ## CP7: Live measures
 
-**Status:** ⬜
+**Status:** 🟨, several Instances played as separate processes on 2026-12-08; the live goals are open
 
-What a checkpoint of the runtime reads at its end with a real model or a real cluster, each run proposed with its cost and approved by the maintainer.
+What a checkpoint of the runtime reads at its end with a real model or with Instances that are separate processes. Each run that costs money is proposed with its cost and approved by the maintainer.
 
 **Delivers:**
 
 - [I1: Play the live goals that no driver plays yet](ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet)
-- [I5: No scenario runs several Instances on a real cluster any more](ISSUES.md#i5-no-scenario-runs-several-instances-on-a-real-cluster-any-more)
+- ✅ A Session that moves to another Instance, a rolling release and an Instance killed in the middle of a Run, played on separate processes of the reference service since 2026-12-08 (`bench/refservice/cluster_test.go`).
 
 **Exit criteria:**
 
@@ -282,7 +282,7 @@ What a checkpoint of the runtime reads at its end with a real model or a real cl
   - [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-)
   - [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)
 - **Objectives**
-  - [O6: One owner across instances](GOALS.md#o6-one-owner-across-instances): played on the reference service.
+  - [O6: One owner across instances](GOALS.md#o6-one-owner-across-instances): played on the reference service: ✅ 2026-12-08.
 
 ## CP8: Tools and their results
 

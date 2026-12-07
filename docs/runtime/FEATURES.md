@@ -1737,7 +1737,7 @@ Two parts ship for your own tests: a fake provider that plays each wire API over
 - Ours: the kit has a scripted model, a replay model, a model that answers from the request, a fake tool, an Event recorder and a ready-made Session.
 - The reference workload is a fixed set of tasks, from a single lookup to a Session of 1,000 messages, each with a fake model and a check.
 - It reports every failed Run, tool call and check with its cause, the usage, the cost at your price, the cache hit rate and Gotato's time per Turn beside the model's and the store's.
-- Fault injection kills an instance after each write and checks that another opens exactly what the write left; it also cuts streams and runs three instances behind a hashing proxy.
+- Fault injection kills an instance after each write and checks that another opens exactly what the write left; it also cuts streams and runs three instances behind a hashing proxy, and the reference service runs as separate processes through a move, a rolling release and a kill.
 - With the fake provider, Gotato runs no checks against real providers itself.
 - A live run against a paid model runs on demand, never in CI.
 

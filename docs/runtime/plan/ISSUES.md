@@ -10,7 +10,6 @@ Issues
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
 ├── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
 ├── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
 └── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
@@ -59,17 +58,6 @@ Issues
 - found: while the layers were cut on 2026-12-01.
 - next: at the 0.4.0 release, move the install guide and the skill to the new paths and Go 1.27.4, and measure B13 and C1 again; decide with the maintainer whether the error texts change.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)
-
-## I5: No scenario runs several Instances on a real cluster any more
-
-- status: ⬜ open
-- priority: P2
-- type: test
-- created: 2026-12-01
-- description: The example application was removed on 2026-12-01, and with it the scenarios that ran it on a local cluster: a Session that moves to another node, a rolling release, and an Instance killed in the middle of a Run. The guarantees themselves are still held without a cluster: one writer per Session by the Store suite and the host's tests, and the fault injection of [F14.6: Test kit](../FEATURES.md#f146-test-kit) kills an Instance after each write and runs three Instances behind a hashing proxy in one process. What is lost is the proof on separate processes and a real load balancer, and the only program in the repository that used the MCP adapter. The tag `v0.3.0` keeps the example and its scenarios.
-- found: while the example was removed.
-- next: rebuild the scenarios on the reference service (`bench/refservice`), which is already the smallest service around Gotato, when the goals they played are next measured.
-- related: [F14.6: Test kit](../FEATURES.md#f146-test-kit)
 
 ## I7: A call that is canceled or past its deadline loses what its tool printed
 
