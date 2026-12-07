@@ -24,8 +24,13 @@ type conversation struct {
 	// so what changes it tells the signal, and a view reads it with state.
 	live *ui.Signal[*timeline.State]
 
-	// list is the stream's list, once the view made it.
-	list *ui.ListElement[streamRow, string]
+	// list is the stream's list, once the view made it. place is where the
+	// list was scrolled to, which the list of a later view starts at, and
+	// atEnd says the list showed its end when it was last seen: such a
+	// conversation opens at its end again, whatever came since.
+	list  *ui.ListElement[streamRow, string]
+	place *ui.ScrollState
+	atEnd bool
 	// theme is the look of the replies' Markdown, once the view made it.
 	theme *markdown.Theme
 	// open holds the items the person unfolded, by their ID, and held those
@@ -47,7 +52,7 @@ type conversation struct {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop, live: ui.NewSignal(timeline.New()), open: ui.NewSet[string](),
+		id: id, stop: stop, live: ui.NewSignal(timeline.New()), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true,
 		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
 	}
 }

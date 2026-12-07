@@ -128,22 +128,24 @@ func (a *App) listedProviders() []contract.ProviderInfo {
 }
 
 // settling is what settleSelection follows: whether Add a provider is open,
-// whether the catalog arrived, the first provider listed and whether the
-// open one is listed, and which provider's models the page holds.
+// whether the catalog arrived, whether the Daemon answers, the first provider
+// listed and whether the open one is listed, and which provider's models the
+// page holds.
 type settling struct {
-	adding, loaded, listed bool
-	first, selected, held  string
+	adding, loaded, up, listed bool
+	first, selected, held      string
 }
 
 // settleSelection opens the first provider when none is, or Add a provider
 // when the person has none, and asks for the open provider's models, each
-// time what it follows changes while the page shows.
+// time what it follows changes while the page shows. Models that could not
+// be read are asked for again once the Daemon answers again.
 func (a *App) settleSelection() { ui.Watch(a.settlingNow, a.settle) }
 
 // settlingNow reads what settleSelection follows.
 func (a *App) settlingNow() settling {
 	m := &a.models
-	v := settling{adding: m.adding.Get(), loaded: a.loaded.Get(), selected: m.selected.Get(), held: m.detail.Get().Provider.ID}
+	v := settling{adding: m.adding.Get(), loaded: a.loaded.Get(), up: a.link.Get() == linkUp, selected: m.selected.Get(), held: m.detail.Get().Provider.ID}
 	listed := a.listedProviders()
 	if len(listed) > 0 {
 		v.first = listed[0].ID

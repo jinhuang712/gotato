@@ -47,10 +47,32 @@ func (a *App) stream(cv *conversation) {
 		a.streamRow(cv, r, row, index, mark)
 	}).FollowEnd().FollowAnimation(ui.Smooth)
 	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0))
+	a.keepPlace(cv)
 	fadeEdges(cv.list.Element)
 	a.findFollow(cv, hits)
 	a.jumpToEnd(cv)
 	a.findBar(hits)
+}
+
+// keepPlace starts the stream's list where the conversation was left, and
+// keeps where it is scrolled to from then on. A conversation left at its end
+// starts at its end, so that it shows what came while another was open.
+func (a *App) keepPlace(cv *conversation) {
+	if cv.atEnd {
+		cv.place = ui.NewScrollState()
+	} else {
+		// [IMPORTANT] a list that follows its end shows its end in its first layout, over the place it is given, unless it is held.
+		cv.list.HoldPlace()
+	}
+	cv.list.TrackScroll(cv.place)
+	seen := false
+	ui.Watch(cv.list.AtEnd, func(at, _ bool) {
+		// [IMPORTANT] a list says it is not at its end before its first layout, which must not count as the place the person left.
+		if at || seen {
+			cv.atEnd = at
+		}
+		seen = seen || at
+	})
 }
 
 // streamRow builds one row of the stream in the reading column: an item, or

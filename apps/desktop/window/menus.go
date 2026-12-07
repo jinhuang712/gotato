@@ -17,6 +17,22 @@ var iconMore = icon(`<circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="
 // shows: filled, wherever the pointer is.
 var moreShown = s.Of(s.Background(colors.fill), s.Hover(s.Background(colors.fill)), s.Pressed(s.Background(colors.fill)))
 
+// The sizes of a menu, in points: the least width of its panel, and the
+// room in a row over and under its label, and beside it.
+const (
+	menuWidth   = 180
+	menuRowPadY = 6
+	menuRowPadX = 8
+)
+
+// menuPanel is the look of a menu's panel over the toolkit's, and menuItem
+// that of a row. The toolkit lets a menu button style its rows, and a
+// context menu its panel alone.
+var (
+	menuPanel = s.Of(s.MinWidth(menuWidth), s.Radius(radiusControl+2), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.18)}))
+	menuItem  = s.Of(s.Padding(menuRowPadY, menuRowPadX), s.Radius(radiusControl))
+)
+
 // headerMenu builds the header's menu button and its menu: what the person
 // does to the open conversation as a whole. The menu lines up with the
 // button's end, under it.
@@ -33,7 +49,7 @@ func (a *App) headerMenu(cv *conversation) {
 		a.shareItems(m, cv)
 		m.Separator()
 		a.keepItems(m, cv)
-	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}, Open: a.moreOpen})
+	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}, Open: a.moreOpen, Panel: menuPanel, Item: menuItem})
 }
 
 // shareItems are the items of the header's menu that take the
@@ -86,6 +102,7 @@ func exportName(title string) string {
 func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
 	c := ui.Current()
 	bubble.PopoverMenu(func(m *ui.Menu) {
+		m.Style(menuPanel)
 		m.Item("Copy").OnClick(func() { c.WriteClipboard(it.Text) })
 	})
 }
@@ -97,6 +114,7 @@ func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
 func (a *App) replyMenu(md ui.Element, it *timeline.Item) {
 	c := ui.Current()
 	md.PopoverMenu(func(m *ui.Menu) {
+		m.Style(menuPanel)
 		selected := selectedText(md.SelectedTexts())
 		m.Item("Copy").OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown").OnClick(func() { c.WriteClipboard(it.Text) })
@@ -135,6 +153,7 @@ func selectedText(parts []ui.SelectedText) string {
 func (a *App) toolMenu(line ui.Element, it *timeline.Item) {
 	c := ui.Current()
 	line.PopoverMenu(func(m *ui.Menu) {
+		m.Style(menuPanel)
 		what, text := toolCopy(it.Tool)
 		if what != "" {
 			m.Item(what).OnClick(func() { c.WriteClipboard(text) })

@@ -241,6 +241,7 @@ func (a *App) relative(cv *conversation, paths []string) []string {
 func (a *App) pathMenu(row ui.Element, path string) {
 	c := ui.Current()
 	row.PopoverMenu(func(m *ui.Menu) {
+		m.Style(menuPanel)
 		m.Item("Copy path").OnClick(func() { c.WriteClipboard(path) })
 		if a.cfg.Reveal != nil {
 			m.Item("Reveal in Finder").OnClick(func() { a.cfg.Reveal(path) })
