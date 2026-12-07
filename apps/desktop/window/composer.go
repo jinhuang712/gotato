@@ -219,11 +219,10 @@ func (a *App) menuLine(key, label, note string) ui.Element {
 		})
 }
 
-// composerKey sends the composer's text on Enter, as a FollowUp on
-// Command+Enter and as an Interrupt on Option+period, jumps to the end of
-// the conversation on Command+Down, and leaves every other key, Shift+Enter
-// among them, to the composer. A key typed while an
-// input method composes never reaches it.
+// composerKey sends the composer's text on Enter and as a FollowUp on
+// Command+Enter, jumps to the end of the conversation on Command+Down, and
+// leaves every other key, Shift+Enter among them, to the composer. A key typed
+// while an input method composes never reaches it.
 func (a *App) composerKey(k ui.TextKey) bool {
 	kind := ""
 	switch {
@@ -231,8 +230,6 @@ func (a *App) composerKey(k ui.TextKey) bool {
 		kind = contract.MessageSteer
 	case k.Key == ui.KeyEnter && k.Mods == ui.Cmd:
 		kind = contract.MessageFollowUp
-	case k.Key == ui.KeyPeriod && k.Mods == ui.Alt:
-		kind = contract.MessageInterrupt
 	case k.Key == ui.KeyDown && k.Mods == ui.Cmd:
 		if cv := a.conv(); cv != nil {
 			cv.scrollToEnd()

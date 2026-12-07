@@ -60,6 +60,20 @@ func TestShiftEnterBreaksTheLine(t *testing.T) {
 	}
 }
 
+// While a Run goes, Option+period sends the composer's text as an Interrupt,
+// and nothing when there is none.
+func TestOptionPeriodInterrupts(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.tt.Key(ui.Alt, ui.KeyPeriod)
+	r.tt.Type("with tabs")
+	r.tt.Key(ui.Alt, ui.KeyPeriod)
+	r.until("the interrupt is sent", func() bool { return r.daemon.count(func() int { return len(r.daemon.messages) }) == 1 })
+	if m := r.daemon.messages[0]; m.Kind != contract.MessageInterrupt || m.Text != "with tabs" || r.app.draft.Peek() != "" {
+		t.Errorf("sent %+v, and the composer holds %q", m, r.app.draft.Peek())
+	}
+}
+
 // While a Run goes, Enter queues a Steer and Command+Enter a FollowUp, and
 // neither starts a Run.
 func TestAMessageDuringARunIsQueued(t *testing.T) {
