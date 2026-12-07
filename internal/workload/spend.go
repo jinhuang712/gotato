@@ -1,0 +1,108 @@
+package workload
+
+import (
+	"context"
+	"errors"
+	"sync"
+
+	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// errMaxCost refuses a model call once the spend has passed Config.MaxCostUSD.
+var errMaxCost = errors.New("workload: the spend passed the cost cap")
+
+// spend adds up what the model calls of a workload run cost, a Recap's
+// included, against Config.MaxCostUSD. Its methods serve concurrent plays.
+type spend struct {
+	price Price
+	limit float64
+
+	mu  sync.Mutex
+	usd float64
+}
+
+// newSpend starts the spend of a run of cfg, or returns nil when it has no cap.
+func newSpend(cfg Config) *spend {
+	if cfg.MaxCostUSD <= 0 {
+		return nil
+	}
+	price := cfg.Price
+	// [IMPORTANT] a cache price left out would count cached tokens as free, and the cap would not hold.
+	if price.CacheRead == 0 {
+		price.CacheRead = price.Input
+	}
+	if price.CacheWrite == 0 {
+		price.CacheWrite = price.Input
+	}
+	return &spend{price: price, limit: cfg.MaxCostUSD}
+}
+
+func (s *spend) add(usage models.Usage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.usd += s.price.Cost(usage)
+}
+
+// total is the spend so far, 0 without a cap.
+func (s *spend) total() float64 {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.usd
+}
+
+// passed reports whether the spend is past the cap.
+func (s *spend) passed() bool { return s != nil && s.total() > s.limit }
+
+// cappedModel refuses every call once the spend is past the cap. Calls that
+// already run are not cut short.
+type cappedModel struct {
+	models.Model
+	spend *spend
+}
+
+// Stream implements models.Model.
+func (m cappedModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	if m.spend.passed() {
+		return nil, errMaxCost
+	}
+	stream, err := m.Model.Stream(ctx, request)
+	if err != nil || stream == nil {
+		return stream, err
+	}
+	return &cappedStream{ModelStream: stream, spend: m.spend, request: request}, nil
+}
+
+// cappedStream adds the usage of one reply to the spend when it is closed.
+type cappedStream struct {
+	models.ModelStream
+	spend   *spend
+	request models.ModelRequest
+	usage   models.Usage
+	closed  bool
+}
+
+// Recv implements models.ModelStream.
+func (s *cappedStream) Recv(ctx context.Context) (models.ModelEvent, error) {
+	event, err := s.ModelStream.Recv(ctx)
+	if event.Usage != (models.Usage{}) {
+		s.usage = event.Usage
+	}
+	return event, err
+}
+
+// Close implements models.ModelStream.
+func (s *cappedStream) Close() error {
+	if !s.closed {
+		s.closed = true
+		// [IMPORTANT] a reply that reports no usage would be free, and the cap would not hold.
+		if s.usage == (models.Usage{}) {
+			s.usage.InputTokens = uint64(reftasks.RequestTokens(s.request))
+		}
+		s.spend.add(s.usage)
+	}
+	return s.ModelStream.Close()
+}

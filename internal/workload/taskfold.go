@@ -33,6 +33,9 @@ func newTaskFold(cfg Config, task reftasks.Task, windowed *windowModel, inspecto
 	if windowed != nil {
 		f.report.Window = &WindowReport{Window: task.Window}
 	}
+	if task.Model == nil {
+		f.report.Live = &LiveReport{}
+	}
 	return f
 }
 
@@ -48,6 +51,12 @@ func (f *taskFold) add(ctx context.Context, i int, p play) {
 			report.Window.addFirst(series, p.final)
 		} else {
 			report.Window.add(series, p.final)
+		}
+	}
+	if p.live != nil {
+		report.Live.add(p.live)
+		if i == 0 {
+			report.Live.addAges(p.live)
 		}
 	}
 	report.Runs += p.runs

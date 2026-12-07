@@ -37,8 +37,14 @@ type Report struct {
 	GotatoFailures int `json:"gotato_failures"`
 	// ContextMismatches counts the Turns whose Context differed from its
 	// inspection, over every task. GOALS.md O9 wants 0.
-	ContextMismatches int          `json:"context_mismatches"`
-	Tasks             []TaskReport `json:"tasks"`
+	ContextMismatches int `json:"context_mismatches"`
+	// SpentUSD is what Config.MaxCostUSD counted, and StoppedAtMaxCost says the
+	// spend passed it, so the run stopped early. The spend counts Recaps, a
+	// reply without usage by its estimate, and a cache price of 0 as the input
+	// price.
+	SpentUSD         float64      `json:"spent_usd,omitempty"`
+	StoppedAtMaxCost bool         `json:"stopped_at_max_cost,omitempty"`
+	Tasks            []TaskReport `json:"tasks"`
 }
 
 // TaskReport is what the plays of one task measured.
@@ -69,6 +75,9 @@ type TaskReport struct {
 	// (reftasks.Task.Window): the size of its requests against it, and what
 	// its compactions did (O4, M1, M3).
 	Window *WindowReport `json:"window,omitempty"`
+	// Live is present for a task that only a real Model plays (a
+	// reftasks.Task with no Model): its model calls one by one.
+	Live *LiveReport `json:"live,omitempty"`
 }
 
 // Timing splits the time of a task's Runs, in milliseconds summed over its

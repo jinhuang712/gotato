@@ -123,17 +123,22 @@ func logsRead(resultBytes int) models.Tool {
 			Run  int `json:"run" description:"the run's number"`
 			Part int `json:"part" description:"the part of the log"`
 		}) (string, error) {
-			var b strings.Builder
-			for line := 0; b.Len() < resultBytes; line++ {
-				fmt.Fprintf(&b, "2026-10-25T10:%02d:%02dZ INFO batch-worker run=%d part=%d line=%04d charge settled, no retry needed, queue depth unchanged\n",
-					in.Part%clockUnit, line%clockUnit, in.Run, in.Part, line)
-			}
-			return b.String()[:resultBytes], nil
+			return logLines(in.Run, in.Part, resultBytes), nil
 		})
 	if err != nil {
 		panic(err)
 	}
 	return models.ToolWithEffect(tool, models.ToolEffectRead)
+}
+
+// logLines is size bytes of log lines for a part of a Run, the same every time.
+func logLines(run, part, size int) string {
+	var b strings.Builder
+	for line := 0; b.Len() < size; line++ {
+		fmt.Fprintf(&b, "2026-10-25T10:%02d:%02dZ INFO batch-worker run=%d part=%d line=%04d charge settled, no retry needed, queue depth unchanged\n",
+			part%clockUnit, line%clockUnit, run, part, line)
+	}
+	return b.String()[:size]
 }
 
 // bytesPerToken is the estimate of the size of a token, in bytes.

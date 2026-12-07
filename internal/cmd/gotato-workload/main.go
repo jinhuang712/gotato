@@ -22,13 +22,32 @@
 // 128K-token window, and reports the size of its requests against the window
 // (O4, M1, M3). It plays only when named.
 //
+// Three tasks play only when named and only with -live and -price, since a
+// real model plays them at length. Their report has a "live" part with the
+// tokens, the cost and the time of the calls measured:
+//
+//   - live_long_session plays -turns Turns of the long session with the model's
+//     Recap on, and reports the call at Turn 1, 10, 100, 1,000 and 2,000, as far
+//     as it got (M1), and every compaction with its Recap call (M3).
+//   - idle_return caches a history, waits -pause and sends one prompt, and
+//     reports that first request (M2). idle_return_compacted compacts the
+//     Session halfway through the pause.
+//
+// For example:
+//
+//	gotato-workload -live -price 1,5,0.1,1.25 -max-cost 4 -tasks live_long_session -turns 100
+//	gotato-workload -live -price 1,5,0.1,1.25 -max-cost 1 -tasks idle_return,idle_return_compacted -pause 6m
+//
+// -max-cost, in US dollars, stops the run before the next model call once the
+// calls so far cost more, and still prints the report.
+//
 // -price is the model's price in US dollars per million tokens: input,
 // output, cache read and cache write. Keep the model and its price fixed from
 // one release to the next, so the numbers compare.
 //
 // Exit codes: 0 when the report shows no failure caused by Gotato or the store
 // (O8) and no Turn whose Context differed from its inspection (O9); 1 on
-// an error; 2 on a usage error; 3 when one of those goals failed. With
+// an error, and when -max-cost stopped the run; 2 on a usage error; 3 when one of those goals failed. With
 // -recap-check, 0 means the model wrote a Recap and the share answered after
 // the compaction reached -min-share, and 3 means it did not.
 package main
@@ -44,6 +63,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/internal/cmd/gatewayconf"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -81,13 +101,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		fmt.Fprintln(stderr, "gotato-workload:", err)
 		return exitUsage
 	}
-	tasks, err := selectTasks(c.tasks)
+	tasks, err := selectTasks(c.tasks, reftasks.LiveLongSession(c.turns), reftasks.IdleReturn(c.pause), reftasks.IdleReturnCompacted(c.pause))
+	if err == nil {
+		err = checkLive(c, price, tasks)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "gotato-workload:", err)
 		return exitUsage
 	}
 
-	cfg := workload.Config{Price: price, Plays: c.plays, Concurrency: c.concurrency, SkipContextCheck: c.skipContext}
+	cfg := workload.Config{Price: price, Plays: c.plays, Concurrency: c.concurrency, SkipContextCheck: c.skipContext, MaxCostUSD: c.maxCost}
 	if code, ok := configure(&cfg, c, getenv, stderr); !ok {
 		return code
 	}
@@ -111,7 +134,21 @@ type config struct {
 	minShare      float64
 	recapTokens   uint
 	skipContext   bool
+	turns         int
+	pause         time.Duration
+	maxCost       float64
 }
+
+// The sizes the live tasks play at by default.
+const (
+	// defaultTurns reaches the third Turn M1 names and several compactions.
+	defaultTurns = 100
+	// minTurns is one Run that calls the Tool and answers.
+	minTurns = 2
+	// defaultPause is just past the 5 minutes a provider keeps its cache for
+	// at the least.
+	defaultPause = 6 * time.Minute
+)
 
 // parseFlags reads and checks the flags. When ok is false the command exits
 // with code.
@@ -129,6 +166,9 @@ func parseFlags(args []string, stderr io.Writer) (c config, code int, ok bool) {
 	flags.Float64Var(&c.minShare, "min-share", 0, "with -recap-check: exit 3 when the share answered after the compaction is below this (0 to 1)")
 	flags.UintVar(&c.recapTokens, "recap-max-tokens", 0, "with -recap-check: the Recap's output limit (default 8192)")
 	flags.BoolVar(&c.skipContext, "skip-context-check", false, "do not compare each Turn's Context with an inspection")
+	flags.IntVar(&c.turns, "turns", defaultTurns, "with live_long_session: how many Turns to play, rounded down to whole Runs of 20")
+	flags.DurationVar(&c.pause, "pause", defaultPause, "with idle_return: how long the user is away; longer than the provider keeps its cache")
+	flags.Float64Var(&c.maxCost, "max-cost", 0, "stop before the next model call once the run has cost this many USD at -price (default no cap)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return c, exitOK, false
@@ -139,15 +179,45 @@ func parseFlags(args []string, stderr io.Writer) (c config, code int, ok bool) {
 		fmt.Fprintf(stderr, "gotato-workload: unexpected argument %q\n", flags.Arg(0))
 		return c, exitUsage, false
 	}
-	if c.minShare < 0 || c.minShare > 1 {
-		fmt.Fprintln(stderr, "gotato-workload: -min-share is between 0 and 1")
-		return c, exitUsage, false
-	}
-	if c.plays < 1 || c.concurrency < 1 {
-		fmt.Fprintln(stderr, "gotato-workload: -plays and -concurrency must be at least 1")
+	if problem := c.problem(); problem != "" {
+		fmt.Fprintln(stderr, "gotato-workload:", problem)
 		return c, exitUsage, false
 	}
 	return c, exitOK, true
+}
+
+// problem says which flag has a value it cannot have, or "" when none has.
+func (c config) problem() string {
+	switch {
+	case c.minShare < 0 || c.minShare > 1:
+		return "-min-share is between 0 and 1"
+	case c.plays < 1 || c.concurrency < 1:
+		return "-plays and -concurrency must be at least 1"
+	case c.turns < minTurns:
+		return "-turns must be at least 2"
+	case c.pause <= 0:
+		return "-pause must be above 0"
+	case !(c.maxCost >= 0):
+		return "-max-cost cannot be negative"
+	}
+	return ""
+}
+
+// checkLive refuses a cost cap that could not hold, and a task that only a real
+// model plays when there is no -live or no -price.
+func checkLive(c config, price workload.Price, tasks []reftasks.Task) error {
+	noPrice := price == (workload.Price{})
+	// [IMPORTANT] a cap that counts nothing would let a paid run go on.
+	if c.maxCost > 0 && (noPrice || c.recapCheck) {
+		return errors.New("-max-cost needs -price, and does not cap -recap-check")
+	}
+	for _, task := range tasks {
+		// [IMPORTANT] these tasks cost dollars, so they run only when the cost is counted.
+		if task.Model == nil && (!c.live || noPrice) {
+			return fmt.Errorf("the task %s needs -live and -price", task.Name)
+		}
+	}
+	return nil
 }
 
 // configure sets the live Model and the file store the flags ask for. When ok
@@ -213,6 +283,10 @@ func runTasks(ctx context.Context, cfg workload.Config, tasks []reftasks.Task, s
 			report.GotatoFailures, report.ContextMismatches)
 		return exitGoalFailed
 	}
+	if report.StoppedAtMaxCost {
+		fmt.Fprintf(stderr, "gotato-workload: stopped by -max-cost after $%.4f, so the report is not complete\n", report.SpentUSD)
+		return exitError
+	}
 	return exitOK
 }
 
@@ -276,13 +350,14 @@ func parsePrice(value string) (workload.Price, error) {
 
 // selectTasks picks reference tasks by name, in the order given. With no names
 // it returns the reference workload; long_session and long_session_recap, which
-// play 2,000 Turns, run only when named.
-func selectTasks(names string) ([]reftasks.Task, error) {
+// play 2,000 Turns, and the live tasks run only when named.
+func selectTasks(names string, live ...reftasks.Task) ([]reftasks.Task, error) {
 	all := reftasks.ReferenceTasks()
 	if strings.TrimSpace(names) == "" {
 		return all, nil
 	}
 	named := append(all, reftasks.LongSessionTask(), reftasks.LongSessionRecapTask())
+	named = append(named, live...)
 	byName := map[string]reftasks.Task{}
 	known := make([]string, 0, len(named))
 	for _, task := range named {

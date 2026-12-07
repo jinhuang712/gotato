@@ -1,6 +1,8 @@
 package reftasks
 
 import (
+	"time"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -26,16 +28,25 @@ type Task struct {
 	// tool_search task. They keep no state.
 	ToolSets []profile.ToolSet
 	// Model plays the task. It keeps no state and no copy of the requests,
-	// so one value serves concurrent plays.
+	// so one value serves concurrent plays. It is nil for a task that only a
+	// real Model plays (LiveLongSession, IdleReturn), whose report has a
+	// workload.LiveReport.
 	Model models.Model
 	// Limits replaces core.DefaultLimits when it is not nil.
 	Limits *core.Limits
-	// Window is the window, in tokens, of the task's fake Model, 0 for a
-	// task that is not about the window. The driver gives the Model that
-	// window, so the Runner takes its default ceiling from it, counts every
-	// request against it, and refuses one over it as the provider would
-	// (workload.WindowReport).
+	// Window is the window, in tokens, the task is played with, 0 for a task
+	// that is not about the window. The driver gives the Model that window,
+	// so the Runner takes its default ceiling from it. It counts every request
+	// to a fake Model against it, and refuses one over it as the provider
+	// would (workload.WindowReport). A real Model whose own window is smaller
+	// keeps its own.
 	Window int
+	// Pause is how long the driver leaves the Session idle before the last
+	// prompt. A play with a Pause gets a history that starts with text of its
+	// own, so no other Session keeps its prompt cache warm.
+	Pause time.Duration
+	// CompactInPause compacts the Session halfway through the Pause.
+	CompactInPause bool
 	// Recap turns the Agent's model Recap on for the task (M3).
 	Recap bool
 	// Check reports whether a play reached the task's goal, from the final

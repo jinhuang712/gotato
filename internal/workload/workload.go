@@ -55,6 +55,12 @@ type Config struct {
 	// SkipContextCheck leaves out the comparison of each Turn's Context with
 	// an inspection, for benchmarks that measure only the plays.
 	SkipContextCheck bool
+	// MaxCostUSD stops the run before the next model call once the calls so
+	// far cost more at Price. Zero is no cap. Plays that run at once may each
+	// finish the call they are in.
+	MaxCostUSD float64
+
+	spend *spend
 }
 
 // Run plays every task and reports what it measured. A failed Run, tool call
@@ -69,14 +75,19 @@ func Run(ctx context.Context, cfg Config, tasks []reftasks.Task) (Report, error)
 	if cfg.Store.Records == nil || cfg.Store.Liveness == nil {
 		cfg.Store = memoryStore()
 	}
+	cfg.spend = newSpend(cfg)
 	report := newReport(cfg)
 	for _, task := range tasks {
+		if cfg.spend.passed() {
+			break
+		}
 		taskReport, err := runTask(ctx, cfg, task)
 		if err != nil {
 			return report, fmt.Errorf("workload: %s: %w", task.Name, err)
 		}
 		report.addTask(taskReport)
 	}
+	report.SpentUSD, report.StoppedAtMaxCost = cfg.spend.total(), cfg.spend.passed()
 	return report, nil
 }
 
@@ -118,7 +129,10 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 	if task.Recap {
 		spec.Compact.Recap = record.ModelRecap{}
 	}
-	runner, err := host.New(WithAgents(host.Config{Store: cfg.Store}, []profile.AgentProfile{spec}...))
+	// A live play sends its next prompt at once, which would cancel an idle
+	// compaction after its Recap call was paid for.
+	warm := host.WarmPolicy{NoIdleCompaction: cfg.Model != nil}
+	runner, err := host.New(WithAgents(host.Config{Store: cfg.Store, Warm: warm}, []profile.AgentProfile{spec}...))
 	if err != nil {
 		return TaskReport{}, err
 	}
@@ -144,15 +158,22 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 // taskModel returns the Model a task plays against: the live one when the
 // config has it, else the task's fake. A task with a window plays against a
 // fake Model that has one: the driver counts every request against it, and
-// refuses one over it. That Model is returned too, or nil.
+// refuses one over it. That Model is returned too, or nil. A live Model is only
+// given the task's window. With a cost cap, the Model refuses calls past it.
 func taskModel(cfg Config, task reftasks.Task) (models.Model, *windowModel) {
 	model := task.Model
 	if cfg.Model != nil {
 		model = cfg.Model
 	}
-	if task.Window > 0 && cfg.Model == nil {
+	if cfg.spend != nil {
+		model = cappedModel{Model: model, spend: cfg.spend}
+	}
+	switch {
+	case task.Window > 0 && cfg.Model == nil:
 		windowed := newWindowModel(model, task.Window)
 		return windowed, windowed
+	case task.Window > 0:
+		return taskWindowModel{Model: model, window: task.Window}, nil
 	}
 	return model, nil
 }
@@ -168,7 +189,7 @@ func runPlays(ctx context.Context, runner *host.Runner, cfg Config, task reftask
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-slots }()
-			plays[i] = playTask(ctx, runner, cfg.Store, task)
+			plays[i] = playTask(ctx, runner, cfg, task)
 		}(i)
 	}
 	wg.Wait()
@@ -189,6 +210,9 @@ type play struct {
 	stats       *stats
 	final       *record.Record
 	sessionID   string
+	// live holds the model calls of a task that only a real Model plays, and
+	// is nil for the others.
+	live *liveCalls
 }
 
 // build is one Turn's context_built Event: how many committed Messages the
@@ -198,9 +222,16 @@ type build struct {
 	prefix   string
 }
 
-func playTask(ctx context.Context, runner *host.Runner, st store.Store, task reftasks.Task) play {
+func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftasks.Task) play {
 	p := play{stats: &stats{}}
-	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: task.Name, Messages: task.History})
+	if task.Model == nil {
+		p.live = &liveCalls{price: cfg.Price, resumed: -1}
+	}
+	history := task.History
+	if task.Pause > 0 {
+		history = ownHistory(history)
+	}
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: task.Name, Messages: history})
 	if err != nil {
 		p.failures = append(p.failures, failure{kind: KindSetup, cause: CauseStore, message: err.Error()})
 		return p
@@ -218,12 +249,16 @@ func playTask(ctx context.Context, runner *host.Runner, st store.Store, task ref
 		return p
 	}
 	defer func() { _ = storeEvents.Close() }()
-	answers, calls := p.playPrompts(ctx, runner, storeEvents, s.ID, task.Prompts)
+	answers, calls := p.playPrompts(ctx, runner, storeEvents, cfg.spend, task)
 	// The committed tool results add the text of each failure to the
 	// report; the Events have already decided its cause.
 	results := map[models.ToolCallID]models.ToolResult{}
-	p.readFinal(ctx, st, s.ID, results)
+	p.readFinal(ctx, cfg.Store, s.ID, results)
 	p.addToolFailures(calls, results)
+	if len(answers) < len(task.Prompts) {
+		// The cost cap stopped the play, so its answers say nothing.
+		return p
+	}
 	if err := task.Check(answers); err != nil {
 		p.failures = append(p.failures, failure{kind: KindCheck, cause: CauseModel, message: err.Error()})
 	} else {
@@ -244,29 +279,54 @@ func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (
 	}))
 }
 
-// playPrompts runs each prompt on the Session in turn and returns the final
-// texts of the Runs and the play's tool calls.
-func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents core.Subscription, id string, prompts []string) ([]string, []toolCall) {
-	var o playObserver
+// playPrompts runs each prompt of task on the play's Session in turn, after
+// the task's pause when it is the last, and returns the final texts of the Runs
+// and the play's tool calls. Once the spend passes its cap it stops, and returns
+// fewer texts than the task has prompts.
+func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents core.Subscription, spend *spend, task reftasks.Task) ([]string, []toolCall) {
+	o := playObserver{}
 	toolStarts := map[models.ToolCallID]time.Time{}
 	var answers []string
-	for _, prompt := range prompts {
-		started := time.Now()
-		o.started, o.requested, o.streaming = started, false, false
-		result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: id, Prompt: prompt}, func(event core.Event) error {
-			o.observe(p, toolStarts, event)
-			return nil
-		})
-		p.stats.addRun(time.Since(started))
-		p.runs++
-		p.usage = addUsage(p.usage, result.Result.Usage)
-		if f, failed := runFailure(result, err); failed {
-			p.failures = append(p.failures, f)
+	for i, prompt := range task.Prompts {
+		if spend.passed() {
+			break
 		}
-		answers = append(answers, result.FinalText)
+		if task.Pause > 0 && i == len(task.Prompts)-1 {
+			p.pause(ctx, runner, p.sessionID, task)
+		}
+		answer, f := p.playRun(ctx, runner, prompt, &o, toolStarts)
+		if f != nil && spend.passed() {
+			p.failures = append(p.failures, failure{kind: KindRun, cause: CauseLimit, code: "max_cost", message: errMaxCost.Error()})
+			break
+		}
+		if f != nil {
+			p.failures = append(p.failures, *f)
+		}
+		answers = append(answers, answer)
 		readStoreTimes(ctx, storeEvents, p.stats)
 	}
 	return answers, o.calls
+}
+
+// playRun sends one prompt to the play's Session, counts its Run, and returns
+// its final text and, when it failed, how.
+func (p *play) playRun(ctx context.Context, runner *host.Runner, prompt string, o *playObserver, toolStarts map[models.ToolCallID]time.Time) (string, *failure) {
+	started := time.Now()
+	o.started, o.requested, o.streaming = started, false, false
+	result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: p.sessionID, Prompt: prompt}, func(event core.Event) error {
+		o.observe(p, toolStarts, event)
+		if p.live != nil {
+			p.live.observe(event)
+		}
+		return nil
+	})
+	p.stats.addRun(time.Since(started))
+	p.runs++
+	p.usage = addUsage(p.usage, result.Result.Usage)
+	if f, failed := runFailure(result, err); failed {
+		return result.FinalText, &f
+	}
+	return result.FinalText, nil
 }
 
 // readFinal reads the Session back into p.final and its committed tool
