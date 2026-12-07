@@ -318,7 +318,7 @@ func TestFakeNoticeGoesAsAUserTurnOnEachWireAPI(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := fake.Requests()[0]
-			if len(got.MidSystem) != 0 || !strings.Contains(fmt.Sprint(got.JSON), `<notice kind="time_away">`) || got.UserText != "second" {
+			if len(got.MidSystem) != 0 || !strings.Contains(fmt.Sprint(got.JSON), `<system:time_away>`) || got.UserText != "second" {
 				t.Fatalf("mid-conversation %v, user text %q, body %s", got.MidSystem, got.UserText, got.Body)
 			}
 		})

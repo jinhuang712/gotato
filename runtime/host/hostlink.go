@@ -70,3 +70,7 @@ var (
 // newNotice is the core's notice Message, handed over through
 // internal/hostlink in the same way and asserted here.
 var newNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
+
+// noticeKind says whether a string can be the kind of a notice, handed over
+// in the same way.
+var noticeKind = hostlink.NoticeKind.(func(string) bool)

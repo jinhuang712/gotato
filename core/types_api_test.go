@@ -233,7 +233,7 @@ func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
 			// not the user's words (F4.4).
 			request, _ := model.LastRequest()
 			last := request.Messages[len(request.Messages)-1]
-			want := `<notice kind="continue">` + core.TruncatedContinuationText + `</notice>`
+			want := `<system:continue>` + core.TruncatedContinuationText + `</system:continue>`
 			if last.Role != models.RoleNotice || models.TextOf(last) != want {
 				t.Fatalf("last message before the continued turn = %+v", last)
 			}

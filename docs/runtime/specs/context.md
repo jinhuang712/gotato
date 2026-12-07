@@ -66,7 +66,7 @@ Before it is sent, each Message is cut down to what a provider needs, and its te
  │ id, usage, stop reason │  ───────▶  │ role, parts,           │  runtime fields dropped
  │ role, parts, calls     │            │ calls, results         │
  ├────────────────────────┤            ├────────────────────────┤
- │ text with "<notice>"   │  ───────▶  │ text with "&lt;notice>"│  look-alike tags escaped
+ │ text with "<system>"   │  ───────▶  │ text with "&lt;system>"│  look-alike tags escaped
  ├────────────────────────┤            ├────────────────────────┤
  │ a reply cut off        │  ───────▶  │ its text, when the     │
  │ mid-stream             │            │ notice of its cut      │
@@ -74,7 +74,7 @@ Before it is sent, each Message is cut down to what a provider needs, and its te
  └────────────────────────┘            └────────────────────────┘
 ```
 
-Runtime fields would differ between Instances, so they never reach the prompt bytes. A Cut-off reply is sent as far as it got when a `reply_cut_off` Notice follows it in the Transcript, so the model never reads half a reply with nothing that says why it is half. One with no such Notice is left out: its stream was sent again and the reply after it is the answer, or a Record kept it before Gotato told a cut. Four tags belong to Gotato: `notice`, `segment`, `tool_calls` and `recap`. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system.
+Runtime fields would differ between Instances, so they never reach the prompt bytes. A Cut-off reply is sent as far as it got when a `reply_cut_off` Notice follows it in the Transcript, so the model never reads half a reply with nothing that says why it is half. One with no such Notice is left out: its stream was sent again and the reply after it is the answer, or a Record kept it before Gotato told a cut. Four tag names belong to Gotato: `system`, `segment`, `tool_calls` and `recap`. A Notice's tag is `system`, a colon and its kind, so the one name covers every kind. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system.
 
 ## A Notice joins at the end
 
@@ -83,11 +83,11 @@ A Notice is a Message of its own kind. It waits in a queue, and goes in right be
 ```text
  Round 1:  user ▶ assistant ▶ tool result │ queue: [Notice] ◀ service calls Notice(...)
                                           │
- next Turn:  ... tool result ▶ <notice kind="time_away">...</notice> ▶ model call
+ next Turn:  ... tool result ▶ <system:time_away>...</system:time_away> ▶ model call
                                └─ appended at the end, never in the middle
 ```
 
-A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends three of its own: `continue` after a reply hit the output limit, `time_away` after a long pause, and `reply_cut_off` after a reply that was cut, which alone does not wait in the queue and goes in right after the reply. A service names its own kinds. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance commits it.
+A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. The model reads it in a tag named for its kind, and the word "notice" stays in the Record and the Events. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends three of its own: `continue` after a reply hit the output limit, `time_away` after a long pause, and `reply_cut_off` after a reply that was cut, which alone does not wait in the queue and goes in right after the reply. A service names its own kinds, each of letters, digits, `_` and `-`, since a kind names its tag. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance commits it.
 
 `time_away` follows four rules, so every Instance writes the same one:
 

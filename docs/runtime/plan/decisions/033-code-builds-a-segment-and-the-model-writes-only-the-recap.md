@@ -10,7 +10,7 @@ A Segment should keep what code can keep exactly, and a model that summarizes a 
 - **The model writes only the Recap**, which comes last, so a mistake by the model cannot damage the rest.
 - **The Agent's own model writes it, on the cached prefix**: the request is the Context the next model call would send, with one plain user message that asks for the Recap.
 - **A Recap that fails does not stop the compaction**: the Segment is kept without one.
-- **Gotato writes four tags into the conversation** (`<notice>`, `<segment>`, `<tool_calls>`, `<recap>`), and any text that imitates one is escaped.
+- **Gotato writes four tags into the conversation** (`<system:kind>` around a notice, `<segment>`, `<tool_calls>`, `<recap>`), and any text that imitates one is escaped.
 
 ## Not chosen
 - Asking a model to summarize the whole stretch: what the user said is no longer exact.

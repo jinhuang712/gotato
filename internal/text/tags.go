@@ -5,20 +5,57 @@ import (
 )
 
 // The four tags Gotato writes into the conversation; the core's Tag…
-// constants are these.
+// constants are these. A notice is written in a tag named for its kind under
+// TagSystem, such as "system:time_away" (see SystemTag); the other three are
+// the tags of a Segment.
 const (
-	TagNotice    = "notice"
+	TagSystem    = "system"
 	TagSegment   = "segment"
 	TagToolCalls = "tool_calls"
 	TagRecap     = "recap"
 )
 
-var tagNames = [...]string{TagNotice, TagSegment, TagToolCalls, TagRecap}
+var tagNames = [...]string{TagSystem, TagSegment, TagToolCalls, TagRecap}
+
+// SystemTag returns the name of the tag a notice of kind is written in:
+// TagSystem, a colon and the kind. A kind that is no tag name has each
+// character no tag name uses written as "_", and an empty kind gives
+// TagSystem alone.
+func SystemTag(kind string) string {
+	if kind == "" {
+		return TagSystem
+	}
+	// [SECURITY] a kind already in a Record cannot close its tag or open another.
+	if !IsTagName(kind) {
+		kind = strings.Map(func(r rune) rune {
+			if r < 0x80 && isTagNameChar(byte(r)) {
+				return r
+			}
+			return '_'
+		}, kind)
+	}
+	return TagSystem + ":" + kind
+}
+
+// IsTagName reports whether s can name a tag: it is not empty and holds only
+// ASCII letters, digits, "_" and "-".
+func IsTagName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if !isTagNameChar(s[i]) {
+			return false
+		}
+	}
+	return true
+}
 
 // EscapeTags returns s with the "<" that starts or ends one of the four tags
-// written as "&lt;", matched case-insensitively: "<recap n=\"1\">" and
-// "</NOTICE" are escaped, "<recapture>" is not. Text without such a "<" is
-// returned as it is, and escaping twice changes nothing more.
+// written as "&lt;", matched case-insensitively: "<recap n=\"1\">",
+// "<system:time_away>" and "</SYSTEM" are escaped, "<recapture>" is not. Text
+// without such a "<" is returned as it is, and escaping twice changes nothing
+// more.
 func EscapeTags(s string) string {
 	return EscapeTagsAs(s, "&lt;")
 }

@@ -190,6 +190,9 @@ var (
 	// NewNotice is func(models.NoticeSource, string, string) models.Message: a
 	// notice Message of the source and kind, holding the text.
 	NewNotice any
+	// NoticeKind is func(string) bool: whether a string can be the kind of a
+	// notice, which the model reads as the name of the notice's tag.
+	NoticeKind any
 	// CutOffNotice is func(models.Message, models.ErrorCode, bool)
 	// (models.Message, bool): the notice that follows a Cut-off reply and
 	// tells the model why it stops there, and false for a reply that gets none.

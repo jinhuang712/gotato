@@ -48,7 +48,7 @@ func stopNoticesIn(request models.ModelRequest) (notices []int, lastUser int) {
 		switch {
 		case message.Role == models.RoleUser:
 			lastUser = i
-		case message.Role == models.RoleNotice && strings.Contains(models.TextOf(message), `kind="`+stoppedKind+`"`):
+		case message.Role == models.RoleNotice && strings.HasPrefix(models.TextOf(message), "<system:"+stoppedKind+">"):
 			notices = append(notices, i)
 		}
 	}

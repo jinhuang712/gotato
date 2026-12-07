@@ -104,7 +104,7 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 	want := []string{
 		"user:do A",
 		"assistant:partial",
-		`notice:<notice kind="reply_cut_off">The reply above was cut off here due to user interrupt.</notice>`,
+		`notice:<system:reply_cut_off>The reply above was cut off here due to user interrupt.</system:reply_cut_off>`,
 		"user:do B instead",
 	}
 	got := roles(model.request(1))

@@ -25,7 +25,7 @@ func estimateMessages() []models.Message {
 		{ID: "segment-1-3", Role: models.RoleAssistant, Parts: []models.ContentPart{tagged(TagToolCalls, "call lines"), tagged(TagRecap, "recap & so on")}},
 		{ID: "m1", Role: models.RoleUser, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "a <b> & \"c\" </segment> <recap>   café \xff"}}},
 		{ID: "m2", Role: models.RoleAssistant, Parts: []models.ContentPart{
-			{Kind: models.ContentKindReasoning, Text: "thinking <notice>", Signature: []byte{0, 1, 2, 255}},
+			{Kind: models.ContentKindReasoning, Text: "thinking <system:x>", Signature: []byte{0, 1, 2, 255}},
 			{Kind: models.ContentKindText, Text: "I'll call", Metadata: map[string]string{"k": "v"}},
 		}, ToolCalls: []models.ToolCall{
 			{ID: "c1", ToolID: "read", Arguments: []byte(`{"path":"<a>&b"}`), Signature: []byte("sig")},
@@ -91,7 +91,7 @@ func TestContextPartsTellEachPieceApart(t *testing.T) {
 		{Kind: ContextPartKindTools, Name: "read", Tokens: overFour(len("read") + len("reads <a> & b") + len(`{"type":"object"}`))},
 		{Kind: ContextPartKindSegment, Name: "1", Tokens: overFour(text(0) + text(1) + text(2) + len(messages[2].Parts[1].Text))},
 		{Kind: ContextPartKindUser, Tokens: overFour(text(3))},
-		{Kind: ContextPartKindReasoning, Tokens: overFour(len("thinking <notice>"))},
+		{Kind: ContextPartKindReasoning, Tokens: overFour(len("thinking <system:x>"))},
 		{Kind: ContextPartKindReply, Tokens: overFour(len("I'll call") + len("done"))},
 		{Kind: ContextPartKindToolCall, Name: "read", Tokens: overFour(len("c1") + len("read") + len(`{"path":"<a>&b"}`))},
 		{Kind: ContextPartKindToolCall, Name: "files.list", Tokens: overFour(len("c2") + len("files.list") + len(`{}`))},

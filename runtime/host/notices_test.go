@@ -36,7 +36,7 @@ func noticeEvents(t *testing.T, runner *host.Runner, id string) (queued []core.N
 }
 
 func noticeText(label, text string) string {
-	return `notice:<notice kind="` + label + `">` + text + `</notice>`
+	return `notice:<system:` + label + `>` + text + `</system:` + label + `>`
 }
 
 // A notice sent to a Run goes in right before its next model call, together
@@ -136,6 +136,7 @@ func TestNoticeRefusals(t *testing.T) {
 		"no session": {Kind: "k", Text: "t"},
 		"no kind":    {SessionID: s.ID, Text: "t"},
 		"reserved":   {SessionID: s.ID, Kind: core.NoticeTimeAway, Text: "t"},
+		"not a name": {SessionID: s.ID, Kind: "order update", Text: "t"},
 		"no text":    {SessionID: s.ID, Kind: "k", Text: " "},
 	} {
 		if _, err := runner.Notice(ctx, request); !models.IsCode(err, models.CodeInvalidArgument) || !models.NotRun(err) {

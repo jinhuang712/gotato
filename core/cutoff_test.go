@@ -179,7 +179,7 @@ func TestACutOffReplyIsSentWithTheNoticeOfItsCut(t *testing.T) {
 	want := []string{
 		"user:first",
 		"assistant:half an answ",
-		`notice:<notice kind="reply_cut_off">The reply above was cut off here due to a stream error.</notice>`,
+		`notice:<system:reply_cut_off>The reply above was cut off here due to a stream error.</system:reply_cut_off>`,
 		"user:second",
 	}
 	if got := roles(model.request(1).Messages); !slices.Equal(got, want) {
@@ -267,7 +267,7 @@ func TestContinueAfterACutOffReplyGoesOnFromIt(t *testing.T) {
 	if result.FinalMessage == nil || models.TextOf(*result.FinalMessage) != "again" {
 		t.Fatalf("Continue = %+v", result)
 	}
-	want := []string{"user:question", "assistant:half", `notice:<notice kind="reply_cut_off">The reply above was cut off here due to a stream error.</notice>`}
+	want := []string{"user:question", "assistant:half", `notice:<system:reply_cut_off>The reply above was cut off here due to a stream error.</system:reply_cut_off>`}
 	if got := roles(model.request(1).Messages); !slices.Equal(got, want) {
 		t.Fatalf("Continue sent %q, want %q", got, want)
 	}
@@ -297,7 +297,7 @@ func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
 	if len(out) != 4 || out[1].Role != models.RoleAssistant || models.TextOf(out[1]) != "half" || out[1].StopReason != "" {
 		t.Fatalf("ForModel = %+v, want the cut-off reply sent before its notice", out)
 	}
-	if want := `<notice kind="reply_cut_off">The reply above was cut off here.</notice>`; models.TextOf(out[2]) != want {
+	if want := `<system:reply_cut_off>The reply above was cut off here.</system:reply_cut_off>`; models.TextOf(out[2]) != want {
 		t.Fatalf("notice = %q, want %q", models.TextOf(out[2]), want)
 	}
 	// Another notice does not tell the cut.

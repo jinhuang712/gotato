@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jinhuang712/gotato/internal/hostlink"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -61,4 +62,5 @@ func init() {
 	hostlink.RequestBytes = requestBytes
 	hostlink.NewNotice = newNotice
 	hostlink.CutOffNotice = cutOffNotice
+	hostlink.NoticeKind = text.IsTagName
 }

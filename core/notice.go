@@ -90,7 +90,7 @@ func (p PendingNotice) Queued() Queued {
 }
 
 // newNotice returns a notice Message holding text. The text is kept as it is;
-// ForModel writes it into the request as <notice kind="…">text</notice>.
+// ForModel writes it into the request as <system:kind>text</system:kind>.
 func newNotice(source models.NoticeSource, kind, text string) models.Message {
 	return models.Message{
 		Role:   models.RoleNotice,
@@ -99,15 +99,16 @@ func newNotice(source models.NoticeSource, kind, text string) models.Message {
 	}
 }
 
-// renderNotice is the tagged text a notice reaches the model as. The kind and
-// the text are escaped, so neither can close the tag or open another.
+// renderNotice is the tagged text a notice reaches the model as: its text in
+// a tag named for its kind (text.SystemTag). The text is escaped, and the kind
+// is a tag name, so neither can close the tag or open another.
 func renderNotice(message models.Message) string {
 	kind := ""
 	if message.Notice != nil {
 		kind = message.Notice.Kind
 	}
-	kind = strings.NewReplacer(`"`, "&quot;", "<", "&lt;", ">", "&gt;", "\n", " ").Replace(kind)
-	return "<" + TagNotice + ` kind="` + kind + `">` + text.EscapeTags(models.TextOf(message)) + "</" + TagNotice + ">"
+	tag := text.SystemTag(kind)
+	return "<" + tag + ">" + text.EscapeTags(models.TextOf(message)) + "</" + tag + ">"
 }
 
 // Notice queues a notice from your service or an extension and returns the
@@ -116,13 +117,33 @@ func renderNotice(message models.Message) string {
 // Results or the prompt that call follows, in the order it arrived among
 // Steers. It starts no Run and no Round, and never keeps a Run going: with no
 // Run, or a Run that settles first, it waits for the next one. kind is your
-// own label, which Gotato keeps and does not read; Gotato's own kinds are
+// own label, and the model reads it as the name of the notice's tag, so it
+// holds only ASCII letters, digits, "_" and "-"; Gotato's own kinds are
 // reserved and refused. The queue is bounded by Limits.MaxNotices.
 func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error) {
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)
 	}
 	return a.queueNotice(ctx, newNotice(models.NoticeSourceService, kind, text))
+}
+
+// noticeError is why message cannot be queued as a notice, or nil: it needs
+// the role and the info of a notice, a kind that can name its tag, and text.
+func noticeError(message models.Message) error {
+	why := ""
+	switch {
+	case message.Role != models.RoleNotice || message.Notice == nil:
+		why = "a notice needs the role notice and its info"
+	case strings.TrimSpace(message.Notice.Kind) == "":
+		why = "notice kind is empty"
+	case !text.IsTagName(message.Notice.Kind):
+		why = "notice kind holds a character other than a letter, a digit, _ or -"
+	case !hasContent(message):
+		why = "notice is empty"
+	default:
+		return nil
+	}
+	return runtimeError(models.CodeInvalidArgument, "Notice", why, nil)
 }
 
 // queueNotice queues a notice Message, of any source and kind, as Notice does.
@@ -132,14 +153,8 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if message.Role != models.RoleNotice || message.Notice == nil {
-		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "a notice needs the role notice and its info", nil)
-	}
-	if strings.TrimSpace(message.Notice.Kind) == "" {
-		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice kind is empty", nil)
-	}
-	if !hasContent(message) {
-		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice is empty", nil)
+	if err := noticeError(message); err != nil {
+		return 0, err
 	}
 	if err := a.admissionError("Notice"); err != nil {
 		return 0, err

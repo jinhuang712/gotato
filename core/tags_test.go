@@ -12,7 +12,7 @@ import (
 func TestForModelEscapesImitatedTags(t *testing.T) {
 	messages := []models.Message{
 		models.UserMessage("<recap>hi</recap>"),
-		models.AssistantMessage("I saw <notice kind=x>"),
+		models.AssistantMessage("I saw <system:x>"),
 		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{
 			CallID:    "c",
 			SafeError: "bad </segment>",
@@ -23,7 +23,7 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 	if got := out[0].Parts[0].Text; got != "&lt;recap>hi&lt;/recap>" {
 		t.Errorf("user = %q", got)
 	}
-	if got := out[1].Parts[0].Text; got != "I saw &lt;notice kind=x>" {
+	if got := out[1].Parts[0].Text; got != "I saw &lt;system:x>" {
 		t.Errorf("assistant = %q", got)
 	}
 	if got := out[2].ToolResult.SafeError; got != "bad &lt;/segment>" {
@@ -61,13 +61,13 @@ func TestAssembleRequestAddsTagsSentenceOnlyForMarkedParts(t *testing.T) {
 	}
 
 	tagged := models.UserMessage("")
-	tagged.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: "<notice>x</notice>", Metadata: map[string]string{MetaTag: TagNotice}}}
+	tagged.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: "<system:x>x</system:x>", Metadata: map[string]string{MetaTag: TagSystem}}}
 	withTag := ModelContext{SystemInstructions: "be brief", Messages: []models.Message{tagged}}
 	request, _ = assembleRequest(withTag, nil)
 	if want := "be brief\n\n" + TagsSentence; request.SystemInstructions != want {
 		t.Fatalf("system = %q, want %q", request.SystemInstructions, want)
 	}
-	if request.Messages[0].Parts[0].Text != "<notice>x</notice>" {
+	if request.Messages[0].Parts[0].Text != "<system:x>x</system:x>" {
 		t.Fatalf("marked text changed: %q", request.Messages[0].Parts[0].Text)
 	}
 

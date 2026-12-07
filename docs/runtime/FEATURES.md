@@ -596,12 +596,12 @@ Gotato, your service or an extension sometimes has to tell the model something t
 - A notice goes in right before the next model call, in arrival order, and never between a tool call and its result. The cut-off notice alone goes in at once, after the reply it tells.
 - It never starts or extends a Run; one left when a Run settles waits for the next Run.
 - It is appended once and never changed, so the cached prefix holds.
-- Every wire API receives a notice as tagged text in a user turn.
+- Every wire API receives a notice as tagged text in a user turn. The tag is `system`, a colon and the notice's kind, as in `<system:time_away>`, so the model reads what the line is about and never the word "notice".
 - Not yet run against a real provider: whether one answers a user turn that holds only a notice.
 
 #### F4.4.1: Your own notice
 
-You send a notice with a kind of your own and its text. The call answers at once with the notice's number (HTTP 202) and never waits for the model. Your notice survives its writer: the next Run on any instance queues it again. An empty kind or text, or one of Gotato's own kinds, is refused with `invalid_argument`; a full queue or a notice over the message limit is refused with `limit_exceeded`.
+You send a notice with a kind of your own and its text. The call answers at once with the notice's number (HTTP 202) and never waits for the model. Your notice survives its writer: the next Run on any instance queues it again. The kind names the notice's tag, so it holds only letters, digits, `_` and `-`. An empty kind or text, a kind with any other character, or one of Gotato's own kinds, is refused with `invalid_argument`; a full queue or a notice over the message limit is refused with `limit_exceeded`.
 
 #### F4.4.2: The continue notice
 

@@ -322,7 +322,9 @@ func noticePart(kind string, parts []models.ContentPart) models.ContentPart {
 			body.WriteString(part.Text)
 		}
 	}
-	return taggedPart(core.TagNotice, [][2]string{{"kind", text.EscapeTags(kind)}}, text.EscapeTags(body.String()))
+	part := taggedPart(text.SystemTag(kind), nil, text.EscapeTags(body.String()))
+	part.Metadata[core.MetaTag] = core.TagSystem
+	return part
 }
 
 // finalReplies marks each Run's final reply: its last assistant Message

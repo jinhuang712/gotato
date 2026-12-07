@@ -41,7 +41,7 @@ A rebuild of a Session reads these 20 kinds. The table says when each is publish
 | `message_committed` | a user message enters the Transcript | the message |
 | `message_dropped` | a waiting message is dropped | nothing |
 | `notice_queued` | a notice is handed in | nothing until it is committed |
-| `notice_committed` | a notice enters the Transcript | the notice, as text in a `<notice>` tag |
+| `notice_committed` | a notice enters the Transcript | the notice, as text in a tag named for its kind, such as `<system:run_stopped>` |
 | `reply_ended` | a reply finishes | the reply; one cut at the output limit is followed by the notice `continue`, where a Run allows it |
 | `reply_cut_off` | a reply's stream breaks, and the text so far is kept | the text so far, followed by the notice `reply_cut_off`, which says why it stops there; a reply whose stream is sent again reaches no model |
 | `reply_part_kept` | a part of a reply under way is stored | nothing |
@@ -129,7 +129,7 @@ Some facts reach the model as the text of a result and not as a notice, because 
 
 ## What a notice looks like
 
-In the Record a notice is two Entries: `notice_queued` holds its kind, its source and its text, and `notice_committed` holds the Message of the role `notice` and the number of the first. The two notices the runtime commits where they happen, `continue` and `reply_cut_off`, never wait, so each is a `notice_committed` alone. In the Context it is that Message, its text inside a tag that names the kind, such as `<notice kind="model_changed">`. The system text tells the model that text inside the tags `notice`, `segment`, `tool_calls` and `recap` is written by the system, and text that imitates one of them in a user's words or a result is escaped.
+In the Record a notice is two Entries: `notice_queued` holds its kind, its source and its text, and `notice_committed` holds the Message of the role `notice` and the number of the first. The two notices the runtime commits where they happen, `continue` and `reply_cut_off`, never wait, so each is a `notice_committed` alone. In the Context it is that Message, its text inside a tag named `system`, a colon and the kind, such as `<system:model_changed>`. The Context holds no word "notice": the Record, the Events and the Message's role keep it. A kind names its tag, so it holds only letters, digits, `_` and `-`, and a notice with any other kind is refused. The system text tells the model that text inside `<system:…>`, `<segment>`, `<tool_calls>` and `<recap>` tags is written by the system, and text that imitates one of them in a user's words or a result is escaped, whatever follows `<system`.
 
 Each of the three wire APIs sends a notice as tagged text in a user turn. Some models take a system message in the middle of a conversation, which is planned as the way to send a notice where a model takes it; it is I7: A notice goes as user text to a model that takes a system message in mid-conversation, among the issues of the model layer.
 

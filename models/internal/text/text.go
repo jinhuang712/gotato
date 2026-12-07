@@ -7,7 +7,7 @@ import "unicode/utf8"
 // The four tags Gotato writes into the conversation, with the values the
 // runtime gives them.
 const (
-	TagNotice    = "notice"
+	TagSystem    = "system"
 	TagSegment   = "segment"
 	TagToolCalls = "tool_calls"
 	TagRecap     = "recap"

@@ -207,7 +207,7 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 func modelChanges(r models.ModelRequest) int {
 	n := 0
 	for _, m := range r.Messages {
-		if m.Role == models.RoleNotice && strings.Contains(models.TextOf(m), `kind="model_changed"`) {
+		if m.Role == models.RoleNotice && strings.HasPrefix(models.TextOf(m), "<system:model_changed>") {
 			n++
 		}
 	}

@@ -24,7 +24,7 @@
 // user's words goes in as a notice, a Message of its own kind (RoleNotice):
 // Session.Notice queues one, it is committed right before the next model call,
 // and it starts no Round and no Run. The model reads it as
-// <notice kind="…">…</notice>.
+// <system:kind>…</system:kind>, the kind being the notice's own.
 //
 // Session Records and stores, context strategies, Tool registries, providers,
 // and the host layer live in sibling packages that build on these

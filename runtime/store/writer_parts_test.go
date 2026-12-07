@@ -246,7 +246,7 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 		t.Fatalf("the notice of the cut = %+v", told)
 	}
 	sent := core.ForModel(messages)
-	if len(sent) != 4 || models.TextOf(sent[1]) != "half an answer" || models.TextOf(sent[2]) != `<notice kind="reply_cut_off">The reply above was cut off here.</notice>` {
+	if len(sent) != 4 || models.TextOf(sent[1]) != "half an answer" || models.TextOf(sent[2]) != `<system:reply_cut_off>The reply above was cut off here.</system:reply_cut_off>` {
 		t.Fatalf("the model is sent %+v, want the cut-off reply and its notice", sent)
 	}
 	// The parts are facts: the takeover read them and wrote the Cut-off

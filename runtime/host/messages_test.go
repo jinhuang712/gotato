@@ -131,7 +131,7 @@ func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
 	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial", "notice:" + told, "user:do B instead", "assistant:B done"}) {
 		t.Fatalf("transcript = %v", got)
 	}
-	if got := texts(model.request(1)); !equal(got, []string{"user:do A", "assistant:partial", `notice:<notice kind="reply_cut_off">` + told + "</notice>", "user:do B instead"}) {
+	if got := texts(model.request(1)); !equal(got, []string{"user:do A", "assistant:partial", `notice:<system:reply_cut_off>` + told + "</system:reply_cut_off>", "user:do B instead"}) {
 		t.Fatalf("second request = %v", got)
 	}
 	if got := messageKinds(t, runner, s.ID); !equal(got, []string{"queued:interrupt", "committed:interrupt"}) {

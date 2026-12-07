@@ -66,6 +66,8 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: session ID is required"))
 	case strings.TrimSpace(request.Kind) == "":
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind is required"))
+	case !noticeKind(request.Kind):
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind holds a character other than a letter, a digit, _ or -"))
 	case core.ReservedNoticeKind(request.Kind):
 		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind "+request.Kind+" is reserved"))
 	case strings.TrimSpace(request.Text) == "":

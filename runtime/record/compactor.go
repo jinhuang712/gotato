@@ -197,6 +197,10 @@ func checkTagged(tag string, part models.ContentPart) error {
 	if !isTag(tag) {
 		return fmt.Errorf("a tagged Part names the tag %q, which is none of the four", tag)
 	}
+	if tag == core.TagSystem {
+		// A notice's tag is named for its kind, system:kind.
+		tag = noticeTagOf(part.Text)
+	}
 	closing := "</" + tag + ">"
 	if part.Kind != models.ContentKindText || !strings.HasPrefix(part.Text, "<"+tag) || !strings.HasSuffix(part.Text, closing) {
 		return fmt.Errorf("a tagged Part is not text of the form <%s ...>...%s", tag, closing)
@@ -208,9 +212,20 @@ func checkTagged(tag string, part models.ContentPart) error {
 	return nil
 }
 
+// noticeTagOf returns the name of the tag that opens s when it is a notice's,
+// system:kind with a kind that is a tag name, and core.TagSystem otherwise.
+func noticeTagOf(s string) string {
+	name, _, found := strings.Cut(strings.TrimPrefix(s, "<"), ">")
+	kind, isNotice := strings.CutPrefix(name, core.TagSystem+":")
+	if !found || !isNotice || !text.IsTagName(kind) {
+		return core.TagSystem
+	}
+	return name
+}
+
 func isTag(tag string) bool {
 	switch tag {
-	case core.TagNotice, core.TagSegment, core.TagToolCalls, core.TagRecap:
+	case core.TagSystem, core.TagSegment, core.TagToolCalls, core.TagRecap:
 		return true
 	}
 	return false

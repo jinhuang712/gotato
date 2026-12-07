@@ -176,8 +176,8 @@ func writeRefHeading(b *strings.Builder, segment int, found *segmentRef, loc *ti
 }
 
 // rolePrefix matches the start of a line that looks like the prefix of a
-// Message: a bracketed role (or the kind of a call, a tool result, a notice or
-// a tag word), after any backslashes an earlier escape put there.
+// Message: a bracketed role (or the kind of a call or a tool result, the tag
+// of a notice, or a tag word), after any backslashes an earlier escape put there.
 var rolePrefix = regexp.MustCompile(`(?i)^(\\*)\[(user|assistant|system|developer|notice|call|tool|segment|recap|page)\b[^\]\n]*\]`)
 
 // escapeLine makes a line of someone's text safe to put after a prefix: the
@@ -252,15 +252,23 @@ func (o *originalLines) message(message models.Message) {
 		if body == "" {
 			continue
 		}
-		label := "[" + string(message.Role) + "]"
-		if part.Metadata[core.MetaTag] == core.TagNotice {
-			label = "[notice]"
-		}
-		o.emit(label, body)
+		o.emit(messageLabel(message, part), body)
 	}
 	for _, call := range message.ToolCalls {
 		o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", cutArgsFull(call.Arguments))
 	}
+}
+
+// messageLabel is the prefix of one Part of a Message: its role, or for a
+// notice the name of the tag the Context writes it in, system and its kind.
+func messageLabel(message models.Message, part models.ContentPart) string {
+	switch {
+	case message.Role == models.RoleNotice && message.Notice != nil:
+		return "[" + text.SystemTag(message.Notice.Kind) + "]"
+	case message.Role == models.RoleNotice, part.Metadata[core.MetaTag] == core.TagSystem:
+		return "[" + core.TagSystem + "]"
+	}
+	return "[" + string(message.Role) + "]"
 }
 
 // toolResultText is the text of a Tool Result Message: its content, or its

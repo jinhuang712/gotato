@@ -101,7 +101,7 @@ func wireName(id string) string {
 
 // systemTags are the tags Gotato writes into a conversation; a text that
 // starts with one is the runtime speaking, not the user.
-var systemTags = []string{"<" + text.TagNotice, "<" + text.TagSegment, "<" + text.TagRecap, "<" + text.TagToolCalls}
+var systemTags = []string{"<" + text.TagSystem, "<" + text.TagSegment, "<" + text.TagRecap, "<" + text.TagToolCalls}
 
 func isRuntimeText(text string) bool {
 	text = strings.TrimSpace(text)

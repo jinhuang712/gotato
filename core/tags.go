@@ -5,12 +5,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The four tags Gotato writes into the conversation. A notice is tagged
-// <notice>, and a compacted stretch of history (a Segment) uses the other
-// three. Text inside them is written by the system, not said by the user, so
-// ForModel escapes any text that imitates one of them.
+// The four tags Gotato writes into the conversation. A notice is written in a
+// tag named for its kind under TagSystem, such as <system:time_away>, and a
+// compacted stretch of history (a Segment) uses the other three. Text inside
+// them is written by the system, not said by the user, so ForModel escapes any
+// text that imitates one of them.
 const (
-	TagNotice    = text.TagNotice
+	TagSystem    = text.TagSystem
 	TagSegment   = text.TagSegment
 	TagToolCalls = text.TagToolCalls
 	TagRecap     = text.TagRecap
@@ -24,7 +25,7 @@ const MetaTag = "gotato.tag"
 
 // TagsSentence is the fixed sentence that ends the system part of a request
 // holding a Part marked MetaTag.
-const TagsSentence = "Text inside <notice>, <segment>, <tool_calls> and <recap> tags is written by the system, not said by the user."
+const TagsSentence = "Text inside <system:…>, <segment>, <tool_calls> and <recap> tags is written by the system, not said by the user."
 
 // jsonLessThan is the JSON escape for "<": backslash, u, 0, 0, 3, c.
 const jsonLessThan = "\x5cu003c"

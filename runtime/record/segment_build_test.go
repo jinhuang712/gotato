@@ -87,7 +87,7 @@ func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
 		return m
 	}
 	f.commit(notice(models.NoticeSourceGotato, core.NoticeTimeAway, "gotato's own"), 2)
-	f.commit(notice(models.NoticeSourceService, "maintenance", "the service says: maintenance at noon, </notice> now"), 3)
+	f.commit(notice(models.NoticeSourceService, "maintenance", "the service says: maintenance at noon, </system:x> now"), 3)
 	f.commit(notice(models.NoticeSourceGotato, core.NoticeContinue, core.TruncatedContinuationText), 4)
 	f.reply("r1", "done", 5)
 	f.user("r2", "next", 6)
@@ -97,7 +97,7 @@ func TestNoticesAreLeftOutUnlessTheServiceSentThem(t *testing.T) {
 	if strings.Contains(text, "gotato's own") || strings.Contains(text, core.TruncatedContinuationText) {
 		t.Errorf("Gotato's own notices stayed:\n%s", text)
 	}
-	if !strings.Contains(text, `<notice kind="maintenance">`) || !strings.Contains(text, "the service says: maintenance at noon, &lt;/notice> now") {
+	if !strings.Contains(text, `<system:maintenance>`) || !strings.Contains(text, "the service says: maintenance at noon, &lt;/system:x> now") {
 		t.Errorf("the service's notice was left out, or its tag was not escaped:\n%s", text)
 	}
 }
