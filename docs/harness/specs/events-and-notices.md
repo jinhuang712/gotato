@@ -23,7 +23,7 @@ A fact happens, or a condition becomes true
                 └── the Context holds it as tagged text, after the Message it follows
 ```
 
-The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. It is planned; today the harness writes its one notice where a Run is started.
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the notice of a change of model, which is written where a Run is started. It reads no Event yet.
 
 ## Stored Events that are facts
 

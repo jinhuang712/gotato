@@ -16,6 +16,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -84,8 +85,10 @@ type Harness struct {
 	records  store.Records
 	profiles *profile.Registry
 	runner   *host.Runner
-	api      http.Handler
-	hub      *hub
+	// office hands the harness's notices to the Runner.
+	office *postoffice.Office
+	api    http.Handler
+	hub    *hub
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -163,7 +166,23 @@ func New(cfg Config) (*Harness, error) {
 	if err != nil {
 		return nil, err
 	}
-	h.runner, err = host.New(host.Config{
+	if err := h.startRunner(agent); err != nil {
+		return nil, err
+	}
+	h.hub = newHub(cfg.Tasks)
+	h.ctx, h.cancel = context.WithCancel(context.Background())
+	if err := h.watch(); err != nil {
+		h.cancel()
+		return nil, errors.Join(err, h.runner.Close(context.Background()))
+	}
+	return h, nil
+}
+
+// startRunner starts the Runner on the store, with agent as the profile of a
+// Run that names none, and builds what is given the Runner: the Office that
+// hands it the harness's notices, and the routes of the runtime's HTTP API.
+func (h *Harness) startRunner(agent string) error {
+	runner, err := host.New(host.Config{
 		Store:        store.Store{Records: h.records, Liveness: h.records.(store.Liveness)},
 		Profiles:     h.profiles,
 		DefaultAgent: agent,
@@ -175,16 +194,12 @@ func New(cfg Config) (*Harness, error) {
 		Warm: host.WarmPolicy{TTL: setAsideAfter},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("harness: start the runner: %w", err)
+		return fmt.Errorf("harness: start the runner: %w", err)
 	}
-	h.api = httpapi.New(h.runner)
-	h.hub = newHub(cfg.Tasks)
-	h.ctx, h.cancel = context.WithCancel(context.Background())
-	if err := h.watch(); err != nil {
-		h.cancel()
-		return nil, errors.Join(err, h.runner.Close(context.Background()))
-	}
-	return h, nil
+	h.runner = runner
+	h.office = postoffice.New(runner.Notice)
+	h.api = httpapi.New(runner)
+	return nil
 }
 
 // openStore opens the store of the Sessions.

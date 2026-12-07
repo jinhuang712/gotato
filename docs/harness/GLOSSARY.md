@@ -1,8 +1,8 @@
 # Glossary
 
-The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOSSARY.md) defines them, 10 of them: Agent · Session · Run · Turn · Context · Segment · Record · Steer · Interrupt · warm Session.
+The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOSSARY.md) defines them, 11 of them: Agent · Session · Run · Turn · Context · Segment · Record · Notice · Steer · Interrupt · warm Session.
 
-The harness has 16 terms of its own:
+The harness has 17 terms of its own:
 
 - **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
   - Not: worker process · background service installed in launchd.
@@ -16,6 +16,9 @@ The harness has 16 terms of its own:
 - **Set Aside**: Automatic release of an idle Session's in-memory state once its provider prompt cache is cold and idle duration exceeds its threshold (default 30 minutes), while keeping its complete Record durable on disk.
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.
   - Not: archive · delete.
+- **Post office**: The part of the harness that writes Notices. It holds the table of every kind of Notice with what triggers it, an Event or a condition, and hands each one to the runtime as written: it does not weigh a Notice, merge two, word one or choose when one arrives.
+  - In code: `harness/postoffice`.
+  - Not: the signals to a Client on the Daemon's events route, which the code names notices too (`contract.Notice`).
 - **Safe Point**: A Run boundary (in-flight tool call settled and Turn committed to Record) where a draining Daemon cleanly persists state and hands off Writer ownership.
 - **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task, the whole of an output the shell cut, and the temporary files the Agent keeps there. The Agent names it `$GOTATO_SCRATCHPAD`.
   - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`, `contract.ScratchpadEnv`; on a desk `~/.gotato/scratch/<Session ID>`.
