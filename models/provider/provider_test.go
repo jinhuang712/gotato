@@ -55,6 +55,20 @@ func TestAModelSaysThatItsProviderBindsThinking(t *testing.T) {
 	}
 }
 
+// A model says that it takes a system message in mid-conversation when the
+// catalog states it, so the wire sends a notice as one.
+func TestAModelSaysThatItTakesASystemMessage(t *testing.T) {
+	var takes Found
+	takes.MidSystem = true
+	if !takes.Describe("").Facts.MidSystem {
+		t.Error("a model whose catalog entry states the system message does not state it")
+	}
+	var unknown Found
+	if unknown.Describe("").Facts.MidSystem {
+		t.Error("a model with no system message stated states one")
+	}
+}
+
 // A model's effort is one it takes, else high, else its least, else none.
 func TestEffortsAreTheModelsOwn(t *testing.T) {
 	for _, c := range []struct {

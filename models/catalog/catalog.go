@@ -87,6 +87,10 @@ type Model struct {
 	// (models.ModelFacts.ThinkingBinding). Unset is not known, which asks the
 	// provider for nothing.
 	ThinkingBinding bool `json:"thinking_binding,omitempty"`
+	// MidSystem is set when the model takes a system message in the middle
+	// of a conversation (models.ModelFacts.MidSystem). Unset is not known,
+	// which sends a notice as text in a user turn.
+	MidSystem bool `json:"mid_system,omitempty"`
 }
 
 // InputImage is the kind of input of a model that takes images.
@@ -166,6 +170,7 @@ func (m Model) Over(o Model) Model {
 		out.ImagePixels = o.ImagePixels
 	}
 	out.ThinkingBinding = m.ThinkingBinding || o.ThinkingBinding
+	out.MidSystem = m.MidSystem || o.MidSystem
 	return out
 }
 
@@ -208,7 +213,11 @@ var embedded = sync.OnceValues(func() (Catalog, error) {
 	if err != nil {
 		return Catalog{}, fmt.Errorf("catalog: read the snapshot: %w", err)
 	}
-	return Parse(raw)
+	c, err := Parse(raw)
+	if err != nil {
+		return Catalog{}, err
+	}
+	return withOwnFacts(c), nil
 })
 
 // scanEmbedded is the catalog the program carries, with the models of only
@@ -218,7 +227,7 @@ func scanEmbedded(want map[string]bool) Catalog {
 	if err == nil {
 		var c Catalog
 		if c, err = scan(reader, want); err == nil {
-			return c
+			return withOwnFacts(c)
 		}
 	}
 	// [IMPORTANT] the snapshot is written by our own program and checked by a test; a broken one is a build mistake.

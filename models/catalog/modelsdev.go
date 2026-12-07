@@ -104,13 +104,23 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 			out.Providers[id] = provider
 		}
 	}
-	if anthropic, ok := out.Providers[anthropicID]; ok {
-		out.Providers[anthropicID] = withThinkingBinding(withImageLimits(anthropic, anthropicImages), anthropicBinding)
+	return withOwnFacts(out), nil
+}
+
+// withOwnFacts is c with the facts Gotato states itself, which the source
+// does not, put over it: the image limits of Anthropic's and OpenAI's models,
+// and which of Anthropic's models bind reasoning and take a system message in
+// mid-conversation. It changes the models of those two providers in place.
+func withOwnFacts(c Catalog) Catalog {
+	if anthropic, ok := c.Providers[anthropicID]; ok {
+		anthropic = withImageLimits(anthropic, anthropicImages)
+		anthropic = withFact(anthropic, anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
+		c.Providers[anthropicID] = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
 	}
-	if openAI, ok := out.Providers[openAIID]; ok {
-		out.Providers[openAIID] = withImageLimits(openAI, openAIImages)
+	if openAI, ok := c.Providers[openAIID]; ok {
+		c.Providers[openAIID] = withImageLimits(openAI, openAIImages)
 	}
-	return out, nil
+	return c
 }
 
 // openAIID is the source's ID of OpenAI, whose image limits it does not
@@ -185,11 +195,27 @@ var anthropicBinding = []string{
 	"claude-sonnet-5-5",
 }
 
-// withThinkingBinding is p with the binding stated for the models ids names.
-func withThinkingBinding(p Provider, ids []string) Provider {
+// anthropicMidSystem are Anthropic's models that take a system message in the
+// middle of a conversation, by model ID. Each is named on the provider's page
+// of such messages and took one on 2026-12-08, after a user message. Claude
+// Sonnet 5 took one too and is left out, since the page says it has none; the
+// 5 other models of the catalog answered HTTP 400.
+var anthropicMidSystem = []string{
+	"claude-fable-5",
+	"claude-fable-5-1",
+	"claude-fable-5-2",
+	"claude-haiku-5-5",
+	"claude-opus-4-8",
+	"claude-opus-5",
+	"claude-opus-5-5",
+	"claude-sonnet-5-5",
+}
+
+// withFact is p with state applied to the models ids names.
+func withFact(p Provider, ids []string, state func(*Model)) Provider {
 	for _, id := range ids {
 		if m, ok := p.Models[id]; ok {
-			m.ThinkingBinding = true
+			state(&m)
 			p.Models[id] = m
 		}
 	}

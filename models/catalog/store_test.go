@@ -61,3 +61,26 @@ func TestABrokenKeptCopyIsAProblem(t *testing.T) {
 		t.Errorf("a broken copy = %d providers, %v", len(c.Providers), err)
 	}
 }
+
+// A copy of the catalog kept before Gotato stated a fact of its own, such as
+// which of Anthropic's models bind reasoning, is read with the fact: the
+// facts Gotato states follow its code and not the day a copy was fetched.
+func TestAKeptCopyIsReadWithTheFactsGotatoStates(t *testing.T) {
+	dir := t.TempDir()
+	kept := `{"providers": {"anthropic": {"name": "Anthropic", "wire": "anthropic-messages", "endpoint": "https://a.test/v1/messages",
+	  "models": {"claude-haiku-5-5": {"window": 200000}, "claude-opus-4-6": {"window": 200000}}}}}`
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(kept), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewStore(StoreConfig{Dir: dir}).Lean(func(string, Provider) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	haiku := c.Providers["anthropic"].Models["claude-haiku-5-5"]
+	if !haiku.ThinkingBinding || !haiku.MidSystem || haiku.ImageEdgePixels == 0 || haiku.Window != 200000 {
+		t.Errorf("claude-haiku-5-5 of a kept copy = %+v, want the binding, the system message and the image limit stated", haiku)
+	}
+	if old := c.Providers["anthropic"].Models["claude-opus-4-6"]; old.ThinkingBinding || old.MidSystem {
+		t.Errorf("claude-opus-4-6 of a kept copy = %+v, want neither fact stated", old)
+	}
+}

@@ -83,3 +83,36 @@ func TestOverStatesThatAModelBindsThinking(t *testing.T) {
 		t.Errorf("a fact that says nothing of binding = %+v, want the catalog's", m)
 	}
 }
+
+// The catalog the program carries states which of Anthropic's models take a
+// system message in mid-conversation, whether it is read whole or lightly.
+func TestTheEmbeddedCatalogStatesWhichModelsTakeASystemMessage(t *testing.T) {
+	lean, err := NewStore(StoreConfig{}).Lean(func(id string, _ Provider) bool { return id == "anthropic" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]Catalog{"whole": Embedded(), "lean": lean} {
+		models := c.Providers["anthropic"].Models
+		for _, id := range anthropicMidSystem {
+			if m, ok := models[id]; !ok || !m.MidSystem {
+				t.Errorf("%s: %s = %+v (%v), want the system message stated", name, id, m, ok)
+			}
+		}
+		for _, id := range []string{"claude-sonnet-5", "claude-opus-4-7", "claude-haiku-4-5"} {
+			if m, ok := models[id]; !ok || m.MidSystem {
+				t.Errorf("%s: %s = %+v (%v), want no system message stated", name, id, m, ok)
+			}
+		}
+	}
+}
+
+// A provider of the person's own states that a model takes a system message
+// in mid-conversation, and a fact the catalog states stays.
+func TestOverStatesThatAModelTakesASystemMessage(t *testing.T) {
+	if m := (Model{}).Over(Model{MidSystem: true}); !m.MidSystem {
+		t.Errorf("a fact the person states is not put over: %+v", m)
+	}
+	if m := (Model{MidSystem: true}).Over(Model{Window: 5}); !m.MidSystem || m.Window != 5 {
+		t.Errorf("a fact the catalog states is lost: %+v", m)
+	}
+}

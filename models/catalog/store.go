@@ -120,7 +120,8 @@ func (s *Store) read(ids []string) (Catalog, error) {
 	if err != nil {
 		return scanEmbedded(want), fmt.Errorf("catalog: read %s: %w", path, err)
 	}
-	return c, nil
+	// [DATA-LOSS] a copy kept before Gotato stated a fact of its own, such as which models bind reasoning, would be read without it.
+	return withOwnFacts(c), nil
 }
 
 // Refresh fetches the source again, keeps it, and makes it the catalog in

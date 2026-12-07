@@ -102,7 +102,8 @@ func TestFromModelsDevKnowsAnthropicsImageLimits(t *testing.T) {
 // An Anthropic model that was seen to refuse reasoning under another prefix
 // states it, since the source does not; a model not seen to states nothing.
 func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
-	p := withThinkingBinding(Provider{Models: map[string]Model{"claude-haiku-5-5": {Window: 1}, "claude-opus-5": {Window: 2}}}, anthropicBinding)
+	c := withOwnFacts(Catalog{Providers: map[string]Provider{anthropicID: {Models: map[string]Model{"claude-haiku-5-5": {Window: 1}, "claude-opus-5": {Window: 2}}}}})
+	p := c.Providers[anthropicID]
 	if m := p.Models["claude-haiku-5-5"]; !m.ThinkingBinding || m.Window != 1 {
 		t.Errorf("claude-haiku-5-5 = %+v, want the binding stated", m)
 	}
