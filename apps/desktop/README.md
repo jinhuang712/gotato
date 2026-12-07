@@ -20,7 +20,7 @@ scripts/desktop-app.sh                # from the repository root: builds apps/de
 (cd apps/desktop && go run ./cmd/gotato-desktop)        # the window, which finds the Daemon or starts it
 ```
 
-Then add a provider's key in Settings → Models. The key is kept as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...`, and a developer may write that line by hand (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [F4: Configuration](../../docs/harness/features/F4-configuration.md) describes it.
+At its first start the app opens on Settings → Models: continue with ChatGPT, or add a provider's key. The key is kept as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...`, and a developer may write that line by hand (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [F4: Configuration](../../docs/harness/features/F4-configuration.md) describes it.
 
 The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Check both from the repository root with `scripts/check.sh harness apps/desktop`.
 

@@ -38,6 +38,8 @@ A conversation works in the folder picked for it before its first message. A con
 
 ### Configuration
 
+A window that starts with no model connected opens on Settings → Models, where the person continues with ChatGPT in their browser or adds a provider's key, and goes on to a conversation. Until then a line over the composer leads there; before, it named a file to edit. The words "Using ChatGPT plan" stand by the model selector while the model is the plan's.
+
 The Settings view shows what was read, and opens a rule, a skill, the key file or the logs folder, or shows it in the Finder.
 
 Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap, which they do unless it is turned off. The choices are kept across launches. A Shortcuts page lists every key.

@@ -25,7 +25,7 @@ Roadmap
 │   └── 🟨 CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
 │   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
-│   ├── ⬜ CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
+│   ├── 🟨 CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
 │   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
 │   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
@@ -177,22 +177,22 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 
 ## CP6: Install and first run
 
-**Status**: ⬜
+**Status**: 🟨, the first start and the sign-in built on 2026-12-08, with no person's sign-in yet; the install is open
 
 A person who is not a developer installs the app on a Mac, adds a key in Settings or signs in with a ChatGPT plan, and gets a first reply, with no file to edit and no command to type. Windows and Linux are [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux)'s.
 
 **Delivers** (3):
 
 - An install for macOS: the app that `scripts/desktop-app.sh` builds, as a person downloads and opens it; whether the app as built opens on another Mac is not yet verified.
-- A first start that leads to Settings → Models when no key is set.
-- The sign-in with a ChatGPT plan, which the harness has since 2026-12-04, as OpenAI asks of an app that uses a plan: a button **Continue with ChatGPT** at the first start beside adding a key, the words **Using ChatGPT plan** by the model selector, and a welcome shown at the first sign-in alone.
+- ✅ A first start that leads to Settings → Models when nothing is connected, since 2026-12-08.
+- ✅ The sign-in with a ChatGPT plan, since 2026-12-08, played against a fake of OpenAI's sign-in alone and built as OpenAI asks of an app that uses a plan: a button **Continue with ChatGPT** at the first start beside adding a key, the words **Using ChatGPT plan** by the model selector, and a welcome shown at the first sign-in alone.
 
 **Exit criteria** (1):
 
 - **Constraints**
   - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): on macOS.
 
-**Measure**: `Tier 0` with a script of a first start with no key set, and the live smoke test once.
+**Measure**: `Tier 0` with a script of a first start with no key set, which `firststart_test.go` plays by a key and by the sign-in, and the live smoke test once.
 
 ---
 

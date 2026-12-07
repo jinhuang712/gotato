@@ -28,7 +28,7 @@ Features
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
-│   └── 🚧 F4.6: Settings view — 6 pages: Models connects a provider, picks the models to show and the default, and adds a provider of one's own; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
+│   └── 🚧 F4.6: Settings view — 6 pages: Models connects a provider by its key or a ChatGPT plan by a sign-in, is where a first start leads, picks the models to show and the default, and adds a provider of one's own; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
 └── 🚧 F5: Inspection — see what the model sees and what it costs
     ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
     ├── 🚧 F5.2: Compactions — a line in the conversation, which unfolds what the model is sent in place of what was closed, and a list in the Context view, each with its tokens before and after; offscreen-tested only
