@@ -153,7 +153,7 @@ func encodeAnthropicRequest(model models.ModelConfig, request models.ModelReques
 		return nil, nil, err
 	}
 	ends := make([]blockRef, len(request.Messages))
-	if err := payload.encodeMessages(ends, request.Messages, names, layout, model.Facts.RoundReasoning); err != nil {
+	if err := payload.encodeMessages(ends, request.Messages, names, layout, model.Facts); err != nil {
 		return nil, nil, err
 	}
 	breakpoints := request.CacheBreakpoints
@@ -219,7 +219,8 @@ func anthropicTools(ordered []layoutTool, names map[string]string) ([]anthropicT
 func anthropicBlocks(message models.Message, names map[string]string, replay reasoningReplay) (string, []anthropicBlock, error) {
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
-		// A notice (F4.4) is tagged text in the adjacent user turn.
+		// A notice (F4.4) is tagged text in the adjacent user turn, unless
+		// encodeMessages sends it as a system message (noticesAsSystem).
 		return "user", anthropicUserBlocks(message), nil
 	case models.RoleToolResult:
 		return "user", []anthropicBlock{anthropicToolResultBlock(message)}, nil

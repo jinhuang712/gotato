@@ -17,8 +17,8 @@ import (
 
 // midSystemModels are the models that take a system message in the middle of
 // the conversation (the mid-conversation system messages page). Sonnet 5 is
-// not one.
-var midSystemModels = []string{"claude-fable-5-1", "claude-mythos-5-1", "claude-fable-5", "claude-mythos-5",
+// not one by that page, though the provider took one from it on 2026-12-08.
+var midSystemModels = []string{"claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1", "claude-mythos-5-1", "claude-fable-5", "claude-mythos-5",
 	"claude-opus-5-5", "claude-opus-4-8", "claude-opus-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
 
 func takesMidSystem(model string) bool {

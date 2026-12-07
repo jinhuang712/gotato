@@ -95,6 +95,11 @@ type ModelFacts struct {
 	// block was written under, so a wire API that can may ask it to drop a
 	// block whose prefix changed instead of refusing the request.
 	ThinkingBinding bool `json:"thinking_binding,omitempty"`
+	// MidSystem is set when the model takes a system message in the middle
+	// of a conversation, so a wire API that can sends a notice as one where
+	// the provider's rule of placement lets it. Left unset, a notice is text
+	// in a user turn, which every model takes.
+	MidSystem bool `json:"mid_system,omitempty"`
 	// Images is set when the model takes images. Left unset, the model is
 	// taken to read text alone.
 	Images bool `json:"images,omitempty"`

@@ -145,6 +145,47 @@ func TestNoticeTextCannotBreakOutOnTheWire(t *testing.T) {
 	}
 }
 
+// A notice of a Session on a model that takes a system message in
+// mid-conversation reaches the provider as one, after the prompt it follows,
+// and the provider, which refuses one out of place, takes it. The next
+// request holds it in the same form, so the reasoning written after it is
+// taken back.
+func TestANoticeOfASessionIsASystemMessageWhereTheModelTakesOne(t *testing.T) {
+	anthropic := fakeWires[0]
+	anthropic.model.Facts = models.ModelFacts{Window: models.WindowTokens(200_000), MidSystem: true}
+	fake, client := newFake(t, anthropic)
+	session, _ := newFakeSession(t, client, core.WithInstruction("be brief"))
+	ctx := context.Background()
+	if _, err := session.Prompt(ctx, models.UserMessage("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := session.Notice(ctx, "order_update", "the order shipped"); err != nil {
+		t.Fatal(err)
+	}
+	for _, prompt := range []string{"hello again [quirk:reasoning]", "and again [quirk:reasoning]"} {
+		if result, err := session.Prompt(ctx, models.UserMessage(prompt)); err != nil || result.Status != core.RunStatusCompleted {
+			t.Fatalf("the prompt %q: %+v, %v", prompt, result, err)
+		}
+	}
+	requests := fake.Requests()
+	if len(requests) != 3 {
+		t.Fatalf("%d requests, want 3", len(requests))
+	}
+	want := `<system:order_update>the order shipped</system:order_update>`
+	for i, request := range requests[1:] {
+		items := wireItems(t, APIAnthropicMessages, string(request.Body))
+		if item := items[3]; item["role"] != "system" || strings.Join(textsOf(item), "") != want {
+			t.Errorf("request %d holds the notice as %v, want a system message of %s after the prompt", i+2, item, want)
+		}
+		if request.Outcome != "ok" {
+			t.Errorf("request %d: outcome %s", i+2, request.Outcome)
+		}
+	}
+	if !strings.Contains(mustJSON(t, requests[2].JSON["messages"]), `"type":"thinking"`) {
+		t.Error("the last request replays no reasoning, so it does not show that the reasoning after the notice is taken back")
+	}
+}
+
 // A provider binds reasoning to the system part it was written under, and
 // refuses it under another. A notice that enters a Session after a reply with
 // reasoning leaves the system part as it was, so the next request is taken
