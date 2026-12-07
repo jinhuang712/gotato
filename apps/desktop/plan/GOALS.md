@@ -81,7 +81,7 @@ A person who is not a developer carries a full day of everyday work in Gotato De
 
 **Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, with no webview HTML/JS surface.
 
-**How**: The check script builds with `CGO_ENABLED=0` and verifies no webview dependency or window is invoked (`Tier 0`).
+**How**: `apps/desktop/binary_test.go` builds the app with `CGO_ENABLED=0`, and fails when a file the app ships asks the UI toolkit for a web page (`Tier 0`). The binary still carries the toolkit's own code for a web view, and what the constraint asks of that is open in [I26: The binary carries the toolkit's code for a web view](ISSUES.md#i26-the-binary-carries-the-toolkits-code-for-a-web-view).
 
 **Status**: ⬜
 

@@ -21,7 +21,7 @@ Roadmap
 ├── Before the harness's MVP — the window as it is, proven
 │   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
 │   ├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default, a day of work named
-│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes; a check of the binary is owed
+│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary; what the binary carries of the toolkit waits for a choice
 │   └── ⬜ CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
 │   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
@@ -93,18 +93,19 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 
 ## CP3: Checks and measures of the window
 
-**Status**: 🟨, the offscreen tests, the live smoke test and the two scripts of measures run; a check of the binary is owed
+**Status**: 🟨, the offscreen tests, the live smoke test, the two scripts of measures and, since 2026-12-07, the check of the binary run; what the binary carries of the toolkit waits for the maintainer's choice
 
 What every change to the window runs, at no cost or a cent, and what a checkpoint reads at its end, so each step shows whether the window got better or worse. It holds the tools the checkpoints share: a test of a feature belongs to the checkpoint of that feature.
 
-**Delivers** (6):
+**Delivers** (7):
 
 - ✅ The offscreen tests of the window, 103 tests and 50 pictures on 2026-12-07, which `scripts/check.sh apps/desktop` runs.
 - ✅ The live smoke test: two tasks through the offscreen window, a real Daemon and a real model.
 - ✅ `scripts/desktop-measure.sh`, which reads offscreen the frames of a reply that streams and of a scroll ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)).
 - ✅ `scripts/desktop-compare.sh apps`, which reads the memory and the CPU of the desktop apps that run ([C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps), [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps)).
 - ✅ The test of the module's boundary ([R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone)).
-- [I26: Nothing checks that the binary holds no webview](ISSUES.md#i26-nothing-checks-that-the-binary-holds-no-webview).
+- ✅ The check of the binary, `apps/desktop/binary_test.go`: the app builds with no cgo, and no file it ships asks the UI toolkit for a web page.
+- [I26: The binary carries the toolkit's code for a web view](ISSUES.md#i26-the-binary-carries-the-toolkits-code-for-a-web-view), which waits for the maintainer's choice.
 
 **Exit criteria** (3):
 

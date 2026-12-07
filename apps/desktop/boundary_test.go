@@ -68,12 +68,41 @@ func hasPrefixOrEq(path, prefix string) bool {
 // Gotato runtime (never internal/, apart from internal/testkit in a test) and
 // that its UI packages reach the harness through the client and the contract.
 func TestBoundaries(t *testing.T) {
+	fset := token.NewFileSet()
+	eachGoFile(t, moduleRoot(t), func(rel, path string) error {
+		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		imports := make([]string, 0, len(parsed.Imports))
+		for _, spec := range parsed.Imports {
+			unquoted, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			imports = append(imports, unquoted)
+		}
+		for _, problem := range boundaryProblems(rel, imports) {
+			t.Error(problem)
+		}
+		return nil
+	})
+}
+
+// moduleRoot is the directory of the module apps/desktop, where this file lies.
+func moduleRoot(t *testing.T) string {
+	t.Helper()
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
-	root := filepath.Dir(file)
-	fset := token.NewFileSet()
+	return filepath.Dir(file)
+}
+
+// eachGoFile calls visit with every .go file of the module, by its path and by
+// its path from root, and fails the test when the walk or a visit does.
+func eachGoFile(t *testing.T, root string, visit func(rel, path string) error) {
+	t.Helper()
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -88,26 +117,11 @@ func TestBoundaries(t *testing.T) {
 		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
-		parsed, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
-		if err != nil {
-			return err
-		}
-		imports := make([]string, 0, len(parsed.Imports))
-		for _, spec := range parsed.Imports {
-			unquoted, err := strconv.Unquote(spec.Path.Value)
-			if err != nil {
-				return err
-			}
-			imports = append(imports, unquoted)
-		}
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
-		for _, problem := range boundaryProblems(rel, imports) {
-			t.Error(problem)
-		}
-		return nil
+		return visit(rel, path)
 	})
 	if err != nil {
 		t.Fatalf("walking %s: %v", root, err)
