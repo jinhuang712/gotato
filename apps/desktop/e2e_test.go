@@ -193,6 +193,24 @@ func (v *view) until(wants ...string) {
 	v.tt.Advance(e2eSettle)
 }
 
+// untilGone runs what the window's goroutines posted until the window no
+// longer shows gone.
+func (v *view) untilGone(gone string) {
+	v.t.Helper()
+	timeout := time.After(e2eWait)
+	for v.shows(gone) {
+		select {
+		case fn := <-v.posts:
+			fn()
+			v.tt.Frame()
+		case <-time.After(e2eIdle):
+			v.tt.Advance(e2eSettle)
+		case <-timeout:
+			v.t.Fatalf("the window still shows %q; it shows %q", gone, v.tt.Texts())
+		}
+	}
+}
+
 // A person opens the window, types a task and presses Enter. The Daemon
 // runs it with the real tools, and the window shows every step. The window
 // closes and a new one shows the same conversation, and so does a new
@@ -205,6 +223,9 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	v.tt.Type("Greet the world in notes.txt")
 	v.tt.Key(0, ui.KeyEnter)
 	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "Worked", "1 of 2")
+	// The reply shows before the Run is over, and the Daemon keeps the
+	// title the Agent reported as the Run ends.
+	v.untilGone("Stop")
 	if err := v.tt.Click("Worked"); err != nil {
 		t.Fatal(err)
 	}
