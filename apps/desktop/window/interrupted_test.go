@@ -63,3 +63,28 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 		t.Errorf("the message was queued into a Run that ended: %d", n)
 	}
 }
+
+// A Run a provider refused shows what the provider answered under its
+// cause, so the person reads the reason where the Run failed.
+func TestAFailedRunShowsWhatTheProviderAnswered(t *testing.T) {
+	r := newRig(t)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.open("s1")
+	head := func(n uint64) core.Header {
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number = n
+		return h
+	}
+	const answer = "model: HTTP 400: too many images"
+	for _, e := range []core.Event{
+		core.RunStarted{Header: head(1)},
+		core.MessageCommitted{Header: head(2), Message: models.UserMessage("read these"), Source: "prompt"},
+		core.RunEnded{Header: head(3), Status: core.RunStatusFailed, Cause: models.CodeModelFailure, Error: answer},
+	} {
+		r.feed(e)
+	}
+	r.until("the failed Run shows", func() bool { return r.shows("Failed: model_failure") })
+	if !r.shows(answer) {
+		t.Errorf("the window does not show the provider's answer %q: %q", answer, r.tt.Texts())
+	}
+}

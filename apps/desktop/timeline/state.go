@@ -218,7 +218,7 @@ func (s *State) runEnded(e core.RunEnded) bool {
 	s.run.ToolCalls = int(e.ToolCalls)
 	s.usage = addUsage(s.usage, e.Usage)
 	if e.Status != core.RunStatusCompleted {
-		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause},
+		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause, Error: e.Error},
 			"run_end:"+keyOf(string(e.RunID), e.Number))
 	}
 	return true

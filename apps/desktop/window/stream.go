@@ -343,6 +343,9 @@ func (a *App) runEnd(it *timeline.Item) {
 	if it.Cause != "" {
 		text += ": " + string(it.Cause)
 	}
+	if it.Error != "" {
+		text += "\n" + it.Error
+	}
 	ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.TextColor(a.look.bad), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.Background(a.look.badSoft))
 }
 

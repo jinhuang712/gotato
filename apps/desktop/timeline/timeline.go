@@ -61,10 +61,12 @@ type Item struct {
 	NoticeKind string
 	// Compaction is what a compaction Item replaced.
 	Compaction *core.Compaction
-	// Status and Cause say how a run_end Item's Run ended. Only a Run that did
-	// not complete makes one.
+	// Status and Cause say how a run_end Item's Run ended, and Error what its
+	// error said, such as a provider's answer. Only a Run that did not
+	// complete makes one.
 	Status core.RunStatus
 	Cause  models.ErrorCode
+	Error  string
 }
 
 // ToolState is where one tool call stands.
