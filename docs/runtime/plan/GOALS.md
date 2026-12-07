@@ -314,7 +314,7 @@ B5 = (Run time − model time − tool time − load time) / Turns        ms per
 share = B5 / the model's time per Turn                               live run
 ```
 
-**Last score:** on 2026-11-27, with a memory store, which stands for a fast database, 0.091 ms per Turn for `lookup`, the median of three runs of 30 plays, against 0.079 ms for 0.2.0 built and run beside it; the other tasks are 0.90 to 1.08 times 0.2.0, and the history tasks follow in [B9](#b9-cpu-per-turn-at-10-100-and-1000-messages). On 2026-11-03 a file store synced each write twice: 8 writes make a `lookup` Run, and a play took 102 ms to save them, about 13 ms a write. On 2026-10-17 the live run measured 0.25 to 0.7 ms per Turn (3.7 ms with 1,000 messages) against 2 to 6 s of the model's own time, under 0.1%.
+**Last score:** on 2026-12-08, 0.052 ms per Turn for `lookup` against 0.053 ms for 0.2.0 built and run beside it, by the fastest of eight samples of `BenchmarkReferenceTasks` with a memory store; the other tasks are 0.86 to 1.02 times 0.2.0. By the workload's plays, on 2026-11-27, with a memory store, which stands for a fast database, 0.091 ms per Turn for `lookup`, the median of three runs of 30 plays, against 0.079 ms for 0.2.0 built and run beside it; the other tasks are 0.90 to 1.08 times 0.2.0, and the history tasks follow in [B9](#b9-cpu-per-turn-at-10-100-and-1000-messages). On 2026-11-03 a file store synced each write twice: 8 writes make a `lookup` Run, and a play took 102 ms to save them, about 13 ms a write. On 2026-10-17 the live run measured 0.25 to 0.7 ms per Turn (3.7 ms with 1,000 messages) against 2 to 6 s of the model's own time, under 0.1%.
 
 #### B6: Time added before the first token
 

@@ -9,7 +9,7 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 | Product line | Modules | Current state | Open issues | Open discussions | Docs |
 |---|---|---|---|---|---|
 | **The model layer** (`docs/models/`) | `models` | a module of its own since 2026-12-01 ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)), unreleased; its three checks are built since 2026-12-08, and a notice goes as a system message to a model that takes one | 0 | 0 | [Features](docs/models/FEATURES.md) · [Issues](docs/models/plan/ISSUES.md) · [Spec](docs/models/specs/model.md) |
-| **Gotato Runtime** (`docs/runtime/`) | `.`, `adapters/http`, `adapters/mcp` (plus `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); unreleased since: the tree cut by units with every import path changed, the module `models`, Go 1.27.4 in every module ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)), the soft ceiling, a compaction when a Run ends past the model's price tier ([decision 064](docs/runtime/plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)), and the Context by part, sized by what the model reads ([decision 065](docs/runtime/plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)) | 6 ([I1–I10](docs/runtime/plan/ISSUES.md)) | 1 (4 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
+| **Gotato Runtime** (`docs/runtime/`) | `.`, `adapters/http`, `adapters/mcp` (plus `bench/refservice`, `internal/cmd/gotato`) | `v0.3.0` tagged (`CP1`–`CP4` ✅); unreleased since: the tree cut by units with every import path changed, the module `models`, Go 1.27.4 in every module ([decision 063](docs/runtime/plan/decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md)), the soft ceiling, a compaction when a Run ends past the model's price tier ([decision 064](docs/runtime/plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)), and the Context by part, sized by what the model reads ([decision 065](docs/runtime/plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)) | 5 ([I1–I10](docs/runtime/plan/ISSUES.md)) | 1 (4 ideas in backlog) | [Roadmap](docs/runtime/plan/ROADMAP.md) · [Features](docs/runtime/FEATURES.md) · [Issues](docs/runtime/plan/ISSUES.md) · [TODO](docs/runtime/plan/TODO.md) · [Goals](docs/runtime/plan/GOALS.md) |
 | **The harness** (`docs/harness/`) | `harness` (the harness, `gotato-run`) | a first cut of most feature groups built ahead of its checks, so its checkpoints `CP1`, `CP5`–`CP7`, `CP14` and `CP15` are in progress, and `CP2: Light evaluation`, `CP3: Heavy evaluation`, `CP4: Models and configuration` and `CP12: The headless command` are met; first readings beside other agent tools in [Goals](docs/harness/plan/GOALS.md); architecture in `003`–`017` | 9 ([I5–I32](docs/harness/plan/ISSUES.md)) | 7 near-term (5 deferred, 5 ideas) | [Roadmap](docs/harness/plan/ROADMAP.md) · [Features](docs/harness/FEATURES.md) · [Issues](docs/harness/plan/ISSUES.md) · [TODO](docs/harness/plan/TODO.md) · [Goals](docs/harness/plan/GOALS.md) |
 | **Gotato Desktop** (`apps/desktop/`) | `apps/desktop` (`gotato-desktop`) | `CP1` and `CP3` ✅; a first cut of most feature groups built ahead of its checks, so its checkpoints `CP2` and `CP4`–`CP11` are in progress; first readings beside other desktop apps in [Goals](apps/desktop/plan/GOALS.md); the window in `002` and `009` | 6 ([I2–I29](apps/desktop/plan/ISSUES.md)) | 10 on the window's design (1 idea) | [Roadmap](apps/desktop/plan/ROADMAP.md) · [Features](apps/desktop/FEATURES.md) · [Issues](apps/desktop/plan/ISSUES.md) · [TODO](apps/desktop/plan/TODO.md) · [Goals](apps/desktop/plan/GOALS.md) |
 
@@ -31,7 +31,7 @@ Now & Next
 │   └── next: CP4: The window on a lit screen, since CP3: Checks and measures of the window is met; its areas, from CP5: Conversation on, follow the harness's MVP
 └── Gotato Runtime and the model layer (docs/runtime/plan/ROADMAP.md)
     ├── now: CP5: Documents that serve the goal
-    └── next: CP6: Light measures, CP7: Live measures, then CP8: Tools and their results
+    └── next: CP7: Live measures, then CP8: Tools and their results; CP6: Light measures is met since 2026-12-08
 ```
 
 ## Checkpoints overview
@@ -40,7 +40,7 @@ Now & Next
 Gotato Monorepo
 ├── Gotato Runtime and the model layer (docs/runtime/)
 │   ├── ✅ CP1–CP4: 0.2.0 and 0.3.0, tagged 2026-10-29 and 2026-11-29
-│   ├── 🟨 CP5: Documents · ⬜ CP6: Light measures · 🟨 CP7: Live measures
+│   ├── 🟨 CP5: Documents · ✅ CP6: Light measures · 🟨 CP7: Live measures
 │   ├── 🟨 CP8: Tools and their results · ⬜ CP9: The Record · CP10: Compaction and the Context
 │   └── 🟨 CP11: Examples and a first agent · ⬜ CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)

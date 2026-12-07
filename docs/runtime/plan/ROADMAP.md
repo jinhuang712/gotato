@@ -9,7 +9,7 @@ The roadmap schedules what [GOALS.md](GOALS.md) checks and what [FEATURES.md](..
 - **Current state:** `v0.3.0` is released (`CP1`–`CP4` ✅) for the root module, `adapters/http`, and `adapters/mcp`, and [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part) is built since.
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, and the runtime is what a Go developer embeds to make a service an agent, and what the harness runs on. Its checkpoints are cut by feature group: documents that say so; measures, light before live; tools and their results; the Record; compaction and the Context; examples and a first agent; the release of 0.4.0; and what an operator sees.
 - **What drives the order:** what a developer needs to adopt and trust the library, and what the harness asks of its public API ([docs/harness/plan/ROADMAP.md](../../harness/plan/ROADMAP.md)).
-- **Next:** [CP5: Documents that serve the goal](#cp5-documents-that-serve-the-goal), then [CP6: Light measures](#cp6-light-measures). An item that comes up is placed in a checkpoint before it is started.
+- **Next:** [CP5: Documents that serve the goal](#cp5-documents-that-serve-the-goal), then [CP7: Live measures](#cp7-live-measures); [CP6: Light measures](#cp6-light-measures) is met since 2026-12-08. An item that comes up is placed in a checkpoint before it is started.
 
 ## Summary
 
@@ -25,7 +25,7 @@ Roadmap
 │   ├── ✅ CP4.4: Breaking changes are written down — checked against 0.2.0
 │   └── ✅ CP4.5: The version is cut — the root and both adapters tagged v0.3.0
 ├── 🟨 CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
-├── ⬜ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
+├── ✅ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
 ├── 🟨 CP7: Live measures — the live goals played, several Instances as separate processes
 ├── 🟨 CP8: Tools and their results — what a canceled or late call printed, a result held once
 ├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a fork from an earlier Message, a lighter warm Session
@@ -248,21 +248,21 @@ The runtime's documents spoke as if they were all of Gotato, until 2026-12-03: a
 
 ## CP6: Light measures
 
-**Status:** ⬜
+**Status:** ✅ 2026-12-08
 
 What every change to the runtime and the model layer runs at no cost, so each step shows whether it made the library better or worse.
 
 **Delivers:**
 
 - ✅ The model layer's three checks, built on 2026-12-08: a test that writes a wire API outside the package `wire` with its exported names alone, the benchmark `BenchmarkCall` of one call of the layer apart from a Session, and `scripts/models-measure.sh`, which builds the program that only calls a model and reads its size ([F7.8: Replace a layer](../../models/FEATURES.md#f78-replace-a-layer), [F14.7: A model call with no Session](../FEATURES.md#f147-a-model-call-with-no-session)).
-- [I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0](ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020)
+- ✅ The smallest tasks as fast as in 0.2.0, since 2026-12-08.
 
 **Exit criteria:**
 
 - **Constraints**
-  - [R3: The model layer depends on nothing else of Gotato](GOALS.md#r3-the-model-layer-depends-on-nothing-else-of-gotato)
+  - [R3: The model layer depends on nothing else of Gotato](GOALS.md#r3-the-model-layer-depends-on-nothing-else-of-gotato): ✅ 2026-12-08.
 - **Benchmarks**
-  - [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn): back to 0.2.0's on `lookup`.
+  - [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn): back to 0.2.0's on `lookup`: ✅ 2026-12-08, 0.97 times.
 
 ## CP7: Live measures
 

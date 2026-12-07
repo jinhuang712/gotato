@@ -61,6 +61,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 ### Streams and the file store
 
+- Changed: An Instance chooses the warm Session it evicts without reading every one it keeps, which it did after each Run, and a Turn checks and lists its Tools at less cost. A small task takes as long a Turn as in 0.2.0, where it took 1.17 times as long.
 - Changed: A Session stream that catches up checks the Record's epoch after each page by the Record's first Entry, and loads the Record only where that Entry does not name the stream's epoch; it loaded the whole Record for each page of 128 Events. A Session of 1,000 Messages in the file store is read to its end in about 0.3 seconds, where it took 2.7.
 - Changed: A `FileStore.Log` past the last write its process saw asks for the next write's file alone; it listed the Record's directory, once a second for each idle stream.
 

@@ -7,7 +7,6 @@ Concrete defects, performance tasks, and test/driver gaps against the Gotato Run
 ```text
 Issues
 ├── ⬜ I1: Play the live goals that no run has played yet [P2 · test]
-├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
 ├── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
@@ -24,17 +23,6 @@ Issues
 - found: re-reading the methods of [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-) and [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction).
 - next: the maintainer approves the live runs: at the prices of `claude-haiku-5-5`, an estimated $1.40 to $1.95 for 100 Turns of the long session and $0.13 for the two idle returns, which take 12 minutes; `-max-cost` caps each run.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction), [B1](GOALS.md#b1-cache-hit-rate-)–[B4](GOALS.md#b4-error-rate-split-by-cause)
-
-## I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0
-
-- status: ⬜ open
-- priority: P3
-- type: perf
-- created: 2026-11-03
-- description: Gotato's time per Turn on the reference tasks, with a fake model and a memory store, is back to 0.2.0's for the history tasks since two passes over the whole history were removed from every Turn on 2026-11-27 (an estimate per Message for `context_built`, and the sizing of the Context with no ceiling): `history_1000` is 1.02 times 0.2.0 by the fastest of nine samples of `BenchmarkReferenceTasks`, with the same allocations within 1%. The smallest tasks keep a fixed cost that does not grow with the history: 1.12 to 1.22 times by the benchmark's fastest samples (`lookup` 59.7 µs against 50.9), 1.02 to 1.15 times by 30 plays of `gotato-workload`, and 3 to 6% more allocations. The machine had other work running (load average 6 to 8).
-- found: `gotato-workload -plays 30` and `BenchmarkReferenceTasks` built from `v0.2.0` (`git archive`) and from the current code, run alternately three times each, on 2026-11-03 and again on 2026-11-27.
-- next: profile `lookup` against 0.2.0 on a quiet machine; the candidates the profile of 2026-11-27 left are the Record's load, the numbering of Events and the tool registry, each a fixed cost of a Run.
-- related: [B5: Gotato's time per Turn](GOALS.md#b5-gotatos-time-per-turn), [B9: CPU per Turn, at 10, 100 and 1,000 messages](GOALS.md#b9-cpu-per-turn-at-10-100-and-1000-messages)
 
 ## I3: Support mid-Run custom application events or metadata updates in Record
 
