@@ -2,9 +2,11 @@ package window
 
 import (
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -82,6 +84,38 @@ func TestEscapeStopsTheRun(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	r.until("the stop reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.aborts }) == 1 })
+}
+
+// One stop of a Run is one request: while the Run is stopping, a further
+// press asks the Daemon for nothing, and the next Run can be stopped again.
+func TestASecondStopOfARunAsksNothing(t *testing.T) {
+	r := newRig(t)
+	cv := r.running()
+	aborts := func() int { return r.daemon.count(func() int { return r.daemon.aborts }) }
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Frame()
+	r.until("the stop reaches the Daemon", func() bool { return aborts() == 1 })
+
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Frame()
+	// A request leaves the window in a goroutine: give a second one the time
+	// to arrive before counting.
+	time.Sleep(50 * time.Millisecond)
+	if n := aborts(); n != 1 {
+		t.Fatalf("3 presses during one Run asked the Daemon to stop %d times, want 1", n)
+	}
+
+	ended := core.NewHeader("s1", "run-1", 0)
+	ended.Number = 2
+	r.feed(core.RunEnded{Header: ended, Status: core.RunStatusCanceled})
+	next := core.NewHeader("s1", "run-2", 0)
+	next.Number = 3
+	r.feed(core.RunStarted{Header: next})
+	r.until("the next Run shows", func() bool { run := cv.live.Peek().Run(); return run.Running && run.ID == "run-2" })
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Frame()
+	r.until("the stop of the next Run reaches the Daemon", func() bool { return aborts() == 2 })
 }
 
 // A message the Daemon refuses goes back into the composer, with the reason

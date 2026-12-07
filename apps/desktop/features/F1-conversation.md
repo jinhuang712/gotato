@@ -135,7 +135,7 @@ An Interrupt is taken at once (`Alt+.`). The model call under way is cut short a
 
 ### F1.6.3: Stop
 
-Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation, and any pending queued messages drop with explicit reason `run_ended`.
+Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation, and any pending queued messages drop with explicit reason `run_ended`. One stop of a Run is one request: a further press while the Run stops asks for nothing, unless the first was refused.
 
 ---
 

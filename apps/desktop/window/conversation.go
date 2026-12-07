@@ -43,6 +43,8 @@ type conversation struct {
 	down *ui.Signal[bool]
 	// problem is what the last message could not do, shown over the composer.
 	problem *ui.Signal[string]
+	// stopAsked is the Run the person asked to stop, which is asked once.
+	stopAsked models.RunID
 
 	mu      sync.Mutex
 	inbox   []core.Event
@@ -244,15 +246,26 @@ func (a *App) sent(id, text string, err error) {
 	cv.scrollToEnd()
 }
 
-// abort stops the Run in flight of the open conversation.
+// abort stops the Run in flight of the open conversation. One stop of a Run
+// is one request: a further press while that Run is stopping asks the Daemon
+// for nothing, unless the Daemon refused the first.
 func (a *App) abort() {
 	cv := a.conv()
 	if cv == nil || a.cfg.Backend == nil {
 		return
 	}
+	run := cv.live.Peek().Run()
+	if run.Running && run.ID != "" && cv.stopAsked == run.ID {
+		return
+	}
+	cv.stopAsked = run.ID
 	go func() {
 		if err := a.cfg.Backend.Abort(a.ctx, cv.id); err != nil {
-			a.cfg.Post(func() { cv.problem.Set(err.Error()) })
+			a.cfg.Post(func() {
+				cv.problem.Set(err.Error())
+				// The stop did not reach the Run, so the next press asks again.
+				cv.stopAsked = ""
+			})
 		}
 	}()
 }
