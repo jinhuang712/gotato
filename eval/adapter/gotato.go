@@ -8,17 +8,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/trace"
 )
 
-// The variables gotato-run reads: the model, its effort, and the file of
-// the prompts.
+// The variables an older gotato-run reads: the model, its effort, and the
+// file of the prompts.
 const (
 	modelVariable   = "GOTATO_MODEL"
 	effortVariable  = "GOTATO_EFFORT"
 	promptsVariable = "GOTATO_PROMPTS"
+	signInVariable  = "GOTATO_SIGN_IN"
 )
 
 // The raw output files of a gotato trial, and the prompts file it is given.
@@ -38,10 +42,20 @@ const stopGrace = 10 * time.Second
 // gotatoName is the agent name a gotato trace records.
 const gotatoName = "gotato"
 
+// probeTimeout bounds the probe that tells which interface a gotato-run has.
+const probeTimeout = 3 * time.Second
+
+// exitUsage is the exit code with which gotato-run refuses a wrong use.
+const exitUsage = 2
+
 // Gotato runs the harness's headless command, gotato-run.
 type Gotato struct {
 	// Binary is the path of the gotato-run executable.
 	Binary string
+
+	probe sync.Once
+	// flags is whether Binary takes flags; it is read after probe ran.
+	flags bool
 }
 
 var _ Adapter = (*Gotato)(nil)
@@ -69,6 +83,8 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 // killing it if it has not exited stopGrace later.
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	files := gotatoFiles(job.OutDir)
+	// The probe, if this is the first Run, comes before the clock of the limit starts.
+	g.takesFlags()
 	limited, cancel := context.WithTimeout(ctx, job.Limit)
 	defer cancel()
 	cmd, closeFiles, err := g.command(limited, job, files)
@@ -116,14 +132,54 @@ func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cm
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
 	}
-	cmd := exec.CommandContext(ctx, g.Binary)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
-	cmd.Env = append(os.Environ(), modelVariable+"="+job.Model, effortVariable+"="+job.Effort, promptsVariable+"="+files[2])
+	args, env := g.invocation(job, files[2])
+	cmd := exec.CommandContext(ctx, g.Binary, args...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = job.Dir, stdout, stderr, env
 	// [LIVENESS] an interrupt lets gotato-run close its harness and its tools' processes; the kill after stopGrace ends one that hangs.
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.WaitDelay = stopGrace
 	closeFiles := func() error { return errors.Join(stdout.Close(), stderr.Close()) }
 	return cmd, closeFiles, nil
+}
+
+// invocation is the arguments and the environment that run job with its
+// prompts in the file promptsPath: flags for a gotato-run that takes them,
+// and variables for one that does not.
+func (g *Gotato) invocation(job Job, promptsPath string) (args, env []string) {
+	if g.takesFlags() {
+		args = []string{"--temporary", "--json"}
+		if job.Model != "" {
+			args = append(args, "--model", job.Model)
+		}
+		if job.Effort != "" {
+			args = append(args, "--effort", job.Effort)
+		}
+		return append(args, "--prompts", promptsPath), os.Environ()
+	}
+	// [WORKAROUND] a base built before the command took flags reads its prompts from variables; this goes once no such base is compared.
+	return nil, append(os.Environ(), modelVariable+"="+job.Model, effortVariable+"="+job.Effort, promptsVariable+"="+promptsPath)
+}
+
+// takesFlags reports whether the binary takes flags, which it asks once.
+func (g *Gotato) takesFlags() bool {
+	g.probe.Do(func() { g.flags = probeFlags(g.Binary) })
+	return g.flags
+}
+
+// probeFlags runs the binary with no arguments, empty standard input and none
+// of the variables that make it do something, which costs nothing: a
+// gotato-run that takes flags refuses with a wrong use, exit code 2, and an
+// older one with no prompt, exit code 1, both before starting anything.
+func probeFlags(binary string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary)
+	cmd.Stdin = nil
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, promptsVariable+"=") || strings.HasPrefix(kv, signInVariable+"=")
+	})
+	var exit *exec.ExitError
+	return errors.As(cmd.Run(), &exit) && exit.ExitCode() == exitUsage
 }
 
 // startFailure is err when the process could not be started, and nil when

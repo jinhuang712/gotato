@@ -29,10 +29,10 @@ func fixturePath(t *testing.T, name string) string {
 	return abs
 }
 
-// The adapter runs the command in the workspace with no arguments, the
-// prompts in the file GOTATO_PROMPTS names and the model and effort in its
-// environment, keeps its raw output, and reads its Events into a trace with
-// the process's wall time and peak memory.
+// The adapter runs a command that takes no flags in the workspace with no
+// arguments, the prompts in the file GOTATO_PROMPTS names and the model and
+// effort in its environment, keeps its raw output, and reads its Events into a
+// trace with the process's wall time and peak memory.
 func TestGotatoRunsTheCommandAndReadsItsEvents(t *testing.T) {
 	t.Setenv("EVENTS_FIXTURE", fixturePath(t, eventsFixture))
 	bin := fakeBinary(t, `cat "$EVENTS_FIXTURE"; echo "$PWD|$#$(cat "$GOTATO_PROMPTS")|$GOTATO_MODEL|$GOTATO_EFFORT" >&2`)
@@ -67,7 +67,9 @@ func TestGotatoRunsTheCommandAndReadsItsEvents(t *testing.T) {
 // A command still running at the limit is interrupted, and the trace says
 // it was stopped there.
 func TestGotatoStopsTheCommandAtTheLimit(t *testing.T) {
-	bin := fakeBinary(t, "exec sleep 30")
+	// As a command with no flags: it refuses to run with no prompt, and waits for the one it is given.
+	bin := fakeBinary(t, `[ -n "$GOTATO_PROMPTS" ] || exit 1; exec sleep 30`)
+	t.Setenv(promptsVariable, "")
 	job := Job{Prompts: []string{"wait"}, Dir: t.TempDir(), OutDir: t.TempDir(), Limit: 200 * time.Millisecond}
 	start := time.Now()
 	res, err := (&Gotato{Binary: bin}).Run(context.Background(), job)

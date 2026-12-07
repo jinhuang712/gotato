@@ -89,7 +89,7 @@ cli() {
 	local bin="$work/gotato-run" run
 	(cd "$root/harness" && CGO_ENABLED=0 go build -o "$bin" ./cmd/gotato-run)
 	for run in $(seq "$runs"); do
-		GOTATO_MODEL=anthropic/claude-haiku-5-5 one_cli gotato "$run" "$bin" "$task"
+		one_cli gotato "$run" "$bin" --temporary --model anthropic/claude-haiku-5-5 "$task"
 		if command -v claude >/dev/null; then
 			one_cli claude "$run" claude -p "$task" --model claude-haiku-5-5 --permission-mode acceptEdits --output-format json
 			# The same command without the person's own settings, plugins and servers.
