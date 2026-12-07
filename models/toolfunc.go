@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -41,18 +42,37 @@ func NewFuncToolWithProgress[In any, Out any](name, description string, fn func(
 	if fn == nil {
 		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "function is nil", nil)
 	}
-	schema, err := inputSchemaFor(reflect.TypeFor[In]())
+	encoded, err := encodedSchemaFor(reflect.TypeFor[In]())
 	if err != nil {
 		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "cannot derive InputSchema for "+name+": "+err.Error(), err)
-	}
-	encoded, err := json.Marshal(schema)
-	if err != nil {
-		return nil, runtimeError(CodeInvalidArgument, "NewFuncTool", "cannot encode InputSchema for "+name, err)
 	}
 	return &funcTool[In, Out]{
 		spec: ToolSpec{ID: name, Name: name, Description: description, InputSchema: encoded},
 		fn:   fn,
 	}, nil
+}
+
+// encodedSchemas holds the encoded InputSchema of each input type, by its
+// reflect.Type, since a ToolSource may build its Tools again for every Turn.
+// A Tool's spec is cloned on its way out, so none of them changes.
+var encodedSchemas sync.Map
+
+// encodedSchemaFor returns the JSON of the InputSchema of t.
+func encodedSchemaFor(t reflect.Type) (json.RawMessage, error) {
+	known, _ := encodedSchemas.Load(t)
+	if encoded, ok := known.(json.RawMessage); ok {
+		return encoded, nil
+	}
+	schema, err := inputSchemaFor(t)
+	if err != nil {
+		return nil, err
+	}
+	encoded, err := json.Marshal(schema)
+	if err != nil {
+		return nil, err
+	}
+	encodedSchemas.Store(t, json.RawMessage(encoded))
+	return encoded, nil
 }
 
 type funcTool[In any, Out any] struct {

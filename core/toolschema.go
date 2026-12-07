@@ -17,7 +17,8 @@ func validateToolSpec(spec models.ToolSpec) error {
 		return runtimeError(models.CodeInvalidArgument, "ToolSpec", "unknown Effect "+string(spec.Effect), nil)
 	}
 	if spec.InputSchema != nil {
-		var schema map[string]any
+		// Only the first level is decoded: the specs are checked on every Turn.
+		var schema map[string]json.RawMessage
 		if err := json.Unmarshal(spec.InputSchema, &schema); err != nil {
 			return runtimeError(models.CodeInvalidArgument, "ToolSpec", "invalid InputSchema", err)
 		}

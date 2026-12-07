@@ -12,6 +12,7 @@
 package warm
 
 import (
+	"container/list"
 	"context"
 	"sync"
 	"time"
@@ -28,10 +29,8 @@ type Entry[V any] struct {
 	Value V
 
 	timers []clock.Timer
-	// since is when the Session went idle, and seq orders copies that went
-	// idle at the same time; eviction takes the least of them first.
-	since time.Time
-	seq   uint64
+	// place is the entry's place in the cache's order.
+	place *list.Element
 
 	mu sync.Mutex
 	// holds counts the callers about to use the Session, so no idle
@@ -66,13 +65,15 @@ type Cache[V any] struct {
 
 	mu      sync.Mutex
 	entries map[string]*Entry[V]
-	closed  bool
-	seq     uint64
+	// order holds the same entries, the longest idle first, so that the choice
+	// of a victim after each Run does not read every copy.
+	order  *list.List
+	closed bool
 }
 
 // New returns an empty cache that reads and waits by c.
 func New[V any](c clock.Clock) *Cache[V] {
-	return &Cache[V]{clock: c, entries: map[string]*Entry[V]{}}
+	return &Cache[V]{clock: c, entries: map[string]*Entry[V]{}, order: list.New()}
 }
 
 // Len is the number of copies.
@@ -103,18 +104,18 @@ func (c *Cache[V]) Entries() []*Entry[V] {
 // Put keeps a copy of Session id for plan.TTL, replacing and stopping an older
 // one of the same Session. A cache that is closed keeps none: Put returns nil.
 func (c *Cache[V]) Put(id, agent string, value V, plan Plan[V]) *Entry[V] {
-	entry := &Entry[V]{ID: id, Agent: agent, Value: value, since: c.clock.Now()}
+	entry := &Entry[V]{ID: id, Agent: agent, Value: value}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		return nil
 	}
-	c.seq++
-	entry.seq = c.seq
 	if old := c.entries[id]; old != nil {
 		old.stopTimers()
+		c.order.Remove(old.place)
 	}
 	c.entries[id] = entry
+	entry.place = c.order.PushBack(entry)
 	if plan.OnExpire != nil {
 		entry.timers = append(entry.timers, c.clock.AfterFunc(plan.TTL, func() { plan.OnExpire(entry) }))
 	}
@@ -150,6 +151,7 @@ func (c *Cache[V]) Remove(entry *Entry[V]) bool {
 
 func (c *Cache[V]) drop(entry *Entry[V]) {
 	delete(c.entries, entry.ID)
+	c.order.Remove(entry.place)
 	entry.stopTimers()
 	entry.mu.Lock()
 	entry.dead = true
@@ -171,16 +173,12 @@ func (c *Cache[V]) Close() {
 func (c *Cache[V]) Victim(busy func(id string) bool) *Entry[V] {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var victim *Entry[V]
-	for _, entry := range c.entries {
-		if busy(entry.ID) {
-			continue
-		}
-		if victim == nil || entry.since.Before(victim.since) || (entry.since.Equal(victim.since) && entry.seq < victim.seq) {
-			victim = entry
+	for at := c.order.Front(); at != nil; at = at.Next() {
+		if entry, ok := at.Value.(*Entry[V]); ok && !busy(entry.ID) {
+			return entry
 		}
 	}
-	return victim
+	return nil
 }
 
 // Idle counts the copies whose Session busy does not name.

@@ -35,6 +35,25 @@ func TestVictimIsTheLongestIdleThatIsNotBusy(t *testing.T) {
 	}
 }
 
+// A Session that went idle again is the last to be evicted, and one that left
+// the cache is no victim.
+func TestVictimFollowsPutAndTake(t *testing.T) {
+	cache := New[any](clock.System())
+	for _, id := range []string{"a", "b", "c", "a"} {
+		cache.Put(id, "agent", nil, Plan[any]{TTL: time.Hour})
+	}
+	for _, want := range []string{"b", "c", "a"} {
+		got := cache.Victim(none)
+		if got == nil || got.ID != want {
+			t.Fatalf("Victim = %v, want %s", got, want)
+		}
+		cache.Remove(got)
+	}
+	if got := cache.Victim(none); got != nil {
+		t.Fatalf("Victim of an empty cache = %v", got)
+	}
+}
+
 func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
 	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
