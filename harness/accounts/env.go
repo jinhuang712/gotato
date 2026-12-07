@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,6 +64,8 @@ func readKeys(dir string) (map[string]string, error) {
 }
 
 // readSettings reads the models file of dir; a missing file states nothing.
+// A file that holds a key Settings does not have is read without it, and
+// returned with an error that names the key.
 func readSettings(dir string) (Settings, error) {
 	if dir == "" {
 		return Settings{}, nil
@@ -78,6 +81,12 @@ func readSettings(dir string) (Settings, error) {
 	var s Settings
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return Settings{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	// [DATA-LOSS] a key the file misspells, such as a fact of a model, would be left out with nothing to say so.
+	strict := json.NewDecoder(bytes.NewReader(raw))
+	strict.DisallowUnknownFields()
+	if err := strict.Decode(&Settings{}); err != nil {
+		return s, fmt.Errorf("read %s: %w; the key is not read", path, err)
 	}
 	return s, nil
 }

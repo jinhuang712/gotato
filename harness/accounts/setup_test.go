@@ -135,6 +135,44 @@ func TestABrokenModelsFileIsAProblem(t *testing.T) {
 	}
 }
 
+// A key of the models file that names nothing the file states, such as a
+// fact misspelled, is a problem that names the key, and the rest of the file
+// still counts: read as if it were not there, the fact would be missing with
+// nothing to say so.
+func TestAKeyTheModelsFileDoesNotStateIsAProblem(t *testing.T) {
+	for _, tc := range []struct{ name, key, file string }{
+		{"a fact of a model", "thinking_bindings", `{"providers": {"anthropic": {"models": {"a1": {"window": 9000, "thinking_bindings": true}}}}}`},
+		{"a fact of a provider", "endpiont", `{"providers": {"anthropic": {"endpiont": "https://proxy.test", "models": {"a1": {"window": 9000}}}}}`},
+		{"a choice", "defaults", `{"defaults": {"model": "anthropic/a2"},"providers": {"anthropic": {"models": {"a1": {"window": 9000}}}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+			write(t, dir, contract.ModelsFile, tc.file)
+			s := Read(testCatalog(), dir, env{}.get)
+			if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) || !strings.Contains(s.Problems()[0], `"`+tc.key+`"`) {
+				t.Errorf("problems = %q, want one that names %s and the key %q", s.Problems(), contract.ModelsFile, tc.key)
+			}
+			if found, ok := s.Find("anthropic/a1"); !ok || found.Window != 9000 {
+				t.Errorf("a1 = %+v %v, want the window the file states beside the key", found.Model, ok)
+			}
+		})
+	}
+}
+
+// A model the models file gives a wire of its own that is none of the three
+// is a problem that names the model, as a provider with such a wire is: a
+// Run on it would fail with nothing to say why.
+func TestAModelOfTheModelsFileWithAnUnknownWireIsAProblem(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	write(t, dir, contract.ModelsFile, `{"providers": {"anthropic": {"models": {"a1": {"wire": "openai"}, "a2": {"wire": "openai-responses"}}}}}`)
+	s := Read(testCatalog(), dir, env{}.get)
+	if len(s.Problems()) != 1 || !strings.Contains(s.Problems()[0], contract.ModelsFile) || !strings.Contains(s.Problems()[0], "anthropic/a1") {
+		t.Errorf("problems = %q, want one that names %s and the model anthropic/a1", s.Problems(), contract.ModelsFile)
+	}
+}
+
 // An ID with no provider, as a Session made before IDs named providers
 // stored it, is the model of the first connected provider that has it.
 func TestAnIDWithNoProviderResolves(t *testing.T) {

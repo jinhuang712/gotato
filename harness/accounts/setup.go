@@ -84,9 +84,26 @@ func readSetup(src catalog.Source, dir string, getenv func(string) string, api s
 		s.Accounts = append(s.Accounts, Account{Account: a, Added: added})
 		s.reach = append(s.reach, a)
 	}
+	s.problems = append(s.problems, unknownWires(settings)...)
 	s.show = settings.Show
 	s.Default = s.defaultOf(settings.Default)
 	return s
+}
+
+// unknownWires are the problems of the models the models file gives a wire
+// of their own that is none of the three: a Run on such a model cannot be
+// sent.
+func unknownWires(settings Settings) []string {
+	var problems []string
+	for _, id := range slices.Sorted(maps.Keys(settings.Providers)) {
+		named := settings.Providers[id].Models
+		for _, name := range slices.Sorted(maps.Keys(named)) {
+			if wire := named[name].Wire; wire != "" && !wire.Known() {
+				problems = append(problems, fmt.Sprintf("%s: the model %s/%s names no known wire", contract.ModelsFile, id, name))
+			}
+		}
+	}
+	return problems
 }
 
 // readFiles reads the person's files of dir: the key file, the models file
