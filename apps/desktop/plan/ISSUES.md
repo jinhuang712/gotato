@@ -14,12 +14,14 @@ Issues
 ├── CP5 · Conversation
 │   ├── ⬜ I18: A link or a path in the conversation cannot be clicked
 │   ├── ⬜ I22: The window folds the progress when a Run settles
-│   └── ⬜ I27: What selection and long conversations still owe
+│   ├── ⬜ I27: What selection and long conversations still owe
+│   └── ⬜ I31: A long conversation takes 2.6 seconds and 235 MB to open
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls and the queue still owe
 ├── CP9 · Sessions and folders
 │   ├── ⬜ I10: A measurement of a long stay
-│   └── ⬜ I15: The window keeps every conversation it opened
+│   ├── ⬜ I15: The window keeps every conversation it opened
+│   └── ⬜ I30: The Daemon is not idle while a window shows a long conversation
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
 ├── CP12 · The look of the window
@@ -28,7 +30,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 11 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 13 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), 2 are costs read on a lit screen on 2026-12-08 (`I30` and `I31`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -41,7 +43,7 @@ Of the 11 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 - found: while the goals were set, 2026-11-29
 - touches:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-- next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its first reading of 2026-12-01 is in the goals. Four things are open: both states with a visible window (the screen was locked), the reference long conversation each app holds for the second state, a Codex desktop app, which is not on the machine, and how much of the window's memory the system's WebKit library takes on macOS, which the toolkit opens when it starts.
+- next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its reading of 2026-12-08 is in the goals: Gotato Desktop in both states with its window on a lit screen, and Claude and Antigravity as they were left. Three things are open: the other apps in both states with a window that shows, each with the reference long conversation it holds for the second state; OpenCode, which did not run that day; and a Codex desktop app, which is not on the machine.
 
 ---
 
@@ -77,11 +79,11 @@ Of the 11 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 - status: ⬜ open
 - checkpoint: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen)
 - type: test
-- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven. On 2026-12-07 the window moved to the retained views of the toolkit's 1.0 beta. On 2026-12-08 the frame probe drove the moved window on a lit screen, which showed its frames ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)), and no person has worked in it there yet.
+- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. On 2026-12-07 the window moved to the retained views of the toolkit's 1.0 beta. On 2026-12-08 the moved window was driven on a lit screen through the automation plugin. The frame probe read its frames, which the screen showed ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)). The 5 items of the app's own menus did what they name, the light theme changed the whole window, which the run of 2026-12-01 had left in doubt, the text size changed the conversation's text, the window kept both across a restart, and the Daemon went on when the window ended. These were read from the window's elements and from pictures the window drew of itself, not by a person. Still unproven: what a person sees on a lit screen (motion), context menus, the keys of the menus, a real input method, and the folder and save dialogs.
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: With the screen unlocked, try the menus, an input method and the two dialogs, and watch a reply stream. Each thing that breaks becomes an issue here.
+- next: With the screen unlocked, the maintainer tries the context menus, the keys of the menus, an input method and the two dialogs, and watches a reply stream. Each thing that breaks becomes an issue here.
 
 ---
 
@@ -189,3 +191,31 @@ Of the 11 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
   - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
   - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
 - next: Count a compaction's own usage first, since the total it leaves out is shown as money.
+
+---
+
+## I30: The Daemon is not idle while a window shows a long conversation
+
+- status: ⬜ open
+- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
+- type: perf
+- why: With a window open on an idle conversation of 1,000 messages, the Daemon used 0.23% of one core over 60 seconds on 2026-12-08, where it used 0.02% with a new conversation. A sample of the Daemon showed it reading a directory. An idle Session stream looks in the store once a second for Events another Instance wrote, and the file store lists the Session's directory for a look, which held 3,003 files; that the look is what read the directory is read from the code and not traced. The cost grows with the length of a conversation and with each conversation a window watches.
+- found: while the window was read on a lit screen, 2026-12-08
+- touches:
+  - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps)
+  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
+- next: The look and the store are the runtime's, so the mend lies there: a look whose cost does not grow with the Record, or no look where one Daemon is the only Instance. The maintainer decides which.
+
+---
+
+## I31: A long conversation takes 2.6 seconds and 235 MB to open
+
+- status: ⬜ open
+- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
+- type: perf
+- why: On 2026-12-08 a window showed the first message of a conversation of 1,000 messages 0.15 seconds after its row was pressed and the end after 2.6 seconds, so a person sees the conversation fill in; the reading asked the window for its elements throughout, which slows it by an amount not measured. The window's footprint stood at 235 MB for some 30 seconds after, and then fell to about 100 MB.
+- found: while the window was read on a lit screen, 2026-12-08
+- touches:
+  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+  - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps)
+- next: Find where the time and the memory go, the read of the Record or the building of 1,000 rows, before a mend is chosen.

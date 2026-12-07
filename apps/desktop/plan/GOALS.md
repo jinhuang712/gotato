@@ -87,7 +87,7 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, and no file the app ships asks the UI toolkit for a web page, so every screen is native UI. The maintainer set on 2026-12-07 that the constraint asks this of the app and not of the toolkit: the binary carries MyGo's own code for a web view, which the app never calls, and on macOS the toolkit opens the system's WebKit library when it starts (read in the source of `v1.0.0-beta.4`, not in a running app).
+**Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, and no file the app ships asks the UI toolkit for a web page, so every screen is native UI. The maintainer set on 2026-12-07 that the constraint asks this of the app and not of the toolkit: the binary carries MyGo's own code for a web view, which the app never calls, and on macOS the toolkit opens the system's WebKit library when it starts. In the running window of 2026-12-08 its libraries were mapped, 78 MB of them resident as pages shared with the system and 30 KB the window's own, and the window's only child process was its Daemon.
 
 **How**: `apps/desktop/binary_test.go` builds the app with `CGO_ENABLED=0`, and fails when a file the app ships asks the UI toolkit for a web page (`Tier 0`).
 
@@ -203,16 +203,16 @@ How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop
 C1 = RSS(Gotato Client + Daemon) / RSS(app), for each baseline app
 ```
 
-**Last result**: 2026-12-01, `scripts/desktop-compare.sh apps`, a first reading and not the two states of **How**: Gotato Desktop and OpenCode were started new, Claude and Antigravity were read as a working day had left them, the screen was locked, and no Codex desktop app is on the machine. Footprint is what the system counts for each process (`footprint`), summed; resident memory counts shared pages once for each process.
+**Last result**: 2026-12-08, `scripts/desktop-compare.sh apps`, with the window on a lit screen. Gotato Desktop was read in the two states of **How**, on a temporary home, in a build with the toolkit's automation plugin. Claude and Antigravity were read as a working day had left them, in one state, and whether their windows showed was not checked; OpenCode did not run, and no Codex desktop app is on the machine. Footprint is what the system counts for each process (`footprint`), summed; resident memory counts shared pages once for each process.
 
 | App | State | Processes | Footprint | Resident |
 |---|---|---|---|---|
-| Gotato Desktop, window and Daemon | new, one short conversation | 2 | 78 MB (window 68, Daemon 11) | 130 MB |
-| OpenCode | new, empty | 4 | 498 MB | 806 MB |
-| Claude | open for 1 day | 6 | 1,184 MB | 1,594 MB |
-| Antigravity | as left | 8 | 2,010 MB | 960 MB |
+| Gotato Desktop, window and Daemon | new, empty conversation | 2 | 96 MB (window 84, Daemon 12) | 167 MB |
+| Gotato Desktop, window and Daemon | a conversation of 1,000 messages, idle | 2 | 108 MB (window 91, Daemon 17) | 199 MB |
+| Claude | as left | 6 | 1,192 to 1,319 MB over three readings | 1,480 to 1,503 MB |
+| Antigravity | as left | 13 | 1,877 MB | 2,254 MB |
 
-By footprint, C1 is 0.16 against OpenCode, 0.07 against Claude and 0.04 against Antigravity. Of the window's 68 MB, 28 MB are the two drawing surfaces of a 1180 by 780 window at twice the density, 11 MB the system's libraries and 9 MB the Go heap. A window of the build before 2026-12-01, open for 5 hours of use, read 172 MB with its Daemon.
+By footprint, with Claude at its middle reading, C1 is 0.08 against Claude and 0.05 against Antigravity for the new conversation, and 0.09 and 0.06 for the long one. For some 30 seconds after the long conversation opens the window reads 235 MB ([I31: A long conversation takes 2.6 seconds and 235 MB to open](ISSUES.md#i31-a-long-conversation-takes-26-seconds-and-235-mb-to-open)). Of the 95 MB a later reading of the window gave, 45 MB are memory the system gives no name, which is taken to be the Go heap, 14 MB drawing surfaces and 13 MB the system's small allocations. OpenCode, new and empty, read 498 MB on 2026-12-01, with the screen locked.
 
 ---
 
@@ -236,4 +236,4 @@ How much CPU Gotato Desktop uses while idle beside desktop agent apps (`D5.S7`).
 C2 = cpu(Gotato Desktop) / cpu(app), averaged over sample across all processes of each
 ```
 
-**Last result**: 2026-12-01, `scripts/desktop-compare.sh apps`, over 60 seconds with the screen locked, so no window was visible and the condition of **How** is not met: Gotato Desktop 0.15% of one core (window and Daemon), OpenCode 0.17%, Antigravity 0.23%, Claude 1.93%. With a visible window it is not measured.
+**Last result**: 2026-12-08, `scripts/desktop-compare.sh apps`, over 60 seconds with the window on a lit screen, the apps as in [C1: Memory against desktop agent apps](#c1-memory-against-desktop-agent-apps): Gotato Desktop, window and Daemon, 0.03% and 0.12% of one core in two readings with a new conversation, and 0.25% with the conversation of 1,000 messages open and idle, of which 0.23% is the Daemon's ([I30: The Daemon is not idle while a window shows a long conversation](ISSUES.md#i30-the-daemon-is-not-idle-while-a-window-shows-a-long-conversation)); Claude 3.3% to 3.7%; Antigravity 1.6% to 2.2%. With the higher reading of the new conversation, C2 is 0.04 against Claude and 0.08 against Antigravity, and 0.08 and 0.15 for the long one. OpenCode read 0.17% on 2026-12-01, with the screen locked.

@@ -70,7 +70,7 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 - **Today**: Appearance has 3 controls (the theme, the conversation's text size in 3 steps, whether code wraps), no key zooms the window, and the text size changes the conversation alone.
 - **Open**: whether a zoom scales the whole window or its text, in how many steps and by which keys, how it relates to the text size, and what else Appearance holds.
-- **Not yet verified**: the light theme on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
+- **Not yet verified**: the light theme as a person sees it on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Next**: settle whether zoom scales the window or the text; the rest follows.
 - **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
 

@@ -120,7 +120,7 @@ What every change to the window runs, at no cost or a cent, and what a checkpoin
 
 ## CP4: The window on a lit screen
 
-**Status**: 🟨, the frame probe read on a lit screen on 2026-12-08; the sitting is owed, and no person has worked in the window since it moved to the toolkit's retained views on 2026-12-07
+**Status**: 🟨, the frame probe, the app's own menus, the light theme and the memory and CPU of the window's two states read on a lit screen on 2026-12-08, through a driven window; the sitting is owed, and no person has worked in the window since it moved to the toolkit's retained views on 2026-12-07
 
 What no offscreen test shows, proven in one sitting with the screen unlocked: the maintainer works through a list prepared for it, and each thing that breaks becomes an issue.
 
@@ -152,11 +152,12 @@ What no offscreen test shows, proven in one sitting with the screen unlocked: th
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link or a path opens.
 
-**Delivers** (10):
+**Delivers** (11):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit), once the harness forks a Session at a message.
 - [I27: What selection and long conversations still owe](ISSUES.md#i27-what-selection-and-long-conversations-still-owe)
+- [I31: A long conversation takes 2.6 seconds and 235 MB to open](ISSUES.md#i31-a-long-conversation-takes-26-seconds-and-235-mb-to-open)
 - [I18: A link or a path in the conversation cannot be clicked](ISSUES.md#i18-a-link-or-a-path-in-the-conversation-cannot-be-clicked)
 - [I22: The window folds the progress when a Run settles](ISSUES.md#i22-the-window-folds-the-progress-when-a-run-settles)
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
@@ -242,11 +243,12 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 A person keeps many conversations, starts a small one in one step, finds an old one, and works in the folder they choose.
 
-**Delivers** (7):
+**Delivers** (8):
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened)
+- [I30: The Daemon is not idle while a window shows a long conversation](ISSUES.md#i30-the-daemon-is-not-idle-while-a-window-shows-a-long-conversation)
 - [What a Workspace is, and how the left sidebar shows it](TODO.md#p2discussion-what-a-workspace-is-and-how-the-left-sidebar-shows-it)
 - [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
 - Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions.
