@@ -32,6 +32,9 @@ import (
 // the ordinary checks. It costs nothing: its model is the fake provider.
 const (
 	screenEnv = "GOTATO_SCREEN"
+	// screenHomeEnv names a directory for TestScreenSeedsAHome to make a
+	// home of.
+	screenHomeEnv = "GOTATO_SCREEN_HOME"
 	// The provider, the model and the key variable the test's models file
 	// names, and the title of its conversation.
 	screenProvider    = "screen"
@@ -131,6 +134,14 @@ func screenHome(t *testing.T, endpoint string) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	configureScreen(t, home, endpoint)
+	return home
+}
+
+// configureScreen writes the configuration of a home directory: the
+// provider at endpoint, as the default, and its key.
+func configureScreen(t *testing.T, home, endpoint string) {
+	t.Helper()
 	global := local.DirsOf(home).Global
 	if err := os.MkdirAll(global, 0o700); err != nil {
 		t.Fatal(err)
@@ -146,7 +157,6 @@ func screenHome(t *testing.T, endpoint string) string {
 			t.Fatal(err)
 		}
 	}
-	return home
 }
 
 // sessionOf is what the Daemon lists of a Session.
@@ -569,6 +579,30 @@ func (p screenPass) measures(id, name, how string) []measure {
 		{ID: id + "_work_p95", Name: name + ": work of a frame, 95th percentile", Value: p.work95, Unit: "ms",
 			How: how + "; what a frame took less its present, which may wait for the screen's refresh"},
 		{ID: id + "_work_p50", Name: name + ": work of a frame, median", Value: p.work50, Unit: "ms", How: how},
+	}
+}
+
+// A person who wants to look at a long conversation in the window names a
+// directory in screenHomeEnv: the test makes it a home that holds the
+// conversation of 1,000 Messages, and leaves it without a configuration,
+// so that the person's own takes its place. The path is short, as a
+// socket's is. It opens no window.
+func TestScreenSeedsAHome(t *testing.T) {
+	home := os.Getenv(screenHomeEnv)
+	if home == "" {
+		t.Skip("set " + screenHomeEnv + " to a short path to seed a home there")
+	}
+	server := httptest.NewServer(wiretest.New(wiretest.WithWindow(screenWindowTokens)))
+	defer server.Close()
+	configureScreen(t, home, server.URL)
+	d, _ := startDaemonIn(t, buildProgram(t), home, local.DirsOf(home).Run)
+	session := seedConversation(t, d.client, home)
+	if got := sessionOf(t, d.client, session).Messages; got != 2*screenPrompts {
+		t.Errorf("the conversation holds %d Messages, want %d", got, 2*screenPrompts)
+	}
+	d.stop()
+	if err := os.RemoveAll(local.DirsOf(home).Global); err != nil {
+		t.Fatal(err)
 	}
 }
 
