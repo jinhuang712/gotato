@@ -281,7 +281,7 @@ type providerModel struct {
 // says of itself. A change of either builds it again.
 type reached struct {
 	conn   provider.Conn
-	window int
+	config models.ModelConfig
 }
 
 // Stream implements models.Model.
@@ -307,7 +307,7 @@ func (m *providerModel) current(ctx context.Context) (models.Model, error) {
 		// profile needs a model, and a Prompt is refused before it reaches it.
 		return nil, errNoKey
 	}
-	now := reached{conn: found.Conn(), window: found.Window}
+	now := reached{conn: found.Conn(), config: found.Describe(m.effort)}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.built != nil && now == m.from {
