@@ -28,7 +28,7 @@ import (
 const (
 	// readHeaderTimeout caps how long the server waits for a request's headers.
 	readHeaderTimeout = 10 * time.Second
-	// shutdownTimeout caps how long the server drains in-flight requests on a signal.
+	// shutdownTimeout caps how long the server sends its last answers once the Runner has drained.
 	shutdownTimeout = 5 * time.Second
 )
 
@@ -83,14 +83,17 @@ func run(addr, storeDir, endpoint, modelName string) error {
 	srv := &http.Server{Handler: httpapi.New(runner), ReadHeaderTimeout: readHeaderTimeout}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		_ = srv.Shutdown(shutdown)
-	}()
-	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ln) }()
+	select {
+	case err := <-served:
 		return err
+	case <-ctx.Done():
 	}
-	return nil
+	// The order host.Config gives: the Runs in flight finish, their answers are
+	// sent, and then the Instance's Liveness row goes.
+	drainErr := runner.Drain(context.Background())
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	return errors.Join(drainErr, srv.Shutdown(shutdown), runner.Close(shutdown))
 }
