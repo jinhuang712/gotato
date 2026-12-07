@@ -35,18 +35,20 @@ func anthropicImageBlock(part models.ContentPart) anthropicBlock {
 }
 
 // anthropicToolResultContent is a Tool Result's content: its text alone as a
-// string, or, when it holds images, its text and its images as blocks.
+// string, or, when it holds images, its text and its images as blocks, in the
+// order of its Parts.
 func anthropicToolResultContent(message models.Message) any {
-	images := toolResultImages(message)
-	if len(images) == 0 {
+	if len(toolResultImages(message)) == 0 {
 		return toolResultOutput(message)
 	}
-	content := make([]anthropicBlock, 0, len(images)+1)
-	if caption := toolResultCaption(message); caption != "" {
-		content = append(content, anthropicBlock{"type": "text", "text": caption})
-	}
-	for _, image := range images {
-		content = append(content, anthropicImageBlock(image))
+	pieces := toolResultPieces(message)
+	content := make([]anthropicBlock, 0, len(pieces))
+	for _, piece := range pieces {
+		if piece.Kind == models.ContentKindImage {
+			content = append(content, anthropicImageBlock(piece))
+		} else {
+			content = append(content, anthropicBlock{"type": "text", "text": piece.Text})
+		}
 	}
 	return content
 }

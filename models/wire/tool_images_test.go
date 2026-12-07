@@ -132,3 +132,48 @@ func TestChatTextToolResultAddsNoMessage(t *testing.T) {
 		t.Fatalf("messages = %s", jsonOf(t, messages))
 	}
 }
+
+// A Tool Result whose text and images alternate is sent in that order, each
+// text before the image it speaks of, on Anthropic and on Responses.
+func TestToolResultKeepsTheOrderOfItsParts(t *testing.T) {
+	second := models.ContentPart{Kind: models.ContentKindText, Text: "Image 2, part 2."}
+	request := toolImageRequest(testImage, second, testImage)
+
+	messages := encodeBody(t, AnthropicMessages{}, request)["messages"].([]any)
+	blocks := messages[2].(map[string]any)["content"].([]any)[0].(map[string]any)["content"].([]any)
+	kinds := make([]string, len(blocks))
+	for i, block := range blocks {
+		kinds[i] = block.(map[string]any)["type"].(string)
+	}
+	if got := strings.Join(kinds, ","); got != "text,image,text,image" || blocks[2].(map[string]any)["text"] != second.Text {
+		t.Fatalf("anthropic blocks = %s", jsonOf(t, blocks))
+	}
+
+	items := responsesFunctionCallOutput(t, encodeBody(t, Responses{}, request)).([]any)
+	for i, item := range items {
+		kinds[i] = item.(map[string]any)["type"].(string)
+	}
+	if got := strings.Join(kinds, ","); got != "input_text,input_image,input_text,input_image" || items[2].(map[string]any)["text"] != second.Text {
+		t.Fatalf("responses items = %s", jsonOf(t, items))
+	}
+}
+
+// On Responses a model that reads an image past the edge high detail holds is
+// sent each image, of a person and of a tool, at original detail, which the
+// API would otherwise shrink; any other model is sent it at auto.
+func TestResponsesSendsALargeImageAtOriginalDetail(t *testing.T) {
+	request := toolImageRequest(testImage)
+	request.Messages[0].Parts = append(request.Messages[0].Parts, testImage)
+	for _, c := range []struct {
+		edge int
+		want string
+	}{{0, "auto"}, {responsesHighDetailEdge, "auto"}, {6000, "original"}} {
+		encoded, err := Responses{}.Encode(Call{Model: modelOf(models.ModelFacts{ImageEdgePixels: c.edge}), Request: request})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(string(encoded.Body), `"detail":"`+c.want+`"`); got != 2 {
+			t.Errorf("an edge of %d sent %d images at %s, want the 2 of the request:\n%s", c.edge, got, c.want, encoded.Body)
+		}
+	}
+}

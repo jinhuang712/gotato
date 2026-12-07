@@ -76,6 +76,38 @@ func toolResultCaption(message models.Message) string {
 	return text
 }
 
+// toolResultPieces is a Tool Result that holds images, in the order of its
+// Parts: each run of text as one text Part, and each image that carries data.
+// A result with images and no text starts with its safe error text, when it
+// has one. A tool that puts the words about an image right before it has them
+// sent there, which is where a model looks for them.
+func toolResultPieces(message models.Message) []models.ContentPart {
+	var pieces []models.ContentPart
+	var text strings.Builder
+	flush := func() {
+		if text.Len() > 0 {
+			pieces = append(pieces, models.ContentPart{Kind: models.ContentKindText, Text: text.String()})
+			text.Reset()
+		}
+	}
+	if toolResultText(message) == "" && message.ToolResult != nil {
+		text.WriteString(message.ToolResult.SafeError)
+	}
+	for _, part := range message.Parts {
+		switch part.Kind {
+		case models.ContentKindText, models.ContentKindReasoning, models.ContentKindJSON:
+			text.WriteString(part.Text)
+		case models.ContentKindImage:
+			if len(part.Data) > 0 {
+				flush()
+				pieces = append(pieces, part)
+			}
+		}
+	}
+	flush()
+	return pieces
+}
+
 // imageDataURL is an image Part as a base64 data URL.
 func imageDataURL(part models.ContentPart) string {
 	mimeType := part.MIMEType

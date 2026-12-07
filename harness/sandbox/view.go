@@ -52,7 +52,8 @@ func viewDescription(l imageLimits, system string) string {
 	}
 	whole := image.Rect(0, 0, exampleWidth, exampleHeight)
 	part := pixelsOf(exampleRegion, exampleWidth, exampleHeight)
-	return "Shows you an image file: " + formats + ".\n\n" +
+	return "Shows you an image file: " + formats + ". Start with the path alone, whatever the size of the file: " +
+		"view works out how to send it so that you can read it, and nothing needs checking or cutting first.\n\n" +
 		"Returns  The file's format and its size in pixels, then the image, upright, with a line for each image sent: its size, and its scale in pixels sent per pixel of the file.\n" +
 		"  Fits your limit: sent as it is, and a small region enlarged.\n" +
 		"  Too large: sent shrunk.\n" +
@@ -400,14 +401,22 @@ func (v *viewing) result(shots []shot, meta map[string]string) models.ToolResult
 	if v.t.blind {
 		return okResult(v.describePicture()+"\n"+blindNotShown, meta)
 	}
-	content := []models.ContentPart{{Kind: models.ContentKindText, Text: v.describe(shots)}}
+	lines := v.describe(shots)
 	// A call that inspects is worked out as the call without it, so its answer is what that call sends.
 	if v.args.Inspect {
-		content[0].Text += describeInspected(shots, v.call())
-		return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
+		text := strings.Join(lines, "\n") + describeInspected(shots, v.call())
+		return models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}, Metadata: meta}
 	}
-	for _, s := range shots {
-		content = append(content, models.ContentPart{Kind: models.ContentKindImage, MIMEType: s.mime, Data: s.data})
+	// Each image follows the text that says what it is: a model that reads the lines of several images apart from
+	// them places what it sees in the wrong one.
+	content := make([]models.ContentPart, 0, 2*len(shots))
+	for i, s := range shots {
+		text := lines[i]
+		if i < len(shots)-1 {
+			text += "\n"
+		}
+		content = append(content, models.ContentPart{Kind: models.ContentKindText, Text: text},
+			models.ContentPart{Kind: models.ContentKindImage, MIMEType: s.mime, Data: s.data})
 	}
 	return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
 }
@@ -421,31 +430,37 @@ func (v *viewing) call() string {
 	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*v.args.Region))
 }
 
-// describe is the text of a result: the image, then each image sent with the
-// size and scale it was sent at, and the regions to view when the shrinking
-// lost detail all over it and its parts were not sent.
-func (v *viewing) describe(shots []shot) string {
-	var b strings.Builder
-	b.WriteString(v.describePicture())
+// describe is the text of a result, a piece for each image of shots: the
+// picture, then each image sent with the size and scale it was sent at, and
+// the regions to view when the shrinking lost detail all over it and its
+// parts were not sent.
+func (v *viewing) describe(shots []shot) []string {
+	head := v.describePicture()
 	what, part := "the whole image", "fine detail of image 1: "
 	if v.args.Region != nil {
 		what = "the region"
 	}
 	if v.inParts {
 		part = "part "
-		fmt.Fprintf(&b, "\nShrinking loses fine detail all over %s, so it is sent in %d parts.", what, len(shots))
+		head += fmt.Sprintf("\nShrinking loses fine detail all over %s, so it is sent in %d parts.", what, len(shots))
 	}
+	lines := make([]string, len(shots))
 	for i, s := range shots {
 		label := what
+		// A model that views several regions at once tells them apart, and places what it sees, by where each lies.
+		if v.args.Region != nil {
+			label += " " + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+		}
 		if s.detail {
 			label = part + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
 		}
-		fmt.Fprintf(&b, "\nImage %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height))
+		lines[i] = fmt.Sprintf("Image %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height))
 	}
+	lines[0] = head + "\n" + lines[0]
 	if v.lostMost {
-		b.WriteString(describeLostMost(v.args.Path, v.regions))
+		lines[len(lines)-1] += describeLostMost(v.args.Path, v.regions)
 	}
-	return b.String()
+	return lines
 }
 
 // describePicture is the first line of a result: the path as given, the

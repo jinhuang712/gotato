@@ -46,9 +46,11 @@ The backend comes first.
 
 - **Seen (2026-12-04)**: with a region in pixels and a zoom of its own choice, a model read 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels in 3 to 8 requests: it read the place off a shrunk overview, and a region cut close missed. Told the tokens of each image, it cut closer still, and missed more.
 - **Decided (2026-12-07)**: the tool finds the detail, and the model does not: `view` sends what a shrinking loses in the same call, a region is given in percent, and no call chooses a zoom ([F3.7: View an image](../features/F3-tools.md#f37-view-an-image)). The same print takes 2 requests. `inspect` stays, as the maintainer chose, and its argument alone describes it.
-- **Open**: a model that views a row of a long image again lands a row or two off ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)).
+- **Open**: a model that views a row of a long image again still misses the row in about 1 run of 3 ([I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on)).
+- **Tried (2026-12-07)**: a region in pixels of the file in place of percent, since `claude-haiku-5-5` cut rows out with a command to within 5 pixels. Over 6 runs of the list it missed a row as often, in 3 of the 4 runs that viewed one again, so a region stays in percent.
+- **Idea**: a ruler of the file's percent drawn beside each part, so a model reads a row's place and works nothing out; it draws on a person's image, and waits for the maintainer.
 - **Idea**: an image's format and size written beside its path when a person hands it over, so the model has them at no request; it waits for the window to attach images.
-- **Next**: read the misses on a second long image before anything is built for them.
+- **Next**: read the misses on a second long image, one with no row numbers, before anything is built for them.
 - **For**: [CP5: Tools](ROADMAP.md#cp5-tools), [F3.7: View an image](../features/F3-tools.md#f37-view-an-image).
 
 ### [P2][DISCUSSION] Which events the model is told of

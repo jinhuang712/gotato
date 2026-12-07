@@ -107,7 +107,35 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 	if anthropic, ok := out.Providers[anthropicID]; ok {
 		out.Providers[anthropicID] = withImageLimits(anthropic, anthropicImages)
 	}
+	if openAI, ok := out.Providers[openAIID]; ok {
+		out.Providers[openAIID] = withImageLimits(openAI, openAIImages)
+	}
 	return out, nil
+}
+
+// openAIID is the source's ID of OpenAI, whose image limits it does not
+// state.
+const openAIID = "openai"
+
+// originalDetail is the image limit of OpenAI's models that read an image at
+// its original detail: 6,000 pixels on the long edge and 10,000 squares of 32
+// pixels, which is a little over 10 megapixels.
+var originalDetail = imageLimit{edge: 6000, pixels: 10_000_000}
+
+// openAIImages are the image limits of OpenAI's models by model ID: the ones
+// its own agent tool sends an image to at original detail.
+var openAIImages = map[string]imageLimit{
+	"gpt-5.5":       originalDetail,
+	"gpt-5.6-luna":  originalDetail,
+	"gpt-5.6-sol":   originalDetail,
+	"gpt-5.6-terra": originalDetail,
+	"gpt-6-astra":   originalDetail,
+	"gpt-6-luna":    originalDetail,
+	"gpt-6-sol":     originalDetail,
+	"gpt-6.1-sol":   originalDetail,
+	"gpt-6.1-terra": originalDetail,
+	"gpt-6.2-astra": originalDetail,
+	"gpt-6.2-sol":   originalDetail,
 }
 
 // anthropicID is the source's ID of Anthropic, whose image limits it does not

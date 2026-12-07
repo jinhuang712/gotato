@@ -161,7 +161,41 @@ func responsesInput(model models.ModelConfig, messages []models.Message, names m
 		}
 		input = append(input, items...)
 	}
+	// A model that reads an image larger than high detail holds is sent each at its own size, which it would otherwise shrink.
+	if model.Facts.ImageEdgePixels > responsesHighDetailEdge {
+		atOriginalDetail(input)
+	}
 	return input, nil
+}
+
+// responsesHighDetailEdge is the longest edge, in pixels, of an image the API
+// reads at high detail, and shrinks a larger one to.
+const responsesHighDetailEdge = 2048
+
+// atOriginalDetail marks every image of input, in a user message or in a
+// function's output, as one to read at its original detail.
+func atOriginalDetail(input []any) {
+	for _, item := range input {
+		switch v := item.(type) {
+		case responsesMessage:
+			for _, part := range v.Content {
+				setOriginalDetail(part)
+			}
+		case responsesFunctionOutput:
+			parts, _ := v.Output.([]map[string]any)
+			for _, part := range parts {
+				setOriginalDetail(part)
+			}
+		}
+	}
+}
+
+// setOriginalDetail marks part, when it is an input_image, as one to read at
+// its original detail.
+func setOriginalDetail(part any) {
+	if image, ok := part.(map[string]any); ok && image["type"] == "input_image" {
+		image["detail"] = "original"
+	}
 }
 
 // responsesTools encodes the tools in the order they are sent, the search
@@ -387,18 +421,19 @@ func responsesToolResultItems(message models.Message, names map[string]string, l
 
 // responsesToolOutput is a function_call_output's output: a Tool Result's
 // text alone as a string, or, when it holds images, its text and its images
-// as input_text and input_image items.
+// as input_text and input_image items, in the order of its Parts.
 func responsesToolOutput(message models.Message) any {
-	images := toolResultImages(message)
-	if len(images) == 0 {
+	if len(toolResultImages(message)) == 0 {
 		return toolResultOutput(message)
 	}
-	output := make([]map[string]any, 0, len(images)+1)
-	if caption := toolResultCaption(message); caption != "" {
-		output = append(output, map[string]any{"type": "input_text", "text": caption})
-	}
-	for _, image := range images {
-		output = append(output, responsesInputImage(image))
+	pieces := toolResultPieces(message)
+	output := make([]map[string]any, 0, len(pieces))
+	for _, piece := range pieces {
+		if piece.Kind == models.ContentKindImage {
+			output = append(output, responsesInputImage(piece))
+		} else {
+			output = append(output, map[string]any{"type": "input_text", "text": piece.Text})
+		}
 	}
 	return output
 }

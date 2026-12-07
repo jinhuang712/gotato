@@ -150,17 +150,17 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
 - type: test
 - why: By 2026-12-07 `view` was read on 3 images, a scan and a long list that scripts drew and one photograph, with two models of one provider; its other paths ran in unit tests alone, on files the tests build. The list shows its 7 gaps.
-  - The tokens of an image, a 750th of its pixels, and the limit of a model that states none, 1,568 pixels and 1.15 megapixels, are Anthropic's, and the description tells them to a model of any provider. Anthropic's API counted an image of 100 by 2,576 pixels as about 371 tokens, 4 by 92 squares of 28 pixels, where a 750th of its pixels gives 343.
+  - The tokens of an image, a 750th of its pixels, and the limit of a model that states none, 1,568 pixels and 1.15 megapixels, are Anthropic's, and the description tells them to a model of any provider; of the other providers, the catalog states a limit for OpenAI's models alone, taken from OpenAI's agent tool and not measured. Anthropic's API counted an image of 100 by 2,576 pixels as about 371 tokens, 4 by 92 squares of 28 pixels, where a 750th of its pixels gives 343.
   - The numbers of the rule were set on those 3 images: 3 tenths of a block's contrast, 8 places and 4 parts. No photograph of a page and no screenshot of a desktop went through it.
-  - A model that views a row of a long image again works the percent out from a part, and lands a row or two off: `claude-haiku-5-5` did so in most runs of the list, and answered right all the same. In 2 of 21 runs of a draft without `inspect` it answered row numbers where codes were asked, and in the 24 runs since it did not; the cause is not known.
+  - `claude-haiku-5-5` takes 3 to 9 requests for the list where 2 are enough, for 3 reasons of its own. It views each failed row again, enlarged, before it answers, and works the percent out from a part: since each line goes before its image it no longer lands a whole part off, and it still missed a row in 4 of 12 runs. It checks the file with a command first in most runs. And in 4 of 18 runs it cut the image up itself, with regions or with a command, though the description says to start with the path alone. It answered row numbers where codes were asked in 2 of 21 runs of a draft without `inspect` and in 1 of the 15 runs before each line went before its image, that one after 10 requests, and in none of the 12 since; the cause is not known, and 12 runs do not prove it gone.
   - No photo from a phone was viewed: whether the JPEG that `sips` writes from a HEIC photo is already upright is not known, and if it is, `view` may turn it a second time.
   - No real TIFF, BMP or WebP file went to a model.
-  - The runs of 2026-12-07 were on Anthropic's wire alone: `view` has answered no model on `openai-responses` or `openai-chat-completions` since it changed.
+  - The runs of 2026-12-07 were on Anthropic's wire and, for one model of a ChatGPT plan, on `openai-responses`: `view` has answered no model on `openai-chat-completions` since it changed, and none on `openai-responses` with a key.
   - The window shows a view's path and draws nothing of the image.
 - found: when `view` was built, 2026-12-04
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: view a HEIC photo taken with a phone held upright and one held sideways, a TIFF, a BMP and a WebP, a photographed page and a screenshot of a desktop; play the two questions of [F3.7: View an image](../features/F3-tools.md#f37-view-an-image) on a model of each of the other two wires, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
+- next: view a HEIC photo taken with a phone held upright and one held sideways, a TIFF, a BMP and a WebP, a photographed page and a screenshot of a desktop; play the two questions of [F3.7: View an image](../features/F3-tools.md#f37-view-an-image) on a model of `openai-responses` with a key and on one of `openai-chat-completions`, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
 
 ---
 

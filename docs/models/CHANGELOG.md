@@ -6,6 +6,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 
 ### Model
 
+- Added: The catalog's OpenAI models that read an image at its original detail carry that limit, 6,000 pixels on the long edge and 10 megapixels, and the Responses wire sends every image with `detail` `original` to a model whose `ImageEdgePixels` is past 2,048, where it sent `auto` and the API shrank a larger image.
+- Changed: A Tool Result's text and images reach the model in the order of its Parts on the Anthropic Messages and Responses wires, where all of its text went before its images; a result whose text comes first is sent as before.
 - Added: `models.ModelFacts.Images`, `ImageEdgePixels` and `ImagePixels` state whether a model takes images and the largest it reads in full, and `models/provider` fills them from the catalog, whose `Model.Inputs` keeps the source's kinds of input and whose Anthropic models carry their measured limits: 2,576 pixels on the long edge and 3.75 megapixels for the high-resolution ones, 1,568 and 1.15 megapixels for the earlier ones.
 - Added: A Tool Result's image Parts reach the model on every wire: inside the result on the Anthropic Messages and Responses wires, and on the chat-completions wire in one user message after the results, whose tool messages hold text alone; a result of text alone is sent as before.
 - Added: `wire.Responses.ChatGPTPlan` shapes a request as a ChatGPT plan takes it, `provider.ChatGPT` names the provider that turns it on, and a plan's refusals, such as its usage limit, are not retried.

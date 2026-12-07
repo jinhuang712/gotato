@@ -71,7 +71,7 @@ func TestViewSendsASmallRegionEnlarged(t *testing.T) {
 	if red, green, _, _ := img.At(46, 61).RGBA(); red>>8 != 25 || green>>8 != 40 {
 		t.Errorf("the pixel at 46, 61 is red %d green %d, want 25, 40", red>>8, green>>8)
 	}
-	wantContains(t, r, "grid.png: PNG, 100×80 pixels.\nImage 1, the region, sent at 90×120 (scale 3).")
+	wantContains(t, r, "grid.png: PNG, 100×80 pixels.\nImage 1, the region left=10 top=25 right=40 bottom=75, sent at 90×120 (scale 3).")
 	if len(r.Content) != 2 {
 		t.Errorf("view answered %d parts, want the text and the region", len(r.Content))
 	}
@@ -86,7 +86,7 @@ func TestViewEnlargesARegionWithinTheEdge(t *testing.T) {
 	if b := images(t, r)[0].Bounds(); b.Dx() != 80 || b.Dy() != 20 {
 		t.Fatalf("sent %v, want 80×20", b)
 	}
-	wantContains(t, r, "Image 1, the region, sent at 80×20 (scale 2).")
+	wantContains(t, r, "Image 1, the region left=0 top=0 right=10 bottom=5, sent at 80×20 (scale 2).")
 }
 
 // A region that is not a part of the image is refused with the rule and the
@@ -119,7 +119,7 @@ func TestViewSendsWhatFitsAtFullScale(t *testing.T) {
 	if b := images(t, r)[0].Bounds(); b.Dx() != 100 || b.Dy() != 100 {
 		t.Fatalf("sent %v, want 100×100", b)
 	}
-	wantContains(t, r, "Image 1, the region, sent at 100×100 (scale 1).")
+	wantContains(t, r, "Image 1, the region left=25 top=50 right=50 bottom=100, sent at 100×100 (scale 1).")
 	whole := view(t, s, limits, contract.ViewArgs{Path: "wide.png"})
 	wantContains(t, whole, "Image 1, the whole image, sent at 100×50 (scale 0.25).")
 }
@@ -140,6 +140,7 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 	} {
 		description := viewTool{s: s, limits: c.limits}.Spec().Description
 		for _, want := range []string{c.limit, c.cost, "The file's format and its size in pixels, then the image, upright",
+			"Start with the path alone, whatever the size of the file",
 			"Fits your limit: sent as it is, and a small region enlarged.", "Too large: sent shrunk.",
 			"Fine detail, such as small print: the few places that hold it follow, enlarged.",
 			"Fine detail lost all over a shrunk image: sent in up to 4 parts at scale 1 instead, or, when it takes more, the calls that read it are listed.",
@@ -154,7 +155,7 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 			t.Errorf("the description names inspect:\n%s", description)
 		}
 		r := view(t, s, c.limits, contract.ViewArgs{Path: "photo.png", Region: &exampleRegion})
-		wantContains(t, r, "Image 1, the region, "+c.region+".")
+		wantContains(t, r, "Image 1, the region left=75 top=80 right=100 bottom=100, "+c.region+".")
 	}
 }
 
@@ -177,8 +178,8 @@ func TestBlindViewShowsNothing(t *testing.T) {
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
 	want := "photo.png: PNG, 40×30 pixels.\nNot shown: this model takes no images. Tell the person that you cannot see it."
-	if len(r.Content) != 1 || r.Content[0].Text != want {
-		t.Fatalf("blind view answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), r.Content[0].Text, want)
+	if len(r.Content) != 1 || textOf(r) != want {
+		t.Fatalf("blind view answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), textOf(r), want)
 	}
 }
 
@@ -204,19 +205,19 @@ func TestViewInspect(t *testing.T) {
 		{contract.ViewArgs{Path: "page.png"}, 4, `{"path": "page.png"}`},
 	} {
 		sent := view(t, s, limits, c.args)
-		pixels := 0
-		for _, img := range images(t, sent) {
+		pixels, shown := 0, images(t, sent)
+		for _, img := range shown {
 			pixels += img.Bounds().Dx() * img.Bounds().Dy()
 		}
-		if len(sent.Content) != c.images+1 {
-			t.Fatalf("%+v sent %d images, want %d:\n%s", c.args, len(sent.Content)-1, c.images, sent.Content[0].Text)
+		if len(shown) != c.images {
+			t.Fatalf("%+v sent %d images, want %d:\n%s", c.args, len(shown), c.images, textOf(sent))
 		}
 		c.args.Inspect = true
 		r := view(t, s, limits, c.args)
 		wantStatus(t, r, models.ToolResultStatusOK)
-		want := sent.Content[0].Text + fmt.Sprintf("\nInspected: no image was sent. This one call sends all of the above, about %d tokens:\n%s", pixels/pixelsPerToken, c.call)
-		if len(r.Content) != 1 || r.Content[0].Text != want {
-			t.Errorf("inspect answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), r.Content[0].Text, want)
+		want := textOf(sent) + fmt.Sprintf("\nInspected: no image was sent. This one call sends all of the above, about %d tokens:\n%s", pixels/pixelsPerToken, c.call)
+		if len(r.Content) != 1 || textOf(r) != want {
+			t.Errorf("inspect answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), textOf(r), want)
 		}
 	}
 }

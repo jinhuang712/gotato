@@ -89,13 +89,13 @@ func TestViewSendsFineDetailOfAShrunkImageEnlarged(t *testing.T) {
 	want := `page.png: PNG, 4000×3000 pixels.
 Image 1, the whole image, sent at 2236×1677 (scale 0.559).
 Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent at 768×384 (scale 3).`
-	if r.Content[0].Text != want {
-		t.Fatalf("text =\n%s\nwant\n%s", r.Content[0].Text, want)
+	if textOf(r) != want {
+		t.Fatalf("text =\n%s\nwant\n%s", textOf(r), want)
 	}
-	if len(r.Content) != 3 || r.Content[2].Kind != models.ContentKindImage {
-		t.Fatalf("view answered %d parts, want the text, the image and its fine detail", len(r.Content))
+	if len(r.Content) != 4 || !strings.HasPrefix(r.Content[2].Text, "Image 2, ") || r.Content[3].Kind != models.ContentKindImage {
+		t.Fatalf("view answered %d parts, want the image and its fine detail, each after its line", len(r.Content))
 	}
-	detail, err := decodeRGBA(r.Content[2].Data)
+	detail, err := decodeRGBA(r.Content[3].Data)
 	if err != nil || detail.Bounds().Dx() != 768 || detail.Bounds().Dy() != 384 {
 		t.Errorf("the fine detail is %v (%v), want 768×384", detail.Bounds(), err)
 	}
@@ -117,7 +117,7 @@ func TestViewSendsFineDetailOfAnImageAtScale1Enlarged(t *testing.T) {
 	r := view(t, s, fineLimits, contract.ViewArgs{Path: "page.png"})
 	sent := images(t, r)
 	if len(sent) != 2 || !bytes.Equal(r.Content[1].Data, file) {
-		t.Fatalf("sent %d images, want the file as it is and its fine detail:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the file as it is and its fine detail:\n%s", len(sent), textOf(r))
 	}
 	wantContains(t, r, "Image 1, the whole image, sent at 1200×900 (scale 1).", "Image 2, fine detail of image 1: ", "(scale 3).")
 	if b := sent[1].Bounds(); b.Dx()%3 != 0 || b.Dy()%3 != 0 || b.Dx() < 3*finePatch.Dx() {
@@ -131,9 +131,9 @@ func TestViewSendsNoDetailAfterAnEnlargedImage(t *testing.T) {
 	writeImage(t, ws, "page.png", encodePNG(t, page(1200, 900, finePatch)))
 	r := view(t, s, fineLimits, contract.ViewArgs{Path: "page.png", Region: &contract.ViewRegion{Left: 70, Top: 70, Right: 90, Bottom: 85}})
 	if sent := images(t, r); len(sent) != 1 {
-		t.Fatalf("sent %d images, want the region alone:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the region alone:\n%s", len(sent), textOf(r))
 	}
-	wantContains(t, r, "Image 1, the region, sent at 720×405 (scale 3).")
+	wantContains(t, r, "Image 1, the region left=70 top=70 right=90 bottom=85, sent at 720×405 (scale 3).")
 }
 
 // Every place of fine detail is sent, however many, when together they are
@@ -150,7 +150,7 @@ func TestViewSendsEveryPlaceOfFineDetail(t *testing.T) {
 	writeImage(t, ws, "five.png", encodePNG(t, img))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "five.png"})
 	if sent := images(t, r); len(sent) != 6 {
-		t.Fatalf("sent %d images, want the image and 5 places:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the image and 5 places:\n%s", len(sent), textOf(r))
 	}
 	wantContains(t, r, "Image 6, fine detail of image 1")
 }
@@ -165,12 +165,12 @@ func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	sent := images(t, r)
 	if len(sent) != 4 {
-		t.Fatalf("sent %d images, want the 4 parts:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the 4 parts:\n%s", len(sent), textOf(r))
 	}
 	wantContains(t, r, "page.png: PNG, 1290×8000 pixels.\nShrinking loses fine detail all over the whole image, so it is sent in 4 parts.\n"+
 		"Image 1, part left=0 top=0 right=100 bottom=27.1, sent at 1290×", "Image 4, part left=0 top=72.9 right=100 bottom=100, sent at 1290×", "(scale 1).")
-	if strings.Contains(r.Content[0].Text, "the whole image, sent at") || strings.Contains(r.Content[0].Text, "{") {
-		t.Errorf("the text names an image or a call beside the parts:\n%s", r.Content[0].Text)
+	if strings.Contains(textOf(r), "the whole image, sent at") || strings.Contains(textOf(r), "{") {
+		t.Errorf("the text names an image or a call beside the parts:\n%s", textOf(r))
 	}
 	rows := 0
 	for i, part := range sent {
@@ -192,7 +192,7 @@ func TestViewListsCallsWhenItsPartsTakeTooManyBytes(t *testing.T) {
 	writeImage(t, ws, "noise.png", encodePNG(t, noise(1290, 8000)))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "noise.png"})
 	if sent := images(t, r); len(sent) != 1 {
-		t.Fatalf("sent %d images, want the image alone:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the image alone:\n%s", len(sent), textOf(r))
 	}
 	wantContains(t, r, "Image 1, the whole image, sent at 415×2576 (scale 0.322).", "Shrinking lost fine detail. To read it, make these 4 calls:")
 }
@@ -209,7 +209,7 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 	if sent := images(t, r); len(sent) != 1 {
 		t.Fatalf("sent %d images, want the image alone", len(sent))
 	}
-	text := r.Content[0].Text
+	text := textOf(r)
 	head, list, found := strings.Cut(text, "Shrinking lost fine detail. To read it, make these ")
 	if !found || head != "page.png: PNG, 1290×12000 pixels.\nImage 1, the whole image, sent at 276×2576 (scale 0.214).\n" {
 		t.Fatalf("text =\n%s", text)
@@ -230,8 +230,8 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 		}
 		covered = covered.Union(area)
 		viewed := view(t, s, limits, args)
-		if !strings.Contains(viewed.Content[0].Text, "Image 1, the region, sent at "+describeSize(area.Dx(), area.Dy())+" (scale 1).") {
-			t.Errorf("the call %s was answered:\n%s", line, viewed.Content[0].Text)
+		if !strings.Contains(textOf(viewed), "Image 1, the region "+tenthsOf(area, 1290, 12000).describe()+", sent at "+describeSize(area.Dx(), area.Dy())+" (scale 1).") {
+			t.Errorf("the call %s was answered:\n%s", line, textOf(viewed))
 		}
 	}
 	if covered != image.Rect(0, 0, 1290, 12000) {
@@ -256,13 +256,13 @@ func TestViewSendsABoundedNumberOfPlaces(t *testing.T) {
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "many.png"})
 	if sent := images(t, r); len(sent) != 2 {
-		t.Fatalf("sent %d images, want the image and the part that holds the patches:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the image and the part that holds the patches:\n%s", len(sent), textOf(r))
 	}
 	want := `many.png: PNG, 4000×3000 pixels.
 Image 1, the whole image, sent at 2236×1677 (scale 0.559).
 Image 2, fine detail of image 1: left=0 top=0 right=52.7 bottom=52.7, sent at 2106×1579 (scale 1).`
-	if r.Content[0].Text != want {
-		t.Fatalf("text =\n%s\nwant\n%s", r.Content[0].Text, want)
+	if textOf(r) != want {
+		t.Fatalf("text =\n%s\nwant\n%s", textOf(r), want)
 	}
 }
 
@@ -274,10 +274,10 @@ func TestViewListsOnlyThePartsThatHoldDetail(t *testing.T) {
 	limits := imageLimits{edge: 2576, pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	all := readingParts(image.Rect(0, 0, 1290, 12000), 1290, 12000, limits)
-	_, list, found := strings.Cut(r.Content[0].Text, "Shrinking lost fine detail. To read it, make these ")
+	_, list, found := strings.Cut(textOf(r), "Shrinking lost fine detail. To read it, make these ")
 	listed := strings.Count(list, `{"path"`)
 	if sent := images(t, r); len(sent) != 1 || !found || listed != 4 || len(all) != 6 || strings.Contains(list, `"top": 81.8`) {
-		t.Fatalf("sent %d images and listed %d calls of %d, want the image and the 4 calls of the upper parts:\n%s", len(sent), listed, len(all), r.Content[0].Text)
+		t.Fatalf("sent %d images and listed %d calls of %d, want the image and the 4 calls of the upper parts:\n%s", len(sent), listed, len(all), textOf(r))
 	}
 }
 
@@ -289,7 +289,7 @@ func TestViewSendsALargePlaceAtItsOwnSize(t *testing.T) {
 	writeImage(t, ws, "page.png", encodePNG(t, page(4000, 3000, image.Rect(2000, 2000, 3400, 2600))))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "page.png"})
 	if sent := images(t, r); len(sent) != 2 {
-		t.Fatalf("sent %d images, want the image and its place:\n%s", len(sent), r.Content[0].Text)
+		t.Fatalf("sent %d images, want the image and its place:\n%s", len(sent), textOf(r))
 	}
 	wantContains(t, r, "Image 1, the whole image, sent at 2236×1677 (scale 0.559).", "Image 2, fine detail of image 1: ", "(scale 1).")
 }
@@ -327,8 +327,8 @@ func TestViewSaysWhenRegionsWouldBeTooMany(t *testing.T) {
 	writeImage(t, ws, "dense.png", encodePNG(t, page(500, 500, image.Rect(0, 0, 500, 500))))
 	r := view(t, s, imageLimits{edge: 50, pixels: 2500}, contract.ViewArgs{Path: "dense.png"})
 	wantContains(t, r, "Shrinking lost fine detail. It takes more than 16 regions to read all of the image: view the region you need.")
-	if strings.Contains(r.Content[0].Text, "{") {
-		t.Errorf("listed regions:\n%s", r.Content[0].Text)
+	if strings.Contains(textOf(r), "{") {
+		t.Errorf("listed regions:\n%s", textOf(r))
 	}
 }
 
@@ -362,7 +362,7 @@ func TestViewSendsNoCopyOfAnImageThatIsAllFineDetail(t *testing.T) {
 		r := view(t, s, limits, args)
 		wantStatus(t, r, models.ToolResultStatusOK)
 		if len(r.Content) != 2 {
-			t.Errorf("%+v answered %d parts, want the text and one image:\n%s", args, len(r.Content), r.Content[0].Text)
+			t.Errorf("%+v answered %d parts, want the text and one image:\n%s", args, len(r.Content), textOf(r))
 		}
 	}
 }

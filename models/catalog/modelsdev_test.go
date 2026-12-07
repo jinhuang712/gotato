@@ -98,3 +98,22 @@ func TestFromModelsDevKnowsAnthropicsImageLimits(t *testing.T) {
 		t.Errorf("claude-a = %+v, want no image limits", m)
 	}
 }
+
+// An OpenAI model that reads an image at its original detail carries that
+// limit, since the source does not state it; another knows none.
+func TestFromModelsDevKnowsOpenAIsImageLimits(t *testing.T) {
+	raw := []byte(`{"openai": {"name": "OpenAI", "env": ["OPENAI_API_KEY"], "npm": "@ai-sdk/openai", "models": {
+		"gpt-6.1-terra": {"name": "GPT-6.1 Terra", "tool_call": true, "limit": {"context": 1000, "output": 100}},
+		"gpt-x": {"name": "GPT X", "tool_call": true, "limit": {"context": 1000, "output": 100}}}}}`)
+	c, err := FromModelsDev(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := c.Providers["openai"].Models
+	if m := models["gpt-6.1-terra"]; m.ImageEdgePixels != 6000 || m.ImagePixels != 10_000_000 {
+		t.Errorf("gpt-6.1-terra = %+v, want images of 6000 pixels and 10 megapixels", m)
+	}
+	if m, ok := models["gpt-x"]; !ok || m.ImageEdgePixels != 0 || m.ImagePixels != 0 {
+		t.Errorf("gpt-x = %+v, want no image limits", m)
+	}
+}

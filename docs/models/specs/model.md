@@ -89,7 +89,8 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
 | `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
 | `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
-| An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output` | an `image` block in the `tool_result` |
+| An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts |
+| `ImageEdgePixels` | not used | past 2,048, every image is sent with `detail` `original`, and otherwise with `auto` | not used |
 
 ### The connection
 

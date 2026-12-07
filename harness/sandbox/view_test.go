@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -118,7 +119,14 @@ func images(t *testing.T, r models.ToolResult) []image.Image {
 		t.Fatalf("first part is %s, want text", r.Content[0].Kind)
 	}
 	var out []image.Image
-	for _, part := range r.Content[1:] {
+	for i, part := range r.Content {
+		if part.Kind != models.ContentKindImage {
+			continue
+		}
+		// Each image follows the text that says what it is.
+		if r.Content[i-1].Kind != models.ContentKindText || !strings.Contains(r.Content[i-1].Text, fmt.Sprintf("Image %d, ", len(out)+1)) {
+			t.Fatalf("image %d does not follow its line:\n%s", len(out)+1, textOf(r))
+		}
 		img, _, err := image.Decode(bytes.NewReader(part.Data))
 		if err != nil {
 			t.Fatalf("decode a %s part: %v", part.MIMEType, err)
