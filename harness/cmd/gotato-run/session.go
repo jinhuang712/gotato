@@ -1,0 +1,58 @@
+package main
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// sessionFor is the Session the prompts go to, and the number of the last
+// stored Event it held before them. It is a new Session whose Workspace is
+// workspace, or, by --continue, the newest Session of workspace that has no
+// Parent, or the one --session names.
+func sessionFor(ctx context.Context, c *client.Client, workspace string, o options) (id string, after uint64, err error) {
+	switch {
+	case o.session != "":
+		id = o.session
+	case o.cont:
+		if id, err = newestOf(ctx, c, workspace); err != nil {
+			return "", 0, err
+		}
+	default:
+		var created contract.SessionInfo
+		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace})
+		return created.ID, 0, err
+	}
+	if after, err = lastEventOf(ctx, c, id); err != nil {
+		return "", 0, fmt.Errorf("the conversation %s: %w", id, err)
+	}
+	return id, after, nil
+}
+
+// newestOf is the ID of the Session of workspace that was updated last and
+// has no Parent. It fails with errNoConversation when there is none.
+func newestOf(ctx context.Context, c *client.Client, workspace string) (string, error) {
+	sessions, err := c.Sessions(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range sessions {
+		if s.Workspace == workspace && s.Parent == "" {
+			return s.ID, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s", errNoConversation, workspace)
+}
+
+// lastEventOf is the number of the last stored Event of the Session, which
+// fails when the Session does not exist.
+func lastEventOf(ctx context.Context, c *client.Client, session string) (uint64, error) {
+	stream, err := c.Stream(ctx, session, client.Position{})
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = stream.Close() }()
+	return stream.Head(), nil
+}
