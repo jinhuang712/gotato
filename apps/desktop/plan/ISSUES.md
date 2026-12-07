@@ -11,8 +11,7 @@ Issues
 ├── CP3 · Checks of the window
 │   ├── ⬜ I4: Offscreen tests of the conversation window
 │   ├── ⬜ I8: Scripts of daily scenarios
-│   ├── ⬜ I9: A set of daily failures
-│   └── ⬜ I24: What the move to the toolkit's 1.0 beta left open
+│   └── ⬜ I9: A set of daily failures
 ├── CP4 · Measures of the window
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
@@ -27,7 +26,7 @@ Issues
     └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 1 is what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -115,7 +114,7 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
 - status: ⬜ open
 - checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: test
-- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion, the frame interval), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven.
+- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion, the frame interval), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven. On 2026-12-07 the window moved to the retained views of the toolkit's 1.0 beta, and nothing of the moved window has been seen on a screen.
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
@@ -173,18 +172,3 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
 - touches:
   - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.
-
----
-
-## I24: What the move to the toolkit's 1.0 beta left open
-
-- status: ⬜ open
-- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
-- type: bug
-- why: On 2026-12-07 the window moved to MyGo `v1.0.0-beta.2`, whose views are made once and follow what changes; nothing of 0.10's views, which ran at every frame, is left in it. The offscreen tests, the toolkit's own check of views and the live smoke test pass, and 50 offscreen pictures were drawn before and after. Three differences are left, and each is the toolkit's, with nothing the window can set: code within a line of text has a square ground as high as the line, where it had a rounded one; a table measures a cell that holds code as plain text, so a header such as "Iterative (`fibIter`)" wraps where it fitted; and in a menu the line between two groups stops 4 points from the panel's edges, where it stopped 12 points from them, and the rows of a context menu stand 2 points closer, since the toolkit lets a menu button style its panel and its rows, and a context menu its panel alone. A tab in a code block is now 4 columns wide, where it was 3.4, which is right. The toolkit is a beta and may change before 1.0, and nothing of the moved window was seen on a screen.
-- found: while the window was moved, 2026-12-07
-- touches:
-  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
-  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-  - [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model)
-- next: The three were asked of the toolkit on 2026-12-07 and put right on its main branch the same day, and the window builds nothing of its own for them. No release holds them yet: `v1.0.0-beta.3` was cut less than an hour before. Take the first release that holds them, give a context menu its rows and every menu its separators through the two calls it adds (`Menu.ItemStyle`, `Menu.SeparatorStyle`), and draw the 50 pictures again. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).

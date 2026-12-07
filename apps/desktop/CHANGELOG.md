@@ -56,4 +56,4 @@ Settings has a Models page in two columns: the providers on the left, and on the
 
 ### Toolkit
 
-The window is drawn with MyGo `v1.0.0-beta.2`, whose views are made once and follow what changes. An idle window with no conversation running and without the keyboard draws nothing, and with the keyboard a blink of the caret paints the caret alone, where each blink built the whole view. A row of the conversation takes its width from the list, so a reply that streams is laid out and not measured again for its width at each piece.
+The window is drawn with MyGo `v1.0.0-beta.4`, whose views are made once and follow what changes. An idle window with no conversation running and without the keyboard draws nothing, and with the keyboard a blink of the caret paints the caret alone, where each blink built the whole view. A row of the conversation takes its width from the list, so a reply that streams is laid out and not measured again for its width at each piece.

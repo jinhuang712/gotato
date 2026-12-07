@@ -157,7 +157,7 @@ func (a *App) rowContent(s contract.SessionInfo, tick *ui.Signal[int]) {
 func (a *App) rowMenu(row ui.Element, s contract.SessionInfo) {
 	c := ui.Current()
 	row.PopoverMenu(func(m *ui.Menu) {
-		m.Style(menuPanel)
+		menuLook(m)
 		m.Item("Rename").OnClick(func() { a.startRename(s.ID, false) })
 		m.Item("Copy the Session ID").OnClick(func() { c.WriteClipboard(s.ID) })
 		m.Separator()

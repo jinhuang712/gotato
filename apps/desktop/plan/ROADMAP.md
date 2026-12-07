@@ -8,7 +8,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 
 - **Order (2026-12-03):** Gotato Desktop is how a person who is not a developer hands everyday work to an agent: a folder to sort, a document to read, a report to write, a script to run. The checkpoints follow what that person needs: documents that say so; checks and measures of the window, light before heavy; a conversation that reads well; an app that installs and starts on their system; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1 last.
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
-- **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.2`, since 1.0 keeps nothing of the views it was built on; what the move left open is [I24: What the move to the toolkit's 1.0 beta left open](ISSUES.md#i24-what-the-move-to-the-toolkits-10-beta-left-open).
+- **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and the moved window is yet to be seen on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons.
 - **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP3: Checks of the window](#cp3-checks-of-the-window). An item that comes up is placed in a checkpoint before it is started.
 
@@ -90,9 +90,8 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 
 What every change to the window runs, at no cost or a cent, so each step shows whether the window got better or worse.
 
-**Delivers** (4):
+**Delivers** (3):
 
-- [I24: What the move to the toolkit's 1.0 beta left open](ISSUES.md#i24-what-the-move-to-the-toolkits-10-beta-left-open), first, since the checks are written against the toolkit the window stays on.
 - [I4: Offscreen tests of the conversation window](ISSUES.md#i4-offscreen-tests-of-the-conversation-window)
 - [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios), written from everyday work and not only from code.
 - [I9: A set of daily failures](ISSUES.md#i9-a-set-of-daily-failures)
