@@ -162,15 +162,22 @@ func TestCutOffReply(t *testing.T) {
 		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
 		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "I will"},
 		core.ReplyCutOff{Header: q.stored(), Message: replyMsg("a1", "I will", "")},
+		core.NoticeCommitted{Header: q.stored(), Message: models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff, Source: models.NoticeSourceGotato},
+			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "The reply above was cut off here due to user interrupt."}}}},
 		core.MessageCommitted{Header: q.stored(), Message: userMsg("u2", "stop, do X"), Source: core.MessageSourceInterrupt},
 	})
-	wantKinds(t, s, timeline.ItemReply, timeline.ItemUser)
+	// The person reads what the model is told: the reply as far as it got,
+	// then the line that says why it stops there.
+	wantKinds(t, s, timeline.ItemReply, timeline.ItemNotice, timeline.ItemUser)
 	reply := s.Items()[0]
 	if !reply.CutOff || reply.Streaming || reply.Text != "I will" {
 		t.Fatalf("cut-off reply = %+v", reply)
 	}
-	if s.Items()[1].Source != string(core.MessageSourceInterrupt) {
-		t.Fatalf("interrupt source = %q", s.Items()[1].Source)
+	if told := s.Items()[1]; told.NoticeKind != core.NoticeReplyCutOff || told.Text != "The reply above was cut off here due to user interrupt." {
+		t.Fatalf("notice of the cut = %+v", told)
+	}
+	if s.Items()[2].Source != string(core.MessageSourceInterrupt) {
+		t.Fatalf("interrupt source = %q", s.Items()[2].Source)
 	}
 }
 

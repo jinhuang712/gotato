@@ -236,8 +236,9 @@ const (
 	StopReasonMaxTokens StopReason = "max_tokens"
 	StopReasonError     StopReason = "error"
 	// StopReasonCutOff marks a reply whose stream broke before the Model finished:
-	// the Message keeps the text received so far. It stays in the Transcript
-	// but is never sent to a Model again (ForModel leaves it out).
+	// the Message keeps the text received so far. It stays in the Transcript,
+	// and a Model is sent it only when a notice after it says why it was cut;
+	// one whose stream was sent again has no such notice (see core.ForModel).
 	StopReasonCutOff StopReason = "cut_off"
 )
 

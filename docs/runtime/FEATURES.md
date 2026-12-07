@@ -52,7 +52,8 @@ Features
 │   ├── ✅ F4.4: Notices — tell the model what is not the user's words
 │   │   ├── ✅ F4.4.1: Your own notice
 │   │   ├── ✅ F4.4.2: The continue notice — go on after the output limit
-│   │   └── ✅ F4.4.3: The time-away notice — the user was gone a while
+│   │   ├── ✅ F4.4.3: The time-away notice — the user was gone a while
+│   │   └── ✅ F4.4.4: The cut-off notice — why a reply stops where it does
 │   ├── ✅ F4.5: Your own Context — retrieval or any other way to choose what the model sees
 │   ├── ✅ F4.6: Inspect the next request — without calling the model
 │   └── ✅ F4.7: The Context by part — what each part holds, and what a compaction can take out
@@ -261,11 +262,11 @@ A Follow up is taken where the Run would otherwise settle, and its Turns count a
 
 #### F1.5.3: Interrupt
 
-An Interrupt takes effect at once. The model call in flight is canceled and its text kept as a Cut-off reply, a tool in flight finishes, and the message starts the next Turn of the same Run. A write cut in half by a tool can leave half a side effect, so a tool is never cut. It shares the Steer queue.
+An Interrupt takes effect at once. The model call in flight is canceled and its text kept as a Cut-off reply, which the model reads with a notice of the interrupt ([F4.4.4: The cut-off notice](#f444-the-cut-off-notice)). A tool in flight finishes, and the message starts the next Turn of the same Run. A write cut in half by a tool can leave half a side effect, so a tool is never cut. It shares the Steer queue.
 
 #### F1.5.4: Stop
 
-A Stop cancels everything in flight, tools included, and each tool decides how to stop safely. The Run settles `canceled`. A Stop with no Run anywhere fails with `invalid_state`, and naming the Run makes a retry safe.
+A Stop cancels everything in flight, tools included, and each tool decides how to stop safely. The Run settles `canceled`, and a reply the Stop cut is kept for the next Run to read, with a notice of the cut ([F4.4.4: The cut-off notice](#f444-the-cut-off-notice)). A Stop with no Run anywhere fails with `invalid_state`, and naming the Run makes a retry safe.
 
 ### F1.6: Messages outlive their Run
 
@@ -592,7 +593,7 @@ Gotato, your service or an extension sometimes has to tell the model something t
 - A service tells the model that a deadline is near, without pretending the user said it.
 - A user comes back after a weekend, and the model is told how long they were away and what time it is.
 
-- A notice goes in right before the next model call, in arrival order, and never between a tool call and its result.
+- A notice goes in right before the next model call, in arrival order, and never between a tool call and its result. The cut-off notice alone goes in at once, after the reply it tells.
 - It never starts or extends a Run; one left when a Run settles waits for the next Run.
 - It is appended once and never changed, so the cached prefix holds.
 - Every wire API receives a notice as tagged text in a user turn.
@@ -609,6 +610,21 @@ When a reply stops at the output limit, the Run asks the model to go on, up to t
 #### F4.4.3: The time-away notice
 
 When a message starts a Run after 30 minutes idle, the model is told how long the user was away and the time now. The host sets the threshold, and a negative value turns it off. Gotato's own notices are not kept: a leftover is dropped with its Run, and the time away is worked out again from the last Run's end.
+
+#### F4.4.4: The cut-off notice
+
+When a reply is cut off after some text and its stream is not asked for again, the text is kept as a Cut-off reply, and a notice right after it says why the reply stops there. The model is sent the two together, so it reads what it had said, goes on from there when asked, and does not take the cut for its own choice or for the output limit.
+
+| What cut the reply | The notice says |
+|---|---|
+| an Interrupt or a Stop | cut off due to user interrupt |
+| the model's stream failed and the retries ran out | cut off due to a stream error |
+| a deadline of the model call or of the Run | cut off due to a time limit |
+| anything else, such as the caller's context ending or the writer dying mid-reply | cut off, with no cause |
+
+- A reply whose stream is asked for again gets no notice and is not sent ([F7.6: Recover a cut stream](#f76-recover-a-cut-stream)).
+- A reply of white space alone gets no notice and is not sent, since a provider refuses a request that holds one.
+- A Cut-off reply a Record kept before this notice existed has none, and stays out of the Context as before.
 
 ### F4.5: Your own Context
 
@@ -998,8 +1014,8 @@ A reply cut off partway does not fail the Run. A stream cut after some output is
 
 - The same request goes again within the retry count, and an Event says so with the attempt, the wait and the reason.
 - A stream reader who sees that Event discards what it received of that reply.
-- The reply cut off stays in the Record only as a log, and no model is ever sent it.
-- A refusal, an Interrupt, a canceled context and a deadline are not cuts.
+- The reply cut off stays in the Record only as a log: it gets no notice, and no model is sent it.
+- A refusal, an Interrupt, a canceled context and a deadline are not cuts, and nothing is asked for again. What a reply had sent when one of them ended it, or when the retries ran out, is kept and told to the model ([F4.4.4: The cut-off notice](#f444-the-cut-off-notice)).
 
 ### F7.7: Prompt cache retention
 
@@ -1151,7 +1167,7 @@ The prompt, a model call before it is made, a streaming reply every second or 4 
 
 - A rolling deploy replaces every pod, and each conversation continues on a new pod.
 
-- When the writer dies mid-Run, a running tool is answered with an unknown outcome the model reads, and the stream ends.
+- When the writer dies mid-Run, a running tool is answered with an unknown outcome the model reads, a reply that was streaming is kept as far as it was saved with a notice that it was cut off, and the stream ends.
 
 ### F9.2: One writer per Session
 
@@ -1812,7 +1828,7 @@ These are what the runtime does not plan, and "Gotato" in this list means the ru
 - **Access control:** who the caller is and who may touch which Session are the application's; a store wrapper that answers not found for a Session the caller does not own guards every call, since each reads through the store.
 - **A last Turn that answers before the deadline:** the caller sends a notice ahead of its own deadline; Gotato does not guess the lead.
 - **Withdrawing a waiting message:** the caller sends the next message or a Stop.
-- **Notices for a settings change or an interrupted Run:** the Record already says the Run was interrupted, and the instruction is built from the current Agent on every request.
+- **Notices for a settings change or a stopped Run:** the instruction is built from the current Agent on every request, and the Record already says how a Run ended. Of a Run that stopped early the runtime tells the model one thing, the reply that was cut ([F4.4.4: The cut-off notice](#f444-the-cut-off-notice)); a notice of the Run itself is the application's.
 - **A native form for a notice:** tagged text in a user turn works on every wire API with no list of models, and a team that wants another form writes its own model client.
 - **A load signal in the liveness row:** routing is the load balancer's, and an instance at its limit refuses as not run.
 - **A gRPC adapter:** HTTP is the one wire transport, and a service that wants gRPC maps the host itself.

@@ -190,8 +190,9 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 	}
 	// The stream was cut after some output and the same request is sent
 	// again. What was received is void: the text is kept as a log, as a
-	// Cut-off reply the model never sees, and the new reply is a reply of its
-	// own, so a reader that saw model_retried drops the old one.
+	// Cut-off reply with no notice, which the model is not sent, and the new
+	// reply is a reply of its own, so a reader that saw model_retried drops
+	// the old one.
 	a.stage(retried)
 	if partial := r.reply.CutOff(); partial.ID != "" && a.commitMessage(partial) == nil {
 		a.stage(ReplyCutOff{Header: NewHeader(a.def.id, r.runID, r.turn), Message: partial.Clone(), Cause: models.CodeModelFailure})

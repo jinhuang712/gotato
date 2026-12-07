@@ -16,15 +16,70 @@ const (
 	NoticeContinue = "continue"
 	// NoticeTimeAway: the user was away; how long it has been, and the time now.
 	NoticeTimeAway = "time_away"
+	// NoticeReplyCutOff: the reply right before it was cut off, and why. A
+	// Cut-off reply is sent to the model only with this notice after it.
+	NoticeReplyCutOff = "reply_cut_off"
 )
 
 // ReservedNoticeKind reports whether kind is one of Gotato's own.
 func ReservedNoticeKind(kind string) bool {
 	switch kind {
-	case NoticeContinue, NoticeTimeAway:
+	case NoticeContinue, NoticeTimeAway, NoticeReplyCutOff:
 		return true
 	}
 	return false
+}
+
+// [CONTRACT] the texts of the reply_cut_off notice are fixed: the model reads them, and a Record keeps them as they were written.
+const (
+	// cutOffAskedText: an Interrupt or a stop of the Run cut the reply.
+	cutOffAskedText = "The reply above was cut off here due to user interrupt."
+	// cutOffStreamText: the Model's stream failed, or ended with no end of
+	// its own, and the Run failed with it.
+	cutOffStreamText = "The reply above was cut off here due to a stream error."
+	// cutOffDeadlineText: a deadline of the call or of the Run ended it.
+	cutOffDeadlineText = "The reply above was cut off here due to a time limit."
+	// cutOffText: the reply was cut and Gotato knows no more, as when the
+	// caller's context ended or the Instance that wrote the reply stopped.
+	cutOffText = "The reply above was cut off here."
+)
+
+// cutOffNotice is the notice that follows cut, a Cut-off reply, and tells the
+// model why the reply stops there. cause is the code the model call ended
+// with, and asked says that an Interrupt or a stop of the Run asked for the
+// cut. It reports false for a reply that gets no notice.
+func cutOffNotice(cut models.Message, cause models.ErrorCode, asked bool) (models.Message, bool) {
+	// [IMPORTANT] a reply of white space alone gets no notice, so it is never sent: a provider refuses a request that holds one.
+	if strings.TrimSpace(models.TextOf(cut)) == "" {
+		return models.Message{}, false
+	}
+	told := cutOffText
+	switch {
+	case asked:
+		told = cutOffAskedText
+	case cause == models.CodeModelFailure, cause == models.CodeModelProtocolFailure:
+		told = cutOffStreamText
+	case cause == models.CodeDeadlineExceeded:
+		told = cutOffDeadlineText
+	}
+	notice := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, told)
+	notice.RunID = cut.RunID
+	return notice, true
+}
+
+// cutOffHidden reports whether messages[i] was cut off mid-stream and is not
+// sent to the model: no notice of its cut follows it. Such a reply is one
+// whose stream was sent again, so the reply after it is the answer, or one a
+// Record kept before Gotato told a cut.
+func cutOffHidden(messages []models.Message, i int) bool {
+	if messages[i].StopReason != models.StopReasonCutOff {
+		return false
+	}
+	if i+1 >= len(messages) {
+		return true
+	}
+	next := messages[i+1]
+	return next.Role != models.RoleNotice || next.Notice == nil || next.Notice.Kind != NoticeReplyCutOff || next.Notice.Source != models.NoticeSourceGotato
 }
 
 // Queued returns the queue entry of the pending notice, for requeue.

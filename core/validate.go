@@ -53,8 +53,9 @@ func validateContinuable(messages []models.Message) error {
 	if len(messages) == 0 {
 		return runtimeError(models.CodeInvalidState, "Continue", "transcript is empty", nil)
 	}
-	// A reply cut off mid-stream is never sent again, so Continue asks the
-	// Model again from the Message before it.
+	// A reply cut off mid-stream that no notice follows is not sent, so
+	// Continue asks the Model again from the Message before it. One with its
+	// notice ends in that notice, and the Model goes on from the reply.
 	last := len(messages) - 1
 	for last >= 0 && messages[last].StopReason == models.StopReasonCutOff {
 		last--

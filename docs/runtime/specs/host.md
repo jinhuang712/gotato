@@ -75,7 +75,7 @@ Who may claim a Session depends on whether its last Writer is still using it.
    │                                   └─ still busy ─────────▶ busy, retry_after_ms (Not run, Retryable)
    └─ busy, holder's row dead ─────▶ claim                    (why: writer_gone)
                                        the Run that never ended ends as failed, cause `interrupted`;
-                                       queued messages are dropped; a half reply stays as a Cut-off reply
+                                       queued messages are dropped; a half reply stays as a Cut-off reply, with a notice that it was cut
 ```
 
 A live holder is waited for, even a draining one, because taking its Session would fence a Run that is about to be saved. A dead holder costs one expiry. What the dead Writer only had in memory, a queued message or the Step in flight, is gone, and its caller sends it again.

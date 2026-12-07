@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -98,9 +99,14 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 	if result.Status != RunStatusCompleted || models.TextOf(*result.FinalMessage) != "B done" {
 		t.Fatalf("result = %+v", result)
 	}
-	// The second call sees the user's words and the interrupt: a cut-off reply
-	// stays in the Transcript but is left out of what the model reads.
-	want := []string{"user:do A", "user:do B instead"}
+	// The second call sees the user's words, the reply as far as it got, why
+	// it stops there, and the interrupt.
+	want := []string{
+		"user:do A",
+		"assistant:partial",
+		`notice:<notice kind="reply_cut_off">The reply above was cut off here due to user interrupt.</notice>`,
+		"user:do B instead",
+	}
 	got := roles(model.request(1))
 	if len(got) != len(want) {
 		t.Fatalf("second request = %v, want %v", got, want)
@@ -126,9 +132,11 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 				t.Fatalf("cut-off reply = %q", models.TextOf(e.Message))
 			}
 			kinds = append(kinds, e.Kind())
+		case NoticeCommitted:
+			kinds = append(kinds, e.Kind())
 		}
 	}
-	if len(kinds) != 2 || kinds[0] != EventKindReplyCutOff || kinds[1] != EventKindMessageCommitted {
+	if !slices.Equal(kinds, []EventKind{EventKindReplyCutOff, EventKindNoticeCommitted, EventKindMessageCommitted}) {
 		t.Fatalf("events = %v", kinds)
 	}
 }

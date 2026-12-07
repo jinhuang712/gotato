@@ -12,6 +12,8 @@ The Daemon answers its own routes and 6 of the runtime's, the ones a Client call
 
 After a Run is stopped, the model of the conversation's next Run is told so in a notice: that the last Run was stopped on request before it finished, and that a tool call running then may have taken effect in part. A Run has one such notice however many times its stop was asked for.
 
+A reply that was cut off, by a Stop, by a message that interrupts, or by a failure of the model's stream, is shown to the model as far as it got, with a line right after it that says why it stops there. Before, the model was sent nothing of such a reply.
+
 ---
 
 ### Tools

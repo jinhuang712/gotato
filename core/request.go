@@ -65,8 +65,10 @@ func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelR
 // ForModel reduces Messages to the fields a provider needs: role, parts
 // (without runtime metadata), tool calls, and tool results. Runtime fields
 // (IDs, usage, stop reasons) are dropped so they can never perturb the prompt
-// bytes between Turns. A reply cut off mid-stream (StopReasonCutOff) is left
-// out: the Model sees what it saw before that reply started.
+// bytes between Turns. A reply cut off mid-stream (StopReasonCutOff) is sent as
+// far as it got when the notice of its cut follows it, so the Model reads what
+// it had said and why it stops there; one with no such notice is left out
+// (cutOffHidden).
 //
 // Text that imitates one of Gotato's four tags (see EscapeTags) is escaped in
 // user and assistant text, json Parts (with the JSON escape for "<", so the
@@ -75,8 +77,8 @@ func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelR
 // marked MetaTag is Gotato's own tagged text and is left as it is.
 func ForModel(messages []models.Message) []models.Message {
 	out := make([]models.Message, 0, len(messages))
-	for _, message := range messages {
-		if message.StopReason == models.StopReasonCutOff {
+	for i, message := range messages {
+		if cutOffHidden(messages, i) {
 			continue
 		}
 		if message.Role == models.RoleNotice {

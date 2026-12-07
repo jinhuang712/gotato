@@ -144,3 +144,26 @@ func TestContextBuiltCarriesTheParts(t *testing.T) {
 		return
 	}
 }
+
+// A Cut-off reply counts when the model is sent it, with the notice of its
+// cut, and counts nowhere when it is left out.
+func TestACutOffReplyCountsOnlyWhenItIsSent(t *testing.T) {
+	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half a reply"}}, StopReason: models.StopReasonCutOff}
+	told, _ := cutOffNotice(cut, models.CodeCanceled, true)
+	if got := messagesBytes([]models.Message{cut}); got != 0 {
+		t.Fatalf("a Cut-off reply with no notice counts %d bytes, want 0", got)
+	}
+	want := len("half a reply") + messageBytes(&told)
+	if got := messagesBytes([]models.Message{cut, told}); got != want {
+		t.Fatalf("a Cut-off reply with its notice counts %d bytes, want %d", got, want)
+	}
+	isReply := func(p ContextPart) bool { return p.Kind == ContextPartKindReply }
+	if parts := contextParts(ModelContext{Messages: []models.Message{cut}}, models.ModelRequest{}); slices.ContainsFunc(parts, isReply) {
+		t.Fatalf("parts of a Cut-off reply with no notice = %+v, want no reply", parts)
+	}
+	parts := contextParts(ModelContext{Messages: []models.Message{cut, told}}, models.ModelRequest{})
+	reply := slices.IndexFunc(parts, isReply)
+	if reply < 0 || parts[reply].Tokens != overFour(len("half a reply")) {
+		t.Fatalf("parts = %+v, want the reply counted among the replies", parts)
+	}
+}

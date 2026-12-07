@@ -129,13 +129,13 @@ A message sent while a Run goes is taken at the next Turn (`QueueBar`). Up to 8 
 
 ### F1.6.2: Interrupt
 
-An Interrupt is taken at once (`Alt+.`). The model call under way is cut short and the text it already wrote stays visible in the Record as a `Cut-off reply` (excluded from future model Context). A tool under way finishes first, so a write is never cut in half.
+An Interrupt is taken at once (`Alt+.`). The model call under way is cut short and the text it already wrote stays in the conversation as a `Cut-off reply`. The model reads it too, with a notice that an interrupt cut it. A tool under way finishes first, so a write is never cut in half.
 
 ---
 
 ### F1.6.3: Stop
 
-Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation, and any pending queued messages drop with explicit reason `run_ended`. One stop of a Run is one request: a further press while the Run stops asks for nothing, unless the first was refused.
+Stop ends the whole Run (`Abort`). What was saved up to that point stays in the conversation, a reply the Stop cut among it, which the model of the next Run reads with a notice of the cut. Any pending queued messages drop with explicit reason `run_ended`. One stop of a Run is one request: a further press while the Run stops asks for nothing, unless the first was refused.
 
 ---
 

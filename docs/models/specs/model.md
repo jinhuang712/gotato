@@ -129,7 +129,7 @@ A cut after output is sent again only when its caller listens for the retry, and
                                     (text kept as a log)   (the whole new reply)
 ```
 
-The first reply stays on the Record as a Cut-off reply, only as a log; the Context never sends it to a model. A reader that sees `model_retried` throws away the deltas since the last `reply_started`. A caller that reads the Client with no Session gets a Retryable error instead, because sending again would show it the same output twice. When the attempts run out, the Run fails with `model_failure`.
+The first reply stays on the Record as a Cut-off reply, only as a log: no notice follows it, so the Context never sends it to a model. A reader that sees `model_retried` throws away the deltas since the last `reply_started`. A caller that reads the Client with no Session gets a Retryable error instead, because sending again would show it the same output twice. When the attempts run out, the Run fails with `model_failure`, and the reply cut last is kept with a notice of the cut, which the model of the next Run reads.
 
 ## Reasoning goes back for the current Round
 

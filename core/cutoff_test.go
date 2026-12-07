@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"errors"
+	"io"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -82,16 +84,20 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 		cancel bool
 		status RunStatus
 		code   models.ErrorCode
+		told   string
 	}{
 		{name: "provider error", stream: func() *breakingStream {
 			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), err: errors.New("connection reset")}
-		}, status: RunStatusFailed, code: models.CodeModelFailure},
+		}, status: RunStatusFailed, code: models.CodeModelFailure, told: "The reply above was cut off here due to a stream error."},
+		{name: "ended with no done", stream: func() *breakingStream {
+			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), err: io.EOF}
+		}, status: RunStatusFailed, code: models.CodeModelProtocolFailure, told: "The reply above was cut off here due to a stream error."},
 		{name: "canceled", stream: func() *breakingStream {
 			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), reached: make(chan struct{})}
-		}, cancel: true, status: RunStatusCanceled, code: models.CodeCanceled},
+		}, cancel: true, status: RunStatusCanceled, code: models.CodeCanceled, told: "The reply above was cut off here due to user interrupt."},
 		{name: "deadline", stream: func() *breakingStream {
 			return &breakingStream{events: append([]models.ModelEvent(nil), streamed...), reached: make(chan struct{})}
-		}, limits: &Limits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded, code: models.CodeDeadlineExceeded},
+		}, limits: &Limits{ModelCallDeadline: 20 * time.Millisecond}, status: RunStatusDeadlineExceeded, code: models.CodeDeadlineExceeded, told: "The reply above was cut off here due to a time limit."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stream := tc.stream()
@@ -121,8 +127,8 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 				t.Fatalf("result = %+v, err = %v; want %s with %s", result, err, tc.status, tc.code)
 			}
 			messages := transcript.Messages()
-			if len(messages) != 2 {
-				t.Fatalf("transcript = %+v, want the prompt and the cut-off reply", messages)
+			if len(messages) != 3 {
+				t.Fatalf("transcript = %+v, want the prompt, the cut-off reply and the notice of its cut", messages)
 			}
 			reply := messages[1]
 			if reply.Role != models.RoleAssistant || reply.StopReason != models.StopReasonCutOff || models.TextOf(reply) != "hello" {
@@ -130,6 +136,10 @@ func TestCutOffReplyIsCommittedWhenTheStreamBreaks(t *testing.T) {
 			}
 			if len(reply.Parts) != 1 || len(reply.ToolCalls) != 0 || models.ReasoningOf(reply) != "" {
 				t.Fatalf("cut-off reply keeps only its text: %+v", reply)
+			}
+			notice := messages[2]
+			if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != NoticeReplyCutOff || notice.Notice.Source != models.NoticeSourceGotato || models.TextOf(notice) != tc.told {
+				t.Fatalf("notice of the cut = %+v, want %q", notice, tc.told)
 			}
 		})
 	}
@@ -151,8 +161,74 @@ func TestStreamThatBreaksBeforeAnyTextCommitsNothing(t *testing.T) {
 	}
 }
 
-func TestCutOffReplyIsNotSentToTheModel(t *testing.T) {
+func TestACutOffReplyIsSentWithTheNoticeOfItsCut(t *testing.T) {
 	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half an answ"}}, err: errors.New("connection reset")}}
+	transcript := &recordingTranscript{}
+	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close(context.Background()) }()
+	seen := recordAll(t, session)
+	if _, err := session.Prompt(context.Background(), models.UserMessage("first")); err == nil {
+		t.Fatal("Prompt succeeded on a broken stream")
+	}
+	if _, err := session.Prompt(context.Background(), models.UserMessage("second")); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"user:first",
+		"assistant:half an answ",
+		`notice:<notice kind="reply_cut_off">The reply above was cut off here due to a stream error.</notice>`,
+		"user:second",
+	}
+	if got := roles(model.request(1).Messages); !slices.Equal(got, want) {
+		t.Fatalf("second request = %q, want %q", got, want)
+	}
+	if got := len(transcript.Messages()); got != 5 {
+		t.Fatalf("transcript has %d Messages, want 5 with the cut-off reply and its notice kept", got)
+	}
+	// The notice names the Event of the cut it tells.
+	var cutNumber, causedBy uint64
+	for _, event := range seen.events() {
+		switch e := event.(type) {
+		case ReplyCutOff:
+			cutNumber = e.Number
+		case NoticeCommitted:
+			causedBy = e.Message.Notice.CausedBy
+		}
+	}
+	if cutNumber == 0 || causedBy != cutNumber {
+		t.Fatalf("the notice is caused by Event %d, want the reply_cut_off, Event %d", causedBy, cutNumber)
+	}
+}
+
+func TestACutThatNobodyAskedForNamesNoCause(t *testing.T) {
+	stream := &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half"}}, reached: make(chan struct{})}
+	reached := stream.reached
+	transcript := &recordingTranscript{}
+	session, err := NewSession(context.Background(), WithModel(&breakingModel{first: stream}), WithTranscript(transcript))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close(context.Background()) }()
+	// The caller's context ends: no Abort and no Interrupt asked for the cut.
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-reached
+		cancel()
+	}()
+	if _, err := session.Prompt(ctx, models.UserMessage("hi")); err == nil {
+		t.Fatal("Prompt succeeded on a canceled context")
+	}
+	messages := transcript.Messages()
+	if len(messages) != 3 || models.TextOf(messages[2]) != "The reply above was cut off here." {
+		t.Fatalf("transcript = %+v, want a notice that names no cause", messages)
+	}
+}
+
+func TestACutOffReplyOfWhiteSpaceAloneIsNotSent(t *testing.T) {
+	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "\n\n"}}, err: errors.New("connection reset")}}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
 	if err != nil {
@@ -165,16 +241,15 @@ func TestCutOffReplyIsNotSentToTheModel(t *testing.T) {
 	if _, err := session.Prompt(context.Background(), models.UserMessage("second")); err != nil {
 		t.Fatal(err)
 	}
-	request := model.request(1)
-	if len(request.Messages) != 2 || models.TextOf(request.Messages[0]) != "first" || models.TextOf(request.Messages[1]) != "second" {
-		t.Fatalf("second request = %+v, want both prompts and no cut-off reply", request.Messages)
+	if got, want := roles(model.request(1).Messages), []string{"user:first", "user:second"}; !slices.Equal(got, want) {
+		t.Fatalf("second request = %q, want %q: a provider refuses a reply of white space alone", got, want)
 	}
 	if got := len(transcript.Messages()); got != 4 {
-		t.Fatalf("transcript has %d Messages, want 4 with the cut-off reply kept", got)
+		t.Fatalf("transcript has %d Messages, want 4: the cut-off reply is kept and no notice follows it", got)
 	}
 }
 
-func TestContinueAfterACutOffReplyAsksAgain(t *testing.T) {
+func TestContinueAfterACutOffReplyGoesOnFromIt(t *testing.T) {
 	model := &breakingModel{first: &breakingStream{events: []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: "half"}}, err: errors.New("connection reset")}}
 	transcript := &recordingTranscript{}
 	session, err := NewSession(context.Background(), WithModel(model), WithTranscript(transcript))
@@ -192,20 +267,43 @@ func TestContinueAfterACutOffReplyAsksAgain(t *testing.T) {
 	if result.FinalMessage == nil || models.TextOf(*result.FinalMessage) != "again" {
 		t.Fatalf("Continue = %+v", result)
 	}
-	if request := model.request(1); len(request.Messages) != 1 || models.TextOf(request.Messages[0]) != "question" {
-		t.Fatalf("Continue sent %+v, want the question alone", request.Messages)
+	want := []string{"user:question", "assistant:half", `notice:<notice kind="reply_cut_off">The reply above was cut off here due to a stream error.</notice>`}
+	if got := roles(model.request(1).Messages); !slices.Equal(got, want) {
+		t.Fatalf("Continue sent %q, want %q", got, want)
 	}
 	messages := transcript.Messages()
-	if len(messages) != 3 || messages[1].StopReason != models.StopReasonCutOff || models.TextOf(messages[2]) != "again" {
+	if len(messages) != 4 || messages[1].StopReason != models.StopReasonCutOff || models.TextOf(messages[3]) != "again" {
 		t.Fatalf("transcript = %+v", messages)
 	}
 }
 
-func TestForModelLeavesOutCutOffReplies(t *testing.T) {
+func TestContinueAfterACutOffReplyWithNoNoticeAsksAgain(t *testing.T) {
 	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}, StopReason: models.StopReasonCutOff}
+	if err := validateContinuable([]models.Message{models.UserMessage("question"), cut}); err != nil {
+		t.Fatalf("a Transcript that ends in a Cut-off reply nobody told is continued from the question: %v", err)
+	}
+}
+
+func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
+	cut := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "half"}}, StopReason: models.StopReasonCutOff}
+	// A reply whose stream was sent again has no notice: the reply after it
+	// is the answer, and the model is not sent the same words twice.
 	out := ForModel([]models.Message{models.UserMessage("q"), cut, models.UserMessage("again")})
 	if len(out) != 2 || models.TextOf(out[0]) != "q" || models.TextOf(out[1]) != "again" {
-		t.Fatalf("ForModel = %+v", out)
+		t.Fatalf("ForModel = %+v, want the cut-off reply left out", out)
+	}
+	told := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, "The reply above was cut off here.")
+	out = ForModel([]models.Message{models.UserMessage("q"), cut, told, models.UserMessage("again")})
+	if len(out) != 4 || out[1].Role != models.RoleAssistant || models.TextOf(out[1]) != "half" || out[1].StopReason != "" {
+		t.Fatalf("ForModel = %+v, want the cut-off reply sent before its notice", out)
+	}
+	if want := `<notice kind="reply_cut_off">The reply above was cut off here.</notice>`; models.TextOf(out[2]) != want {
+		t.Fatalf("notice = %q, want %q", models.TextOf(out[2]), want)
+	}
+	// Another notice does not tell the cut.
+	other := newNotice(models.NoticeSourceService, "note", "something else")
+	if out = ForModel([]models.Message{models.UserMessage("q"), cut, other}); len(out) != 2 {
+		t.Fatalf("ForModel = %+v, want the cut-off reply left out before a notice of another kind", out)
 	}
 }
 

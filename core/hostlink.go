@@ -60,4 +60,5 @@ func init() {
 	hostlink.MessagesBytes = messagesBytes
 	hostlink.RequestBytes = requestBytes
 	hostlink.NewNotice = newNotice
+	hostlink.CutOffNotice = cutOffNotice
 }

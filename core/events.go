@@ -272,7 +272,9 @@ type ReasoningDelta struct {
 }
 
 // ReplyCutOff is published when the reply's stream breaks, and the text so far
-// is kept as a Cut-off reply.
+// is kept as a Cut-off reply. Cause is the code the model call ended with. A
+// reply_cut_off notice follows it when the model is to read the reply, and
+// none does when the same request is sent again.
 type ReplyCutOff struct {
 	Header
 	Message models.Message   `json:"message"`

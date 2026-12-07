@@ -1,6 +1,8 @@
 package record
 
 import (
+	"slices"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -57,7 +59,7 @@ func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.Run
 	// Cut-off reply it had reached, as a fact, so every later load has it.
 	s.mu.Lock()
 	for _, message := range s.cutOff {
-		s.emit(core.ReplyCutOff{Header: s.header(), Message: message.Clone(), Cause: "interrupted"})
+		s.tellCutOff(message)
 	}
 	s.cutOff = nil
 	s.mu.Unlock()
@@ -69,6 +71,27 @@ func (s *Record) takeOver(instance string, why core.ClaimWhy, running models.Run
 		s.mu.Unlock()
 		s.interruptRun(running)
 	}
+}
+
+// tellCutOff writes cut, the Cut-off reply the last writer left, as a fact, and
+// after it the notice that tells the model the reply stops there: the model is
+// sent a Cut-off reply only with that notice (core.ForModel). The caller holds
+// the lock.
+func (s *Record) tellCutOff(cut models.Message) {
+	if !s.logging {
+		return
+	}
+	const cause = "interrupted"
+	written := s.number(core.ReplyCutOff{Header: s.header(), Message: cut.Clone(), Cause: cause})
+	notice, told := cutOffNotice(cut, cause, false)
+	if !told {
+		return
+	}
+	notice.ID = cut.ID + "-cut-off"
+	notice.Notice.CausedBy = written.Head().Number
+	at := slices.IndexFunc(s.messages, func(m models.Message) bool { return m.ID == cut.ID })
+	s.messages = slices.Insert(s.messages, at+1, notice)
+	s.number(core.NoticeCommitted{Header: s.header(), Message: notice.Clone()})
 }
 
 // reclaim claims the Record again for another Run, by the Instance that

@@ -97,7 +97,7 @@ Each arrow to the Store is a Step, and a Step is written before the next one beg
   │ 7 each Tool Result, in order ─ write ──▶│                  │             │
 ```
 
-The model call is written before it is made, so a Writer that has lost its Claim stops at step 2, before it spends a model call. Results commit in the order the model asked for them, even when the Tools ran in parallel. A crash loses at most the Step in flight: a Tool call that started has an unknown outcome, a reply cut off mid-stream is kept as a Cut-off reply, and the next Instance ends the Run as `failed` with the cause `interrupted`.
+The model call is written before it is made, so a Writer that has lost its Claim stops at step 2, before it spends a model call. Results commit in the order the model asked for them, even when the Tools ran in parallel. A crash loses at most the Step in flight: a Tool call that started has an unknown outcome, a reply cut off mid-stream is kept as a Cut-off reply with a notice that it was cut, and the next Instance ends the Run as `failed` with the cause `interrupted`.
 
 ## How a Run ends
 
@@ -161,7 +161,7 @@ Three ways to reach a Run in flight; they differ in where the Message lands.
 ```text
  time ─▶   [ model call ][ Tool ][ model call ][ Tool ][ model call: final answer ]
                 │           │          │          │               │
- Interrupt ─────┘ cuts the call, keeps the text as a Cut-off reply; next Turn starts
+ Interrupt ─────┘ cuts the call, keeps the text as a Cut-off reply with its notice; next Turn starts
  Steer      ────────────── lands at the next Turn boundary (┴), never cuts work in flight
  FollowUp   ─────────────────────────────────────────── waits for where the Run would settle
                                                          │

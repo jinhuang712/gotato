@@ -135,14 +135,19 @@ func TestTakeoverRebuildsTheCutOffReplyFromItsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cut := 0
+	cut, told := 0, 0
 	for _, event := range events {
-		if _, ok := event.(core.ReplyCutOff); ok {
+		switch e := event.(type) {
+		case core.ReplyCutOff:
 			cut++
+		case core.NoticeCommitted:
+			if e.Message.Notice.Kind == core.NoticeReplyCutOff {
+				told++
+			}
 		}
 	}
-	if cut != 1 {
-		t.Fatalf("the Record holds %d reply_cut_off Events, want 1", cut)
+	if cut != 1 || told != 1 {
+		t.Fatalf("the Record holds %d reply_cut_off Events and %d notices of a cut, want 1 and 1", cut, told)
 	}
 }
 
@@ -231,8 +236,18 @@ func TestViewRebuildsACutOffReplyFromItsParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := view.Messages()
-	if len(messages) != 3 || messages[1].StopReason != models.StopReasonCutOff || models.TextOf(messages[1]) != "half an answer" || models.TextOf(messages[2]) != "again" {
-		t.Fatalf("view = %+v, want the cut-off reply between the two prompts", messages)
+	if len(messages) != 4 || messages[1].StopReason != models.StopReasonCutOff || models.TextOf(messages[1]) != "half an answer" || models.TextOf(messages[3]) != "again" {
+		t.Fatalf("view = %+v, want the cut-off reply and the notice of its cut between the two prompts", messages)
+	}
+	// The takeover tells the cut, so the next request holds the reply as far
+	// as it got and a line that says it stops there.
+	told := messages[2]
+	if told.Role != models.RoleNotice || told.Notice == nil || told.Notice.Kind != core.NoticeReplyCutOff || told.Notice.Source != models.NoticeSourceGotato || told.Notice.CausedBy == 0 || models.TextOf(told) != "The reply above was cut off here." {
+		t.Fatalf("the notice of the cut = %+v", told)
+	}
+	sent := core.ForModel(messages)
+	if len(sent) != 4 || models.TextOf(sent[1]) != "half an answer" || models.TextOf(sent[2]) != `<notice kind="reply_cut_off">The reply above was cut off here.</notice>` {
+		t.Fatalf("the model is sent %+v, want the cut-off reply and its notice", sent)
 	}
 	// The parts are facts: the takeover read them and wrote the Cut-off
 	// reply, so a load holds what the whole log holds.

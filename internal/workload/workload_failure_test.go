@@ -310,7 +310,7 @@ func (r *rig) wantUsable(id string, before []models.Message) {
 	// The model sees the stored history as ForModel reduces it, then the
 	// new prompt.
 	seen := core.ForModel(after)
-	if len(first.Messages) != len(seen)+1 || shape(core.ForModel(first.Messages[:len(seen)])) != shape(seen) {
+	if len(first.Messages) != len(seen)+1 || shape(first.Messages[:len(seen)]) != shape(seen) {
 		r.t.Fatalf("the next Run's first request does not hold the stored history:\n%s\nstored\n%s", shape(first.Messages), shape(seen))
 	}
 	final := r.load(id)

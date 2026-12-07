@@ -68,12 +68,13 @@ Before it is sent, each Message is cut down to what a provider needs, and its te
  ├────────────────────────┤            ├────────────────────────┤
  │ text with "<notice>"   │  ───────▶  │ text with "&lt;notice>"│  look-alike tags escaped
  ├────────────────────────┤            ├────────────────────────┤
- │ a reply cut off        │  ───────▶  │ (left out)             │
- │ mid-stream             │            │                        │
+ │ a reply cut off        │  ───────▶  │ its text, when the     │
+ │ mid-stream             │            │ notice of its cut      │
+ │                        │            │ follows; else left out │
  └────────────────────────┘            └────────────────────────┘
 ```
 
-Runtime fields would differ between Instances, so they never reach the prompt bytes. Four tags belong to Gotato: `notice`, `segment`, `tool_calls` and `recap`. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system.
+Runtime fields would differ between Instances, so they never reach the prompt bytes. A Cut-off reply is sent as far as it got when a `reply_cut_off` Notice follows it in the Transcript, so the model never reads half a reply with nothing that says why it is half. One with no such Notice is left out: its stream was sent again and the reply after it is the answer, or a Record kept it before Gotato told a cut. Four tags belong to Gotato: `notice`, `segment`, `tool_calls` and `recap`. If a user, a tool or the model itself writes one of them, it is escaped, so nobody can speak as the system.
 
 ## A Notice joins at the end
 
@@ -86,7 +87,7 @@ A Notice is a Message of its own kind. It waits in a queue, and goes in right be
                                └─ appended at the end, never in the middle
 ```
 
-A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends two of its own, `continue` after a reply hit the output limit and `time_away` after a long pause, and a service names its own kinds. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance commits it.
+A Notice is stored once, as a Message, so every Instance that builds the Context writes the same bytes. It never starts a Round, which keeps the model's reasoning in flight, and it never starts or extends a Run. Gotato sends three of its own: `continue` after a reply hit the output limit, `time_away` after a long pause, and `reply_cut_off` after a reply that was cut, which alone does not wait in the queue and goes in right after the reply. A service names its own kinds. A Notice from the service survives its writer: the host writes it to the Record as queued, and the next Run on any Instance commits it.
 
 `time_away` follows four rules, so every Instance writes the same one:
 

@@ -27,7 +27,7 @@ const (
 // instruction and the tools come from request, the Messages from built. A
 // piece is sized by the bytes of what the model reads, sent once: the text,
 // a Tool call's ID, Tool and arguments, a Tool Result's output. A Message cut
-// off mid-stream is not sent, so it counts nowhere. A part is its bytes over 4,
+// off mid-stream that is not sent (cutOffHidden) counts nowhere. A part is its bytes over 4,
 // rounded up: each tokenizer packs bytes at its own rate, so the parts tell how
 // the request divides and the provider's count of it tells its size.
 func contextParts(built ModelContext, request models.ModelRequest) []ContextPart {
@@ -39,7 +39,7 @@ func contextParts(built ModelContext, request models.ModelRequest) []ContextPart
 	toolOf := map[models.ToolCallID]string{}
 	for i := range built.Messages {
 		message := &built.Messages[i]
-		if message.StopReason == models.StopReasonCutOff {
+		if cutOffHidden(built.Messages, i) {
 			continue
 		}
 		if number, ok := text.SegmentOfMessage(string(message.ID)); ok {
@@ -217,11 +217,11 @@ func callBytes(call models.ToolCall) int {
 }
 
 // messagesBytes is the bytes the model reads of messages, those cut off
-// mid-stream left out.
+// mid-stream and not sent left out.
 func messagesBytes(messages []models.Message) int {
 	n := 0
 	for i := range messages {
-		if messages[i].StopReason != models.StopReasonCutOff {
+		if !cutOffHidden(messages, i) {
 			n += messageBytes(&messages[i])
 		}
 	}

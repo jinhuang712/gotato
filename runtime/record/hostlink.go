@@ -21,4 +21,6 @@ var (
 	estimateContext = hostlink.EstimateContext.(func(core.ModelContext, models.ModelRequest) []core.ContextPart)
 	messagesBytes   = hostlink.MessagesBytes.(func([]models.Message) int)
 	requestBytes    = hostlink.RequestBytes.(func(models.ModelRequest) int)
+
+	cutOffNotice = hostlink.CutOffNotice.(func(models.Message, models.ErrorCode, bool) (models.Message, bool))
 )

@@ -6,9 +6,9 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 
 - An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 46 kinds.
 - 32 of them are stored, and they are every kind of line a Record holds: 20 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 3 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
-- A **notice** is a message to the model that says what the user did not say ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as two Events.
+- A **notice** is a message to the model that says what the user did not say ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as Events of its own.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
-- 4 kinds of notice are built. The harness holds the rule of which notices exist and sends 2; the runtime gives the notice and sends 2 of its own.
+- 5 kinds of notice are built. The harness holds the rule of which notices exist and sends 2; the runtime gives the notice and sends 3 of its own.
 
 ## From a fact to the model
 
@@ -43,7 +43,7 @@ A rebuild of a Session reads these 20 kinds. The table says when each is publish
 | `notice_queued` | a notice is handed in | nothing until it is committed |
 | `notice_committed` | a notice enters the Transcript | the notice, as text in a `<notice>` tag |
 | `reply_ended` | a reply finishes | the reply; one cut at the output limit is followed by the notice `continue`, where a Run allows it |
-| `reply_cut_off` | a reply's stream breaks, and the text so far is kept | nothing: a Cut-off reply is never sent to a model |
+| `reply_cut_off` | a reply's stream breaks, and the text so far is kept | the text so far, followed by the notice `reply_cut_off`, which says why it stops there; a reply whose stream is sent again reaches no model |
 | `reply_part_kept` | a part of a reply under way is stored | nothing |
 | `tool_started` | a tool call begins | nothing of its own; a call left open when its Instance stopped is answered at the next Run by a fixed text |
 | `tool_result_committed` | a Tool Result enters the Transcript | the result |
@@ -66,7 +66,7 @@ The Record keeps these 12 kinds, and a rebuild does not read them.
 | `tool_ended` | a tool call ends, with its status and time | nothing; the result carries the status |
 | `tool_result_spilled` | the whole text of a large result is moved out of the Context | the start of the result and a line that says how to read the rest |
 | `message_rejected` | a message is refused | nothing |
-| `abort_requested` | a stop of the Run is asked for | nothing; a call the stop cut carries the text `context canceled` |
+| `abort_requested` | a stop of the Run is asked for | nothing of its own; a reply the stop cut is told by the notice `reply_cut_off`, and a call the stop cut carries the text `context canceled` |
 | `compaction_started` | a compaction begins | nothing |
 | `compaction_failed` | a compaction fails | nothing |
 | `extension_failed` | an extension fails | nothing |
@@ -88,6 +88,7 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 | Kind | Written by | Triggered by | Text | Status |
 |---|---|---|---|---|
 | `continue` | the runtime | an Event: a reply cut at the output limit before it acted | "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer." | ✅, off by default |
+| `reply_cut_off` | the runtime | an Event: a reply was cut off after some text, and its stream is not sent again (`reply_cut_off`) | one of the four texts below, by what cut the reply | ✅ |
 | `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
 | `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *the first* to *the second*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
 | `run_stopped` | the harness | an Event: a Run ended as canceled (`run_ended`), so a Run has one however many times a stop was asked for | "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part." | ✅ |
@@ -95,9 +96,20 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 
 Three more facts hold for every notice.
 
-- **Reserved kinds.** `continue` and `time_away` are the runtime's, and a notice of a service that names one is refused.
+- **Reserved kinds.** `continue`, `reply_cut_off` and `time_away` are the runtime's, and a notice of a service that names one is refused.
 - **Sources.** A notice says who wrote it: `gotato` for the runtime's own, `service` for a service's, an extension's and, today, the harness's.
-- **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` alone, and a service cannot.
+- **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` and `reply_cut_off`, and a service cannot.
+
+The notice of a cut reply goes into the Transcript right after the reply, and the model is sent the reply only with it, so a model never reads half a reply with nothing that says why it is half. The table gives its text by what cut the reply.
+
+| What cut the reply | Text |
+|---|---|
+| an Interrupt, or a stop of the Run | "The reply above was cut off here due to user interrupt." |
+| the model's stream failed, and the Run failed with it | "The reply above was cut off here due to a stream error." |
+| a deadline of the model call or of the Run | "The reply above was cut off here due to a time limit." |
+| anything else, such as an Instance that stopped while the reply streamed | "The reply above was cut off here." |
+
+A reply of white space alone gets no notice and is not sent, because a provider refuses a request that holds one.
 
 The notice of a stopped Run has two limits. Nothing keeps how far the harness has read the Events, so a Daemon that stops between a Run's end and the notice loses it. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
 
@@ -117,7 +129,7 @@ Some facts reach the model as the text of a result and not as a notice, because 
 
 ## What a notice looks like
 
-In the Record a notice is two Entries: `notice_queued` holds its kind, its source and its text, and `notice_committed` holds the Message of the role `notice` and the number of the first. In the Context it is that Message, its text inside a tag that names the kind, such as `<notice kind="model_changed">`. The system text tells the model that text inside the tags `notice`, `segment`, `tool_calls` and `recap` is written by the system, and text that imitates one of them in a user's words or a result is escaped.
+In the Record a notice is two Entries: `notice_queued` holds its kind, its source and its text, and `notice_committed` holds the Message of the role `notice` and the number of the first. The two notices the runtime commits where they happen, `continue` and `reply_cut_off`, never wait, so each is a `notice_committed` alone. In the Context it is that Message, its text inside a tag that names the kind, such as `<notice kind="model_changed">`. The system text tells the model that text inside the tags `notice`, `segment`, `tool_calls` and `recap` is written by the system, and text that imitates one of them in a user's words or a result is escaped.
 
 Each of the three wire APIs sends a notice as tagged text in a user turn. Some models take a system message in the middle of a conversation, which is planned as the way to send a notice where a model takes it; it is I7: A notice goes as user text to a model that takes a system message in mid-conversation, among the issues of the model layer.
 
@@ -129,4 +141,4 @@ The harness also names its signals to a Client notices: a line on the Daemon's e
 
 A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the text of `continue`, of `model_changed`, of `run_stopped` and of the call an Instance's stop cut, as the code sends them.
 
-It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
+It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the four texts of `reply_cut_off` and the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.

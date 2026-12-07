@@ -52,6 +52,10 @@ var table = []Row{
 		When: "a reply cut at the output limit before it acted",
 	},
 	{
+		Kind: core.NoticeReplyCutOff, Writer: WriterRuntime, Event: core.EventKindReplyCutOff,
+		When: "a reply was cut off after some text, and its stream is not sent again",
+	},
+	{
 		Kind: core.NoticeTimeAway, Writer: WriterRuntime,
 		When: "a message starts a Run after 30 minutes idle",
 	},

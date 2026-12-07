@@ -125,11 +125,13 @@ func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
 	if result.Result.Status != core.RunStatusCompleted || result.FinalText != "B done" {
 		t.Fatalf("result = %+v", result)
 	}
-	// The Transcript keeps the cut-off reply; the model does not read it.
-	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial", "user:do B instead", "assistant:B done"}) {
+	// The Transcript keeps the cut-off reply and the notice of its cut, and
+	// the model reads both: what it had said, and why it stops there.
+	const told = "The reply above was cut off here due to user interrupt."
+	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial", "notice:" + told, "user:do B instead", "assistant:B done"}) {
 		t.Fatalf("transcript = %v", got)
 	}
-	if got := texts(model.request(1)); !equal(got, []string{"user:do A", "user:do B instead"}) {
+	if got := texts(model.request(1)); !equal(got, []string{"user:do A", "assistant:partial", `notice:<notice kind="reply_cut_off">` + told + "</notice>", "user:do B instead"}) {
 		t.Fatalf("second request = %v", got)
 	}
 	if got := messageKinds(t, runner, s.ID); !equal(got, []string{"queued:interrupt", "committed:interrupt"}) {
@@ -156,7 +158,7 @@ func TestStopCancelsTheRunAndKeepsWhatItCommitted(t *testing.T) {
 	if result.Result.Status != core.RunStatusCanceled {
 		t.Fatalf("status = %q, want canceled", result.Result.Status)
 	}
-	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial"}) {
+	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:do A", "assistant:partial", "notice:The reply above was cut off here due to user interrupt."}) {
 		t.Fatalf("transcript = %v", got)
 	}
 	if got := messageKinds(t, runner, s.ID); !equal(got, []string{"abort"}) {

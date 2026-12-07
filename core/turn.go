@@ -28,12 +28,12 @@ func (t *turnRun) turnEnded(st *runState, stop models.StopReason) TurnEnded {
 // afterModelError settles a Turn whose Model call failed: an Interrupt cut it
 // short and the Run goes on, or the Run fails with the Model's error.
 func (t *turnRun) afterModelError(st *runState, modelErr *models.RuntimeError) (bool, RunResult, error) {
-	a, hd := st.a, st.header
+	a := st.a
 	if modelErr.Code == models.CodeCanceled && st.runCtx.Err() == nil && a.queue.interrupting() {
 		// An Interrupt cut the call short: the text it had sent is kept as
 		// a Cut-off reply, and the Interrupt starts the next Turn.
-		if t.assistant.StopReason == models.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
-			a.stage(ReplyCutOff{Header: hd(t.turn), Message: t.assistant.Clone(), Cause: modelErr.Code})
+		if err := t.keepCutOff(st, modelErr.Code, true); err != nil {
+			return st.failTurn(err)
 		}
 		a.stage(t.turnEnded(st, models.StopReasonCutOff))
 		if _, controlErr := a.consumeControl(st.runCtx, st.runID, t.turn, a.queue.takeBetweenTurns()); controlErr != nil {
@@ -43,13 +43,31 @@ func (t *turnRun) afterModelError(st *runState, modelErr *models.RuntimeError) (
 	}
 	// The text the Model sent before its stream broke is committed, so the
 	// Transcript keeps it; the Run still fails as it did.
-	if t.assistant.StopReason == models.StopReasonCutOff && a.commitMessage(t.assistant) == nil {
-		// The Run fails with the model's error either way; a cut-off reply
-		// that cannot be written fails the Run's last write.
-		a.stage(ReplyCutOff{Header: hd(t.turn), Message: t.assistant.Clone(), Cause: modelErr.Code})
-		_ = a.flush(st.runCtx)
-	}
+	// [LIMITATION] the Run fails with the model's error either way; a Cut-off reply that cannot be written is not reported beside it.
+	_ = t.keepCutOff(st, modelErr.Code, modelErr.Code == models.CodeCanceled && a.abortAsked())
 	return st.failTurn(modelErr)
+}
+
+// keepCutOff commits the text a reply had sent when its model call ended as
+// cause, as a Cut-off reply, and after it the notice that tells the model why
+// the reply stops there (cutOffNotice). ForModel sends a Cut-off reply only
+// with that notice, so a failed write in between leaves the reply unsent.
+func (t *turnRun) keepCutOff(st *runState, cause models.ErrorCode, asked bool) *models.RuntimeError {
+	a := st.a
+	if t.assistant.StopReason != models.StopReasonCutOff || a.commitMessage(t.assistant) != nil {
+		return nil
+	}
+	a.stage(ReplyCutOff{Header: st.header(t.turn), Message: t.assistant.Clone(), Cause: cause})
+	number, err := a.flushNumbered(st.runCtx, EventKindReplyCutOff)
+	if err != nil {
+		return err
+	}
+	notice, told := cutOffNotice(t.assistant, cause, asked)
+	if !told {
+		return nil
+	}
+	notice.Notice.CausedBy = number
+	return a.commitNotice(st.runCtx, st.runID, t.turn, control{message: notice, source: MessageSourceNotice, kind: kindNotice}, nil)
 }
 
 // endAnswerTurn ends a Turn whose reply asked for no Tool: the Run settles on

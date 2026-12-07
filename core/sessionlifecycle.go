@@ -13,6 +13,13 @@ import (
 // is active.
 func (a *Session) Abort() { a.abort() }
 
+// abortAsked reports whether a stop of the current Run was asked for.
+func (a *Session) abortAsked() bool {
+	a.run.mu.Lock()
+	defer a.run.mu.Unlock()
+	return a.run.abortAsked
+}
+
 // abort cancels the Run in flight, if any, and reports whether there was one.
 func (a *Session) abort() bool {
 	a.run.mu.Lock()
