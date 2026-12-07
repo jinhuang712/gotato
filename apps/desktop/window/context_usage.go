@@ -2,20 +2,23 @@ package window
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // The sizes of the usage table, in points.
 const (
-	// usageRow is the height of one row of the table, and usageCell the
-	// width of one of its numbers.
-	usageRow  = 30
-	usageCell = 78
+	// usageRowHeight is the height of one row of the table, and usageCell
+	// the width of one of its numbers.
+	usageRowHeight = 30
+	usageCell      = 78
 )
 
 // usageHeads are the heads of the usage table's columns, cost last.
@@ -24,33 +27,54 @@ var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Outp
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
 
+// turnsOf is what each request of the conversation used. What reads it runs
+// again only when a request's usage changes, not on every Event.
+func turnsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
+	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Turns() }, slices.Equal[[]timeline.TurnUsage])
+}
+
 // usageSection builds the table of what each request used, newest last,
-// with its totals and the cache rate of the conversation. The cost column
-// shows only when a model of the conversation has rates.
-func (a *App) usageSection(c *ui.Context, cv *conversation) {
-	turns := cv.state.Turns()
-	if len(turns) == 0 {
-		return
-	}
-	total := timeline.Sum(turns)
+// with its totals and the cache rate of the conversation, once a request
+// was made. The cost column shows only when a model of the conversation has
+// rates.
+func (a *App) usageSection(turns ui.Reader[[]timeline.TurnUsage]) {
+	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(turns.Get())) })
+	ui.Show(func() bool { return len(turns.Get()) > 0 }, func() {
+		a.card("Usage", "", func() {
+			ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
+				ui.For(func() []usageRow { return a.usageRows(turns.Get()) }, func(r usageRow) string { return r.key }, a.usageLine)
+			})
+			ui.Show(func() bool { return cache.Get() != "" }, func() {
+				a.labelOf(cache.Get).Style(s.Margin(gapLoose, 0, 0, 0), s.FontFeatures("tnum"))
+			})
+		})
+	})
+}
+
+// usageRow is one row of the usage table: its key, its cells, and the color
+// and weight of its text.
+type usageRow struct {
+	key    string
+	cells  []string
+	color  s.Color
+	weight int
+}
+
+// usageRows are the rows of the usage table: the heads, one row per
+// request, and the totals.
+func (a *App) usageRows(turns []timeline.TurnUsage) []usageRow {
 	costs, totalCost, priced := a.costCells(turns)
 	heads := usageHeads[:len(usageHeads)-1]
 	if priced {
 		heads = usageHeads
 	}
-	a.card(c, "Usage", "", func() {
-		ui.Column(c).Margin(gapTight, 0, 0, 0).Dividers(1, a.look.line).Children(func() {
-			a.usageLine(c, "usage-head", heads, a.look.muted, weightRegular)
-			for i, t := range turns {
-				cells := append(rowCells(strconv.Itoa(t.Number), t.Usage, firstToken(t.FirstToken)), costs[i]...)
-				a.usageLine(c, "turn-"+strconv.Itoa(t.Number), cells, a.look.text, weightRegular)
-			}
-			a.usageLine(c, "usage-total", append(rowCells("Total", total, ""), totalCost...), a.look.text, weightMedium)
-		})
-		if line := cacheLine(total); line != "" {
-			a.label(c, line).Margin(gapLoose, 0, 0, 0).FontFeatures("tnum")
-		}
-	})
+	rows := []usageRow{{key: "usage-head", cells: heads, color: a.look.muted, weight: weightRegular}}
+	for i, t := range turns {
+		cells := append(rowCells(strconv.Itoa(t.Number), t.Usage, firstToken(t.FirstToken)), costs[i]...)
+		rows = append(rows, usageRow{key: "turn-" + strconv.Itoa(t.Number), cells: cells, color: a.look.text, weight: weightRegular})
+	}
+	total := append(rowCells("Total", timeline.Sum(turns), ""), totalCost...)
+	return append(rows, usageRow{key: "usage-total", cells: total, color: a.look.text, weight: weightMedium})
 }
 
 // costCells are the cost cell of each request and of the totals, and
@@ -109,31 +133,49 @@ func usageNumbers(u models.Usage) []string {
 
 // usageLine builds one row of the table: the first cell at the start, the
 // rest right-aligned in columns of one width.
-func (a *App) usageLine(c *ui.Context, key string, cells []string, color ui.Color, weight int) {
-	ui.Row(c.Key(key)).Height(usageRow).Gap(gapTight).FontWeight(weight).Children(func() {
-		ui.Text(c, cells[0]).FontSize(sizeUI).FontFeatures("tnum").TextColor(color).SingleLine().Grow(1).MinWidth(0)
-		for _, text := range cells[1:] {
-			a.cell(c, text, usageCell, color)
+func (a *App) usageLine(r usageRow) {
+	ui.Row().Key(r.key).Style(s.Height(usageRowHeight), s.Gap(gapTight), s.FontWeight(s.Weight(r.weight))).Children(func() {
+		ui.Text(r.cells[0]).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(r.color), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		for _, text := range r.cells[1:] {
+			a.cell(text, usageCell, r.color)
 		}
 	})
 }
 
-// compactionsSection lists each compaction with the tokens before and after.
-func (a *App) compactionsSection(c *ui.Context, cv *conversation) {
-	compactions := compactionsOf(cv)
-	if len(compactions) == 0 {
-		return
-	}
-	a.card(c, "Compactions", "", func() {
-		ui.Column(c).Dividers(1, a.look.line).Children(func() {
-			for i, cp := range compactions {
-				ui.Row(c.Key("compaction-" + strconv.Itoa(i))).Height(usageRow).Gap(gapLoose).Children(func() {
-					ui.Text(c, cp.At.Local().Format("Jan 2, 15:04")).FontSize(sizeUI).TextColor(a.look.text2).
-						FontFeatures("tnum").SingleLine().Grow(1).MinWidth(0)
-					ui.Text(c, fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))).
-						FontSize(sizeUI).FontFeatures("tnum").SingleLine()
-				})
-			}
+// numberedCompaction is a compaction with its place among the
+// conversation's, which keys its row.
+type numberedCompaction struct {
+	n  int
+	cp core.Compaction
+}
+
+// compactionsSection lists each compaction with the tokens before and
+// after, once there is one.
+func (a *App) compactionsSection(cv *conversation) {
+	// The compactions of a conversation are only ever added to, so two lists
+	// of one length are the same.
+	list := ui.NewMemoFunc(func() []numberedCompaction {
+		var out []numberedCompaction
+		for i, cp := range compactionsOf(cv.state()) {
+			out = append(out, numberedCompaction{n: i, cp: cp})
+		}
+		return out
+	}, func(x, y []numberedCompaction) bool { return len(x) == len(y) })
+	ui.Show(func() bool { return len(list.Get()) > 0 }, func() {
+		a.card("Compactions", "", func() {
+			ui.Column().Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
+				ui.For(list, func(c numberedCompaction) int { return c.n }, a.compactionLine)
+			})
 		})
+	})
+}
+
+// compactionLine builds the row of one compaction: when it was, and the
+// tokens before and after.
+func (a *App) compactionLine(c numberedCompaction) {
+	ui.Row().Key("compaction-"+strconv.Itoa(c.n)).Style(s.Height(usageRowHeight), s.Gap(gapLoose)).Children(func() {
+		ui.Text(c.cp.At.Local().Format("Jan 2, 15:04")).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Textf("%s before, %s after", thousands(c.cp.TokensBefore), thousands(c.cp.TokensAfter)).
+			Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }

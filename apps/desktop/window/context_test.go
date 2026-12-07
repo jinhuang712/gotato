@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -57,13 +57,13 @@ func pricedEvents(t *testing.T) []core.Event {
 // openPriced opens the priced sample in the rig, once its Run ended.
 func (r *rig) openPriced() *conversation {
 	r.t.Helper()
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range pricedEvents(r.t) {
 		r.daemon.events <- e
 	}
 	cv := r.app.convs["s1"]
-	r.until("the Run ends", func() bool { return cv.state.Run().Status == core.RunStatusCompleted })
+	r.until("the Run ends", func() bool { return cv.live.Peek().Run().Status == core.RunStatusCompleted })
 	return cv
 }
 
@@ -126,9 +126,9 @@ func TestStopStopsATask(t *testing.T) {
 	r.daemon.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: time.Now().Add(-time.Minute)}}
 	r.daemon.mu.Unlock()
 	r.app.reloadTasks()
-	r.until("the tasks load", func() bool { return len(r.app.tasks) == 1 })
+	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
-	r.app.overviewShown = true
+	r.app.overviewShown.Set(true)
 	r.tt.Frame()
 	if err := r.tt.Click("Stop"); err != nil {
 		t.Fatalf("%v: %q", err, r.tt.Texts())
@@ -146,18 +146,15 @@ func TestStopStopsATask(t *testing.T) {
 func TestChangedFileMenu(t *testing.T) {
 	r := newRig(t)
 	r.openPriced()
-	r.app.overviewShown = true
+	r.app.overviewShown.Set(true)
 	r.tt.Frame()
 	if err := r.tt.RightClick(changedPath); err != nil {
 		t.Fatalf("%v: %q", err, r.tt.Texts())
 	}
-	if menu := strings.Join(r.tt.Menu(), ","); strings.Contains(menu, "Reveal in Finder") {
-		t.Errorf("the menu offers Reveal with no way to: %s", menu)
+	if r.shows("Reveal in Finder") {
+		t.Errorf("the menu offers Reveal with no way to: %q", r.tt.Texts())
 	}
-	if err := r.tt.ChooseMenuItem("Copy path"); err != nil {
-		t.Fatalf("%v: %q", err, r.tt.Menu())
-	}
-	r.tt.Frame()
+	r.pick("Copy path")
 	if got := r.tt.Clipboard(); got != "/Users/sam/dev/gotato/apps/desktop/window/chat.go" {
 		t.Errorf("the clipboard holds %q", got)
 	}
@@ -166,10 +163,7 @@ func TestChangedFileMenu(t *testing.T) {
 	if err := r.tt.RightClick(changedPath); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.tt.ChooseMenuItem("Reveal in Finder"); err != nil {
-		t.Fatalf("%v: %q", err, r.tt.Menu())
-	}
-	r.tt.Frame()
+	r.pick("Reveal in Finder")
 	if revealed == "" {
 		t.Error("Reveal in Finder revealed nothing")
 	}
@@ -181,34 +175,48 @@ func TestChangedFileMenu(t *testing.T) {
 func pricedApp(t *testing.T) (*App, *conversation) {
 	t.Helper()
 	a := sampleApp()
-	for i := range a.catalog.Models {
-		if a.catalog.Models[i].ID == "anthropic/"+pricedModel {
-			a.catalog.Models[i].Rates = &sonnetRates
-			a.catalog.Models[i].WindowTokens = 200_000
+	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
+		for i := range models {
+			if models[i].ID == "anthropic/"+pricedModel {
+				models[i].Rates = &sonnetRates
+				models[i].WindowTokens = 200_000
+			}
 		}
-	}
-	cv := &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
+		return models
+	})
+	cv := newConversation("s1", func() {})
+	state := cv.live.Peek()
 	for _, e := range pricedEvents(t) {
-		cv.state.Apply(e)
+		state.Apply(e)
 	}
 	head := core.NewHeader("s1", "", 0)
-	head.Number = cv.state.Head() + 1
+	head.Number = state.Head() + 1
 	head.Time = fixedNow.Add(-40 * time.Minute)
-	cv.state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling,
+	state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling,
 		Compaction: &core.Compaction{At: head.Time, TokensBefore: 184_200, TokensAfter: 41_800}})
-	a.convs["s1"], a.selected = cv, "s1"
-	a.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}}
+	cv.live.Notify()
+	a.convs["s1"] = cv
+	a.selected.Set("s1")
+	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
 	return a, cv
+}
+
+// setCatalogModels replaces the models of the App's catalog with what edit
+// returns for a copy of them.
+func setCatalogModels(a *App, edit func(models []contract.ModelInfo) []contract.ModelInfo) {
+	c := a.catalog.Peek()
+	c.Models = edit(slices.Clone(c.Models))
+	a.catalog.Set(c)
 }
 
 func TestSnapshotContextView(t *testing.T) {
 	a, _ := pricedApp(t)
-	a.contextShown = true
+	a.contextShown.Set(true)
 	snap(t, "context", snapWidth, snapHeight+200, a.View)
 }
 
 func TestSnapshotFullOverview(t *testing.T) {
 	a, _ := pricedApp(t)
-	a.overviewShown = true
+	a.overviewShown.Set(true)
 	snap(t, "overview-full", snapWidth+overviewWidth, snapHeight, a.View)
 }

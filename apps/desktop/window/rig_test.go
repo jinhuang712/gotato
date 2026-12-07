@@ -21,6 +21,8 @@ const (
 	rigWidth  = 1000
 	rigHeight = 720
 	rigWait   = 5 * time.Second
+	// rigLook is how often a wait looks again at what it waits for.
+	rigLook = time.Millisecond
 )
 
 // fakeDaemon is a Backend that records what the window asked for and sends
@@ -155,10 +157,11 @@ type rig struct {
 	tt     *ui.Tester
 	daemon *fakeDaemon
 	posts  chan func()
-	// builds counts the times the view was built, and typing says the
-	// composer had the focus when it was built last.
-	builds int
-	typing bool
+}
+
+// typing reports whether the composer has the focus.
+func (r *rig) typing() bool {
+	return r.app.composer != nil && r.app.composer.Focused()
 }
 
 // newRig starts an App on a fake Daemon that has a key set.
@@ -174,13 +177,9 @@ func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
-	r.tt = ui.NewTesterWith(func(c *ui.Context) {
-		r.builds++
-		r.app.View(c)
-		r.typing = r.app.composer.Focused(c)
-	}, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded && len(r.app.sessions) == len(listed) })
+	r.until("the catalog loads", func() bool { return r.app.loaded.Peek() && len(r.app.sessions.Peek()) == len(listed) })
 	return r
 }
 
@@ -189,11 +188,13 @@ func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 func (r *rig) until(what string, done func() bool) {
 	r.t.Helper()
 	r.pump(what, done)
-	settle(r.tt, &r.builds)
+	settle(r.tt)
 }
 
 // pump runs what the App posted until done reports true, without moving
 // the clock, so that a film strip sees what follows from the first frame.
+// It looks again between posts, because what a test waits for may happen
+// off the UI thread and post nothing, as a stop the Daemon accepts does.
 func (r *rig) pump(what string, done func() bool) {
 	r.t.Helper()
 	timeout := time.After(rigWait)
@@ -202,6 +203,7 @@ func (r *rig) pump(what string, done func() bool) {
 		case fn := <-r.posts:
 			fn()
 			r.tt.Frame()
+		case <-time.After(rigLook):
 		case <-timeout:
 			r.t.Fatalf("waited for %s; the window shows %q", what, r.tt.Texts())
 		}
@@ -230,8 +232,7 @@ func (r *rig) feed(e core.Event) {
 			r.t.Fatalf("waited for %T to reach the window", e)
 		}
 	}
-	// A frame after what was posted already shows the Event; a view that
-	// pulses builds up to 20 times in each frame of the tester.
+	// A frame after what was posted already shows the Event.
 	if !framed {
 		r.tt.Frame()
 	}
@@ -268,13 +269,13 @@ func (r *rig) say(text string, mods ui.Modifiers) {
 // running opens the conversation "s1" with a Run in flight.
 func (r *rig) running() *conversation {
 	r.t.Helper()
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	head := core.NewHeader("s1", "run-1", 0)
 	head.Number = 1
 	r.daemon.events <- core.RunStarted{Header: head}
 	cv := r.app.convs["s1"]
-	r.until("the Run shows", func() bool { return cv.state.Run().Running })
+	r.until("the Run shows", func() bool { return cv.live.Peek().Run().Running })
 	return cv
 }
 

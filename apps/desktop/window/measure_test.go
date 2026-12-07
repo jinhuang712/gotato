@@ -15,8 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
 
 // The measures run only when measureEnv is set, and write what they took
@@ -37,10 +35,8 @@ const (
 	// measureScrollMax the most steps taken before the start is reached.
 	measureScrollStep = 300
 	measureScrollMax  = 5000
-	// measureIdle is how long the idle window is watched, and
-	// measureRefresh the refresh of the display it is watched at.
-	measureIdle    = 10 * time.Second
-	measureRefresh = time.Second / 60
+	// measureIdle is how long the idle window is watched.
+	measureIdle = 10 * time.Second
 	// measureRunStart is how long a started Run is left to animate before
 	// its frames are counted.
 	measureRunStart = 2 * time.Second
@@ -131,81 +127,79 @@ func longEvents(t *testing.T) (history, last []core.Event) {
 }
 
 // longWindow is an App showing the long conversation offscreen, at the
-// size and scale of the real window, with a count of its builds.
+// size and scale of the real window.
 type longWindow struct {
-	app    *App
-	cv     *conversation
-	tt     *ui.Tester
-	builds int
-	// starts are the times, on the real clock, at which the view's builds
-	// began since a measure last cleared them.
-	starts []time.Time
+	app *App
+	cv  *conversation
+	tt  *ui.Tester
 }
 
 // newLongWindow opens the long conversation in an App drawn offscreen, on
-// the tester's clock.
+// the tester's clock, which moves only as the measure moves it, as a
+// window's moves with the time.
 func newLongWindow(history []core.Event) *longWindow {
-	w := &longWindow{app: sampleApp()}
-	w.cv = &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
+	w := &longWindow{app: sampleApp(), cv: newConversation("s1", func() {})}
 	for _, e := range history {
-		w.cv.state.Apply(e)
+		w.cv.live.Peek().Apply(e)
 	}
-	w.app.convs["s1"], w.app.selected = w.cv, "s1"
-	w.app.sessions[0].Running = false
-	// The App's clock is the tester's, which moves only as the measure moves
-	// it, as a window's moves with the time.
-	w.app.cfg.Now = func() time.Time {
-		if w.tt == nil {
-			return time.Now()
-		}
-		return w.tt.Now()
-	}
-	w.tt = ui.NewTesterWith(func(c *ui.Context) {
-		w.builds++
-		w.starts = append(w.starts, time.Now())
-		w.app.View(c)
-	}, snapWidth, snapHeight, ui.TesterOptions{Dark: true})
+	w.app.convs["s1"] = w.cv
+	w.app.selected.Set("s1")
+	w.setRunning(false)
+	w.tt = ui.NewTesterWith(onTesterClock(w.app), snapWidth, snapHeight, ui.TesterOptions{Dark: true})
 	w.tt.SetScale(snapScale)
 	w.tt.Advance(snapSettle)
 	return w
 }
 
+// setRunning marks whether a Run of the long conversation goes in the
+// sidebar's list.
+func (w *longWindow) setRunning(running bool) {
+	sessions := slices.Clone(w.app.sessions.Peek())
+	sessions[0].Running = running
+	w.app.sessions.Set(sessions)
+}
+
+// apply folds one Event into the long conversation, as the window does.
+func (w *longWindow) apply(e core.Event) {
+	w.cv.live.Peek().Apply(e)
+	w.cv.live.Notify()
+}
+
 // frameNote says what an offscreen frame's time is and is not.
-const frameNote = "offscreen CPU cost (ui.Tester, CPU rasterizer, 1180x780 DIPs at scale 2) of building, laying out and painting; " +
+const frameNote = "offscreen CPU cost (ui.Tester, CPU rasterizer, 1180x780 DIPs at scale 2) of the bindings, layout and painting of a frame; " +
 	"not the interval between frames on a screen"
 
-// samples are the times of the calls a measure timed, and of the first
-// frame each call ran: from the call to the start of its second build, or
-// to its end when it built once.
+// samples are the times of the calls a measure timed, each of which ends
+// in one frame of the tester, and the toolkit's counts of the work of
+// their frames.
 type samples struct {
-	calls, frames []float64
-	builds        int
+	calls []float64
+	work  ui.Stats
 }
 
-// timed runs fn, which ends in frames of the window, on the real clock.
+// timed runs fn, which ends in a frame of the window, on the real clock,
+// and adds the work of its frames.
 func (w *longWindow) timed(s *samples, fn func()) {
-	w.starts = w.starts[:0]
+	before := w.tt.Stats()
 	start := time.Now()
 	fn()
-	end := time.Now()
-	first := end
-	if len(w.starts) > 1 {
-		first = w.starts[1]
-	}
-	s.calls = append(s.calls, ms(end.Sub(start)))
-	s.frames = append(s.frames, ms(first.Sub(start)))
-	s.builds += len(w.starts)
+	s.calls = append(s.calls, ms(time.Since(start)))
+	after := w.tt.Stats()
+	s.work.Frames += after.Frames - before.Frames
+	s.work.Made += after.Made - before.Made
+	s.work.Bindings += after.Bindings - before.Bindings
 }
 
-// report gives the median and the 95th percentile of the first frames and
-// of the calls, under the ID and the name given.
+// report gives the median and the 95th percentile of the calls, as the
+// frame and as the whole call, under the ID and the name given.
 func (s *samples) report(id, name, call, how string) []measure {
-	how = fmt.Sprintf("%s; the frame is the first one each %s runs (from the call to the start of the next build); "+
-		"the tester settles a view that asks for the next frame up to 20 frames at once, %.1f builds per %s on average; %s",
-		how, call, float64(s.builds)/float64(len(s.calls)), call, frameNote)
+	n := float64(len(s.calls))
+	how = fmt.Sprintf("%s; each %s runs one frame of the tester, so the frame is the whole call; "+
+		"per %s on average, %.1f frames did work, %.1f elements were made and %.1f bindings ran (ui.Tester.Stats); %s",
+		how, call, call, float64(s.work.Frames)/n, float64(s.work.Made)/n, float64(s.work.Bindings)/n, frameNote)
 	return []measure{
-		{ID: id + "_frame_p50", Name: name + ", frame, median", Value: quantile(s.frames, 0.5), Unit: "ms", How: how},
-		{ID: id + "_frame_p95", Name: name + ", frame, p95", Value: quantile(s.frames, p95), Unit: "ms", How: how},
+		{ID: id + "_frame_p50", Name: name + ", frame, median", Value: quantile(s.calls, 0.5), Unit: "ms", How: how},
+		{ID: id + "_frame_p95", Name: name + ", frame, p95", Value: quantile(s.calls, p95), Unit: "ms", How: how},
 		{ID: id + "_call_p50", Name: name + ", whole " + call + ", median", Value: quantile(s.calls, 0.5), Unit: "ms", How: how},
 		{ID: id + "_call_p95", Name: name + ", whole " + call + ", p95", Value: quantile(s.calls, p95), Unit: "ms", How: how},
 	}
@@ -217,10 +211,10 @@ func TestMeasureFramesWhileAReplyStreams(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, last := longEvents(t)
 	w := newLongWindow(history)
-	w.app.sessions[0].Running = true
+	w.setRunning(true)
 	var s samples
 	for _, e := range last {
-		w.cv.state.Apply(e)
+		w.apply(e)
 		if d, ok := e.(core.TextDelta); ok && d.Text != "" {
 			w.timed(&s, w.tt.Frame)
 		}
@@ -239,7 +233,7 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, _ := longEvents(t)
 	w := newLongWindow(history)
-	if !w.cv.list.AtEnd() {
+	if w.cv.list == nil || !w.cv.list.AtEnd() {
 		t.Fatal("the conversation does not open at its end")
 	}
 	x, y := float32(sidebarWidth+(snapWidth-sidebarWidth)/2), float32(snapHeight/2)
@@ -248,7 +242,7 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 		if first, _ := w.cv.list.Visible(); first == 0 {
 			break
 		}
-		w.timed(&s, func() { w.tt.Scroll(x, y, 0, -measureScrollStep) })
+		w.timed(&s, func() { w.tt.Scroll(ui.Point{X: x, Y: y}, 0, -measureScrollStep) })
 	}
 	if first, _ := w.cv.list.Visible(); first != 0 {
 		t.Fatalf("after %d steps the first row in view is %d", len(s.calls), first)
@@ -258,22 +252,16 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 	writeMeasures(t, "scroll", s.report("m6_scroll", "Frame while a conversation scrolls (M6)", "scroll step", how))
 }
 
-// idleFrames advances the window's clock by measureIdle, one refresh at a
-// time, and counts the refreshes that drew a frame: those at which the view
-// had asked for one, or that built it. It counts the builds too. A frame
-// that only paints again at a timer's time (Painter.After), as the pulse of
-// a waiting Run does, is not seen here: TestAWaitingRunDrawsFewFrames
-// counts those with the toolkit's own frame log.
-func (w *longWindow) idleFrames() (frames, builds int) {
-	start := w.builds
-	for range int(measureIdle / measureRefresh) {
-		before, asked := w.builds, w.tt.FramePending()
-		w.tt.Advance(measureRefresh)
-		if asked || w.builds != before {
-			frames++
-		}
-	}
-	return frames, w.builds - start
+// idleFrames advances the window's clock by measureIdle, running the
+// frames due on the way at their times as a window draws them, and returns
+// the toolkit's counts of their work: the frames that laid out or painted
+// something, a pulse painted at a timer's time among them, and the
+// bindings they ran.
+func (w *longWindow) idleFrames() (frames, bindings int) {
+	before := w.tt.Stats()
+	w.tt.Advance(measureIdle)
+	after := w.tt.Stats()
+	return after.Frames - before.Frames, after.Bindings - before.Bindings
 }
 
 // Frames an idle window draws: none with nothing going on, and the live
@@ -282,31 +270,31 @@ func TestMeasureFramesOfAnIdleWindow(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, last := longEvents(t)
 	w := newLongWindow(history)
-	idleFrames, idleBuilds := w.idleFrames()
+	idleFrames, idleBindings := w.idleFrames()
 	w.tt.SetFocused(false)
-	awayFrames, awayBuilds := w.idleFrames()
+	awayFrames, awayBindings := w.idleFrames()
 	w.tt.SetFocused(true)
-	w.app.sessions[0].Running = true
-	w.cv.state.Apply(last[0])
-	if _, ok := last[0].(core.RunStarted); !ok || !w.cv.state.Run().Running {
+	w.setRunning(true)
+	w.apply(last[0])
+	if _, ok := last[0].(core.RunStarted); !ok || !w.cv.live.Peek().Run().Running {
 		t.Fatalf("the last Run starts with %T", last[0])
 	}
 	w.tt.Frame()
 	// The window animates for a moment as the Run starts; what is counted
 	// is the Run going on after it.
 	w.tt.Advance(measureRunStart)
-	runFrames, runBuilds := w.idleFrames()
-	how := fmt.Sprintf("the %d-message conversation, no input; the tester's clock advanced %v in steps of one 60 Hz refresh, "+
-		"counting the refreshes that drew a frame (the view had asked for one, or it built) and the builds of the view", 2*measureRuns, measureIdle)
+	runFrames, runBindings := w.idleFrames()
+	how := fmt.Sprintf("the %d-message conversation, no input; the tester's clock advanced %v, running the frames due on the way, "+
+		"counting the frames that laid out or painted something and the bindings they ran (ui.Tester.Stats)", 2*measureRuns, measureIdle)
 	away := how + "; the window without the keyboard (SetFocused(false)), so the composer's caret does not blink"
 	running := how + "; a RunStarted applied and nothing after it, counted from 2 s after it, once the start's animation ended; " +
-		"the pulse's frames, painted at a timer's time, are not counted (TestAWaitingRunDrawsFewFrames counts them)"
+		"the pulse's frames, painted at a timer's time, are counted"
 	writeMeasures(t, "idle", []measure{
 		{ID: "idle_frames", Name: "Frames of an idle window in 10 s", Value: float64(idleFrames), Unit: "frames", How: how},
-		{ID: "idle_builds", Name: "Builds of an idle window in 10 s", Value: float64(idleBuilds), Unit: "builds", How: how},
+		{ID: "idle_builds", Name: "Bindings run in an idle window in 10 s", Value: float64(idleBindings), Unit: "bindings", How: how},
 		{ID: "idle_unfocused_frames", Name: "Frames of an idle window without the keyboard in 10 s", Value: float64(awayFrames), Unit: "frames", How: away},
-		{ID: "idle_unfocused_builds", Name: "Builds of an idle window without the keyboard in 10 s", Value: float64(awayBuilds), Unit: "builds", How: away},
+		{ID: "idle_unfocused_builds", Name: "Bindings run in an idle window without the keyboard in 10 s", Value: float64(awayBindings), Unit: "bindings", How: away},
 		{ID: "running_frames", Name: "Frames in 10 s while a Run goes with nothing arriving", Value: float64(runFrames), Unit: "frames", How: running},
-		{ID: "running_builds", Name: "Builds in 10 s while a Run goes with nothing arriving", Value: float64(runBuilds), Unit: "builds", How: running},
+		{ID: "running_builds", Name: "Bindings run in 10 s while a Run goes with nothing arriving", Value: float64(runBindings), Unit: "bindings", How: running},
 	})
 }

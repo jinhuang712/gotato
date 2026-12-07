@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -26,43 +28,89 @@ const (
 // what was done, what it was done to, and a fact about how it went. A click
 // unfolds what came back. The line has no ground, no mark and no button
 // that approves anything.
-func (a *App) toolLine(c *ui.Context, cv *conversation, it *timeline.Item) {
-	t := it.Tool
-	open := cv.open[it.ID]
-	a.fold(c, folding{key: it.ID, open: open, cv: cv}, func(float32) {
-		line := ui.ButtonBase(c.Key("tool-" + it.ID)).Height(toolRow)
-		ink, soft := a.toolInks(t, open || line.Hovered())
-		line.Children(func() { a.toolWords(c, t, ink, soft) })
-		a.toolMenu(c, line, it)
-		if line.Clicked() {
+func (a *App) toolLine(cv *conversation, it *timeline.Item) {
+	open := func() bool { return cv.open.Has(it.ID) }
+	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
+		line.Children(func() { a.toolWords(cv, it.Tool, open) })
+		a.toolMenu(line, it)
+		line.OnClick(func() {
 			cv.toggle(it.ID)
-		}
-	}, func() { a.toolBody(c, it) })
+		})
+	}, func() { a.toolBody(cv, it) })
 }
 
 // toolWords builds the words of a tool call's line: the verb, which pulses
 // while the call runs, the target in the code font, and the fact at the end
-// when there is one.
-func (a *App) toolWords(c *ui.Context, t *timeline.ToolCall, ink, soft ui.Color) {
-	ui.Row(c).FillWidth().Gap(gapLoose).Children(func() {
-		if t.State == timeline.ToolRunning {
-			a.liveWord(c, toolVerb(t), sizeUI, ink)
-		} else {
-			ui.Text(c, toolVerb(t)).FontSize(sizeUI).TextColor(ink).SingleLine().Shrink(0)
-		}
-		ui.Text(c, t.Summary).Font("monospace").FontSize(sizeCode).TextColor(soft).SingleLine().Shrink(1).MinWidth(0)
-		if meta := a.toolMeta(c, t); meta != "" {
-			ui.Text(c, meta).FontSize(sizeCaption).TextColor(soft).SingleLine().Shrink(0).FontFeatures("tnum")
-		}
+// when there is one. They follow the call as it runs and ends.
+func (a *App) toolWords(cv *conversation, t *timeline.ToolCall, open func() bool) {
+	state := func() timeline.ToolState {
+		cv.state()
+		return t.State
+	}
+	verb := func() string {
+		cv.state()
+		return toolVerb(t)
+	}
+	ink := func() s.Color {
+		ink, _ := a.toolInks(t, open())
+		return ink
+	}
+	strong, soft := a.toolLook(cv, t, open)
+	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
+		ui.Show(func() bool { return state() == timeline.ToolRunning }, func() {
+			a.liveWord(ui.Untrack(verb), sizeUI, ink)
+		}, func() {
+			ui.Text(verb).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+		})
+		ui.Text(func() string {
+			cv.state()
+			return t.Summary
+		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
+		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
+			ui.Text(a.ticking(func() time.Time { return t.Started })).Style(meta)
+		}, func() {
+			fact := func() string {
+				cv.state()
+				return toolMeta(t)
+			}
+			ui.Text(fact).Hidden(func() bool { return fact() == "" }).Style(meta)
+		})
 	})
+}
+
+// toolLook is the colors of a tool call's line, of its verb and of the rest
+// of it, as toolInks gives them for the call's state and whether it is
+// unfolded, and the lit colors while the pointer is on the line.
+func (a *App) toolLook(cv *conversation, t *timeline.ToolCall, open func() bool) (verb, rest s.Attr) {
+	look := func(pick func(ink, soft s.Color) s.Color) s.Attr {
+		return s.Of(
+			s.TextColor(func() s.Color {
+				cv.state()
+				return pick(a.toolInks(t, open()))
+			}),
+			s.When(func() bool {
+				cv.state()
+				return !failed(t)
+			}, s.GroupHover(s.TextColor(pick(a.toolInks(t, true))))),
+		)
+	}
+	return look(func(ink, _ s.Color) s.Color { return ink }), look(func(_, soft s.Color) s.Color { return soft })
+}
+
+// failed reports whether a tool call failed or was blocked, which its line
+// shows in red.
+func failed(t *timeline.ToolCall) bool {
+	return t.State == timeline.ToolFailed || t.State == timeline.ToolBlocked
 }
 
 // toolInks are the colors of a line's verb and of the rest of it: muted,
 // one step stronger under the pointer or unfolded, and red for a call that
 // failed.
-func (a *App) toolInks(t *timeline.ToolCall, lit bool) (ink, soft ui.Color) {
+func (a *App) toolInks(t *timeline.ToolCall, lit bool) (ink, soft s.Color) {
 	switch {
-	case t.State == timeline.ToolFailed || t.State == timeline.ToolBlocked:
+	case failed(t):
 		return a.look.bad, a.look.bad
 	case lit:
 		return a.look.text, a.look.text2
@@ -96,16 +144,12 @@ func toolVerb(t *timeline.ToolCall) string {
 // toolMeta is the short fact at the end of a line: how a call that did not
 // complete ended, the lines a change added and removed, a command's exit
 // code, or how long a slow call took. A call that went well and fast says
-// nothing.
-func (a *App) toolMeta(c *ui.Context, t *timeline.ToolCall) string {
+// nothing, and so does one still to end, whose line counts its seconds
+// itself.
+func toolMeta(t *timeline.ToolCall) string {
 	switch t.State {
-	case timeline.ToolPending:
+	case timeline.ToolPending, timeline.ToolRunning:
 		return ""
-	case timeline.ToolRunning:
-		if t.Started.IsZero() {
-			return ""
-		}
-		return a.ticking(c, t.Started)
 	case timeline.ToolCanceled:
 		return "stopped"
 	case timeline.ToolFailed:
@@ -168,22 +212,31 @@ func spillCut(text string) (kept, size string) {
 
 // toolBody builds what a tool call wrote or returned, in a block under its
 // line: its live output while it runs, and its result after. A result too
-// long to keep whole ends with a quiet line that says how much it was.
-func (a *App) toolBody(c *ui.Context, it *timeline.Item) {
-	text := toolOutput(it)
-	if text == "" {
-		text = "No output"
-	}
-	ui.Scroll(c).MaxHeight(toolBodyMax).Radius(radiusControl).Background(a.look.fill).Children(func() {
-		ui.Text(c, text).Selectable().Font("monospace").FontSize(sizeCode).LineHeight(lineHeight).TextColor(a.look.text2).
-			Padding(gapLoose+2, toolPad)
+// long to keep whole ends with a quiet line that says how much it was. It
+// follows the call as it runs and ends.
+func (a *App) toolBody(cv *conversation, it *timeline.Item) {
+	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
+		ui.Text(func() string {
+			cv.state()
+			return orDefault(toolOutput(it), "No output")
+		}).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose+2, toolPad))
 	})
-	if !it.Tool.Spilled {
-		return
+	ui.Show(func() bool {
+		cv.state()
+		return it.Tool.Spilled
+	}, func() {
+		a.labelOf(func() string {
+			cv.state()
+			return spillNote(it.Text)
+		}).Style(s.Padding(gapTight, toolPad, 0, toolPad))
+	})
+}
+
+// spillNote is the quiet line under a result cut for being too long: how
+// much the whole result was, when it says.
+func spillNote(text string) string {
+	if _, size := spillCut(text); size != "" {
+		return "Showing the start of " + size
 	}
-	note := "Showing the start of the result"
-	if _, size := spillCut(it.Text); size != "" {
-		note = "Showing the start of " + size
-	}
-	a.label(c, note).Padding(gapTight, toolPad, 0, toolPad)
+	return "Showing the start of the result"
 }

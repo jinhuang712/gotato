@@ -97,12 +97,15 @@ func TestMeasureHeap(t *testing.T) {
 	base := heapNow(t, "heap-start")
 	history, _ := longEvents(t)
 	w := newLongWindow(history)
-	x, y := float32(sidebarWidth+(snapWidth-sidebarWidth)/2), float32(snapHeight/2)
+	if w.cv.list == nil {
+		t.Fatal("the conversation shows no stream")
+	}
+	at := ui.Point{X: float32(sidebarWidth + (snapWidth-sidebarWidth)/2), Y: float32(snapHeight / 2)}
 	for range measureScrollMax {
 		if first, _ := w.cv.list.Visible(); first == 0 {
 			break
 		}
-		w.tt.Scroll(x, y, 0, -measureScrollStep)
+		w.tt.Scroll(at, 0, -measureScrollStep)
 	}
 	conversation := heapNow(t, "heap-conversation")
 	runtime.KeepAlive(w)
@@ -114,17 +117,21 @@ func TestMeasureHeap(t *testing.T) {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, snapWidth, snapHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded })
-	r.app.settingsShown, r.app.settingsPage = true, pageModels
+	r.until("the catalog loads", r.app.loaded.Peek)
+	r.app.settingsShown.Set(true)
+	r.app.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the provider loads", func() bool { return len(r.app.models.detail.Models) > 0 })
+	r.until("the provider loads", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
+	if r.app.models.list == nil {
+		t.Fatal("the Models page shows no list of models")
+	}
 	for range measureScrollMax {
 		if r.app.models.list.AtEnd() {
 			break
 		}
-		r.tt.Scroll(x, y, 0, measureScrollStep)
+		r.tt.Scroll(at, 0, measureScrollStep)
 	}
-	r.app.models.adding = true
+	r.app.models.adding.Set(true)
 	r.tt.Frame()
 	models := heapNow(t, "heap-models")
 	r.app.ToggleSettings()

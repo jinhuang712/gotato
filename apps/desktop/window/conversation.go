@@ -18,56 +18,102 @@ import (
 // the person did to its view. Its fields are read and written on the UI
 // thread, except inbox, which the goroutine that reads the Daemon fills.
 type conversation struct {
-	id    string
-	state *timeline.State
-	stop  context.CancelFunc
+	id   string
+	stop context.CancelFunc
+	// live holds the state the Events fold into. The state changes in place,
+	// so what changes it tells the signal, and a view reads it with state.
+	live *ui.Signal[*timeline.State]
 
-	list ui.ListState
-	md   markdown.Options
+	// list is the stream's list, once the view made it.
+	list *ui.ListElement[streamRow, string]
+	// theme is the look of the replies' Markdown, once the view made it.
+	theme *markdown.Theme
 	// open holds the items the person unfolded, by their ID, and held those
 	// whose fold the person turned and that still move.
-	open, held map[string]bool
+	open *ui.Set[string]
+	held map[string]bool
 	// folded says the person folded the progress.
-	folded bool
+	folded *ui.Signal[bool]
 	// down says the connection to the Daemon dropped.
-	down bool
+	down *ui.Signal[bool]
 	// problem is what the last message could not do, shown over the composer.
-	problem string
+	problem *ui.Signal[string]
 
 	mu      sync.Mutex
 	inbox   []core.Event
 	waiting bool
 }
 
+// newConversation returns the conversation of a Session with no Event yet.
+func newConversation(id string, stop context.CancelFunc) *conversation {
+	return &conversation{
+		id: id, stop: stop, live: ui.NewSignal(timeline.New()), open: ui.NewSet[string](),
+		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
+	}
+}
+
+// state is what the conversation's Events folded into so far. A binding
+// that calls it runs again after every Event.
+func (cv *conversation) state() *timeline.State { return cv.live.Get() }
+
 // toggle opens or closes the fold of an item, as the person clicked it,
 // and keeps the reader's place while it moves.
 func (cv *conversation) toggle(key string) {
-	cv.open[key] = !cv.open[key]
-	if cv.held == nil {
-		cv.held = map[string]bool{}
-	}
+	cv.open.Toggle(key)
 	cv.held[key] = true
-	cv.list.HoldPlace()
+	cv.holdPlace()
+}
+
+// holdPlace keeps the row under the pointer where it is while the rows
+// around it change height.
+func (cv *conversation) holdPlace() {
+	if cv.list != nil {
+		cv.list.HoldPlace()
+	}
+}
+
+// scrollToEnd shows the end of the conversation.
+func (cv *conversation) scrollToEnd() {
+	if cv.list != nil {
+		cv.list.ScrollToEnd()
+	}
 }
 
 // conv returns the open conversation, or nil for a new one with no Session
-// yet.
+// yet. A binding that calls it follows which one is open.
 func (a *App) conv() *conversation {
-	return a.convs[a.selected]
+	return a.convs[a.selected.Get()]
+}
+
+// convID is the ID of the open conversation, and "" while none is open. It
+// is the key what shows one conversation is made anew by.
+func (a *App) convID() string {
+	if cv := a.conv(); cv != nil {
+		return cv.id
+	}
+	return ""
+}
+
+// focusComposer puts the keyboard in the composer.
+func (a *App) focusComposer() {
+	if a.composer != nil {
+		a.composer.Focus()
+	}
 }
 
 // open shows the conversation of a Session and starts following it.
 func (a *App) open(id string) {
-	a.selected, a.settingsShown = id, false
-	a.pickedModel, a.pickedEffort = "", ""
-	a.composer.Focus()
-	if _, ok := a.convs[id]; ok || a.cfg.Backend == nil {
-		return
+	a.settingsShown.Set(false)
+	a.pickedModel.Set("")
+	a.pickedEffort.Set("")
+	a.focusComposer()
+	if _, ok := a.convs[id]; !ok && a.cfg.Backend != nil {
+		ctx, stop := context.WithCancel(a.ctx)
+		cv := newConversation(id, stop)
+		a.convs[id] = cv
+		go a.follow(ctx, cv)
 	}
-	ctx, stop := context.WithCancel(a.ctx)
-	cv := &conversation{id: id, state: timeline.New(), stop: stop, open: map[string]bool{}}
-	a.convs[id] = cv
-	go a.follow(ctx, cv)
+	a.selected.Set(id)
 }
 
 // follow reads the conversation's Events until ctx ends. It hands them to
@@ -75,11 +121,14 @@ func (a *App) open(id string) {
 func (a *App) follow(ctx context.Context, cv *conversation) {
 	err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
 		Apply: func(e core.Event) { a.deliver(cv, e) },
-		Reset: func() { a.cfg.Post(func() { cv.state = timeline.New() }) },
-		Link:  func(up bool) { a.cfg.Post(func() { cv.down = !up }) },
+		Reset: func() { a.cfg.Post(func() { cv.live.Set(timeline.New()) }) },
+		Link:  func(up bool) { a.cfg.Post(func() { cv.down.Set(!up) }) },
 	})
 	if err != nil && ctx.Err() == nil {
-		a.cfg.Post(func() { cv.down, cv.problem = true, err.Error() })
+		a.cfg.Post(func() {
+			cv.down.Set(true)
+			cv.problem.Set(err.Error())
+		})
 	}
 }
 
@@ -96,22 +145,27 @@ func (a *App) deliver(cv *conversation, e core.Event) {
 	}
 }
 
-// drain folds every queued Event into the state, on the UI thread.
+// drain folds every queued Event into the state, on the UI thread, and
+// tells what shows the state that it changed.
 func (cv *conversation) drain() {
 	cv.mu.Lock()
 	events := cv.inbox
 	cv.inbox, cv.waiting = nil, false
 	cv.mu.Unlock()
+	state := cv.live.Peek()
 	for _, e := range events {
-		cv.state.Apply(e)
+		state.Apply(e)
+	}
+	if len(events) > 0 {
+		cv.live.Notify()
 	}
 }
 
 // send takes the composer's text as the next message.
 func (a *App) send(kind string) {
-	text := a.draft
-	a.draft = ""
-	a.composer.Focus()
+	text := a.draft.Peek()
+	a.draft.Set("")
+	a.focusComposer()
 	a.submit(kind, text)
 }
 
@@ -124,28 +178,31 @@ func (a *App) submit(kind, text string) {
 	}
 	cv := a.conv()
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort()}
-	if cv != nil && cv.state.Run().Running {
+	if cv != nil && cv.state().Run().Running {
 		go a.queue(cv, contract.Message{Kind: kind, Text: text})
 		return
 	}
-	go a.prompt(cv, prompt)
+	go a.prompt(cv, a.workspace.Peek(), prompt)
 }
 
 // prompt starts a Run, creating the conversation's Session first when it
-// has none. It runs off the UI thread.
-func (a *App) prompt(cv *conversation, p contract.Prompt) {
+// has none, in workspace. It runs off the UI thread.
+func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
 	id := ""
 	if cv != nil {
 		id = cv.id
 	} else {
-		info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: a.workspace})
+		info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
 		if err != nil {
-			a.cfg.Post(func() { a.draft, a.problem = p.Text, err.Error() })
+			a.cfg.Post(func() {
+				a.draft.Set(p.Text)
+				a.problem.Set(err.Error())
+			})
 			return
 		}
 		id = info.ID
 		a.cfg.Post(func() {
-			a.sessions = append([]contract.SessionInfo{info}, a.sessions...)
+			a.sessions.Set(append([]contract.SessionInfo{info}, a.sessions.Peek()...))
 			a.open(id)
 		})
 	}
@@ -158,7 +215,8 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	sent, err := a.cfg.Backend.Send(a.ctx, cv.id, m)
 	a.cfg.Post(func() {
 		if err == nil && sent.Queued {
-			cv.state.NoteQueued(models.MessageID(sent.MessageID), m.Text)
+			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), m.Text)
+			cv.live.Notify()
 		}
 		a.sent(cv.id, m.Text, err)
 	})
@@ -171,14 +229,14 @@ func (a *App) sent(id, text string, err error) {
 	if cv == nil {
 		return
 	}
-	cv.problem = ""
+	cv.problem.Set("")
 	if err != nil {
-		cv.problem = err.Error()
-		if a.selected == id && a.draft == "" {
-			a.draft = text
+		cv.problem.Set(err.Error())
+		if a.selected.Peek() == id && a.draft.Peek() == "" {
+			a.draft.Set(text)
 		}
 	}
-	cv.list.ScrollToEnd()
+	cv.scrollToEnd()
 }
 
 // abort stops the Run in flight of the open conversation.
@@ -189,7 +247,7 @@ func (a *App) abort() {
 	}
 	go func() {
 		if err := a.cfg.Backend.Abort(a.ctx, cv.id); err != nil {
-			a.cfg.Post(func() { cv.problem = err.Error() })
+			a.cfg.Post(func() { cv.problem.Set(err.Error()) })
 		}
 	}()
 }

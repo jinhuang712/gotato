@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -13,7 +14,7 @@ import (
 func (r *rig) typingAfter(what string) {
 	r.t.Helper()
 	r.tt.Advance(ended)
-	if !r.typing {
+	if !r.typing() {
 		r.t.Errorf("the composer lost the focus after %s", what)
 	}
 }
@@ -24,7 +25,7 @@ func (r *rig) typingAfter(what string) {
 func TestTheComposerKeepsTheFocus(t *testing.T) {
 	r := newRig(t)
 	r.say("hello", 0)
-	r.pump("the conversation opens", func() bool { return r.app.selected == "s1" })
+	r.pump("the conversation opens", func() bool { return r.app.selected.Peek() == "s1" })
 	r.typingAfter("the first message moved it to the foot")
 	r.tt.Type("more")
 	r.tt.Frame()
@@ -40,13 +41,13 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.typingAfter("a model was picked")
-	if r.app.modelOpen || r.app.pickedModel != "model-b" {
-		t.Errorf("picking a model left the panel open %v with %q", r.app.modelOpen, r.app.pickedModel)
+	if r.app.modelOpen.Peek() || r.app.pickedModel.Peek() != "model-b" {
+		t.Errorf("picking a model left the panel open %v with %q", r.app.modelOpen.Peek(), r.app.pickedModel.Peek())
 	}
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
 	r.typingAfter("Escape closed the panel")
-	r.app.sessions = append(r.app.sessions, contract.SessionInfo{ID: "s2", Title: "Another task"})
+	r.app.sessions.Set(append(slices.Clone(r.app.sessions.Peek()), contract.SessionInfo{ID: "s2", Title: "Another task"}))
 	r.tt.Frame()
 	if err := r.tt.Click("Another task"); err != nil {
 		t.Fatal(err)
@@ -66,7 +67,7 @@ func (r *rig) openModels() {
 		r.t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if !r.app.modelOpen {
+	if !r.app.modelOpen.Peek() {
 		r.t.Fatal("the model panel did not open")
 	}
 }
@@ -79,8 +80,8 @@ func TestTheModelPanelTakesTheKeys(t *testing.T) {
 	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Advance(ended)
-	if r.app.modelOpen || r.app.pickedModel != "model-b" {
-		t.Errorf("Down and Enter left the panel open %v with %q", r.app.modelOpen, r.app.pickedModel)
+	if r.app.modelOpen.Peek() || r.app.pickedModel.Peek() != "model-b" {
+		t.Errorf("Down and Enter left the panel open %v with %q", r.app.modelOpen.Peek(), r.app.pickedModel.Peek())
 	}
 }
 
@@ -92,16 +93,16 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Advance(ended)
-	if r.app.modelOpen {
+	if r.app.modelOpen.Peek() {
 		t.Fatal("Escape left the panel open")
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
 		t.Fatalf("Escape on a panel stopped the Run")
 	}
 	r.openModels()
-	r.tt.ClickAt(rigWidth/2, headerHeight*2)
+	r.tt.ClickAt(ui.Point{X: rigWidth / 2, Y: headerHeight * 2})
 	r.tt.Advance(ended)
-	if r.app.modelOpen {
+	if r.app.modelOpen.Peek() {
 		t.Fatal("a click outside left the panel open")
 	}
 	r.tt.Key(0, ui.KeyEscape)
@@ -113,12 +114,12 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 // composer as from anywhere.
 func TestCommandDownJumpsToTheEnd(t *testing.T) {
 	r := newRig(t)
-	r.tt.SetSize(rigWidth, shortHeight)
+	r.tt.Resize(rigWidth, shortHeight)
 	r.sampleUntil(lastToolResult)
 	r.tt.Advance(ended)
 	cv := r.app.convs["s1"]
 	f := newFilm(t, r.tt, "jump-pill", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: shortHeight})
-	r.tt.Scroll(rigWidth/2+sidebarWidth/2, headerHeight+scrollUp, 0, -scrollUp)
+	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	f.roll(filmFrames / 2)
 	r.tt.Advance(ended)
 	if cv.list.AtEnd() || !r.shows("Jump to latest") {
@@ -140,7 +141,7 @@ func TestTabMovesThroughTheComposer(t *testing.T) {
 	r.running()
 	r.tt.Type("x")
 	r.tt.Frame()
-	if !r.typing {
+	if !r.typing() {
 		t.Fatal("the composer does not hold the focus")
 	}
 	for i, want := range []string{"model-a", "", "Stop", "Ways to send", "Send at the next step"} {

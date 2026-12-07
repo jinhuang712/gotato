@@ -14,7 +14,7 @@ func TestEnterStartsARunInANewConversation(t *testing.T) {
 	r := newRig(t)
 	r.say("hello", 0)
 	r.until("the prompt reaches the Daemon", func() bool {
-		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.selected != ""
+		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.selected.Peek() != ""
 	})
 	if got := r.daemon.created[0].Workspace; got != "/Users/sam" {
 		t.Errorf("the Session was created in %q", got)
@@ -22,11 +22,11 @@ func TestEnterStartsARunInANewConversation(t *testing.T) {
 	if got := r.daemon.prompts[0]; got.Text != "hello" || got.Model != "model-a" || got.Effort != "high" {
 		t.Errorf("the prompt was %+v", got)
 	}
-	if r.app.draft != "" {
-		t.Errorf("the composer still holds %q", r.app.draft)
+	if r.app.draft.Peek() != "" {
+		t.Errorf("the composer still holds %q", r.app.draft.Peek())
 	}
-	if r.app.selected != "s1" {
-		t.Errorf("the new conversation is not open: %q", r.app.selected)
+	if r.app.selected.Peek() != "s1" {
+		t.Errorf("the new conversation is not open: %q", r.app.selected.Peek())
 	}
 }
 
@@ -48,8 +48,8 @@ func TestShiftEnterBreaksTheLine(t *testing.T) {
 	r.tt.Key(ui.Shift, ui.KeyEnter)
 	r.tt.Type("two")
 	r.tt.Frame()
-	if r.app.draft != "one\ntwo" {
-		t.Errorf("the composer holds %q", r.app.draft)
+	if r.app.draft.Peek() != "one\ntwo" {
+		t.Errorf("the composer holds %q", r.app.draft.Peek())
 	}
 	if n := r.daemon.count(func() int { return len(r.daemon.created) }); n != 0 {
 		t.Errorf("a line break sent a message")
@@ -91,15 +91,18 @@ func TestARefusedMessageReturnsToTheComposer(t *testing.T) {
 	r.daemon.refuse = errRefused
 	r.say("hello", 0)
 	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
-	if r.app.draft != "hello" {
-		t.Errorf("the composer holds %q", r.app.draft)
+	if r.app.draft.Peek() != "hello" {
+		t.Errorf("the composer holds %q", r.app.draft.Peek())
 	}
 }
 
 // With no API key the window says so, and still draws.
 func TestNoKeyShowsABanner(t *testing.T) {
 	r := newRig(t)
-	r.app.catalog.KeySet = false
+	r.app.catalog.Update(func(c contract.Catalog) contract.Catalog {
+		c.KeySet = false
+		return c
+	})
 	r.tt.Frame()
 	if !r.shows("No API key") {
 		t.Errorf("the window shows %q", r.tt.Texts())
@@ -111,14 +114,14 @@ func TestNoKeyShowsABanner(t *testing.T) {
 // reply follows it, and a click unfolds its tool calls.
 func TestARunShowsInTheWindow(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := sampleEvents(t)
 	for _, e := range events {
 		r.daemon.events <- e
 	}
 	cv := r.app.convs["s1"]
-	r.until("the reply shows", func() bool { return !cv.state.Run().Running && r.shows("The window now only draws") })
+	r.until("the reply shows", func() bool { return !cv.live.Peek().Run().Running && r.shows("The window now only draws") })
 	if r.shows("apps/desktop/window/chat.go") {
 		t.Errorf("the work is not folded once the reply follows: %q", r.tt.Texts())
 	}
@@ -137,16 +140,14 @@ func TestARunShowsInTheWindow(t *testing.T) {
 // goes back to a new conversation when it was the open one.
 func TestTheRowMenuDeletesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	if err := r.tt.RightClick("A task"); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.tt.ChooseMenuItem("Delete the conversation"); err != nil {
-		t.Fatalf("the row's menu holds %q: %v", r.tt.Menu(), err)
-	}
-	r.until("the conversation closes", func() bool { return r.app.selected == "" })
+	r.pick("Delete the conversation")
+	r.until("the conversation closes", func() bool { return r.app.selected.Peek() == "" })
 	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 1 {
 		t.Errorf("the Daemon was asked to delete %d conversations", n)
 	}

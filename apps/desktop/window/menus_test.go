@@ -22,7 +22,7 @@ func (r *rig) sampled() *conversation {
 		r.daemon.events <- e
 	}
 	cv := r.app.convs["s1"]
-	r.until("the reply shows", func() bool { return !cv.state.Run().Running && r.shows("The window now only draws") })
+	r.until("the reply shows", func() bool { return !cv.live.Peek().Run().Running && r.shows("The window now only draws") })
 	return cv
 }
 
@@ -32,8 +32,15 @@ func (r *rig) choose(at, item string) {
 	if err := r.tt.RightClick(at); err != nil {
 		r.t.Fatal(err)
 	}
-	if err := r.tt.ChooseMenuItem(item); err != nil {
-		r.t.Fatalf("the menu holds %q: %v", r.tt.Menu(), err)
+	r.pick(item)
+}
+
+// pick chooses the item of the menu that shows. The window draws its menus
+// itself, so an item is found as any text of the window is.
+func (r *rig) pick(item string) {
+	r.t.Helper()
+	if err := r.tt.Click(item); err != nil {
+		r.t.Fatalf("the window shows %q: %v", r.tt.Texts(), err)
 	}
 	r.tt.Frame()
 }
@@ -42,10 +49,10 @@ func (r *rig) choose(at, item string) {
 // the Daemon and in the list, and Escape leaves it as it was.
 func TestTheRowMenuRenamesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.tt.Frame()
 	r.choose("A task", "Rename")
-	if r.app.rename.id != "s1" {
+	if r.app.rename.target.Peek().id != "s1" {
 		t.Fatalf("no field shows: %q", r.tt.Texts())
 	}
 	r.tt.Key(ui.Cmd, ui.KeyA)
@@ -56,14 +63,14 @@ func TestTheRowMenuRenamesAConversation(t *testing.T) {
 	if got := r.daemon.renamed[0]; got != "s1: Login bug" {
 		t.Errorf("the Daemon was told %q", got)
 	}
-	if !r.shows("Login bug") || r.app.rename.id != "" {
+	if !r.shows("Login bug") || r.app.rename.target.Peek().id != "" {
 		t.Errorf("the row shows %q", r.tt.Texts())
 	}
 	r.choose("Login bug", "Rename")
 	r.tt.Type("Something else")
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.rename.id != "" || !r.shows("Login bug") || len(r.daemon.renamed) != 1 {
+	if r.app.rename.target.Peek().id != "" || !r.shows("Login bug") || len(r.daemon.renamed) != 1 {
 		t.Errorf("Escape kept a title: %q, %q", r.tt.Texts(), r.daemon.renamed)
 	}
 }
@@ -81,13 +88,10 @@ func TestTheHeaderMenu(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.tt.Frame()
-		if err := r.tt.ChooseMenuItem(item); err != nil {
-			t.Fatalf("the menu holds %q: %v", r.tt.Menu(), err)
-		}
-		r.tt.Frame()
+		r.pick(item)
 	}
 	open("Copy as Markdown")
-	if got, want := r.tt.Clipboard(), conversationMarkdown(cv.state.Items()); got != want || !strings.HasPrefix(got, "> Split") {
+	if got, want := r.tt.Clipboard(), conversationMarkdown(cv.live.Peek().Items()); got != want || !strings.HasPrefix(got, "> Split") {
 		t.Errorf("the clipboard holds %q", got)
 	}
 	open("Export as Markdown…")
@@ -118,10 +122,10 @@ func TestTheHeaderMenuWhileARunGoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
-	if menu := strings.Join(r.tt.Menu(), "|"); strings.Contains(menu, "Export") || !strings.Contains(menu, "Delete") {
-		t.Errorf("the menu holds %q", menu)
+	if menu := strings.Join(r.tt.Texts(), "|"); strings.Contains(menu, "Export") || !strings.Contains(menu, "Delete") {
+		t.Errorf("the window shows %q", menu)
 	}
-	if err := r.tt.ChooseMenuItem("Delete"); err == nil {
+	if err := r.tt.Click("Delete"); err == nil {
 		r.tt.Frame()
 	}
 	r.tt.Advance(snapSettle)
@@ -152,8 +156,8 @@ func TestTheStreamMenus(t *testing.T) {
 		t.Errorf("Copy the output gave %q", got)
 	}
 	r.choose("The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192.", "Quote in the composer")
-	if !strings.HasPrefix(r.app.draft, "> The window now only draws.") {
-		t.Errorf("the draft is %q", r.app.draft)
+	if !strings.HasPrefix(r.app.draft.Peek(), "> The window now only draws.") {
+		t.Errorf("the draft is %q", r.app.draft.Peek())
 	}
 }
 

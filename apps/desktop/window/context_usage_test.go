@@ -13,22 +13,24 @@ import (
 func TestCostOnlyWithRates(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
-	r.app.overviewShown = true
+	r.app.overviewShown.Set(true)
 	r.app.ToggleContext()
 	r.tt.Frame()
 	if r.shows("$") || r.shows("Cost") {
 		t.Fatalf("a cost shows with no rates: %q", r.tt.Texts())
 	}
-	r.app.catalog.Models = append(r.app.catalog.Models, contract.ModelInfo{ID: pricedModel, Rates: &sonnetRates})
+	setCatalogModels(r.app, func(models []contract.ModelInfo) []contract.ModelInfo {
+		return append(models, contract.ModelInfo{ID: pricedModel, Rates: &sonnetRates})
+	})
 	r.tt.Frame()
-	total, ok := r.app.spent(cv.state.Turns())
+	total, ok := r.app.spent(cv.live.Peek().Turns())
 	if !ok || total <= 0 {
 		t.Fatalf("spent = %v %v", total, ok)
 	}
 	if !r.shows("Cost") || !r.shows(money(total)) {
 		t.Errorf("the cost %s does not show: %q", money(total), r.tt.Texts())
 	}
-	if want := timeline.Cost(timeline.Sum(cv.state.Turns()), sonnetRates); money(want) != money(total) {
+	if want := timeline.Cost(timeline.Sum(cv.live.Peek().Turns()), sonnetRates); money(want) != money(total) {
 		t.Errorf("the sum of the requests %s is not the cost of the sum %s", money(total), money(want))
 	}
 }
@@ -53,7 +55,7 @@ func TestFirstTokenShowsUnderASecond(t *testing.T) {
 	cv := r.openPriced()
 	r.app.ToggleContext()
 	r.tt.Frame()
-	for _, turn := range cv.state.Turns() {
+	for _, turn := range cv.live.Peek().Turns() {
 		if turn.FirstToken <= 0 || !r.shows(firstToken(turn.FirstToken)) {
 			t.Errorf("request %d: first token %v does not show: %q", turn.Number, turn.FirstToken, r.tt.Texts())
 		}

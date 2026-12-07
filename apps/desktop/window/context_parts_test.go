@@ -6,6 +6,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 func TestMoneyAndShare(t *testing.T) {
@@ -25,7 +26,10 @@ func TestMoneyAndShare(t *testing.T) {
 // with; a model with none has no cost.
 func TestRatesOf(t *testing.T) {
 	a := sampleApp()
-	a.catalog.Models[2].Rates = &sonnetRates
+	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
+		models[2].Rates = &sonnetRates
+		return models
+	})
 	for model, want := range map[string]bool{pricedModel: true, pricedModel + "-20261101": true, "claude-opus-5-5": false, "": false} {
 		if _, ok := a.ratesOf(model); ok != want {
 			t.Errorf("ratesOf(%q) found %v, want %v", model, ok, want)

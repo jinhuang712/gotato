@@ -16,21 +16,24 @@ func settingsApp(page int, opened, revealed *[]string) *App {
 	a := sampleApp()
 	a.cfg.OpenPath = func(p string) { *opened = append(*opened, p) }
 	a.cfg.Reveal = func(p string) { *revealed = append(*revealed, p) }
-	a.settingsShown, a.settingsPage = true, page
-	a.catalog.Workspace = "/Users/sam/dev/gotato"
-	a.catalog.Rules = []contract.RuleInfo{
+	a.settingsShown.Set(true)
+	a.settingsPage.Set(page)
+	c := a.catalog.Peek()
+	c.Workspace = "/Users/sam/dev/gotato"
+	c.Rules = []contract.RuleInfo{
 		{Layer: "global", Path: "/Users/sam/.config/gotato/AGENTS.md", Bytes: 812},
 		{Layer: "project", Path: "/Users/sam/dev/gotato/AGENTS.md", Bytes: 24_310},
 	}
-	a.catalog.Problems = []string{"/Users/sam/dev/gotato/apps/AGENTS.md is larger than 64 KiB and was cut"}
-	a.catalog.Skills = []contract.SkillInfo{
+	c.Problems = []string{"/Users/sam/dev/gotato/apps/AGENTS.md is larger than 64 KiB and was cut"}
+	c.Skills = []contract.SkillInfo{
 		{Name: "release", Description: "Tag a version, write its notes and check the proxy before pushing the tag.",
 			Layer: "project", Path: "/Users/sam/dev/gotato/.gotato/skills/release/SKILL.md"},
 		{Name: "review", Description: "Read a diff for bugs and broken rules.",
 			Layer: "global", Path: "/Users/sam/.config/gotato/skills/review/SKILL.md"},
 	}
-	a.status = contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
-		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1, Runs: 2}}
+	a.catalog.Set(c)
+	a.status.Set(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
+		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1, Runs: 2}})
 	return a
 }
 
@@ -52,7 +55,7 @@ func TestEscapeLeavesSettings(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.settingsShown || r.shows("Appearance") {
+	if r.app.settingsShown.Peek() || r.shows("Appearance") {
 		t.Errorf("Escape left Settings open")
 	}
 }

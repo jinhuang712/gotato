@@ -180,9 +180,10 @@ func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded })
-	r.app.settingsShown, r.app.settingsPage = true, pageModels
+	r.until("the catalog loads", func() bool { return r.app.loaded.Peek() })
+	r.app.settingsShown.Set(true)
+	r.app.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the provider loads", func() bool { return len(r.app.models.detail.Models) > 0 })
+	r.until("the provider loads", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
 	return r, d
 }

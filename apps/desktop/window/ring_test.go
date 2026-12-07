@@ -18,13 +18,13 @@ func TestRingOpensItsPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
-	if !r.app.showsContext() || r.app.ringOpen {
-		t.Errorf("Open Context left contextShown %v, ringOpen %v", r.app.contextShown, r.app.ringOpen)
+	if !r.app.showsContext() || r.app.ringOpen.Peek() {
+		t.Errorf("Open Context left contextShown %v, ringOpen %v", r.app.contextShown.Peek(), r.app.ringOpen.Peek())
 	}
 }
 
 func TestSnapshotRingPanel(t *testing.T) {
 	a, _ := pricedApp(t)
-	a.ringOpen = true
+	a.ringOpen.Set(true)
 	snap(t, "ring", snapWidth, snapHeight, a.View)
 }

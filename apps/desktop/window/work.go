@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -94,55 +95,66 @@ func quiet(it *timeline.Item) bool {
 	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking
 }
 
-// work builds a run of work. While it goes, every line shows and a line
-// under them says the Run goes on. Once it is over it folds to one line that
-// says how long it took, and a click unfolds its lines; work of one line
-// shows as that line. The lines fold away as the work ends, rather than
-// vanish.
-func (a *App) work(c *ui.Context, cv *conversation, r streamRow) {
-	if len(r.work) == 1 && !r.live {
-		a.workLines(c, cv, r.work)
-		return
-	}
-	key := r.key()
-	open := r.live || cv.open[key]
-	a.fold(c, folding{key: key, open: open, cv: cv}, func(turn float32) {
-		if !r.live {
-			a.workedLine(c, cv, r, turn)
-		}
+// work builds the run of work of the row key, which row reads as it is now.
+// While it goes, every line shows and a line under them says the Run goes
+// on. Once it is over it folds to one line that says how long it took, and a
+// click unfolds its lines; work of one line shows as that line. The lines
+// fold away as the work ends, rather than vanish.
+func (a *App) work(cv *conversation, key string, row func() streamRow) {
+	ui.Show(func() bool {
+		r := row()
+		return len(r.work) == 1 && !r.live
 	}, func() {
-		ui.Column(c).Gap(workGap).Children(func() { a.workLines(c, cv, r.work) })
+		a.item(cv, ui.Untrack(row).work[0])
+	}, func() {
+		a.workFold(cv, key, row)
 	})
-	if r.live {
-		a.working(c, cv, r.work)
+}
+
+// workFold builds a run of work as a fold: open while it goes, and as the
+// person left it once it is over.
+func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
+	live := func() bool { return row().live }
+	open := func() bool { return live() || cv.open.Has(key) }
+	a.fold(folding{key: key, open: open, cv: cv}, func(shown *ui.Animated) {
+		ui.Show(func() bool { return !live() }, func() { a.workedLine(cv, key, row, shown) })
+	}, func() {
+		ui.Column().Style(style.Gap(workGap)).Children(func() {
+			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
+				a.item(cv, it)
+			})
+		})
+	})
+	ui.Show(func() bool { return showsWorking(row()) }, func() { a.working(cv) })
+}
+
+// showsWorking reports whether the line that says the Run goes on shows
+// under a run of work: it goes, and no tool call of it is running, which
+// says so itself.
+func showsWorking(r streamRow) bool {
+	if !r.live {
+		return false
 	}
+	n := len(r.work)
+	return n == 0 || r.work[n-1].Kind != timeline.ItemTool || r.work[n-1].Tool.State != timeline.ToolRunning
 }
 
 // workedLine builds the one line that work which is over folds to, with a
-// chevron that turns as far as turn says the lines are open. A click opens
+// chevron that turns as far as shown says the lines are open. A click opens
 // or closes them.
-func (a *App) workedLine(c *ui.Context, cv *conversation, r streamRow, turn float32) {
-	key := r.key()
-	open := cv.open[key]
-	line := ui.ButtonBase(c.Key("worked")).AlignSelf(ui.Start).Height(toolRow).Gap(gapTight).FontSize(sizeUI).TextColor(a.look.muted)
-	if open || line.Hovered() {
-		line.TextColor(a.look.text2)
-	}
+func (a *App) workedLine(cv *conversation, key string, row func() streamRow, shown *ui.Animated) {
+	open := func() bool { return cv.open.Has(key) }
+	line := ui.ButtonBase().Key("worked").Style(style.AlignSelf(style.Start), style.Height(toolRow), style.Gap(gapTight), style.FontSize(sizeUI),
+		style.TextColor(a.look.muted), style.When(open, style.TextColor(a.look.text2)), style.Hover(style.TextColor(a.look.text2)))
 	line.Children(func() {
-		ui.Text(c, workedLabel(r)).SingleLine()
-		ui.Icon(c, iconRight).Size(iconSize-4, iconSize-4).Rotate(quarterTurn * turn)
+		ui.Text(func() string { return workedLabel(row()) }).Style(style.SingleLine(true))
+		ui.Icon(iconRight).Style(style.Width(iconSize-4), style.Height(iconSize-4), ui.LivePose(func() style.Transform {
+			return style.Transform{Rotate: quarterTurn * shown.Get()}
+		}))
 	})
-	if line.Clicked() {
+	line.OnClick(func() {
 		cv.toggle(key)
-	}
-}
-
-// workLines builds the lines of a run of work, one for each tool call and
-// each piece of reasoning.
-func (a *App) workLines(c *ui.Context, cv *conversation, work []*timeline.Item) {
-	for _, it := range work {
-		a.item(c, cv, it)
-	}
+	})
 }
 
 // workedLabel is the one line that work which is over folds to.
@@ -155,45 +167,54 @@ func workedLabel(r streamRow) string {
 	return "Worked"
 }
 
-// working builds the line under live work when no tool call is running: the
-// Run goes on, and the line says for how long. A running tool call says so
-// itself.
-func (a *App) working(c *ui.Context, cv *conversation, work []*timeline.Item) {
-	if n := len(work); n > 0 && work[n-1].Kind == timeline.ItemTool && work[n-1].Tool.State == timeline.ToolRunning {
-		return
-	}
-	run := cv.state.Run()
-	word := "Working"
-	if run.Activity == timeline.ActivityCompacting {
-		word = "Compacting"
-	}
-	ui.Row(c).Height(toolRow).Gap(gapLoose).Children(func() {
-		a.liveWord(c, word, sizeUI, a.look.text2)
-		if !run.StartedAt.IsZero() {
-			ui.Text(c, a.ticking(c, run.StartedAt)).FontSize(sizeCaption).TextColor(a.look.muted).
-				SingleLine().FontFeatures("tnum")
-		}
+// working builds the line under live work: the Run goes on, and the line
+// says for how long.
+func (a *App) working(cv *conversation) {
+	run := func() timeline.Run { return cv.state().Run() }
+	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
+		ink := func() style.Color { return a.look.text2 }
+		ui.Show(func() bool { return run().Activity == timeline.ActivityCompacting }, func() {
+			a.liveWord("Compacting", sizeUI, ink)
+		}, func() {
+			a.liveWord("Working", sizeUI, ink)
+		})
+		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
+			ui.Text(a.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))
+		})
 	})
 }
 
-// ticking is how long ago since was, as seconds writes it, and asks for the
-// view to be built again when the next second is written.
-func (a *App) ticking(c *ui.Context, since time.Time) string {
-	took := a.cfg.Now().Sub(since)
-	c.After(time.Second - took%time.Second)
-	return seconds(took)
+// ticking returns a text of how long ago since was, as seconds writes it,
+// which is written again as each second passes for as long as what calls it
+// shows.
+func (a *App) ticking(since func() time.Time) func() string {
+	c := ui.Current()
+	now := ui.NewSignal(a.cfg.Now())
+	var cancel func()
+	var tick func()
+	next := func(at time.Time) {
+		took := at.Sub(ui.Untrack(since))
+		cancel = c.After(time.Second-took%time.Second, tick)
+	}
+	tick = func() {
+		at := a.cfg.Now()
+		now.Set(at)
+		next(at)
+	}
+	next(now.Peek())
+	ui.OnCleanup(func() { cancel() })
+	return func() string { return seconds(now.Get().Sub(since())) }
 }
 
 // liveWord builds a word of live work that pulses: it fades and comes back,
-// once every pulseEvery. The word paints itself at each step, so a pulse
-// draws only the word again and builds nothing.
-func (a *App) liveWord(c *ui.Context, word string, size float32, ink ui.Color) ui.Element {
-	span := ui.Span{Text: word, Size: size, Color: ink}
-	w, h := c.MeasureText(0, span)
-	return ui.Box(c).Size(w, h).Shrink(0).Label(word).Draw(func(p *ui.Painter, r ui.Rect) {
-		s := span
-		s.Color = ink.Alpha(pulseAt(p.Now()))
-		p.RichText(r.X, r.Y, r.W+1, s)
+// once every pulseEvery, in the color ink gives as it paints. The word
+// paints itself at each step, so a pulse draws only the word again and
+// builds nothing.
+func (a *App) liveWord(word string, size float32, ink func() style.Color) ui.Element {
+	shaped := ui.ShapeText(word, style.FontSize(size), 0)
+	return ui.Box().Style(style.Width(shaped.Width), style.Height(shaped.Height), style.NoShrink(true)).Label(word).Draw(func(p *ui.Painter, r ui.Rect) {
+		color := ui.Untrack(ink).Alpha(pulseAt(p.Now()))
+		p.RichText(r.X, r.Y, r.W+1, ui.Span{Text: word, Style: style.Of(style.FontSize(size), style.TextColor(color))})
 		pulseNext(p)
 	})
 }
@@ -202,7 +223,7 @@ func (a *App) liveWord(c *ui.Context, word string, size float32, ink ui.Color) u
 // the pulse, on steps every pulse shares, so that the live line and the
 // sidebar's dot are painted in the same frames.
 func pulseNext(p *ui.Painter) {
-	p.After(pulseStep - time.Duration(p.Now().UnixNano())%pulseStep)
+	p.RepaintAfter(pulseStep - time.Duration(p.Now().UnixNano())%pulseStep)
 }
 
 // pulseAt is how strong live work is drawn at a moment: it fades and comes

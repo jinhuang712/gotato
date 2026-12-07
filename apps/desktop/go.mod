@@ -3,7 +3,7 @@ module github.com/jinhuang712/gotato/apps/desktop
 go 1.27.4
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.2
 	github.com/jinhuang712/gotato v0.3.0
 	github.com/jinhuang712/gotato/harness v0.0.0
 	github.com/jinhuang712/gotato/models v0.0.0

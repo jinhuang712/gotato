@@ -1,8 +1,11 @@
 package window
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// The sizes every view draws with, in points.
+)
 
-// The sizes every view draws with, in points.
 const (
 	// radiusControl rounds a button, a row and a small block.
 	radiusControl = 10
@@ -51,51 +54,51 @@ const (
 	alphaGlint = 0.05
 )
 
-// look is the colors of one appearance. The window is one ground: the side
-// panes and the conversation share it, and a hairline parts them. Every gray
-// is one neutral ink at an opacity, a block is filled and has no border, and
-// the primary action is drawn in the text color.
+// look is the colors every view draws with. The window is one ground: the
+// side panes and the conversation share it, and a hairline parts them. Every
+// gray is one neutral ink at an opacity, a block is filled and has no border,
+// and the primary action is drawn in the text color. Each color is a pair,
+// light and dark, which shows as the window's theme says while it paints, so
+// a style holding one follows the appearance with no binding.
 type look struct {
-	dark bool
 	// canvas is the conversation's ground, chrome the side panes', and raised
 	// the ground of what floats over them.
-	canvas, chrome, raised ui.Color
+	canvas, chrome, raised s.Color
 	// text, text2 and muted are the three levels of text.
-	text, text2, muted ui.Color
+	text, text2, muted s.Color
 	// fill and fill2 fill blocks; line and line2 separate rows.
-	fill, fill2, line, line2 ui.Color
+	fill, fill2, line, line2 s.Color
 	// solid is the primary action and onSolid the text on it.
-	solid, onSolid ui.Color
+	solid, onSolid s.Color
 	// ok, warn and bad mark states; warnSoft and badSoft are their grounds.
-	ok, warn, warnSoft, bad, badSoft ui.Color
+	ok, warn, warnSoft, bad, badSoft s.Color
 	// shadow is the shadow under the composer and the popovers, and glint
 	// the light on their upper edge.
-	shadow, glint ui.Color
+	shadow, glint s.Color
 }
 
 // lightLook is the light appearance.
 func lightLook() *look {
-	ink := ui.Hex("#1a1a1b")
+	ink := s.Hex("#1a1a1b")
 	l := inked(ink, ink)
-	l.canvas, l.chrome, l.raised = ui.Hex("#ffffff"), ui.Hex("#ffffff"), ui.Hex("#ffffff")
-	l.solid, l.onSolid = ui.Hex("#1a1a1b"), ui.Hex("#ffffff")
-	l.glint = ui.RGBA(1, 1, 1, 0)
-	l.ok, l.warn, l.bad = ui.Hex("#1d9a55"), ui.Hex("#a86400"), ui.Hex("#cf2f38")
-	l.warnSoft, l.badSoft = ui.Hex("#fff5dd"), ui.Hex("#fdeeee")
-	l.shadow = ui.RGBA(0, 0, 0, shadowLight)
+	l.canvas, l.chrome, l.raised = s.Hex("#ffffff"), s.Hex("#ffffff"), s.Hex("#ffffff")
+	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
+	l.glint = s.RGBA(1, 1, 1, 0)
+	l.ok, l.warn, l.bad = s.Hex("#1d9a55"), s.Hex("#a86400"), s.Hex("#cf2f38")
+	l.warnSoft, l.badSoft = s.Hex("#fff5dd"), s.Hex("#fdeeee")
+	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
 
 // darkLook is the dark appearance.
 func darkLook() *look {
-	l := inked(ui.Hex("#ededed"), ui.Hex("#ffffff"))
-	l.dark = true
-	l.canvas, l.chrome, l.raised = ui.Hex("#1e1e1f"), ui.Hex("#1e1e1f"), ui.Hex("#2a2a2c")
-	l.solid, l.onSolid = ui.Hex("#f2f2f2"), ui.Hex("#111111")
-	l.glint = ui.RGBA(1, 1, 1, alphaGlint)
-	l.ok, l.warn, l.bad = ui.Hex("#46cf85"), ui.Hex("#f0b343"), ui.Hex("#f47a80")
-	l.warnSoft, l.badSoft = ui.Hex("#2a2110"), ui.Hex("#2b1517")
-	l.shadow = ui.RGBA(0, 0, 0, shadowDark)
+	l := inked(s.Hex("#ededed"), s.Hex("#ffffff"))
+	l.canvas, l.chrome, l.raised = s.Hex("#1e1e1f"), s.Hex("#1e1e1f"), s.Hex("#2a2a2c")
+	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
+	l.glint = s.RGBA(1, 1, 1, alphaGlint)
+	l.ok, l.warn, l.bad = s.Hex("#46cf85"), s.Hex("#f0b343"), s.Hex("#f47a80")
+	l.warnSoft, l.badSoft = s.Hex("#2a2110"), s.Hex("#2b1517")
+	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }
 
@@ -108,7 +111,7 @@ const (
 
 // inked derives the grays from the text color and from the ink that fills
 // and separates.
-func inked(text, ink ui.Color) *look {
+func inked(text, ink s.Color) *look {
 	return &look{
 		text:  text,
 		text2: text.Alpha(alphaSecond),
@@ -120,12 +123,31 @@ func inked(text, ink ui.Color) *look {
 	}
 }
 
-// theme is the toolkit's theme of the look, which its own widgets draw with.
-func (l *look) theme() *ui.Theme {
-	t := ui.LightTheme()
-	if l.dark {
-		t = ui.DarkTheme()
+// paired joins the two appearances into the one look the views draw with.
+func paired(l, d *look) *look {
+	p := s.LightDark
+	return &look{
+		canvas: p(l.canvas, d.canvas), chrome: p(l.chrome, d.chrome), raised: p(l.raised, d.raised),
+		text: p(l.text, d.text), text2: p(l.text2, d.text2), muted: p(l.muted, d.muted),
+		fill: p(l.fill, d.fill), fill2: p(l.fill2, d.fill2), line: p(l.line, d.line), line2: p(l.line2, d.line2),
+		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
+		ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), warnSoft: p(l.warnSoft, d.warnSoft),
+		bad: p(l.bad, d.bad), badSoft: p(l.badSoft, d.badSoft),
+		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint),
 	}
+}
+
+// The two appearances, their toolkit themes, and the look every view draws
+// with. They are made once: the toolkit tells a fixed number of pairs apart.
+var (
+	lightColors, darkColors = lightLook(), darkLook()
+	lightTheme, darkTheme   = lightColors.theme(ui.LightTheme()), darkColors.theme(ui.DarkTheme())
+	colors                  = paired(lightColors, darkColors)
+)
+
+// theme is the toolkit's theme of one appearance, which its own widgets draw
+// with: t, the toolkit's own theme of that appearance, in the look's colors.
+func (l *look) theme(t *ui.Theme) *ui.Theme {
 	t.Background, t.Surface, t.SurfaceHover, t.SurfacePressed = l.canvas, l.fill, l.fill2, l.line2
 	t.Border, t.Text, t.TextMuted = l.line2, l.text, l.muted
 	t.Accent, t.AccentHover, t.AccentPressed, t.AccentText = l.solid, l.solid, l.solid, l.onSolid
@@ -138,21 +160,19 @@ func (l *look) theme() *ui.Theme {
 	return t
 }
 
-// useLook picks the look of the theme the person chose, "light" or "dark",
-// or the one that follows the system's appearance, and themes the frame with
-// it. The system's appearance is read before the frame is themed.
-func useLook(c *ui.Context, theme string) *look {
-	dark := c.Theme().Dark
-	switch theme {
-	case "light":
-		dark = false
-	case "dark":
-		dark = true
-	}
-	l := lightLook()
-	if dark {
-		l = darkLook()
-	}
-	c.SetTheme(l.theme())
-	return l
+// followTheme themes the window as the person chose, "light" or "dark", or
+// as the system's appearance says, and again when the choice changes.
+func (a *App) followTheme() {
+	c := ui.Current()
+	c.SetThemes(lightTheme, darkTheme)
+	ui.Effect(func() {
+		switch a.prefs.Get().Theme {
+		case "light":
+			c.SetTheme(lightTheme)
+		case "dark":
+			c.SetTheme(darkTheme)
+		default:
+			c.SetTheme(nil)
+		}
+	})
 }

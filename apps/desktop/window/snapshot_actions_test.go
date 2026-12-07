@@ -9,7 +9,7 @@ import (
 func TestSnapshotHeaderMenu(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
 	a.cfg.SaveFile = func(string, []byte) {}
-	a.moreOpen = true
+	a.moreOpen.Set(true)
 	snap(t, "header-menu", snapWidth, snapHeight, a.View)
 }
 
@@ -21,7 +21,10 @@ func TestSnapshotRenaming(t *testing.T) {
 
 func TestSnapshotFind(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.find = finder{open: true, query: "chat.go", at: 1, moved: true}
+	a.find.open.Set(true)
+	a.find.query.Set("chat.go")
+	a.find.at.Set(1)
+	a.find.moves.Set(1)
 	snap(t, "find", snapWidth, snapHeight, a.View)
 }
 

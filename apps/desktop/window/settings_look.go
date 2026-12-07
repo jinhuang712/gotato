@@ -3,6 +3,7 @@ package window
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -49,52 +50,53 @@ var shortcutGroups = [][]shortcut{
 
 // appearancePage builds the person's choices of the window's look, each
 // applied and kept at once.
-func (a *App) appearancePage(c *ui.Context) {
-	a.group(c, "appearance", func() {
-		a.controlRow(c, "theme", "Theme", func() {
-			if i, ok := a.segmented(c, themes, a.prefs.Theme, "System", "Light", "Dark"); ok {
-				p := a.prefs
-				p.Theme = themes[i]
-				a.setPrefs(p)
-			}
+func (a *App) appearancePage() {
+	a.group("appearance", func() {
+		a.controlRow("theme", "Theme", func() {
+			a.segmented(themes, func(p *Prefs) *string { return &p.Theme }, "System", "Light", "Dark")
 		})
-		a.controlRow(c, "size", "Text size", func() {
-			if i, ok := a.segmented(c, textSizes, a.prefs.TextSize, "Small", "Default", "Large"); ok {
-				p := a.prefs
-				p.TextSize = textSizes[i]
-				a.setPrefs(p)
-			}
+		a.controlRow("size", "Text size", func() {
+			a.segmented(textSizes, func(p *Prefs) *string { return &p.TextSize }, "Small", "Default", "Large")
 		})
-		a.controlRow(c, "wrap", "Wrap long code lines", func() {
-			on := a.prefs.WrapCode
-			a.onOff(c, "wrap-switch", &on, "Wrap long code lines")
-			if on != a.prefs.WrapCode {
-				p := a.prefs
-				p.WrapCode = on
-				a.setPrefs(p)
-			}
+		a.controlRow("wrap", "Wrap long code lines", func() {
+			on := ui.NewSignal(a.prefs.Peek().WrapCode)
+			ui.Watch(func() bool { return a.prefs.Get().WrapCode }, func(v, _ bool) { on.Set(v) })
+			ui.Watch(on.Get, func(v, _ bool) {
+				if p := a.prefs.Peek(); p.WrapCode != v {
+					p.WrapCode = v
+					a.setPrefs(p)
+				}
+			})
+			a.onOff("wrap-switch", on, "Wrap long code lines")
 		})
 	})
 }
 
 // segmented builds a segmented control over values, with one label each,
-// and reports the index the person picked when it is not the current one.
-func (a *App) segmented(c *ui.Context, values []string, current string, labels ...string) (int, bool) {
-	i := max(slices.Index(values, current), 0)
-	was := i
-	ui.Segmented(c, &i, labels...).FontSize(sizeUI).FillEqually().Width(segmentedWidth)
-	return i, i != was
+// that shows the preference field gives and sets it to the value the person
+// picks.
+func (a *App) segmented(values []string, field func(p *Prefs) *string, labels ...string) {
+	index := func(p Prefs) int { return max(slices.Index(values, *field(&p)), 0) }
+	i := ui.NewSignal(index(a.prefs.Peek()))
+	ui.Watch(func() int { return index(a.prefs.Get()) }, func(v, _ int) { i.Set(v) })
+	ui.Watch(i.Get, func(v, _ int) {
+		if p := a.prefs.Peek(); *field(&p) != values[v] {
+			*field(&p) = values[v]
+			a.setPrefs(p)
+		}
+	})
+	ui.Segmented(i, labels...).FillEqually().Style(style.FontSize(sizeUI), style.Width(segmentedWidth))
 }
 
 // shortcutsPage lists every key the window takes: the action on the left
 // and its keys on the right.
-func (a *App) shortcutsPage(c *ui.Context) {
+func (a *App) shortcutsPage() {
 	for g, group := range shortcutGroups {
-		a.group(c, "keys"+string(rune('a'+g)), func() {
+		a.group("keys"+string(rune('a'+g)), func() {
 			for _, s := range group {
-				ui.Row(c.Key(s.action)).MinHeight(settingRowHeight).PaddingY(settingRowPad).Gap(gapLoose * 2).Children(func() {
-					ui.Text(c, s.action).FontSize(sizeUI).Grow(1).MinWidth(0)
-					a.keycaps(c, s.keys)
+				ui.Row().Key(s.action).Style(style.MinHeight(settingRowHeight), style.Padding(settingRowPad, 0, settingRowPad, 0), style.Gap(gapLoose*2)).Children(func() {
+					ui.Text(s.action).Style(style.FontSize(sizeUI), style.Grow(1), style.MinWidth(0))
+					a.keycaps(s.keys)
 				})
 			}
 		})
@@ -102,12 +104,11 @@ func (a *App) shortcutsPage(c *ui.Context) {
 }
 
 // keycaps builds the keys of a shortcut as small filled caps.
-func (a *App) keycaps(c *ui.Context, keys []string) {
-	ui.Row(c).Shrink(0).Gap(capGap).Children(func() {
+func (a *App) keycaps(keys []string) {
+	ui.Row().Style(style.NoShrink(true), style.Gap(capGap)).Children(func() {
 		for _, k := range keys {
-			ui.Box(c).Height(capHeight).MinWidth(capHeight).PaddingX(capPad).Center().Radius(capRadius).
-				Background(a.look.fill2).Children(func() {
-				ui.Text(c, k).FontSize(sizeCaption).TextColor(a.look.text2).SingleLine()
+			ui.Box().Style(style.Height(capHeight), style.MinWidth(capHeight), style.Padding(0, capPad, 0, capPad), style.Align(style.Center), style.Justify(style.Center), style.Radius(capRadius), style.Background(a.look.fill2)).Children(func() {
+				ui.Text(k).Style(style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.SingleLine(true))
 			})
 		}
 	})

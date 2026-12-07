@@ -42,7 +42,7 @@ func TestModelsPageListsAndSelectsProviders(t *testing.T) {
 	if !r.shows("Haiku 5.5") || !r.shows("1M, $0.10, $0.50") || !r.shows("Default") {
 		t.Errorf("the open provider's models do not show: %q", r.tt.Texts())
 	}
-	r.click("OpenRouter", func() bool { return r.app.models.detail.Provider.ID == "openrouter" })
+	r.click("OpenRouter", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
 	if !r.shows("Add key") || r.shows("Haiku 5.5") {
 		t.Errorf("OpenRouter is not open: %q", r.tt.Texts())
 	}
@@ -52,7 +52,7 @@ func TestModelsPageListsAndSelectsProviders(t *testing.T) {
 // is never drawn.
 func TestSavingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 	r, d := newModelsRig(t)
-	r.click("OpenRouter", func() bool { return r.app.models.detail.Provider.ID == "openrouter" })
+	r.click("OpenRouter", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
 	r.click("Add key", func() bool { return true })
 	r.tt.Type("sk-made-up-42")
 	r.tt.Frame()
@@ -69,7 +69,7 @@ func TestSavingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 			t.Errorf("the Daemon got %q", d.keys)
 		}
 	})
-	if r.app.models.keyDraft != "" || r.app.models.keyOpen {
+	if r.app.models.keyDraft.Peek() != "" || r.app.models.keyOpen.Peek() {
 		t.Errorf("the field still holds the key")
 	}
 }
@@ -82,8 +82,7 @@ func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 	if !ok {
 		t.Fatalf("no switch for Opus 5.5")
 	}
-	r.tt.ClickAt(toggle.Bounds.X+toggle.Bounds.W/2, toggle.Bounds.Y+toggle.Bounds.H/2)
-	r.tt.Frame()
+	r.tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	r.until("the switch", func() bool {
 		var n int
 		d.locked(func() { n = len(d.shown) })
@@ -131,7 +130,7 @@ func TestRefreshTheCatalog(t *testing.T) {
 	}
 	r.click("Refresh the catalog", func() bool { return refreshed() == 1 })
 	d.locked(func() { d.refused = errNoSource })
-	r.click("Refresh the catalog", func() bool { return r.app.models.problem != "" })
+	r.click("Refresh the catalog", func() bool { return r.app.models.problem.Peek() != "" })
 	r.tt.Frame()
 	if !r.shows("The catalog could not be refreshed") {
 		t.Errorf("a failed refresh says nothing: %q", r.tt.Texts())
@@ -151,11 +150,15 @@ func TestAddAProvider(t *testing.T) {
 	if !r.shows("Mistral") || r.shows("Groq") {
 		t.Errorf("search for mis shows %q", r.tt.Texts())
 	}
-	r.click("Add", func() bool { return r.app.models.selected == "mistral" && !r.app.models.adding })
+	r.click("Add", func() bool { return r.app.models.selected.Peek() == "mistral" && !r.app.models.adding.Peek() })
 	r.click("Add a provider", func() bool { return true })
-	r.app.models.own = ownProvider{name: "My gateway", endpoint: "https://gw.example/v1/chat/completions", variable: "GW_KEY", models: "small, large"}
+	own := r.app.models.own
+	own.name.Set("My gateway")
+	own.endpoint.Set("https://gw.example/v1/chat/completions")
+	own.variable.Set("GW_KEY")
+	own.models.Set("small, large")
 	r.tt.Frame()
-	r.click("Add the provider", func() bool { return r.app.models.selected == "own" })
+	r.click("Add the provider", func() bool { return r.app.models.selected.Peek() == "own" })
 	d.locked(func() {
 		want := contract.NewProvider{Name: "My gateway", Wire: "openai-chat-completions", Endpoint: "https://gw.example/v1/chat/completions",
 			KeyVariable: "GW_KEY", Models: []string{"small", "large"}}
@@ -190,10 +193,10 @@ func TestClosingSettingsLetsTheModelsGo(t *testing.T) {
 	r, _ := newModelsRig(t)
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	if n := len(r.app.models.detail.Models); n != 0 {
+	if n := len(r.app.models.detail.Peek().Models); n != 0 {
 		t.Fatalf("with Settings closed the window keeps %d models", n)
 	}
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	r.until("the provider loads again", func() bool { return len(r.app.models.detail.Models) > 0 })
+	r.until("the provider loads again", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
 }

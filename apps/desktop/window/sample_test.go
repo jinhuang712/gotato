@@ -3,6 +3,7 @@ package window
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -105,18 +105,24 @@ func sampleEvents(t *testing.T) []core.Event {
 func sampleConversation(t *testing.T, stop func(e core.Event) bool) (*App, *conversation) {
 	t.Helper()
 	a := sampleApp()
-	cv := &conversation{id: "s1", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
+	cv := newConversation("s1", func() {})
+	state := cv.live.Peek()
 	for _, e := range sampleEvents(t) {
-		cv.state.Apply(e)
+		state.Apply(e)
 		if stop != nil && stop(e) {
 			break
 		}
 	}
-	a.convs["s1"], a.selected = cv, "s1"
-	now := cv.state.Run().StartedAt.Add(14 * time.Second)
-	for i := range a.sessions {
-		a.sessions[i].UpdatedAt = now.Add(a.sessions[i].UpdatedAt.Sub(fixedNow))
-	}
+	a.convs["s1"] = cv
+	a.selected.Set("s1")
+	now := state.Run().StartedAt.Add(14 * time.Second)
+	a.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
+		list = slices.Clone(list)
+		for i := range list {
+			list[i].UpdatedAt = now.Add(list[i].UpdatedAt.Sub(fixedNow))
+		}
+		return list
+	})
 	a.cfg.Now = func() time.Time { return now }
 	return a, cv
 }

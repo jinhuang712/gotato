@@ -43,10 +43,12 @@ const modelSeparator = "/"
 
 // modelInfo is the catalog's entry of a model: of its whole ID, or of an ID
 // with no provider, as a conversation made before IDs named providers keeps
-// it, the first model of that name.
+// it, the first model of that name. A binding that calls it follows the
+// catalog.
 func (a *App) modelInfo(id string) (contract.ModelInfo, bool) {
+	models := a.catalog.Get().Models
 	for _, exact := range []bool{true, false} {
-		for _, m := range a.catalog.Models {
+		for _, m := range models {
 			_, name, _ := strings.Cut(m.ID, modelSeparator)
 			if m.ID == id || (!exact && id != "" && name == id) {
 				return m, true

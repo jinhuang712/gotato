@@ -111,14 +111,15 @@ const prefsDirMode = 0o755
 
 // setPrefs applies p at once and keeps it.
 func (a *App) setPrefs(p Prefs) {
-	a.prefs = p
+	a.prefs.Set(p)
 	// [LIMITATION] a preference that could not be kept still applies until the window closes.
 	_ = savePrefs(a.cfg.PrefsPath, p)
 }
 
-// bodySize is the size of the conversation's text the person chose.
+// bodySize is the size of the conversation's text the person chose. A
+// binding that calls it follows the choice.
 func (a *App) bodySize() float32 {
-	switch a.prefs.TextSize {
+	switch a.prefs.Get().TextSize {
 	case "small":
 		return bodySmall
 	case "large":

@@ -26,7 +26,7 @@ const (
 // stop reports true for, and returns the Events that follow it.
 func (r *rig) sampleUntil(stop func(e core.Event) bool) []core.Event {
 	r.t.Helper()
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	events := sampleEvents(r.t)
@@ -92,7 +92,7 @@ func place(t *testing.T, tt *ui.Tester, text string) float32 {
 func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 	r := newRig(t)
 	r.tt.SetScale(snapScale)
-	r.tt.SetSize(rigWidth, tallHeight)
+	r.tt.Resize(rigWidth, tallHeight)
 	rest := r.sampleUntil(lastToolResult)
 	f := newFilm(t, r.tt, "reply-streams", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: rigHeight / 2})
 	for _, e := range rest {
@@ -140,10 +140,10 @@ func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 // their place: the line at the top of the view stays where it was.
 func TestWorkFoldingAwayHoldsTheReadersPlace(t *testing.T) {
 	r := newRig(t)
-	r.tt.SetSize(rigWidth, shortHeight)
+	r.tt.Resize(rigWidth, shortHeight)
 	rest := r.sampleUntil(lastToolResult)
 	r.tt.Advance(ended)
-	r.tt.Scroll(rigWidth/2+sidebarWidth/2, headerHeight+scrollUp, 0, -scrollUp)
+	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
 	if r.app.convs["s1"].list.AtEnd() {
 		t.Fatal("the view did not scroll up")
@@ -176,7 +176,7 @@ const (
 // rather than jumps, and the line clicked stays under the pointer.
 func TestAFoldOpensOverItsTime(t *testing.T) {
 	r := newRig(t)
-	r.tt.SetSize(rigWidth, tallHeight)
+	r.tt.Resize(rigWidth, tallHeight)
 	rest := r.sampleUntil(lastToolResult)
 	for _, e := range rest {
 		r.feed(e)
@@ -211,18 +211,17 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 	}
 }
 
-// The live line of a Run pulses without building the view: a second of it
-// builds the view at most for the seconds it shows, and the line still
-// changes from step to step.
-func TestTheLiveLinePulsesWithoutBuildingTheView(t *testing.T) {
+// The live line of a Run pulses without making an element: a second of it
+// creates no node, and the line still changes from step to step.
+func TestTheLiveLinePulsesWithoutMakingElements(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	word, ok := r.tt.Find("Working")
 	if !ok {
 		t.Fatalf("the window does not show the live line: %q", r.tt.Texts())
 	}
-	builds, looks := r.builds, 0
+	before, looks := r.tt.Stats(), 0
 	last := rows(r.tt, word.Y, word.Y+word.H)
 	for range pulseSteps {
 		r.tt.Advance(time.Second / pulseSteps)
@@ -232,23 +231,19 @@ func TestTheLiveLinePulsesWithoutBuildingTheView(t *testing.T) {
 		}
 		last = now
 	}
-	builds = r.builds - builds
-	t.Logf("a second of the live line: %d builds, %d of %d steps changed it", builds, looks, pulseSteps)
-	if builds > liveBuilds {
-		t.Errorf("a second of the live line built the view %d times", builds)
+	after := r.tt.Stats()
+	t.Logf("a second of the live line: %d frames, %d nodes made, %d bindings run, %d of %d steps changed it",
+		after.Frames-before.Frames, after.Made-before.Made, after.Bindings-before.Bindings, looks, pulseSteps)
+	if after.Made != before.Made {
+		t.Errorf("a second of the live line made %d nodes", after.Made-before.Made)
 	}
 	if looks < pulseSteps/2 {
 		t.Errorf("the live line changed in %d of %d steps", looks, pulseSteps)
 	}
 }
 
-// pulseSteps is how many steps a second of the live line is looked at in,
-// and liveBuilds the most that second may build the view: once for the
-// seconds it shows, and once for a second that rounds.
-const (
-	pulseSteps = 10
-	liveBuilds = 2
-)
+// pulseSteps is how many steps a second of the live line is looked at in.
+const pulseSteps = 10
 
 // Hiding the sidebar slides it away over its time: midway the header's
 // first button is between where it was and where it goes, and the same
@@ -291,7 +286,7 @@ func TestTheComposerMovesToTheFoot(t *testing.T) {
 	f := newFilm(t, r.tt, "composer-moves", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: rigHeight})
 	middle := place(t, r.tt, "model-a")
 	r.say("hello", 0)
-	r.pump("the conversation opens", func() bool { return r.app.selected == "s1" })
+	r.pump("the conversation opens", func() bool { return r.app.selected.Peek() == "s1" })
 	r.tt.Advance(midway)
 	f.shoot()
 	between := place(t, r.tt, "model-a")
@@ -312,17 +307,18 @@ func TestAButtonAnswersHoverAndPress(t *testing.T) {
 	}
 	f := newFilm(t, r.tt, "button", ui.Rect{X: at.X - padControl*2, Y: at.Y - padControl, W: selectorWidth, H: controlHeight * 2})
 	corner := func() *image.RGBA { return rows(r.tt, at.Y-padControl/2, at.Y-padControl/2+1) }
+	pt := ui.Point{X: at.X, Y: at.Y}
 	rest := corner()
 	f.shoot()
-	r.tt.Move(at.X, at.Y)
+	r.tt.MoveTo(pt)
 	r.tt.Frame()
 	f.shoot()
 	hover := corner()
-	r.tt.Press(at.X, at.Y)
+	r.tt.Press(pt, 0)
 	r.tt.Frame()
 	f.shoot()
 	pressed := corner()
-	r.tt.Release(at.X, at.Y)
+	r.tt.Release(pt)
 	r.tt.Advance(ended)
 	f.shoot()
 	f.save()
@@ -348,7 +344,7 @@ func TestThePanelOpensAndTheThumbSlides(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	f.roll(filmFrames / 2)
 	f.save()
-	if r.app.modelOpen || r.app.pickedEffort != "low" {
-		t.Errorf("the panel is open %v with the effort %q", r.app.modelOpen, r.app.pickedEffort)
+	if r.app.modelOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
+		t.Errorf("the panel is open %v with the effort %q", r.app.modelOpen.Peek(), r.app.pickedEffort.Peek())
 	}
 }

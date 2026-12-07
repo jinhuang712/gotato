@@ -36,17 +36,17 @@ func crashedEvents(t *testing.T) []core.Event {
 // live work, and the composer starts a new Run.
 func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions = []contract.SessionInfo{{ID: "s1", Title: "A task"}}
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range crashedEvents(t) {
 		r.feed(e)
 	}
 	cv := r.app.convs["s1"]
 	r.until("the interrupted call shows", func() bool { return slices.Contains(r.tt.Texts(), "interrupted") })
-	if cv.state.Run().Running || cv.state.Run().Activity != timeline.ActivityIdle {
-		t.Fatalf("the Run still shows as running: %+v", cv.state.Run())
+	if cv.live.Peek().Run().Running || cv.live.Peek().Run().Activity != timeline.ActivityIdle {
+		t.Fatalf("the Run still shows as running: %+v", cv.live.Peek().Run())
 	}
-	tool := cv.state.Items()[len(cv.state.Items())-2].Tool
+	tool := cv.live.Peek().Items()[len(cv.live.Peek().Items())-2].Tool
 	if tool == nil || tool.State != timeline.ToolFailed {
 		t.Fatalf("the call's line is %+v, want a failed call", tool)
 	}

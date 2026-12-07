@@ -26,7 +26,7 @@ func (a *App) Start() {
 // reload asks the Daemon for its state, its catalog and its Sessions. The
 // calls run off the UI thread and their answers are set on it.
 func (a *App) reload() {
-	workspace := a.workspace
+	workspace := a.workspace.Peek()
 	go func() {
 		status, err := a.cfg.Backend.Status(a.ctx)
 		if err != nil {
@@ -35,9 +35,12 @@ func (a *App) reload() {
 		}
 		catalog, err := a.cfg.Backend.Catalog(a.ctx, workspace)
 		a.cfg.Post(func() {
-			a.status, a.link, a.startFailed = status, linkUp, false
+			a.status.Set(status)
+			a.link.Set(linkUp)
+			a.startFailed.Set(false)
 			if err == nil {
-				a.catalog, a.loaded = catalog, true
+				a.catalog.Set(catalog)
+				a.loaded.Set(true)
 			}
 		})
 	}()
@@ -54,7 +57,9 @@ func (a *App) reloadSessions() {
 				a.lost(err)
 				return
 			}
-			a.sessions, a.link, a.startFailed = list, linkUp, false
+			a.sessions.Set(list)
+			a.link.Set(linkUp)
+			a.startFailed.Set(false)
 		})
 	}()
 }
@@ -72,7 +77,9 @@ func (a *App) listen() {
 		a.cfg.Post(func() {
 			a.lost(err)
 			if err != nil {
-				a.status.PID = 0
+				gone := a.status.Peek()
+				gone.PID = 0
+				a.status.Set(gone)
 			}
 		})
 		select {
@@ -88,8 +95,8 @@ func (a *App) listen() {
 // made again, and when no Daemon answers and none started, the window says
 // so.
 func (a *App) lost(err error) {
-	a.link = linkRetrying
-	a.startFailed = errors.Is(err, client.ErrStart)
+	a.link.Set(linkRetrying)
+	a.startFailed.Set(errors.Is(err, client.ErrStart))
 }
 
 // noticed takes one notice of the Daemon: it loads again what the notice
@@ -111,13 +118,14 @@ func (a *App) pickWorkspace() {
 	if a.cfg.PickFolder == nil || a.conv() != nil {
 		return
 	}
+	from := a.workspace.Peek()
 	go func() {
-		dir, ok := a.cfg.PickFolder(a.workspace)
+		dir, ok := a.cfg.PickFolder(from)
 		if !ok {
 			return
 		}
 		a.cfg.Post(func() {
-			a.workspace = dir
+			a.workspace.Set(dir)
 			a.reload()
 		})
 	}()

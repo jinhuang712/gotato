@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -22,27 +23,28 @@ func partTokens(ctx timeline.Context) [len(partNames)]int {
 	return [...]int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
 }
 
-// partsBar builds one bar of the 5 parts of the last request, each as wide
-// as its share, in shades of one ink.
-func (a *App) partsBar(c *ui.Context, ctx timeline.Context, height float32) ui.Element {
-	return ui.Row(c).Height(height).Gap(1).Radius(height / 2).Clip().Children(func() {
+// partsBar builds one bar of the 5 parts of a request's Context ctx, each as
+// wide as its share, in shades of one ink. The bar shows ctx as it was made:
+// what shows a Context that changes makes the bar anew with it.
+func (a *App) partsBar(ctx timeline.Context, height float32) ui.Element {
+	return ui.Row().Style(s.Height(height), s.Gap(1), s.Radius(height/2), s.Overflow(s.Clip)).Children(func() {
 		for i, tokens := range partTokens(ctx) {
 			if tokens > 0 {
-				ui.Box(c).FillHeight().Grow(float32(tokens)).Background(a.partShade(i))
+				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(tokens)), s.Background(a.partShade(i)))
 			}
 		}
 	})
 }
 
 // partShade is the color of part i of a request.
-func (a *App) partShade(i int) ui.Color { return a.look.text.Alpha(partShades[i]) }
+func (a *App) partShade(i int) s.Color { return a.look.text.Alpha(partShades[i]) }
 
 // ratesOf finds the rates of a model a reply names: the catalog's entry of
 // that ID or of that name at its provider, else of the name the model's own
 // starts with, as a provider may add a date.
 func (a *App) ratesOf(model string) (contract.Rates, bool) {
 	for _, names := range []func(id, model string) bool{namesExactly, namesByPrefix} {
-		for _, m := range a.catalog.Models {
+		for _, m := range a.catalog.Get().Models {
 			if m.Rates != nil && names(m.ID, model) {
 				return *m.Rates, true
 			}
@@ -169,18 +171,20 @@ type contextReport struct {
 	Compactions []core.Compaction    `json:"compactions,omitempty"`
 }
 
-// contextJSON writes the ledger and the context of a conversation as JSON.
+// contextJSON writes the ledger and the context of a conversation as JSON,
+// as they are when it is called. A handler calls it.
 func (a *App) contextJSON(cv *conversation) string {
+	state := cv.live.Peek()
 	var r contextReport
-	r.Context.Context = cv.state.Context()
+	r.Context.Context = state.Context()
 	r.Context.WindowTokens = a.windowTokens()
-	r.Turns = cv.state.Turns()
+	r.Turns = state.Turns()
 	r.Totals = timeline.Sum(r.Turns)
 	r.CacheRate = timeline.CacheRate(r.Totals)
 	if cost, ok := a.spent(r.Turns); ok {
 		r.CostUSD = &cost
 	}
-	r.Compactions = compactionsOf(cv)
+	r.Compactions = compactionsOf(state)
 	raw, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err.Error()
@@ -188,10 +192,11 @@ func (a *App) contextJSON(cv *conversation) string {
 	return string(raw)
 }
 
-// compactionsOf lists what each compaction of the conversation replaced.
-func compactionsOf(cv *conversation) []core.Compaction {
+// compactionsOf lists what each compaction of a conversation's state
+// replaced.
+func compactionsOf(state *timeline.State) []core.Compaction {
 	var out []core.Compaction
-	for _, it := range cv.state.Items() {
+	for _, it := range state.Items() {
 		if it.Kind == timeline.ItemCompaction && it.Compaction != nil {
 			out = append(out, *it.Compaction)
 		}
@@ -206,7 +211,7 @@ func (a *App) compact(cv *conversation) {
 	}
 	go func() {
 		if err := a.cfg.Backend.Compact(a.ctx, cv.id); err != nil {
-			a.cfg.Post(func() { cv.problem = err.Error() })
+			a.cfg.Post(func() { cv.problem.Set(err.Error()) })
 		}
 	}()
 }

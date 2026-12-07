@@ -36,7 +36,7 @@ func TestConversationMarkdown(t *testing.T) {
 // lines and the reply.
 func TestConversationMarkdownOfARun(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
-	got := conversationMarkdown(cv.state.Items())
+	got := conversationMarkdown(cv.live.Peek().Items())
 	for _, want := range []string{
 		"> Split chat.go so the window only draws. Keep the tests green.\n\n",
 		"Read `apps/desktop/window/chat.go`\n\n",

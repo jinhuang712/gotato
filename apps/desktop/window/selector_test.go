@@ -60,10 +60,12 @@ func TestAnEffortIsAmongTheModels(t *testing.T) {
 // found by its name.
 func TestThePanelGroupsByProvider(t *testing.T) {
 	r := newRig(t)
-	r.app.catalog.Models = []contract.ModelInfo{
+	c := r.app.catalog.Peek()
+	c.Models = []contract.ModelInfo{
 		{ID: "a/one", Name: "One", Provider: "Alpha"}, {ID: "b/two", Name: "Two", Provider: "Beta"},
 	}
-	r.app.catalog.DefaultModel = "a/one"
+	c.DefaultModel = "a/one"
+	r.app.catalog.Set(c)
 	r.tt.Frame()
 	r.openModels()
 	if !r.shows("Alpha") || !r.shows("Beta") {

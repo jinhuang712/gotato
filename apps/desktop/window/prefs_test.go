@@ -56,7 +56,9 @@ func TestBrokenPrefsGiveTheDefaults(t *testing.T) {
 func TestThemeChangesWhatIsDrawn(t *testing.T) {
 	ground := func(theme string, dark bool) uint8 {
 		a := sampleApp()
-		a.prefs.Theme = theme
+		p := a.prefs.Peek()
+		p.Theme = theme
+		a.prefs.Set(p)
 		tt := ui.NewTesterWith(a.View, rigWidth, rigHeight, ui.TesterOptions{Dark: dark})
 		tt.Frame()
 		return tt.Image().RGBAAt(rigWidth/2, rigHeight-2).R
@@ -77,7 +79,9 @@ func TestThemeChangesWhatIsDrawn(t *testing.T) {
 func TestTextSizeChangesWhatIsDrawn(t *testing.T) {
 	height := func(size, text string) float32 {
 		a, _ := sampleConversation(t, nil)
-		a.prefs.TextSize = size
+		p := a.prefs.Peek()
+		p.TextSize = size
+		a.prefs.Set(p)
 		tt := ui.NewTester(a.View, snapWidth, snapHeight)
 		tt.Advance(snapSettle)
 		tt.Frame()

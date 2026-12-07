@@ -9,8 +9,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 )
 
 // wideCell is the long last cell of wideTable.
@@ -47,18 +45,19 @@ func replyConversation(t *testing.T, text string) *App {
 		t.Fatal(err)
 	}
 	a := sampleApp()
-	cv := &conversation{id: "s2", state: timeline.New(), open: map[string]bool{}, stop: func() {}}
+	cv := newConversation("s2", func() {})
 	for _, e := range recorder.Events() {
-		cv.state.Apply(e)
+		cv.live.Peek().Apply(e)
 	}
-	a.convs["s2"], a.selected = cv, "s2"
+	a.convs["s2"] = cv
+	a.selected.Set("s2")
 	return a
 }
 
 func TestSnapshotWideTable(t *testing.T) {
 	for name, text := range map[string]string{"wide-table": wideTable, "many-columns": manyColumns} {
 		a := replyConversation(t, text)
-		a.overviewShown = true
+		a.overviewShown.Set(true)
 		snap(t, name, narrowWidth, snapHeight, a.View)
 	}
 }
@@ -85,7 +84,7 @@ func TestATableFitsTheColumn(t *testing.T) {
 		fits       bool
 	}{{wideTable, wideCell, true}, {manyColumns, "tau upsilon", false}} {
 		a := replyConversation(t, c.text)
-		a.overviewShown = true
+		a.overviewShown.Set(true)
 		tt := ui.NewTesterWith(a.View, narrowWidth, snapHeight, ui.TesterOptions{})
 		tt.Advance(snapSettle)
 		// The person's message ends at the column's right edge. Text cut

@@ -3,9 +3,10 @@ package window
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/syntax"
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -29,42 +30,86 @@ const (
 // drawn only where it is in view: what the person and the model said, and
 // between them the work, which folds to one line once it is over. It follows
 // its end while a reply streams, until the person scrolls up.
-func (a *App) stream(c *ui.Context, cv *conversation) {
-	rows := streamRows(cv.state.Items(), cv.state.Run())
-	cv.list.Key = func(i int) any { return rows[i].key() }
-	cv.list.FollowEnd = true
-	cv.list.FollowAnimation = &ui.Smooth
-	cv.md.Theme = a.markdownTheme()
-	cv.md.WrapCode = a.prefs.WrapCode
-	cv.md.Reveal = &shownAsItComes
-	cv.md.ShareSelection = true
-	var hits []findHit
-	if a.find.open {
-		hits = findHits(rows, a.find.query)
-	}
-	mark := a.findRow(cv, hits)
-	list := ui.List(c, &cv.list, len(rows), func(i int) {
+func (a *App) stream(cv *conversation) {
+	cv.theme = a.markdownTheme()
+	index := ui.NewMemoFunc(func() streamIndex {
+		st := cv.state()
+		return indexRows(streamRows(st.Items(), st.Run()))
+	}, nil)
+	hits := ui.NewMemoFunc(func() []findHit {
+		if !a.find.open.Get() {
+			return nil
+		}
+		return findHits(index.Get().rows, a.find.query.Get())
+	}, nil)
+	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
+	cv.list = ui.List(func() []streamRow { return index.Get().stable }, streamRow.key, func(r streamRow, row ui.ListRow) {
+		a.streamRow(cv, r, row, index, mark)
+	}).FollowEnd().FollowAnimation(ui.Smooth)
+	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0))
+	fadeEdges(cv.list.Element)
+	a.findFollow(cv, hits)
+	a.jumpToEnd(cv)
+	a.findBar(hits)
+}
+
+// streamRow builds one row of the stream in the reading column: an item, or
+// a run of work, under the room that parts it from the row over it. The
+// row of the current match of the find field is marked.
+func (a *App) streamRow(cv *conversation, r streamRow, row ui.ListRow, index *ui.Memo[streamIndex], mark *ui.Memo[string]) {
+	key := r.key()
+	ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr {
 		over := float32(streamGap)
-		if i == 0 {
+		if row.Index() == 0 {
 			over = 0
 		}
-		ui.Row(c).Justify(ui.Center).Padding(over, dockPad, 0, dockPad).Children(func() {
-			col := ui.Column(c).Grow(1).MinWidth(0).MaxWidth(columnWidth)
-			if i == mark {
-				a.findMark(col)
+		return s.Padding(over, dockPad, 0, dockPad)
+	})).Children(func() {
+		col := ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.When(func() bool { return mark.Get() == key }, findMarkStyle))
+		col.Children(func() {
+			if r.item != nil {
+				a.item(cv, r.item)
+				return
 			}
-			col.Children(func() {
-				if rows[i].item != nil {
-					a.item(c, cv, rows[i].item)
-					return
-				}
-				a.work(c, cv, rows[i])
-			})
+			a.work(cv, key, func() streamRow { return index.Get().row(key) })
 		})
-	}).Grow(1).MinHeight(0).Padding(streamPad, 0)
-	fadeEdges(list)
-	a.jumpToEnd(c, cv)
-	a.findBar(c, len(hits))
+	})
+}
+
+// streamIndex is the rows of the stream, the same rows as the list keeps
+// them, and where each key is among them.
+type streamIndex struct {
+	rows   []streamRow
+	stable []streamRow
+	at     map[string]int
+}
+
+// indexRows indexes rows. A row the list keeps holds only what names it: an
+// item, which changes in place, or the first line of a run of work, so that
+// a row stays made while what it shows changes, and reads the rest in its
+// bindings.
+func indexRows(rows []streamRow) streamIndex {
+	ix := streamIndex{rows: rows, stable: make([]streamRow, len(rows)), at: make(map[string]int, len(rows))}
+	for i, r := range rows {
+		switch {
+		case r.item != nil:
+			ix.stable[i] = streamRow{item: r.item}
+		case len(r.work) > 0:
+			ix.stable[i] = streamRow{work: r.work[:1]}
+		default:
+			ix.stable[i] = streamRow{live: true}
+		}
+		ix.at[r.key()] = i
+	}
+	return ix
+}
+
+// row is the row of a key, or no row once it went.
+func (ix streamIndex) row(key string) streamRow {
+	if i, ok := ix.at[key]; ok {
+		return ix.rows[i]
+	}
+	return streamRow{}
 }
 
 // shownAsItComes shows a reply's text the moment it arrives, with no pace
@@ -76,17 +121,20 @@ var shownAsItComes = markdown.Reveal{Unit: markdown.AtOnce, Fade: -1}
 const edgeFade = 16
 
 // fadeEdges fades a list's text out over edgeFade at its top and bottom
-// edges, so that nothing is cut by a hard line.
+// edges, so that nothing is cut by a hard line, and fits the fade to the
+// list's height as it changes.
 func fadeEdges(list ui.Element) {
-	h := list.Bounds().H
-	if h <= 2*edgeFade {
-		return
-	}
-	solid := ui.RGB(0, 0, 0)
-	at := float32(edgeFade) / h
-	list.MaskLinearGradient(ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
-		{Color: ui.Transparent}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: ui.Transparent, At: 1},
-	}})
+	ui.Watch(func() float32 { return list.Size().Get().Height }, func(h, _ float32) {
+		if h <= 2*edgeFade {
+			list.Mask()
+			return
+		}
+		solid := s.RGB(0, 0, 0)
+		at := float32(edgeFade) / h
+		list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
+			{Color: s.Transparent}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: s.Transparent, At: 1},
+		}}})
+	})
 }
 
 // straightDown is the angle of a gradient from top to bottom, in degrees.
@@ -94,84 +142,87 @@ const straightDown = 180
 
 // jumpToEnd builds the pill that shows once the person scrolled up: the
 // view stopped following the reply, and one click goes back to its end.
-func (a *App) jumpToEnd(c *ui.Context, cv *conversation) {
-	ui.Row(c.Key("jump-row")).Shrink(0).Justify(ui.Center).Height(0).Children(func() {
+func (a *App) jumpToEnd(cv *conversation) {
+	ui.Row().Key("jump-row").Style(s.NoShrink(true), s.Justify(s.Center), s.Height(0)).Children(func() {
 		// [IMPORTANT] a list not yet laid out is not at its end either; the
 		// pill would flash as a conversation opens.
-		if first, last := cv.list.Visible(); last < first || cv.list.AtEnd() {
-			return
-		}
-		pill := ui.ButtonBase(c.Key("jump")).Transition(pillMotion).Height(controlHeight).PaddingX(padControl+3).Radius(controlHeight/2).
-			Margin(-(controlHeight + gapLoose), 0, 0, 0).FontSize(sizeCaption).TextColor(a.look.text2).Gap(gapTight)
-		a.floating(pill, controlHeight/2)
-		pill.Children(func() {
-			ui.Icon(c, iconDown).Size(iconSize-3, iconSize-3)
-			ui.Text(c, "Jump to latest").SingleLine()
+		ui.Show(func() bool {
+			atEnd := cv.list.AtEnd()
+			first, last := cv.list.Visible()
+			return last >= first && !atEnd
+		}, func() {
+			pill := ui.ButtonBase().Key("jump").Label("Jump to latest").Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
+			a.floating(pill, controlHeight/2)
+			pill.Children(func() {
+				ui.Icon(iconDown).Style(s.Width(iconSize-3), s.Height(iconSize-3))
+				ui.Text("Jump to latest").Style(s.SingleLine(true))
+			})
+			pill.OnClick(cv.scrollToEnd)
 		})
-		if pill.Clicked() {
-			cv.list.ScrollToEnd()
-		}
 	})
 }
 
 // pillMotion is how the "Jump to latest" pill comes and goes: it fades,
 // rising a little as it comes.
-var pillMotion = ui.ElementTransition{
-	Duration: foldTime,
-	Enter:    &ui.Motion{Y: pillRise},
-	Exit:     &ui.Motion{Y: pillRise},
-}
+var pillMotion = s.Of(
+	s.Enter(s.Opacity(0), s.Y(pillRise)),
+	s.Exit(s.Opacity(0), s.Y(pillRise)),
+	ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true, Pose: true}),
+)
 
 // pillRise is how far the pill rises as it comes, in points.
 const pillRise = 6
 
 // item builds one item of the conversation by its kind.
-func (a *App) item(c *ui.Context, cv *conversation, it *timeline.Item) {
+func (a *App) item(cv *conversation, it *timeline.Item) {
 	switch it.Kind {
 	case timeline.ItemUser:
-		a.userBubble(c, it)
+		a.userBubble(it)
 	case timeline.ItemThinking:
-		a.thinking(c, cv, it)
+		a.thinking(cv, it)
 	case timeline.ItemReply:
-		a.reply(c, cv, it)
+		a.reply(cv, it)
 	case timeline.ItemTool:
-		a.toolLine(c, cv, it)
+		a.toolLine(cv, it)
 	case timeline.ItemNotice:
-		a.notice(c, it.Text)
+		a.notice(it.Text)
 	case timeline.ItemCompaction:
-		a.rule(c, compactionText(it.Compaction))
+		a.rule(compactionText(it.Compaction))
 	case timeline.ItemRunEnd:
-		a.runEnd(c, it)
+		a.runEnd(it)
 	}
 }
 
 // userBubble builds the person's message: right-aligned, filled, and no
 // wider than bubbleWidth.
-func (a *App) userBubble(c *ui.Context, it *timeline.Item) {
-	ui.Row(c).Children(func() {
-		ui.Spacer(c)
-		bubble := ui.Text(c, it.Text).Selectable().FontSize(a.bodySize()).LineHeight(lineHeight).
-			Padding(bubblePadY, bubblePadX).Radius(radiusBubble).Background(a.look.fill2).MaxWidth(bubbleWidth)
-		a.userMenu(c, bubble, it)
+func (a *App) userBubble(it *timeline.Item) {
+	ui.Row().Children(func() {
+		ui.Spacer()
+		bubble := ui.Text(it.Text).Selectable().Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		a.userMenu(bubble, it)
 	})
 }
 
 // thinking builds the model's reasoning as one line that unfolds:
 // "Thinking" while it arrives, and how long it took once the reply follows.
-func (a *App) thinking(c *ui.Context, cv *conversation, it *timeline.Item) {
-	open := cv.open[it.ID]
-	a.fold(c, folding{key: it.ID, open: open, cv: cv}, func(float32) {
-		line := ui.ButtonBase(c.Key("fold-" + it.ID)).AlignSelf(ui.Start).Height(toolRow).FontSize(sizeUI).TextColor(a.look.text2)
-		if open || line.Hovered() {
-			line.TextColor(a.look.text)
-		}
-		line.Children(func() { ui.Text(c, thoughtLabel(it)).SingleLine() })
-		if line.Clicked() {
+func (a *App) thinking(cv *conversation, it *timeline.Item) {
+	open := func() bool { return cv.open.Has(it.ID) }
+	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+		line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))
+		line.Children(func() {
+			ui.Text(func() string {
+				cv.state()
+				return thoughtLabel(it)
+			}).Style(s.SingleLine(true))
+		})
+		line.OnClick(func() {
 			cv.toggle(it.ID)
-		}
+		})
 	}, func() {
-		ui.Text(c, it.Text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).TextColor(a.look.text2).
-			Padding(gapLoose, toolPad).Radius(radiusControl).Background(a.look.fill)
+		ui.Text(func() string {
+			cv.state()
+			return it.Text
+		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusControl), s.Background(a.look.fill))
 	})
 }
 
@@ -186,58 +237,79 @@ func thoughtLabel(it *timeline.Item) string {
 	return "Thought"
 }
 
+// replyLook is what a reply's Markdown is made with that changes while it
+// shows: the size of its text, whether its code wraps, and the widest a
+// column of its tables grows, in ems.
+type replyLook struct {
+	size   float32
+	wrap   bool
+	widest float32
+}
+
 // reply builds the model's reply as Markdown, which streams while the reply
 // arrives. A reply cut off by an Interrupt is muted and says so. Its text
 // is selected as one, and its menu copies and quotes it. Its tables fit the
-// column, their cells wrapped: the Markdown is keyed by the widest a column
-// may grow, since the toolkit lays a table out again only as a new view.
-func (a *App) reply(c *ui.Context, cv *conversation, it *timeline.Item) {
-	col := ui.Column(c).Gap(gapLoose).Selectable()
-	a.replyMenu(c, col, it)
-	shared := cv.md.Theme
-	fitted := *shared
-	widest := a.fitTables(c, col, it.Text, &fitted)
-	cv.md.Theme = &fitted
-	defer func() { cv.md.Theme = shared }()
+// column, their cells wrapped. The Markdown reads its options as each block
+// shows, so it is made anew when its look changes: the text size or the
+// wrapping of code the person chose, or the widest its tables' columns may
+// grow, as the toolkit lays a table out again only as a new view.
+func (a *App) reply(cv *conversation, it *timeline.Item) {
+	col := ui.Column().Style(s.Gap(gapLoose)).Selectable()
+	a.replyMenu(col, it)
+	cutOff := func() bool {
+		cv.state()
+		return it.CutOff
+	}
+	fitted := *cv.theme
+	fitted.FontSize = ui.Untrack(a.bodySize)
+	widest := a.fitTables(col, it.Text, &fitted)
 	col.Children(func() {
-		ui.Column(c).Key(widest).Children(func() {
-			if it.Streaming {
-				markdown.Stream(c, it.Text, &cv.md)
-				return
-			}
-			if md := markdown.View(c, it.Text, &cv.md); it.CutOff {
-				md.Opacity(alphaMuted)
-			}
+		ui.DynamicOn(func() replyLook {
+			return replyLook{size: a.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
+		}, func(look replyLook) {
+			theme := *cv.theme
+			theme.FontSize, theme.TableMaxColumn = look.size, look.widest
+			opts := markdown.Options{Theme: &theme, Reveal: &shownAsItComes, ShareSelection: true, WrapCode: look.wrap}
+			md := markdown.Stream(func() string {
+				cv.state()
+				return it.Text
+			}, func() bool {
+				cv.state()
+				return !it.Streaming
+			}, &opts)
+			md.Style(ui.LiveOpacity(func() float32 {
+				if cutOff() {
+					return alphaMuted
+				}
+				return 1
+			}))
 		})
-		if it.CutOff {
-			a.rule(c, "Interrupted")
-		}
+		ui.Show(cutOff, func() { a.rule("Interrupted") })
 	})
 }
 
 // notice builds a centered pill: something the conversation was told that
 // nobody typed.
-func (a *App) notice(c *ui.Context, text string) {
-	ui.Row(c).Justify(ui.Center).Children(func() {
-		ui.Text(c, text).FontSize(sizeCaption).TextColor(a.look.text2).SingleLine().
-			Padding(gapTight-2, bubblePadX).Radius(radiusBlock).Background(a.look.fill)
+func (a *App) notice(text string) {
+	ui.Row().Style(s.Justify(s.Center)).Children(func() {
+		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Padding(gapTight-2, bubblePadX), s.Radius(radiusBlock), s.Background(a.look.fill))
 	})
 }
 
 // rule builds a line across the column with a caption in its middle.
-func (a *App) rule(c *ui.Context, text string) {
-	ui.Row(c).Gap(gapLoose + gapTight).Children(func() {
-		ui.Box(c).Height(1).Grow(1).Background(a.look.line)
-		a.label(c, text)
-		ui.Box(c).Height(1).Grow(1).Background(a.look.line)
+func (a *App) rule(text string) {
+	ui.Row().Style(s.Gap(gapLoose + gapTight)).Children(func() {
+		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
+		a.label(text)
+		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
 	})
 }
 
 // runEnd builds what is said when a Run did not complete: a quiet line for
 // a Run the person stopped, and a red block for one that failed.
-func (a *App) runEnd(c *ui.Context, it *timeline.Item) {
+func (a *App) runEnd(it *timeline.Item) {
 	if it.Status == core.RunStatusCanceled {
-		a.rule(c, "Stopped")
+		a.rule("Stopped")
 		return
 	}
 	text := "Failed"
@@ -247,8 +319,7 @@ func (a *App) runEnd(c *ui.Context, it *timeline.Item) {
 	if it.Cause != "" {
 		text += ": " + string(it.Cause)
 	}
-	ui.Text(c, text).Selectable().FontSize(sizeUI).TextColor(a.look.bad).
-		Padding(gapLoose, bubblePadX).Radius(radiusControl).Background(a.look.badSoft)
+	ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.TextColor(a.look.bad), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.Background(a.look.badSoft))
 }
 
 // compactionText says what a compaction did to the Context.
@@ -261,12 +332,14 @@ func compactionText(k *core.Compaction) string {
 
 // noBorder is a border that draws nothing. It is not the zero color, which
 // the Markdown theme reads as "use the default border".
-var noBorder = ui.RGBA(1, 1, 1, 0)
+var noBorder = s.RGBA(1, 1, 1, 0)
 
-// markdownTheme is the look of a reply's Markdown.
+// markdownTheme is the look of a reply's Markdown. Its colors are pairs,
+// which follow the window's appearance as they paint; the size of its text
+// is set by each reply, as the person chose it.
 func (a *App) markdownTheme() *markdown.Theme {
-	t := markdown.DefaultTheme(a.look.theme())
-	t.FontSize, t.LineHeight = a.bodySize(), lineHeight
+	t := markdown.DefaultTheme(lightTheme)
+	t.LineHeight = lineHeight
 	t.Text, t.Muted, t.Link, t.Strong = a.look.text, a.look.muted, a.look.text, a.look.text
 	t.CodeFont, t.Code, t.CodeBackground = "monospace", a.look.text, a.look.fill
 	t.CodeBlockBackground, t.CodeBlockBorder, t.CodeBlockRadius = a.look.fill, noBorder, radiusControl
@@ -278,19 +351,19 @@ func (a *App) markdownTheme() *markdown.Theme {
 
 // codeColors colors code in one ink: a keyword is heavier, a string and a
 // number lighter, a comment lightest. No hue tells one kind from another.
-func (a *App) codeColors() *editor.Theme {
-	t := editor.DefaultTheme(a.look.theme())
+func (a *App) codeColors() *markdown.CodeColors {
+	t := &markdown.CodeColors{Text: a.look.text}
 	for kind := range t.Tokens {
-		t.Tokens[kind] = editor.TokenStyle{Color: a.look.text}
+		t.Tokens[kind] = markdown.TokenStyle{Color: a.look.text}
 	}
-	t.Tokens[editor.TokenKeyword] = editor.TokenStyle{Color: a.look.text, Bold: true}
-	for _, kind := range []editor.TokenKind{editor.TokenString, editor.TokenNumber, editor.TokenConstant, editor.TokenEscape, editor.TokenRegexp} {
-		t.Tokens[kind] = editor.TokenStyle{Color: a.look.text2}
+	t.Tokens[syntax.TokenKeyword] = markdown.TokenStyle{Color: a.look.text, Bold: true}
+	for _, kind := range []syntax.TokenKind{syntax.TokenString, syntax.TokenNumber, syntax.TokenConstant, syntax.TokenEscape, syntax.TokenRegexp} {
+		t.Tokens[kind] = markdown.TokenStyle{Color: a.look.text2}
 	}
-	for _, kind := range []editor.TokenKind{editor.TokenComment, editor.TokenPunctuation, editor.TokenMeta} {
-		t.Tokens[kind] = editor.TokenStyle{Color: a.look.muted}
+	for _, kind := range []syntax.TokenKind{syntax.TokenComment, syntax.TokenPunctuation, syntax.TokenMeta} {
+		t.Tokens[kind] = markdown.TokenStyle{Color: a.look.muted}
 	}
-	t.Tokens[editor.TokenInserted] = editor.TokenStyle{Color: a.look.ok}
-	t.Tokens[editor.TokenDeleted] = editor.TokenStyle{Color: a.look.bad}
+	t.Tokens[syntax.TokenInserted] = markdown.TokenStyle{Color: a.look.ok}
+	t.Tokens[syntax.TokenDeleted] = markdown.TokenStyle{Color: a.look.bad}
 	return t
 }

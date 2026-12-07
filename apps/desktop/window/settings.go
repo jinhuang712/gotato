@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -42,42 +43,46 @@ var settingsPages = []string{"Models", "Rules", "Skills", "Appearance", "Shortcu
 
 // settings builds the Settings view: the list of pages and the page that is
 // open, in a column. Escape goes back to the conversation.
-func (a *App) settings(c *ui.Context) {
-	if c.Shortcut(0, ui.KeyEscape) {
-		a.settingsShown = false
-	}
-	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		ui.Column(c).Width(settingsNav).Shrink(0).Padding(sidePad).Gap(1).Children(func() {
+func (a *App) settings() {
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		a.settingsShown.Set(false)
+	})
+	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+		ui.Column().Style(s.Width(settingsNav), s.NoShrink(true), s.Padding(sidePad), s.Gap(1)).Children(func() {
 			for i, name := range settingsPages {
-				a.settingsTab(c, i, name)
+				a.settingsTab(i, name)
 			}
 		})
-		if a.settingsPage == pageModels {
-			// The Models page scrolls its own lists, so it fills the height.
-			a.settingsColumn(c, ui.Column(c).Grow(1).MinWidth(0).MinHeight(0)).Children(func() {
-				a.pageTitle(c)
-				a.modelsPage(c)
-			})
-			return
-		}
-		ui.Scroll(c).Grow(1).MinWidth(0).Children(func() {
-			a.settingsColumn(c, ui.Column(c)).Children(func() {
-				a.pageTitle(c)
-				ui.Column(c).Gap(settingsGroupGap).Children(func() { a.settingsPageBody(c) })
-			})
+		ui.DynamicOn(a.settingsPage.Get, a.settingsPageView)
+	})
+}
+
+// settingsPageView builds page, an index of settingsPages, under its title.
+func (a *App) settingsPageView(page int) {
+	if page == pageModels {
+		// The Models page scrolls its own lists, so it fills the height.
+		a.settingsColumn(ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))).Children(func() {
+			a.pageTitle(page)
+			a.modelsPage()
+		})
+		return
+	}
+	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		a.settingsColumn(ui.Column()).Children(func() {
+			a.pageTitle(page)
+			ui.Column().Style(s.Gap(settingsGroupGap)).Children(func() { a.settingsPageBody(page) })
 		})
 	})
 }
 
 // settingsColumn shapes the column a page is drawn in.
-func (a *App) settingsColumn(_ *ui.Context, col ui.Element) ui.Element {
-	return col.MaxWidth(columnWidth+2*settingsPad).Padding(sidePad, settingsPad, settingsPad, settingsPad)
+func (a *App) settingsColumn(col ui.Element) ui.Element {
+	return col.Style(s.MaxWidth(columnWidth+2*settingsPad), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
-// pageTitle builds the title of the page that is open.
-func (a *App) pageTitle(c *ui.Context) {
-	ui.Text(c, settingsPages[a.settingsPage]).FontSize(pageTitle).FontWeight(weightMedium).
-		Padding(0, 0, settingsTitleGap-settingsRowInset, 0)
+// pageTitle builds the title of page, an index of settingsPages.
+func (a *App) pageTitle(page int) {
+	ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Padding(0, 0, settingsTitleGap-settingsRowInset, 0))
 }
 
 // settingsRowInset is how far a row's text sits under its top edge, which
@@ -86,33 +91,27 @@ func (a *App) pageTitle(c *ui.Context) {
 const settingsRowInset = settingRowPad
 
 // settingsTab builds one entry of the list of pages.
-func (a *App) settingsTab(c *ui.Context, i int, name string) {
-	tab := ui.ButtonBase(c.Key(name)).Height(rowHeight).PaddingX(rowPad).Radius(radiusControl).FontSize(sizeUI).TextColor(a.look.text2)
-	switch {
-	case i == a.settingsPage:
-		tab.Background(a.look.fill2).TextColor(a.look.text)
-	case tab.Hovered():
-		tab.Background(a.look.fill)
-	}
-	tab.Children(func() { ui.Text(c, name).SingleLine().FillWidth() })
-	if tab.Clicked() {
-		a.settingsPage = i
-	}
+func (a *App) settingsTab(i int, name string) {
+	tab := a.navRow(name, func() bool { return a.settingsPage.Get() == i }, a.look.text2)
+	tab.Children(func() { ui.Text(name).Style(s.SingleLine(true), s.Width(s.Fill)) })
+	tab.OnClick(func() {
+		a.settingsPage.Set(i)
+	})
 }
 
-// settingsPageBody builds the groups of the page that is open.
-func (a *App) settingsPageBody(c *ui.Context) {
-	switch a.settingsPage {
+// settingsPageBody builds the groups of page, an index of settingsPages.
+func (a *App) settingsPageBody(page int) {
+	switch page {
 	case pageRules:
-		a.rulesPage(c)
+		a.rulesPage()
 	case pageSkills:
-		a.skillsPage(c)
+		a.skillsPage()
 	case pageAppearance:
-		a.appearancePage(c)
+		a.appearancePage()
 	case pageShortcuts:
-		a.shortcutsPage(c)
+		a.shortcutsPage()
 	default:
-		a.daemonPage(c)
+		a.daemonPage()
 	}
 }
 
@@ -139,64 +138,60 @@ func (a *App) revealAction(path string) []rowAction {
 }
 
 // group builds rows that belong together, parted by hairlines.
-func (a *App) group(c *ui.Context, key string, rows func()) {
-	ui.Column(c.Key(key)).Dividers(1, a.look.line).Children(rows)
+func (a *App) group(key string, rows func()) {
+	ui.Column().Key(key).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(rows)
 }
 
 // settingRow builds one row of a group: its name on the left, what body
 // builds on the right, and its actions at the end, muted until the pointer
 // is on the row. The name and the first line of the value share a baseline.
-func (a *App) settingRow(c *ui.Context, key, name string, body func(), actions ...rowAction) ui.Element {
-	row := ui.Row(c.Key(key))
-	quiet := a.look.muted
-	if row.Hovered() {
-		quiet = a.look.text2
-	}
-	return row.MinHeight(settingRowHeight).PaddingY(settingRowPad).Gap(gapLoose * 2).AlignItems(ui.Baseline).Children(func() {
-		ui.Text(c, name).FontSize(sizeUI).TextColor(a.look.text2).Width(settingRowName).Shrink(0).MaxLines(2)
-		ui.Row(c).Grow(1).MinWidth(0).Gap(gapLoose).Children(body)
-		a.rowActions(c, key, quiet, actions)
-	})
+func (a *App) settingRow(key, name string, body func(), actions ...rowAction) ui.Element {
+	return ui.Row().Key(key).Group().
+		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
+		Children(func() {
+			ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
+			a.rowActions(key, a.look.muted, actions)
+		})
 }
 
 // rowActions builds the actions at the end of a row as quiet text buttons,
-// drawn in quiet until the pointer is on one.
-func (a *App) rowActions(c *ui.Context, key string, quiet ui.Color, actions []rowAction) {
+// drawn in quiet until the pointer is on one, or on the row of a
+// settingRow they end.
+func (a *App) rowActions(key string, quiet s.Color, actions []rowAction) {
 	if len(actions) == 0 {
 		return
 	}
-	ui.Row(c).Shrink(0).Gap(2).Margin(0, -padControl, 0, 0).Children(func() {
+	ui.Row().Style(s.NoShrink(true), s.Gap(2), s.Margin(0, -padControl, 0, 0)).Children(func() {
 		for _, act := range actions {
-			b := a.textButton(c, key+"/"+act.label, act.label, nil, nil)
-			if !b.Hovered() {
-				b.TextColor(quiet)
-			}
-			if b.Clicked() {
-				act.do()
-			}
+			a.textButton(key+"/"+act.label, act.label, nil, nil).
+				Style(s.TextColor(quiet), s.GroupHover(s.TextColor(a.look.text2)), s.Hover(s.TextColor(a.look.text2))).
+				OnClick(func() {
+					act.do()
+				})
 		}
 	})
 }
 
 // controlRow builds a row whose value is a control, which is centered on
 // the row's name.
-func (a *App) controlRow(c *ui.Context, key, name string, control func()) {
-	a.settingRow(c, key, name, func() {
-		ui.Spacer(c)
+func (a *App) controlRow(key, name string, control func()) {
+	a.settingRow(key, name, func() {
+		ui.Spacer()
 		control()
-	}).AlignItems(ui.Center)
+	}).Style(s.Align(s.Center))
 }
 
 // value builds a row's value as plain text, which wraps.
-func (a *App) value(c *ui.Context, text string) ui.Element {
-	return ui.Text(c, text).Selectable().FontSize(sizeUI).LineHeight(lineHeight).Grow(1).MinWidth(0)
+func (a *App) value(text string) ui.Element {
+	return ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.Grow(1), s.MinWidth(0))
 }
 
 // pathValue builds a path in the code face, on one line, cut in its middle
 // when it is too long.
-func (a *App) pathValue(c *ui.Context, path string) ui.Element {
-	return ui.Text(c, a.short(path)).Font("monospace").FontSize(sizeCode).SingleLine().TruncateMiddle().
-		Grow(1).MinWidth(0)
+func (a *App) pathValue(path string) ui.Element {
+	return ui.Text(a.short(path)).Style(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+
 }
 
 // title writes a layer's name with a capital.

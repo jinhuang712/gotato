@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -17,39 +18,51 @@ const (
 )
 
 // globalDir is the configuration folder: what the Daemon says, else the one
-// under the home directory.
+// under the home directory. A binding that calls it follows the Daemon's
+// status.
 func (a *App) globalDir() string {
-	if a.status.GlobalDir != "" {
-		return a.status.GlobalDir
+	if dir := a.status.Get().GlobalDir; dir != "" {
+		return dir
 	}
 	return filepath.Join(a.cfg.Home, ".config", "gotato")
 }
 
 // rulesPage lists the rule files every request of this folder carries, and
-// what is wrong with them.
-func (a *App) rulesPage(c *ui.Context) {
-	a.group(c, "folder", func() {
-		a.settingRow(c, "folder", "Folder", func() { a.pathValue(c, a.catalog.Workspace) })
+// what is wrong with them. It is made anew as the catalog changes.
+func (a *App) rulesPage() {
+	ui.Dynamic(func() {
+		catalog := a.catalog.Get()
+		a.group("folder", func() {
+			a.settingRow("folder", "Folder", func() { a.pathValue(catalog.Workspace) })
+		})
+		a.group("rules", func() {
+			if len(catalog.Rules) == 0 {
+				a.settingRow("none", "Rules", func() {
+					a.value("None. Add AGENTS.md to the folder, or to " + a.short(a.globalDir()) + " for every folder")
+				})
+			}
+			for _, r := range catalog.Rules {
+				a.settingRow(r.Path, title(r.Layer), func() {
+					a.pathValue(r.Path)
+					ui.Text(bytesOf(r.Bytes)).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
+				}, a.fileActions(r.Path)...)
+			}
+		})
+		a.problems(catalog.Problems)
 	})
-	a.group(c, "rules", func() {
-		if len(a.catalog.Rules) == 0 {
-			a.settingRow(c, "none", "Rules", func() {
-				a.value(c, "None. Add AGENTS.md to the folder, or to "+a.short(a.globalDir())+" for every folder")
-			})
-		}
-		for _, r := range a.catalog.Rules {
-			a.settingRow(c, r.Path, title(r.Layer), func() {
-				a.pathValue(c, r.Path)
-				ui.Text(c, bytesOf(r.Bytes)).FontSize(sizeCaption).TextColor(a.look.muted).FontFeatures("tnum").SingleLine().Shrink(0)
-			}, a.fileActions(r.Path)...)
-		}
-	})
-	if len(a.catalog.Problems) == 0 {
+}
+
+// problems builds the group of what is wrong with the rule files, when
+// anything is.
+func (a *App) problems(problems []string) {
+	if len(problems) == 0 {
 		return
 	}
-	a.group(c, "problems", func() {
-		for i, p := range a.catalog.Problems {
-			a.settingRow(c, fmt.Sprint("problem", i), "Problem", func() { a.value(c, p).TextColor(a.look.bad) })
+	a.group("problems", func() {
+		for i, p := range problems {
+			a.settingRow(fmt.Sprint("problem", i), "Problem", func() {
+				a.value(p).Style(style.TextColor(a.look.bad))
+			})
 		}
 	})
 }
@@ -60,56 +73,63 @@ func (a *App) fileActions(path string) []rowAction {
 	return append(a.openAction("Open", path), a.revealAction(path)...)
 }
 
-// skillsPage lists the skills the model can load in this folder.
-func (a *App) skillsPage(c *ui.Context) {
-	a.group(c, "skills", func() {
-		if len(a.catalog.Skills) == 0 {
-			a.settingRow(c, "none", "Skills", func() {
-				a.value(c, "None. Add <name>/SKILL.md under .gotato/skills in the folder, or under "+a.short(filepath.Join(a.globalDir(), "skills")))
-			})
-		}
-		for _, s := range a.catalog.Skills {
-			a.settingRow(c, s.Path, s.Name, func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					a.value(c, s.Description)
-					ui.Row(c).Gap(gapLoose).Children(func() {
-						a.label(c, title(s.Layer)).Shrink(0)
-						a.pathValue(c, s.Path).TextColor(a.look.muted)
-					})
+// skillsPage lists the skills the model can load in this folder. It is made
+// anew as the catalog changes.
+func (a *App) skillsPage() {
+	ui.Dynamic(func() {
+		skills := a.catalog.Get().Skills
+		a.group("skills", func() {
+			if len(skills) == 0 {
+				a.settingRow("none", "Skills", func() {
+					a.value("None. Add <name>/SKILL.md under .gotato/skills in the folder, or under " + a.short(filepath.Join(a.globalDir(), "skills")))
 				})
-			}, a.fileActions(s.Path)...)
-		}
-	})
-}
-
-// daemonPage says how the Daemon stands and where it keeps its files.
-func (a *App) daemonPage(c *ui.Context) {
-	st := a.status
-	a.group(c, "process", func() {
-		a.settingRow(c, "process", "Process ID", func() {
-			a.value(c, fmt.Sprint(st.PID)).FontFeatures("tnum")
+			}
+			for _, s := range skills {
+				a.settingRow(s.Path, s.Name, func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						a.value(s.Description)
+						ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+							a.label(title(s.Layer)).Style(style.NoShrink(true))
+							a.pathValue(s.Path).Style(style.TextColor(a.look.muted))
+						})
+					})
+				}, a.fileActions(s.Path)...)
+			}
 		})
-		if st.Version != "" {
-			a.settingRow(c, "version", "Version", func() { a.value(c, st.Version).FontFeatures("tnum") })
-		}
-		a.settingRow(c, "socket", "Socket", func() { a.pathValue(c, st.Socket) })
-		a.settingRow(c, "alive", "Kept alive by", func() { a.value(c, keptAlive(st.Leases.Clients, st.Leases.Runs, st.Leases.Tasks)) })
-	})
-	a.group(c, "files", func() {
-		sessions, logs := a.dataPath(sessionsDir), a.dataPath(logsDir)
-		a.settingRow(c, "sessions", "Conversations", func() { a.pathValue(c, sessions) }, a.openAction("Open the conversations folder", sessions)...)
-		a.settingRow(c, "logs", "Logs", func() { a.pathValue(c, logs) }, a.openAction("Open the logs folder", logs)...)
-		a.settingRow(c, "config", "Configuration", func() { a.pathValue(c, a.globalDir()) })
 	})
 }
 
-// dataPath is a folder under the Daemon's data folder, or "" while the
+// daemonPage says how the Daemon stands and where it keeps its files. It is
+// made anew as the Daemon's status changes.
+func (a *App) daemonPage() {
+	ui.Dynamic(func() {
+		st := a.status.Get()
+		a.group("process", func() {
+			a.settingRow("process", "Process ID", func() {
+				a.value(fmt.Sprint(st.PID)).Style(style.FontFeatures("tnum"))
+			})
+			if st.Version != "" {
+				a.settingRow("version", "Version", func() { a.value(st.Version).Style(style.FontFeatures("tnum")) })
+			}
+			a.settingRow("socket", "Socket", func() { a.pathValue(st.Socket) })
+			a.settingRow("alive", "Kept alive by", func() { a.value(keptAlive(st.Leases.Clients, st.Leases.Runs, st.Leases.Tasks)) })
+		})
+		a.group("files", func() {
+			sessions, logs := dataPath(st.DataDir, sessionsDir), dataPath(st.DataDir, logsDir)
+			a.settingRow("sessions", "Conversations", func() { a.pathValue(sessions) }, a.openAction("Open the conversations folder", sessions)...)
+			a.settingRow("logs", "Logs", func() { a.pathValue(logs) }, a.openAction("Open the logs folder", logs)...)
+			a.settingRow("config", "Configuration", func() { a.pathValue(a.globalDir()) })
+		})
+	})
+}
+
+// dataPath is a folder under dir, the Daemon's data folder, or "" while the
 // Daemon has not said where that is.
-func (a *App) dataPath(name string) string {
-	if a.status.DataDir == "" {
+func dataPath(dir, name string) string {
+	if dir == "" {
 		return ""
 	}
-	return filepath.Join(a.status.DataDir, name)
+	return filepath.Join(dir, name)
 }
 
 // keptAlive says what keeps the Daemon running: the windows open on it, the

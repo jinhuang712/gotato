@@ -3,6 +3,7 @@ package window
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -21,32 +22,46 @@ var (
 
 // ownProvider is what the person types for a provider of their own.
 type ownProvider struct {
-	name, endpoint, variable, models string
-	wire                             int
+	name, endpoint, variable, models *ui.Signal[string]
+	wire                             *ui.Signal[int]
+}
+
+// newOwnProvider returns an empty form of a provider of one's own.
+func newOwnProvider() ownProvider {
+	return ownProvider{
+		name: ui.NewSignal(""), endpoint: ui.NewSignal(""), variable: ui.NewSignal(""), models: ui.NewSignal(""),
+		wire: ui.NewSignal(0),
+	}
+}
+
+// clear empties the form.
+func (o ownProvider) clear() {
+	for _, field := range []*ui.Signal[string]{o.name, o.endpoint, o.variable, o.models} {
+		field.Set("")
+	}
+	o.wire.Set(0)
 }
 
 // addProviderView builds the search over the catalog's providers, each
 // with Add, and under it the form of a provider of one's own.
-func (a *App) addProviderView(c *ui.Context) {
-	m := &a.models
-	a.field(c, "provider-search", &m.find, "Search the providers").Shrink(0).Label("Search the providers")
-	found := a.foundProviders()
-	ui.List(c.Key("found-list"), &m.found, len(found), func(i int) {
-		p := found[i]
-		ui.Row(c.Key(p.ID)).Height(modelRowHeight).Gap(gapLoose).Children(func() {
-			ui.Text(c, p.Name).FontSize(sizeUI).SingleLine().Grow(1).MinWidth(0)
-			a.rowActions(c, "add-"+p.ID, a.look.text2, []rowAction{{"Add", func() { a.addProvider(contract.NewProvider{ID: p.ID}) }}})
+func (a *App) addProviderView() {
+	a.field("provider-search", a.models.find, "Search the providers").Style(s.NoShrink(true)).Label("Search the providers")
+	ui.List(a.foundProviders, func(p contract.ProviderInfo) string { return p.ID }, func(p contract.ProviderInfo, _ ui.ListRow) {
+		ui.Row().Key(p.ID).Style(s.Height(modelRowHeight), s.Gap(gapLoose)).Children(func() {
+			ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			a.rowActions("add-"+p.ID, a.look.text2, []rowAction{{"Add", func() { a.addProvider(contract.NewProvider{ID: p.ID}) }}})
 		})
-	}).Grow(1).MinHeight(0).Padding(gapTight, 0, gapTight, 0)
-	a.ownProviderForm(c)
+	}).Style(s.Grow(1), s.MinHeight(0), s.Padding(gapTight, 0, gapTight, 0)).Key("found-list")
+	a.ownProviderForm()
 }
 
 // foundProviders are the catalog's providers not yet on the left whose
-// name holds the search.
+// name holds the search. A binding that calls it follows the catalog and
+// the search.
 func (a *App) foundProviders() []contract.ProviderInfo {
-	query := strings.ToLower(strings.TrimSpace(a.models.find))
+	query := strings.ToLower(strings.TrimSpace(a.models.find.Get()))
 	var out []contract.ProviderInfo
-	for _, p := range a.catalog.Providers {
+	for _, p := range a.catalog.Get().Providers {
 		if !p.Connected && !p.Added && strings.Contains(strings.ToLower(p.Name), query) {
 			out = append(out, p)
 		}
@@ -56,36 +71,36 @@ func (a *App) foundProviders() []contract.ProviderInfo {
 
 // ownProviderForm builds the fields of a provider of one's own: its name,
 // its wire, its endpoint, the variable of its key and its models.
-func (a *App) ownProviderForm(c *ui.Context) {
-	own := &a.models.own
-	ui.Column(c.Key("own")).Shrink(0).Gap(gapTight).Padding(gapLoose*2, 0, 0, 0).Children(func() {
-		ui.Text(c, "A provider of your own").FontSize(sizeCaption).TextColor(a.look.muted).Padding(0, 0, gapTight, 0)
-		a.formField(c, "Name", &own.name, "My gateway")
-		a.formRow(c, "Wire", func() {
-			ui.Segmented(c.Key("wire"), &own.wire, wireNames...).FontSize(sizeUI)
+func (a *App) ownProviderForm() {
+	own := a.models.own
+	ui.Column().Key("own").Style(s.NoShrink(true), s.Gap(gapTight), s.Padding(gapLoose*2, 0, 0, 0)).Children(func() {
+		ui.Text("A provider of your own").Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(0, 0, gapTight, 0))
+		a.formField("Name", own.name, "My gateway")
+		a.formRow("Wire", func() {
+			ui.Segmented(own.wire, wireNames...).Key("wire").Style(s.FontSize(sizeUI))
 		})
-		a.formField(c, "Endpoint", &own.endpoint, "https://example.com/v1/chat/completions")
-		a.formField(c, "Key variable", &own.variable, "MY_GATEWAY_KEY")
-		a.formField(c, "Models", &own.models, "Model names, parted by commas")
-		a.formRow(c, "", func() {
-			if a.solid(a.textButton(c, "own-add", "Add the provider", nil, nil)).Clicked() {
+		a.formField("Endpoint", own.endpoint, "https://example.com/v1/chat/completions")
+		a.formField("Key variable", own.variable, "MY_GATEWAY_KEY")
+		a.formField("Models", own.models, "Model names, parted by commas")
+		a.formRow("", func() {
+			a.solid(a.textButton("own-add", "Add the provider", nil, nil)).OnClick(func() {
 				a.addOwnProvider()
-			}
+			})
 		})
 	})
 }
 
 // formField builds one field of the form, with its name before it.
-func (a *App) formField(c *ui.Context, name string, value *string, placeholder string) {
-	a.formRow(c, name, func() {
-		a.field(c, "own-"+name, value, placeholder).Grow(1).Label(name)
+func (a *App) formField(name string, value *ui.Signal[string], placeholder string) {
+	a.formRow(name, func() {
+		a.field("own-"+name, value, placeholder).Style(s.Grow(1)).Label(name)
 	})
 }
 
 // formRow builds one row of the form: a name, then what control builds.
-func (a *App) formRow(c *ui.Context, name string, control func()) {
-	ui.Row(c.Key("row-" + name)).Gap(gapLoose).Children(func() {
-		ui.Text(c, name).FontSize(sizeUI).TextColor(a.look.text2).Width(formLabel).Shrink(0)
+func (a *App) formRow(name string, control func()) {
+	ui.Row().Key("row-" + name).Style(s.Gap(gapLoose)).Children(func() {
+		ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Width(formLabel), s.NoShrink(true))
 		control()
 	})
 }
@@ -95,14 +110,14 @@ func (a *App) formRow(c *ui.Context, name string, control func()) {
 func (a *App) addOwnProvider() {
 	own := a.models.own
 	var models []string
-	for name := range strings.SplitSeq(own.models, ",") {
+	for name := range strings.SplitSeq(own.models.Peek(), ",") {
 		if name = strings.TrimSpace(name); name != "" {
 			models = append(models, name)
 		}
 	}
 	a.addProvider(contract.NewProvider{
-		Name: strings.TrimSpace(own.name), Wire: wires[own.wire], Endpoint: strings.TrimSpace(own.endpoint),
-		KeyVariable: strings.TrimSpace(own.variable), Models: models,
+		Name: strings.TrimSpace(own.name.Peek()), Wire: wires[own.wire.Peek()], Endpoint: strings.TrimSpace(own.endpoint.Peek()),
+		KeyVariable: strings.TrimSpace(own.variable.Peek()), Models: models,
 	})
 }
 
@@ -112,16 +127,20 @@ func (a *App) addProvider(p contract.NewProvider) {
 	if a.cfg.Backend == nil {
 		return
 	}
-	a.models.problem = ""
+	m := &a.models
+	m.problem.Set("")
 	go func() {
 		info, err := a.cfg.Backend.AddProvider(a.ctx, p)
 		a.cfg.Post(func() {
 			if err != nil {
-				a.models.problem = problemOf("The provider could not be added", err)
+				m.problem.Set(problemOf("The provider could not be added", err))
 				return
 			}
-			a.catalog.Providers = withProvider(a.catalog.Providers, info)
-			a.models = modelsView{selected: info.ID}
+			catalog := a.catalog.Peek()
+			catalog.Providers = withProvider(catalog.Providers, info)
+			a.catalog.Set(catalog)
+			m.reset(info.ID)
+			m.detail.Set(contract.ProviderModels{})
 			a.loadProvider(info.ID)
 			a.reload()
 		})

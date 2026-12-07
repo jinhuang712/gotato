@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -25,106 +26,189 @@ const (
 
 // dockBlocks builds what sits over the composer: a banner when something is
 // wrong, the Agent's progress, and the messages that wait. The progress and
-// the queue are two blocks, never one.
-func (a *App) dockBlocks(c *ui.Context, cv *conversation) {
-	if text, ground, ink := a.bannerText(cv); text != "" {
-		ui.Text(c, text).Selectable().FontSize(sizeCaption).TextColor(ink).
-			Padding(gapLoose, blockPad).Radius(radiusControl).Background(ground)
-	}
-	if cv == nil {
-		return
-	}
-	a.dropped(c, cv)
-	a.progress(c, cv)
-	a.queueBlock(c, cv)
+// the queue are two blocks, never one. Each shows while it has something to
+// show, in the open conversation.
+func (a *App) dockBlocks() {
+	a.banner()
+	a.dropped()
+	a.progress()
+	a.queueBlock()
 }
 
 // lineStartFailed is the line over the composer while the Daemon is gone
 // and a new one did not start.
 const lineStartFailed = "The Daemon stopped and a new one did not start. Trying again."
 
-// bannerText is the one line over the composer that says what is wrong, and
-// its colors: what the last message could not do, in red; or a Daemon that
-// does not answer or a missing key, in gray. It blocks nothing.
-func (a *App) bannerText(cv *conversation) (text string, ground, ink ui.Color) {
-	switch {
-	case cv != nil && cv.problem != "":
-		return cv.problem, a.look.badSoft, a.look.bad
-	case a.problem != "":
-		return a.problem, a.look.badSoft, a.look.bad
-	case a.link != linkUp && a.startFailed:
-		return lineStartFailed, a.look.fill, a.look.text2
-	case a.link != linkUp || (cv != nil && cv.down):
-		return "Reconnecting. Your draft is kept.", a.look.fill, a.look.text2
-	case a.loaded && !a.catalog.KeySet:
-		return "No API key. Add a provider's key to " + a.short(a.keyFile()) + ", then send again.", a.look.fill, a.look.text2
-	}
-	return "", ui.Color{}, ui.Color{}
+// bannerLine is the one line over the composer that says what is wrong, and
+// whether it is a problem of the last message, shown in red, or a state of
+// the link or the keys, shown in gray.
+type bannerLine struct {
+	text string
+	bad  bool
 }
 
-// dropped builds a line for each queued message that was dropped, with why,
-// and puts its text back into the composer on demand.
-func (a *App) dropped(c *ui.Context, cv *conversation) {
-	lost := cv.state.Dropped()
-	if len(lost) == 0 {
-		return
-	}
-	last := lost[len(lost)-1]
-	ui.Row(c).Gap(gapLoose).Padding(gapTight, gapTight, gapTight, blockPad).Radius(radiusControl).Background(a.look.fill).Children(func() {
-		ui.Text(c, "A queued message was not sent: "+strings.ReplaceAll(last.Why, "_", " ")).
-			FontSize(sizeCaption).TextColor(a.look.text2).SingleLine().Grow(1).MinWidth(0)
-		if last.Text != "" && a.textButton(c, "restore", "Restore draft", nil, nil).Clicked() {
-			a.draft = last.Text
-			cv.state.ClearDropped()
-		}
-		if a.iconButton(c, "dismiss-dropped", iconClose, "Dismiss").Clicked() {
-			cv.state.ClearDropped()
-		}
+// banner builds the bannerLine over the composer while there is one. It
+// blocks nothing.
+func (a *App) banner() {
+	line := ui.NewMemo(func() bannerLine { return a.bannerText(a.conv()) })
+	ui.Show(func() bool { return line.Get().text != "" }, func() {
+		ui.Text(func() string { return line.Get().text }).Selectable().
+			Style(s.FontSize(sizeCaption), s.Padding(gapLoose, blockPad), s.Radius(radiusControl), s.TextColor(a.look.text2), s.Background(a.look.fill),
+				s.When(func() bool { return line.Get().bad }, s.TextColor(a.look.bad), s.Background(a.look.badSoft)))
 	})
+}
+
+// bannerText is the bannerLine of a conversation, or of a new one when cv
+// is nil: what the last message could not do; or a Daemon that does not
+// answer or a missing key. A binding that calls it follows what it reads.
+func (a *App) bannerText(cv *conversation) bannerLine {
+	switch {
+	case cv != nil && cv.problem.Get() != "":
+		return bannerLine{cv.problem.Get(), true}
+	case a.problem.Get() != "":
+		return bannerLine{a.problem.Get(), true}
+	case a.link.Get() != linkUp && a.startFailed.Get():
+		return bannerLine{text: lineStartFailed}
+	case a.link.Get() != linkUp || (cv != nil && cv.down.Get()):
+		return bannerLine{text: "Reconnecting. Your draft is kept."}
+	case a.loaded.Get() && !a.catalog.Get().KeySet:
+		return bannerLine{text: "No API key. Add a provider's key to " + a.short(a.keyFile()) + ", then send again."}
+	}
+	return bannerLine{}
+}
+
+// lastDropped is the last queued message of the open conversation that was
+// dropped, if any. A binding that calls it follows the conversation's
+// Events.
+func (a *App) lastDropped() (timeline.Queued, bool) {
+	cv := a.conv()
+	if cv == nil {
+		return timeline.Queued{}, false
+	}
+	lost := cv.state().Dropped()
+	if len(lost) == 0 {
+		return timeline.Queued{}, false
+	}
+	return lost[len(lost)-1], true
+}
+
+// clearDropped forgets the dropped messages of the open conversation.
+func (a *App) clearDropped() {
+	if cv := a.conv(); cv != nil {
+		cv.live.Peek().ClearDropped()
+		cv.live.Notify()
+	}
+}
+
+// dropped builds a line for the last queued message that was dropped, with
+// why, and puts its text back into the composer on demand.
+func (a *App) dropped() {
+	shown := func() bool { _, ok := a.lastDropped(); return ok }
+	ui.Show(shown, func() {
+		ui.Row().Style(s.Gap(gapLoose), s.Padding(gapTight, gapTight, gapTight, blockPad), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
+			why := func() string {
+				last, _ := a.lastDropped()
+				return "A queued message was not sent: " + strings.ReplaceAll(last.Why, "_", " ")
+			}
+			ui.Text(why).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			ui.Show(func() bool { last, _ := a.lastDropped(); return last.Text != "" }, func() {
+				a.textButton("restore", "Restore draft", nil, nil).OnClick(func() {
+					cv := a.conv()
+					if cv == nil {
+						return
+					}
+					if lost := cv.live.Peek().Dropped(); len(lost) > 0 {
+						a.draft.Set(lost[len(lost)-1].Text)
+					}
+					a.clearDropped()
+				})
+			})
+			a.iconButton("dismiss-dropped", iconClose, "Dismiss").OnClick(a.clearDropped)
+		})
+	})
+}
+
+// semantic is what the Agent reported in the open conversation, and none
+// in a new one. A binding that calls it follows the conversation's Events.
+func (a *App) semantic() timeline.Semantic {
+	if cv := a.conv(); cv != nil {
+		return cv.state().Semantic()
+	}
+	return timeline.Semantic{}
+}
+
+// numberedStep is a step of the progress with its place among the steps,
+// which keys its row.
+type numberedStep struct {
+	at   int
+	step timeline.Step
 }
 
 // progress builds the Agent's progress: the steps it reported, one to a
 // line, under a line with how many are done. It shows only when steps were
 // reported, unfolds while a Run goes and folds to one line once it settled.
-func (a *App) progress(c *ui.Context, cv *conversation) {
-	sem := cv.state.Semantic()
-	if len(sem.Steps) == 0 {
-		return
-	}
-	a.block(c).Children(func() {
-		a.fold(c, folding{key: "progress", open: !cv.progressFolded()}, func(turn float32) {
-			a.progressHead(c, cv, turn)
-		}, func() {
-			ui.Column(c).Padding(0, blockPad, blockFoot, blockPad).Children(func() {
-				for _, step := range sem.Steps {
-					a.step(c, step)
-				}
+func (a *App) progress() {
+	ui.Show(func() bool { return len(a.semantic().Steps) > 0 }, func() {
+		a.block().Children(func() {
+			open := func() bool {
+				cv := a.conv()
+				return cv != nil && !cv.progressFolded()
+			}
+			a.fold(folding{key: "progress", open: open}, a.progressHead, func() {
+				ui.Column().Style(s.Padding(0, blockPad, blockFoot, blockPad)).Children(func() {
+					ui.For(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep) {
+						a.step(n.step)
+					})
+				})
 			})
 		})
 	})
 }
 
+// numberedSteps is the steps of the open conversation, each with its place.
+func (a *App) numberedSteps() []numberedStep {
+	steps := a.semantic().Steps
+	out := make([]numberedStep, len(steps))
+	for i, st := range steps {
+		out[i] = numberedStep{i, st}
+	}
+	return out
+}
+
 // progressHead builds the first line of the progress: its name, or the step
 // under way when it is folded, then the steps done and the fold, whose
-// chevron turns as far as turn says the steps are open.
-func (a *App) progressHead(c *ui.Context, cv *conversation, turn float32) {
-	sem, folded := cv.state.Semantic(), cv.progressFolded()
-	head := ui.ButtonBase(c.Key("progress-head")).Height(blockHead).PaddingX(blockPad).Label("Progress")
-	head.Children(func() {
-		ui.Row(c).FillWidth().Gap(gapLoose + 2).Children(func() {
-			title, ink := "Progress", a.look.text2
-			if now, ok := current(sem); ok && folded {
-				title, ink = now, a.look.text
-			}
-			ui.Text(c, title).FontSize(sizeUI).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-			ui.Text(c, fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))).FontSize(sizeCaption).TextColor(a.look.muted).
-				SingleLine().FontFeatures("tnum")
-			ui.Icon(c, iconFold).Size(iconSize-3, iconSize-3).TextColor(a.look.muted).Rotate(halfTurn * (1 - turn))
-		})
-	})
-	if head.Clicked() {
-		cv.folded = !cv.folded
+// chevron turns as far as shown says the steps are open.
+func (a *App) progressHead(shown *ui.Animated) {
+	now := func() (string, bool) {
+		cv := a.conv()
+		if cv == nil || !cv.progressFolded() {
+			return "", false
+		}
+		return current(a.semantic())
 	}
+	title := func() string {
+		if label, ok := now(); ok {
+			return label
+		}
+		return "Progress"
+	}
+	count := func() string {
+		sem := a.semantic()
+		return fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))
+	}
+	turn := func() float32 { return halfTurn * (1 - shown.Get()) }
+	ui.ButtonBase().Key("progress-head").Label("Progress").Style(s.Height(blockHead), s.Padding(0, blockPad, 0, blockPad)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+2)).Children(func() {
+			ui.Text(title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
+				s.When(func() bool { _, ok := now(); return ok }, s.TextColor(a.look.text)))
+			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
+			ui.Icon(iconFold).Style(s.Width(iconSize-3), s.Height(iconSize-3), s.TextColor(a.look.muted), s.Rotate(turn))
+		})
+	}).OnClick(func() {
+		if cv := a.conv(); cv != nil {
+			cv.folded.Set(!cv.folded.Peek())
+		}
+	})
 }
 
 // halfTurn is how far the progress's chevron turns as its steps open, in
@@ -133,73 +217,73 @@ const halfTurn = 180
 
 // progressFolded reports whether the progress shows as one line: it is
 // unfolded while a Run goes and folded once it settled, unless the person
-// turned that around.
+// turned that around. A binding that calls it follows both.
 func (cv *conversation) progressFolded() bool {
-	return cv.state.Run().Running == cv.folded
+	return cv.state().Run().Running == cv.folded.Get()
 }
 
 // current is the label of the step under way.
 func current(sem timeline.Semantic) (string, bool) {
-	for _, s := range sem.Steps {
-		if s.State == timeline.StepState(contract.StepInProgress) {
-			return s.Label, true
+	for _, st := range sem.Steps {
+		if st.State == timeline.StepState(contract.StepInProgress) {
+			return st.Label, true
 		}
 	}
 	return "", false
 }
 
 // step builds one step: a mark of its state and its label. A done step is
-// struck through.
-func (a *App) step(c *ui.Context, s timeline.Step) {
+// struck through, and the step under way is set heavier.
+func (a *App) step(st timeline.Step) {
 	mark, ink := iconTodo, a.look.text2
-	switch s.State {
+	var stress s.Attr
+	switch st.State {
 	case timeline.StepState(contract.StepDone):
-		mark, ink = iconDone, a.look.muted
+		mark, ink, stress = iconDone, a.look.muted, s.Strikethrough(true)
 	case timeline.StepState(contract.StepInProgress):
-		mark, ink = iconNow, a.look.text
+		mark, ink, stress = iconNow, a.look.text, s.FontWeight(s.Weight(weightMedium))
 	case timeline.StepState(contract.StepBlocked):
 		mark, ink = iconAlert, a.look.warn
 	}
-	ui.Row(c).Height(stepRow).Gap(gapLoose).Children(func() {
-		ui.Icon(c, mark).Size(iconSize, iconSize).TextColor(ink)
-		label := ui.Text(c, s.Label).FontSize(sizeUI).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-		switch s.State {
-		case timeline.StepState(contract.StepDone):
-			label.Strikethrough()
-		case timeline.StepState(contract.StepInProgress):
-			label.FontWeight(weightMedium)
-		}
+	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
+		ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(ink))
+		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), stress)
 	})
+}
+
+// queued is the messages that wait for the Run of the open conversation. A
+// binding that calls it follows the conversation's Events.
+func (a *App) queued() []timeline.Queued {
+	if cv := a.conv(); cv != nil {
+		return cv.state().Queue()
+	}
+	return nil
 }
 
 // queueBlock builds the messages that wait for the Run: one line each, cut to
 // one line of text, in a block of their own on the composer.
-func (a *App) queueBlock(c *ui.Context, cv *conversation) {
-	waiting := cv.state.Queue()
-	if len(waiting) == 0 {
-		return
-	}
-	a.block(c).Padding(0, blockPad, blockFoot-4, blockPad).Children(func() {
-		ui.Row(c).Height(blockHead - 4).Children(func() {
-			ui.Text(c, "Queued").FontSize(sizeUI).TextColor(a.look.text2)
+func (a *App) queueBlock() {
+	ui.Show(func() bool { return len(a.queued()) > 0 }, func() {
+		a.block().Style(s.Padding(0, blockPad, blockFoot-4, blockPad)).Children(func() {
+			ui.Row().Style(s.Height(blockHead - 4)).Children(func() {
+				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
+			})
+			ui.For(a.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 		})
-		for _, m := range waiting {
-			a.queueLine(c, m)
-		}
 	})
 }
 
 // queueLine builds one queued message: its text, and when it is taken if
 // that is not the next step.
-func (a *App) queueLine(c *ui.Context, m timeline.Queued) {
+func (a *App) queueLine(m timeline.Queued) {
 	text := m.Text
 	if text == "" {
 		text = "A message sent from another window"
 	}
-	ui.Row(c).Height(queueRow).Gap(gapLoose + 2).Children(func() {
-		ui.Text(c, text).FontSize(sizeUI).TextColor(a.look.text).SingleLine().Grow(1).MinWidth(0)
+	ui.Row().Style(s.Height(queueRow), s.Gap(gapLoose+2)).Children(func() {
+		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		if note := queueNote(string(m.Source)); note != "" {
-			ui.Text(c, note).FontSize(sizeCaption).TextColor(a.look.muted).SingleLine()
+			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
 		}
 	})
 }

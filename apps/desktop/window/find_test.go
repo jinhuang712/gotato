@@ -32,7 +32,7 @@ func TestFindInTheConversation(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.find.open || r.shows("2 of 4") {
+	if r.app.find.open.Peek() || r.shows("2 of 4") {
 		t.Errorf("Escape left the field open")
 	}
 }
@@ -41,7 +41,7 @@ func TestFindInTheConversation(t *testing.T) {
 // it, with no regard to case, and one inside folded work opens the fold.
 func TestFindHits(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
-	rows := streamRows(cv.state.Items(), cv.state.Run())
+	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
 	hits := findHits(rows, "CHAT.GO")
 	if len(hits) != 4 {
 		t.Fatalf("found %d matches", len(hits))

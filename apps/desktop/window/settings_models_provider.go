@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -21,27 +22,29 @@ const (
 	centsNear      = 1e-6
 )
 
-// providerView builds the open provider's key, and its models.
-func (a *App) providerView(c *ui.Context) {
-	d := a.models.detail
-	if d.Provider.ID != a.models.selected {
-		return
-	}
-	a.keyRow(c, d.Provider)
-	ui.Text(c, "Models").FontSize(sizeCaption).TextColor(a.look.muted).Padding(gapLoose*2, 0, gapTight, 0)
-	a.field(c, "model-search", &a.models.search, fmt.Sprintf("Search %d models", len(d.Models))).Shrink(0).
-		Label("Search the models")
-	shown := a.searchedModels()
-	ui.List(c.Key("models-list"), &a.models.list, len(shown), func(i int) {
-		a.modelRow(c, d, shown[i])
-	}).Grow(1).MinHeight(0).Padding(gapTight, 0, 0, 0)
+// providerView builds the open provider's key, and its models, once the
+// page holds the models of the provider open.
+func (a *App) providerView() {
+	m := &a.models
+	ui.Show(func() bool { return m.detail.Get().Provider.ID == m.selected.Get() }, func() {
+		ui.DynamicOn(func() contract.ProviderInfo { return m.detail.Get().Provider }, a.keyRow)
+		ui.Text("Models").Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(gapLoose*2, 0, gapTight, 0))
+		a.field("model-search", m.search, "").
+			Placeholder(func() string { return fmt.Sprintf("Search %d models", len(m.detail.Get().Models)) }).
+			Style(s.NoShrink(true)).Label("Search the models")
+		m.list = ui.List(a.searchedModels, func(x contract.ShownModel) string { return x.ID }, func(x contract.ShownModel, _ ui.ListRow) {
+			a.modelRow(x)
+		}).Style(s.Grow(1), s.MinHeight(0), s.Padding(gapTight, 0, 0, 0))
+		m.list.Key("models-list")
+	})
 }
 
-// searchedModels are the open provider's models the search names.
+// searchedModels are the open provider's models the search names. A
+// binding that calls it follows the models and the search.
 func (a *App) searchedModels() []contract.ShownModel {
-	query := strings.ToLower(strings.TrimSpace(a.models.search))
+	query := strings.ToLower(strings.TrimSpace(a.models.search.Get()))
 	var out []contract.ShownModel
-	for _, m := range a.models.detail.Models {
+	for _, m := range a.models.detail.Get().Models {
 		if query == "" || strings.Contains(strings.ToLower(m.Name+" "+m.ID), query) {
 			out = append(out, m)
 		}
@@ -51,120 +54,132 @@ func (a *App) searchedModels() []contract.ShownModel {
 
 // keyRow builds the provider's key: set, with Change and Remove, or Add
 // key; and the field a key is typed into, hidden as it is typed.
-func (a *App) keyRow(c *ui.Context, p contract.ProviderInfo) {
+func (a *App) keyRow(p contract.ProviderInfo) {
+	ui.Row().Key("key").Style(s.Height(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
+		ui.Text("Key").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.NoShrink(true))
+		ui.Show(a.models.keyOpen, func() { a.keyField(p) }, func() { a.keyState(p) })
+	})
+}
+
+// keyState builds what the key row says while no key is typed: Add key, or
+// Set with Change and Remove.
+func (a *App) keyState(p contract.ProviderInfo) {
 	m := &a.models
-	ui.Row(c.Key("key")).Height(settingRowHeight).Shrink(0).Gap(gapLoose).Children(func() {
-		ui.Text(c, "Key").FontSize(sizeUI).TextColor(a.look.text2).Shrink(0)
-		if m.keyOpen {
-			a.keyField(c, p)
-			return
-		}
-		ui.Spacer(c)
-		if !p.Connected {
-			if a.textButton(c, "add-key", "Add key", nil, nil).Background(a.look.fill2).Clicked() {
-				m.keyOpen = true
-			}
-			return
-		}
-		ui.Text(c, "Set").FontSize(sizeUI).TextColor(a.look.muted).Padding(0, gapTight, 0, 0)
-		a.rowActions(c, "key", a.look.muted, []rowAction{
-			{"Change", func() { m.keyOpen = true }},
-			{"Remove", func() {
-				a.change("The key could not be removed", func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
-			}},
+	ui.Spacer()
+	if !p.Connected {
+		a.textButton("add-key", "Add key", nil, nil).Style(s.Background(a.look.fill2)).OnClick(func() {
+			m.keyOpen.Set(true)
 		})
+		return
+	}
+	ui.Text("Set").Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.Padding(0, gapTight, 0, 0))
+	a.rowActions("key", a.look.muted, []rowAction{
+		{"Change", func() { m.keyOpen.Set(true) }},
+		{"Remove", func() {
+			a.change("The key could not be removed", func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
+		}},
 	})
 }
 
 // keyField builds the masked field a key is typed into, with Save and
 // Cancel. Saving hands the key to the Daemon and empties the field; the key
 // is never shown again.
-func (a *App) keyField(c *ui.Context, p contract.ProviderInfo) {
+func (a *App) keyField(p contract.ProviderInfo) {
 	m := &a.models
+	closeKey := func() {
+		m.keyDraft.Set("")
+		m.keyOpen.Set(false)
+	}
 	save := func() {
-		value := strings.TrimSpace(m.keyDraft)
-		m.keyDraft, m.keyOpen = "", false
+		value := strings.TrimSpace(m.keyDraft.Peek())
+		closeKey()
 		if value == "" {
 			return
 		}
 		a.change("The key could not be saved", func(ctx context.Context) error { return a.cfg.Backend.SetKey(ctx, p.ID, value) })
 	}
-	field := a.field(c, "key-field", &m.keyDraft, p.KeyVariable).Password().AutoFocus().Grow(1).Label("Key")
-	if field.Submitted() {
-		save()
-	}
-	if a.solid(a.textButton(c, "key-save", "Save", nil, nil)).Clicked() {
-		save()
-	}
-	if a.textButton(c, "key-cancel", "Cancel", nil, nil).Clicked() {
-		m.keyDraft, m.keyOpen = "", false
-	}
+	field := a.field("key-field", m.keyDraft, p.KeyVariable).Password(true)
+	field.OnSubmit(save)
+	field.AutoFocus().Style(s.Grow(1)).Label("Key")
+	a.solid(a.textButton("key-save", "Save", nil, nil)).OnClick(save)
+	a.textButton("key-cancel", "Cancel", nil, nil).OnClick(closeKey)
 }
 
 // modelRow builds one model: its name, its window and rates, Default for
 // the default, and a switch that shows it in the composer. A right click,
-// or the quiet action under the pointer, makes it the default.
-func (a *App) modelRow(c *ui.Context, d contract.ProviderModels, m contract.ShownModel) {
-	name := cmp.Or(m.Name, a.modelName(m.ID))
-	row := ui.Row(c.Key(m.ID)).Height(modelRowHeight).Gap(gapLoose)
-	canDefault := m.ID != d.DefaultModel && d.Provider.Connected
-	if canDefault {
-		a.defaultMenu(row, m.ID)
-	}
-	hovered := row.Hovered()
+// or the quiet action under the pointer, makes it the default. What it
+// shows of the provider follows the page's models.
+func (a *App) modelRow(m contract.ShownModel) {
+	name := func() string { return cmp.Or(m.Name, a.modelName(m.ID)) }
+	detail := a.models.detail
+	isDefault := func() bool { return detail.Get().DefaultModel == m.ID }
+	canDefault := func() bool { d := detail.Get(); return m.ID != d.DefaultModel && d.Provider.Connected }
+	hovered := ui.NewSignal(false)
+	row := ui.Row().Key(m.ID).Style(s.Height(modelRowHeight), s.Gap(gapLoose)).OnHover(hovered.Set)
+	a.defaultMenu(row, m.ID, canDefault)
 	row.Children(func() {
-		a.modelNameAndFacts(c, m, name)
-		ui.Spacer(c)
-		switch {
-		case m.ID == d.DefaultModel:
-			a.label(c, "Default").Shrink(0)
-		case canDefault && hovered:
-			a.rowActions(c, m.ID, a.look.muted, []rowAction{{"Make default", func() { a.makeDefault(m.ID) }}})
-		}
-		if d.Provider.Connected {
-			a.showSwitch(c, m, name)
-		}
+		a.modelNameAndFacts(m, name)
+		ui.Spacer()
+		ui.Show(isDefault, func() {
+			a.label("Default").Style(s.NoShrink(true))
+		}, func() {
+			ui.Show(func() bool { return canDefault() && hovered.Get() }, func() {
+				a.rowActions(m.ID, a.look.muted, []rowAction{{"Make default", func() { a.makeDefault(m.ID) }}})
+			})
+		})
+		ui.Show(func() bool { return detail.Get().Provider.Connected }, func() {
+			a.showSwitch(m, ui.Untrack(name))
+		})
 	})
 }
 
-// defaultMenu gives a model's row the menu that makes it the default.
-func (a *App) defaultMenu(row ui.Element, id string) {
+// defaultMenu gives a model's row the menu that makes it the default,
+// which holds its item while can says the model can be made the default.
+func (a *App) defaultMenu(row ui.Element, id string, can func() bool) {
 	row.ContextMenu(func(menu *ui.Menu) {
-		if menu.Item("Make default").Chosen() {
-			a.makeDefault(id)
+		if ui.Untrack(can) {
+			menu.Item("Make default").OnClick(func() { a.makeDefault(id) })
 		}
 	})
 }
 
-// modelNameAndFacts builds a model's name, and its window and rates muted beside
-// it.
-func (a *App) modelNameAndFacts(c *ui.Context, m contract.ShownModel, name string) {
-	ui.Text(c, name).FontSize(sizeUI).SingleLine().Shrink(1).MinWidth(0)
+// modelNameAndFacts builds a model's name, which follows what name reads,
+// and its window and rates muted beside it.
+func (a *App) modelNameAndFacts(m contract.ShownModel, name func() string) {
+	ui.Text(name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 	if facts := modelFacts(m.ModelInfo); facts != "" {
-		ui.Text(c, facts).FontSize(sizeCaption).TextColor(a.look.muted).FontFeatures("tnum").SingleLine().Shrink(0)
+		ui.Text(facts).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 	}
 }
 
-// showSwitch builds the switch that shows a model in the composer.
-func (a *App) showSwitch(c *ui.Context, m contract.ShownModel, name string) {
-	on := m.Shown
-	a.onOff(c, "show-"+m.ID, &on, "Show "+name)
-	if on == m.Shown {
-		return
-	}
-	for i := range a.models.detail.Models {
-		if a.models.detail.Models[i].ID == m.ID {
-			a.models.detail.Models[i].Shown = on
+// showSwitch builds the switch that shows a model in the composer. A turn
+// of it marks the model in the page's models at once and sends the change
+// to the Daemon.
+func (a *App) showSwitch(m contract.ShownModel, name string) {
+	on := ui.NewSignal(m.Shown)
+	ui.Watch(on.Get, func(v, _ bool) {
+		models := a.models.detail.Peek().Models
+		changed := false
+		for i := range models {
+			if models[i].ID == m.ID && models[i].Shown != v {
+				models[i].Shown, changed = v, true
+			}
 		}
-	}
-	a.change("The model could not be changed", func(ctx context.Context) error {
-		return a.cfg.Backend.ShowModel(ctx, contract.ShowModel{Model: m.ID, Shown: on})
+		if !changed {
+			return
+		}
+		a.change("The model could not be changed", func(ctx context.Context) error {
+			return a.cfg.Backend.ShowModel(ctx, contract.ShowModel{Model: m.ID, Shown: v})
+		})
 	})
+	a.onOff("show-"+m.ID, on, "Show "+name)
 }
 
 // makeDefault makes a model the default of a new conversation.
 func (a *App) makeDefault(id string) {
-	a.models.detail.DefaultModel = id
+	d := a.models.detail.Peek()
+	d.DefaultModel = id
+	a.models.detail.Set(d)
 	a.change("The default could not be changed", func(ctx context.Context) error { return a.cfg.Backend.SetDefault(ctx, id) })
 }
 

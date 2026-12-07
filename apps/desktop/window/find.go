@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
@@ -18,14 +19,24 @@ const (
 )
 
 // finder is the find field of the conversation: whether it shows, what it
-// looks for, and which match is current.
+// looks for, and which match is current, counted from the first and
+// wrapping around both ends.
 type finder struct {
-	open  bool
-	query string
-	at    int
-	field ui.Handle
-	// moved says the current match changed and is yet to scroll into view.
-	moved bool
+	open  *ui.Signal[bool]
+	query *ui.Signal[string]
+	at    *ui.Signal[int]
+	// moves counts the times the current match changed, each of which
+	// brings it into view, and shown is the count of them a view brought
+	// into view already.
+	moves *ui.Signal[int]
+	shown int
+	// field is the field, while it shows.
+	field ui.Element
+}
+
+// newFinder returns a find field that is closed.
+func newFinder() finder {
+	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), at: ui.NewSignal(0), moves: ui.NewSignal(0)}
 }
 
 // findHit is one match of the find field: the row of the stream that holds
@@ -37,14 +48,25 @@ type findHit struct {
 
 // openFind shows the find field and gives it the focus.
 func (a *App) openFind() {
-	a.find.open, a.find.moved = true, true
-	a.find.field.Focus()
+	a.find.open.Set(true)
+	a.moveFind(0)
+	if a.find.field.Valid() {
+		a.find.field.Focus()
+	}
 }
 
 // closeFind hides the find field and gives the composer the focus.
 func (a *App) closeFind() {
-	a.find = finder{}
-	a.composer.Focus()
+	a.find.open.Set(false)
+	a.find.query.Set("")
+	a.find.at.Set(0)
+	a.focusComposer()
+}
+
+// moveFind moves the current match by step, and brings it into view.
+func (a *App) moveFind(step int) {
+	a.find.at.Set(a.find.at.Peek() + step)
+	a.find.moves.Set(a.find.moves.Peek() + 1)
 }
 
 // findHits lists every match of the query in the rows, in order: each time
@@ -83,53 +105,74 @@ func findText(it *timeline.Item) string {
 	return ""
 }
 
-// findRow is the row of the current match, or -1, after it brought a match
-// that moved into view: it opens the fold that holds it and scrolls to it.
-func (a *App) findRow(cv *conversation, hits []findHit) int {
-	if !a.find.open || len(hits) == 0 {
-		return -1
-	}
-	a.find.at = (a.find.at%len(hits) + len(hits)) % len(hits)
-	hit := hits[a.find.at]
-	if a.find.moved {
-		a.find.moved = false
-		if hit.fold != "" {
-			cv.open[hit.fold] = true
-		}
-		cv.list.ScrollTo(hit.row, ui.Center)
-	}
-	return hit.row
+// wrapAt is the index among count matches of the match at, which counts
+// from the first and wraps around both ends.
+func wrapAt(at, count int) int {
+	return (at%count + count) % count
 }
 
-// findMark gives the row of the current match the ground of a selected row,
-// reaching past its edges so that its text does not move.
-func (a *App) findMark(row ui.Element) {
-	row.Background(a.look.fill2).Radius(radiusControl).Margin(-gapTight, -gapLoose).Padding(gapTight, gapLoose)
+// currentHit is the current match, and false when there is none.
+func currentHit(hits []findHit, at int) (findHit, bool) {
+	if len(hits) == 0 {
+		return findHit{}, false
+	}
+	return hits[wrapAt(at, len(hits))], true
 }
+
+// markedRow is the key of the row of the current match, or "" for none.
+func markedRow(ix streamIndex, hits []findHit, at int) string {
+	hit, ok := currentHit(hits, at)
+	if !ok || hit.row >= len(ix.rows) {
+		return ""
+	}
+	return ix.rows[hit.row].key()
+}
+
+// findFollow brings the current match into view each time it moves: it
+// opens the fold that holds it and scrolls to its row. A conversation that
+// opens while the field is open stays where it opens, unless a move waits
+// that no view has shown yet.
+func (a *App) findFollow(cv *conversation, hits *ui.Memo[[]findHit]) {
+	ui.Watch(a.find.moves.Get, func(moves, _ int) {
+		if moves == a.find.shown {
+			return
+		}
+		a.find.shown = moves
+		hit, ok := currentHit(hits.Peek(), a.find.at.Peek())
+		if !ok {
+			return
+		}
+		if hit.fold != "" {
+			cv.open.Add(hit.fold)
+		}
+		cv.list.ScrollTo(hit.row, s.Center)
+	})
+}
+
+// findMarkStyle gives the row of the current match the ground of a selected
+// row, reaching past its edges so that its text does not move.
+var findMarkStyle = s.Of(s.Background(colors.fill2), s.Radius(radiusControl), s.Margin(-gapTight, -gapLoose), s.Padding(gapTight, gapLoose))
 
 // findBar builds the find field, floating at the upper right of the
-// conversation: what it looks for, the count of the matches, and Close.
-// Enter goes to the next match, Shift+Enter to the one before, and Escape
-// closes it.
-func (a *App) findBar(c *ui.Context, count int) {
-	if !a.find.open {
-		return
-	}
-	bar := ui.Row(c.Key("find")).Absolute().Top(findInset).Right(findInset).Height(controlHeight + gapTight).
-		PaddingX(padControl).Gap(gapTight)
-	a.floating(bar, radiusControl)
-	bar.Children(func() {
-		field := ui.TextInputBase(c.Key("find-field"), &a.find.query).Bind(&a.find.field).Width(findWidth).
-			FontSize(sizeUI).Placeholder("Find in the conversation").OnTextKey(a.findKey)
-		if field.Changed() {
-			a.find.at, a.find.moved = 0, true
-		}
-		if a.find.query != "" {
-			a.label(c, findCount(a.find.at, count)).FontFeatures("tnum").Shrink(0)
-		}
-		if a.iconButton(c, "find-close", iconClose, "Close").Size(controlHeight-gapTight, controlHeight-gapTight).Clicked() {
-			a.closeFind()
-		}
+// conversation, while it is open: what it looks for, the count of the
+// matches, and Close. Enter goes to the next match, Shift+Enter to the one
+// before, and Escape closes it.
+func (a *App) findBar(hits *ui.Memo[[]findHit]) {
+	ui.Show(a.find.open, func() {
+		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(controlHeight+gapTight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
+		a.floating(bar, radiusControl)
+		bar.Children(func() {
+			ui.TextInputBase(a.find.query).Placeholder("Find in the conversation").OnTextKey(a.findKey).OnChange(func() {
+				a.find.at.Set(0)
+				a.moveFind(0)
+			}).Key("find-field").Ref(&a.find.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))
+			ui.Show(func() bool { return a.find.query.Get() != "" }, func() {
+				a.labelOf(func() string {
+					return findCount(a.find.at.Get(), len(hits.Get()))
+				}).Style(s.FontFeatures("tnum"), s.NoShrink(true))
+			})
+			a.iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(a.closeFind)
+		})
 	})
 }
 
@@ -138,7 +181,7 @@ func findCount(at, count int) string {
 	if count == 0 {
 		return "No matches"
 	}
-	return fmt.Sprintf("%d of %d", at%count+1, count)
+	return fmt.Sprintf("%d of %d", wrapAt(at, count)+1, count)
 }
 
 // findKey takes the keys of the find field: Enter and Shift+Enter move
@@ -146,15 +189,13 @@ func findCount(at, count int) string {
 func (a *App) findKey(k ui.TextKey) bool {
 	switch {
 	case k.Key == ui.KeyEnter && k.Mods == 0:
-		a.find.at++
+		a.moveFind(1)
 	case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
-		a.find.at--
+		a.moveFind(-1)
 	case k.Key == ui.KeyEscape && k.Mods == 0:
 		a.closeFind()
-		return true
 	default:
 		return false
 	}
-	a.find.moved = true
 	return true
 }

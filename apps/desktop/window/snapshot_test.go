@@ -29,37 +29,37 @@ const (
 
 // snap draws the view offscreen in both appearances and, when snapshotDir is
 // set, writes each frame as a PNG named name-light.png and name-dark.png.
-func snap(t *testing.T, name string, width, height int, view func(c *ui.Context)) {
+func snap(t *testing.T, name string, width, height int, view func()) {
 	t.Helper()
 	snapEach(t, name, image.Pt(width, height), view, func(*ui.Tester) {})
 }
 
 // snapRunning snaps an App whose Run goes, with its clock moving on with the
-// tester's from where it stands. A clock that stands still has the seconds
-// the Run shows ask for a build at every refresh, and never settle.
+// tester's from where it stands, so that the seconds the Run shows count on
+// as the tester's clock moves.
 func snapRunning(t *testing.T, name string, a *App) {
 	t.Helper()
 	base := a.cfg.Now()
-	snapEach(t, name, image.Pt(snapWidth, snapHeight), a.View, func(tt *ui.Tester) {
-		start := tt.Now()
-		a.cfg.Now = func() time.Time { return base.Add(tt.Now().Sub(start)) }
+	var window *ui.Context
+	view := func() {
+		window = ui.Current()
+		a.View()
+	}
+	snapEach(t, name, image.Pt(snapWidth, snapHeight), view, func(*ui.Tester) {
+		start := window.Now()
+		a.cfg.Now = func() time.Time { return base.Add(window.Now().Sub(start)) }
 	})
 }
 
 // snapEach draws the view as snap does, in a window of size DIPs, and gives
 // each tester to started before its clock moves.
-func snapEach(t *testing.T, name string, size image.Point, view func(c *ui.Context), started func(*ui.Tester)) {
+func snapEach(t *testing.T, name string, size image.Point, view func(), started func(*ui.Tester)) {
 	t.Helper()
-	builds := 0
-	counted := func(c *ui.Context) {
-		builds++
-		view(c)
-	}
 	for _, dark := range []bool{false, true} {
-		tt := ui.NewTesterWith(counted, size.X, size.Y, ui.TesterOptions{Dark: dark})
+		tt := ui.NewTesterWith(view, float32(size.X), float32(size.Y), ui.TesterOptions{Dark: dark})
 		started(tt)
 		tt.SetScale(snapScale)
-		settle(tt, &builds)
+		settle(tt)
 		tt.Frame()
 		dir := os.Getenv(snapshotDir)
 		if dir == "" {
@@ -82,20 +82,13 @@ func snapEach(t *testing.T, name string, size image.Point, view func(c *ui.Conte
 	}
 }
 
-// settledBuilds is the most builds a step of settle may take once every
-// animation has ended: one for a blink of the caret and one for a tick of
-// a clock the view shows.
-const settledBuilds = 2
-
-// settle moves the clock on until every animation has ended, in steps of
-// ended, and at most by snapSettle: until the view asks for no frame, or a
-// step built the view no more than settledBuilds times, as a view that only
-// pulses does. builds counts the builds of the view tt draws.
-func settle(tt *ui.Tester, builds *int) {
+// settle moves the clock on until nothing moves, in steps of ended, and at
+// most by snapSettle, which a view that never rests, as one whose Run
+// pulses, is given.
+func settle(tt *ui.Tester) {
 	for moved := time.Duration(0); moved < snapSettle; moved += ended {
-		before := *builds
 		tt.Advance(ended)
-		if !tt.FramePending() || *builds-before <= settledBuilds {
+		if !tt.Animating() {
 			return
 		}
 	}
@@ -104,16 +97,19 @@ func settle(tt *ui.Tester, builds *int) {
 // fixedNow is the clock the samples are drawn at.
 var fixedNow = time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC)
 
-// sampleApp is an App with a few conversations and a model, as the Daemon
-// would list them.
+// sampleWindowTokens is the context window of the sample's default model.
+const sampleWindowTokens = 2000
+
 // sampleEfforts are the efforts of the sample's Anthropic models.
 var sampleEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 
+// sampleApp is an App with a few conversations and a model, as the Daemon
+// would list them.
 func sampleApp() *App {
 	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
-	a.workspace = "/Users/sam/dev/gotato"
-	a.status = contract.Status{PID: 4127}
-	a.catalog = contract.Catalog{
+	a.workspace.Set("/Users/sam/dev/gotato")
+	a.status.Set(contract.Status{PID: 4127})
+	a.catalog.Set(contract.Catalog{
 		KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", DefaultEffort: "high",
 		Providers: []contract.ProviderInfo{
 			{ID: "anthropic", Name: "Anthropic", Connected: true, KeyVariable: "ANTHROPIC_API_KEY"},
@@ -123,39 +119,38 @@ func sampleApp() *App {
 		Models: []contract.ModelInfo{
 			{ID: "anthropic/claude-fable-5-2", Name: "Fable 5.2", Provider: "Anthropic", Efforts: sampleEfforts},
 			{ID: "anthropic/claude-opus-5-5", Name: "Opus 5.5", Provider: "Anthropic", Efforts: sampleEfforts},
-			{ID: "anthropic/claude-sonnet-5-5", Name: "Sonnet 5.5", Provider: "Anthropic", WindowTokens: 2000, Efforts: sampleEfforts},
+			{ID: "anthropic/claude-sonnet-5-5", Name: "Sonnet 5.5", Provider: "Anthropic", WindowTokens: sampleWindowTokens, Efforts: sampleEfforts},
 			{ID: "anthropic/claude-haiku-5-5", Name: "Haiku 5.5", Provider: "Anthropic", Efforts: sampleEfforts},
 			{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", Provider: "DeepSeek", WindowTokens: 64000},
 		},
-	}
-	a.contextUsed = 0.42
+	})
 	ago := func(d time.Duration) time.Time { return fixedNow.Add(-d) }
-	a.sessions = []contract.SessionInfo{
+	a.sessions.Set([]contract.SessionInfo{
 		{ID: "s1", Title: "Split the chat window", UpdatedAt: ago(0), Running: true},
 		{ID: "s2", Title: "Fix Enter while the input method composes", UpdatedAt: ago(12 * time.Minute)},
 		{ID: "s3", Title: "Measure the reference service's memory", UpdatedAt: ago(2 * time.Hour)},
 		{ID: "s4", Title: "Explain the race flag", UpdatedAt: ago(3 * day)},
-	}
+	})
 	return a
 }
 
 func TestSnapshotModelSelector(t *testing.T) {
 	a := sampleApp()
-	a.modelOpen = true
+	a.modelOpen.Set(true)
 	snap(t, "selector", snapWidth, snapHeight, a.View)
 }
 
 func TestSnapshotEmptyConversation(t *testing.T) {
 	a := sampleApp()
-	a.selected = "s2"
+	a.selected.Set("s2")
 	snap(t, "empty", snapWidth, snapHeight, a.View)
 }
 
 func TestSnapshotConversation(t *testing.T) {
 	a, cv := sampleConversation(t, nil)
-	for _, it := range cv.state.Items() {
+	for _, it := range cv.live.Peek().Items() {
 		if it.Tool != nil && it.Tool.ToolID == contract.ToolBash {
-			cv.open[it.ID] = true
+			cv.open.Add(it.ID)
 		}
 	}
 	snap(t, "conversation", snapWidth, snapHeight, a.View)
@@ -166,24 +161,25 @@ func TestSnapshotRunning(t *testing.T) {
 		started, ok := e.(core.ToolStarted)
 		return ok && started.ToolID == contract.ToolBash
 	})
-	cv.state.NoteQueued("q1", "Also update the README")
-	head := core.NewHeader("s1", cv.state.Run().ID, 0)
-	head.Number = cv.state.Head() + 1
-	cv.state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceSteer})
-	a.draft = "and tell me what is still red"
+	state := cv.live.Peek()
+	state.NoteQueued("q1", "Also update the README")
+	head := core.NewHeader("s1", state.Run().ID, 0)
+	head.Number = state.Head() + 1
+	state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceSteer})
+	a.draft.Set("and tell me what is still red")
 	snapRunning(t, "running", a)
 }
 
 func TestSnapshotOverview(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.overviewShown = true
+	a.overviewShown.Set(true)
 	snap(t, "overview", snapWidth+overviewWidth, snapHeight, a.View)
 }
 
 func TestSnapshotSettings(t *testing.T) {
 	a := sampleApp()
-	a.settingsShown = true
-	a.status = contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
-		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}}
+	a.settingsShown.Set(true)
+	a.status.Set(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
+		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}})
 	snap(t, "settings", snapWidth, snapHeight, a.View)
 }

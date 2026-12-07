@@ -8,6 +8,7 @@ import (
 	"context"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -47,8 +48,8 @@ type Config struct {
 }
 
 // App is the window's state: the Sessions the Daemon lists, the one that is
-// open, and which panes show. Its fields are read and written on the UI
-// thread only.
+// open, and which panes show. What a view shows is held in signals, which
+// the view follows; they are read and written on the UI thread only.
 type App struct {
 	cfg  Config
 	look *look
@@ -56,70 +57,66 @@ type App struct {
 	ctx  context.Context
 	stop context.CancelFunc
 
-	// convs holds the conversations opened so far, by Session ID.
+	// convs holds the conversations opened so far, by Session ID. It changes
+	// only together with selected, which a view follows in its place.
 	convs map[string]*conversation
 	// loaded says the Daemon's catalog arrived, and problem what the last
 	// call that belongs to no conversation could not do.
-	loaded  bool
-	problem string
+	loaded  *ui.Signal[bool]
+	problem *ui.Signal[string]
 
 	// sessions is the Daemon's list, most recently updated first, and
 	// selected the ID of the open one ("" before the first message of a new
 	// conversation).
-	sessions []contract.SessionInfo
-	selected string
-	rows     ui.ListState
+	sessions *ui.Signal[[]contract.SessionInfo]
+	selected *ui.Signal[string]
 	// catalog is what a new Run would be built from: the models, and whether
 	// a key is set.
-	catalog contract.Catalog
+	catalog *ui.Signal[contract.Catalog]
 	// status is what the Daemon last said about itself, and link how the
 	// connection to it stands.
-	status contract.Status
-	link   linkState
+	status *ui.Signal[contract.Status]
+	link   *ui.Signal[linkState]
 	// startFailed says the Daemon is gone and the last attempt to start
 	// another failed.
-	startFailed bool
+	startFailed *ui.Signal[bool]
 
 	// sidebarHidden and overviewShown say which side panes show.
-	sidebarHidden bool
-	overviewShown bool
+	sidebarHidden *ui.Signal[bool]
+	overviewShown *ui.Signal[bool]
 
 	// draft is the text in the composer, and workspace the directory a new
 	// conversation works in.
-	draft     string
-	workspace string
-	composer  ui.Handle
+	draft     *ui.Signal[string]
+	workspace *ui.Signal[string]
+	// composer is the composer's text area, once the view made it.
+	composer *ui.TextAreaElement
 
 	// pickedModel and pickedEffort are what the person chose for the next
 	// Run, and modelOpen says whether the selector shows.
-	pickedModel  string
-	pickedEffort string
-	modelOpen    bool
+	pickedModel  *ui.Signal[string]
+	pickedEffort *ui.Signal[string]
+	modelOpen    *ui.Signal[bool]
 	// sendOpen says whether the menu of ways to send shows.
-	sendOpen bool
-	// panelFresh says a panel opened and its first row is yet to take the
-	// focus, and panelWas that a panel showed in the last frame.
-	panelFresh, panelWas bool
+	sendOpen *ui.Signal[bool]
 	// settingsShown says the Settings view shows in place of the
 	// conversation, and settingsPage which of its pages is open.
-	settingsShown bool
-	settingsPage  int
-	// contextUsed is the share of the model's context window in use.
-	contextUsed float32
+	settingsShown *ui.Signal[bool]
+	settingsPage  *ui.Signal[int]
 	// prefs are how the person likes the window to look.
-	prefs Prefs
+	prefs *ui.Signal[Prefs]
 	// contextShown says the Context view shows in place of the
 	// conversation, and ringOpen that the context ring's panel shows.
-	contextShown bool
-	ringOpen     bool
+	contextShown *ui.Signal[bool]
+	ringOpen     *ui.Signal[bool]
 	// models is the state of the Models page of Settings.
 	models modelsView
 	// tasks are the Daemon's background tasks, newest first.
-	tasks []contract.TaskInfo
+	tasks *ui.Signal[[]contract.TaskInfo]
 	// rename is the title the person edits, moreOpen says whether the
 	// header's menu shows, and find is the find field of the conversation.
 	rename   renaming
-	moreOpen bool
+	moreOpen *ui.Signal[bool]
 	find     finder
 }
 
@@ -133,6 +130,18 @@ const (
 	linkRetrying
 )
 
+// pane is what shows under the header.
+type pane int
+
+const (
+	// paneBody is the conversation with the dock under it.
+	paneBody pane = iota
+	// paneSettings is the Settings view.
+	paneSettings
+	// paneContext is the Context view.
+	paneContext
+)
+
 // New returns an App with nothing loaded yet.
 func New(cfg Config) *App {
 	if cfg.Now == nil {
@@ -142,99 +151,129 @@ func New(cfg Config) *App {
 		cfg.Workspace = cfg.Home
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	return &App{cfg: cfg, workspace: cfg.Workspace, ctx: ctx, stop: stop, convs: map[string]*conversation{}, problem: cfg.Problem,
-		prefs: loadPrefs(cfg.PrefsPath)}
+	return &App{
+		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{},
+		loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem),
+		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil), selected: ui.NewSignal(""),
+		catalog: ui.NewSignalFunc(contract.Catalog{}, nil), status: ui.NewSignalFunc(contract.Status{}, nil),
+		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
+		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false),
+		draft: ui.NewSignal(""), workspace: ui.NewSignal(cfg.Workspace),
+		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
+		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
+		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
+		prefs:        ui.NewSignal(loadPrefs(cfg.PrefsPath)),
+		contextShown: ui.NewSignal(false), ringOpen: ui.NewSignal(false),
+		tasks: ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
+		models: newModelsView(), rename: newRenaming(), find: newFinder(),
+	}
 }
 
 // Close ends every call to the Daemon. The Runs go on there.
 func (a *App) Close() { a.stop() }
 
 // View builds the window: the sidebar, the conversation with its header, and
-// the Overview pane.
-func (a *App) View(c *ui.Context) {
-	a.look = useLook(c, a.prefs.Theme)
-	bar := c.TitleBar()
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
-		a.sidePane(c, bar)
-		ui.Column(c).Grow(1).MinWidth(0).Background(a.look.canvas).Children(func() {
-			a.header(c, bar)
-			a.contextKeys(c)
-			switch {
-			case a.settingsShown:
-				a.settings(c)
-			case a.showsContext():
-				a.contextView(c, a.conv())
-			default:
-				a.body(c)
-			}
+// the Overview pane. It runs once, as the window opens; what it made follows
+// the App's signals.
+func (a *App) View() {
+	a.followTheme()
+	bar := ui.Current().TitleBar()
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+		a.sidePane(bar)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
+			a.header(bar)
+			a.contextKeys()
+			a.body()
+			ui.Show(a.settingsShown, a.settings)
+			ui.Show(a.showsContext, func() {
+				ui.DynamicOn(a.convID, func(id string) { a.contextView(a.convs[id]) })
+			})
 		})
-		if !a.settingsShown {
+		ui.Show(func() bool { return a.overviewShown.Get() && a.pane() == paneBody }, func() {
+			a.divider()
+			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
+		})
+	})
+	ui.Watch(a.settingsShown.Get, func(shown, _ bool) {
+		if !shown {
 			a.models.forget()
 		}
-		if a.overviewShown && !a.settingsShown && !a.showsContext() {
-			a.divider(c)
-			a.overview(c, a.conv())
-		}
 	})
+}
+
+// pane says what shows under the header. A binding that calls it follows
+// the choice.
+func (a *App) pane() pane {
+	switch {
+	case a.settingsShown.Get():
+		return paneSettings
+	case a.showsContext():
+		return paneContext
+	}
+	return paneBody
 }
 
 // divider builds the hairline between two panes. The panes share one
 // ground, so the line alone parts them.
-func (a *App) divider(c *ui.Context) {
-	ui.Box(c).Width(1).Shrink(0).Background(a.look.canvas).Children(func() {
-		ui.Box(c).Fill().Background(a.look.line)
+func (a *App) divider() {
+	ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(a.look.canvas)).Children(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(a.look.line))
 	})
 }
 
+// foldMotion is how a fold, and what moves with one, goes to its place.
+var foldMotion = ui.Animation{Duration: foldTime, Ease: ui.EaseOut}
+
 // header builds the bar over the conversation: the sidebar's toggle, the
-// title, and the Overview's toggle. The window is dragged by it.
-func (a *App) header(c *ui.Context, bar ui.TitleBar) {
-	clear := float32(0)
-	if a.sidebarHidden {
-		clear = bar.Left
-	}
-	head := ui.Row(c.Key("header"))
-	left := headerPad + head.AnimateWith("clear", clear, foldTime, ui.EaseOut)
-	head.Height(headerHeight).Shrink(0).Padding(0, headerPad, 0, left).Gap(gapTight).DragWindow().Children(func() {
-		if a.iconButton(c, "toggle-sidebar", iconSidebar, "Toggle sidebar").Clicked() {
-			a.ToggleSidebar()
+// title, and the Overview's toggle. The window is dragged by it. It keeps
+// clear of the window's controls while the sidebar is hidden.
+func (a *App) header(bar ui.Reader[ui.TitleBar]) {
+	clear := ui.AnimateTo(func() float32 {
+		if a.sidebarHidden.Get() {
+			return bar.Get().Left
 		}
-		a.headerTitle(c)
-		if a.settingsShown || a.showsContext() {
-			return
-		}
-		if cv := a.conv(); cv != nil {
-			a.headerMenu(c, cv)
-		}
-		if a.iconButton(c, "toggle-overview", iconOverview, "Toggle Overview").Clicked() {
-			a.ToggleOverview()
-		}
+		return 0
+	}, foldMotion)
+	ui.Row().Key("header").DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
+		return s.Padding(0, headerPad, 0, headerPad+clear.Get())
+	})).Children(func() {
+		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
+		a.headerTitle()
+		ui.Show(func() bool { return a.pane() == paneBody }, func() {
+			ui.DynamicOn(a.convID, func(id string) {
+				if cv := a.convs[id]; cv != nil {
+					a.headerMenu(cv)
+				}
+			})
+			a.iconButton("toggle-overview", iconOverview, "Toggle Overview").OnClick(a.ToggleOverview)
+		})
 	})
 }
 
 // headerTitle builds the title in the header, or the field it is renamed
 // in.
-func (a *App) headerTitle(c *ui.Context) {
-	if a.renaming(a.selected, true) && !a.settingsShown {
-		a.renameField(c).FontWeight(weightMedium).Grow(1)
-		return
-	}
-	ui.Text(c, a.title()).FontSize(sizeUI).FontWeight(weightMedium).SingleLine().Grow(1).MinWidth(0)
+func (a *App) headerTitle() {
+	ui.Show(func() bool { return a.renaming(a.selected.Get(), true) && !a.settingsShown.Get() }, func() {
+		a.renameField().Style(s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
+	}, func() {
+		ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+	})
 }
 
 // headerPad is the room at each end of the header.
 const headerPad = 10
 
 // title is the title of the open conversation, or of the Settings view. A
-// conversation with no message yet has none.
+// conversation with no message yet has none. A binding that calls it
+// follows what it reads.
 func (a *App) title() string {
-	if a.settingsShown {
+	if a.settingsShown.Get() {
 		return "Settings"
 	}
 	if a.showsContext() {
 		return "Context"
 	}
-	if s, ok := a.session(a.selected); ok {
+	if s, ok := a.session(a.selected.Get()); ok {
 		return s.Title
 	}
 	return ""
@@ -242,7 +281,7 @@ func (a *App) title() string {
 
 // session finds a Session of the list by its ID.
 func (a *App) session(id string) (contract.SessionInfo, bool) {
-	for _, s := range a.sessions {
+	for _, s := range a.sessions.Get() {
 		if s.ID == id {
 			return s, true
 		}
@@ -253,30 +292,37 @@ func (a *App) session(id string) (contract.SessionInfo, bool) {
 // body builds what is under the header: the conversation with the dock
 // under it, or the start of a new one. Both are the same three parts, so
 // that the dock is one element that moves from the middle of a new
-// conversation to the foot as the first message is sent.
-func (a *App) body(c *ui.Context) {
-	cv := a.conv()
-	a.shortcuts(c, cv)
-	ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-		over := ui.Column(c.Key("over-dock"))
-		over.Grow(1).MinHeight(0).Basis(over.AnimateWith("basis", a.startHeight(c, cv), foldTime, ui.EaseOut)).Children(func() {
-			if cv == nil {
-				a.start(c)
-				return
-			}
-			a.stream(c, cv)
+// conversation to the foot as the first message is sent. It stays made
+// while Settings or the Context view shows in its place, so that the
+// composer and the reader's place are as they were on the way back.
+func (a *App) body() {
+	a.shortcuts()
+	basis := ui.AnimateTo(a.startHeight, foldMotion)
+	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
+			ui.DynamicOn(a.convID, func(id string) {
+				if cv := a.convs[id]; cv != nil {
+					a.stream(cv)
+					return
+				}
+				a.start()
+			})
 		})
-		a.dock(c, cv)
-		a.underDock(c, cv)
+		a.dock()
+		a.underDock()
 	})
 }
 
+// greetingStyle is how the line a new conversation opens with is set: the
+// one large text of the window, heavy, and set tight.
+var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
+
 // start builds the top of a new conversation: one line, right over the
 // composer, a little over the middle of the pane. Nothing else is on it.
-func (a *App) start(c *ui.Context) {
-	ui.Box(c).Grow(1)
-	ui.Row(c).Shrink(0).Justify(ui.Center).Padding(0, dockPad, startGap, dockPad).Children(func() {
-		ui.Text(c, greeting).FontSize(greetingSize).FontWeight(greetingWeight).LetterSpacing(greetingTracking).SingleLine()
+func (a *App) start() {
+	ui.Box().Style(s.Grow(1))
+	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
+		ui.Text(greeting).Style(greetingStyle, s.SingleLine(true))
 	})
 }
 
@@ -284,13 +330,13 @@ func (a *App) start(c *ui.Context) {
 const greeting = "What needs doing?"
 
 // startHeight is the height the top of a new conversation takes before the
-// free room is shared out, and 0 in a conversation.
-func (a *App) startHeight(c *ui.Context, cv *conversation) float32 {
-	if cv != nil {
+// free room is shared out, and 0 in a conversation. A binding that calls it
+// follows which conversation is open.
+func (a *App) startHeight() float32 {
+	if a.conv() != nil {
 		return 0
 	}
-	_, h := c.MeasureText(0, ui.Span{Text: greeting, Size: greetingSize, Weight: greetingWeight, LetterSpacing: greetingTracking})
-	return h + startGap
+	return ui.ShapeText(greeting, greetingStyle, 0).Height + startGap
 }
 
 // startGap is the room between the line a new conversation opens with and
@@ -309,21 +355,22 @@ const (
 )
 
 // shortcuts takes the keys that act on the conversation: Command+Down
-// jumps to its end, and Escape stops the Run in flight once no panel is
-// open to close first.
-func (a *App) shortcuts(c *ui.Context, cv *conversation) {
-	if cv != nil && c.Shortcut(ui.Cmd, ui.KeyDown) {
-		cv.list.ScrollToEnd()
-	}
-	if cv != nil && c.Shortcut(ui.Cmd, ui.KeyF) {
-		a.openFind()
-	}
-	if cv == nil || !cv.state.Run().Running || a.modelOpen || a.sendOpen {
-		return
-	}
-	if c.Shortcut(0, ui.KeyEscape) {
-		a.abort()
-	}
+// jumps to its end, Command+F finds in it, and Escape stops the Run in
+// flight once no panel is open to close first. A key is taken only while
+// it has something to do, so that it reaches what else would take it.
+func (a *App) shortcuts() {
+	ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, func() {
+		ui.Shortcut(ui.Cmd, ui.KeyDown, func() { a.conv().scrollToEnd() })
+		ui.Shortcut(ui.Cmd, ui.KeyF, a.openFind)
+	})
+	ui.Show(a.stoppable, func() { ui.Shortcut(0, ui.KeyEscape, a.abort) })
+}
+
+// stoppable says Escape would stop a Run: one is in flight in the open
+// conversation, and no panel is open that Escape closes first.
+func (a *App) stoppable() bool {
+	cv := a.conv()
+	return a.pane() == paneBody && cv != nil && cv.state().Run().Running && !a.modelOpen.Get() && !a.sendOpen.Get()
 }
 
 // greetingSize is the size of the line a new conversation opens with.
@@ -334,15 +381,15 @@ const greetingSize = 28
 func (a *App) NewConversation() { a.startNew() }
 
 // ToggleSidebar shows or hides the sidebar.
-func (a *App) ToggleSidebar() { a.sidebarHidden = !a.sidebarHidden }
+func (a *App) ToggleSidebar() { a.sidebarHidden.Set(!a.sidebarHidden.Peek()) }
 
 // ToggleOverview shows or hides the Overview pane.
-func (a *App) ToggleOverview() { a.overviewShown = !a.overviewShown }
+func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {
-	a.settingsShown = !a.settingsShown
-	if a.settingsShown {
+	a.settingsShown.Set(!a.settingsShown.Peek())
+	if a.settingsShown.Peek() {
 		a.reload()
 	}
 }
