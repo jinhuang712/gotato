@@ -39,8 +39,14 @@ func (a *App) reload() {
 			a.link.Set(linkUp)
 			a.startFailed.Set(false)
 			if err == nil {
+				first := !a.loaded.Peek()
 				a.catalog.Set(catalog)
 				a.loaded.Set(true)
+				// A window that starts with nothing connected opens on the Models
+				// page, once.
+				if first && !catalog.KeySet {
+					a.openModels()
+				}
 			}
 		})
 	}()

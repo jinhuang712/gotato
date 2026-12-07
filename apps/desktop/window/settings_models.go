@@ -49,6 +49,8 @@ type modelsView struct {
 	// find narrows the catalog's providers to add.
 	find *ui.Signal[string]
 	own  ownProvider
+	// signIn is the sign-in with ChatGPT.
+	signIn signInView
 	// problem is what the last call of the page could not do.
 	problem *ui.Signal[string]
 }
@@ -61,6 +63,7 @@ func newModelsView() modelsView {
 		keyOpen: ui.NewSignal(false), keyDraft: ui.NewSignal(""),
 		search: ui.NewSignal(""), find: ui.NewSignal(""),
 		own:     newOwnProvider(),
+		signIn:  newSignInView(),
 		problem: ui.NewSignal(""),
 	}
 }
@@ -98,10 +101,12 @@ func (a *App) keyFile() string { return filepath.Join(a.globalDir(), contract.Ke
 // binding that calls it follows the Daemon's status.
 func (a *App) modelsFile() string { return filepath.Join(a.globalDir(), contract.ModelsFile) }
 
-// modelsPage builds the Models page: the person's providers on the left,
-// the open one's key and models on the right, and the files under them.
+// modelsPage builds the Models page: how to connect while nothing is, the
+// person's providers on the left, the open one's key and models on the
+// right, and the files under them.
 func (a *App) modelsPage() {
 	a.settleSelection()
+	a.connectRow()
 	ui.Row().Key("models").Style(s.Grow(1), s.MinHeight(0), s.Gap(providerGap), s.Align(s.Stretch)).Children(func() {
 		ui.Column().Style(s.Width(providerColumn), s.NoShrink(true), s.Gap(1)).Children(func() { a.providerList() })
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
@@ -285,7 +290,12 @@ func problemOf(failed string, err error) string {
 	if !errors.As(err, &e) || e.Message == "" {
 		return failed
 	}
-	reason := e.Message
+	return withReason(failed, e.Message)
+}
+
+// withReason is what could not be done with the last part of the Daemon's
+// message, which is its reason.
+func withReason(failed, reason string) string {
 	if i := strings.LastIndex(reason, ": "); i >= 0 {
 		reason = reason[i+2:]
 	}

@@ -196,9 +196,13 @@ func (a *App) View() {
 		})
 	})
 	ui.Watch(a.selected.Get, func(_, before string) { a.letGo(before) })
-	ui.Watch(a.settingsShown.Get, func(shown, _ bool) {
+	ui.Watch(a.settingsShown.Get, func(shown, was bool) {
 		if !shown {
 			a.models.forget()
+		}
+		if was && !shown {
+			// The composer takes the focus only once it shows again.
+			a.focusComposer()
 		}
 	})
 }

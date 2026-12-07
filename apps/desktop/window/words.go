@@ -41,6 +41,16 @@ func (a *App) modelName(id string) string {
 // modelSeparator parts a provider from a model in a model ID.
 const modelSeparator = "/"
 
+// providerIn is the provider's ID in a model ID, and "" for one that names
+// none.
+func providerIn(model string) string {
+	id, _, found := strings.Cut(model, modelSeparator)
+	if !found {
+		return ""
+	}
+	return id
+}
+
 // modelInfo is the catalog's entry of a model: of its whole ID, or of an ID
 // with no provider, as a conversation made before IDs named providers keeps
 // it, the first model of that name. A binding that calls it follows the

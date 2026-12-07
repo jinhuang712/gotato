@@ -105,10 +105,17 @@ func configure(t *testing.T, d desk, keys string) string {
 func startDaemon(t *testing.T, d desk, model models.Model) (*client.Client, func()) {
 	t.Helper()
 	global := configure(t, d, "ANTHROPIC_API_KEY=test-key\n")
-	harness, err := local.New(local.Config{
+	return serveDaemon(t, d, local.Config{
 		DataDir: d.data, GlobalDir: global, Version: "test",
 		NewModel: func(string, string) (models.Model, error) { return model, nil },
 	})
+}
+
+// serveDaemon serves the local harness of cfg on a socket of the desk, and
+// returns a Client of it and a function that stops it.
+func serveDaemon(t *testing.T, d desk, cfg local.Config) (*client.Client, func()) {
+	t.Helper()
+	harness, err := local.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

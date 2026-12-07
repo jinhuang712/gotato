@@ -49,10 +49,19 @@ func (a *App) addProviderView() {
 	ui.List(a.foundProviders, func(p contract.ProviderInfo) string { return p.ID }, func(p contract.ProviderInfo, _ ui.ListRow) {
 		ui.Row().Key(p.ID).Style(s.Height(modelRowHeight), s.Gap(gapLoose)).Children(func() {
 			ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-			a.rowActions("add-"+p.ID, a.look.text2, []rowAction{{"Add", func() { a.addProvider(contract.NewProvider{ID: p.ID}) }}})
+			a.rowActions("add-"+p.ID, a.look.text2, []rowAction{a.addAction(p)})
 		})
 	}).Style(s.Grow(1), s.MinHeight(0), s.Padding(gapTight, 0, gapTight, 0)).Key("found-list")
 	a.ownProviderForm()
+}
+
+// addAction is what adds a provider of the catalog: a sign-in for the
+// ChatGPT plan, which has no key, and Add for every other.
+func (a *App) addAction(p contract.ProviderInfo) rowAction {
+	if p.ID == contract.ProviderChatGPT {
+		return rowAction{"Sign in", a.signIn}
+	}
+	return rowAction{"Add", func() { a.addProvider(contract.NewProvider{ID: p.ID}) }}
 }
 
 // foundProviders are the catalog's providers not yet on the left whose
@@ -136,15 +145,22 @@ func (a *App) addProvider(p contract.NewProvider) {
 				m.problem.Set(problemOf("The provider could not be added", err))
 				return
 			}
-			catalog := a.catalog.Peek()
-			catalog.Providers = withProvider(catalog.Providers, info)
-			a.catalog.Set(catalog)
-			m.reset(info.ID)
-			m.detail.Set(contract.ProviderModels{})
-			a.loadProvider(info.ID)
-			a.reload()
+			a.openProvider(info)
 		})
 	}()
+}
+
+// openProvider opens a provider the Daemon just added or connected, and
+// loads its models and the catalog again.
+func (a *App) openProvider(info contract.ProviderInfo) {
+	m := &a.models
+	catalog := a.catalog.Peek()
+	catalog.Providers = withProvider(catalog.Providers, info)
+	a.catalog.Set(catalog)
+	m.reset(info.ID)
+	m.detail.Set(contract.ProviderModels{})
+	a.loadProvider(info.ID)
+	a.reload()
 }
 
 // withProvider is providers with info in place of the provider of its ID,

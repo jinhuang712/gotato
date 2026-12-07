@@ -53,8 +53,13 @@ func (a *App) searchedModels() []contract.ShownModel {
 }
 
 // keyRow builds the provider's key: set, with Change and Remove, or Add
-// key; and the field a key is typed into, hidden as it is typed.
+// key; and the field a key is typed into, hidden as it is typed. The
+// ChatGPT plan has a sign-in in place of a key.
 func (a *App) keyRow(p contract.ProviderInfo) {
+	if p.ID == contract.ProviderChatGPT {
+		a.signInRow(p)
+		return
+	}
 	ui.Row().Key("key").Style(s.Height(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
 		ui.Text("Key").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.NoShrink(true))
 		ui.Show(a.models.keyOpen, func() { a.keyField(p) }, func() { a.keyState(p) })

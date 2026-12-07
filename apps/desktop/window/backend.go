@@ -25,6 +25,10 @@ type Backend interface {
 	// removes it.
 	SetKey(ctx context.Context, provider, value string) error
 	RemoveKey(ctx context.Context, provider string) error
+	// SignIn starts a sign-in to a provider, and SignInState says how the last
+	// one stands.
+	SignIn(ctx context.Context, provider string) (contract.SignIn, error)
+	SignInState(ctx context.Context, provider string) (contract.SignIn, error)
 	// ShowModel shows a model in the composer, or stops showing it.
 	ShowModel(ctx context.Context, m contract.ShowModel) error
 	// SetDefault makes a model the default of a new conversation.

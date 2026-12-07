@@ -112,6 +112,7 @@ func (a *App) composerCard() {
 		a.composer.Key("composer").Style(s.FontSize(sizeBody), s.Padding(0, padControl, 0, padControl)).AutoFocus()
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			a.modelButton()
+			a.planLabel()
 			ui.Show(func() bool { return a.conv() != nil }, func() {
 				a.contextRing(func() float32 { return a.contextShare(a.conv()) })
 			})

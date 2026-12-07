@@ -33,6 +33,14 @@ func (d *fakeDaemon) RemoveKey(context.Context, string) error             { retu
 func (d *fakeDaemon) ShowModel(context.Context, contract.ShowModel) error { return nil }
 func (d *fakeDaemon) SetDefault(context.Context, string) error            { return nil }
 
+func (d *fakeDaemon) SignIn(context.Context, string) (contract.SignIn, error) {
+	return contract.SignIn{State: contract.SignInPending}, nil
+}
+
+func (d *fakeDaemon) SignInState(context.Context, string) (contract.SignIn, error) {
+	return contract.SignIn{State: contract.SignInPending}, nil
+}
+
 // modelsDaemon is a fake Daemon with providers, which records what the
 // Models page asks of it.
 type modelsDaemon struct {

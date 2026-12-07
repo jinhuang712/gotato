@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -338,6 +339,10 @@ func (a *App) sent(id, text string, err error) {
 	cv.problem.Set("")
 	if err != nil {
 		cv.problem.Set(err.Error())
+		if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
+			// The line over the composer already says what to do.
+			cv.problem.Set("")
+		}
 		if a.selected.Peek() == id && a.draft.Peek() == "" {
 			a.draft.Set(text)
 		}

@@ -25,11 +25,12 @@ const (
 )
 
 // dockBlocks builds what sits over the composer: a banner when something is
-// wrong, the Agent's progress, and the messages that wait. The progress and
-// the queue are two blocks, never one. Each shows while it has something to
-// show, in the open conversation.
+// wrong, the way to connect a model while none is, the Agent's progress, and
+// the messages that wait. The progress and the queue are two blocks, never
+// one. Each shows while it has something to show, in the open conversation.
 func (a *App) dockBlocks() {
 	a.banner()
+	a.connectLine()
 	a.dropped()
 	a.progress()
 	a.queueBlock()
@@ -41,7 +42,7 @@ const lineStartFailed = "The Daemon stopped and a new one did not start. Trying 
 
 // bannerLine is the one line over the composer that says what is wrong, and
 // whether it is a problem of the last message, shown in red, or a state of
-// the link or the keys, shown in gray.
+// the link, shown in gray.
 type bannerLine struct {
 	text string
 	bad  bool
@@ -60,7 +61,7 @@ func (a *App) banner() {
 
 // bannerText is the bannerLine of a conversation, or of a new one when cv
 // is nil: what the last message could not do; or a Daemon that does not
-// answer or a missing key. A binding that calls it follows what it reads.
+// answer. A binding that calls it follows what it reads.
 func (a *App) bannerText(cv *conversation) bannerLine {
 	switch {
 	case cv != nil && cv.problem.Get() != "":
@@ -71,8 +72,6 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 		return bannerLine{text: lineStartFailed}
 	case a.link.Get() != linkUp || (cv != nil && cv.down.Get()):
 		return bannerLine{text: "Reconnecting. Your draft is kept."}
-	case a.loaded.Get() && !a.catalog.Get().KeySet:
-		return bannerLine{text: "No API key. Add a provider's key to " + a.short(a.keyFile()) + ", then send again."}
 	}
 	return bannerLine{}
 }
