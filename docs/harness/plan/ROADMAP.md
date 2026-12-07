@@ -117,12 +117,13 @@ What a checkpoint runs at its end, with several trials, so a reading is told apa
 
 A person brings the model they already pay for, and their rules and skills count at the next Run.
 
-**Delivers** (4):
+**Delivers** (5):
 
 - ✅ [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider): `anthropic-messages` and `openai-responses` run against a real model, the second since 2026-12-04.
 - ✅ A person signs in with a ChatGPT Plus or Pro plan, through OpenAI's sign-in for open-source apps, and its models run on `openai-responses` at the plan's cost, read at the API's rates: built on 2026-12-04 and signed in with a real plan that day; a refusal on OpenAI's page is named beside the address, since it never comes back to the command.
 - ✅ [F4.4: Layers](../features/F4-configuration.md#f44-layers): the layers add up as the feature says, which the registry's tests hold.
 - ✅ The suite `smoke` on a model of each of the two wires, read side by side as the first reading of `D1.T7`, how a task carries from one model to another, ahead of the task set on several models in [CP13: Full evaluation](#cp13-full-evaluation): on 2026-12-04 the plan's model took 1.6 to 3.5 times the wall time and 1.25 to 4 times the requests of each task, and read a median of 0% to 18% of its prompts from the cache against 56% to 81%, which is OpenAI's side, as [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider) says.
+- ✅ The models file keeps to what it states ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)), mended on 2026-12-08: a fact stated for a model while the Daemon runs counts at the next Run, where a model already in use kept what it was built on; a key that names nothing the file states and a model's unknown wire are problems, where both were left out in silence; and the headless command prints the problems. Played with a real model: a provider of the person's own refused a request after a compaction, the fact was stated in the file, and the next prompt was answered.
 
 **Left to its first use** (1):
 
