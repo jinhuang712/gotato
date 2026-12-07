@@ -40,7 +40,7 @@ type Row struct {
 var table = []Row{
 	{
 		Kind: core.NoticeContinue, Writer: WriterRuntime, Event: core.EventKindReplyEnded,
-		When: "the reply was cut at the output limit before it acted",
+		When: "a reply cut at the output limit before it acted",
 	},
 	{
 		Kind: core.NoticeTimeAway, Writer: WriterRuntime,

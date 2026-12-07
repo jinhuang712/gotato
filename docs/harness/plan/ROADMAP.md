@@ -351,7 +351,7 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 
 - ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
 - The gaps the maintainer chooses from the inventory, each told to the model.
-- 🟨 The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the notice of a change of model (`harness/postoffice`); it reads no Event yet, and no test holds the inventory to the table.
+- 🟨 The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the notice of a change of model (`harness/postoffice`); a test holds the inventory to the table and to the Events of the code; it reads no Event yet.
 - A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07.
 - ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
 

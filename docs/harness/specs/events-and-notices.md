@@ -89,7 +89,7 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 |---|---|---|---|---|
 | `continue` | the runtime | an Event: a reply cut at the output limit before it acted | "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer." | ✅, off by default |
 | `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
-| `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *one* to *another*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
+| `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *the first* to *the second*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
 | a stopped Run, its kind not named yet | the harness | an Event: `run_ended` with the status canceled, so a Run has one however many times a stop was asked for | not written yet | ⬜ decided on 2026-12-07 |
 | a kind of a service's own | a service or an extension | theirs | theirs | ✅ |
 
@@ -125,4 +125,6 @@ The harness also names its signals to a Client notices: a line on the Daemon's e
 
 ## Keeping this page true
 
-The kinds, classes, layers and texts on this page were read from the code on 2026-12-07: the Events of the agent and of the host, the layers the Record gives them, and the notices of the runtime and of the harness. No test holds the page to the code yet, so a new kind of Event or notice is added here by hand in the same change.
+A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the text of `continue`, of `model_changed` and of the call an Instance's stop cut, as the code sends them.
+
+It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
