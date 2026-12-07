@@ -291,10 +291,10 @@ func TestMeasureFramesOfAnIdleWindow(t *testing.T) {
 		"the pulse's frames, painted at a timer's time, are counted"
 	writeMeasures(t, "idle", []measure{
 		{ID: "idle_frames", Name: "Frames of an idle window in 10 s", Value: float64(idleFrames), Unit: "frames", How: how},
-		{ID: "idle_builds", Name: "Bindings run in an idle window in 10 s", Value: float64(idleBindings), Unit: "bindings", How: how},
+		{ID: "idle_bindings", Name: "Bindings run in an idle window in 10 s", Value: float64(idleBindings), Unit: "bindings", How: how},
 		{ID: "idle_unfocused_frames", Name: "Frames of an idle window without the keyboard in 10 s", Value: float64(awayFrames), Unit: "frames", How: away},
-		{ID: "idle_unfocused_builds", Name: "Bindings run in an idle window without the keyboard in 10 s", Value: float64(awayBindings), Unit: "bindings", How: away},
+		{ID: "idle_unfocused_bindings", Name: "Bindings run in an idle window without the keyboard in 10 s", Value: float64(awayBindings), Unit: "bindings", How: away},
 		{ID: "running_frames", Name: "Frames in 10 s while a Run goes with nothing arriving", Value: float64(runFrames), Unit: "frames", How: running},
-		{ID: "running_builds", Name: "Bindings run in 10 s while a Run goes with nothing arriving", Value: float64(runBindings), Unit: "bindings", How: running},
+		{ID: "running_bindings", Name: "Bindings run in 10 s while a Run goes with nothing arriving", Value: float64(runBindings), Unit: "bindings", How: running},
 	})
 }
