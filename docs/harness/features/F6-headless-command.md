@@ -11,7 +11,7 @@ The headless command runs the harness with no window, for a developer's script, 
 
 ## F6.1: One prompt in and events out
 
-The person or a script gives the command one prompt. The command runs it with the same tools and configuration the window would use, prints each event as a line of JSON and exits when the Run settles. A script may give it several prompts in a file, and it sends them to one conversation in order, each after the Run before it has completed.
+The person or a script gives the command one prompt. The command runs it with the same tools and configuration the window would use, prints each event as a line of JSON and exits when the Run settles. A script may give it several prompts in a file, and it sends them to one conversation in order, each after the Run before it has completed. A Run that does not complete ends the command with an error, and both the event that ends the Run and that error say what the Run's error said, such as a provider's answer to a request it refused.
 
 The command is to work as the harness does everywhere else unless a flag says otherwise, as the maintainer set on 2026-12-07: it is a Client of the Daemon, as the window is ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)). None of this is built: today the command has no flags, and it runs the harness in its own process, where its conversation is gone when it exits. The table shows the contract that is planned.
 

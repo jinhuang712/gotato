@@ -198,7 +198,10 @@ func prompt(ctx context.Context, daemon *client.Client, session string, prompt c
 			return err
 		}
 		if end.Status != core.RunStatusCompleted {
-			return fmt.Errorf("the Run ended as %s: %s", end.Status, end.Cause)
+			if end.Error == "" {
+				return fmt.Errorf("the Run ended as %s: %s", end.Status, end.Cause)
+			}
+			return fmt.Errorf("the Run ended as %s: %s: %s", end.Status, end.Cause, end.Error)
 		}
 		return nil
 	case <-ctx.Done():

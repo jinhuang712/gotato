@@ -40,6 +40,8 @@ A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving
 
 `gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON. `GOTATO_SIGN_IN=chatgpt gotato-run` starts a sign-in with ChatGPT, prints the address to open with a word that a refusal shows only in the browser, and ends with one line of JSON that says how it went.
 
+A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
+
 ---
 
 ### Model

@@ -184,16 +184,26 @@ func TestARunThatFailsStopsThePrompts(t *testing.T) {
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"no"}}`)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"invalid_request_error","message":"too many images"}}`)
 	})
 	writePrompts(t, "first", "second")
 	var out bytes.Buffer
-	if err := run(nil, &out); err == nil {
+	err := run(nil, &out)
+	if err == nil {
 		t.Fatal("run returned no error for a Run that failed")
 	}
+	// The command and the Event both say what the provider answered.
+	const answer = "model: HTTP 400: too many images"
+	if !strings.Contains(err.Error(), answer) {
+		t.Errorf("the command's error is %q, want the provider's answer %q in it", err, answer)
+	}
 	events := eventsOf(t, out.String())
-	if ends := ofKind(events, "run_ended"); len(ends) != 1 || ends[0]["status"] == "completed" {
-		t.Errorf("run_ended = %v, want one Run that did not complete", ends)
+	ends := ofKind(events, "run_ended")
+	if len(ends) != 1 || ends[0]["status"] == "completed" {
+		t.Fatalf("run_ended = %v, want one Run that did not complete", ends)
+	}
+	if ends[0]["error"] != answer {
+		t.Errorf("run_ended says %v, want the provider's answer %q", ends[0]["error"], answer)
 	}
 	mu.Lock()
 	defer mu.Unlock()
