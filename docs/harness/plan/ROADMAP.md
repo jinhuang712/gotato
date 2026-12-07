@@ -25,7 +25,7 @@ Roadmap
 │   ├── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
 │   ├── 🟨 CP5: Tools — files, commands and images; what view has not been tried on
 │   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message
-│   └── 🟨 CP12: The headless command — its flags and a contract for its output; the MVP is met with it
+│   └── 🟨 CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output; the MVP is met with it
 ├── After the MVP — what the agent tools beside it do not do
 │   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon, Set Aside measured
 │   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
@@ -214,7 +214,7 @@ Developers and scripts drive the harness from a command, so the command gets a c
 
 **Delivers** (2):
 
-- [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): its flags, and a contract for its output.
+- [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): the contract the maintainer chose on 2026-12-07. The command is a Client of the Daemon, so its conversations are kept and go on; a flag gives one that is not kept; and it has flags for the model and the output, a prompt from standard input, a Control+C that stops the Run, and its exit codes.
 - [I31: A failed Run does not say what the provider answered](ISSUES.md#i31-a-failed-run-does-not-say-what-the-provider-answered).
 
 **Exit criteria** (3):
