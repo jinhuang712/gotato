@@ -14,15 +14,21 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// conversation is one open Session: the state its Events fold into, and what
-// the person did to its view. Its fields are read and written on the UI
-// thread, except inbox, which the goroutine that reads the Daemon fills.
+// conversation is one Session the person opened: the state its Events fold
+// into, and what the person did to its view. The window follows its Events
+// while it shows or runs, and lets its state go after. Its fields are read
+// and written on the UI thread.
 type conversation struct {
-	id   string
+	id string
+	// stop ends the follow of its Events, and feed is what that follow
+	// delivers. feed is nil while the conversation is let go.
 	stop context.CancelFunc
+	feed *feed
 	// live holds the state the Events fold into. The state changes in place,
 	// so what changes it tells the signal, and a view reads it with state.
 	live *ui.Signal[*timeline.State]
+	// read says the history was read, and the conversation can show.
+	read *ui.Signal[bool]
 
 	// list is the stream's list, once the view made it. place is where the
 	// list was scrolled to, which the list of a later view starts at, and
@@ -48,21 +54,27 @@ type conversation struct {
 	// lastQueued is closed once the Daemon answered the last message the
 	// person queued. It is nil before the first.
 	lastQueued chan struct{}
+	// dismissed is how many of the dropped messages the person was shown and
+	// put away.
+	dismissed int
+}
 
-	// mu guards the inbox: the Events to fold in next, whether a drain of them
-	// is asked for, whether they are still the history being read, which shows
-	// only once it is whole, and whether they start a Record anew.
-	mu      sync.Mutex
-	inbox   []core.Event
+// feed is what one follow of a conversation read and the UI thread has not
+// taken yet. The goroutine that reads the Daemon fills it.
+type feed struct {
+	mu    sync.Mutex
+	inbox []core.Event
+	// waiting says the UI thread is asked to take the inbox.
 	waiting bool
-	reading bool
-	anew    bool
+	// reading says the inbox is still a history being read, which shows only
+	// once it is whole, and anew that it starts a Record from its first Event.
+	reading, anew bool
 }
 
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop, live: ui.NewSignal(timeline.New()), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true,
+		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true,
 		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
 	}
 }
@@ -116,71 +128,117 @@ func (a *App) focusComposer() {
 	}
 }
 
-// open shows the conversation of a Session and starts following it.
+// open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
 	a.settingsShown.Set(false)
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
 	a.focusComposer()
-	if _, ok := a.convs[id]; !ok && a.cfg.Backend != nil {
-		ctx, stop := context.WithCancel(a.ctx)
-		cv := newConversation(id, stop)
-		a.convs[id] = cv
-		go a.follow(ctx, cv)
+	if a.cfg.Backend != nil {
+		cv, ok := a.convs[id]
+		if !ok {
+			cv = newConversation(id, func() {})
+			a.convs[id] = cv
+		}
+		if cv.feed == nil {
+			a.follow(cv)
+		}
 	}
 	a.selected.Set(id)
 }
 
-// follow reads the conversation's Events until ctx ends. It hands them to
-// the UI thread in batches, so that a burst of deltas redraws once, and the
-// history in one batch, so that a long conversation opens whole.
-func (a *App) follow(ctx context.Context, cv *conversation) {
-	cv.reading = true
-	err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
-		Apply:    func(e core.Event) { a.deliver(cv, func() { cv.inbox = append(cv.inbox, e) }) },
-		CaughtUp: func() { a.deliver(cv, func() { cv.reading = false }) },
-		Reset:    func() { a.deliver(cv, func() { cv.inbox, cv.reading, cv.anew = nil, true, true }) },
-		Link: func(up bool) {
-			a.cfg.Post(func() { cv.down.Set(!up) })
-			if !up {
-				// What came of the history shows while the Daemon is away.
-				a.deliver(cv, func() { cv.reading = false })
-			}
-		},
-	})
-	if err != nil && ctx.Err() == nil {
-		a.cfg.Post(func() {
-			cv.down.Set(true)
-			cv.problem.Set(err.Error())
-		})
-	}
-}
-
-// deliver changes the inbox and asks for one drain of it, however many
-// changes come before it runs, and for none while the history is being read.
-func (a *App) deliver(cv *conversation, change func()) {
-	cv.mu.Lock()
-	change()
-	ask := !cv.waiting && !cv.reading
-	cv.waiting = cv.waiting || ask
-	cv.mu.Unlock()
-	if ask {
-		a.cfg.Post(func() { cv.drain() })
-	}
-}
-
-// drain folds every queued Event into the state, on the UI thread, and
-// tells what shows the state that it changed.
-func (cv *conversation) drain() {
-	cv.mu.Lock()
-	cv.waiting = false
-	if cv.reading {
-		cv.mu.Unlock()
+// letGo ends the follow of a conversation that neither shows nor runs, and
+// drops its history, which the Daemon keeps. What the person did to its view
+// stays, so it comes back as it was left.
+func (a *App) letGo(id string) {
+	cv := a.convs[id]
+	if cv == nil || cv.feed == nil || !cv.read.Peek() || a.selected.Peek() == id || cv.live.Peek().Run().Running {
 		return
 	}
-	events, anew := cv.inbox, cv.anew
-	cv.inbox, cv.anew = nil, false
-	cv.mu.Unlock()
+	cv.stop()
+	cv.feed, cv.list, cv.theme = nil, nil, nil
+	cv.live.Set(timeline.New())
+}
+
+// follow starts to read the conversation's Events, until its stop is called.
+// They reach the UI thread in batches, so that a burst of deltas redraws
+// once, and the history in one batch, so that a long conversation opens whole.
+func (a *App) follow(cv *conversation) {
+	ctx, stop := context.WithCancel(a.ctx)
+	f := &feed{reading: true, anew: true}
+	cv.stop, cv.feed = stop, f
+	cv.read.Set(false)
+	// post runs fn on the UI thread unless the conversation was let go since.
+	post := func(fn func()) {
+		a.cfg.Post(func() {
+			if cv.feed == f {
+				fn()
+			}
+		})
+	}
+	deliver := func(change func()) {
+		if f.deliver(change) {
+			post(func() {
+				cv.drain(f)
+				a.letGo(cv.id)
+			})
+		}
+	}
+	go func() {
+		err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
+			Apply:    func(e core.Event) { deliver(func() { f.inbox = append(f.inbox, e) }) },
+			CaughtUp: func() { deliver(func() { f.reading = false }) },
+			Reset:    func() { deliver(func() { f.inbox, f.reading, f.anew = nil, true, true }) },
+			Link: func(up bool) {
+				post(func() { cv.down.Set(!up) })
+				if !up {
+					// What came of the history shows while the Daemon is away.
+					deliver(func() { f.reading = false })
+				}
+			},
+		})
+		if err != nil && ctx.Err() == nil {
+			post(func() {
+				cv.down.Set(true)
+				cv.problem.Set(err.Error())
+			})
+		}
+	}()
+}
+
+// deliver changes the feed and reports whether to ask the UI thread to take
+// it: once, however many changes come before it does, and not while the
+// history is being read.
+func (f *feed) deliver(change func()) (ask bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+	ask = !f.waiting && !f.reading
+	f.waiting = f.waiting || ask
+	return ask
+}
+
+// take empties the feed. ok is false while the history is being read, and
+// nothing is taken then.
+func (f *feed) take() (events []core.Event, anew, ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.waiting = false
+	if f.reading {
+		return nil, false, false
+	}
+	events, anew = f.inbox, f.anew
+	f.inbox, f.anew = nil, false
+	return events, anew, true
+}
+
+// drain folds what the feed holds into the state, on the UI thread, and
+// tells what shows the state that it changed.
+func (cv *conversation) drain(f *feed) {
+	events, anew, ok := f.take()
+	if !ok {
+		return
+	}
 	if anew {
 		cv.live.Set(timeline.New())
 	}
@@ -191,6 +249,7 @@ func (cv *conversation) drain() {
 	if len(events) > 0 {
 		cv.live.Notify()
 	}
+	cv.read.Set(true)
 }
 
 // send takes the composer's text as the next message.

@@ -57,8 +57,9 @@ type App struct {
 	ctx  context.Context
 	stop context.CancelFunc
 
-	// convs holds the conversations opened so far, by Session ID. It changes
-	// only together with selected, which a view follows in its place.
+	// convs holds the conversations opened so far, by Session ID, most of them
+	// let go. It changes only together with selected, which a view follows in
+	// its place.
 	convs map[string]*conversation
 	// loaded says the Daemon's catalog arrived, and problem what the last
 	// call that belongs to no conversation could not do.
@@ -194,6 +195,7 @@ func (a *App) View() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})
+	ui.Watch(a.selected.Get, func(_, before string) { a.letGo(before) })
 	ui.Watch(a.settingsShown.Get, func(shown, _ bool) {
 		if !shown {
 			a.models.forget()
@@ -302,7 +304,7 @@ func (a *App) body() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
 			ui.DynamicOn(a.convID, func(id string) {
 				if cv := a.convs[id]; cv != nil {
-					a.stream(cv)
+					ui.Show(cv.read, func() { a.stream(cv) })
 					return
 				}
 				a.start()

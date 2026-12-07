@@ -27,9 +27,6 @@ func (s *State) Queue() []Queued { return slices.Clone(s.queue) }
 // Dropped returns the messages dropped or refused, with why.
 func (s *State) Dropped() []Queued { return slices.Clone(s.dropped) }
 
-// ClearDropped forgets the messages dropped, once a view has shown them.
-func (s *State) ClearDropped() { s.dropped = nil }
-
 func (s *State) messageQueued(e core.MessageQueued) bool {
 	if indexOf(s.queue, e.MessageID) >= 0 {
 		return false

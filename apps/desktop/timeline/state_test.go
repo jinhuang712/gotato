@@ -148,10 +148,6 @@ func TestQueue(t *testing.T) {
 		t.Fatalf("dropped = %+v", dropped)
 	}
 	wantKinds(t, s, timeline.ItemUser)
-	s.ClearDropped()
-	if len(s.Dropped()) != 0 {
-		t.Fatal("ClearDropped left drops")
-	}
 }
 
 func TestLedger(t *testing.T) {

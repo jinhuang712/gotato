@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/core"
 )
 
 // leaveAndReturn goes to a new conversation and back to "s1".
@@ -47,4 +49,52 @@ func TestAConversationKeepsItsPlace(t *testing.T) {
 	if !bytes.Equal(top(), before) {
 		t.Error("the conversation came back at another place than it was left at")
 	}
+}
+
+// A conversation whose Run is over is let go once another opens: its history
+// leaves the window's memory and its Events are no longer followed. It comes
+// back with its history, at the place and with the folds it was left with.
+func TestAConversationThatIsOverIsLetGoAndComesBack(t *testing.T) {
+	r := newRigListing(t, sampleList)
+	cv := r.sampled()
+	if err := r.tt.Click("Worked"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Resize(rigWidth, shortHeight)
+	r.tt.Advance(ended)
+	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
+	r.tt.Advance(ended)
+	first, _ := cv.list.Visible()
+	before := rows(r.tt, headerHeight, headerHeight+scrollUp*2).Pix
+
+	r.app.startNew()
+	r.tt.Advance(ended)
+	if cv.feed != nil || len(cv.live.Peek().Items()) != 0 {
+		t.Fatalf("the window still holds %d items of the conversation it left", len(cv.live.Peek().Items()))
+	}
+	r.app.open("s1")
+	r.until("the history is read again", func() bool { return cv.read.Peek() })
+	r.tt.Advance(ended)
+	if got, _ := cv.list.Visible(); cv.list.AtEnd() || got != first {
+		t.Errorf("the conversation came back at row %d, at its end %v; it was left at row %d", got, cv.list.AtEnd(), first)
+	}
+	if !bytes.Equal(rows(r.tt, headerHeight, headerHeight+scrollUp*2).Pix, before) {
+		t.Error("the conversation does not look as it was left")
+	}
+}
+
+// A conversation left while its Run goes is followed until the Run is over,
+// and let go then.
+func TestAConversationThatRunsIsFollowedToItsEnd(t *testing.T) {
+	r := newRigListing(t, sampleList)
+	cv := r.running()
+	r.app.startNew()
+	r.tt.Advance(ended)
+	if cv.feed == nil {
+		t.Fatal("a conversation with a Run in flight was let go")
+	}
+	over := core.NewHeader("s1", "run-1", 0)
+	over.Number = 2
+	r.daemon.events <- core.RunEnded{Header: over, Status: core.RunStatusCompleted}
+	r.until("the conversation is let go", func() bool { return cv.feed == nil })
 }

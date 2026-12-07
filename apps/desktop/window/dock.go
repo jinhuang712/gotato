@@ -85,17 +85,25 @@ func (a *App) lastDropped() (timeline.Queued, bool) {
 	if cv == nil {
 		return timeline.Queued{}, false
 	}
-	lost := cv.state().Dropped()
+	lost := cv.dropped()
 	if len(lost) == 0 {
 		return timeline.Queued{}, false
 	}
 	return lost[len(lost)-1], true
 }
 
-// clearDropped forgets the dropped messages of the open conversation.
+// dropped is the messages of the conversation that were dropped, less those
+// the person put away. A binding that calls it follows the conversation's
+// Events.
+func (cv *conversation) dropped() []timeline.Queued {
+	lost := cv.state().Dropped()
+	return lost[min(cv.dismissed, len(lost)):]
+}
+
+// clearDropped puts the dropped messages of the open conversation away.
 func (a *App) clearDropped() {
 	if cv := a.conv(); cv != nil {
-		cv.live.Peek().ClearDropped()
+		cv.dismissed = len(cv.live.Peek().Dropped())
 		cv.live.Notify()
 	}
 }
@@ -117,7 +125,7 @@ func (a *App) dropped() {
 					if cv == nil {
 						return
 					}
-					if lost := cv.live.Peek().Dropped(); len(lost) > 0 {
+					if lost := cv.dropped(); len(lost) > 0 {
 						a.draft.Set(lost[len(lost)-1].Text)
 					}
 					a.clearDropped()

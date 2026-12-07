@@ -3,6 +3,7 @@ package window
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,6 +43,9 @@ type fakeDaemon struct {
 	refuse   error
 	keySet   bool
 	events   chan core.Event
+	// records are the Events each conversation was sent, which it is sent
+	// again when it is opened again.
+	records map[string][]core.Event
 	// held, when a test sets it, is given the Watcher of each conversation,
 	// and the test calls it in the Daemon's place.
 	held chan Watcher
@@ -128,11 +132,17 @@ func (d *fakeDaemon) StopTask(_ context.Context, id string) error {
 	return nil
 }
 
-func (d *fakeDaemon) Watch(ctx context.Context, _ string, w Watcher) error {
+func (d *fakeDaemon) Watch(ctx context.Context, id string, w Watcher) error {
 	if d.held != nil {
 		d.held <- w
 		<-ctx.Done()
 		return nil
+	}
+	d.mu.Lock()
+	record := slices.Clone(d.records[id])
+	d.mu.Unlock()
+	for _, e := range record {
+		w.Apply(e)
 	}
 	w.CaughtUp()
 	for {
@@ -140,6 +150,12 @@ func (d *fakeDaemon) Watch(ctx context.Context, _ string, w Watcher) error {
 		case <-ctx.Done():
 			return nil
 		case e := <-d.events:
+			d.mu.Lock()
+			if d.records == nil {
+				d.records = map[string][]core.Event{}
+			}
+			d.records[id] = append(d.records[id], e)
+			d.mu.Unlock()
 			w.Apply(e)
 			d.handed.Add(1)
 		}
@@ -250,9 +266,12 @@ func (r *rig) feed(e core.Event) {
 // unread reports whether a conversation holds Events it has not applied.
 func (r *rig) unread() bool {
 	for _, cv := range r.app.convs {
-		cv.mu.Lock()
-		n := len(cv.inbox)
-		cv.mu.Unlock()
+		if cv.feed == nil {
+			continue
+		}
+		cv.feed.mu.Lock()
+		n := len(cv.feed.inbox)
+		cv.feed.mu.Unlock()
 		if n > 0 {
 			return true
 		}
