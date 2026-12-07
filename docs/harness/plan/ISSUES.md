@@ -11,7 +11,7 @@ Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP14 · Events and notices
-│   └── ⬜ I32: After its first notice, every prompt of a Session on a Claude model fails
+│   └── ⬜ I33: A provider of the person's own that binds reasoning fails after a compaction
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
 ├── CP12 · The headless command
@@ -161,16 +161,13 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 
 ---
 
-## I32: After its first notice, every prompt of a Session on a Claude model fails
+## I33: A provider of the person's own that binds reasoning fails after a compaction
 
 - status: ⬜ open
 - checkpoint: [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices)
 - type: bug
-- why: A Session on `claude-haiku-5-5` or `claude-sonnet-5-5` with a key takes no prompt after its first notice, once a reply before the notice held reasoning. The provider refuses each request with HTTP 400, "Invalid `signature` in `thinking` block. The block is bound to a different conversation", and the Run ends as failed with `model_failure`. On 2026-12-07 a whole reply, then a Run the person stopped, then a prompt did this on each of the two models, in 3 runs of 3, and the prompt after it failed the same way. Two things meet.
-  - The system part of a request gains a sentence when the request first holds a notice or a Segment, so the reasoning written before it was written under another system part, which the provider checks.
-  - The model that a catalog entry builds states no `ThinkingBinding`, the fact that asks the provider to drop such reasoning where it would refuse the request. The test tools state it in their gateway file, so their runs passed.
-- found: by a probe of the `continue` notice with a real model, then through the harness's routes, 2026-12-07. With the fact stated, 49 Runs of the agent alone went past their first notice with no refusal of this kind. A first compaction puts a Segment in the request and replaces the history before the reasoning it keeps; that was not run.
+- why: A model of a provider the person names in `models.json` states only the facts the file states, so one whose provider binds a reply's reasoning to the request it was written under states no `ThinkingBinding`. A compaction replaces the history before the reasoning it keeps, and the provider then refuses every request of the Session with HTTP 400, "The block is bound to a different conversation". On 2026-12-07 a provider of the person's own in front of `claude-haiku-5-5` did this after 3 replies with reasoning and a compaction, in 2 prompts of 2; the catalog's provider, which states the fact for its 5 models that bind, answered both. `"thinking_binding": true` on the model mends it, and nothing tells the person so: the Run says `model_failure` alone ([I31](#i31-a-failed-run-does-not-say-what-the-provider-answered)).
+- found: when a Session that failed after its first notice was mended, 2026-12-07: the system part of a request no longer changes with the first notice, and the catalog states the fact.
 - touches:
   - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
-  - [F4.4: Notices](../../runtime/FEATURES.md#f44-notices)
-- next: the maintainer's choice between two mends, which may both be made: state the fact for the catalog's models that check the prefix, and keep the system part the same through a Session. Then a test on the fake provider, which already refuses such reasoning, seen to fail first, and the same conversation with a real model.
+- next: the maintainer's choice between leaving it to the models file, and letting a model of the person's own provider take the facts of the catalog's model of the same name on the same wire, which would give it a window too.
