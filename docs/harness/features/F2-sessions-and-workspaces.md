@@ -9,7 +9,8 @@ F2: Sessions and Workspaces
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
-└── F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
+├── F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
+└── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -137,7 +138,7 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 
 A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. The harness forks the Session: the new Session holds the history before that message, and the first one stays whole, since a Record only grows at its end and nothing is cut out of it. A fork keeps its parent's cache key, so its first request reads the prefix the provider already holds. Not built: the runtime's fork takes the whole history alone, and the Daemon has no route that forks.
 
-- The files the Agent changed after that message stay as they are: going back changes the conversation, and it undoes no command.
+- The files the Agent changed after that message stay as they are: going back changes the conversation, and it undoes no command. What takes a change of files back is [F2.11: Undo what the Agent changed](#f211-undo-what-the-agent-changed).
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -145,3 +146,18 @@ A person goes back to a message they sent earlier, changes its text and sends it
 **Stories** (1):
 
 - The person sees that a message sent the Agent the wrong way, goes back to it, words it better and sends it again, with the first attempt still there to read.
+
+---
+
+## F2.11: Undo what the Agent changed
+
+A person takes back what the Agent did to the files of a folder, such as a sorting that went wrong, and has them as they were. The maintainer placed it on 2026-12-08, after the MVP and before the release of the window's 0.1: no dialog asks before a tool call, so a person needs a way back, and a person whose folder is in no Git repository has none today. Not built and not designed: the Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before. [How a person undoes what the Agent changed](../plan/TODO.md#p2discussion-how-a-person-undoes-what-the-agent-changed) holds what is open.
+
+- **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
+- **Design**:
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person asks for a downloads folder sorted, finds the result wrong, and takes the whole Run back.
+- A developer lets the Agent change twenty files, dislikes the direction, and has the files as they were, with no commit made.

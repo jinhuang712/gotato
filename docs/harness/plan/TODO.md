@@ -86,7 +86,8 @@ Each waits for a measurement or for the checkpoint that takes it.
 ### [P2][DISCUSSION] What bounds the shell tool
 
 - **Today**: no tool is confined. `read`, `write` and `edit` take a path anywhere, and `bash` starts in the Workspace and runs any command, though its service is named Shared Sandbox. On 2026-12-03 the maintainer chose this for now: no sandbox, and as few parts as can be. `write` and `edit` lost their limit to the Workspace and the Scratchpad that day: it stopped nothing a command could not do, and it kept the Agent from configuration outside the Workspace.
-- **Open**: what confines the tools, or gives a way back after a Run, such as undoing what it changed, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
+- **Open**: what confines the tools, given that no dialog asks for approval and that a detached Run goes on with nobody watching it ([1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)).
+- **Moved (2026-12-08)**: a way back after a Run, such as undoing what it changed, has a discussion of its own, [How a person undoes what the Agent changed](#p2discussion-how-a-person-undoes-what-the-agent-changed).
 - **Tried (2026-12-03)**: on macOS, a command started under `sandbox-exec` with a profile of one rule wrote inside one folder and could neither write nor delete outside it. Not known: the folders a build or a package manager must write to, and what does the same on Linux.
 - **Read (2026-12-04)**: in the source of four agent tools, two confine what a command writes and undo nothing: the Codex CLI starts read-only, and writes to the project and `/tmp` once a project is trusted, under `sandbox-exec` on macOS and bubblewrap on Linux; Anthropic's sandbox-runtime writes nowhere and reaches no network by default, by the same means. opencode confines nothing and undoes the files of each step from a snapshot in a Git repository of its own, for a project in Git alone. pi does neither. None keeps a list of dangerous commands, and with nobody to ask, a command out of bounds fails.
 - **Waits for**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), since a Run there goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
@@ -102,6 +103,18 @@ Each waits for a measurement or for the checkpoint that takes it.
 - **Open, what a page may do**: a page can hold text written to steer the model, and no tool is confined yet ([What bounds the shell tool](#p2discussion-what-bounds-the-shell-tool)).
 - **Next**: read how the three agent tools that have one do each of these, from fresh clones, and put the choices to the maintainer on one sheet.
 - **Waits for**: [CP17: The web](ROADMAP.md#cp17-the-web).
+
+### [P2][DISCUSSION] How a person undoes what the Agent changed
+
+- **Today**: nothing is undone. The Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before ([F3.4: Shell](../features/F3-tools.md#f34-shell)). Going back to an earlier message changes the conversation and no file ([F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)).
+- **Decided (2026-12-08, the maintainer)**: a way back is built after the MVP and before the release of the window's 0.1 ([F2.11: Undo what the Agent changed](../features/F2-sessions-and-workspaces.md#f211-undo-what-the-agent-changed)).
+- **Read (2026-12-04)**: opencode undoes the files of each step from a snapshot in a Git repository of its own, for a project in Git alone.
+- **Open, what is kept**: the earlier content of each file a tool changed, or a snapshot of the folder. A command changes files nobody declared, and a folder may hold more than is worth copying.
+- **Open, what is taken back**: a whole Run, one step of it or one file, and whether the conversation goes back with the files.
+- **Open, where it is kept and for how long**: a Session's Scratchpad goes with the Session, and nothing bounds its size ([What the Scratchpad leaves open](#p2discussion-what-the-scratchpad-leaves-open)).
+- **Open, what cannot be undone**: a command that reached outside the folder or the machine, which the person is to be told.
+- **Next**: read how the agent tools beside the harness do each of these, from fresh clones, and put the choices to the maintainer on one sheet.
+- **Waits for**: [CP18: A way back](ROADMAP.md#cp18-a-way-back).
 
 ### [P2][DISCUSSION] What shape the extension host takes
 

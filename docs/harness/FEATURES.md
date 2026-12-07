@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 22 of the tree's 34 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 22 of the tree's 35 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -16,7 +16,8 @@ Features
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   ├── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
-│   └── ⬜ F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
+│   ├── ⬜ F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
+│   └── ⬜ F2.11: Undo what the Agent changed — the files of a folder as they were before a Run; not designed
 ├── 🚧 F3: Tools — minimal reliable capabilities in a shared sandbox
 │   ├── ✅ F3.1: Read a file — text with line windows; an image, a PDF and an office file each have a feature of their own
 │   ├── ✅ F3.2: Write and edit a file

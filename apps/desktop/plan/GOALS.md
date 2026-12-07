@@ -63,7 +63,7 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../../../docs/harness/features/F3-tools.md)
 
-**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios, which include a developer's work on code, a first start with no key set, an image and a document handed over, and work that is not code.
+**Acceptance**: Proposed on 2026-12-08, and the maintainer's confirmation is owed: the 25 scenarios of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios), in three groups, a developer's work, work of any kind and the course of a day.
 
 **Status**: ⬜
 
