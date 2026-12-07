@@ -28,7 +28,7 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 - **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
 - **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
-- **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
+- **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen) for its first step, then [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
 
 ### [P2][DISCUSSION] What quoting covers
 

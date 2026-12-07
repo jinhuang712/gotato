@@ -2,15 +2,15 @@
 
 **Current checkpoint**: [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal). [CP1: A proof of concept](#cp1-a-proof-of-concept) is met. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
 
-Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
+Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
 
 ## Now & Next
 
-- **Order (2026-12-03):** Gotato Desktop is how a person who is not a developer hands everyday work to an agent: a folder to sort, a document to read, a report to write, a script to run. The checkpoints follow what that person needs: documents that say so; checks and measures of the window, light before heavy; a conversation that reads well; an app that installs and starts on their system; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1 last.
+- **Order (2026-12-07):** Gotato Desktop is how a person who is not a developer hands everyday work to an agent: a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and the moved window is yet to be seen on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
-- **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons.
-- **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP3: Checks of the window](#cp3-checks-of-the-window). An item that comes up is placed in a checkpoint before it is started.
+- **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
+- **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) and [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen). An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
 
 ---
 
@@ -18,22 +18,26 @@ Each checkpoint is one feature group or area of the window, a small step that la
 
 ```text
 Roadmap
-├── ✅ CP1: A proof of concept — one window on one Session with a real model
-├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default
-├── 🟨 CP3: Checks of the window — offscreen tests, scripts of everyday work, the failures of a day
-├── ⬜ CP4: Measures of the window — frame time, a long stay, the four desktop apps beside it
-├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open
-├── ⬜ CP6: Install and first run — on macOS, Windows and Linux, a key added or a ChatGPT plan signed in
-├── 🟨 CP7: Composer — input methods, several lines, images and documents
-├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
-├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
-├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
-├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
-├── ⬜ CP12: The look of the window — zoom, Appearance, the logo, the prototype pages
-└── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work, beside the desktop agent apps
+├── Before the harness's MVP — the window as it is, proven
+│   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
+│   ├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default, a day of work named
+│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes; a check of the binary is owed
+│   └── ⬜ CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
+├── After the MVP — the areas of the window
+│   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open
+│   ├── ⬜ CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
+│   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
+│   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
+│   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
+│   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
+│   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
+│   ├── ⬜ CP12: The look of the window — zoom, Appearance, the logo, the prototype pages
+│   └── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work on a Mac, beside the desktop agent apps
+└── Mid and long term
+    └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
 ```
 
-Some checkpoints follow the harness's: [CP6: Install and first run](#cp6-install-and-first-run) its CP7: Platforms, [CP7: Composer](#cp7-composer) its CP5: Tools, and [CP11: Settings](#cp11-settings) its CP9: MCP servers and hot reload.
+Some checkpoints follow the harness's: [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
 
 ---
 
@@ -68,39 +72,44 @@ One window on one Session reaches a real model, and a headless command runs one 
 
 The documents of the app described one person's all-day workbench on a Mac, and were rewritten on 2026-12-03 for the people it serves. Every later checkpoint reads them first, so they are put right before the work they steer.
 
-**Delivers** (5):
+**Delivers** (7):
 
 - `README.md`: the app opens with who it serves and what they get done, says what a person gains in plain words, and leads with installing the app and adding a key in Settings.
 - `plan/GOALS.md`: [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work) as everyday work by a person who is not a developer, wants for a first run and for documents and images, Windows and Linux as places the goals are checked, and comparisons that include general desktop assistants.
 - `specs/UIUX.md`: no prompt per tool call, beside a safe default the person can rely on, and menus, names and keys for each OS.
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
+- `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md); on 2026-12-07 it names 7 pages of Settings where the features name 6, and marks as not built three screens of which a first cut is.
+- The scenarios that make up a day of everyday work ([I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios)), which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
-**Exit criteria** (1):
+**Exit criteria** (2):
 
 - The documents above say what the front page promises, and the maintainer has read them.
+- The maintainer has confirmed the scenarios of a day of work.
 
 **Measure**: none; documents only.
 
 ---
 
-## CP3: Checks of the window
+## CP3: Checks and measures of the window
 
-**Status**: 🟨, the offscreen tests and the live smoke test run
+**Status**: 🟨, the offscreen tests, the live smoke test and the two scripts of measures run; a check of the binary is owed
 
-What every change to the window runs, at no cost or a cent, so each step shows whether the window got better or worse.
+What every change to the window runs, at no cost or a cent, and what a checkpoint reads at its end, so each step shows whether the window got better or worse. It holds the tools the checkpoints share: a test of a feature belongs to the checkpoint of that feature.
 
-**Delivers** (3):
+**Delivers** (6):
 
-- [I4: Offscreen tests of the conversation window](ISSUES.md#i4-offscreen-tests-of-the-conversation-window)
-- [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios), written from everyday work and not only from code.
-- [I9: A set of daily failures](ISSUES.md#i9-a-set-of-daily-failures)
+- ✅ The offscreen tests of the window, 103 tests and 50 pictures on 2026-12-07, which `scripts/check.sh apps/desktop` runs.
+- ✅ The live smoke test: two tasks through the offscreen window, a real Daemon and a real model.
+- ✅ `scripts/desktop-measure.sh`, which reads offscreen the frames of a reply that streams and of a scroll ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)).
+- ✅ `scripts/desktop-compare.sh apps`, which reads the memory and the CPU of the desktop apps that run ([C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps), [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps)).
+- ✅ The test of the module's boundary ([R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone)).
+- [I26: Nothing checks that the binary holds no webview](ISSUES.md#i26-nothing-checks-that-the-binary-holds-no-webview).
 
-**Exit criteria** (4):
+**Exit criteria** (3):
 
 - **Objectives**
-  - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): check runs.
-  - [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work): scenarios written.
+  - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): its two offscreen layers run.
 - **Constraints**
   - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): check runs.
   - [R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone): check runs.
@@ -109,29 +118,31 @@ What every change to the window runs, at no cost or a cent, so each step shows w
 
 ---
 
-## CP4: Measures of the window
+## CP4: The window on a lit screen
 
-**Status**: ⬜
+**Status**: ⬜; since the window moved to the toolkit's retained views on 2026-12-07, nothing of it has been seen on a screen
 
-What a checkpoint of the window reads at its end, and the first readings of the desktop agent apps beside it, so no limit is set before a baseline exists.
+What no offscreen test shows, proven in one sitting with the screen unlocked: the maintainer works through a list prepared for it, and each thing that breaks becomes an issue.
 
-**Delivers** (3):
+**Delivers** (5):
 
-- [I3: A frame-time probe](ISSUES.md#i3-a-frame-time-probe)
-- [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay)
-- [I2: A baseline of the four desktop apps](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps)
+- [I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model): the menus, the folder and save dialogs, the light theme, and a reply as it streams.
+- The third layer of [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): a short list the maintainer types by hand with a real input method.
+- [I3: A frame-time probe](ISSUES.md#i3-a-frame-time-probe): the frame interval on a screen.
+- [I2: A baseline of the four desktop apps](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps): both states with a visible window.
+- The first step of [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move): the maintainer names what feels wrong.
 
 **Exit criteria** (5):
 
+- Each item of the sitting's list has a result, and each thing that broke is an issue.
 - **Measures**
-  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay): probe runs.
-  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): probe runs.
-  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): probe runs.
+  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): the frame interval on a screen recorded.
+  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): the frame interval on a screen recorded.
 - **Comparisons**
   - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps): baselines recorded.
   - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps): baselines recorded.
 
-**Measure**: the probes, at a checkpoint's end; a run on the screen only with the maintainer's leave.
+**Measure**: the probes on the screen, which the maintainer's leave opens.
 
 ---
 
@@ -144,7 +155,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 **Delivers** (9):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- [I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)
+- [I27: What selection and long conversations still owe](ISSUES.md#i27-what-selection-and-long-conversations-still-owe)
 - [I18: A link or a path in the conversation cannot be clicked](ISSUES.md#i18-a-link-or-a-path-in-the-conversation-cannot-be-clicked)
 - [I22: The window folds the progress when a Run settles](ISSUES.md#i22-the-window-folds-the-progress-when-a-run-settles)
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
@@ -165,21 +176,20 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 
 **Status**: ⬜
 
-A person who is not a developer installs the app on macOS, Windows or Linux, adds a key in Settings or signs in with a ChatGPT plan, and gets a first reply, with no file to edit and no command to type. It follows the harness's CP7: Platforms.
+A person who is not a developer installs the app on a Mac, adds a key in Settings or signs in with a ChatGPT plan, and gets a first reply, with no file to edit and no command to type. Windows and Linux are [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux)'s.
 
-**Delivers** (4):
+**Delivers** (3):
 
-- An install for each system, beside the macOS app that `scripts/desktop-app.sh` builds.
+- An install for macOS: the app that `scripts/desktop-app.sh` builds, as a person downloads and opens it; whether the app as built opens on another Mac is not yet verified.
 - A first start that leads to Settings → Models when no key is set.
 - The sign-in with a ChatGPT plan, which the harness has since 2026-12-04, as OpenAI asks of an app that uses a plan: a button **Continue with ChatGPT** at the first start beside adding a key, the words **Using ChatGPT plan** by the model selector, and a welcome shown at the first sign-in alone.
-- The window built and its offscreen tests run on Linux and Windows.
 
 **Exit criteria** (1):
 
 - **Constraints**
-  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): on each of the three systems.
+  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): on macOS.
 
-**Measure**: `Tier 0` on each system, and the live smoke test once on each.
+**Measure**: `Tier 0` with a script of a first start with no key set, and the live smoke test once.
 
 ---
 
@@ -187,7 +197,7 @@ A person who is not a developer installs the app on macOS, Windows or Linux, add
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person types in their own language, writes several lines, and hands over an image or a document with the message. The documents and images follow the harness's CP5: Tools, which reads them.
+A person types in their own language, writes several lines, and hands over an image or a document with the message. The images follow the harness's CP5: Tools and the documents its CP16: PDF and office files, which read them.
 
 **Delivers** (2):
 
@@ -209,11 +219,12 @@ A person types in their own language, writes several lines, and hands over an im
 
 A person sees what the Agent did and what came back, follows its progress, and changes its course or ends it at any moment.
 
-**Delivers** (4):
+**Delivers** (5):
 
 - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
 - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
+- [I28: What tool calls and the queue still owe](ISSUES.md#i28-what-tool-calls-and-the-queue-still-owe)
 - The idea [A tool that prints a text into the conversation as it is](TODO.md#p2idea-a-tool-that-prints-a-text-into-the-conversation-as-it-is)
 
 **Exit criteria** (1):
@@ -230,14 +241,15 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 A person keeps many conversations, starts a small one in one step, finds an old one, and works in the folder they choose.
 
-**Delivers** (6):
+**Delivers** (7):
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened)
 - [What a Workspace is, and how the left sidebar shows it](TODO.md#p2discussion-what-a-workspace-is-and-how-the-left-sidebar-shows-it)
 - [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
-- Sessions that leave memory and come back whole, through the harness's CP6: Sessions and the Daemon.
+- Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions.
+- [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay)
 
 **Exit criteria** (1):
 
@@ -254,12 +266,13 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 
 A person sees in plain words what the model sees and what it costs, and a developer opens the detail behind it. The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part).
 
-**Delivers** (5):
+**Delivers** (6):
 
 - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds), with the parts by group.
 - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), with MCP servers and sub-agents once the harness has them.
+- [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 
 **Exit criteria** (1):
@@ -274,7 +287,7 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person changes what the agent may use without editing a file by hand. The MCP page follows the harness's CP9: MCP servers and hot reload.
+A person changes what the agent may use without editing a file by hand. The MCP page follows the harness's CP9: MCP servers.
 
 **Delivers** (2):
 
@@ -314,7 +327,7 @@ How the whole window looks and scales, after the areas above have their shapes.
 
 **Status**: ⬜
 
-The checks of every checkpoint run again, a day of everyday work is carried, and the app is set beside the desktop agent apps people use today.
+The checks of every checkpoint run again, a day of everyday work is carried, and the app is set beside the desktop agent apps people use today. It is the app on a Mac, and Windows and Linux follow in [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux).
 
 **Exit criteria** (8):
 
@@ -333,3 +346,24 @@ The checks of every checkpoint run again, a day of everyday work is carried, and
   - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
 
 **Measure**: `Tier 3`, which the maintainer starts.
+
+---
+
+## CP14: Install on Windows and Linux
+
+**Status**: ⬜, cut from [CP6: Install and first run](#cp6-install-and-first-run) on 2026-12-07; it follows the harness's CP7: Platforms
+
+The same app on the other two systems the front page names.
+
+**Delivers** (3):
+
+- An install for Windows and one for Linux.
+- The window built and its offscreen tests run on Linux and Windows.
+- The menus, the names and the keys of each system, which [specs/UIUX.md](../specs/UIUX.md) leaves open.
+
+**Exit criteria** (1):
+
+- **Constraints**
+  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): on each of the two systems.
+
+**Measure**: `Tier 0` on each system, and the live smoke test once on each.
