@@ -21,7 +21,7 @@ func NewRemote(c *client.Client) *Remote { return &Remote{Client: c} }
 // connection drops.
 func (r *Remote) Watch(ctx context.Context, session string, w Watcher) error {
 	return r.Client.Watch(ctx, session, client.Watcher{
-		Apply: w.Apply,
+		Apply: w.Apply, CaughtUp: w.CaughtUp,
 		Reset: w.Reset,
 		State: func(state client.ConnState, _ error) { w.Link(state == client.ConnStateConnected) },
 	})

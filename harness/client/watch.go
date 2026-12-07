@@ -37,6 +37,10 @@ const (
 type Watcher struct {
 	// Apply is called for every Event in order.
 	Apply func(core.Event)
+	// CaughtUp is called after each connection, once Apply has had every Event
+	// the Record held when the stream opened, so a Client can show a long
+	// history at once rather than as it arrives.
+	CaughtUp func()
 	// Reset is called when the Record was replaced; Events from its start
 	// follow.
 	Reset func()
@@ -52,6 +56,9 @@ type watch struct {
 	pos       Position
 	connected bool
 	backoff   time.Duration
+	// behind says CaughtUp is due once the position reaches head.
+	behind bool
+	head   uint64
 }
 
 // Watch follows a Session until ctx ends. It calls Apply for every Event in
@@ -94,12 +101,27 @@ func (wt *watch) attempt(ctx context.Context) error {
 	wt.backoff = watchBackoffFirst
 	wt.pos.Epoch = stream.Epoch()
 	wt.state(ConnStateConnected, nil)
+	wt.behind, wt.head = true, stream.Head()
+	wt.caughtUp()
 	for {
 		event, err := stream.Next(ctx)
 		if err != nil {
 			return err
 		}
 		wt.apply(event)
+		wt.caughtUp()
+	}
+}
+
+// caughtUp reports, once for a connection, that the position reached what the
+// Record held when the stream opened.
+func (wt *watch) caughtUp() {
+	if !wt.behind || wt.pos.After < wt.head {
+		return
+	}
+	wt.behind = false
+	if wt.w.CaughtUp != nil {
+		wt.w.CaughtUp()
 	}
 }
 

@@ -49,9 +49,14 @@ type conversation struct {
 	// person queued. It is nil before the first.
 	lastQueued chan struct{}
 
+	// mu guards the inbox: the Events to fold in next, whether a drain of them
+	// is asked for, whether they are still the history being read, which shows
+	// only once it is whole, and whether they start a Record anew.
 	mu      sync.Mutex
 	inbox   []core.Event
 	waiting bool
+	reading bool
+	anew    bool
 }
 
 // newConversation returns the conversation of a Session with no Event yet.
@@ -127,12 +132,21 @@ func (a *App) open(id string) {
 }
 
 // follow reads the conversation's Events until ctx ends. It hands them to
-// the UI thread in batches, so that a burst of deltas redraws once.
+// the UI thread in batches, so that a burst of deltas redraws once, and the
+// history in one batch, so that a long conversation opens whole.
 func (a *App) follow(ctx context.Context, cv *conversation) {
+	cv.reading = true
 	err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
-		Apply: func(e core.Event) { a.deliver(cv, e) },
-		Reset: func() { a.cfg.Post(func() { cv.live.Set(timeline.New()) }) },
-		Link:  func(up bool) { a.cfg.Post(func() { cv.down.Set(!up) }) },
+		Apply:    func(e core.Event) { a.deliver(cv, func() { cv.inbox = append(cv.inbox, e) }) },
+		CaughtUp: func() { a.deliver(cv, func() { cv.reading = false }) },
+		Reset:    func() { a.deliver(cv, func() { cv.inbox, cv.reading, cv.anew = nil, true, true }) },
+		Link: func(up bool) {
+			a.cfg.Post(func() { cv.down.Set(!up) })
+			if !up {
+				// What came of the history shows while the Daemon is away.
+				a.deliver(cv, func() { cv.reading = false })
+			}
+		},
 	})
 	if err != nil && ctx.Err() == nil {
 		a.cfg.Post(func() {
@@ -142,13 +156,13 @@ func (a *App) follow(ctx context.Context, cv *conversation) {
 	}
 }
 
-// deliver queues one Event for the UI thread and asks for one drain of the
-// queue, however many Events arrive before it runs.
-func (a *App) deliver(cv *conversation, e core.Event) {
+// deliver changes the inbox and asks for one drain of it, however many
+// changes come before it runs, and for none while the history is being read.
+func (a *App) deliver(cv *conversation, change func()) {
 	cv.mu.Lock()
-	cv.inbox = append(cv.inbox, e)
-	ask := !cv.waiting
-	cv.waiting = true
+	change()
+	ask := !cv.waiting && !cv.reading
+	cv.waiting = cv.waiting || ask
 	cv.mu.Unlock()
 	if ask {
 		a.cfg.Post(func() { cv.drain() })
@@ -159,9 +173,17 @@ func (a *App) deliver(cv *conversation, e core.Event) {
 // tells what shows the state that it changed.
 func (cv *conversation) drain() {
 	cv.mu.Lock()
-	events := cv.inbox
-	cv.inbox, cv.waiting = nil, false
+	cv.waiting = false
+	if cv.reading {
+		cv.mu.Unlock()
+		return
+	}
+	events, anew := cv.inbox, cv.anew
+	cv.inbox, cv.anew = nil, false
 	cv.mu.Unlock()
+	if anew {
+		cv.live.Set(timeline.New())
+	}
 	state := cv.live.Peek()
 	for _, e := range events {
 		state.Apply(e)

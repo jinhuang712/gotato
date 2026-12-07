@@ -50,9 +50,10 @@ type Backend interface {
 	// StopTask stops a background task.
 	StopTask(ctx context.Context, id string) error
 	// Watch follows a conversation until ctx ends: it calls Apply for every
-	// Event in order from the start of the Record, Reset when the Record was
-	// replaced and the Events start over, and Link each time the connection
-	// drops or comes back.
+	// Event in order from the start of the Record, CaughtUp once the Events
+	// the Record held as it connected were all applied, Reset when the Record
+	// was replaced and the Events start over, and Link each time the
+	// connection drops or comes back.
 	Watch(ctx context.Context, session string, w Watcher) error
 	// Notices calls fn for each notice of the Daemon until ctx ends.
 	Notices(ctx context.Context, fn func(contract.Notice)) error
@@ -61,7 +62,8 @@ type Backend interface {
 // Watcher is what Watch calls. Each function runs on the goroutine that
 // reads the Daemon.
 type Watcher struct {
-	Apply func(e core.Event)
-	Reset func()
-	Link  func(up bool)
+	Apply    func(e core.Event)
+	CaughtUp func()
+	Reset    func()
+	Link     func(up bool)
 }

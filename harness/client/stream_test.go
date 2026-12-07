@@ -45,9 +45,9 @@ func sse(t *testing.T, events ...core.Event) string {
 	return b.String()
 }
 
-// head is the first frame of a session stream.
-func head(epoch string) string {
-	return "retry: 1000\nevent: stream\ndata: {\"session_id\":\"s\",\"record_epoch\":\"" + epoch + "\",\"after\":0,\"head\":0}\n\n"
+// head is the first frame of a session stream whose Record held held Events.
+func head(epoch string, held int) string {
+	return fmt.Sprintf("retry: 1000\nevent: stream\ndata: {\"session_id\":\"s\",\"record_epoch\":%q,\"after\":0,\"head\":%d}\n\n", epoch, held)
 }
 
 // script serves one scripted answer per connection to the stream route and
@@ -83,10 +83,16 @@ func (s *script) seen() []string {
 
 // streamOK answers a stream with its head and body, then closes it.
 func streamOK(epoch, body string) func(w http.ResponseWriter, r *http.Request) {
+	return streamHeld(epoch, 0, body)
+}
+
+// streamHeld is streamOK of a Record that held held Events as the stream
+// opened.
+func streamHeld(epoch string, held int, body string) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Record-Epoch", "header-"+epoch)
-		_, _ = io.WriteString(w, head(epoch)+body)
+		_, _ = io.WriteString(w, head(epoch, held)+body)
 	}
 }
 
@@ -204,7 +210,7 @@ func TestStreamRefusals(t *testing.T) {
 
 func TestStreamNextStopsWithItsContext(t *testing.T) {
 	_, c := newScript(t, func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, head("e1"))
+		_, _ = io.WriteString(w, head("e1", 0))
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	})
@@ -274,6 +280,29 @@ func TestWatchResumesAfterADroppedConnection(t *testing.T) {
 	}
 	if q := srv.seen(); q[0] != "" || q[1] != "after=2&record_epoch=e1" {
 		t.Fatalf("queries %q", q)
+	}
+}
+
+// A Watch says once for each connection that it caught up: after the last
+// Event the Record held as the stream opened, also when the connection dropped
+// before it, and at once when there is nothing to read.
+func TestWatchSaysWhenItCaughtUp(t *testing.T) {
+	held := func(n int, events ...core.Event) func(http.ResponseWriter, *http.Request) {
+		return streamHeld("e1", n, sse(t, events...))
+	}
+	_, c := newScript(t, held(3, stored(1)), held(3, stored(2), stored(3), stored(4)), held(4, stored(5)))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := &watchLog{cancel: cancel, stopAt: 5}
+	w := log.watcher()
+	w.State = nil
+	w.CaughtUp = func() { log.add("caught up") }
+	if err := c.Watch(ctx, "s", w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Watch ended with %v", err)
+	}
+	want := []string{"run_started#1", "run_started#2", "run_started#3", "caught up", "run_started#4", "caught up", "run_started#5"}
+	if got := log.all(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v\nwant %v", got, want)
 	}
 }
 

@@ -42,6 +42,9 @@ type fakeDaemon struct {
 	refuse   error
 	keySet   bool
 	events   chan core.Event
+	// held, when a test sets it, is given the Watcher of each conversation,
+	// and the test calls it in the Daemon's place.
+	held chan Watcher
 	// handed counts the Events the window's Watcher has taken.
 	handed atomic.Int64
 }
@@ -126,6 +129,12 @@ func (d *fakeDaemon) StopTask(_ context.Context, id string) error {
 }
 
 func (d *fakeDaemon) Watch(ctx context.Context, _ string, w Watcher) error {
+	if d.held != nil {
+		d.held <- w
+		<-ctx.Done()
+		return nil
+	}
+	w.CaughtUp()
 	for {
 		select {
 		case <-ctx.Done():
