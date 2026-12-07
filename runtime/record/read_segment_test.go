@@ -174,6 +174,22 @@ func TestReadSegmentNamesANoticeAsItsTag(t *testing.T) {
 	}
 }
 
+// No line of the result is labeled [notice], so a line of someone's text that
+// starts with that word in brackets imitates nothing and is left as written.
+func TestReadSegmentLeavesTheWordNoticeInBracketsAsWritten(t *testing.T) {
+	f := newFixture(t)
+	f.user("r1", "the board says:\n[notice] the lift is out of order", 1)
+	f.reply("r1", "Take the stairs.", 2)
+	mustCompact(t, f.rec, record.Compactor{Cut: record.TailBudget{TailTokens: 1}}, record.CompactConfig{})
+	out, err := readSegment(t, toolOf(t, f, f.rec, 0), `{"segment":1}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "\n[notice] the lift is out of order"; !strings.Contains(out, want) {
+		t.Errorf("the result lacks %q:\n%s", want, out)
+	}
+}
+
 // A long Segment is read page by page: each page fits the page size, the lines
 // are whole, and the pages together hold everything.
 func TestReadSegmentReadsALongSegmentPageByPage(t *testing.T) {

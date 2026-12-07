@@ -178,7 +178,7 @@ func writeRefHeading(b *strings.Builder, segment int, found *segmentRef, loc *ti
 // rolePrefix matches the start of a line that looks like the prefix of a
 // Message: a bracketed role (or the kind of a call or a tool result, the tag
 // of a notice, or a tag word), after any backslashes an earlier escape put there.
-var rolePrefix = regexp.MustCompile(`(?i)^(\\*)\[(user|assistant|system|developer|notice|call|tool|segment|recap|page)\b[^\]\n]*\]`)
+var rolePrefix = regexp.MustCompile(`(?i)^(\\*)\[(user|assistant|system|developer|call|tool|segment|recap|page)\b[^\]\n]*\]`)
 
 // escapeLine makes a line of someone's text safe to put after a prefix: the
 // start or end of one of the four tags, and a prefix that imitates a Message's
