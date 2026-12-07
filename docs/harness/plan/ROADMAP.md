@@ -154,7 +154,7 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 - ✅ A notice that reaches the model in a tag named for its kind, `<system:kind>`, so the Context holds no word "notice", as the maintainer chose on 2026-12-07 ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)); built that day, and each of the 5 kinds and one of a service was read by a real model under its tag, in requests that held the word nowhere.
 - ✅ The `continue` notice says where the reply stopped, in one of two texts, as the maintainer chose on 2026-12-07 ([F4.4.2: The continue notice](../../runtime/FEATURES.md#f442-the-continue-notice)): told only that its reply was cut off, a real model wrote the reply again from the start. Built that day and played with a real model; it is off by default and the harness does not turn it on.
 - ✅ A Session on a Claude model takes prompts after its first notice and after a compaction, where the provider refused each one: the system part of a request stays the same through a Session ([F4.2: Laid out for the cache](../../runtime/FEATURES.md#f42-laid-out-for-the-cache)), and the catalog states which of Anthropic's models bind a reply's reasoning to its request ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)); found and mended on 2026-12-07, and played with a real model through the harness.
-- ⬜ [I33: A provider of the person's own that binds reasoning fails after a compaction](ISSUES.md#i33-a-provider-of-the-persons-own-that-binds-reasoning-fails-after-a-compaction).
+- ✅ A provider of the person's own that binds reasoning states so in `models.json`, as the maintainer chose on 2026-12-07 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)): it takes no fact from the catalog's model of the same name. One that states none still fails after a compaction, and since that day the Run that fails says so in the provider's words; played with a real model through the harness.
 
 **Exit criteria** (1):
 
@@ -218,7 +218,7 @@ Developers and scripts drive the harness from a command, so the command gets a c
 **Delivers** (2):
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): the contract the maintainer chose on 2026-12-07. The command is a Client of the Daemon, so its conversations are kept and go on; a flag gives one that is not kept; and it has flags for the model and the output, a prompt from standard input, a Control+C that stops the Run, and its exit codes.
-- [I31: A failed Run does not say what the provider answered](ISSUES.md#i31-a-failed-run-does-not-say-what-the-provider-answered).
+- ✅ A Run that does not complete says what its error said, such as a provider's answer to a request it refused, in the event that ends it and in the command's own error ([F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)); built on 2026-12-07 and run against a real provider's refusal.
 
 **Exit criteria** (3):
 

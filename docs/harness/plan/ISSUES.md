@@ -10,12 +10,8 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
-├── CP14 · Events and notices
-│   └── ⬜ I33: A provider of the person's own that binds reasoning fails after a compaction
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
-├── CP12 · The headless command
-│   └── ⬜ I31: A failed Run does not say what the provider answered
 ├── CP15 · Upgrades and idle Sessions
 │   └── ⬜ I20: Set Aside may need no warm-Session lease
 ├── CP7 · Platforms
@@ -28,7 +24,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 7 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -145,29 +141,3 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
 - next: view a HEIC photo taken with a phone held upright and one held sideways, and a screenshot of a desktop, the two kinds a person hands over first. The other formats, a photographed page and the wires not yet played are left until a Session meets one, as the maintainer chose on 2026-12-07; `openai-chat-completions` comes with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
-
----
-
-## I31: A failed Run does not say what the provider answered
-
-- status: ⬜ open
-- checkpoint: [CP12: The headless command](ROADMAP.md#cp12-the-headless-command)
-- type: bug
-- why: When a provider refuses a request, the Run ends as failed with the cause `model_failure`, and neither the Event that ends it nor `gotato-run` says what the provider answered. On 2026-12-07 a request of 682 images was refused, and the reason, too many images, was learned only by sending such a request again outside the harness.
-- found: when the images of a call were bounded, 2026-12-07
-- touches:
-  - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-- next: find whether the Record keeps the provider's answer; carry its public text in the Event that ends the Run, print it in `gotato-run`, and hold both with a test on the fake provider's refusal.
-
----
-
-## I33: A provider of the person's own that binds reasoning fails after a compaction
-
-- status: ⬜ open
-- checkpoint: [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices)
-- type: bug
-- why: A model of a provider the person names in `models.json` states only the facts the file states, so one whose provider binds a reply's reasoning to the request it was written under states no `ThinkingBinding`. A compaction replaces the history before the reasoning it keeps, and the provider then refuses every request of the Session with HTTP 400, "The block is bound to a different conversation". On 2026-12-07 a provider of the person's own in front of `claude-haiku-5-5` did this after 3 replies with reasoning and a compaction, in 2 prompts of 2; the catalog's provider, which states the fact for its 5 models that bind, answered both. `"thinking_binding": true` on the model mends it, and nothing tells the person so: the Run says `model_failure` alone ([I31](#i31-a-failed-run-does-not-say-what-the-provider-answered)).
-- found: when a Session that failed after its first notice was mended, 2026-12-07: the system part of a request no longer changes with the first notice, and the catalog states the fact.
-- touches:
-  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
-- next: the maintainer's choice between leaving it to the models file, and letting a model of the person's own provider take the facts of the catalog's model of the same name on the same wire, which would give it a window too.
