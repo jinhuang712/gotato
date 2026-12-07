@@ -99,6 +99,18 @@ func TestFromModelsDevKnowsAnthropicsImageLimits(t *testing.T) {
 	}
 }
 
+// An Anthropic model that was seen to refuse reasoning under another prefix
+// states it, since the source does not; a model not seen to states nothing.
+func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
+	p := withThinkingBinding(Provider{Models: map[string]Model{"claude-haiku-5-5": {Window: 1}, "claude-opus-5": {Window: 2}}}, anthropicBinding)
+	if m := p.Models["claude-haiku-5-5"]; !m.ThinkingBinding || m.Window != 1 {
+		t.Errorf("claude-haiku-5-5 = %+v, want the binding stated", m)
+	}
+	if m := p.Models["claude-opus-5"]; m.ThinkingBinding {
+		t.Errorf("claude-opus-5 = %+v, want no binding stated", m)
+	}
+}
+
 // An OpenAI model that reads an image at its original detail carries that
 // limit, since the source does not state it; another knows none.
 func TestFromModelsDevKnowsOpenAIsImageLimits(t *testing.T) {

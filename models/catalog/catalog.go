@@ -82,6 +82,11 @@ type Model struct {
 	// itself. Zero is not known.
 	ImageEdgePixels int `json:"image_edge_pixels,omitempty"`
 	ImagePixels     int `json:"image_pixels,omitempty"`
+	// ThinkingBinding is set when the provider refuses a reply's reasoning
+	// that comes back under another prefix than it was written under
+	// (models.ModelFacts.ThinkingBinding). Unset is not known, which asks the
+	// provider for nothing.
+	ThinkingBinding bool `json:"thinking_binding,omitempty"`
 }
 
 // InputImage is the kind of input of a model that takes images.
@@ -160,6 +165,7 @@ func (m Model) Over(o Model) Model {
 	if o.ImagePixels > 0 {
 		out.ImagePixels = o.ImagePixels
 	}
+	out.ThinkingBinding = m.ThinkingBinding || o.ThinkingBinding
 	return out
 }
 

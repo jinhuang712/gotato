@@ -55,3 +55,31 @@ func TestOverStatesWhichImagesAModelTakes(t *testing.T) {
 		t.Errorf("a fact that says nothing of images = %+v, want the catalog's", m)
 	}
 }
+
+// The Anthropic models that refuse reasoning sent back under another prefix
+// say so in the embedded snapshot, and no other model of the provider does.
+func TestTheSnapshotStatesWhichModelsBindThinking(t *testing.T) {
+	binding := []string{"claude-fable-5-1", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5"}
+	var got []string
+	for id, m := range Embedded().Providers["anthropic"].Models {
+		if m.ThinkingBinding {
+			got = append(got, id)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, binding) {
+		t.Errorf("models that bind thinking = %v, want %v", got, binding)
+	}
+}
+
+// A team states that a model of its own gateway binds thinking, over a
+// catalog that does not know the model; a fact that says nothing of it keeps
+// the catalog's.
+func TestOverStatesThatAModelBindsThinking(t *testing.T) {
+	if m := (Model{}).Over(Model{ThinkingBinding: true}); !m.ThinkingBinding {
+		t.Errorf("binding stated over an unknown model = %+v", m)
+	}
+	if m := (Model{ThinkingBinding: true}).Over(Model{Window: 1}); !m.ThinkingBinding {
+		t.Errorf("a fact that says nothing of binding = %+v, want the catalog's", m)
+	}
+}

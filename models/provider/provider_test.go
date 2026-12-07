@@ -41,6 +41,20 @@ func TestAModelSaysWhichImagesItTakes(t *testing.T) {
 	}
 }
 
+// A model says that its provider binds thinking when the catalog states it,
+// so the wire asks the provider to drop reasoning it would refuse.
+func TestAModelSaysThatItsProviderBindsThinking(t *testing.T) {
+	var binding Found
+	binding.ThinkingBinding = true
+	if !binding.Describe("").Facts.ThinkingBinding {
+		t.Error("a model whose catalog entry states the binding does not state it")
+	}
+	var unknown Found
+	if unknown.Describe("").Facts.ThinkingBinding {
+		t.Error("a model with no binding stated states one")
+	}
+}
+
 // A model's effort is one it takes, else high, else its least, else none.
 func TestEffortsAreTheModelsOwn(t *testing.T) {
 	for _, c := range []struct {

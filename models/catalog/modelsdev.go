@@ -105,7 +105,7 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 		}
 	}
 	if anthropic, ok := out.Providers[anthropicID]; ok {
-		out.Providers[anthropicID] = withImageLimits(anthropic, anthropicImages)
+		out.Providers[anthropicID] = withThinkingBinding(withImageLimits(anthropic, anthropicImages), anthropicBinding)
 	}
 	if openAI, ok := out.Providers[openAIID]; ok {
 		out.Providers[openAIID] = withImageLimits(openAI, openAIImages)
@@ -138,8 +138,8 @@ var openAIImages = map[string]imageLimit{
 	"gpt-6.2-sol":   originalDetail,
 }
 
-// anthropicID is the source's ID of Anthropic, whose image limits it does not
-// state.
+// anthropicID is the source's ID of Anthropic, whose image limits and
+// thinking binding it does not state.
 const anthropicID = "anthropic"
 
 // imageLimit is the longest edge and the most pixels of an image a model reads
@@ -171,6 +171,29 @@ var anthropicImages = map[string]imageLimit{
 	"claude-opus-5-5":           highResolution,
 	"claude-sonnet-5-5":         highResolution,
 	"claude-haiku-5-5":          highResolution,
+}
+
+// anthropicBinding are Anthropic's models that refuse a reply's reasoning
+// sent back under another system part, by model ID. Measured on 2026-12-07 by
+// sending each model its own reasoning back under a changed system part: these
+// 5 answered HTTP 400, and the other 9 of the catalog took it or wrote none.
+var anthropicBinding = []string{
+	"claude-fable-5-1",
+	"claude-fable-5-2",
+	"claude-haiku-5-5",
+	"claude-opus-5-5",
+	"claude-sonnet-5-5",
+}
+
+// withThinkingBinding is p with the binding stated for the models ids names.
+func withThinkingBinding(p Provider, ids []string) Provider {
+	for _, id := range ids {
+		if m, ok := p.Models[id]; ok {
+			m.ThinkingBinding = true
+			p.Models[id] = m
+		}
+	}
+	return p
 }
 
 // withImageLimits is p with the image limits of the models limits names.
