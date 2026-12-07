@@ -29,11 +29,13 @@ type Position struct {
 type Stream struct {
 	frames *frames
 	epoch  string
+	head   uint64
 }
 
 // streamStart is the first frame of a Session's stream.
 type streamStart struct {
 	RecordEpoch string `json:"record_epoch"`
+	Head        uint64 `json:"head"`
 }
 
 // Stream opens the Session's stream from a Position. It answers an *Error
@@ -63,12 +65,20 @@ func (c *Client) Stream(ctx context.Context, session string, from Position) (*St
 	if start.RecordEpoch != "" {
 		s.epoch = start.RecordEpoch
 	}
+	s.head = start.Head
 	return s, nil
 }
 
 // Epoch returns the epoch of the Record the stream reads.
 func (s *Stream) Epoch() string {
 	return s.epoch
+}
+
+// Head returns the number of the last stored Event the Record held when the
+// stream opened: 0 for an empty Record. A Client that wants only what happens
+// after it opened ignores the stored Events up to this number.
+func (s *Stream) Head() uint64 {
+	return s.head
 }
 
 // Next returns the next Event. It returns io.EOF when the stream ends

@@ -148,6 +148,22 @@ func TestStreamDecodesEventsAndDeltas(t *testing.T) {
 	}
 }
 
+// The first frame tells the number of the last stored Event the Record held.
+func TestStreamKnowsTheLastEventTheRecordHeld(t *testing.T) {
+	_, c := newScript(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "event: stream\ndata: {\"session_id\":\"s\",\"record_epoch\":\"e1\",\"after\":0,\"head\":42}\n\n")
+	})
+	s, err := c.Stream(context.Background(), "s", Position{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if s.Head() != 42 {
+		t.Errorf("Head = %d, want 42", s.Head())
+	}
+}
+
 func TestStreamEndsOnReconnectAndError(t *testing.T) {
 	reconnect := sse(t, stored(1)) + "event: reconnect\nretry: 50\ndata: {\"retry_after_ms\":50,\"why\":\"draining\"}\n\n" + sse(t, stored(2))
 	failed := sse(t, stored(1)) + "event: error\ndata: {\"code\":\"store_failure\",\"message\":\"disk\",\"retryable\":true}\n\n"
