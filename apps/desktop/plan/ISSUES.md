@@ -20,8 +20,7 @@ Issues
 │   └── ⬜ I28: What tool calls and the queue still owe
 ├── CP9 · Sessions and folders
 │   ├── ⬜ I10: A measurement of a long stay
-│   ├── ⬜ I15: The window keeps every conversation it opened
-│   └── ⬜ I30: The Daemon is not idle while a window shows a long conversation
+│   └── ⬜ I15: The window keeps every conversation it opened
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
 ├── CP12 · The look of the window
@@ -30,7 +29,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 13 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), 2 are costs read on a lit screen on 2026-12-08 (`I30` and `I31`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 12 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), 1 is a cost read on a lit screen on 2026-12-08 (`I31`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -194,20 +193,6 @@ Of the 13 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 
 ---
 
-## I30: The Daemon is not idle while a window shows a long conversation
-
-- status: ⬜ open
-- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
-- type: perf
-- why: With a window open on an idle conversation of 1,000 messages, the Daemon used 0.23% of one core over 60 seconds on 2026-12-08, where it used 0.02% with a new conversation. A sample of the Daemon showed it reading a directory. An idle Session stream looks in the store once a second for Events another Instance wrote, and the file store lists the Session's directory for a look, which held 3,003 files; that the look is what read the directory is read from the code and not traced. The cost grows with the length of a conversation and with each conversation a window watches.
-- found: while the window was read on a lit screen, 2026-12-08
-- touches:
-  - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps)
-  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
-- next: The look and the store are the runtime's, so the mend lies there: a look whose cost does not grow with the Record, or no look where one Daemon is the only Instance. The maintainer decides which.
-
----
-
 ## I31: A long conversation takes 2.6 seconds and 235 MB to open
 
 - status: ⬜ open
@@ -218,4 +203,4 @@ Of the 13 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 - touches:
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
   - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps)
-- next: Find where the time and the memory go, the read of the Record or the building of 1,000 rows, before a mend is chosen.
+- next: The time was the read of the Record, which the runtime mended the same day: a Client reads the 5,000 Events in 0.3 seconds, where it took 2.7. The window still draws the conversation as it arrives, and offscreen it allocates 204 MB over 310 frames, 69 MB over 36 and 2 MB over one. Show the conversation once its history is read, and read the footprint on a screen again.

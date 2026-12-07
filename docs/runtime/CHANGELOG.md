@@ -58,6 +58,11 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
 - Added: `run_ended` carries `error`, the Message of the error that ended a Run that did not complete, such as a provider's answer to a request it refused; it carried the error's code alone, as `cause`, so a reader of the Events could not tell why a Run failed.
 
+### Streams and the file store
+
+- Changed: A Session stream that catches up checks the Record's epoch after each page by the Record's first Entry, and loads the Record only where that Entry does not name the stream's epoch; it loaded the whole Record for each page of 128 Events. A Session of 1,000 Messages in the file store is read to its end in about 0.3 seconds, where it took 2.7.
+- Changed: A `FileStore.Log` past the last write its process saw asks for the next write's file alone; it listed the Record's directory, once a second for each idle stream.
+
 ## 0.3.0 — 2026-11-29
 
 Gotato 0.3.0 cuts the runtime into one package per layer, with the HTTP API as a module of its own. It needs Go 1.24, and the MCP adapter Go 1.25. A store written by 0.2.0 is not read by 0.3.0, and RUNBOOK.md says how to move. The tag `v0.3.0` keeps the long form of these entries, with the code to move.

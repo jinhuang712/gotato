@@ -243,12 +243,11 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 A person keeps many conversations, starts a small one in one step, finds an old one, and works in the folder they choose.
 
-**Delivers** (8):
+**Delivers** (7):
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened)
-- [I30: The Daemon is not idle while a window shows a long conversation](ISSUES.md#i30-the-daemon-is-not-idle-while-a-window-shows-a-long-conversation)
 - [What a Workspace is, and how the left sidebar shows it](TODO.md#p2discussion-what-a-workspace-is-and-how-the-left-sidebar-shows-it)
 - [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
 - Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions.
