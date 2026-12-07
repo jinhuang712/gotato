@@ -221,3 +221,26 @@ func TestViewInspect(t *testing.T) {
 		}
 	}
 }
+
+// The sentence that places a point of an image sent gives a sum whose result
+// is the point's percent of the file: for a part at scale 1, for a part
+// enlarged, and for the whole image shrunk.
+func TestDescribePointPlacesAPointInTheFile(t *testing.T) {
+	for _, c := range []struct {
+		s    shot
+		want string
+	}{
+		{shot{area: image.Rect(0, 1945, 1290, 4108), width: 1290, height: 2163}, "left=x/12.9 top=24.31+y/80"},
+		{shot{area: image.Rect(645, 4000, 1290, 4400), width: 1290, height: 800}, "left=50+x/25.8 top=50+y/160"},
+		{shot{area: image.Rect(0, 0, 1290, 8000), width: 252, height: 1563}, "left=x/2.52 top=y/15.63"},
+	} {
+		want := " A point x, y pixels into it is at " + c.want + " percent of the file."
+		if got := describePoint(c.s, 1290, 8000); got != want {
+			t.Errorf("%v sent at %d×%d:\n%s\nwant\n%s", c.s.area, c.s.width, c.s.height, got, want)
+		}
+	}
+	// [LIMITATION] a WebP whose size view cannot read has no percent to place a point in.
+	if got := describePoint(shot{area: image.Rect(0, 0, 10, 10), width: 10, height: 10}, 0, 0); got != "" {
+		t.Errorf("an image of no known size is placed: %s", got)
+	}
+}

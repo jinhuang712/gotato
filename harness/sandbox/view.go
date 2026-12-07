@@ -54,7 +54,7 @@ func viewDescription(l imageLimits, system string) string {
 	part := pixelsOf(exampleRegion, exampleWidth, exampleHeight)
 	return "Shows you an image file: " + formats + ". Start with the path alone, whatever the size of the file: " +
 		"view works out how to send it so that you can read it, and nothing needs checking or cutting first.\n\n" +
-		"Returns  The file's format and its size in pixels, then the image, upright, with a line for each image sent: its size, and its scale in pixels sent per pixel of the file.\n" +
+		"Returns  The file's format and its size in pixels, then the image, upright, with a line before each image sent: its size, its scale in pixels sent per pixel of the file, and the sum that turns a point of it into percent of the file, for a region.\n" +
 		"  Fits your limit: sent as it is, and a small region enlarged.\n" +
 		"  Too large: sent shrunk.\n" +
 		"  Fine detail, such as small print: the few places that hold it follow, enlarged.\n" +
@@ -454,13 +454,33 @@ func (v *viewing) describe(shots []shot) []string {
 		if s.detail {
 			label = part + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
 		}
-		lines[i] = fmt.Sprintf("Image %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height))
+		lines[i] = fmt.Sprintf("Image %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height)) +
+			describePoint(s, v.pic.width, v.pic.height)
 	}
 	lines[0] = head + "\n" + lines[0]
 	if v.lostMost {
 		lines[len(lines)-1] += describeLostMost(v.args.Path, v.regions)
 	}
 	return lines
+}
+
+// describePoint says where a point of s, an image sent of a width×height
+// file, lies in percent of the file, as a sum a model fills in: a model places
+// a point in the pixels of the image it sees, and works the percent of a
+// region out wrong from a part's edges.
+func describePoint(s shot, width, height int) string {
+	if width <= 0 || height <= 0 || s.area.Empty() {
+		return ""
+	}
+	axis := func(name, letter string, start, span, sent, whole int) string {
+		from := ""
+		if start > 0 {
+			from = fmt.Sprintf("%.4g+", float64(start)*percent/float64(whole))
+		}
+		return fmt.Sprintf("%s=%s%s/%.4g", name, from, letter, float64(sent)*float64(whole)/float64(span)/percent)
+	}
+	return fmt.Sprintf(" A point x, y pixels into it is at %s %s percent of the file.",
+		axis("left", "x", s.area.Min.X, s.area.Dx(), s.width, width), axis("top", "y", s.area.Min.Y, s.area.Dy(), s.height, height))
 }
 
 // describePicture is the first line of a result: the path as given, the

@@ -87,8 +87,8 @@ func TestViewSendsFineDetailOfAShrunkImageEnlarged(t *testing.T) {
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	want := `page.png: PNG, 4000×3000 pixels.
-Image 1, the whole image, sent at 2236×1677 (scale 0.559).
-Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent at 768×384 (scale 3).`
+Image 1, the whole image, sent at 2236×1677 (scale 0.559). A point x, y pixels into it is at left=x/22.36 top=y/16.77 percent of the file.
+Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent at 768×384 (scale 3). A point x, y pixels into it is at left=88.8+x/120 top=94.93+y/90 percent of the file.`
 	if textOf(r) != want {
 		t.Fatalf("text =\n%s\nwant\n%s", textOf(r), want)
 	}
@@ -211,7 +211,8 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 	}
 	text := textOf(r)
 	head, list, found := strings.Cut(text, "Shrinking lost fine detail. To read it, make these ")
-	if !found || head != "page.png: PNG, 1290×12000 pixels.\nImage 1, the whole image, sent at 276×2576 (scale 0.214).\n" {
+	if !found || head != "page.png: PNG, 1290×12000 pixels.\nImage 1, the whole image, sent at 276×2576 (scale 0.214). "+
+		"A point x, y pixels into it is at left=x/2.76 top=y/25.76 percent of the file.\n" {
 		t.Fatalf("text =\n%s", text)
 	}
 	lines := strings.Split(list, "\n")[1:]
@@ -259,8 +260,8 @@ func TestViewSendsABoundedNumberOfPlaces(t *testing.T) {
 		t.Fatalf("sent %d images, want the image and the part that holds the patches:\n%s", len(sent), textOf(r))
 	}
 	want := `many.png: PNG, 4000×3000 pixels.
-Image 1, the whole image, sent at 2236×1677 (scale 0.559).
-Image 2, fine detail of image 1: left=0 top=0 right=52.7 bottom=52.7, sent at 2106×1579 (scale 1).`
+Image 1, the whole image, sent at 2236×1677 (scale 0.559). A point x, y pixels into it is at left=x/22.36 top=y/16.77 percent of the file.
+Image 2, fine detail of image 1: left=0 top=0 right=52.7 bottom=52.7, sent at 2106×1579 (scale 1). A point x, y pixels into it is at left=x/40 top=y/30 percent of the file.`
 	if textOf(r) != want {
 		t.Fatalf("text =\n%s\nwant\n%s", textOf(r), want)
 	}
