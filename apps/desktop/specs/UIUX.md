@@ -1,6 +1,6 @@
 # Gotato Desktop — UI/UX Specification
 
-> **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4` and `S6`, opened on screen with a real model on 2026-11-30; `S5` and `S7` are not built. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, the Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and the window's checkpoints `CP5`–`CP12`.
+> **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4`, `S6` and `S7`, and the app was opened on screen with a real model on 2026-11-30; `S5` is not built, and neither is the `MCP` page of `S6`. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, the Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and the window's checkpoints `CP5`–`CP12`.
 
 Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`) — zero cgo and zero webview ([DESIGNS.md → 8](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)). All agent execution lives in the background Daemon cluster over HTTP/SSE ([../../../docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md)).
 
@@ -35,11 +35,11 @@ Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`)
 |---|---|---|---|---|---|
 | `S1` | **Empty session** | A new conversation: one line (`What needs doing?`) and the floating Composer right under it, a little over the middle of the pane, with the folder under the Composer. The Composer moves to the foot with the first message | `CP5` | 🚧 | [s1-empty-session.html](../prototype/screens/s1-empty-session.html) |
 | `S2` | **Conversation shell** | Centered `ui.List` stream (`F1.4`), Markdown + syntax highlight (`F1.1`), `ThinkingBlock`, selection/copy (`F1.2`), floating Composer (`F1.3`, `O1`) | `CP5`, `CP7` | 🚧 | [s2-conversation.html](../prototype/screens/s2-conversation.html) |
-| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallLine` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP8` | ⬜ | [s3-active-run.html](../prototype/screens/s3-active-run.html) |
-| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP9`, `CP10` | ⬜ | [s4-workbench.html](../prototype/screens/s4-workbench.html) |
+| `S3` | **Active Run & Queues** | `InlineBanner`, `ProgressView`, `ToolCallLine` (incl. spilled `result:<call_id>`), `NoticeCard`, `CutOffReplyNotice`, `CompactionDivider`, `QueueBar` (`Steer` 0–8 & `FollowUp` 0–4), `SendModeMenu` | `CP8` | 🚧 | [s3-active-run.html](../prototype/screens/s3-active-run.html) |
+| `S4` | **Full 3-pane workbench** | Conversation-only left sidebar + center pane (`SubAgentBreadcrumb` on child Sessions) + 7-section `OverviewSidebar` | `CP9`, `CP10` | 🚧 | [s4-workbench.html](../prototype/screens/s4-workbench.html) |
 | `S5` | **Quick Session launcher** | `⌘K` lightweight overlay starting an isolated small-context Session (`F2.7`) with inline `ModelSelector` | `CP9` | ⬜ | [s5-quick-session.html](../prototype/screens/s5-quick-session.html) |
-| `S6` | **Settings / Config Pages** | `⌘,` or `Settings`: 2-column view of 7 pages (`Models`, `Rules`, `Skills`, `MCP`, `Appearance`, `Shortcuts`, `Daemon`) | `CP11` | ⬜ | [models](../prototype/screens/s6-settings-models.html) · [rules](../prototype/screens/s6-settings-rules.html) · [skills](../prototype/screens/s6-settings-skills.html) · [mcp](../prototype/screens/s6-settings-mcp.html) · [daemon](../prototype/screens/s6-settings-daemon.html) · [appearance](../prototype/screens/s6-settings-appearance.html) |
-| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table | `CP10` | ⬜ | [s7-context-profile.html](../prototype/screens/s7-context-profile.html) |
+| `S6` | **Settings / Config Pages** | `⌘,` or `Settings`: 2-column view of 7 pages (`Models`, `Rules`, `Skills`, `MCP`, `Appearance`, `Shortcuts`, `Daemon`), of which 6 are built and `MCP` is not | `CP11` | 🚧 | [models](../prototype/screens/s6-settings-models.html) · [rules](../prototype/screens/s6-settings-rules.html) · [skills](../prototype/screens/s6-settings-skills.html) · [mcp](../prototype/screens/s6-settings-mcp.html) · [daemon](../prototype/screens/s6-settings-daemon.html) · [appearance](../prototype/screens/s6-settings-appearance.html) |
+| `S7` | **Context Profile** | `⇧⌘I` or `ContextRing` → `Open`: 5-part stack bar, 3 cache breakpoints, prefix hash hit/diff, Wire Stack preview, Compactions, per-Turn & Sub-agent cost table. The Wire Stack preview is not built | `CP10` | 🚧 | [s7-context-profile.html](../prototype/screens/s7-context-profile.html) |
 
 ## Component inventory
 
@@ -60,9 +60,9 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `ThinkingBlock` | Stream | One line of text fed by `reasoning_delta`: `Thinking` while it arrives, `Thought for 4s` once the Turn settles; a click unfolds the reasoning in a filled block | `CP5` | 🚧 |
 | `AssistantMarkdown` | Stream | Full-width prose (`markdown.Stream` → `markdown.View` on settle), syntax-highlighted code + `Copy` button | `CP5` | 🚧 |
 | `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`; `Reading`, `Running` while it goes), the target in the code font, and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP8` | 🚧 |
-| `CutOffReplyNotice` | Stream | Muted line under a reply that was cut off, with what the model is told after it: that the reply stops there, and why (an interrupt, a stream error, a time limit) | `CP8` | ⬜ |
-| `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices | `CP8` | ⬜ |
-| `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; click opens `S7 → Compactions` | `CP10` | ⬜ |
+| `CutOffReplyNotice` | Stream | Muted line under a reply that was cut off, with what the model is told after it: that the reply stops there, and why (an interrupt, a stream error, a time limit). Built as a line `Interrupted` under the muted reply; what the model is told is not shown | `CP8` | 🚧 |
+| `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices. The pill is built, with the text of the notice | `CP8` | 🚧 |
+| `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; click opens `S7 → Compactions`. The line is built, and a click on it does nothing | `CP10` | 🚧 |
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP8` | 🚧 |
 | `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Progress`, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar, no percentage and no `Activity` code; a step shows the state the Agent last reported | `CP8` | 🚧 |
 | `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header, then one line per pending message with its text, and when it is taken (`when the task ends`, `interrupts`) if that is not the next step; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP8` | 🚧 |
@@ -71,7 +71,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `ContextRing` | Composer | Footer ring beside `ModelSelector`, with the share beside it once it is at least `1%` (`◯ 63%`), and not drawn before the first message: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP10` | 🚧 |
 | `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP8` | 🚧 |
 | `OverviewSidebar` | Right | Collapsible `~300pt` panel (`⌘I`, off by default) with 7 sections: `Context`, `Changed files`, `Files`, `Skills`, `MCP servers`, `Sub-agents`, `Background tasks`. A section has no ground and no edge, whitespace parts it from the next, and it shows once it has something to say | `CP10` | 🚧 |
-| `ContextMenu` | Global | Native right-click menu renderer supporting icons, disabled states, shortcuts, and separators across all 9 surfaces | `CP5` | ⬜ |
+| `ContextMenu` | Global | Native right-click menu renderer supporting icons, disabled states, shortcuts, and separators across all 9 surfaces. Built on a conversation's row, a message, a reply, a tool call and a file's row in `Overview` | `CP5` | 🚧 |
 
 ## Window shell and layout
 
@@ -170,17 +170,17 @@ Opened via `⇧⌘I`, `Overview → Context → Open Context Profile ↗`, click
 
 ## Settings and Config Pages (`S6`)
 
-Opened via `Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail page`). A page is its title and a table of facts, with no banner over it.
+Opened via `Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail page`). A page is its title and a table of facts, with no banner over it. The table lists the 7 pages in the order of the nav.
 
 | Page | Displays & edits | Direct actions |
 |---|---|---|
 | **1. Models** | Two columns. Left: the connected providers with a mark, the added ones, `Add a provider`. Right, for the selected provider: its key (`Set`, or a masked field), a search over its models, and one row per model with its window, its input and output rates, and a switch that shows it in the Composer; one model is the default. `Add a provider` searches the catalog or takes a provider of one's own (name, wire, endpoint, key variable, models) | `Change` / `Remove` / `Add key`, `Make default`, `Open models.json`, `Open the key file`, `Refresh the catalog` |
 | **2. Rules** | Cascade tree: `Global` → `Workspace` → `Folder`; file paths, byte/token estimates, active override status | `Preview effective rules`, `Open file`, `Reveal in Finder` |
 | **3. Skills (`SKILL.md`)** | Discovered skills by layer, trigger description tokens vs full body tokens, loaded indicator in current Session | Enable/disable for next Run, `Preview SKILL.md`, `Open skills folder` |
-| **4. MCP** | Pooled servers from shared `MCP Pool`, status (`connected`/`connecting`/`draining`/`error`), active RCU snapshot refCount, tool & resource count, error log | `Expand tools & resource URIs`, `Reconnect server`, `Open MCP config` |
-| **7. Daemon** | Daemon `PID`, version, per-PID Unix socket path (`0600`), where conversations and the configuration are kept, what keeps it alive (windows, conversations at work, background tasks), `Set Aside` idle threshold (`30m` + cold cache), Remote endpoints (the harness's `CP8`) | `Open the logs folder`, `Open the conversations folder`, `Graceful Restart (drain to Safe Point)` |
+| **4. MCP** (not built) | Pooled servers from shared `MCP Pool`, status (`connected`/`connecting`/`draining`/`error`), active RCU snapshot refCount, tool & resource count, error log | `Expand tools & resource URIs`, `Reconnect server`, `Open MCP config` |
 | **5. Appearance** | Theme (`System` / `Light` / `Dark`), text size of the conversation (`Small` / `Default` / `Large`), wrap long code lines. Each applies at once and is kept in `~/.gotato/window.json` | — |
 | **6. Shortcuts** | Complete shortcut cheatsheet in two groups, the composer's keys and the window's, each action with its keys as keycaps | — |
+| **7. Daemon** | Daemon `PID`, version, per-PID Unix socket path (`0600`), where conversations and the configuration are kept, what keeps it alive (windows, conversations at work, background tasks), `Set Aside` idle threshold (`30m` + cold cache), Remote endpoints (the harness's `CP8`) | `Open the logs folder`, `Open the conversations folder`, `Graceful Restart (drain to Safe Point)` |
 
 ## Menus and Context Menus
 

@@ -79,7 +79,7 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 - `specs/UIUX.md`: no prompt per tool call, beside a safe default the person can rely on, and menus, names and keys for each OS.
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
-- `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md); on 2026-12-07 it names 7 pages of Settings where the features name 6, and marks as not built three screens of which a first cut is.
+- ✅ `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md) and with the window's code since 2026-12-07. It names the 7 pages of Settings with the 6 that are built, and marks as a first cut 4 screens and 4 components it had marked as not built.
 - The scenarios that make up a day of everyday work ([I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios)), which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 **Exit criteria** (2):
