@@ -11,8 +11,7 @@ Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
-│   ├── ⬜ I29: What view has not been tried on
-│   └── ⬜ I32: A Context of more than 600 images is refused
+│   └── ⬜ I29: What view has not been tried on
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I23: A message sent between two Runs starts a Run of its own
 │   └── ⬜ I33: A title the Agent reported is lost when the Daemon stops during the Run
@@ -30,7 +29,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 9 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 8 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -173,19 +172,6 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - next: find whether the Record keeps the provider's answer; carry its public text in the Event that ends the Run, print it in `gotato-run`, and hold both with a test on the fake provider's refusal.
-
----
-
-## I32: A Context of more than 600 images is refused
-
-- status: ⬜ open
-- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
-- type: bug
-- why: A Context keeps every image until a compaction, which comes by tokens and not by the number of images or their bytes. On 2026-12-07 Anthropic's API refused a request of 601 images; its documents give 32 MB for a request, though it took one of 64 MB that day. A call of `view` sends 9 images at most, so a Session reaches 600 after 67 calls at the least, and every request after that holds the same images. Not verified: whether a compaction still runs then. A bound that turned the oldest images into lines, 100 images or 8 MiB at a time, was built and not kept, as the maintainer chose on 2026-12-07: each step misses the cache once.
-- found: when the images of a call were bounded, 2026-12-07
-- touches:
-  - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: let a compaction come early when the images of a Context near what a provider takes, which is a change of the runtime and is made there first; on 2026-12-07 the maintainer chose that a bug is fixed with its checkpoint. Then see that a Session past the limit is brought back by a compaction.
 
 ---
 

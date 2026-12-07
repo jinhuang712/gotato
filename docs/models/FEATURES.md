@@ -90,7 +90,7 @@ A call is sent again when no response came, on 429 except a hard quota, on 500, 
 
 ### F7.5: A request refused as too long
 
-A 400 or 413 that says the request is too long, or a stop for the context window mid-reply, is recognized as `context_overflow`. What follows is the caller's matter: a Session compacts and tries once more ([F7.5: A request refused as too long](../runtime/FEATURES.md#f75-a-request-refused-as-too-long)).
+A 400 or 413 that says the request is too long or holds more images than one request takes, or a stop for the context window mid-reply, is recognized as `context_overflow`. What follows is the caller's matter: a Session compacts and tries once more ([F7.5: A request refused as too long](../runtime/FEATURES.md#f75-a-request-refused-as-too-long)).
 
 - **How it works:** [specs/model.md](specs/model.md)
 - **Why:** [035 Ran, and retry](../runtime/plan/decisions/035-the-runtime-says-whether-an-error-ran-and-whether-to-retry.md)
@@ -98,6 +98,8 @@ A 400 or 413 that says the request is too long, or a stop for the context window
 **Stories:**
 
 - A team's provider words its refusal differently, and the team adds the wording to the default classifier.
+
+- A refusal for its images is known in the 2 wordings Anthropic's API answered on 2026-12-07, for 601 images in a user message and for 603 in Tool Results; no other provider's wording is known.
 
 ### F7.6: Recover a cut stream
 

@@ -168,7 +168,7 @@ The tools every Session has: read and change a file, run a command, and view an 
 **Delivers** (3):
 
 - ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, and since 2026-12-07 it finds the fine detail of an image and sends it in the same call; every wire carries an image in a tool result, and a model that takes none is told that it cannot see; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
-- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on) and [I32: A Context of more than 600 images is refused](ISSUES.md#i32-a-context-of-more-than-600-images-is-refused).
+- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on).
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 
 **Left to its first use** (1):

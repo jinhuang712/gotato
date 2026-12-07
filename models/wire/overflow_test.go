@@ -34,6 +34,8 @@ func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 		{"responses 400", APIResponses, 400, `{"error":{"message":"Your input exceeds the context window of this model."}}`, true},
 		{"anthropic 400", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}`, true},
 		{"anthropic input plus max_tokens", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"input length and max_tokens exceed context limit: 190000 + 21333 > 200000"}}`, true},
+		{"anthropic too many images", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"too many images and documents: 601 + 0 > 600"}}`, true},
+		{"anthropic too much media", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"Too much media: 0 document pages + 603 images > 600"}}`, true},
 		{"chat code only", APIChatCompletions, 400, `{"error":{"message":"Bad request","code":"context_length_exceeded"}}`, true},
 		{"responses code only", APIResponses, 400, `{"error":{"message":"Invalid request","type":"invalid_request_error","code":"context_length_exceeded"}}`, true},
 		{"type only", APIChatCompletions, 400, `{"error":{"message":"Bad request","type":"context_length_exceeded"}}`, true},
@@ -219,6 +221,8 @@ func TestARefusalNamesItsLimitWhenItsWordingDoes(t *testing.T) {
 		{"anthropic", "prompt is too long: 210000 tokens > 200000 maximum", 200000},
 		{"anthropic with max_tokens", "input length and max_tokens exceed context limit: 190000 + 21333 > 200000", 200000},
 		{"responses", "Your input exceeds the context window of 400000 tokens.", 400000},
+		{"a count of images is no limit in tokens", "too many images and documents: 601 + 0 > 600", 0},
+		{"a count of media is no limit in tokens", "Too much media: 0 document pages + 603 images > 600", 0},
 		{"no number", "Prompt is too long", 0},
 		{"a number that is not a limit", "prompt is too long for 3 items", 0},
 	} {

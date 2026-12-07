@@ -153,12 +153,12 @@ The model bridge answers two questions by method, and the core reads only those.
    │ ctx ended?      ─▶ canceled / deadline_exceeded   (Run's ctx, or the call's deadline)
    │ stream ended without done ─▶ model_protocol_failure
    │ coded protocol_failure or not_supported ─▶ kept as it is
-   │ ContextOverflow() true ─▶ context_overflow        (400/413 whose words say "too long")
+   │ ContextOverflow() true ─▶ context_overflow        (400/413 whose words say "too long" or "too many images")
    └ anything else ─▶ model_failure, Retryable = err.Retryable()
 ```
 
 - **A `Failure` goes in, a `Verdict` comes out.** A Failure is what one attempt showed, and a Verdict is what it means: may a retry pass, and was the request longer than the window. Every error path of the bridge goes through the Classifier.
-- **`DefaultClassifier` reads a short list of phrases for "too long".** Providers publish no stable code for it. An Overflow verdict is never Retryable, and a request whose `max_tokens` alone is too large is not an overflow, since compaction cannot shorten it.
+- **`DefaultClassifier` reads a short list of phrases for "too long".** Providers publish no stable code for it. An Overflow verdict is never Retryable, and a request whose `max_tokens` alone is too large is not an overflow, since compaction cannot shorten it. A refusal for more images than one request takes is on the list, since a compaction leaves a line of text in an image's place.
 - **A team adds to it by wrapping it.** Its Classifier calls the default and then changes the Verdict.
 - **What the core sees.** The Message of the error is the provider's own reply or a fixed text of the bridge. The transport error, which may name a host, stays on the Cause.
 

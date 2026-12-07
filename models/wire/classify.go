@@ -46,7 +46,8 @@ func (f Failure) Unwrap() error { return f.Err }
 // again may succeed (a rate limit, an overload, a broken stream); the retry
 // loop acts on it within Retry.Max, and a Run's model_failure carries it when
 // the retries run out. Overflow: the request was longer than the model's
-// context window, so sending it again cannot help and compaction should run.
+// context window, or held more images than one request takes, so sending it
+// again cannot help and compaction should run.
 // Limit is the limit in tokens the failure names, or 0 (see Error.ContextLimit).
 // An Overflow is never Retryable.
 type Verdict struct {
@@ -74,8 +75,9 @@ type Verdict struct {
 //     above;
 //   - a 400 or 413, or an error told in a 2xx response, whose message, code
 //     or type holds one of the phrases by which providers say the request
-//     was longer than the model's context window, is an overflow, with the
-//     limit its text names.
+//     was longer than the model's context window, or held more images than
+//     one request takes, is an overflow, with the limit in tokens its text
+//     names.
 func DefaultClassifier(f Failure) Verdict {
 	var v Verdict
 	// [FAILURE-CLASS] a ChatGPT plan's refusal stays the same on every attempt until the person acts.
@@ -212,14 +214,16 @@ func transientTransport(err error) bool {
 }
 
 // overflowPhrases are the fragments, lower case, by which a provider's error
-// body says the request was longer than the model's context window. They are
-// the only place this package reads that out of prose: providers publish no
-// stable code for it on every wire API. They are matched against an error's
-// message, code and type. The list is short on purpose. models/wiretest
-// plays each provider's wording, which is the providers' documentation and
-// wording reports, not a live provider; a provider that words it differently
-// is reported as an ordinary failure, unless the team wraps DefaultClassifier
-// with its own wording.
+// body says the request was longer than the model's context window, or held
+// more images than one request takes. They are the only place this package
+// reads that out of prose: providers publish no stable code for it on every
+// wire API. They are matched against an error's message, code and type. The
+// list is short on purpose. models/wiretest plays each provider's wording of
+// a request too long, which is the providers' documentation and wording
+// reports, not a live provider; the two wordings for images are what a live
+// provider answered. A provider that words it differently is reported as an
+// ordinary failure, unless the team wraps DefaultClassifier with its own
+// wording.
 var overflowPhrases = []string{
 	"prompt is too long",            // Anthropic Messages
 	"exceed context limit",          // Anthropic Messages, input plus max_tokens
@@ -228,6 +232,9 @@ var overflowPhrases = []string{
 	"exceeds the context window",    // OpenAI Responses and others
 	"input is too long",             // proxies in front of other providers
 	"model_context_window_exceeded", // Anthropic Messages, the window ran out during the reply
+	// [LIVENESS] a Context keeps its images until a compaction, so a Session past a provider's count of images would be refused at every request; as an overflow the request is compacted and sent again.
+	"too many images", // Anthropic Messages, more images and documents than one request takes
+	"too much media",  // Anthropic Messages, the same when the images stand in Tool Results
 }
 
 // limitPatterns are the wordings, lower case, by which a provider's refusal
@@ -235,9 +242,9 @@ var overflowPhrases = []string{
 // number. A refusal in other words names none, and the compaction then sizes
 // its work to the Segments' budget instead.
 var limitPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`maximum context length is (\d[\d,]*)`), // OpenAI Chat Completions and compatible servers
-	regexp.MustCompile(`> (\d[\d,]*) maximum`),                 // Anthropic Messages: "prompt is too long: N tokens > M maximum"
-	regexp.MustCompile(`\+ [\d,]+ > (\d[\d,]*)`),               // Anthropic Messages, input plus max_tokens
+	regexp.MustCompile(`maximum context length is (\d[\d,]*)`),         // OpenAI Chat Completions and compatible servers
+	regexp.MustCompile(`> (\d[\d,]*) maximum`),                         // Anthropic Messages: "prompt is too long: N tokens > M maximum"
+	regexp.MustCompile(`context limit: [\d,]+ \+ [\d,]+ > (\d[\d,]*)`), // Anthropic Messages, input plus max_tokens; a count of images in the same shape is no limit in tokens
 	regexp.MustCompile(`context window of (\d[\d,]*)`),
 }
 
