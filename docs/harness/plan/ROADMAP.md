@@ -146,7 +146,7 @@ A person brings the model they already pay for, and their rules and skills count
 
 A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
 
-**Delivers** (10):
+**Delivers** (11):
 
 - ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
 - The gaps the maintainer chooses from the inventory, each told to the model.
@@ -158,6 +158,7 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 - ✅ The `continue` notice says where the reply stopped, in one of two texts, as the maintainer chose on 2026-12-07 ([F4.4.2: The continue notice](../../runtime/FEATURES.md#f442-the-continue-notice)): told only that its reply was cut off, a real model wrote the reply again from the start. Built that day and played with a real model; it is off by default and the harness does not turn it on.
 - ✅ A Session on a Claude model takes prompts after its first notice and after a compaction, where the provider refused each one: the system part of a request stays the same through a Session ([F4.2: Laid out for the cache](../../runtime/FEATURES.md#f42-laid-out-for-the-cache)), and the catalog states which of Anthropic's models bind a reply's reasoning to its request ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)); found and mended on 2026-12-07, and played with a real model through the harness.
 - ✅ A provider of the person's own that binds reasoning states so in `models.json`, as the maintainer chose on 2026-12-07 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)): it takes no fact from the catalog's model of the same name. One that states none still fails after a compaction, and since that day the Run that fails says so in the provider's words; played with a real model through the harness.
+- ✅ A notice sent as a system message to a model that takes one in the middle of a conversation, as the maintainer chose on 2026-12-07 ([F7.2: State a model's facts](../../models/FEATURES.md#f72-state-a-models-facts)): built on 2026-12-08 on the Anthropic wire, with the fact stated for 8 models, and played with a real model through the harness, where the notice of a stopped Run went as one and the 2 prompts after it were answered.
 
 **Exit criteria** (1):
 

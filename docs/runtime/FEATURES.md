@@ -598,6 +598,7 @@ Gotato, your service or an extension sometimes has to tell the model something t
 - It never starts or extends a Run; one left when a Run settles waits for the next Run.
 - It is appended once and never changed, so the cached prefix holds.
 - Every wire API receives a notice as tagged text in a user turn. The tag is `system`, a colon and the notice's kind, as in `<system:time_away>`, so the model reads what the line is about and never the word "notice".
+- A model that takes a system message in the middle of a conversation receives a notice as one, with the same text, where its provider takes one: right after a prompt or a Tool Result, and last or before a reply ([F7.2: State a model's facts](../models/FEATURES.md#f72-state-a-models-facts)). A notice after a reply stays text in the user turn.
 - Not yet run against a real provider: whether one answers a user turn that holds only a notice.
 
 #### F4.4.1: Your own notice
@@ -1833,7 +1834,6 @@ These are what the runtime does not plan, and "Gotato" in this list means the ru
 - **A last Turn that answers before the deadline:** the caller sends a notice ahead of its own deadline; Gotato does not guess the lead.
 - **Withdrawing a waiting message:** the caller sends the next message or a Stop.
 - **Notices for a settings change or a stopped Run:** the instruction is built from the current Agent on every request, and the Record already says how a Run ended. Of a Run that stopped early the runtime tells the model one thing, the reply that was cut ([F4.4.4: The cut-off notice](#f444-the-cut-off-notice)); a notice of the Run itself is the application's.
-- **A native form for a notice:** tagged text in a user turn works on every wire API with no list of models, and a team that wants another form writes its own model client.
 - **A load signal in the liveness row:** routing is the load balancer's, and an instance at its limit refuses as not run.
 - **A gRPC adapter:** HTTP is the one wire transport, and a service that wants gRPC maps the host itself.
 - **A shipped CLI:** it would be a third contract to version; the test CLI promises nothing, and the headless command `gotato-run` is the harness's.

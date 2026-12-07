@@ -38,6 +38,7 @@ The reply is a Message put together event by event, and each delta is also sent 
  │    ├── PriceTierTokens   the prompt size past which a higher rate starts (0 = none)
  │    ├── RoundReasoning    the provider takes back only the current Round's reasoning
  │    ├── ThinkingBinding   the provider checks the prefix a thinking block was written under
+ │    ├── MidSystem         the model takes a system message in the middle of a conversation
  │    ├── Images            the model takes images
  │    └── ImageEdgePixels   the longest edge and the most pixels of an image it reads in full (0 = unknown),
  │        ImagePixels       past which the provider shrinks it
@@ -87,6 +88,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 | `RoundReasoning` | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out, and a cache marker where the last Round started |
 | `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more |
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
+| `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message |
 | `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
 | `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
 | An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts |

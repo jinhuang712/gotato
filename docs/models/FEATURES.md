@@ -42,7 +42,7 @@ Gotato speaks Chat Completions, Responses and Anthropic Messages, each implement
 
 ### F7.2: State a model's facts
 
-The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it. The catalog takes whether a model takes images from its source, and the image size of Anthropic's models, which the source does not state, from a measure of 2026-12-04: the count of an image's tokens stops growing at a model's limit. It states the thinking binding of 5 Anthropic models, which the source does not state either: on 2026-12-07 each refused a reply's reasoning that came back under another system part, and the 9 others took it. It takes the image size of OpenAI's models that read an image at its original detail, 6,000 pixels on the long edge and 10 megapixels, from the limit OpenAI's own agent tool sends them an image at, and the Responses wire asks for that detail when a model's limit is past the 2,048 pixels the API otherwise shrinks an image to.
+The model bridge reads nothing from an address or a name. The team states what a model is, and a fact left out has the cautious answer. A catalog of providers and their models ships beside the bridge, in `models/catalog`, for a program that wants those facts looked up, and the bridge never reads it. The catalog takes whether a model takes images from its source, and the image size of Anthropic's models, which the source does not state, from a measure of 2026-12-04: the count of an image's tokens stops growing at a model's limit. It states the thinking binding of 5 Anthropic models, which the source does not state either: on 2026-12-07 each refused a reply's reasoning that came back under another system part, and the 9 others took it. It states which 8 Anthropic models take a system message in the middle of a conversation: each is named on the provider's page of such messages and took one on 2026-12-08, and Claude Sonnet 5, which took one though the page says it has none, is left out. It takes the image size of OpenAI's models that read an image at its original detail, 6,000 pixels on the long edge and 10 megapixels, from the limit OpenAI's own agent tool sends them an image at, and the Responses wire asks for that detail when a model's limit is past the 2,048 pixels the API otherwise shrinks an image to.
 
 - **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/model.md](specs/model.md)
@@ -59,10 +59,12 @@ The model bridge reads nothing from an address or a name. The team states what a
 | price tier | the prompt size past which the provider charges a higher rate ([F5.5.6: Past the soft ceiling](../runtime/FEATURES.md#f556-past-the-soft-ceiling)) | no soft ceiling |
 | round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
 | thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
+| system message | the model takes a system message in the middle of a conversation, which the Anthropic wire sends a notice as | a notice is text in a user turn |
 | images | the model takes images | the model is taken to read text alone |
 | image size | the longest edge and the most pixels of an image the model reads in full | unknown |
 
-- Not yet run against a real provider: Gemini's thought signature on the chat wire, and DeepSeek's rule on reasoning.
+- A notice sent as a system message was read with real models on 2026-12-08, beside the same notice as text in the user turn. `claude-haiku-5-5` and `claude-sonnet-5-5` each took it in in 20 of 20 replies in either form, after a prompt and after a Tool Result. Reasoning written right after one was taken back in the next request by both. The request after one writes the notice's own tokens to the prompt cache a second time, about 40 for a notice of one sentence, and reads everything before it.
+- Not yet run against a real provider: Gemini's thought signature on the chat wire, DeepSeek's rule on reasoning, and whether the `developer` role of the Responses wire can carry a notice.
 
 ### F7.3: Sampling
 
@@ -142,7 +144,7 @@ Each layer of the bridge has a default a team can replace.
 
 ### F7.9: A catalog of providers
 
-A catalog of providers and their models ships with the layer, in `models/catalog`: each provider's wire API and endpoint, and each model's window, efforts and rates. A copy is built in, and a program fetches a newer one when it asks and keeps it. `models/provider` builds a Model from a provider of the catalog and a key, so a program that lets a person pick a model needs no table of its own. The bridge itself never reads the catalog ([F7.2: State a model's facts](#f72-state-a-models-facts)).
+A catalog of providers and their models ships with the layer, in `models/catalog`: each provider's wire API and endpoint, and each model's window, efforts and rates. A copy is built in, and a program fetches a newer one when it asks and keeps it. The facts Gotato states itself, which the source does not, are put over every copy when it is read, so a copy kept before a fact was stated has it. `models/provider` builds a Model from a provider of the catalog and a key, so a program that lets a person pick a model needs no table of its own. The bridge itself never reads the catalog ([F7.2: State a model's facts](#f72-state-a-models-facts)).
 
 - **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
 

@@ -6,6 +6,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 
 ### Model
 
+- Added: `models.ModelFacts.MidSystem` states that a model takes a system message in the middle of a conversation, and the Anthropic Messages wire then sends a notice as one where the provider takes one, right after a prompt or a Tool Result and last or before a reply; the catalog's new `Model.MidSystem` is set for 8 Anthropic models, and a model that states nothing is sent a notice as text in a user turn, as before.
+- Fixed: A copy of the catalog kept on disk is read with the facts Gotato states itself, such as which models bind reasoning, where a copy fetched before a fact was stated was read without it until it was fetched again.
 - Fixed: `models/provider` states `ModelFacts.ThinkingBinding` from the catalog's new `Model.ThinkingBinding`, set for the 5 Anthropic models that refuse a reply's reasoning sent back under another prefix, so such a request is answered with that reasoning dropped, where the provider refused it and every later request of the conversation with it.
 - Fixed: A request the provider refuses for holding more images than one request takes is `context_overflow`, so a Session compacts and sends it again, where it was a `model_failure` that every later request of the Session met again.
 - Added: The catalog's OpenAI models that read an image at its original detail carry that limit, 6,000 pixels on the long edge and 10 megapixels, and the Responses wire sends every image with `detail` `original` to a model whose `ImageEdgePixels` is past 2,048, where it sent `auto` and the API shrank a larger image.
