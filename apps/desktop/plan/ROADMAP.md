@@ -218,7 +218,7 @@ A person types in their own language, writes several lines, and hands over an im
 
 ## CP8: Tool calls, progress, and control of a Run
 
-**Status**: 🟨, a first cut built ahead of its checks
+**Status**: 🟨, its scripts pass since 2026-12-08; two calls of the runtime wait for the maintainer
 
 A person sees what the Agent did and what came back, follows its progress, and changes its course or ends it at any moment.
 
@@ -233,7 +233,7 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 **Exit criteria** (1):
 
-- The scripts of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that cover tool cards, progress, Steer, Interrupt and Stop pass.
+- The scripts of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that cover tool cards, progress, Steer, Interrupt and Stop pass: ✅ 2026-12-08, `e2e_test.go` and `day_test.go`.
 
 **Measure**: the offscreen tests, and the live smoke test.
 
