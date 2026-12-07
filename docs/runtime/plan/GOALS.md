@@ -178,7 +178,7 @@ Input tokens per request, and cost per Turn, at Turn 10, 100, 1,000 and 2,000. T
 
 **Want:** [No lost conversations](../PROPOSAL.md#it-runs-on-many-pods), under [The Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view).
 
-**How:** the size comes from `long_session` (field `window.tokens_at_turn` of `gotato-workload -tasks long_session`); the cost from the live run, which cannot play this task yet.
+**How:** the size comes from `long_session` (field `window.tokens_at_turn` of `gotato-workload -tasks long_session`); the cost from a live run of `live_long_session`, the same Session with a real model (`-turns` says how many Turns).
 
 **Formula:**
 
@@ -195,7 +195,7 @@ Its cached input tokens and its cost, when the user comes back after the cache r
 
 **Want:** [Idle costs almost nothing](../PROPOSAL.md#it-runs-on-many-pods), under [A request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end).
 
-**How:** a live run with a pause longer than the cache retention, once with the idle compaction and once without. No task or driver plays this pause yet.
+**How:** a live run with a pause longer than the cache retention, once with the idle compaction and once without. The tasks `idle_return` and `idle_return_compacted` play it, and `-pause` says how long.
 
 **Formula:**
 
@@ -212,7 +212,7 @@ The tokens and the time of the call that writes the Recap, against what the comp
 
 **Want:** [No lost conversations](../PROPOSAL.md#it-runs-on-many-pods), under [The Context is a bounded view](../DESIGNS.md#3-the-context-is-a-bounded-view).
 
-**How:** the tokens from `long_session_recap` (`gotato-workload -tasks long_session_recap`, field `window.recap`); the time and the cost from the live run.
+**How:** the tokens from `long_session_recap` (`gotato-workload -tasks long_session_recap`, field `window.recap`); the time and the cost from a live run of `live_long_session`.
 
 **Formula:**
 

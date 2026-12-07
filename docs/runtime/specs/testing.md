@@ -52,7 +52,7 @@ The reference workload is a fixed set of tasks that the goals are measured on, e
 - the time to load a Session;
 - whether each Turn's request matches an inspection of the Transcript it was built from.
 
-A live run passes a real model and its price instead of the fakes. It costs money, so it runs on demand and never in CI.
+A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts, and a user who comes back once the provider's cache is gone, with the idle compaction and without. A live run costs money, so it runs on demand, never in CI, and stops at the cost it is given.
 
 ## Breaking things on purpose
 

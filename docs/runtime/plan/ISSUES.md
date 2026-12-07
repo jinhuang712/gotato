@@ -6,7 +6,7 @@ Concrete defects, performance tasks, and test/driver gaps against the Gotato Run
 
 ```text
 Issues
-├── ⬜ I1: Play the live goals that no driver plays yet [P2 · test]
+├── ⬜ I1: Play the live goals that no run has played yet [P2 · test]
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
@@ -15,15 +15,15 @@ Issues
 └── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
 ```
 
-## I1: Play the live goals that no driver plays yet
+## I1: Play the live goals that no run has played yet
 
 - status: ⬜ open
 - priority: P2
 - type: test
 - created: 2026-11-03
-- description: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-)'s cost per Turn, [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)'s time and cost, and [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-) are not measured, because their method is not built. `long_session` runs on a scripted fake model, so a live run cannot play it, and no task pauses past a provider's cache retention. The numbers of [B1: Cache hit rate](GOALS.md#b1-cache-hit-rate-) to [B4: Error rate, split by cause](GOALS.md#b4-error-rate-split-by-cause) are from 2026-10-16 and the live run needs a model endpoint and its price.
+- description: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-)'s cost per Turn, [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction)'s time and cost, and [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-) are not measured. Their tasks are built since 2026-12-08 (`live_long_session`, `idle_return` and `idle_return_compacted` of `gotato-workload -live`) and were played on fakes alone. The numbers of [B1: Cache hit rate](GOALS.md#b1-cache-hit-rate-) to [B4: Error rate, split by cause](GOALS.md#b4-error-rate-split-by-cause) are from 2026-10-16.
 - found: re-reading the methods of [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-) and [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction).
-- next: build a live form of the long session, and a task with a pause, in `internal/reftasks`, so `gotato-workload -live` can play them.
+- next: the maintainer approves the live runs: at the prices of `claude-haiku-5-5`, an estimated $1.40 to $1.95 for 100 Turns of the long session and $0.13 for the two idle returns, which take 12 minutes; `-max-cost` caps each run.
 - related: [M1: Context size and cost per Turn by the Session's age](GOALS.md#m1-context-size-and-cost-per-turn-by-the-sessions-age-), [M2: The first request after an idle return](GOALS.md#m2-the-first-request-after-an-idle-return-), [M3: Cost of a compaction](GOALS.md#m3-cost-of-a-compaction), [B1](GOALS.md#b1-cache-hit-rate-)–[B4](GOALS.md#b4-error-rate-split-by-cause)
 
 ## I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0

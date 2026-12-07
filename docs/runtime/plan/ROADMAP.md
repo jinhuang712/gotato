@@ -272,7 +272,7 @@ What a checkpoint of the runtime reads at its end with a real model or with Inst
 
 **Delivers:**
 
-- [I1: Play the live goals that no driver plays yet](ISSUES.md#i1-play-the-live-goals-that-no-driver-plays-yet)
+- [I1: Play the live goals that no run has played yet](ISSUES.md#i1-play-the-live-goals-that-no-run-has-played-yet), whose tasks are built since 2026-12-08
 - ✅ A Session that moves to another Instance, a rolling release and an Instance killed in the middle of a Run, played on separate processes of the reference service since 2026-12-08 (`bench/refservice/cluster_test.go`).
 
 **Exit criteria:**
