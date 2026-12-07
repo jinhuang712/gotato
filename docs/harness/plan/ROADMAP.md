@@ -158,10 +158,11 @@ The tools of everyday work: read what a person hands over, change files they can
 
 A conversation survives a closed window, a crash and an upgrade, and leaves memory when it is idle.
 
-**Delivers** (4):
+**Delivers** (5):
 
 - The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)).
 - [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own).
+- [I33: A title the Agent reported is lost when the Daemon stops during the Run](ISSUES.md#i33-a-title-the-agent-reported-is-lost-when-the-daemon-stops-during-the-run).
 - [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed.
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), measured.
 

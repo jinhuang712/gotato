@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the window are checked on macOS, Windows and Linux; every result so far was taken on a Mac with Apple silicon, the offscreen tests also run on Linux in CI, and each result names its date and its machine. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
+The goals of the window are checked on macOS, Windows and Linux; every result so far was taken on a Mac with Apple silicon, the offscreen tests also run on Linux in CI, and each result names its date and its machine. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30, 2026-12-01 and 2026-12-07, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
 
 ---
 
@@ -145,7 +145,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: building, laying out and painting one frame of a 1,000-message conversation while a reply streams costs 0.84 ms at the median and 3.98 ms at the 95th percentile on the CPU. In the real window, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
+**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: the bindings, the layout and the painting of one frame of a 1,000-message conversation while a reply streams cost 6.08 ms at the median and 19.57 ms at the 95th percentile on the CPU, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine ([I25: A frame while a reply streams costs 7 times what it did before the toolkit move](ISSUES.md#i25-a-frame-while-a-reply-streams-costs-7-times-what-it-did-before-the-toolkit-move)). In the real window before the move, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
 
 ---
 
@@ -166,7 +166,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: 2026-11-30, `scripts/desktop-measure.sh`, offscreen only: one frame while a 1,000-message conversation scrolls costs 3.28 ms at the median and 6.30 ms at the 95th percentile on the CPU (2026-12-01). The frame interval on a screen is not measured
+**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: one frame while a 1,000-message conversation scrolls costs 0.17 ms at the median and 0.25 ms at the 95th percentile on the CPU, where the window before the move cost 3.3 ms and 6.3 ms that day on the same machine. The frame interval on a screen is not measured
 
 ---
 

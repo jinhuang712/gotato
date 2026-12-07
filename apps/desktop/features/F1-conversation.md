@@ -85,7 +85,7 @@ The person pastes an image or picks a file into the composer (`+`), such as a ph
 
 ## F1.4: Long conversations
 
-A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it.
+A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it. A conversation left scrolled up is where it was left when the person comes back to it. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)

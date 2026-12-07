@@ -1,7 +1,7 @@
 # F2: Sessions and Workspaces
 
 ```text
-F2: Sessions, Client–Daemon, and Multi-Agent
+F2: Sessions and Workspaces
 ├── F2.2: Session list — conversation-only sidebar list with live lifecycle & activity indicators
 └── F2.7: A quick Session for a small job — started in one step
 ```

@@ -5,8 +5,8 @@ F3: Tools
 ├── F3.1: Read a file
 ├── F3.2: Write and edit a file
 ├── F3.3: Protocol tools — update_session, load_skill, spawn_agent, send_message, read_agent
-├── F3.4: Shell and shared sandbox — foreground/background commands (covers file & content search)
-├── F3.5: Shared MCP servers and resources — pooled connections with RCU draining
+├── F3.4: Shell — foreground/background commands (covers file & content search)
+├── F3.5: MCP servers — pooled connections with RCU draining
 ├── F3.6: Scratchpad — a folder of a Session's own beside its tools, gone with the Session
 ├── F3.7: View an image — an image to the model, with the work on it done by the tool
 ├── F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split

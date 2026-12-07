@@ -90,9 +90,10 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 
 What every change to the window runs, at no cost or a cent, so each step shows whether the window got better or worse.
 
-**Delivers** (4):
+**Delivers** (5):
 
 - [I24: What the move to the toolkit's 1.0 beta left open](ISSUES.md#i24-what-the-move-to-the-toolkits-10-beta-left-open), first, since the checks are written against the toolkit the window stays on.
+- [I25: A frame while a reply streams costs 7 times what it did before the toolkit move](ISSUES.md#i25-a-frame-while-a-reply-streams-costs-7-times-what-it-did-before-the-toolkit-move), which the same move brought.
 - [I4: Offscreen tests of the conversation window](ISSUES.md#i4-offscreen-tests-of-the-conversation-window)
 - [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios), written from everyday work and not only from code.
 - [I9: A set of daily failures](ISSUES.md#i9-a-set-of-daily-failures)

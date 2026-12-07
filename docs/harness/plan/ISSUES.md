@@ -16,7 +16,8 @@ Issues
 │   └── ⬜ I32: A Context of more than 600 images is refused
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I20: Set Aside may need no warm-Session lease
-│   └── ⬜ I23: A message sent between two Runs starts a Run of its own
+│   ├── ⬜ I23: A message sent between two Runs starts a Run of its own
+│   └── ⬜ I33: A title the Agent reported is lost when the Daemon stops during the Run
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP8 · Servers and remote Sessions
@@ -29,7 +30,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 9 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 10 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -200,3 +201,17 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
 - next: the maintainer chooses: leave it until a Session meets it, or let a compaction come early when the images of a Context near what a provider takes, which is a change of the runtime.
+
+---
+
+## I33: A title the Agent reported is lost when the Daemon stops during the Run
+
+- status: ⬜ open
+- checkpoint: [CP6: Sessions and the Daemon](ROADMAP.md#cp6-sessions-and-the-daemon)
+- type: bug
+- why: The harness stores the title an Agent reported once its Run has ended. On 2026-12-07 the window's end-to-end test stopped its Daemon while the Run that had reported a title still went, and the Daemon started next on the same files listed the Session under the first line of its prompt, in 12 of 15 plays; once the test waited for the Run to end before the stop, in none of 20. Not yet verified: why the title is not stored as the harness closes, and whether a kill or an upgrade beside a running Daemon loses it the same way.
+- found: when the window moved to the toolkit's retained views, whose quicker frames let the test stop the Daemon earlier, 2026-12-07
+- touches:
+  - [F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions)
+  - [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
+- next: write a test in `harness/local` that stops the harness during a Run that reported a title, and see it fail; then keep the title across the stop.

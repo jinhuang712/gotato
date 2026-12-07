@@ -8,11 +8,11 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 
 ```text
 Features
-├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
+├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
 │   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it, a local folder only
 │   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and a Client brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
 │   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill is shown as interrupted, which the Agent is told at the next message
-│   ├── 🚧 F2.5: Automatic Set Aside — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
+│   ├── 🚧 F2.5: Idle Sessions leave memory — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   └── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
@@ -20,8 +20,8 @@ Features
 │   ├── ✅ F3.1: Read a file — text with line windows; an image, a PDF and an office file each have a feature of their own
 │   ├── ✅ F3.2: Write and edit a file
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
-│   ├── 🚧 F3.4: Shell and shared sandbox — foreground and background commands; nothing confines a command
-│   ├── ⬜ F3.5: Shared MCP servers and resources — pooled connections with RCU connection draining
+│   ├── 🚧 F3.4: Shell — foreground and background commands; nothing confines a command
+│   ├── ⬜ F3.5: MCP servers — pooled connections with RCU connection draining
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
 │   ├── ✅ F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool, with the fine detail a shrinking loses found and sent in the same call; a model that takes no image is told so
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split

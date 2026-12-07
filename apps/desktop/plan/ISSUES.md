@@ -12,7 +12,8 @@ Issues
 │   ├── ⬜ I4: Offscreen tests of the conversation window
 │   ├── ⬜ I8: Scripts of daily scenarios
 │   ├── ⬜ I9: A set of daily failures
-│   └── ⬜ I24: What the move to the toolkit's 1.0 beta left open
+│   ├── ⬜ I24: What the move to the toolkit's 1.0 beta left open
+│   └── ⬜ I25: A frame while a reply streams costs 7 times what it did before the toolkit move
 ├── CP4 · Measures of the window
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
@@ -27,7 +28,7 @@ Issues
     └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 1 is what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 2 are what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -67,7 +68,7 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
 - found: while the roadmap was set, 2026-11-29
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: PoC has 3 composer offscreen tests; extend offscreen tests for streaming at length, text selection, `ui.List` follow/scroll-pause, inline composer controls, and live `ProgressView`.
+- next: On 2026-12-07 the window has 103 offscreen tests and draws 50 pictures. They cover a reply as it arrives and settles, composed input that sends nothing, several lines, a message queued during a Run, Stop, the focus and the keys of the composer's controls, the menus, the find, the place a conversation keeps, the motion of a fold, the progress of a Run and the frames of an idle window. Owed: a selection made with the pointer and copied, of which only the function that joins its text is tested; a conversation of 1,000 messages as a test, which is a measure alone; and attachments, which are not built.
 
 ---
 
@@ -81,7 +82,7 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
   - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
-- next: Cover: UI Client Detach/Reattach via SSE `after_seq`; zero-downtime `NotWriter`/Safe-Point local Daemon upgrade; 30-min/cold-cache `Set Aside` and Daemon lease exit; multi-agent `spawn_agent` + `Notice` wakeup + right Overview sidebar updates; the Agent's `Progress` shown as it reported it; and switching between concurrent conversations. The maintainer confirms that these scenarios make up a day of work, which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
+- next: Two scripts exist since 2026-11-30: one task from the window to the files and back, across a closed window and a restarted Daemon, with a fake model (`e2e_test.go`), and two tasks with a real model (`live_test.go`). The list that follows was written on 2026-11-29 for a developer's day, and none of what the acceptance of O6 names since 2026-12-03 is scripted: a first start with no key set, an image and a document handed over, and work that is not code. Cover: UI Client Detach/Reattach via SSE `after_seq`; zero-downtime `NotWriter`/Safe-Point local Daemon upgrade; 30-min/cold-cache `Set Aside` and Daemon lease exit; multi-agent `spawn_agent` + `Notice` wakeup + right Overview sidebar updates; the Agent's `Progress` shown as it reported it; and switching between concurrent conversations. The maintainer confirms that these scenarios make up a day of work, which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 ---
 
@@ -187,4 +188,26 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
   - [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model)
-- next: The three were asked of the toolkit on 2026-12-07, and the window builds nothing of its own for them: take the release that puts them right, and draw the 50 pictures again. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).
+- next: The three were asked of the toolkit on 2026-12-07 and put right on its main branch the same day, and the window builds nothing of its own for them. No release holds them yet: `v1.0.0-beta.3` was cut less than an hour before. Take the first release that holds them, give a context menu its rows and every menu its separators through the two calls it adds (`Menu.ItemStyle`, `Menu.SeparatorStyle`), and draw the 50 pictures again. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).
+
+---
+
+## I25: A frame while a reply streams costs 7 times what it did before the toolkit move
+
+- status: ⬜ open
+- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
+- type: perf
+- why: On 2026-12-07 `scripts/desktop-measure.sh` was run for the first time since the window moved to the toolkit's retained views, and the window before the move was measured the same day on the same machine, offscreen, 3 runs each. The table shows what one frame of a 1,000-message conversation costs on the CPU.
+
+  | Frame | Before, median | After, median | Before, 95th percentile | After, 95th percentile |
+  |---|---|---|---|---|
+  | while a reply streams | 0.85 ms | 6.3 ms | 3.9 ms | 19.6 ms |
+  | while the conversation scrolls | 3.3 ms | 0.17 ms | 6.3 ms | 0.25 ms |
+
+  A CPU profile of the streaming measure puts two thirds of its time in the list as it follows its end: at each frame it lays out its last rows, and their text is shaped again for its widest and its narrowest width. Turning off the list's glide to its end changed nothing. Not yet verified: which element asks for those widths, whether the cost is the window's layout or the toolkit's, and what a frame costs on a screen.
+- found: when the measures were taken again, 2026-12-07
+- touches:
+  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams)
+  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
+  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+- next: Find, with the profile, what makes the list measure the widths of its text at each frame. Put it right in the window, or ask the toolkit with a test that shows it, and take the measure again.

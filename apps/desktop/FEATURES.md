@@ -15,7 +15,7 @@ Features
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
 │   │   └── ⬜ F1.3.3: Paste an image or a file — sent with the message
-│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, and a pill jumps back to it; 1,000 messages not measured
+│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, and Command+F finds text in it; 1,000 messages measured offscreen only
 │   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result cut into pages shows its first page only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only
 │   │   ├── 🚧 F1.6.1: Steer — a message taken at the next Turn
@@ -23,7 +23,7 @@ Features
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message cannot be edited or taken back
 │   └── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
-├── 🚧 F2: Sessions, Client–Daemon, and Multi-Agent — conversations kept and memory governed automatically
+├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload

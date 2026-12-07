@@ -1,11 +1,11 @@
 # F2: Sessions and Workspaces
 
 ```text
-F2: Sessions, Client–Daemon, and Multi-Agent
+F2: Sessions and Workspaces
 ├── F2.1: Workspaces — project scope for configuration
 ├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & Safe-Point Daemon draining
 ├── F2.4: Local storage and crash recording — durable Record with honest SIGKILL interruption capture
-├── F2.5: Automatic Set Aside — 30 min / cold prompt cache eviction & lease-based Daemon exit
+├── F2.5: Idle Sessions leave memory — 30 min / cold prompt cache eviction & lease-based Daemon exit
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 └── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
