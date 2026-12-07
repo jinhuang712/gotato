@@ -102,7 +102,7 @@ func ofKind(events []map[string]any, kind string) []map[string]any {
 func TestOnePromptPrintsTheRunAsJSONLines(t *testing.T) {
 	fakeProvider(t, pong)
 	var out bytes.Buffer
-	if err := run([]string{"ping"}, &out); err != nil {
+	if err := run([]string{"ping"}, &out, io.Discard); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	events := eventsOf(t, out.String())
@@ -150,7 +150,7 @@ func TestSeveralPromptsRunInOneConversation(t *testing.T) {
 	})
 	writePrompts(t, "first question", "second question", "third question")
 	var out bytes.Buffer
-	if err := run(nil, &out); err != nil {
+	if err := run(nil, &out, io.Discard); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	events := eventsOf(t, out.String())
@@ -173,6 +173,35 @@ func TestSeveralPromptsRunInOneConversation(t *testing.T) {
 	}
 }
 
+// A problem of the person's files, such as a key of the models file that
+// names nothing, is said beside the Events, and the prompt still runs.
+func TestAProblemOfThePersonsFilesIsSaid(t *testing.T) {
+	fakeProvider(t, pong)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".config", "gotato", contract.ModelsFile)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	misspelled := strings.Replace(string(raw), `"endpoint"`, `"thinking_bindings": true, "endpoint"`, 1)
+	if err := os.WriteFile(path, []byte(misspelled), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, notes bytes.Buffer
+	if err := run([]string{"ping"}, &out, &notes); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(notes.String(), contract.ModelsFile) || !strings.Contains(notes.String(), `"thinking_bindings"`) {
+		t.Errorf("the command said %q, want the problem of %s that names the key", notes.String(), contract.ModelsFile)
+	}
+	if ends := ofKind(eventsOf(t, out.String()), "run_ended"); len(ends) != 1 || ends[0]["status"] != "completed" {
+		t.Errorf("run_ended = %v, want one Run that completed", ends)
+	}
+}
+
 // A Run that does not complete ends the command with an error, and the
 // prompts after it are not sent.
 func TestARunThatFailsStopsThePrompts(t *testing.T) {
@@ -188,7 +217,7 @@ func TestARunThatFailsStopsThePrompts(t *testing.T) {
 	})
 	writePrompts(t, "first", "second")
 	var out bytes.Buffer
-	err := run(nil, &out)
+	err := run(nil, &out, io.Discard)
 	if err == nil {
 		t.Fatal("run returned no error for a Run that failed")
 	}
@@ -240,7 +269,7 @@ func TestPromptsThatCannotBeReadAreAnError(t *testing.T) {
 // With no prompt, the command says so and runs nothing.
 func TestNoPromptIsAnError(t *testing.T) {
 	t.Setenv(promptsVariable, "")
-	if err := run(nil, io.Discard); err == nil {
+	if err := run(nil, io.Discard, io.Discard); err == nil {
 		t.Error("run returned no error with no prompt")
 	}
 }

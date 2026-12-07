@@ -56,7 +56,7 @@ const signInPoll = 250 * time.Millisecond
 const headerTimeout = 10 * time.Second
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, "gotato-run:", err)
 		os.Exit(1)
 	}
@@ -65,8 +65,10 @@ func main() {
 // run sends the prompts, in the current directory, on the model
 // GOTATO_MODEL names, to one Session, and writes the Events of their Runs to
 // out. The prompts are the words of args as one prompt, or the JSON array of
-// strings in the file GOTATO_PROMPTS names.
-func run(args []string, out io.Writer) (err error) {
+// strings in the file GOTATO_PROMPTS names. What the command says beside the
+// Events goes to notes: a sign-in's address, and the problems of the person's
+// files.
+func run(args []string, out, notes io.Writer) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	home, err := os.UserHomeDir()
@@ -75,7 +77,7 @@ func run(args []string, out io.Writer) (err error) {
 	}
 	cfg := local.Config{GlobalDir: local.DirsOf(home).Global}
 	if id := os.Getenv(signInVariable); id != "" {
-		return signIn(ctx, cfg, id, os.Stderr, out)
+		return signIn(ctx, cfg, id, notes, out)
 	}
 	prompts, err := promptsOf(args, os.Getenv(promptsVariable))
 	if err != nil {
@@ -90,12 +92,27 @@ func run(args []string, out io.Writer) (err error) {
 	if err != nil {
 		return fmt.Errorf("find the current directory: %w", err)
 	}
+	sayProblems(ctx, daemon, workspace, notes)
 	session, err := daemon.NewSession(ctx, contract.NewSession{Workspace: workspace})
 	if err != nil {
 		return err
 	}
 	c := conversation{prompts: prompts, model: os.Getenv(modelVariable), effort: os.Getenv(effortVariable)}
 	return follow(ctx, daemon, session.ID, c, out)
+}
+
+// sayProblems writes to notes what could not be read of the person's files,
+// such as a key of the models file that names nothing, one line each. The
+// window shows the same in its Settings, and the command has no other place
+// to say it.
+func sayProblems(ctx context.Context, daemon *client.Client, workspace string, notes io.Writer) {
+	catalog, err := daemon.Catalog(ctx, workspace)
+	if err != nil {
+		return
+	}
+	for _, problem := range catalog.Problems {
+		_, _ = fmt.Fprintln(notes, "gotato-run:", problem)
+	}
 }
 
 // promptsOf is the prompts of a run: those of the file named by path, a JSON
