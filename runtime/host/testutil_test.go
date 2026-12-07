@@ -225,32 +225,28 @@ func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceSta
 // watchedStore tells a test what a stream's catch-up has read, so the test
 // goes on when the catch-up has, not after a delay. A stream reads its Record
 // on a goroutine of its own: a Log read that returns Events (a batch), the
-// Load that checks the Record's epoch, then a Log read that returns nothing,
-// after which the stream is live.
+// read of the first Entry alone that checks the Record's epoch, then a Log
+// read that returns nothing, after which the stream is live.
 type watchedStore struct {
 	parts
 	batches    atomic.Int64 // Log reads that returned Entries
 	emptyReads atomic.Int64 // Log reads that returned none
-	verifies   atomic.Int64 // Loads since the last batch
+	verifies   atomic.Int64 // reads of the first Entry since the last batch
 }
 
 func (w *watchedStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
 	entries, err := w.parts.Log(ctx, id, after, limit)
-	if err == nil {
-		if len(entries) == 0 {
-			w.emptyReads.Add(1)
-		} else {
-			w.verifies.Store(0)
-			w.batches.Add(1)
-		}
+	switch {
+	case after == 0 && limit == 1:
+		w.verifies.Add(1)
+	case err != nil:
+	case len(entries) == 0:
+		w.emptyReads.Add(1)
+	default:
+		w.verifies.Store(0)
+		w.batches.Add(1)
 	}
 	return entries, err
-}
-
-func (w *watchedStore) Load(ctx context.Context, id string) (record.Loaded, error) {
-	loaded, err := w.parts.Load(ctx, id)
-	w.verifies.Add(1)
-	return loaded, err
 }
 
 // waitLive waits until a catch-up that began after emptyReads was read as base

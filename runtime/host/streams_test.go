@@ -315,6 +315,37 @@ func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 	}
 }
 
+// A stream that catches up on a long Record loads it once, as it opens, however
+// many pages it reads: the check of the epoch after each page reads one Entry.
+func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
+	store := &loadCounter{parts: partsOf(memStore())}
+	a := recreatedRunner(t, "a", asStore(store), -1)
+	ctx := context.Background()
+	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A page is 128 Events, and a Run of the echo model writes at least 5.
+	for range 60 {
+		if _, err := a.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "more"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := store.loads.Load()
+	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	if stream.Head < 300 {
+		t.Fatalf("the Record holds %d Events, too few for three pages", stream.Head)
+	}
+	readNumbers(t, stream, int(stream.Head))
+	if got := store.loads.Load() - before; got != 1 {
+		t.Fatalf("a catch-up on %d Events made %d Load calls, want 1", stream.Head, got)
+	}
+}
+
 // Instance A keeps a Session's stream open while a Run lands on B, then on A.
 // The Events B wrote reach A's subscriber, read from the Record, with no gap:
 // a stream never misses a stored Event, whoever wrote it.

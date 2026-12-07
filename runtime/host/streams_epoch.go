@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -30,6 +32,13 @@ func (r *Runner) loadForStream(ctx context.Context, sessionID string, from Strea
 // still has the stream's epoch after the read, the Events came from it.
 func (r *Runner) epochVerifier(sessionID, epoch string) func(ctx context.Context) error {
 	return func(ctx context.Context) error {
+		// The first Entry names the epoch, and one Entry is read at the same
+		// cost however long the Record is. Only where it does not show this
+		// epoch is the whole Record loaded.
+		first, err := r.firstEpoch(ctx, sessionID)
+		if err != nil || first == epoch {
+			return err
+		}
 		now, err := r.store.Records.Load(ctx, sessionID)
 		if err != nil {
 			return err
@@ -39,6 +48,20 @@ func (r *Runner) epochVerifier(sessionID, epoch string) func(ctx context.Context
 		}
 		return nil
 	}
+}
+
+// firstEpoch is the epoch the first Entry of a Record names, and "" for a
+// Record whose first Entry names none.
+func (r *Runner) firstEpoch(ctx context.Context, sessionID string) (string, error) {
+	entries, err := r.store.Records.Log(ctx, sessionID, 0, 1)
+	if err != nil || len(entries) == 0 || entries[0].Kind != core.EventKindSessionCreated {
+		return "", err
+	}
+	event, err := entries[0].Event(models.SessionID(sessionID))
+	if created, ok := event.(core.SessionCreated); ok {
+		return created.RecordEpoch, err
+	}
+	return "", err
 }
 
 // startOpenedStream starts the stream, and closes sub and returns the error
