@@ -117,7 +117,7 @@ Each waits for a measurement or for the checkpoint that takes it.
   | `ContextBuilder`, `ContextTransformer` | every Turn, waited on | possible, though a change to the prompt's prefix breaks the cache |
 
 - **Open**: the contract of a hook the Loop waits on, since tools have MCP and Events have their stream and nothing yet carries `PreToolUse` between processes; and whether extensions in Go and declarative UI components take this shape.
-- **Waits for**: [CP9: MCP servers and hot reload](ROADMAP.md#cp9-mcp-servers-and-hot-reload) for an MCP server, and [CP10: Extensions](ROADMAP.md#cp10-extensions) for an extension; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), and the MCP Pool of [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers) takes the start on first use and the end with the last lease when it is built.
+- **Waits for**: [CP9: MCP servers](ROADMAP.md#cp9-mcp-servers) for an MCP server, and [CP10: Extensions](ROADMAP.md#cp10-extensions) for an extension; it blocks [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), and the MCP Pool of [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers) takes the start on first use and the end with the last lease when it is built.
 
 ### [P2][DISCUSSION] When the file store gives way to SQLite
 

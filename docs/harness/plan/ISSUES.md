@@ -15,15 +15,16 @@ Issues
 │   ├── ⬜ I30: A Message holds each image twice
 │   └── ⬜ I32: A Context of more than 600 images is refused
 ├── CP6 · Sessions and the Daemon
-│   ├── ⬜ I20: Set Aside may need no warm-Session lease
 │   ├── ⬜ I23: A message sent between two Runs starts a Run of its own
 │   └── ⬜ I33: A title the Agent reported is lost when the Daemon stops during the Run
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+├── CP12 · The headless command
+│   └── ⬜ I31: A failed Run does not say what the provider answered
+├── CP15 · Upgrades and idle Sessions
+│   └── ⬜ I20: Set Aside may need no warm-Session lease
 ├── CP8 · Servers and remote Sessions
 │   └── ⬜ I28: What the changed files of a command leave out
-├── CP12 · The headless command and a Go SDK
-│   └── ⬜ I31: A failed Run does not say what the provider answered
 └── CP13 · Full evaluation
     ├── ⬜ I5: The task set and root /eval/ pipeline
     ├── ⬜ I6: A baseline of the five agent CLIs
@@ -77,7 +78,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 ## I20: Set Aside may need no warm-Session lease
 
 - status: ⬜ open
-- checkpoint: [CP6: Sessions and the Daemon](ROADMAP.md#cp6-sessions-and-the-daemon)
+- checkpoint: [CP15: Upgrades and idle Sessions](ROADMAP.md#cp15-upgrades-and-idle-sessions)
 - type: test
 - why: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm.
 - found: in the review of 2026-11-30
@@ -181,7 +182,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 ## I31: A failed Run does not say what the provider answered
 
 - status: ⬜ open
-- checkpoint: [CP12: The headless command and a Go SDK](ROADMAP.md#cp12-the-headless-command-and-a-go-sdk)
+- checkpoint: [CP12: The headless command](ROADMAP.md#cp12-the-headless-command)
 - type: bug
 - why: When a provider refuses a request, the Run ends as failed with the cause `model_failure`, and neither the Event that ends it nor `gotato-run` says what the provider answered. On 2026-12-07 a request of 682 images was refused, and the reason, too many images, was learned only by sending such a request again outside the harness.
 - found: when the images of a call were bounded, 2026-12-07

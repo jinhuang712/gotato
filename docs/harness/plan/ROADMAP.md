@@ -2,13 +2,14 @@
 
 **Current checkpoint**: [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal). The checkpoints of the window are in [apps/desktop/plan/ROADMAP.md](../../../apps/desktop/plan/ROADMAP.md).
 
-Each checkpoint is one feature group, area or module, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). A checkpoint adds tasks of its group to the light evaluation, so a later change that breaks the group shows in the next light run. The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
+Each checkpoint is one feature group, area or module, or one step of a group, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). A checkpoint adds tasks of its group to the light evaluation, so a later change that breaks the group shows in the next light run. The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. The checkpoints stand in the order they are taken: a number names a checkpoint and says nothing of its place.
 
 ## Now & Next
 
-- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
+- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then MCP servers, which most of them have; and in the mid and long term, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
+- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. MCP servers, extensions with their hot reload, and many agents are not part of it.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5, [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon), [CP7: Platforms](#cp7-platforms) and [CP12: The headless command](#cp12-the-headless-command). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -16,23 +17,29 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 ```text
 Roadmap
-├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
-├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
-├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
-├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
-├── 🟨 CP5: Tools — viewing an image, PDF and office files, changed files, the Scratchpad
-├── 🟨 CP6: Sessions and the Daemon — an upgrade beside a running Daemon, messages between Runs, Set Aside
-├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
-├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
-├── ⬜ CP9: MCP servers and hot reload — a shared pool, drained on a change, started on first use
-├── ⬜ CP10: Extensions — the extension host and the contract of a hook
-├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
-├── 🟨 CP12: The headless command and a Go SDK — a supported contract for scripts and programs
-├── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
-└── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
+├── To the MVP — what every agent harness does
+│   ├── 🟨 CP1: Documents that serve the goal — audiences, a supported command, safety, everyday work, every OS
+│   ├── ✅ CP2: Light evaluation — Tier 0–1 on every change: the tasks it moves against its base, everyday tasks, every run kept
+│   ├── ✅ CP3: Heavy evaluation — Tier 2 at a checkpoint's end: the current main measured; a judge and variants at their first use
+│   ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
+│   ├── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
+│   ├── 🟨 CP5: Tools — files, commands and images; what view has not been tried on
+│   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; messages between Runs, a title kept
+│   ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
+│   └── 🟨 CP12: The headless command — its flags and a contract for its output; the MVP is met with it
+├── After the MVP — what the agent tools beside it do not do
+│   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon, Set Aside measured
+│   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
+├── After the MVP — what most of them do
+│   └── ⬜ CP9: MCP servers — a shared pool, each server started on first use
+└── Mid and long term
+    ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
+    ├── ⬜ CP10: Extensions — the extension host, the contract of a hook, and hot reload
+    ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
+    └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
 ```
 
-The window's checkpoints follow some of these: its composer takes images and documents once CP5 reads them, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
+The window's checkpoints follow some of these: its composer takes images once CP5 reads them and documents once CP16 does, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
 
 ---
 
@@ -124,9 +131,31 @@ A person brings the model they already pay for, and their rules and skills count
 
 - The suite `smoke` is played once on a model of `anthropic-messages` and of `openai-responses`, and a task that fails on one and passes on the other is named in [ISSUES.md](ISSUES.md).
 - **Objectives**
-  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of rules and skills, whose test passes since 2026-12-02; its part of MCP servers is [CP9: MCP servers and hot reload](#cp9-mcp-servers-and-hot-reload)'s.
+  - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of rules and skills, whose test passes since 2026-12-02; its part of MCP servers is [CP10: Extensions](#cp10-extensions)'s.
 
 **Measure**: `Tier 0`, and the suite `smoke` once on each of the two wires.
+
+---
+
+## CP14: Events and notices
+
+**Status**: 🟨, opened by the maintainer on 2026-12-04 and taken up on 2026-12-07, when its terms were set and a stopped Run was measured; the inventory is written, and the part that writes notices has a first cut, which sends the one notice the harness had
+
+A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
+
+**Delivers** (5):
+
+- ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
+- The gaps the maintainer chooses from the inventory, each told to the model.
+- 🟨 The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the notice of a change of model (`harness/postoffice`); a test holds the inventory to the table and to the Events of the code; it reads no Event yet.
+- A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07.
+- ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
+
+**Exit criteria** (1):
+
+- Every kind of Event is in the inventory, and each gap is closed or left with its reason.
+
+**Measure**: `Tier 0`, and a conversation with a real model for each event told.
 
 ---
 
@@ -134,15 +163,17 @@ A person brings the model they already pay for, and their rules and skills count
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-The tools of everyday work: read what a person hands over, change files they can see, and run commands within a boundary that protects them.
+The tools every Session has: read and change a file, run a command, and view an image a person hands over. The documents of everyday work are [CP16: PDF and office files](#cp16-pdf-and-office-files)'s, and a boundary for a command is [CP8: Servers and remote Sessions](#cp8-servers-and-remote-sessions)'s.
 
-**Delivers** (5):
+**Delivers** (3):
 
 - ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, and since 2026-12-07 it finds the fine detail of an image and sends it in the same call; every wire carries an image in a tool result, and a model that takes none is told that it cannot see; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
 - [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on), [I30: A Message holds each image twice](ISSUES.md#i30-a-message-holds-each-image-twice) and [I32: A Context of more than 600 images is refused](ISSUES.md#i32-a-context-of-more-than-600-images-is-refused).
-- [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf), [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document), [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook) and [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck), each a feature of its own, designed after `view`.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
-- [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
+
+**Left to its first use** (1):
+
+- [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open), read in real Sessions once there are some.
 
 **Exit criteria** (1):
 
@@ -154,25 +185,22 @@ The tools of everyday work: read what a person hands over, change files they can
 
 ## CP6: Sessions and the Daemon
 
-**Status**: 🟨, a first cut built ahead of its checks
+**Status**: 🟨, a first cut built ahead of its checks; a closed window and a hard crash pass their tests since 2026-12-01
 
-A conversation survives a closed window, a crash and an upgrade, and leaves memory when it is idle.
+A conversation survives a closed window and a crash, and a message sent at any moment lands where the person meant it. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
 
-**Delivers** (5):
+**Delivers** (2):
 
-- The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)).
 - [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own).
 - [I33: A title the Agent reported is lost when the Daemon stops during the Run](ISSUES.md#i33-a-title-the-agent-reported-is-lost-when-the-daemon-stops-during-the-run).
-- [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed.
-- [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), measured.
 
 **Exit criteria** (2):
 
+- The tests of the two issues above, each seen to fail first, pass.
 - **Objectives**
-  - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly)
-  - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
+  - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its parts of Detach and Reattach and of a hard crash.
 
-**Measure**: `Tier 0` checks that detach, upgrade and kill the Daemon.
+**Measure**: `Tier 0` checks that detach and kill the Daemon.
 
 ---
 
@@ -195,13 +223,100 @@ The front page promises one binary on every OS, and the people the harness serve
 
 ---
 
+## CP12: The headless command
+
+**Status**: 🟨, a first cut built ahead of its checks; the MVP is met with it
+
+Developers and scripts drive the harness from a command, so the command gets a contract.
+
+**Delivers** (2):
+
+- [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): its flags, and a contract for its output.
+- [I31: A failed Run does not say what the provider answered](ISSUES.md#i31-a-failed-run-does-not-say-what-the-provider-answered).
+
+**Exit criteria** (3):
+
+- The command's flags, the fields it prints and its exit codes are written as a contract, and a test holds each.
+- **Objectives**
+  - [O2: A headless run finishes a task from one command](GOALS.md#o2-a-headless-run-finishes-a-task-from-one-command)
+- **Constraints**
+  - [R3: Public API of the runtime only](GOALS.md#r3-public-api-of-the-runtime-only)
+
+**Measure**: `Tier 0`.
+
+---
+
+## CP15: Upgrades and idle Sessions
+
+**Status**: 🟨, cut from [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) on 2026-12-07, since the agent tools the harness is read beside do neither; a Session leaves memory since the first cut, which is not measured, and the upgrade is not built
+
+A conversation survives an upgrade, and leaves memory when it is idle.
+
+**Delivers** (3):
+
+- The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)).
+- [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed.
+- [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), measured.
+
+**Exit criteria** (2):
+
+- **Objectives**
+  - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its part of the upgrade.
+  - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
+
+**Measure**: `Tier 0` checks that upgrade the Daemon and age a Session past its threshold.
+
+---
+
+## CP16: PDF and office files
+
+**Status**: ⬜, cut from [CP5: Tools](#cp5-tools) on 2026-12-07
+
+The documents of everyday work: a person hands over a PDF, a Word document, an Excel workbook or a PowerPoint deck, and the Agent reads it and changes it. Each is a feature of its own, designed after `view`.
+
+**Delivers** (4):
+
+- [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf).
+- [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document).
+- [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook).
+- [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck).
+
+**Exit criteria** (1):
+
+- `Tier 0` tests of each of the four, written before its tool and seen to fail, pass.
+
+**Measure**: a task of each kind of document added to the light evaluation.
+
+---
+
+## CP9: MCP servers
+
+**Status**: ⬜; its hot reload is [CP10: Extensions](#cp10-extensions)'s since 2026-12-07, when the maintainer set the two apart
+
+The tools a person already has as MCP servers reach every Session through one shared connection each.
+
+**Delivers** (2):
+
+- [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers).
+- An MCP server started on first use and stopped after its last lease, as [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes) describes.
+
+**Exit criteria** (2):
+
+- `Tier 0` tests of the pool, written before the pool and seen to fail, pass.
+- **Constraints**
+  - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process)
+
+**Measure**: a task with an MCP server added to the light evaluation.
+
+---
+
 ## CP8: Servers and remote Sessions
 
 **Status**: ⬜; a ChatGPT plan signs in on a server only once OpenAI admits the harness through its interest form for apps hosted remotely
 
 The first promise of the front page: the same harness in the cloud and at a desk, for teams that run agents on servers.
 
-**Delivers** (7):
+**Delivers** (8):
 
 - [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server).
 - [What bounds the shell tool](TODO.md#p2discussion-what-bounds-the-shell-tool), since a Run on a server goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
@@ -209,6 +324,7 @@ The first promise of the front page: the same harness in the cloud and at a desk
 - [F7.1: Local and remote Sessions in one window](../features/F7-remote-and-extensions.md#f71-local-and-remote-sessions-in-one-window).
 - [When the file store gives way to SQLite](TODO.md#p2discussion-when-the-file-store-gives-way-to-sqlite).
 - The ideas [Tasks that run on a schedule or on an event](TODO.md#p2idea-tasks-that-run-on-a-schedule-or-on-an-event) and [Move a conversation between the desk and a server](TODO.md#p2idea-move-a-conversation-between-the-desk-and-a-server).
+- The idea [The harness as a public Go SDK](TODO.md#p2idea-the-harness-as-a-public-go-sdk), once the harness's interfaces have settled through the window, the headless command and a server.
 - The runtime's idea [Operators see little of an instance](../../runtime/plan/TODO.md#p3idea-operators-see-little-of-an-instance), with the runtime's CP11.
 
 **Exit criteria** (1):
@@ -219,44 +335,24 @@ The first promise of the front page: the same harness in the cloud and at a desk
 
 ---
 
-## CP9: MCP servers and hot reload
+## CP10: Extensions
 
-**Status**: ⬜
+**Status**: ⬜; it holds hot reload since 2026-12-07, as the maintainer put it that day: hot reload comes with extensions, and is a goal of the mid and long term
 
-The tools a person already has as MCP servers reach every Session through one shared connection each, and a changed configuration counts at the next Run.
+The front page promises pluggable extensions and hot reload: a developer adds a tool or a hook without forking the harness, and it loads, stops and reloads without a restart. Rules and skills already count at the next Run; a tool, an extension and an MCP connection do not yet.
 
 **Delivers** (3):
 
-- [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers).
+- [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), with [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes).
+- The contract of a hook the Loop waits on, such as `PreToolUse`, between processes.
 - [F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run): retired MCP connections drained.
-- An MCP server started on first use and stopped after its last lease, as [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes) describes.
 
 **Exit criteria** (3):
 
-- `Tier 0` tests of the pool and of how it drains a retired connection, written before the pool and seen to fail, pass.
+- An extension built outside the repository starts on first use, stops after its last lease and reloads at the next Run, with no restart of the Daemon.
+- `Tier 0` tests of how the pool drains a retired connection, written before the draining and seen to fail, pass.
 - **Objectives**
   - [O3: A changed configuration counts at the next Run](GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): its part of MCP servers, a retired connection drained once its last Run ends.
-- **Constraints**
-  - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process)
-
-**Measure**: a task with an MCP server added to the light evaluation.
-
----
-
-## CP10: Extensions
-
-**Status**: ⬜
-
-The front page promises pluggable extensions: a developer adds a tool or a hook without forking the harness, and it loads, stops and reloads without a restart.
-
-**Delivers** (2):
-
-- [F7.2: Extensions in Go and UI boundaries](../features/F7-remote-and-extensions.md#f72-extensions-in-go-and-ui-boundaries), with [What shape the extension host takes](TODO.md#p2discussion-what-shape-the-extension-host-takes).
-- The contract of a hook the Loop waits on, such as `PreToolUse`, between processes.
-
-**Exit criteria** (1):
-
-- An extension built outside the repository starts on first use, stops after its last lease and reloads at the next Run, with no restart of the Daemon.
 
 **Measure**: `Tier 0`, and the memory of one extension beside the readings of 2026-12-03.
 
@@ -284,29 +380,6 @@ Sub-agents and helper Sessions share one process and its pools, which is where a
   - [M4: Memory for one more Session](GOALS.md#m4-memory-for-one-more-session)
 
 **Measure**: a task of several agents added to the light evaluation (`D2.L4`, `D4.B4`–`D4.B6`).
-
----
-
-## CP12: The headless command and a Go SDK
-
-**Status**: 🟨, a first cut built ahead of its checks
-
-Developers script the harness from a command and embed it in their programs, so both get a contract.
-
-**Delivers** (3):
-
-- [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): its flags, and a contract for its output.
-- [I31: A failed Run does not say what the provider answered](ISSUES.md#i31-a-failed-run-does-not-say-what-the-provider-answered).
-- The idea [The harness as a public Go SDK](TODO.md#p2idea-the-harness-as-a-public-go-sdk).
-
-**Exit criteria** (2):
-
-- **Objectives**
-  - [O2: A headless run finishes a task from one command](GOALS.md#o2-a-headless-run-finishes-a-task-from-one-command)
-- **Constraints**
-  - [R3: Public API of the runtime only](GOALS.md#r3-public-api-of-the-runtime-only)
-
-**Measure**: `Tier 0`.
 
 ---
 
@@ -338,25 +411,3 @@ The numbers that make the harness a benchmark: the whole task set on several mod
   - [M4: Memory for one more Session](GOALS.md#m4-memory-for-one-more-session)
 
 **Measure**: `Tier 3`, which the maintainer starts.
-
----
-
-## CP14: Events and notices
-
-**Status**: 🟨, opened by the maintainer on 2026-12-04 and taken up on 2026-12-07, when its terms were set and a stopped Run was measured; the inventory is written, and the part that writes notices has a first cut, which sends the one notice the harness had
-
-A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
-
-**Delivers** (5):
-
-- ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
-- The gaps the maintainer chooses from the inventory, each told to the model.
-- 🟨 The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the notice of a change of model (`harness/postoffice`); a test holds the inventory to the table and to the Events of the code; it reads no Event yet.
-- A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07.
-- ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
-
-**Exit criteria** (1):
-
-- Every kind of Event is in the inventory, and each gap is closed or left with its reason.
-
-**Measure**: `Tier 0`, and a conversation with a real model for each event told.
