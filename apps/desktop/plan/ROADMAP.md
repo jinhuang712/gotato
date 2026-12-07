@@ -80,12 +80,12 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
 - ✅ `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md) and with the window's code since 2026-12-07. It names the 7 pages of Settings with the 6 that are built, and marks as a first cut 4 screens and 4 components it had marked as not built.
-- The scenarios that make up a day of everyday work ([I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios)), which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
+- ✅ The scenarios that make up a day of work, 25 in three groups, which the maintainer confirmed on 2026-12-08 as the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 **Exit criteria** (2):
 
 - The documents above say what the front page promises, and the maintainer has read them.
-- The maintainer has confirmed the scenarios of a day of work.
+- The maintainer has confirmed the scenarios of a day of work: ✅ 2026-12-08.
 
 **Measure**: none; documents only.
 
@@ -333,7 +333,7 @@ The checks of every checkpoint run again, a day of everyday work is carried, and
 **Exit criteria** (8):
 
 - **Objectives**
-  - [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work)
+  - [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work): the scripts of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) pass.
 - **Comparisons**
   - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps): recorded (`D5.S1`, `D5.S2`).
   - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps): recorded (`D5.S7`).

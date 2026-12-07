@@ -8,8 +8,6 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 
 ```text
 Issues
-├── CP2 · Documents that serve the goal
-│   └── ⬜ I8: Scripts of daily scenarios
 ├── CP4 · The window on a lit screen
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
@@ -25,11 +23,13 @@ Issues
 │   └── ⬜ I15: The window keeps every conversation it opened
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
-└── CP12 · The look of the window
-    └── ⬜ I13: The prototype pages are behind the window
+├── CP12 · The look of the window
+│   └── ⬜ I13: The prototype pages are behind the window
+└── CP13 · Judgement and release of 0.1
+    └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is the list a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -63,19 +63,14 @@ Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is 
 ## I8: Scripts of daily scenarios
 
 - status: ⬜ open
-- checkpoint: [CP2: Documents that serve the goal](ROADMAP.md#cp2-documents-that-serve-the-goal), for the list; each script is written in the checkpoint whose area it checks
+- checkpoint: [CP13: Judgement and release of 0.1](ROADMAP.md#cp13-judgement-and-release-of-01), where the day is judged; each script is written in the checkpoint whose area it checks
 - type: test
 - why: End-to-end daily verification (`Tier 0` fake-model & offscreen UI scenarios + `Tier 2` targeted runs) must exercise the full Client–Daemon lifecycle before v0.1 release.
 - found: while the roadmap was set, 2026-11-29
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
   - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
-- next: Two scripts exist since 2026-11-30: one task from the window to the files and back, across a closed window and a restarted Daemon, with a fake model (`e2e_test.go`), and two tasks with a real model (`live_test.go`). The list below was written on 2026-12-08 by what the maintainer set that day: it holds the great majority of the everyday work of a developer and of a person who is not one, as kinds of work with no figure, and a failure is no scenario of work. None of it but the two scripts is scripted. The maintainer confirms that the scenarios make up a day of work, which is the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work), and this issue closes with that confirmation.
-  - A developer's work (7): a codebase read and explained; a bug found and fixed; an issue read and the code changed by it; a feature across several files, with its branch, its commit and its pull request; a long command followed to its end; several tasks side by side, a conversation each; and a change reviewed.
-  - Work of any kind (8): a folder sorted; a PDF or an office file handed over, read and changed; an image handed over; a report written from materials; a script written and run on a table; a thing looked up on the web; plain conversation and work on a text, such as a question, a rewrite or a translation; and a plan first, then the work.
-  - The course of a day (10): a first start with no key set; a Run steered, interrupted and stopped; an earlier message gone back to; what the Agent changed taken back; the model or the effort changed; a rule stated once and followed after; a skill installed; a window closed and opened again during a Run; a conversation past a compaction; and a conversation found again the next day.
-  - Joined once built (3), so the release of 0.1 does not wait for them, as the maintainer set on 2026-12-08: tasks handed to sub-agents; an extension developed, which the maintainer named a plugin; and a watch that polls on a timer.
-  - Left out: a failure, which the goals of the harness and of the runtime hold; work on outside systems such as mail and a calendar, until MCP servers are built; and the two items of the list of 2026-11-29 that no person sets out to do, the zero-downtime upgrade and `Set Aside`, whose place is open.
+- next: Two scripts exist since 2026-11-30: one task from the window to the files and back, across a closed window and a restarted Daemon, with a fake model (`e2e_test.go`), and two tasks with a real model (`live_test.go`). The 25 scenarios of a day of work are the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work), which the maintainer confirmed on 2026-12-08, and none of them but what these two scripts cover is scripted. Each script is written in the checkpoint whose area it checks, and the issue closes when each of the 25 has one that passes.
 
 ---
 
