@@ -145,14 +145,14 @@ type numberedStep struct {
 }
 
 // progress builds the Agent's progress: the steps it reported, one to a
-// line, under a line with how many are done. It shows only when steps were
-// reported, unfolds while a Run goes and folds to one line once it settled.
+// line, under a line with how many are done. It shows while the Agent's list
+// has a step, and only the person folds it to one line.
 func (a *App) progress() {
 	ui.Show(func() bool { return len(a.semantic().Steps) > 0 }, func() {
 		a.block().Children(func() {
 			open := func() bool {
 				cv := a.conv()
-				return cv != nil && !cv.progressFolded()
+				return cv != nil && !cv.folded.Get()
 			}
 			a.fold(folding{key: "progress", open: open}, a.progressHead, func() {
 				ui.Column().Style(s.Padding(0, blockPad, blockFoot, blockPad)).Children(func() {
@@ -181,7 +181,7 @@ func (a *App) numberedSteps() []numberedStep {
 func (a *App) progressHead(shown *ui.Animated) {
 	now := func() (string, bool) {
 		cv := a.conv()
-		if cv == nil || !cv.progressFolded() {
+		if cv == nil || !cv.folded.Get() {
 			return "", false
 		}
 		return current(a.semantic())
@@ -214,13 +214,6 @@ func (a *App) progressHead(shown *ui.Animated) {
 // halfTurn is how far the progress's chevron turns as its steps open, in
 // degrees: down while folded, up while open.
 const halfTurn = 180
-
-// progressFolded reports whether the progress shows as one line: it is
-// unfolded while a Run goes and folded once it settled, unless the person
-// turned that around. A binding that calls it follows both.
-func (cv *conversation) progressFolded() bool {
-	return cv.state().Run().Running == cv.folded.Get()
-}
 
 // current is the label of the step under way.
 func current(sem timeline.Semantic) (string, bool) {

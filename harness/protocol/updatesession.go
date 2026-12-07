@@ -24,7 +24,8 @@ const (
 
 const updateSessionDescription = "Report the task's title, what you are doing now, and the whole list of steps with their states. " +
 	"Call it at the start of a task of several steps and each time a step changes state. " +
-	"A field you leave out keeps what you reported before."
+	"A field you leave out keeps what you reported before. " +
+	"The person sees the steps until you clear them with an empty list, which you do once they no longer say what you are working on."
 
 // UpdateSession is the tool an Agent reports its semantic state through. It
 // stores nothing: the call's arguments are the report, and Clients read them
@@ -72,7 +73,7 @@ func (t updateSession) Execute(ctx context.Context, use models.ToolUse, progress
 
 // checkUpdate is why a report is refused, or empty when it is accepted.
 func checkUpdate(update contract.SessionUpdate) string {
-	if strings.TrimSpace(update.Title) == "" && strings.TrimSpace(update.Status) == "" && len(update.Steps) == 0 {
+	if strings.TrimSpace(update.Title) == "" && strings.TrimSpace(update.Status) == "" && update.Steps == nil {
 		return "Give at least one of title, status or steps."
 	}
 	if n := utf8.RuneCountInString(update.Title); n > maxTitleChars {

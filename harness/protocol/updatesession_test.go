@@ -61,6 +61,15 @@ func TestUpdateSessionNotesAReport(t *testing.T) {
 	}
 }
 
+// An empty list of steps is a report of its own, since it is how an Agent
+// clears the list the person sees.
+func TestUpdateSessionTakesAnEmptyList(t *testing.T) {
+	result := call(t, UpdateSession(nobody), "s", contract.SessionUpdate{Steps: []contract.Step{}})
+	if got := models.TextOf(models.Message{Parts: result.Content}); result.Status != models.ToolResultStatusOK || got != "Noted." {
+		t.Errorf("answer = %s %q (%s)", result.Status, got, result.SafeError)
+	}
+}
+
 func TestUpdateSessionRefusals(t *testing.T) {
 	many := make([]contract.Step, maxSteps+1)
 	for i := range many {

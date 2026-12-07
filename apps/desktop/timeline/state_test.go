@@ -66,6 +66,26 @@ func TestUpdateSessionKeepsWhatTheAgentReported(t *testing.T) {
 	wantKinds(t, s, timeline.ItemRunEnd)
 }
 
+// An empty list of steps clears the list, and a report with no list keeps it.
+func TestAnEmptyListClearsTheSteps(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	report := func(run models.RunID, update contract.SessionUpdate) int {
+		q.run = run
+		applyAll(s, updateRun(t, q, update, core.RunStatusCompleted))
+		return len(s.Semantic().Steps)
+	}
+	if n := report("run-1", contract.SessionUpdate{Steps: []contract.Step{{Label: "a", State: contract.StepDone}}}); n != 1 {
+		t.Fatalf("%d steps show, want 1", n)
+	}
+	if n := report("run-2", contract.SessionUpdate{Status: "reading"}); n != 1 {
+		t.Errorf("a report with no list left %d steps, want 1", n)
+	}
+	if n := report("run-3", contract.SessionUpdate{Steps: []contract.Step{}}); n != 0 {
+		t.Errorf("an empty list left %d steps", n)
+	}
+}
+
 // A report update_session refused, and one whose result never comes, change
 // nothing the window shows.
 func TestARefusedReportChangesNothing(t *testing.T) {

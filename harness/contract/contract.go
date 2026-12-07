@@ -158,10 +158,10 @@ type Step struct {
 }
 
 // SessionUpdate is the semantic state an Agent reports through
-// ToolUpdateSession. A field left empty keeps what was reported before, and
-// Steps given replace the whole list.
+// ToolUpdateSession. A field left out keeps what was reported before. Steps
+// given replace the whole list, and an empty list that is not nil clears it.
 type SessionUpdate struct {
 	Title  string `json:"title,omitempty" description:"A short title of the task, a few words"`
 	Status string `json:"status,omitempty" description:"One short sentence on what you are doing now"`
-	Steps  []Step `json:"steps,omitempty" description:"The whole list of steps, each with its state"`
+	Steps  []Step `json:"steps,omitzero" description:"The whole list of steps, each with its state"`
 }

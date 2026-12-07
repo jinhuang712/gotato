@@ -194,6 +194,24 @@ func TestARunShowsInTheWindow(t *testing.T) {
 	}
 }
 
+// The progress stays open when the Run settles, as clearing it is the
+// Agent's own job, and only the person folds it, to one line.
+func TestOnlyThePersonFoldsTheProgress(t *testing.T) {
+	r := newRigListing(t, sampleList)
+	r.sampled()
+	const step = "Move the state to session.go"
+	if !r.shows(step) {
+		t.Fatalf("the steps folded as the Run settled: %q", r.tt.Texts())
+	}
+	if err := r.tt.Click("Progress"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Advance(snapSettle)
+	if r.shows(step) {
+		t.Errorf("a click did not fold the steps: %q", r.tt.Texts())
+	}
+}
+
 // The menu of a conversation's row deletes it at the Daemon, and the window
 // goes back to a new conversation when it was the open one.
 func TestTheRowMenuDeletesAConversation(t *testing.T) {

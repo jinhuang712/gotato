@@ -43,7 +43,8 @@ func (m Semantic) Done() int {
 }
 
 // update folds the arguments of one update_session call the tool accepted
-// in. Arguments that do not parse change nothing.
+// in: an empty list of steps clears them, and no list keeps them. Arguments
+// that do not parse change nothing.
 func (m *Semantic) update(args []byte) {
 	var u contract.SessionUpdate
 	if json.Unmarshal(args, &u) != nil {
@@ -55,7 +56,7 @@ func (m *Semantic) update(args []byte) {
 	if u.Status != "" {
 		m.Status = u.Status
 	}
-	if len(u.Steps) > 0 {
+	if u.Steps != nil {
 		m.Steps = make([]Step, len(u.Steps))
 		for i, step := range u.Steps {
 			m.Steps[i] = Step{Label: step.Label, State: StepState(step.State)}
