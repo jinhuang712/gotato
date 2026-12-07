@@ -45,6 +45,7 @@ type modelsDaemon struct {
 	added    []contract.NewProvider
 	shown    []contract.ShowModel
 	refused  error
+	unread   error
 	refreshN int
 }
 
@@ -73,6 +74,9 @@ func (d *modelsDaemon) RefreshCatalog(ctx context.Context, workspace string) (co
 func (d *modelsDaemon) Provider(_ context.Context, id string) (contract.ProviderModels, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.unread != nil {
+		return contract.ProviderModels{}, d.unread
+	}
 	out := contract.ProviderModels{DefaultModel: d.catalog.DefaultModel, Models: d.models[id]}
 	for _, p := range d.catalog.Providers {
 		if p.ID == id {

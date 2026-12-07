@@ -17,19 +17,24 @@ var iconMore = icon(`<circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="
 // shows: filled, wherever the pointer is.
 var moreShown = s.Of(s.Background(colors.fill), s.Hover(s.Background(colors.fill)), s.Pressed(s.Background(colors.fill)))
 
-// The sizes of a menu, in points: the least width of its panel, and the
-// room in a row over and under its label, and beside it.
+// The sizes of a menu, in points: the least width of its panel, the room in
+// a row over and under its label, and beside it, and how far under the panel
+// its shadow falls and how far it spreads. menuShadowInk is how dark the
+// shadow is, of 1.
 const (
-	menuWidth   = 180
-	menuRowPadY = 6
-	menuRowPadX = 8
+	menuWidth      = 180
+	menuRowPadY    = 6
+	menuRowPadX    = 8
+	menuShadowDrop = 6
+	menuShadowBlur = 20
+	menuShadowInk  = 0.18
 )
 
 // menuPanel is the look of a menu's panel over the toolkit's, and menuItem
 // that of a row. The toolkit lets a menu button style its rows, and a
 // context menu its panel alone.
 var (
-	menuPanel = s.Of(s.MinWidth(menuWidth), s.Radius(radiusControl+2), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.18)}))
+	menuPanel = s.Of(s.MinWidth(menuWidth), s.Radius(radiusControl+2), s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
 	menuItem  = s.Of(s.Padding(menuRowPadY, menuRowPadX), s.Radius(radiusControl))
 )
 

@@ -248,6 +248,7 @@ func (a *App) loadProvider(id string) {
 			}
 			if id == m.selected.Peek() {
 				m.detail.Set(detail)
+				m.problem.Set("")
 			}
 		})
 	}()

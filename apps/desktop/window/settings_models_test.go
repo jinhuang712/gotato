@@ -1,6 +1,7 @@
 package window
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -199,4 +200,25 @@ func TestClosingSettingsLetsTheModelsGo(t *testing.T) {
 	r.app.ToggleSettings()
 	r.tt.Frame()
 	r.until("the provider loads again", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
+}
+
+// Models that could not be read while the Daemon was away are read again
+// once it answers, and the page no longer says they could not be read.
+func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
+	r, d := newModelsRig(t)
+	away := errors.New("the Daemon is away")
+	d.locked(func() { d.unread = away })
+	r.app.lost(away)
+	r.click("OpenRouter", func() bool { return r.shows("The provider could not be read") })
+	if held := r.app.models.detail.Peek().Provider.ID; held == "openrouter" {
+		t.Fatalf("the page holds %q, which could not be read", held)
+	}
+	d.locked(func() { d.unread = nil })
+	r.app.link.Set(linkUp)
+	r.tt.Frame()
+	r.until("the provider is read again", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
+	r.tt.Frame()
+	if !r.shows("Add key") || r.shows("The provider could not be read") {
+		t.Errorf("OpenRouter is not open, or the page still says it could not be read: %q", r.tt.Texts())
+	}
 }
