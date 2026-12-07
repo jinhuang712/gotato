@@ -84,15 +84,14 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - status: ⬜ open
 - checkpoint: [CP8: Tool calls, progress, and control of a Run](ROADMAP.md#cp8-tool-calls-progress-and-control-of-a-run)
 - type: task
-- why: The first cut leaves 3 gaps, which the features named and no issue held.
-  - A tool's result cut into pages shows its first page only.
-  - The line of a command that changed files was checked by unit tests of its text, and never drawn in an offscreen frame with a command's changes.
-  - A queued message cannot be edited or taken back: no public call of Gotato Runtime takes a queued message back, and the runtime holds no issue for one.
+- why: The first cut leaves 2 gaps, and each needs a public call that Gotato Runtime does not have.
+  - A tool's result too long to keep in the Context shows its start only. Its whole text is in the Record and reaches no Client: the runtime takes it out of every Event it sends, and only the model's `read_result` reads it back.
+  - A queued message cannot be edited or taken back.
 - found: while the roadmap was ordered by the harness's MVP, 2026-12-07
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
   - [F1.6.4: FollowUp (Queue)](../features/F1-conversation.md#f164-followup-queue)
-- next: Show the later pages of a result on demand, and draw the line of a command with its changes in an offscreen frame. For the queue, the maintainer decides whether the runtime gets a call that takes a queued message back; until then a line of the queue has no control.
+- next: The maintainer decides whether the runtime gets the two calls: one that reads the whole text of a spilled result, with a route for a Client, and one that takes a queued message back. Until then a long result says how much of it is shown, and a line of the queue has no control.
 
 ---
 
@@ -101,15 +100,11 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - status: ⬜ open
 - checkpoint: [CP10: Inspection](ROADMAP.md#cp10-inspection)
 - type: task
-- why: The first cut of inspection leaves 4 gaps, which the features named and no issue held.
-  - A command that changed more than 100 files lists 100 of them under Changed files and says nothing of the rest, which its line in the conversation counts.
+- why: The first cut of inspection leaves 2 gaps.
   - No view shows the messages the model is sent.
-  - A compaction shows its tokens before and after, and not what it kept.
-  - The usage of a compaction's own request is not counted.
+  - A compaction that fails after its model call is paid for and not counted, since its Event carries no usage.
 - found: while the roadmap was ordered by the harness's MVP, 2026-12-07
 - touches:
   - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds)
-  - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
   - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
-  - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
-- next: Count a compaction's own usage first, since the total it leaves out is shown as money.
+- next: The preview of the messages is a part of [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show); the usage of a failed compaction waits until the harness has a model write Recaps, since no compaction of the harness calls a model today.

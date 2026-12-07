@@ -18,7 +18,7 @@ Under a reply that was cut off, by a Stop, an interrupt or a failure of the stre
 
 A Run that failed shows, under its cause, what its error said, such as a provider's answer to a request it refused. Before, it showed the cause alone.
 
-Command+F finds text in the conversation: a field at the upper right counts the matches, Enter and Shift+Enter move between them, and work that holds a match unfolds. A right click on a message copies it; on a reply it copies the text or the Markdown, or quotes it into the composer; on a tool call it copies the command, the path or the output. A tool result too long to keep says how much of it is shown. A wide table wraps its cells to fit the column, and scrolls sideways only when it has too many columns to fit.
+Command+F finds text in the conversation: a field at the upper right counts the matches, Enter and Shift+Enter move between them, and work that holds a match unfolds. A right click on a message copies it; on a reply it copies the text or the Markdown, or quotes it into the composer; on a tool call it copies the command, the path or the output. A tool result too long to keep says how much of it is shown. A click on the line of a compaction unfolds what the model is sent in place of what was closed. A wide table wraps its cells to fit the column, and scrolls sideways only when it has too many columns to fit.
 
 The window names things as the person does: a model by its name and an effort as a word, never a model ID, a process ID or a code of the runtime. A new conversation opens on one line and the composer under it. The sidebar, the conversation and the Overview share one neutral ground parted by hairlines, and the conversation is a narrow column.
 
@@ -48,7 +48,7 @@ Settings has an Appearance page: the theme (the system's, light or dark), the te
 
 A ring in the composer shows how full the model's context is, and a click on it opens a panel with the parts of the last request and the cache rate. The Overview pane shows the same, the cost so far, the files changed with their line counts, and those a command changed as new, changed or deleted, the files read and the images viewed, the skills loaded and the background tasks, each running one with Stop.
 
-The Context view (Shift+Command+I) lists every request of the conversation: input, cache read, cache write and output tokens, the time to the first token and the cost, with totals and the share of the input read from the cache. It lists the compactions, copies everything as JSON, and compacts on demand. Cost shows for a model whose rates the catalog or `models.json` gives.
+The Context view (Shift+Command+I) lists every request of the conversation: input, cache read, cache write and output tokens, the time to the first token and the cost, with totals and the share of the input read from the cache. The request a compaction made to have its Recap written has a row of its own. The view lists the compactions, copies everything as JSON, and compacts on demand. Cost shows for a model whose rates the catalog or `models.json` gives.
 
 ---
 

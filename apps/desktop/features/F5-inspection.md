@@ -27,7 +27,7 @@ For a Session, the Overview sidebar and full `Context Profile` (`S7`, `⇧⌘I`,
 
 ## F5.2: Compactions
 
-When Gotato compacts a Session, the window shows that it happened, what it took out and the Segment that replaced it.
+When Gotato compacts a Session, the window shows that it happened, what it took out and the Segment that replaced it: a click on its line in the conversation unfolds the text the model is sent from then on, word for word.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -40,7 +40,7 @@ When Gotato compacts a Session, the window shows that it happened, what it took 
 
 ## F5.3: Usage and cost
 
-Each Turn shows the tokens it used, with the tokens read from the provider's cache apart. It shows money too once the person has set a price for the model.
+Each Turn shows the tokens it used, with the tokens read from the provider's cache apart, and so does the request a compaction made to have its Recap written. It shows money too once the person has set a price for the model.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -53,7 +53,7 @@ Each Turn shows the tokens it used, with the tokens read from the provider's cac
 
 ## F5.4: Session overview and progress
 
-The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M` for a `write` or an `edit`, and new, changed or deleted for a file a command changed), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
+The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M` for a `write` or an `edit`, and new, changed or deleted for a file a command changed, with a count of those past the 100 a command names), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

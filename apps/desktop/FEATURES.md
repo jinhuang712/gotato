@@ -16,7 +16,7 @@ Features
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
 │   │   └── ⬜ F1.3.3: Paste an image or a file — sent with the message
 │   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, a long one shows whole once it was read, and Command+F finds text in it; offscreen-tested only
-│   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result cut into pages shows its first page only
+│   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result too long to keep shows its start only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only
 │   │   ├── 🚧 F1.6.1: Steer — a message taken at the next Turn
 │   │   ├── 🚧 F1.6.2: Interrupt — a message taken at once
@@ -31,8 +31,8 @@ Features
 │   └── 🚧 F4.6: Settings view — 6 pages: Models connects a provider, picks the models to show and the default, and adds a provider of one's own; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
 └── 🚧 F5: Inspection — see what the model sees and what it costs
     ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
-    ├── 🚧 F5.2: Compactions — a line in the conversation and a list in the Context view, each with its tokens before and after; what it kept is not shown
-    ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total; a compaction's own usage is not counted
+    ├── 🚧 F5.2: Compactions — a line in the conversation, which unfolds what the model is sent in place of what was closed, and a list in the Context view, each with its tokens before and after; offscreen-tested only
+    ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total, the request that wrote a Recap among them; a compaction that failed after its model call is not counted
     └── 🚧 F5.4: Session overview and progress — Overview shows context with cache rate and cost, changed files, files, skills and background tasks with Stop; no MCP servers and no sub-agents
 ```
 

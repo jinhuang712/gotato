@@ -222,11 +222,12 @@ A person types in their own language, writes several lines, and hands over an im
 
 A person sees what the Agent did and what came back, follows its progress, and changes its course or ends it at any moment.
 
-**Delivers** (5):
+**Delivers** (6):
 
 - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
 - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
+- ✅ The line of a command that changed files, drawn in an offscreen test since 2026-12-08.
 - [I28: What tool calls and the queue still owe](ISSUES.md#i28-what-tool-calls-and-the-queue-still-owe)
 - The idea [A tool that prints a text into the conversation as it is](TODO.md#p2idea-a-tool-that-prints-a-text-into-the-conversation-as-it-is)
 
@@ -269,12 +270,13 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 
 A person sees in plain words what the model sees and what it costs, and a developer opens the detail behind it. The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part).
 
-**Delivers** (6):
+**Delivers** (7):
 
 - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds), with the parts by group.
 - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), with MCP servers and sub-agents once the harness has them.
+- ✅ What a compaction kept, the cost of its own request, and the count of the changed files a command does not name, since 2026-12-08.
 - [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 

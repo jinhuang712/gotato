@@ -16,6 +16,13 @@ The backend comes first.
 - **Next**: read the curves part by part, which `/eval/` draws since [F4.7: The Context by part](../../runtime/FEATURES.md#f47-the-context-by-part) was built on 2026-12-03, on a task long enough to compact, and on Sessions of daily work once there are some.
 - **For**: the first change of the Context, in the harness or in the runtime's CP10: Compaction and the Context; the metric `D3.C6` context bloat & redundant reads of [GOALS.md](GOALS.md#complete-40-metric-catalog).
 
+### [P2][DISCUSSION] Whether a model writes the Recap of a compaction
+
+- **Today**: the harness sets no writer, so no model writes a Recap. A compaction keeps the person's messages and the replies word for word and lists the tool calls, and once the oldest Segments merge, code writes a digest of them in place of both. The model reads the rest back with `read_segment` and `read_result`, when it thinks of it.
+- **Open**: whether the harness turns on the runtime's own Recap, which the Agent's model writes on the cached prefix ([F5.1.4: The Recap](../../runtime/FEATURES.md#f514-the-recap)). It costs one more request for each compaction, and the runtime keeps it off until a check on a real model passed, which none has run ([B12: The Recap keeps the facts](../../runtime/plan/GOALS.md#b12-the-recap-keeps-the-facts-)).
+- **Next**: the maintainer approves the check, three prompts and five questions before and after one compaction with a real model; then the harness turns the Recap on, or the reason it stays off is written here.
+- **For**: the runtime's CP10: Compaction and the Context; found on 2026-12-08, when the window first counted what a compaction's own request costs.
+
 ### [P2][DISCUSSION] What the Scratchpad leaves open
 
 - **Today**: a command finds its Session's Scratchpad in `GOTATO_SCRATCHPAD`, and the instruction names that variable, the same for every Session.

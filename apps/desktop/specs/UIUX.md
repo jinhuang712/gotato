@@ -62,7 +62,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`; `Reading`, `Running` while it goes), the target in the code font, and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP8` | 🚧 |
 | `CutOffReplyNotice` | Stream | Muted line under a reply that was cut off, with what the model is told after it: that the reply stops there, and why (an interrupt, a stream error, a time limit). Built as a line `Interrupted` under the muted reply; what the model is told is not shown | `CP8` | 🚧 |
 | `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices. The pill is built, with the text of the notice | `CP8` | 🚧 |
-| `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; click opens `S7 → Compactions`. The line is built, and a click on it does nothing | `CP10` | 🚧 |
+| `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; a click unfolds under it the text the model is sent in place of what was closed | `CP10` | 🚧 |
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP8` | 🚧 |
 | `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Progress`, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar, no percentage and no `Activity` code; a step shows the state the Agent last reported | `CP8` | 🚧 |
 | `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header, then one line per pending message with its text, and when it is taken (`when the task ends`, `interrupts`) if that is not the next step; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP8` | 🚧 |
@@ -143,7 +143,7 @@ Toggleable via `⌘I`, header button, or clicking `ContextRing`. Shows live ledg
 
 ## Context Profile (`S7`)
 
-Opened via `⇧⌘I`, `Overview → Context → Open Context Profile ↗`, clicking `ContextRing`, or clicking a `CompactionDivider`.
+Opened via `⇧⌘I`, `Overview → Context → Open Context Profile ↗`, or clicking `ContextRing`.
 
 ```text
 ┌─ Context Profile · Session: Refactor Daemon (⇧⌘I) ────────────────── [Copy JSON] [Compact Now] [×] ┐
@@ -215,7 +215,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Fork from After Message · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block · Save Snippet…)* |
 | **4. `ToolCallLine`** | Expand / Collapse · Copy Tool Input Args · Copy Output / Error · Open Spilled `result:<call_id>` Viewer (when spilled) · Reveal File in Finder (if file tool) |
 | **5. `QueueBar` line** | Edit in Composer · Promote FollowUp → Steer (when FollowUp) · Move to Top · Remove from Queue (until committed) |
-| **6. `CompactionDivider`** | View Segment Recap in `Context Profile` · View Covered Message Range · Copy Recap |
+| **6. `CompactionDivider`** | Open in `Context Profile` · View Covered Message Range · Copy Recap |
 | **7. `ProgressView`** | Collapse / Expand Steps · Copy Summary Checklist · Jump to Active Sub-agent |
 | **8. `ComposerInput`** | Cut · Copy · Paste · Paste File/Image (`F1.3.3`) · Clear Draft · Send Option (`Queue Steer` / `Queue FollowUp`) |
 | **9. `OverviewSidebar` Rows** | **Files / Changed:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Skills:** View `SKILL.md`, Disable next Run · **MCP:** View Tools/Resources, Reconnect · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** View Tail Log, Stop Task (`kill`) |
