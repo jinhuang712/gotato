@@ -40,7 +40,7 @@ A reply streams live as Markdown while code blocks highlight by language (`Think
 
 ## F1.2: Selection and copy
 
-The person selects any text in the conversation with the pointer and copies it. A selection can run across paragraphs, and code blocks offer quick copy actions.
+The person selects any text in the conversation with the pointer and copies it. A selection can run across the paragraphs of a message and ends with it: the list holds only the messages in view, so a selection across messages would copy a text with holes. A longer stretch is copied with the conversation as Markdown. Code blocks offer quick copy actions, and a web address in a reply opens in the browser.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -86,7 +86,7 @@ The person pastes an image or picks a file into the composer (`+`), such as a ph
 
 ## F1.4: Long conversations
 
-A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it. A conversation left scrolled up is where it was left when the person comes back to it. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
+A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). It shows once its history was read, whole and at its end, instead of filling in. While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it. A conversation left scrolled up is where it was left when the person comes back to it, with the work they had unfolded, though the window lets its history go once it neither shows nor runs. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -148,7 +148,7 @@ A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queu
 
 ## F1.7: Live progress
 
-During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither folds nor removes the list, when a Run settles or fails.
+During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither folds nor removes the list, when a Run settles or fails. The person folds it, and the Agent clears it by reporting an empty list.
 
 - **Design**:
   - [5. Code tracks facts, the Agent reports intent](../../../docs/harness/DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)

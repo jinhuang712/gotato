@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current checkpoint**: [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal). [CP1: A proof of concept](#cp1-a-proof-of-concept) is met. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
+**Current checkpoint**: [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal). [CP1: A proof of concept](#cp1-a-proof-of-concept) and [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) are met. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
 
 Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. A bug is fixed with the checkpoint of the feature it breaks; what only the means of a later checkpoint can mend is written in the feature as a limit, and waits for them.
 
@@ -10,7 +10,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and a person is yet to work in the moved window on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
-- **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) and [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen). An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
+- **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen); [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) is met since 2026-12-08. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
 
 ---
 
@@ -21,7 +21,7 @@ Roadmap
 ├── Before the harness's MVP — the window as it is, proven
 │   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
 │   ├── 🟨 CP2: Documents that serve the goal — developers and people who are not, every OS, a safe default, a day of work named
-│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
+│   ├── ✅ CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
 │   └── 🟨 CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
 │   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
@@ -93,7 +93,7 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 
 ## CP3: Checks and measures of the window
 
-**Status**: 🟨, the offscreen tests, the live smoke test, the two scripts of measures and, since 2026-12-07, the check of the binary run
+**Status**: ✅ 2026-12-08, on a Mac; CI has yet to run the check of the binary on Linux
 
 What every change to the window runs, at no cost or a cent, and what a checkpoint reads at its end, so each step shows whether the window got better or worse. It holds the tools the checkpoints share: a test of a feature belongs to the checkpoint of that feature.
 
@@ -109,10 +109,10 @@ What every change to the window runs, at no cost or a cent, and what a checkpoin
 **Exit criteria** (3):
 
 - **Objectives**
-  - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): its two offscreen layers run.
+  - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): its two offscreen layers run: ✅ 2026-12-08, `window/typing_test.go`.
 - **Constraints**
-  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): check runs.
-  - [R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone): check runs.
+  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): check runs: ✅ 2026-12-07.
+  - [R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone): check runs: ✅ 2026-12-01.
 
 **Measure**: `Tier 0` on every change, and the live smoke test after a change to the instruction, a tool, the Context or the stream.
 
@@ -152,14 +152,15 @@ What no offscreen test shows, proven in one sitting with the screen unlocked: th
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link or a path opens.
 
-**Delivers** (11):
+**Delivers** (12):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit), once the harness forks a Session at a message.
-- [I27: What selection and long conversations still owe](ISSUES.md#i27-what-selection-and-long-conversations-still-owe)
-- [I31: A long conversation takes 2.6 seconds and 235 MB to open](ISSUES.md#i31-a-long-conversation-takes-26-seconds-and-235-mb-to-open)
-- [I18: A link or a path in the conversation cannot be clicked](ISSUES.md#i18-a-link-or-a-path-in-the-conversation-cannot-be-clicked)
-- [I22: The window folds the progress when a Run settles](ISSUES.md#i22-the-window-folds-the-progress-when-a-run-settles)
+- ✅ A web address in a reply opens in the browser, held by a test since 2026-12-08.
+- ✅ A selection dragged through a reply and copied, and a conversation of 1,000 messages, each with a test since 2026-12-08.
+- ✅ A long conversation shows whole once it was read, since 2026-12-08.
+- ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
+- [I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
 - [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
 - [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move)
@@ -247,16 +248,16 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
-- [I15: The window keeps every conversation it opened](ISSUES.md#i15-the-window-keeps-every-conversation-it-opened)
+- ✅ A conversation leaves the window's memory once it neither shows nor runs, since 2026-12-08.
 - [What a Workspace is, and how the left sidebar shows it](TODO.md#p2discussion-what-a-workspace-is-and-how-the-left-sidebar-shows-it)
 - [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
 - Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions.
-- [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay)
+- ✅ The measure of a long stay, `TestMeasureLongStay`, played on 2026-12-08.
 
 **Exit criteria** (1):
 
 - **Measures**
-  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay): recorded.
+  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay): recorded: ✅ 2026-12-08.
 
 **Measure**: the offscreen tests, and the long stay at the end.
 
@@ -315,11 +316,11 @@ How the whole window looks and scales, after the areas above have their shapes.
 
 - [How the window zooms, and what Appearance holds](TODO.md#p2discussion-how-the-window-zooms-and-what-appearance-holds)
 - [What the logo looks like](TODO.md#p2discussion-what-the-logo-looks-like)
-- [I13: The prototype pages are behind the window](ISSUES.md#i13-the-prototype-pages-are-behind-the-window)
+- ✅ The prototype's README says since 2026-12-08 that the window and the spec are ahead of its pages.
 
 **Exit criteria** (1):
 
-- The maintainer has picked each design on a sheet, and the window and the prototype pages show it.
+- The maintainer has picked each design on a sheet, and the window shows it.
 
 **Measure**: the offscreen tests, and the frame-time probe.
 

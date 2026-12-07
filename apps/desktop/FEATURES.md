@@ -10,12 +10,12 @@ The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · 
 Features
 ├── 🚧 F1: Conversation — a window to work in all day
 │   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; the real window streamed a real model's replies while a script drove it, and no person has watched one on a lit screen since the window moved to the toolkit's retained views
-│   ├── 🚧 F1.2: Selection and copy — any text in the conversation; a right click copies a message, a reply as text or Markdown, a tool call's command, path or output, and quotes into the composer; the conversation copies and exports as Markdown; a selection across messages is not built
+│   ├── 🚧 F1.2: Selection and copy — any text in the conversation; a right click copies a message, a reply as text or Markdown, a tool call's command, path or output, and quotes into the composer; the conversation copies and exports as Markdown; a selection stays within one message, since the toolkit's list holds only the rows in view
 │   ├── 🚧 F1.3: Composer — floating card with inline model/effort and context ring; attachments are not built
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
 │   │   └── ⬜ F1.3.3: Paste an image or a file — sent with the message
-│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, and Command+F finds text in it; 1,000 messages measured and not tested
+│   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, a long one shows whole once it was read, and Command+F finds text in it; offscreen-tested only
 │   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result cut into pages shows its first page only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only
 │   │   ├── 🚧 F1.6.1: Steer — a message taken at the next Turn

@@ -15,7 +15,7 @@ Goals
 │   ├── ⬜ R1: One binary with no cgo and no web page in its window
 │   └── ✅ R5: A Client reaches the harness through its routes alone
 ├── Measures
-│   ├── ⬜ M3: Memory over a long stay
+│   ├── ⬜ M3: Memory over a long stay — 1.23 over 2 hours and 21 minutes on 2026-12-08, offscreen
 │   ├── ⬜ M5: Frame time while a reply streams — read on a Mac's screen on 2026-12-08
 │   └── ⬜ M6: Frame time while a long conversation scrolls — read on a Mac's screen on 2026-12-08
 └── Comparisons
@@ -45,7 +45,7 @@ Text typed through an input method reaches the composer as the person meant it.
 
 **Acceptance**: A check in three layers, picked on 2026-12-02: editing tested offscreen with English text, composed input simulated offscreen, and a short list the maintainer types by hand with a real input method (`Tier 0` UI telemetry metric `D5.S8`).
 
-**Status**: ⬜
+**Status**: ⬜; the two offscreen layers pass since 2026-12-08, and the list typed by hand is owed
 
 ---
 
@@ -91,7 +91,7 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 
 **How**: `apps/desktop/binary_test.go` builds the app with `CGO_ENABLED=0`, and fails when a file the app ships asks the UI toolkit for a web page (`Tier 0`).
 
-**Status**: ⬜; the check passes on a Mac since 2026-12-07, and it is not yet seen to pass on Linux, where CI runs it, or on Windows
+**Status**: ⬜; the check passes on a Mac since 2026-12-07, and it is not yet seen to pass on Linux, where CI runs it, or on Windows. The app builds with `CGO_ENABLED=0` from a Mac for Linux, Windows and a Mac with an Intel processor since 2026-12-08, and none of those builds has run
 
 ---
 
@@ -123,7 +123,7 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 
 - [F2.5: Idle Sessions leave memory](../../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 
-**How**: Both Desktop Client and Daemon run scripted multi-hour workloads triggering `Set Aside` evictions and daemon lease expirations (`D5.S5`), tracked by [I10: A measurement of a long stay](ISSUES.md#i10-a-measurement-of-a-long-stay).
+**How**: Both Desktop Client and Daemon run scripted multi-hour workloads triggering `Set Aside` evictions and daemon lease expirations (`D5.S5`), as `TestMeasureLongStay` of `apps/desktop` plays them: 4 stretches of 10 new conversations of 5 prompts each, and an absence after each stretch, whose length `GOTATO_MEASURE_STAY` gives. The Daemon is the real program, the provider a fake, and the window is drawn offscreen in the test's process.
 
 **Formula**:
 
@@ -132,7 +132,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
      summed across Client + Daemon processes (with lease-drained Daemon exit verified separately)
 ```
 
-**Last value**: none yet
+**Last value**: 1.23 on 2026-12-08, over 2 hours and 21 minutes with absences of 35 minutes: 88.3 MB resident after the first conversation (window 59.7, Daemon 28.6) and 108.6 MB at the end (76.5 and 32.1). The window grew by 8.6, 4.3, 3.7 and 0.2 MB over the 4 stretches and the Daemon by 1.5, 0.4, 0.8 and 0.8. The resident memory of neither fell during an absence, so the reading does not show a Session set aside. The Daemon ended by itself 31 seconds after the window closed.
 
 ---
 
@@ -212,7 +212,7 @@ C1 = RSS(Gotato Client + Daemon) / RSS(app), for each baseline app
 | Claude | as left | 6 | 1,192 to 1,319 MB over three readings | 1,480 to 1,503 MB |
 | Antigravity | as left | 13 | 1,877 MB | 2,254 MB |
 
-By footprint, with Claude at its middle reading, C1 is 0.08 against Claude and 0.05 against Antigravity for the new conversation, and 0.09 and 0.06 for the long one. For some 30 seconds after the long conversation opens the window reads 235 MB ([I31: A long conversation takes 2.6 seconds and 235 MB to open](ISSUES.md#i31-a-long-conversation-takes-26-seconds-and-235-mb-to-open)). Of the 95 MB a later reading of the window gave, 45 MB are memory the system gives no name, which is taken to be the Go heap, 14 MB drawing surfaces and 13 MB the system's small allocations. OpenCode, new and empty, read 498 MB on 2026-12-01, with the screen locked.
+By footprint, with Claude at its middle reading, C1 is 0.08 against Claude and 0.05 against Antigravity for the new conversation, and 0.09 and 0.06 for the long one. For some 30 seconds after the long conversation opened the window read 235 MB. It drew the conversation as it arrived, which offscreen allocated 204 MB over 310 frames; since later that day it draws it once, which allocates 2 MB, and its footprint on a screen is not read again. Of the 95 MB a later reading of the window gave, 45 MB are memory the system gives no name, which is taken to be the Go heap, 14 MB drawing surfaces and 13 MB the system's small allocations. OpenCode, new and empty, read 498 MB on 2026-12-01, with the screen locked.
 
 ---
 

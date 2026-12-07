@@ -10,7 +10,7 @@
 
 A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line, and Enter sends nothing while an input method is composing.
 
-Each tool call shows where it happened as one line of text, such as `Edited window/chat.go +42 −118`, that unfolds to what came back. The tool calls between two messages are one run of work: while it goes, its running line pulses and counts its time, and once a reply follows it folds to one line, such as `Worked for 41s`, that a click unfolds. While a Run goes, Enter sends a message at the next step, Command+Enter when the task ends, Option+period interrupts, and Escape or the Stop button ends the Run; a Run is asked to stop once, and a further press while it stops does nothing. The Agent's steps show over the composer as a checklist, each as the Agent last reported it and only once its report was accepted, and queued messages in a block of their own.
+Each tool call shows where it happened as one line of text, such as `Edited window/chat.go +42 −118`, that unfolds to what came back. The tool calls between two messages are one run of work: while it goes, its running line pulses and counts its time, and once a reply follows it folds to one line, such as `Worked for 41s`, that a click unfolds. While a Run goes, Enter sends a message at the next step, Command+Enter when the task ends, Option+period interrupts, and Escape or the Stop button ends the Run; a Run is asked to stop once, and a further press while it stops does nothing. The Agent's steps show over the composer as a checklist, each as the Agent last reported it and only once its report was accepted, until the Agent clears them; the person alone folds them. Queued messages show in a block of their own and are sent in the order they were written.
 
 Motion answers what the person does: a fold opens and closes over a fifth of a second, a panel comes out of its button, the sidebar slides, the composer glides from the middle of a new conversation to the foot, and the view glides to the end of a reply. A reply's words show the moment they arrive. Text fades at the upper and lower edge of the conversation instead of being cut. Every button has a pressed state, the composer keeps the focus after a send, and Command+Down jumps to the end.
 
@@ -32,7 +32,7 @@ When the Daemon dies without warning, the window finds or starts another within 
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.
 
-A conversation works in the folder picked for it before its first message. A conversation left scrolled up is where it was left when the person comes back to it.
+A conversation works in the folder picked for it before its first message. A conversation left scrolled up is where it was left when the person comes back to it. A long conversation shows at once, when all of it was read, and one that neither shows nor runs leaves the window's memory.
 
 ---
 

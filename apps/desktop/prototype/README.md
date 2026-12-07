@@ -5,6 +5,8 @@ This directory holds the prototype of the window as static HTML pages, one subje
 > [!IMPORTANT]
 > Nothing in `prototype/` is ever imported, bundled, or loaded in a webview by `cmd/gotato-desktop` ([002: Native UI with no webview](../plan/decisions/002-the-window-is-native-ui-with-no-webview-to-fall-back-on.md)). The pages are HTML only so that text lays itself out as it will in the window; they are strictly design references.
 
+The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-11-30, and where they differ, the window is right. The pages still draw tool calls as cards with a status dot, a Daemon badge in the sidebar, model IDs in the selector, the `Activity` code in the progress header, and a step that code closes. They are not redrawn; a design that comes up is drawn on a sheet of its own.
+
 ## Layout
 
 27 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.

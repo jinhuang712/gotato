@@ -12,24 +12,16 @@ Issues
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   └── ⬜ I11: A first run on screen with a real model
 ├── CP5 · Conversation
-│   ├── ⬜ I18: A link or a path in the conversation cannot be clicked
-│   ├── ⬜ I22: The window folds the progress when a Run settles
-│   ├── ⬜ I27: What selection and long conversations still owe
-│   └── ⬜ I31: A long conversation takes 2.6 seconds and 235 MB to open
+│   └── ⬜ I18: A path in the conversation cannot be clicked
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls and the queue still owe
-├── CP9 · Sessions and folders
-│   ├── ⬜ I10: A measurement of a long stay
-│   └── ⬜ I15: The window keeps every conversation it opened
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
-├── CP12 · The look of the window
-│   └── ⬜ I13: The prototype pages are behind the window
 └── CP13 · Judgement and release of 0.1
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 12 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), 1 is a cost read on a lit screen on 2026-12-08 (`I31`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 3 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -60,19 +52,6 @@ Of the 12 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 
 ---
 
-## I10: A measurement of a long stay
-
-- status: ⬜ open
-- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
-- type: test
-- why: Measure [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay), idle CPU, automatic `Set Aside` after 30-min / cold prompt caches, and clean lease-based Daemon exit over a multi-hour scripted run.
-- found: in the first plan, 2026-11-29
-- touches:
-  - [F2.5: Idle Sessions leave memory](../../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- next: Pick scripted stay length and simulated idle gaps.
-
----
-
 ## I11: A first run on screen with a real model
 
 - status: ⬜ open
@@ -86,73 +65,17 @@ Of the 12 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
 
 ---
 
-## I13: The prototype pages are behind the window
-
-- status: ⬜ open
-- checkpoint: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window)
-- type: task
-- why: The window was polished on 2026-11-30 and [specs/UIUX.md](../specs/UIUX.md) follows it, but the pages of [prototype/](../prototype/README.md) still draw tool calls as cards with a status dot, a Daemon badge in the sidebar, model IDs in the selector and the `Activity` code in the progress header.
-- found: while the window was polished, 2026-11-30
-- touches:
-  - [F1: Conversation](../features/F1-conversation.md)
-- next: Redraw the pages from the window, or state in the prototype's README that the window and the spec are ahead of them.
-
----
-
-## I15: The window keeps every conversation it opened
-
-- status: ⬜ open
-- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
-- type: perf
-- why: Each conversation the window opened stays in its memory with its whole history and its open watch until the window closes. A new window with one short conversation reads 68 MB; a window of an older build, open for 5 hours of use, read 122 MB. How much of the difference the kept conversations make is not measured.
-- found: while the window's memory was read, 2026-12-01
-- touches:
-  - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
-- next: Let a conversation go when it is neither shown nor running, and read the window's memory before and after opening 50 conversations.
-
----
-
-## I18: A link or a path in the conversation cannot be clicked
+## I18: A path in the conversation cannot be clicked
 
 - status: ⬜ open
 - checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
 - type: task
-- why: A URL in a reply is drawn as a link and a click on it does nothing: the toolkit's Markdown hands a clicked link to a function the window does not set. A path the Agent names, in a reply or on a tool's line, is plain text.
+- why: A path the Agent names, in a reply or on a tool's line, is plain text. A web address in a reply opens in the person's browser on a click, which a test holds since 2026-12-08.
 - found: in the review of 2026-12-01
 - touches:
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
-- next: Open a URL in the browser on a click. For a path, settle what a click does (open the file, show it in the Finder, or show its change) and how a path in running text is told from other words; a path on a tool's line is known already.
-
----
-
-## I22: The window folds the progress when a Run settles
-
-- status: ⬜ open
-- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
-- type: task
-- why: On 2026-12-02 the maintainer settled that clearing the task list is the Agent's own job, and that code promises nothing about it. The window unfolds the progress while a Run goes and folds it to one line once the Run settles, so code takes the list away.
-- found: when the maintainer settled the question, 2026-12-02
-- touches:
-  - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
-- next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.
-
----
-
-## I27: What selection and long conversations still owe
-
-- status: ⬜ open
-- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
-- type: task
-- why: The first cut of the conversation leaves 3 gaps, which the offscreen tests and the features named and no issue held.
-  - A selection made with the pointer and copied is tested only through the function that joins its text.
-  - A selection cannot run across messages.
-  - A conversation of 1,000 messages has a measure and no test.
-- found: when the tests of the window were counted, 2026-12-07
-- touches:
-  - [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy)
-  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- next: Write the test of a selection made with the pointer first, and then see what of a selection across messages the toolkit's list allows.
+- next: The maintainer settles what a click on a path does (open the file, show it in the Finder, or show its change) and how a path in running text is told from other words; a path on a tool's line is known already.
 
 ---
 
@@ -190,17 +113,3 @@ Of the 12 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the sc
   - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
   - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
 - next: Count a compaction's own usage first, since the total it leaves out is shown as money.
-
----
-
-## I31: A long conversation takes 2.6 seconds and 235 MB to open
-
-- status: ⬜ open
-- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
-- type: perf
-- why: On 2026-12-08 a window showed the first message of a conversation of 1,000 messages 0.15 seconds after its row was pressed and the end after 2.6 seconds, so a person sees the conversation fill in; the reading asked the window for its elements throughout, which slows it by an amount not measured. The window's footprint stood at 235 MB for some 30 seconds after, and then fell to about 100 MB.
-- found: while the window was read on a lit screen, 2026-12-08
-- touches:
-  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-  - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps)
-- next: The time was the read of the Record, which the runtime mended the same day: a Client reads the 5,000 Events in 0.3 seconds, where it took 2.7. The window still draws the conversation as it arrives, and offscreen it allocates 204 MB over 310 frames, 69 MB over 36 and 2 MB over one. Show the conversation once its history is read, and read the footprint on a screen again.
