@@ -247,16 +247,44 @@ func (f *FileStore) Load(ctx context.Context, id string) (record.Loaded, error) 
 	return record.Loaded{Entries: entries, Segments: segments, Seq: lastSeq(tail), Header: last}, nil
 }
 
-// Log implements Records.
+// Log implements Records. A look past the last write this process saw costs
+// the same however many writes the Record has, since an idle Session stream
+// looks every second.
 func (f *FileStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if f.nothingAfter(id, after) {
+		return nil, nil
 	}
 	dir, firsts, err := f.batchList(id)
 	if err != nil {
 		return nil, err
 	}
-	return readLog(dir, firsts, after, limit)
+	entries, end, err := readLog(dir, firsts, after, limit)
+	if err == nil && end > 0 {
+		f.setHead(id, fileHead{head: end, first: firsts[len(firsts)-1], dir: dir})
+	}
+	return entries, err
+}
+
+// nothingAfter reports whether position after is the end of the Record, with
+// no list of its directory: after is the end of the last write this process
+// saw, and the write that would follow, which begins right after it, is not
+// there. It is false when that is not known.
+func (f *FileStore) nothingAfter(id string, after uint64) bool {
+	f.mu.Lock()
+	cached, ok := f.heads[id]
+	f.mu.Unlock()
+	if !ok || cached.head != after {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(cached.dir, batchName(after+1))); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	// [DATA-LOSS] the last write must still be there after the look, or the Record was deleted, and an empty answer would hide it.
+	_, err := os.Stat(filepath.Join(cached.dir, batchName(cached.first)))
+	return err == nil
 }
 
 // List implements Lister: a page of the Records, the most recently updated

@@ -91,7 +91,7 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 					t.Fatal(err)
 				}
 				shape(b)
-				if again, err := store.Records.Load(ctx, id); err != nil || again.Seq != stream.Head {
+				if again, err := store.Load(ctx, id); err != nil || again.Seq != stream.Head {
 					t.Fatalf("the new Record ends at %d (%v), want the old one's %d", again.Seq, err, stream.Head)
 				}
 				c.change(a, id)
@@ -157,7 +157,7 @@ func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 	if _, err := a.Run(ctx, host.RunRequest{SessionID: id, Prompt: "two"}); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := store.Records.Load(ctx, id)
+	loaded, err := store.Load(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}

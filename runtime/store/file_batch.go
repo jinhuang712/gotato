@@ -167,23 +167,24 @@ func (f *FileStore) batchList(id string) (string, []uint64, error) {
 }
 
 // readLog returns the Entries after position after of the writes that begin at
-// firsts in dir, at most limit of them when limit is positive.
-func readLog(dir string, firsts []uint64, after uint64, limit int) ([]record.Entry, error) {
-	var out []record.Entry
+// firsts in dir, at most limit of them when limit is positive. end is the last
+// position of the last write when it read that far, and 0 otherwise.
+func readLog(dir string, firsts []uint64, after uint64, limit int) (out []record.Entry, end uint64, err error) {
 	for i, first := range firsts {
 		if endsBefore(firsts, i, after) {
 			continue
 		}
 		batch, err := readBatchFound(filepath.Join(dir, batchName(first)))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		out = appendAfter(out, batch.Entries, after)
 		if limit > 0 && len(out) >= limit {
-			return out[:limit], nil
+			return out[:limit], 0, nil
 		}
+		end = lastSeq([]fileBatch{batch})
 	}
-	return out, nil
+	return out, end, nil
 }
 
 // endsBefore reports whether the write firsts[i] holds only positions up to
