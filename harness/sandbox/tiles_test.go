@@ -16,6 +16,25 @@ func TestPlanTilesOfAPhoto(t *testing.T) {
 	checkTiles(t, area, tiles, limits)
 }
 
+// checkTiles fails when tiles leave area, miss a pixel of it, break a limit,
+// or share less than a tenth of a tile with a neighbor.
+func checkTiles(t *testing.T, area image.Rectangle, tiles []image.Rectangle, limits imageLimits) {
+	t.Helper()
+	covered := image.Rectangle{}
+	for i, tile := range tiles {
+		if !tile.In(area) || !limits.fits(tile.Dx(), tile.Dy()) {
+			t.Fatalf("tile %v leaves %v or breaks the limits", tile, area)
+		}
+		covered = covered.Union(tile)
+		if i > 0 && tiles[i-1].Min.Y == tile.Min.Y && tiles[i-1].Max.X-tile.Min.X < tile.Dx()/tileOverlapShare {
+			t.Fatalf("tiles %v and %v share less than a tenth", tiles[i-1], tile)
+		}
+	}
+	if covered != area {
+		t.Fatalf("tiles cover %v, want %v", covered, area)
+	}
+}
+
 // An area within the limits is one tile.
 func TestPlanTilesOfASmallArea(t *testing.T) {
 	area := image.Rect(10, 20, 110, 70)

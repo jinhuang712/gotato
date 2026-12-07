@@ -12,7 +12,8 @@ Issues
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
 │   ├── ⬜ I29: What view has not been tried on
-│   └── ⬜ I30: The tiles of a photograph pass what one result holds
+│   ├── ⬜ I30: A Message holds each image twice
+│   └── ⬜ I32: A Context of more than 600 images is refused
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I20: Set Aside may need no warm-Session lease
 │   └── ⬜ I23: A message sent between two Runs starts a Run of its own
@@ -20,13 +21,15 @@ Issues
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP8 · Servers and remote Sessions
 │   └── ⬜ I28: What the changed files of a command leave out
+├── CP12 · The headless command and a Go SDK
+│   └── ⬜ I31: A failed Run does not say what the provider answered
 └── CP13 · Full evaluation
     ├── ⬜ I5: The task set and root /eval/ pipeline
     ├── ⬜ I6: A baseline of the five agent CLIs
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 7 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 9 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -146,26 +149,54 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - status: ⬜ open
 - checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
 - type: test
-- why: On 2026-12-04 `view` went through about 170 runs with two real models, nearly all on one scan a script drew, and 3 on a photograph; its other paths ran in unit tests alone, on files the tests build. The list shows its 5 gaps.
-  - The tokens of an image, a 750th of its pixels, and the limit of a model that states none, 1,568 pixels and 1.15 megapixels, are Anthropic's, and the description tells them to a model of any provider.
+- why: By 2026-12-07 `view` was read on 3 images, a scan and a long list that scripts drew and one photograph, with two models of one provider; its other paths ran in unit tests alone, on files the tests build. The list shows its 7 gaps.
+  - The tokens of an image, a 750th of its pixels, and the limit of a model that states none, 1,568 pixels and 1.15 megapixels, are Anthropic's, and the description tells them to a model of any provider. Anthropic's API counted an image of 100 by 2,576 pixels as about 371 tokens, 4 by 92 squares of 28 pixels, where a 750th of its pixels gives 343.
+  - The numbers of the rule were set on those 3 images: 3 tenths of a block's contrast, 8 places and 4 parts. No photograph of a page and no screenshot of a desktop went through it.
+  - A model that views a row of a long image again works the percent out from a part, and lands a row or two off: `claude-haiku-5-5` did so in most runs of the list, and answered right all the same. In 2 of 21 runs of a draft without `inspect` it answered row numbers where codes were asked, and in the 24 runs since it did not; the cause is not known.
   - No photo from a phone was viewed: whether the JPEG that `sips` writes from a HEIC photo is already upright is not known, and if it is, `view` may turn it a second time.
   - No real TIFF, BMP or WebP file went to a model.
-  - A history that calls `view`, sent in a request that no longer offers it, was accepted by Anthropic's wire; `openai-responses` and `openai-chat-completions` are not tried.
+  - The runs of 2026-12-07 were on Anthropic's wire alone: `view` has answered no model on `openai-responses` or `openai-chat-completions` since it changed.
   - The window shows a view's path and draws nothing of the image.
 - found: when `view` was built, 2026-12-04
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: view a HEIC photo taken with a phone held upright and one held sideways, and a TIFF, a BMP and a WebP; send the history to a model of each of the other two wires, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
+- next: view a HEIC photo taken with a phone held upright and one held sideways, a TIFF, a BMP and a WebP, a photographed page and a screenshot of a desktop; play the two questions of [F3.7: View an image](../features/F3-tools.md#f37-view-an-image) on a model of each of the other two wires, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
 
 ---
 
-## I30: The tiles of a photograph pass what one result holds
+## I30: A Message holds each image twice
+
+- status: ⬜ open
+- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
+- type: task
+- why: The runtime keeps a tool's result in one Message of at most 4 MiB, and the Message holds each image twice, in base64, so the images of one result take about 1.5 MB together, and a Record takes twice the bytes of every image. `view` stays within that: an image that takes too many bytes is sent as a JPEG, and places and parts that take too many are left to calls of their own, which costs the model a request. One image fits: a photograph of 2,236 by 1,257 pixels saved as a PNG of 4.1 MB reached `claude-haiku-5-5` as a JPEG of 449 kB.
+- found: when `view` was read again for what it could do better, 2026-12-04, with a photograph, where every run before used a scan a script drew
+- touches:
+  - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
+- next: the maintainer chooses: the runtime keeps an image once in a Message, which halves what a Record holds of each image and doubles what one result sends, or it stays.
+
+---
+
+## I31: A failed Run does not say what the provider answered
+
+- status: ⬜ open
+- checkpoint: [CP12: The headless command and a Go SDK](ROADMAP.md#cp12-the-headless-command-and-a-go-sdk)
+- type: bug
+- why: When a provider refuses a request, the Run ends as failed with the cause `model_failure`, and neither the Event that ends it nor `gotato-run` says what the provider answered. On 2026-12-07 a request of 682 images was refused, and the reason, too many images, was learned only by sending such a request again outside the harness.
+- found: when the images of a call were bounded, 2026-12-07
+- touches:
+  - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
+- next: find whether the Record keeps the provider's answer; carry its public text in the Event that ends the Run, print it in `gotato-run`, and hold both with a test on the fake provider's refusal.
+
+---
+
+## I32: A Context of more than 600 images is refused
 
 - status: ⬜ open
 - checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
 - type: bug
-- why: The runtime keeps a tool's result in one Message of at most 4 MiB, and the Message holds each image twice, in base64, so the images of one result take about 1.5 MB together. `view` holds a call to that since 2026-12-04, and sends an image that takes too many bytes as a JPEG; before, the runtime dropped the result whole. One image fits: a photograph of 2,236 by 1,257 pixels saved as a PNG of 4.1 MB reached `claude-haiku-5-5` as a JPEG of 449 kB. The tiles of a photograph do not: of a photograph of 3,840 by 2,160 pixels a call sends 4 images, each with 375,000 bytes, and the overview alone takes 414,137 at the lower quality, so `view` refuses the call and says why. No model asked for tiles in 339 calls of `view`.
-- found: when `view` was read again for what it could do better, 2026-12-04, with a photograph, where every run before used a scan a script drew
+- why: A Context keeps every image until a compaction, which comes by tokens and not by the number of images or their bytes. On 2026-12-07 Anthropic's API refused a request of 601 images; its documents give 32 MB for a request, though it took one of 64 MB that day. A call of `view` sends 9 images at most, so a Session reaches 600 after 67 calls at the least, and every request after that holds the same images. Not verified: whether a compaction still runs then. A bound that turned the oldest images into lines, 100 images or 8 MiB at a time, was built and not kept, as the maintainer chose on 2026-12-07: each step misses the cache once.
+- found: when the images of a call were bounded, 2026-12-07
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: the maintainer chooses: the harness raises the limit of one Message to hold a call with tiles, or the runtime keeps an image once in a Message, which also halves what a Record holds of each image. Not tried: a Context of many images, whose request may pass what a provider takes.
+- next: the maintainer chooses: leave it until a Session meets it, or let a compaction come early when the images of a Context near what a provider takes, which is a change of the runtime.

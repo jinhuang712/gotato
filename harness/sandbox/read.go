@@ -62,10 +62,9 @@ func checkReadable(path string) string {
 	if failure := checkFile(path); failure != "" {
 		return failure
 	}
-	// [LIMITATION] read returns text alone; an image is view's, which only a model that takes images has.
+	// [LIMITATION] read returns text alone; an image is view's.
 	if slices.Contains(imageExtensions, strings.ToLower(filepath.Ext(path))) {
-		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool when it is among your tools; "+
-			"otherwise inspect it with bash, for example: file %s", path, path)
+		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool.", path)
 	}
 	return ""
 }

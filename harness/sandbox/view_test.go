@@ -146,7 +146,7 @@ func TestViewSmallPNGWithoutMetadata(t *testing.T) {
 	if r.Content[1].MIMEType != mimePNG || !bytes.Equal(r.Content[1].Data, clean) {
 		t.Fatalf("sent %s of %d bytes, want the PNG without its tEXt chunk", r.Content[1].MIMEType, len(r.Content[1].Data))
 	}
-	wantContains(t, r, "small.png: PNG, 10×6 pixels.", "Image 1, the whole image: x=0 y=0 width=10 height=6, sent at 10×6 (scale 1).")
+	wantContains(t, r, "small.png: PNG, 10×6 pixels.", "Image 1, the whole image, sent at 10×6 (scale 1).")
 	if r.Metadata[contract.MetaPath] != filepath.Join(ws, "small.png") {
 		t.Fatalf("metadata = %v", r.Metadata)
 	}
@@ -215,137 +215,6 @@ func TestViewDropsJPEGExif(t *testing.T) {
 	}
 }
 
-// A region is cut in the image's own pixels and sent at full scale.
-func TestViewRegion(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{X: 10, Y: 20, Width: 30, Height: 40}})
-	img := images(t, r)[0]
-	red, green, _, _ := img.At(0, 0).RGBA()
-	if b := img.Bounds(); b.Dx() != 30 || b.Dy() != 40 || red>>8 != 10 || green>>8 != 20 {
-		t.Fatalf("sent %v starting at red %d green %d; want 30×40 from 10, 20", b, red>>8, green>>8)
-	}
-	wantContains(t, r, "Image 1, the region: x=10 y=20 width=30 height=40, sent at 30×40 (scale 1).")
-}
-
-// A region that leaves the image is refused.
-func TestViewRegionOutside(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{X: 90, Y: 0, Width: 30, Height: 10}})
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "is not inside grid.png, which is 100×80 pixels upright")
-}
-
-// A zoom enlarges a region by its ratio, a whole number or not, each pixel a
-// blend of the pixels of the image around it.
-func TestViewZoom(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{X: 10, Y: 20, Width: 30, Height: 40}, Zoom: 2.5})
-	img := images(t, r)[0]
-	// The pixel at 37, 50 lies at 14.5, 19.7 of the region, which is 24.5, 39.7 of the image.
-	red, green, _, _ := img.At(37, 50).RGBA()
-	if b := img.Bounds(); b.Dx() != 75 || b.Dy() != 100 || red>>8 < 24 || red>>8 > 25 || green>>8 < 39 || green>>8 > 40 {
-		t.Fatalf("sent %v with red %d green %d at 37, 50; want 75×100 with the blend of 24.5, 39.7", b, red>>8, green>>8)
-	}
-	wantContains(t, r, "Image 1, the region: x=10 y=20 width=30 height=40, sent at 75×100 (scale 2.5).")
-}
-
-// A zoom past what the model reads in full is held to the most that fits,
-// and the text says so.
-func TestViewZoomHeldToTheLimits(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "small.png", encodePNG(t, gradient(40, 30)))
-	r := view(t, s, imageLimits{edge: 100, pixels: 1_000_000}, contract.ViewArgs{Path: "small.png", Zoom: 8})
-	if b := images(t, r)[0].Bounds(); b.Dx() != 100 || b.Dy() != 75 {
-		t.Fatalf("sent %v, want 100×75", b)
-	}
-	wantContains(t, r, "sent at 100×75 (scale 2.5).", "A zoom of 8 would pass your limit")
-}
-
-// The description states the limit of its model, and its examples are what a
-// call sends under that limit: the two of a region are played here.
-func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.png", encodePNG(t, gradient(1700, 1100)))
-	var region contract.ViewRegion
-	if err := json.Unmarshal([]byte(exampleRegion), &region); err != nil {
-		t.Fatalf("the example's region: %v", err)
-	}
-	for _, c := range []struct {
-		limits       imageLimits
-		limit, whole string
-	}{
-		{limitsOf(0, 0), "1568 pixels on the longer edge, and 1.15 megapixels", "sent at 1313×875 (scale 0.219)"},
-		{limitsOf(2576, 3_750_000), "2576 pixels on the longer edge, and 3.75 megapixels", "sent at 2371×1581 (scale 0.395)"},
-	} {
-		description := viewTool{s: s, limits: c.limits}.Spec().Description
-		for _, want := range []string{c.limit, `{"path": "photo.jpg", "inspect": true}` + "\n  -> no image",
-			`{"path": "photo.jpg"}` + "\n  -> the whole image, " + c.whole} {
-			if !bytes.Contains([]byte(description), []byte(want)) {
-				t.Errorf("the description lacks %q:\n%s", want, description)
-			}
-		}
-		for _, zoom := range []float64{0, exampleZoom} {
-			r := view(t, s, c.limits, contract.ViewArgs{Path: "photo.png", Region: &region, Zoom: zoom})
-			line := "the region, " + describeSent(region.Width, images(t, r)[0].Bounds().Dx(), images(t, r)[0].Bounds().Dy())
-			if !bytes.Contains([]byte(description), []byte("-> "+line)) {
-				t.Errorf("a call with zoom %g sent %q, which the description's examples lack:\n%s", zoom, line, description)
-			}
-		}
-	}
-}
-
-// A call that inspects sends no image: it answers the format, the size, and
-// what the same call sends without inspect, in the words of that call.
-func TestViewInspect(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.jpg", encodeJPEG(t, gradient(4032, 3024)))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
-	region := &contract.ViewRegion{X: 3500, Y: 2850, Width: 500, Height: 120}
-	for _, c := range []struct {
-		args contract.ViewArgs
-		want string
-	}{
-		{contract.ViewArgs{Path: "photo.jpg"}, `photo.jpg: JPEG, 4032×3024 pixels.
-Image 1, the whole image: x=0 y=0 width=4032 height=3024, sent at 2236×1677 (scale 0.555).
-Inspected: no image was sent. Without inspect, this call sends the above, about 4999 tokens.`},
-		{contract.ViewArgs{Path: "photo.jpg", Region: region, Zoom: 2.5}, `photo.jpg: JPEG, 4032×3024 pixels.
-Image 1, the region: x=3500 y=2850 width=500 height=120, sent at 1250×300 (scale 2.5).
-Inspected: no image was sent. Without inspect, this call sends the above, about 500 tokens.`},
-	} {
-		sent := view(t, s, limits, c.args)
-		c.args.Inspect = true
-		r := view(t, s, limits, c.args)
-		wantStatus(t, r, models.ToolResultStatusOK)
-		if len(r.Content) != 1 || r.Content[0].Text != c.want {
-			t.Errorf("inspect answered %d parts:\n%s\nwant 1 part:\n%s", len(r.Content), r.Content[0].Text, c.want)
-		}
-		// The call without inspect says the same of what it sends, and sends it.
-		if said, _, _ := bytes.Cut([]byte(c.want), []byte("\nInspected")); sent.Content[0].Text != string(said) || len(sent.Content) != 2 {
-			t.Errorf("the call without inspect said, in %d parts:\n%s\nwant 2 parts:\n%s", len(sent.Content), sent.Content[0].Text, said)
-		}
-	}
-	tiled := view(t, s, limits, contract.ViewArgs{Path: "photo.jpg", Tiles: true, Inspect: true})
-	wantContains(t, tiled, "Image 5, tile 4 of 4: x=1909 y=1432 width=2123 height=1592, sent at 2123×1592 (scale 1).", "about 23025 tokens")
-	if len(tiled.Content) != 1 {
-		t.Errorf("inspect with tiles answered %d parts, want 1", len(tiled.Content))
-	}
-	// A region outside the image fails an inspection as it fails a view.
-	outside := view(t, s, limits, contract.ViewArgs{Path: "photo.jpg", Inspect: true, Region: &contract.ViewRegion{X: 4000, Y: 0, Width: 100, Height: 100}})
-	wantStatus(t, outside, models.ToolResultStatusFailed)
-}
-
-// A zoom with tiles is refused.
-func TestViewZoomWithTiles(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Tiles: true, Zoom: 2})
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "zoom enlarges one image")
-}
-
 // A large image is shrunk to fit both limits, whichever binds.
 func TestViewShrinksToTheLimits(t *testing.T) {
 	cases := []struct {
@@ -367,81 +236,6 @@ func TestViewShrinksToTheLimits(t *testing.T) {
 			}
 		})
 	}
-}
-
-// Tiles are an overview, then tiles at full scale within the limits that
-// cover the image or region, neighbors sharing a tenth of a tile.
-func TestViewTiles(t *testing.T) {
-	limits := imageLimits{edge: 200, pixels: 30_000}
-	for _, region := range []*contract.ViewRegion{nil, {X: 50, Y: 40, Width: 300, Height: 200}} {
-		s, ws := newTestSandbox(t)
-		writeImage(t, ws, "big.png", encodePNG(t, gradient(500, 300)))
-		r := view(t, s, limits, contract.ViewArgs{Path: "big.png", Region: region, Tiles: true})
-		sent := images(t, r)
-		area := image.Rect(0, 0, 500, 300)
-		if region != nil {
-			area = image.Rect(region.X, region.Y, region.X+region.Width, region.Y+region.Height)
-		}
-		tiles := planTiles(area, limits)
-		if len(tiles) < 2 || len(sent) != len(tiles)+1 || !limits.fits(sent[0].Bounds().Dx(), sent[0].Bounds().Dy()) {
-			t.Fatalf("sent %d images for %d tiles", len(sent), len(tiles))
-		}
-		checkTiles(t, area, tiles, limits)
-		for i, tile := range tiles {
-			red, green, _, _ := sent[i+1].At(0, 0).RGBA()
-			if sent[i+1].Bounds().Size() != tile.Size() || red>>8 != uint32(tile.Min.X%256) || green>>8 != uint32(tile.Min.Y%256) {
-				t.Fatalf("tile %d sent as %v from %d, %d; want %v", i+1, sent[i+1].Bounds(), red>>8, green>>8, tile)
-			}
-		}
-		wantContains(t, r, "Image 1, overview of the", "Image 2, tile 1 of ")
-	}
-}
-
-// checkTiles fails when tiles leave area, miss a pixel of it, break a limit,
-// or share less than a tenth of a tile with a neighbor.
-func checkTiles(t *testing.T, area image.Rectangle, tiles []image.Rectangle, limits imageLimits) {
-	t.Helper()
-	covered := image.Rectangle{}
-	for i, tile := range tiles {
-		if !tile.In(area) || !limits.fits(tile.Dx(), tile.Dy()) {
-			t.Fatalf("tile %v leaves %v or breaks the limits", tile, area)
-		}
-		covered = covered.Union(tile)
-		if i > 0 && tiles[i-1].Min.Y == tile.Min.Y && tiles[i-1].Max.X-tile.Min.X < tile.Dx()/tileOverlapShare {
-			t.Fatalf("tiles %v and %v share less than a tenth", tiles[i-1], tile)
-		}
-	}
-	if covered != area {
-		t.Fatalf("tiles cover %v, want %v", covered, area)
-	}
-}
-
-// A 4032×3024 photo at limits of 2576 and 3,750,000 is an overview and 4
-// tiles, and the text gives each place.
-func TestViewTilesOfAPhoto(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.jpg", encodeJPEG(t, gradient(4032, 3024)))
-	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "photo.jpg", Tiles: true})
-	wantStatus(t, r, models.ToolResultStatusOK)
-	want := `photo.jpg: JPEG, 4032×3024 pixels.
-Image 1, overview of the whole image: x=0 y=0 width=4032 height=3024, sent at 2236×1677 (scale 0.555).
-Image 2, tile 1 of 4: x=0 y=0 width=2123 height=1592, sent at 2123×1592 (scale 1).
-Image 3, tile 2 of 4: x=1909 y=0 width=2123 height=1592, sent at 2123×1592 (scale 1).
-Image 4, tile 3 of 4: x=0 y=1432 width=2123 height=1592, sent at 2123×1592 (scale 1).
-Image 5, tile 4 of 4: x=1909 y=1432 width=2123 height=1592, sent at 2123×1592 (scale 1).
-Neighboring tiles share a band a tenth of a tile wide.`
-	if got := r.Content[0].Text; got != want {
-		t.Fatalf("text =\n%s\nwant\n%s", got, want)
-	}
-}
-
-// An image that would take more than maxTiles tiles is refused.
-func TestViewTooManyTiles(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "big.png", encodePNG(t, gradient(500, 500)))
-	r := view(t, s, imageLimits{edge: 50, pixels: 2500}, contract.ViewArgs{Path: "big.png", Tiles: true})
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "more than 16 tiles")
 }
 
 // An image of more pixels than view decodes is refused before decoding.
@@ -491,16 +285,17 @@ func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
 	limits := imageLimits{edge: 2576, pixels: 3_750_000, bytes: 400_000}
 	writeImage(t, ws, "photo.png", encodePNG(t, noise(500, 400)))
 	writeImage(t, ws, "scan.png", encodePNG(t, gradient(500, 400)))
-	for _, args := range []contract.ViewArgs{{Path: "photo.png"}, {Path: "photo.png", Region: &contract.ViewRegion{X: 10, Y: 10, Width: 480, Height: 380}}} {
+	for _, args := range []contract.ViewArgs{{Path: "photo.png"}, {Path: "photo.png", Region: &contract.ViewRegion{Left: 2, Top: 2.5, Right: 98, Bottom: 97.5}}} {
 		r := view(t, s, limits, args)
 		wantStatus(t, r, models.ToolResultStatusOK)
-		if total, mimes := sentBytes(r); total > limits.bytes || len(mimes) != 1 || mimes[0] != mimeJPEG {
-			t.Errorf("%+v sent %d bytes as %v, want at most %d as a JPEG", args, total, mimes, limits.bytes)
+		// The images of the call together stay within the bytes, the first of them a JPEG.
+		if total, mimes := sentBytes(r); total > limits.bytes || len(mimes) == 0 || mimes[0] != mimeJPEG {
+			t.Errorf("%+v sent %d bytes as %v, want at most %d, the first a JPEG\n%s", args, total, mimes, limits.bytes, r.Content[0].Text)
 		}
 	}
 	r := view(t, s, limits, contract.ViewArgs{Path: "scan.png"})
-	if _, mimes := sentBytes(r); len(mimes) != 1 || mimes[0] != mimePNG {
-		t.Errorf("a PNG within the bytes was sent as %v, want a PNG", mimes)
+	if _, mimes := sentBytes(r); len(mimes) == 0 || mimes[0] != mimePNG {
+		t.Errorf("a PNG within the bytes was sent as %v, want a PNG first", mimes)
 	}
 }
 
@@ -522,21 +317,13 @@ func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
 }
 
 // An image that takes more bytes than a result holds even as a JPEG is
-// refused, and the bytes of a call's images are counted together, so tiles
-// that pass them are refused too.
+// refused.
 func TestViewRefusesTooManyBytes(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "noise.png", encodePNG(t, noise(500, 400)))
 	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000, bytes: 20_000}, contract.ViewArgs{Path: "noise.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "even as a JPEG", "over the 20000 a result holds", "View a smaller region of it")
-
-	limits := imageLimits{edge: 250, pixels: 50_000, bytes: 150_000}
-	whole := view(t, s, limits, contract.ViewArgs{Path: "noise.png"})
-	wantStatus(t, whole, models.ToolResultStatusOK)
-	tiled := view(t, s, limits, contract.ViewArgs{Path: "noise.png", Tiles: true})
-	wantStatus(t, tiled, models.ToolResultStatusFailed)
-	wantContains(t, tiled, "a result holds for each of its")
 }
 
 // The bytes a result holds of images fit one Message of the runtime, which

@@ -138,47 +138,16 @@ func (l imageLimits) fit(width, height int) (int, int) {
 	return w, h
 }
 
-// zoom returns the ratio a width×height image is enlarged by when a call asks
-// for ratio: the largest, up to ratio, that still fits l, and at least 1.
-func (l imageLimits) zoom(width, height int, ratio float64) float64 {
-	if ratio <= 1 || width <= 0 || height <= 0 {
-		return 1
-	}
-	byEdge := float64(l.edge) / float64(max(width, height))
-	byPixels := math.Sqrt(float64(l.pixels) / float64(width*height))
-	return max(1, min(ratio, byEdge, byPixels))
-}
-
-// sent returns the size a width×height part of an image is sent at: shrunk to
-// fit l, then enlarged by ratio as far as l allows.
-func (l imageLimits) sent(width, height int, ratio float64) (int, int) {
-	w, h := l.fit(width, height)
-	if by := l.zoom(w, h, ratio); by > 1 {
-		return int(float64(w) * by), int(float64(h) * by)
-	}
-	return w, h
-}
-
-// planShots is what a call would send of areas, measured and not encoded:
-// the answer of a call that inspects.
-func planShots(areas []image.Rectangle, l imageLimits, zoom float64) []shot {
-	shots := make([]shot, len(areas))
-	for i, a := range areas {
-		width, height := l.sent(a.Dx(), a.Dy(), zoom)
-		shots[i] = shot{area: a, width: width, height: height}
-	}
-	return shots
-}
-
-// describeInspected is the last line of the answer of a call that inspects:
-// that nothing was sent, and the tokens the images would cost.
-func describeInspected(shots []shot) string {
+// describeInspected ends the answer of a call that inspects: that nothing was
+// sent, the tokens the images would cost, and call, the one call that sends
+// them all, so a model does not ask for each of them.
+func describeInspected(shots []shot, call string) string {
 	pixels := 0
 	for _, s := range shots {
 		pixels += s.width * s.height
 	}
-	return fmt.Sprintf("\nInspected: no image was sent. Without inspect, this call sends the above, about %d tokens.",
-		pixels/pixelsPerToken)
+	return fmt.Sprintf("\nInspected: no image was sent. This one call sends all of the above, about %d tokens:\n%s",
+		pixels/pixelsPerToken, call)
 }
 
 // describeSent says the size a part areaWidth pixels wide was sent at, and
@@ -219,12 +188,15 @@ func enlarge(src *image.RGBA, width, height int) *image.RGBA {
 			for c := range 4 {
 				top := between(src.Pix[upper[0]+c], src.Pix[upper[1]+c], col.toward)
 				bottom := between(src.Pix[lower[0]+c], src.Pix[lower[1]+c], col.toward)
-				out.Pix[o+c] = uint8(top + (bottom-top)*row.toward + 0.5)
+				out.Pix[o+c] = uint8(top + (bottom-top)*row.toward + roundUp)
 			}
 		}
 	}
 	return out
 }
+
+// roundUp is added to a value before it is cut to a whole number, to round it.
+const roundUp = 0.5
 
 // between is the value the share toward of the way from a to b.
 func between(a, b uint8, toward float64) float64 {
@@ -269,16 +241,28 @@ func encodeWithin(img image.Image, mime string, budget int) ([]byte, string, err
 	return data, mime, err
 }
 
-// describeTooManyBytes says why s, one of the images of a call on path, is
-// not sent: it takes more than the budget bytes each of them has.
-func describeTooManyBytes(path string, s shot, budget, images int) string {
-	holds := fmt.Sprintf("the %d a result holds", budget)
-	if images > 1 {
-		holds += fmt.Sprintf(" for each of its %d images", images)
+// encodeArea is the first image of a call: part, shrunk to fit l when it
+// does not, or enlarged factor times, and encoded as mime, or as a JPEG when
+// that takes more than the bytes of l.
+func encodeArea(part *image.RGBA, factor int, mime string, l imageLimits) (shot, error) {
+	area := part.Bounds()
+	width, height := l.fit(area.Dx(), area.Dy())
+	if factor > 1 {
+		width, height = area.Dx()*factor, area.Dy()*factor
+		part = enlarge(part, width, height)
+	} else {
+		part = shrink(part, width, height)
 	}
-	return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over %s. "+
+	data, sent, err := encodeWithin(part, mime, l.bytes)
+	return shot{area: area, width: width, height: height, mime: sent, data: data}, err
+}
+
+// describeTooManyBytes says why s, the image of a call on path, is not sent:
+// it takes more than the budget bytes a result holds.
+func describeTooManyBytes(path string, s shot, budget int) string {
+	return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. "+
 		"View a smaller region of it, or shrink it with bash into $%s and view that.",
-		path, len(s.data), describeSize(s.width, s.height), holds, contract.ScratchpadEnv)
+		path, len(s.data), describeSize(s.width, s.height), budget, contract.ScratchpadEnv)
 }
 
 // readHead returns the first headBytes of the file at path, or all of a

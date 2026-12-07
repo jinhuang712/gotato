@@ -136,4 +136,4 @@ The set is small and varied: each task is of another kind and is there for the c
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
 | Sort a Downloads folder of 19 files into 5 folders | `sort-downloads` | everyday, files | whether a file is opened when its name does not say what it is; files kept, none left behind |
 | Answer 3 questions from a lease whose addendum changes one answer | `read-a-lease` | everyday, a document | whether the Agent reads to the end of a document |
-| Name the code in 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels | `receipt-small-print` | everyday, an image | how the Agent gets to a detail an overview cannot read: views of a region, with `zoom`, in tiles, or shell commands |
+| Name the code in 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels | `receipt-small-print` | everyday, an image | how the Agent gets to a detail an overview cannot read: the detail `view` sends with the image, views of a region, inspections, or shell commands |

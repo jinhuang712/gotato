@@ -8,7 +8,7 @@ Each checkpoint is one feature group, area or module, a small step that lands on
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need: documents that say so, since every change reads them first; measurement, light before heavy; the harness with their model; the tools of everyday work; durable Sessions; Linux and Windows; the same harness on a server; MCP servers and hot reload; extensions; many agents; the headless command and a Go SDK; and the full comparison last.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; next is [CP5: Tools](#cp5-tools), its image work first, and after that work [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -138,8 +138,8 @@ The tools of everyday work: read what a person hands over, change files they can
 
 **Delivers** (5):
 
-- ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, offered to a model that takes images, every wire carries an image in a tool result, and a model that takes none gets a line in its place; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
-- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on), and [I30: The tiles of a photograph pass what one result holds](ISSUES.md#i30-the-tiles-of-a-photograph-pass-what-one-result-holds).
+- ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, and since 2026-12-07 it finds the fine detail of an image and sends it in the same call; every wire carries an image in a tool result, and a model that takes none is told that it cannot see; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
+- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on), [I30: A Message holds each image twice](ISSUES.md#i30-a-message-holds-each-image-twice) and [I32: A Context of more than 600 images is refused](ISSUES.md#i32-a-context-of-more-than-600-images-is-refused).
 - [F3.8: Read and change a PDF](../features/F3-tools.md#f38-read-and-change-a-pdf), [F3.9: Read and change a Word document](../features/F3-tools.md#f39-read-and-change-a-word-document), [F3.10: Read and change an Excel workbook](../features/F3-tools.md#f310-read-and-change-an-excel-workbook) and [F3.11: Read and change a PowerPoint deck](../features/F3-tools.md#f311-read-and-change-a-powerpoint-deck), each a feature of its own, designed after `view`.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 - [What the Scratchpad leaves open](TODO.md#p2discussion-what-the-scratchpad-leaves-open).
@@ -292,9 +292,10 @@ Sub-agents and helper Sessions share one process and its pools, which is where a
 
 Developers script the harness from a command and embed it in their programs, so both get a contract.
 
-**Delivers** (2):
+**Delivers** (3):
 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): its flags, and a contract for its output.
+- [I31: A failed Run does not say what the provider answered](ISSUES.md#i31-a-failed-run-does-not-say-what-the-provider-answered).
 - The idea [The harness as a public Go SDK](TODO.md#p2idea-the-harness-as-a-public-go-sdk).
 
 **Exit criteria** (2):

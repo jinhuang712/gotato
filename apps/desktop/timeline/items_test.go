@@ -206,7 +206,7 @@ func TestToolSummaries(t *testing.T) {
 		want string
 	}{
 		{contract.ToolRead, contract.ReadArgs{Path: "/w/a.go"}, "/w/a.go"},
-		{contract.ToolView, contract.ViewArgs{Path: "/w/e.png", Tiles: true}, "/w/e.png"},
+		{contract.ToolView, contract.ViewArgs{Path: "/w/e.png", Region: &contract.ViewRegion{Right: 50, Bottom: 50}}, "/w/e.png"},
 		{contract.ToolWrite, contract.WriteArgs{Path: "b.go", Content: "x"}, "b.go"},
 		{contract.ToolEdit, contract.EditArgs{Path: "c.go"}, "c.go"},
 		{contract.ToolBash, contract.BashArgs{Command: "ls\npwd"}, "ls"},

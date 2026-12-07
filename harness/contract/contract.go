@@ -20,8 +20,8 @@ const (
 	ToolEdit = "edit"
 	// ToolBash runs a shell command.
 	ToolBash = "bash"
-	// ToolView shows the model an image file. Only a model that takes images
-	// has it.
+	// ToolView shows the model an image file. A model that takes no images
+	// is told what the file is, and shown nothing.
 	ToolView = "view"
 	// ToolUpdateSession reports the Agent's semantic state.
 	ToolUpdateSession = "update_session"
@@ -114,22 +114,22 @@ type BashArgs struct {
 	Background bool   `json:"background,omitempty" description:"Start the command as a background task and return at once"`
 }
 
-// ViewArgs are the arguments of ToolView.
+// ViewArgs are the arguments of ToolView: where to look. How the image is
+// sent is the tool's to decide.
 type ViewArgs struct {
 	Path   string      `json:"path" description:"Image file, absolute or relative to the workspace"`
-	Region *ViewRegion `json:"region,omitempty" description:"Rectangle to send in place of the whole image, in pixels of the file, from its top-left corner. Default: the whole image"`
-	Tiles  bool        `json:"tiles,omitempty" description:"Default: false. Also send the image or region cut into tiles, each at scale 1. Several times the cost"`
-	Zoom   float64     `json:"zoom,omitempty" description:"Number, 1 or more. Default: 1. Factor that enlarges what is sent, up to the limit. Not with tiles"`
+	Region *ViewRegion `json:"region,omitempty" description:"Part to look at, in percent of the image from its top-left corner. Default: the whole image"`
 	// Inspect answers what the call would send, and sends no image.
-	Inspect bool `json:"inspect,omitempty" description:"Default: false. Send no image: answer the file's format and size in pixels, and what this call would send"`
+	Inspect bool `json:"inspect,omitempty" description:"Default: false. Rarely needed, since a view states the same and shows the image. Send no image: answer only the file's format, its size in pixels, and what this call would send"`
 }
 
-// ViewRegion is a rectangle of an image, in the upright image's own pixels.
+// ViewRegion is a rectangle of an image in percent of the upright image, from
+// its top-left corner: 0 <= Left < Right <= 100 and 0 <= Top < Bottom <= 100.
 type ViewRegion struct {
-	X      int `json:"x" description:"Left edge, from 0"`
-	Y      int `json:"y" description:"Top edge, from 0"`
-	Width  int `json:"width" description:"Width in pixels"`
-	Height int `json:"height" description:"Height in pixels"`
+	Left   float64 `json:"left" description:"Left edge, 0 to 100"`
+	Top    float64 `json:"top" description:"Top edge, 0 to 100"`
+	Right  float64 `json:"right" description:"Right edge, 0 to 100, more than left"`
+	Bottom float64 `json:"bottom" description:"Bottom edge, 0 to 100, more than top"`
 }
 
 // LoadSkillArgs are the arguments of ToolLoadSkill.

@@ -3,6 +3,7 @@ package sandbox
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"os"
@@ -14,16 +15,17 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The photo, the region and the zoom the examples of view's description are
-// worked on. They are of no image a task holds, so a model that copies an
-// example lands on nothing, and the enlarged region fits a model that states
-// no limit.
+// The photo and the region the examples of view's description are worked on.
+// They are of no image a task holds, so a model that copies an example lands
+// on nothing.
 const (
-	exampleWidth, exampleHeight             = 6000, 4000
-	exampleRegion                           = `{"x": 1200, "y": 900, "width": 400, "height": 150}`
-	exampleRegionWidth, exampleRegionHeight = 400, 150
-	exampleZoom                             = 2.5
+	exampleWidth, exampleHeight = 6000, 4000
+	exampleLeft, exampleTop     = 75, 80
 )
+
+// exampleRegion is the region of the description's second example: the
+// lower right corner of the photo.
+var exampleRegion = contract.ViewRegion{Left: exampleLeft, Top: exampleTop, Right: percent, Bottom: percent}
 
 // megapixel is the pixels in a megapixel.
 const megapixel = 1_000_000
@@ -33,7 +35,7 @@ const megapixel = 1_000_000
 const pixelsPerToken = 750
 
 // viewDescription is the description of view that a model held to l reads:
-// what a call returns, the limit and the cost, then 3 calls on one photo with
+// what a call returns, the limit and the cost, then 2 calls on one photo with
 // what each sends, worked out as a call works it out.
 func viewDescription(l imageLimits, system string) string {
 	formats := "PNG, JPEG, GIF or WebP"
@@ -41,28 +43,49 @@ func viewDescription(l imageLimits, system string) string {
 	if system == "darwin" {
 		formats += ", and HEIC, TIFF or BMP, converted first"
 	}
-	example := func(args string, what string, areaWidth, areaHeight int, zoom float64) string {
-		width, height := l.sent(areaWidth, areaHeight, zoom)
-		return "\n  {\"path\": \"photo.jpg\"" + args + "}\n  -> " + what + ", " + describeSent(areaWidth, width, height)
+	example := func(args, what string, area image.Rectangle, factor int) string {
+		width, height := l.fit(area.Dx(), area.Dy())
+		if factor > 1 {
+			width, height = area.Dx()*factor, area.Dy()*factor
+		}
+		return "\n  {\"path\": \"photo.jpg\"" + args + "}\n  -> " + what + ", " + describeSent(area.Dx(), width, height)
 	}
-	region := `, "region": ` + exampleRegion
+	whole := image.Rect(0, 0, exampleWidth, exampleHeight)
+	part := pixelsOf(exampleRegion, exampleWidth, exampleHeight)
 	return "Shows you an image file: " + formats + ".\n\n" +
-		"Returns  The image, upright, and a line for each image sent: its rectangle of the file, the size sent, " +
-		"and the scale (pixels sent per pixel of the file).\n" +
-		fmt.Sprintf("Limit    %d pixels on the longer edge, and %g megapixels. A larger image is sent shrunk to fit, "+
-			"at a scale below 1.\n", l.edge, float64(l.pixels)/megapixel) +
-		"Cost     About width×height/750 tokens, at the size sent.\n\n" +
+		"Returns  The file's format and its size in pixels, then the image, upright, with a line for each image sent: its size, and its scale in pixels sent per pixel of the file.\n" +
+		"  Fits your limit: sent as it is, and a small region enlarged.\n" +
+		"  Too large: sent shrunk.\n" +
+		"  Fine detail, such as small print: the few places that hold it follow, enlarged.\n" +
+		fmt.Sprintf("  Fine detail lost all over a shrunk image: sent in up to %d parts at scale 1 instead, or, when it takes more, the calls that read it are listed.\n", maxSentParts) +
+		"  To see a part larger, view a smaller region: nothing else is needed to enlarge it.\n" +
+		fmt.Sprintf("Limit    %d pixels on the longer edge, and %g megapixels.\n", l.edge, float64(l.pixels)/megapixel) +
+		fmt.Sprintf("Cost     About width×height/%d tokens, at the size sent: at most %d an image, and %d a call.\n\n",
+			pixelsPerToken, l.pixels/pixelsPerToken, maxSentParts*l.pixels/pixelsPerToken) +
 		fmt.Sprintf("Examples, on a photo of %s pixels:", describeSize(exampleWidth, exampleHeight)) +
-		"\n  {\"path\": \"photo.jpg\", \"inspect\": true}\n  -> no image: the format, the size in pixels, and what the call would send" +
-		example("", "the whole image", exampleWidth, exampleHeight, 1) +
-		example(region, "the region", exampleRegionWidth, exampleRegionHeight, 1) +
-		example(region+fmt.Sprintf(`, "zoom": %g`, exampleZoom), "the region", exampleRegionWidth, exampleRegionHeight, exampleZoom)
+		example("", "the whole image", whole, 1) +
+		example(`, "region": `+regionJSON(exampleRegion), "the region", part, regionFactor(part, l))
 }
+
+// regionJSON is r as a call writes it.
+func regionJSON(r contract.ViewRegion) string {
+	return fmt.Sprintf(`{"left": %g, "top": %g, "right": %g, "bottom": %g}`, r.Left, r.Top, r.Right, r.Bottom)
+}
+
+// The description and the answer of view for a model that takes no images.
+const (
+	blindViewDescription = "Tells you what an image file is: its format and its size in pixels. " +
+		"This model takes no images, so view shows you none: tell the person that you cannot see it."
+	blindNotShown = "Not shown: this model takes no images. Tell the person that you cannot see it."
+)
 
 // viewTool is the view tool, held to one model's limits.
 type viewTool struct {
 	s      *Sandbox
 	limits imageLimits
+	// blind marks the view of a model that takes no images: it says what
+	// the file is and sends no image.
+	blind bool
 }
 
 // View returns the view tool for a model that takes images, held to the
@@ -72,10 +95,19 @@ func (s *Sandbox) View(edgePixels, pixels int) models.Tool {
 	return viewTool{s: s, limits: limitsOf(edgePixels, pixels)}
 }
 
+// BlindView returns the view tool for a model that takes no images: it
+// answers the file's format and size, and that the model cannot see it.
+func (s *Sandbox) BlindView() models.Tool {
+	return viewTool{s: s, limits: limitsOf(0, 0), blind: true}
+}
+
 // Spec describes view, with the limit of its model in the description.
 func (t viewTool) Spec() models.ToolSpec {
 	spec := cloneSpec(t.s.viewSpec)
 	spec.Description = viewDescription(t.limits, t.s.system)
+	if t.blind {
+		spec.Description = blindViewDescription
+	}
 	return spec
 }
 
@@ -97,6 +129,9 @@ type shot struct {
 	width, height int
 	mime          string
 	data          []byte
+	// detail marks an image of a part of the call's area: a place of fine
+	// detail sent after the first image, or a part sent in its place.
+	detail bool
 }
 
 // viewing is one call of view.
@@ -106,6 +141,15 @@ type viewing struct {
 	session models.SessionID
 	args    contract.ViewArgs
 	pic     picture
+	// lostMost is set when the shrinking lost detail the call does not send,
+	// neither as places after the image nor as parts in its place; regions
+	// are then what to view to read it, or none when reading the whole image
+	// takes more than maxTiles.
+	lostMost bool
+	regions  []tenthsRect
+	// inParts is set when the image is sent as its parts at scale 1, in
+	// place of itself shrunk.
+	inParts bool
 }
 
 // Execute shows the model one image file.
@@ -133,23 +177,18 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 // run reads the image at path and returns the images to send, or why it
 // cannot.
 func (v *viewing) run(path string) ([]shot, string) {
-	// [CONTRACT] zoom enlarges the one image a call shows, so it is refused with tiles, which show several at full detail.
-	if v.args.Tiles && v.args.Zoom > 1 {
-		return nil, "zoom enlarges one image, and tiles show several at full detail. View one region with zoom, or the tiles without it."
-	}
 	if failure := v.load(path); failure != "" {
 		return nil, failure
+	}
+	if v.t.blind {
+		return nil, ""
 	}
 	area, failure := v.area()
 	if failure != "" {
 		return nil, failure
 	}
-	if v.args.Inspect {
-		areas, failure := v.areas(area)
-		return planShots(areas, v.t.limits, v.args.Zoom), failure
-	}
 	if s, sent := v.passThrough(); sent {
-		return []shot{s}, ""
+		return withDetailOfFile(v.pic, s, v.t.limits), ""
 	}
 	if v.pic.format.mime == mimeWebP {
 		if failure := v.convert(path, "WebP"); failure != "" {
@@ -250,38 +289,22 @@ func (v *viewing) measure() string {
 	return ""
 }
 
-// area is the part of the upright image the call shows: its region, or the
-// whole image.
+// area is the part of the upright image the call shows, in its pixels: its
+// region, or the whole image.
 func (v *viewing) area() (image.Rectangle, string) {
-	whole := image.Rect(0, 0, v.pic.width, v.pic.height)
 	r := v.args.Region
 	if r == nil {
-		return whole, ""
+		return image.Rect(0, 0, v.pic.width, v.pic.height), ""
 	}
-	area := image.Rect(r.X, r.Y, r.X+r.Width, r.Y+r.Height)
-	// [CONTRACT] a region is a part of the image, so one that leaves it is refused, not clipped.
-	if r.Width <= 0 || r.Height <= 0 || !area.In(whole) {
-		return image.Rectangle{}, fmt.Sprintf("The region x=%d y=%d width=%d height=%d is not inside %s, which is %s pixels upright.",
-			r.X, r.Y, r.Width, r.Height, v.args.Path, describeSize(v.pic.width, v.pic.height))
+	// [CONTRACT] a region is a part of the image, so one past its edges is refused, not clipped.
+	if !validRegion(*r) {
+		return image.Rectangle{}, describeInvalidRegion(*r)
 	}
-	return area, ""
-}
-
-// areas is the parts of the upright image the call sends: area, and with
-// tiles each tile of it after it.
-func (v *viewing) areas(area image.Rectangle) ([]image.Rectangle, string) {
-	areas := []image.Rectangle{area}
-	if !v.args.Tiles {
-		return areas, ""
+	// [LIMITATION] a WebP whose size view cannot read has no pixels to cut a region in.
+	if v.pic.width <= 0 || v.pic.height <= 0 {
+		return image.Rectangle{}, fmt.Sprintf("Cannot read the size of %s, so view cannot cut a region of it. View the whole image.", v.args.Path)
 	}
-	tiles := planTiles(area, v.t.limits)
-	if tiles == nil {
-		return nil, fmt.Sprintf("%s would take more than %d tiles at full detail. View a region of it with tiles.", v.args.Path, maxTiles)
-	}
-	if len(tiles) > 1 {
-		areas = append(areas, tiles...)
-	}
-	return areas, ""
+	return pixelsOf(*r, v.pic.width, v.pic.height), ""
 }
 
 // passThrough sends the file itself, its metadata dropped, when the call
@@ -289,7 +312,7 @@ func (v *viewing) areas(area image.Rectangle) ([]image.Rectangle, string) {
 // holds its bytes; sent is false when the image must be decoded first.
 func (v *viewing) passThrough() (s shot, sent bool) {
 	p := v.pic
-	if v.args.Region != nil || v.args.Tiles || v.args.Zoom > 1 || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
+	if v.args.Region != nil || p.turn != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
 		return shot{}, false
 	}
 	data, ok := stripMetadata(p.data, p.format.mime)
@@ -301,7 +324,10 @@ func (v *viewing) passThrough() (s shot, sent bool) {
 }
 
 // render decodes the picture, turns it upright and returns the images of
-// area the call asks for.
+// area to send: area, shrunk to fit the limits when it does not, then the
+// places of its fine detail, when they are few; or, when the shrinking loses
+// more, the parts that hold the detail at scale 1: in its place when they are
+// all of it, and after it otherwise, when those are few.
 func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	p := v.pic
 	// [LIVENESS] decoding holds 4 bytes a pixel twice over, so a huge image would take the machine's memory.
@@ -313,57 +339,71 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	if err != nil {
 		return nil, fmt.Sprintf("Cannot decode the %s image %s: %v.", p.format.name, v.args.Path, err)
 	}
-	areas, failure := v.areas(area)
-	if failure != "" {
-		return nil, failure
+	img := p.turn.turn(stored)
+	// A small region is sent enlarged, so a model does not enlarge it with a command; a whole image is sent as it is.
+	factor := 1
+	if v.args.Region != nil {
+		factor = regionFactor(area, v.t.limits)
 	}
-	return v.encodeAll(p.turn.turn(stored), areas)
+	first, err := encodeArea(img.SubImage(area).(*image.RGBA), factor, v.sendMIME(), v.t.limits)
+	if err != nil {
+		return nil, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
+	}
+	// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
+	if len(first.data) > v.t.limits.bytes {
+		return nil, describeTooManyBytes(v.args.Path, first, v.t.limits.bytes)
+	}
+	shots, lost := withDetail(img, first, v.t.limits)
+	if len(lost) == 0 {
+		return shots, ""
+	}
+	return v.withParts(img, first, lost), ""
 }
 
-// encodeAll encodes each area of img, the first shrunk to fit the limits, or
-// enlarged by the call's zoom, and the rest at full scale.
-func (v *viewing) encodeAll(img *image.RGBA, areas []image.Rectangle) ([]shot, string) {
-	mime := mimeJPEG
+// withParts returns what the call sends when first, cut from img and shrunk,
+// lost detail at lost that no place after it shows: the parts of its area at
+// scale 1 in its place, when all of them hold detail and they are few; first
+// and the parts that hold detail, when those are few; or first alone, with
+// the regions of those parts for the text to list.
+func (v *viewing) withParts(img *image.RGBA, first shot, lost []image.Rectangle) []shot {
+	width, height := img.Bounds().Dx(), img.Bounds().Dy()
+	parts := readingParts(first.area, width, height, v.t.limits)
+	held := holding(parts, lost)
+	if len(held) == len(parts) {
+		// A shrunk image that lost its detail all over shows a model nothing to read, so its parts are sent in its place.
+		if sent := partShots(img, parts, first.mime, v.t.limits); sent != nil {
+			v.inParts = true
+			return sent
+		}
+	} else if len(held) < maxSentParts {
+		// With the image before them, the parts that hold detail are then no more images than an image in parts.
+		if detail := detailShots(img, held, 1, first.mime, v.t.limits.bytes-len(first.data)); detail != nil {
+			return append([]shot{first}, detail...)
+		}
+	}
+	v.lostMost, v.regions = true, regionsOf(held, width, height)
+	return []shot{first}
+}
+
+// sendMIME is the format the call encodes an image in: a PNG for a picture
+// without loss, and a JPEG for one with it.
+func (v *viewing) sendMIME() string {
 	if v.pic.format.mime == mimePNG || v.pic.format.mime == mimeGIF {
-		mime = mimePNG
+		return mimePNG
 	}
-	// A result holds the images of a call together, so each has an equal share of its bytes.
-	budget := v.t.limits.bytes / len(areas)
-	shots := make([]shot, len(areas))
-	for i, area := range areas {
-		s, err := v.encode(img, area, mime, budget)
-		if err != nil {
-			return nil, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
-		}
-		// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
-		if len(s.data) > budget {
-			return nil, describeTooManyBytes(v.args.Path, s, budget, len(areas))
-		}
-		shots[i] = s
-	}
-	return shots, ""
-}
-
-// encode is one image of the call: area of img, shrunk to fit the limits or
-// enlarged by the call's zoom, and encoded as mime, or as a JPEG when that
-// takes more than budget bytes.
-func (v *viewing) encode(img *image.RGBA, area image.Rectangle, mime string, budget int) (shot, error) {
-	fitWidth, fitHeight := v.t.limits.fit(area.Dx(), area.Dy())
-	part := shrink(img.SubImage(area).(*image.RGBA), fitWidth, fitHeight)
-	width, height := v.t.limits.sent(area.Dx(), area.Dy(), v.args.Zoom)
-	if width > fitWidth {
-		part = enlarge(part, width, height)
-	}
-	data, sent, err := encodeWithin(part, mime, budget)
-	return shot{area: area, width: width, height: height, mime: sent, data: data}, err
+	return mimeJPEG
 }
 
 // result is the ok result of shots: a text part that describes them, then
 // each image.
 func (v *viewing) result(shots []shot, meta map[string]string) models.ToolResult {
+	if v.t.blind {
+		return okResult(v.describePicture()+"\n"+blindNotShown, meta)
+	}
 	content := []models.ContentPart{{Kind: models.ContentKindText, Text: v.describe(shots)}}
+	// A call that inspects is worked out as the call without it, so its answer is what that call sends.
 	if v.args.Inspect {
-		content[0].Text += describeInspected(shots)
+		content[0].Text += describeInspected(shots, v.call())
 		return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
 	}
 	for _, s := range shots {
@@ -372,22 +412,38 @@ func (v *viewing) result(shots []shot, meta map[string]string) models.ToolResult
 	return models.ToolResult{Status: models.ToolResultStatusOK, Content: content, Metadata: meta}
 }
 
-// describe is the text of a result: the image, then each image sent, with
-// its place in the upright image and the scale it was sent at.
+// call is the call without inspect, as the JSON a call takes.
+func (v *viewing) call() string {
+	name, _ := json.Marshal(v.args.Path)
+	if v.args.Region == nil {
+		return fmt.Sprintf(`{"path": %s}`, name)
+	}
+	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*v.args.Region))
+}
+
+// describe is the text of a result: the image, then each image sent with the
+// size and scale it was sent at, and the regions to view when the shrinking
+// lost detail all over it and its parts were not sent.
 func (v *viewing) describe(shots []shot) string {
 	var b strings.Builder
 	b.WriteString(v.describePicture())
+	what, part := "the whole image", "fine detail of image 1: "
+	if v.args.Region != nil {
+		what = "the region"
+	}
+	if v.inParts {
+		part = "part "
+		fmt.Fprintf(&b, "\nShrinking loses fine detail all over %s, so it is sent in %d parts.", what, len(shots))
+	}
 	for i, s := range shots {
-		fmt.Fprintf(&b, "\nImage %d, %s: x=%d y=%d width=%d height=%d, %s.",
-			i+1, v.label(i, len(shots)), s.area.Min.X, s.area.Min.Y, s.area.Dx(), s.area.Dy(),
-			describeSent(s.area.Dx(), s.width, s.height))
+		label := what
+		if s.detail {
+			label = part + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+		}
+		fmt.Fprintf(&b, "\nImage %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height))
 	}
-	if len(shots) > 1 {
-		b.WriteString("\nNeighboring tiles share a band a tenth of a tile wide.")
-	}
-	if zoom := v.args.Zoom; zoom > 1 && float64(shots[0].width+1) < float64(shots[0].area.Dx())*zoom {
-		fmt.Fprintf(&b, "\nA zoom of %g would pass your limit, so it is sent at this scale. "+
-			"View a smaller region to enlarge it more.", zoom)
+	if v.lostMost {
+		b.WriteString(describeLostMost(v.args.Path, v.regions))
 	}
 	return b.String()
 }
@@ -407,19 +463,4 @@ func (v *viewing) describePicture() string {
 		line += fmt.Sprintf(", turned upright by its EXIF orientation %d", p.turn)
 	}
 	return line + "."
-}
-
-// label names image i of n.
-func (v *viewing) label(i, n int) string {
-	what := "the whole image"
-	if v.args.Region != nil {
-		what = "the region"
-	}
-	switch {
-	case n == 1:
-		return what
-	case i == 0:
-		return "overview of " + what
-	}
-	return fmt.Sprintf("tile %d of %d", i, n-1)
 }

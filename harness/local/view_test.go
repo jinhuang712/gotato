@@ -37,19 +37,29 @@ func toolIDs(r models.ModelRequest) []string {
 	return ids
 }
 
-// A model that takes no images is offered no view.
-func TestAModelWithoutImagesHasNoView(t *testing.T) {
-	model := testkit.NewFakeModel(testkit.Text("ok"))
+// A model that takes no images is offered view, which tells it what the file
+// is and that it cannot see it, and sends no image.
+func TestAModelWithoutImagesIsToldItCannotSee(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
+		testkit.Text("I cannot see it"),
+	)
 	cfg, workspace := desk(t, factModel{FakeModel: model})
+	writePNG(t, filepath.Join(workspace, "wide.png"), 200, 100)
 	s := start(t, cfg)
 	defer s.close()
 	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
-	s.run(session.ID, "look", model, 1)
-	if ids := toolIDs(model.Requests()[0]); slices.Contains(ids, contract.ToolView) || !slices.Contains(ids, contract.ToolRead) {
-		t.Fatalf("tools = %v, want read and no view", ids)
+	s.run(session.ID, "look at wide.png", model, 2)
+	if ids := toolIDs(model.Requests()[0]); !slices.Contains(ids, contract.ToolView) || !slices.Contains(ids, contract.ToolRead) {
+		t.Fatalf("tools = %v, want read and view", ids)
+	}
+	result := viewResult(t, model.Requests()[1])
+	want := "wide.png: PNG, 200×100 pixels.\nNot shown: this model takes no images. Tell the person that you cannot see it."
+	if len(result) != 1 || result[0].Text != want {
+		t.Fatalf("view answered %+v, want the one text %q", result, want)
 	}
 }
 
@@ -167,8 +177,8 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 			t.Fatalf("request %d to the model without images carries %+v, want the view's text and the line %q", i+1, result, line)
 		}
 	}
-	if slices.Contains(toolIDs(first), contract.ToolView) {
-		t.Fatalf("the model without images is offered view: %v", toolIDs(first))
+	if !slices.Contains(toolIDs(first), contract.ToolView) {
+		t.Fatalf("the model without images is not offered view: %v", toolIDs(first))
 	}
 	if part := lastImage(t, sees.Requests()[2]); len(part.Data) == 0 {
 		t.Fatal("the model that takes images got the image back empty")

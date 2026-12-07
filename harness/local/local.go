@@ -119,11 +119,12 @@ func (l *Local) removeTemp() error {
 	return os.RemoveAll(l.temp)
 }
 
-// modelTools gives a model that takes images the view tool, held to the
-// largest image it reads in full.
+// modelTools gives every model the view tool: held to the largest image a
+// model that takes images reads in full, and one that says what the file is
+// and shows nothing to a model that takes none.
 func (l *Local) modelTools(facts models.ModelFacts) []models.Tool {
 	if !facts.Images {
-		return nil
+		return []models.Tool{l.sandbox.BlindView()}
 	}
 	return []models.Tool{l.sandbox.View(facts.ImageEdgePixels, facts.ImagePixels)}
 }
