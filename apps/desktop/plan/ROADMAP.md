@@ -21,7 +21,7 @@ Roadmap
 ├── Before the harness's MVP — the window as it is, proven
 │   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
 │   ├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default, a day of work named
-│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary; what the binary carries of the toolkit waits for a choice
+│   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
 │   └── ⬜ CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
 │   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
@@ -93,26 +93,25 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 
 ## CP3: Checks and measures of the window
 
-**Status**: 🟨, the offscreen tests, the live smoke test, the two scripts of measures and, since 2026-12-07, the check of the binary run; what the binary carries of the toolkit waits for the maintainer's choice
+**Status**: 🟨, the offscreen tests, the live smoke test, the two scripts of measures and, since 2026-12-07, the check of the binary run
 
 What every change to the window runs, at no cost or a cent, and what a checkpoint reads at its end, so each step shows whether the window got better or worse. It holds the tools the checkpoints share: a test of a feature belongs to the checkpoint of that feature.
 
-**Delivers** (7):
+**Delivers** (6):
 
 - ✅ The offscreen tests of the window, 103 tests and 50 pictures on 2026-12-07, which `scripts/check.sh apps/desktop` runs.
 - ✅ The live smoke test: two tasks through the offscreen window, a real Daemon and a real model.
 - ✅ `scripts/desktop-measure.sh`, which reads offscreen the frames of a reply that streams and of a scroll ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)).
 - ✅ `scripts/desktop-compare.sh apps`, which reads the memory and the CPU of the desktop apps that run ([C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps), [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps)).
 - ✅ The test of the module's boundary ([R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone)).
-- ✅ The check of the binary, `apps/desktop/binary_test.go`: the app builds with no cgo, and no file it ships asks the UI toolkit for a web page.
-- [I26: The binary carries the toolkit's code for a web view](ISSUES.md#i26-the-binary-carries-the-toolkits-code-for-a-web-view), which waits for the maintainer's choice.
+- ✅ The check of the binary, `apps/desktop/binary_test.go`: the app builds with no cgo, and no file it ships asks the UI toolkit for a web page, which is what the constraint asks since the maintainer's choice of 2026-12-07.
 
 **Exit criteria** (3):
 
 - **Objectives**
   - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): its two offscreen layers run.
 - **Constraints**
-  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): check runs.
+  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): check runs.
   - [R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone): check runs.
 
 **Measure**: `Tier 0` on every change, and the live smoke test after a change to the instruction, a tool, the Context or the stream.
@@ -189,7 +188,7 @@ A person who is not a developer installs the app on a Mac, adds a key in Setting
 **Exit criteria** (1):
 
 - **Constraints**
-  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): on macOS.
+  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): on macOS.
 
 **Measure**: `Tier 0` with a script of a first start with no key set, and the live smoke test once.
 
@@ -342,7 +341,7 @@ The checks of every checkpoint run again, a day of everyday work is carried, and
   - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): recorded.
   - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): recorded.
 - **Constraints**
-  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview)
+  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window)
   - [R5: A Client reaches the harness through its routes alone](GOALS.md#r5-a-client-reaches-the-harness-through-its-routes-alone)
 - **Do not hold the release**
   - [M3: Memory over a long stay](GOALS.md#m3-memory-over-a-long-stay)
@@ -366,6 +365,6 @@ The same app on the other two systems the front page names.
 **Exit criteria** (1):
 
 - **Constraints**
-  - [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview): on each of the two systems.
+  - [R1: One binary with no cgo and no web page in its window](GOALS.md#r1-one-binary-with-no-cgo-and-no-web-page-in-its-window): on each of the two systems.
 
 **Measure**: `Tier 0` on each system, and the live smoke test once on each.

@@ -12,7 +12,7 @@ Goals
 │   ├── ⬜ O1: The composer takes Chinese input — composed text never sends by accident
 │   └── ⬜ O6: Gotato Desktop carries a day of work
 ├── Constraints
-│   ├── ⬜ R1: One binary with no cgo and no webview
+│   ├── ⬜ R1: One binary with no cgo and no web page in its window
 │   └── ✅ R5: A Client reaches the harness through its routes alone
 ├── Measures
 │   ├── ⬜ M3: Memory over a long stay
@@ -71,7 +71,7 @@ A person who is not a developer carries a full day of everyday work in Gotato De
 
 ---
 
-#### R1: One binary with no cgo and no webview
+#### R1: One binary with no cgo and no web page in its window
 
 **Want**: Leave the native window open all day.
 
@@ -79,11 +79,11 @@ A person who is not a developer carries a full day of everyday work in Gotato De
 
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, with no webview HTML/JS surface.
+**Condition**: `cmd/gotato-desktop` compiles as one binary (`CGO_ENABLED=0`) carrying both UI Client and self-spawnable `daemon` mode, and no file the app ships asks the UI toolkit for a web page, so every screen is native UI. The maintainer set on 2026-12-07 that the constraint asks this of the app and not of the toolkit: the binary carries MyGo's own code for a web view, which the app never calls, and on macOS the toolkit opens the system's WebKit library when it starts (read in the source of `v1.0.0-beta.4`, not in a running app).
 
-**How**: `apps/desktop/binary_test.go` builds the app with `CGO_ENABLED=0`, and fails when a file the app ships asks the UI toolkit for a web page (`Tier 0`). The binary still carries the toolkit's own code for a web view, and what the constraint asks of that is open in [I26: The binary carries the toolkit's code for a web view](ISSUES.md#i26-the-binary-carries-the-toolkits-code-for-a-web-view).
+**How**: `apps/desktop/binary_test.go` builds the app with `CGO_ENABLED=0`, and fails when a file the app ships asks the UI toolkit for a web page (`Tier 0`).
 
-**Status**: ⬜
+**Status**: ⬜; the check passes on a Mac since 2026-12-07, and it is not yet seen to pass on Linux, where CI runs it, or on Windows
 
 ---
 

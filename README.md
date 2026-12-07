@@ -39,7 +39,7 @@ This page states what Gotato commits to, and one rough comparison beside it. Not
 
 A native window over the harness, for anyone who hands everyday work to an agent.
 
-- **Minimal.** It is one executable with no cgo and no webview, and every screen is native UI drawn in Go. It has four built-in tools (read, write, edit and a shell), no approval prompts, and no state for a person to tidy by hand.
+- **Minimal.** It is one executable with no cgo, and it shows no web page: every screen is native UI drawn in Go. It has four built-in tools (read, write, edit and a shell), no approval prompts, and no state for a person to tidy by hand.
 - **Light.** One more Session starts no process: a Session is a goroutine while it works and a record on disk while it waits. An idle Session leaves memory and comes back whole, and the Daemon exits when nothing holds it. Its memory and idle CPU are measured beside other desktop agent apps, and the readings are published as they are.
 - **Fast.** Typing, a streaming reply and scrolling stay smooth in a long conversation. Starting the app, opening a Session and reattaching to a Run do not wait on a load a person can see.
 - **Honest about state.** Closing the window, an upgrade or a crash loses no work: a Run goes on in the Daemon, and the window reattaches to it. A crash is recorded as it happened, and no tool is replayed blindly. What code knows as fact (the Run, the files changed, the tokens and the cost) is shown apart from what the Agent reports as its intent.

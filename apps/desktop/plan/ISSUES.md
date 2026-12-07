@@ -10,8 +10,6 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 Issues
 ├── CP2 · Documents that serve the goal
 │   └── ⬜ I8: Scripts of daily scenarios
-├── CP3 · Checks and measures of the window
-│   └── ⬜ I26: The binary carries the toolkit's code for a web view
 ├── CP4 · The window on a lit screen
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
@@ -31,7 +29,7 @@ Issues
     └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Of the 13 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is the list a day of work is judged by (`I8`), 1 waits for a choice of the maintainer (`I26`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is the list a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -44,7 +42,7 @@ Of the 13 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is 
 - found: while the goals were set, 2026-11-29
 - touches:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-- next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its first reading of 2026-12-01 is in the goals. Three things are open: both states with a visible window (the screen was locked), the reference long conversation each app holds for the second state, and a Codex desktop app, which is not on the machine.
+- next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its first reading of 2026-12-01 is in the goals. Four things are open: both states with a visible window (the screen was locked), the reference long conversation each app holds for the second state, a Codex desktop app, which is not on the machine, and how much of the window's memory the system's WebKit library takes on macOS, which the toolkit opens when it starts.
 
 ---
 
@@ -152,22 +150,6 @@ Of the 13 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is 
 - touches:
   - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.
-
----
-
-## I26: The binary carries the toolkit's code for a web view
-
-- status: ⬜ open, waits for the maintainer's choice
-- checkpoint: [CP3: Checks and measures of the window](ROADMAP.md#cp3-checks-and-measures-of-the-window)
-- type: task
-- why: [R1: One binary with no cgo and no webview](GOALS.md#r1-one-binary-with-no-cgo-and-no-webview) asks for a binary with no webview. Since 2026-12-07 `apps/desktop/binary_test.go` holds what the app's own source shows: the app builds with `CGO_ENABLED=0`, and no file it ships asks the UI toolkit for a web page, as its one window sets `Content`. The binary carries the toolkit's code for a web view all the same, because the toolkit's window type links it in. The readings are of 2026-12-07, with MyGo `v1.0.0-beta.4`.
-  - A build for macOS holds the name `WKWebView`, one for Linux `WebKitGTK`, and one for Windows `WebView2`.
-  - On macOS the toolkit opens the system's WebKit framework when it starts, whether a page is shown or not; this was read in its source and not in a running app.
-  - The toolkit's guide says an app whose windows all show native UI needs no WebKitGTK on Linux and no WebView2 Runtime on Windows, and its build tag `mygo_nowebview` leaves the code out of a build for Windows alone.
-- found: when the check of the binary was written, 2026-12-07
-- touches:
-  - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-- next: The maintainer decides what R1 asks. If it asks that the app opens no web page, the test holds it, R1's condition says so and this issue closes. If it asks that the binary carries no code for one, macOS and Linux need a change in the toolkit, and the build for Windows takes the tag.
 
 ---
 
