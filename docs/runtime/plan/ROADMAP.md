@@ -30,7 +30,7 @@ Roadmap
 ├── ⬜ CP8: Tools and their results — what a canceled or late call printed, a result held once
 ├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a fork from an earlier Message, a lighter warm Session
 ├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
-├── ⬜ CP11: Examples and a first agent — runnable examples, the time to a first agent
+├── 🟨 CP11: Examples and a first agent — runnable examples, the time to a first agent
 ├── ⬜ CP12: The 0.4.0 release — the five libraries on one train, the guides on the new paths
 └── ⬜ CP13: What an operator sees — an instance read beyond Go
 ```
@@ -338,13 +338,14 @@ The Context's budgets count at the provider's rate, and a long Session stays lea
 
 ## CP11: Examples and a first agent
 
-**Status:** ⬜
+**Status:** 🟨, the examples built on 2026-12-08; the time to a first agent needs developers new to Gotato
 
 A Go developer who has never seen Gotato runs an agent in their own program from an example, and the time it takes is measured.
 
 **Delivers:**
 
-- Runnable examples, which [FEATURES.md](../FEATURES.md) lists under *Later, if needed*: one-shot use, a persistent Session, compaction, forks and dynamic tools.
+- ✅ Runnable examples, which `go test` runs and the package documentation shows, each with public packages alone and a Model written in a few lines: one-shot use (`core`, `Example`), a persistent Session (`ExampleRunner_Run_persistent`), a compaction (`ExampleRunner_Compact`), a fork (`ExampleRunner_Fork`) and tools loaded on demand (`ExampleWithToolSet`).
+- The idea [A first Runner takes ten lines that say nothing of the agent](TODO.md#p3idea-a-first-runner-takes-ten-lines-that-say-nothing-of-the-agent), which the examples showed.
 
 **Exit criteria:**
 

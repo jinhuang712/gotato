@@ -1668,6 +1668,7 @@ A small program builds an agent with a model and nothing else, and runs it in-pr
 **Stories:**
 
 - A developer runs an agent in a short program with a model, and nothing else is needed. The package example writes its model in a few lines.
+- A developer copies a runnable example out of the package documentation: a Session that outlives its Runner, a compaction, a fork, or tools the model loads on demand.
 
 ### F14.2: Layers that import only downward
 
@@ -1790,7 +1791,6 @@ Every error answers three questions where it is made: its code says what happene
 - **Telemetry adapters:** a package that maps an instance's Events onto OpenTelemetry, when teams stop writing their own.
 - **Provider rate-limit information:** limits, remaining calls and reset time with the usage, when a service needs to pace itself.
 - **Idempotency keys:** a repeated request ID not run twice, when a caller cannot avoid repeats.
-- **Examples:** one-shot use, a persistent Session, compaction, forks and dynamic tools, once the API settles.
 - **A token budget per Run:** a stop at the end of a Turn does it today; a built-in one if many teams write the same.
 - **Filtering the Session list:** by owner or metadata, when a service needs it beyond paging.
 - **Loading only the recent Transcript:** a load already starts at the last Checkpoint; less, when a measurement shows the cost.

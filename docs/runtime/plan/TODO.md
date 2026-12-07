@@ -36,3 +36,11 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 - status: open
 - found: closing I8, the Context estimate that counted the text twice, on 2026-12-03.
 - related: [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), [B8: Memory per task](GOALS.md#b8-memory-per-task)
+
+### [P3][IDEA] A first Runner takes ten lines that say nothing of the agent
+
+- description: Writing the runnable examples showed where a developer new to Gotato stumbles. No public Model or stream of a fixed script exists, so every example writes about 20 lines of one. A store that is both Records and Liveness is named twice in `store.Store{Records: f, Liveness: f}`. A Runner with one Agent needs `profile.NewRegistry(nil)` and a registration before `host.New`. And a fork answers its Session's ID as `ID` where a Run answers `SessionID`. Open: which of them earns a call of its own under *Keeping it small*, since each adds a name to learn; the timed sessions of [M4: Time to a first agent](GOALS.md#m4-time-to-a-first-agent) would say.
+- created: 2026-12-08
+- status: open
+- found: writing the examples of `runtime/host` and `core` on 2026-12-08.
+- related: [F14: Library](../FEATURES.md#f14-library), [M4: Time to a first agent](GOALS.md#m4-time-to-a-first-agent)
