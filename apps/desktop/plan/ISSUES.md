@@ -10,7 +10,6 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 Issues
 ├── CP4 · The window on a lit screen
 │   ├── ⬜ I2: A baseline of the four desktop apps
-│   ├── ⬜ I3: A frame-time probe
 │   └── ⬜ I11: A first run on screen with a real model
 ├── CP5 · Conversation
 │   ├── ⬜ I18: A link or a path in the conversation cannot be clicked
@@ -29,7 +28,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 11 issues, 3 are checks and measures (`I2`, `I10` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 7 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -43,20 +42,6 @@ Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is 
 - touches:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 - next: `scripts/desktop-compare.sh apps` reads the processes, footprint, resident memory and CPU of the apps that run, and its first reading of 2026-12-01 is in the goals. Four things are open: both states with a visible window (the screen was locked), the reference long conversation each app holds for the second state, a Codex desktop app, which is not on the machine, and how much of the window's memory the system's WebKit library takes on macOS, which the toolkit opens when it starts.
-
----
-
-## I3: A frame-time probe
-
-- status: ⬜ open
-- checkpoint: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen)
-- type: test
-- why: Measures [M5](GOALS.md#m5-frame-time-while-a-reply-streams) and [M6](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls) need frame render timings during streaming and 1,000-message scrolling (`Tier 0`).
-- found: while the goals were set, 2026-11-29
-- touches:
-  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
-  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- next: A build with the `e2e` tag links the toolkit's automation plugin, and with `MYGO_FRAME_STATS=all` it logs every frame of the real window while a script drives it; a first run of 2026-12-01 is in [M5](GOALS.md#m5-frame-time-while-a-reply-streams). Owed: the probe as one script that plays the streaming and the scroll pass and reads the 95th percentile, run with the screen unlocked so that frames are shown.
 
 ---
 
@@ -92,7 +77,7 @@ Of the 12 issues, 4 are checks and measures (`I2`, `I3`, `I10` and `I11`), 1 is 
 - status: ⬜ open
 - checkpoint: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen)
 - type: test
-- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion, the frame interval), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven. On 2026-12-07 the window moved to the retained views of the toolkit's 1.0 beta, and nothing of the moved window has been seen on a screen.
+- why: The app was built with no API key on the machine and with no window on screen, and its checks use a fake model and an offscreen window. On 2026-11-30 the maintainer opened the app with a real model: a reply streamed and a `bash` call ran. On 2026-12-01 a build with the toolkit's automation plugin was driven on the machine's screen with `claude-haiku-5-5`: two tasks that wrote files and ran a command, every Settings page, the context ring and the Context view, and a hard kill of the Daemon in the middle of a command, after which the window brought a Daemon back in 9 seconds and showed the call as interrupted. The screen was locked during that run, so nothing was displayed. What a person sees on a lit screen (motion), the light theme (its switch was pressed, and a later picture of the window was still dark), the system's menus and context menus, a real input method, and the folder and save dialogs are still unproven. On 2026-12-07 the window moved to the retained views of the toolkit's 1.0 beta. On 2026-12-08 the frame probe drove the moved window on a lit screen, which showed its frames ([M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams), [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls)), and no person has worked in it there yet.
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)

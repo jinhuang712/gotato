@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the window are checked on macOS, Windows and Linux; every result so far was taken on a Mac with Apple silicon, the offscreen tests also run on Linux in CI, and each result names its date and its machine. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30, 2026-12-01 and 2026-12-07, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
+The goals of the window are checked on macOS, Windows and Linux; every result so far was taken on a Mac with Apple silicon, the offscreen tests also run on Linux in CI, and each result names its date and its machine. One constraint is met. The measures and the comparisons carry first readings of 2026-11-30, 2026-12-01, 2026-12-07 and 2026-12-08, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: Gotato Desktop measures first. The goals of the harness, and the evaluation framework that the metrics named here (`D5.S8`) come from, are in [docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md).
 
 ---
 
@@ -16,8 +16,8 @@ Goals
 │   └── ✅ R5: A Client reaches the harness through its routes alone
 ├── Measures
 │   ├── ⬜ M3: Memory over a long stay
-│   ├── ⬜ M5: Frame time while a reply streams
-│   └── ⬜ M6: Frame time while a long conversation scrolls
+│   ├── ⬜ M5: Frame time while a reply streams — read on a Mac's screen on 2026-12-08
+│   └── ⬜ M6: Frame time while a long conversation scrolls — read on a Mac's screen on 2026-12-08
 └── Comparisons
     ├── ⬜ C1: Memory against desktop agent apps
     └── ⬜ C2: Idle CPU against desktop agent apps
@@ -145,7 +145,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: `MYGO_FRAME_STATS` records frame times while streaming into a 1,000-message conversation (`Tier 0` UI probe, `D5.S7`).
+**How**: `scripts/desktop-frames.sh` opens the real window on a lit screen and streams a reply from a fake provider into a 1,000-message conversation, and `MYGO_FRAME_STATS` logs each frame (`Tier 0` UI probe, `D5.S7`). It runs with the maintainer's leave, since the window opens on the machine's screen.
 
 **Formula**:
 
@@ -153,7 +153,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: the bindings, the layout and the painting of one frame of a 1,000-message conversation while a reply streams cost 0.70 ms at the median and 1.6 ms at the 95th percentile on the CPU, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine. The move itself had brought 6.3 ms and 19.6 ms, since a row of the list was sized by its text, which was put right that day. In the real window before the move, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
+**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the real window on the lit screen of a Mac with an M5 Pro: 8.96 ms at the 95th percentile and 8.33 ms at the median, which is 120 frames a second, over the 1,093 frames of a reply of 4,369 bytes that streamed into a conversation of 1,000 messages, a piece every 10 ms. The work of a frame before it is handed to the screen took 0.3 ms at the median and 0.8 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.70 ms and 1.6 ms for that work on 2026-12-07, after the window moved to the toolkit's retained views, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine. Not yet read: the reply of a real model, whose pieces come unevenly, and Linux and Windows
 
 ---
 
@@ -166,7 +166,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 
-**How**: `MYGO_FRAME_STATS` records frame times scrolling end-to-start through a 1,000-message conversation (`Tier 0` UI probe, `D5.S7`).
+**How**: `scripts/desktop-frames.sh` turns the wheel from the end to the start of a 1,000-message conversation in the real window on a lit screen, and `MYGO_FRAME_STATS` logs each frame (`Tier 0` UI probe, `D5.S7`).
 
 **Formula**:
 
@@ -174,7 +174,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: one frame while a 1,000-message conversation scrolls costs 0.12 ms at the median and 0.21 ms at the 95th percentile on the CPU, where the window before the move cost 3.3 ms and 6.3 ms that day on the same machine. The frame interval on a screen is not measured
+**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the same window and screen: 9.88 ms at the 95th percentile and 8.00 ms at the median over the 2,216 frames of a conversation of 1,002 messages scrolled from its end to its start, with a wheel event of 80 points every 8 ms, so a frame came for each event. The work of a frame before it is handed to the screen took 0.2 ms at the median and 1.0 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.12 ms and 0.21 ms for that work on 2026-12-07, where the window before its move to the toolkit's retained views cost 3.3 ms and 6.3 ms that day on the same machine. Not yet read: Linux and Windows
 
 ---
 
