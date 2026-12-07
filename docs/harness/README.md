@@ -60,6 +60,7 @@ Start with [plan/ROADMAP.md](plan/ROADMAP.md) and [plan/ISSUES.md](plan/ISSUES.m
 - [plan/decisions/README.md](plan/decisions/README.md): The choices made and the ones not taken.
 - [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md): How the Clients, the Daemon cluster, and Gotato Runtime fit together.
 - [specs/eval.md](specs/eval.md): How the evaluation pipeline in `/eval/` runs a task and reads what happened.
+- [specs/events-and-notices.md](specs/events-and-notices.md): Every kind of Event and of notice, and what of each Event reaches the model.
 - [CHANGELOG.md](CHANGELOG.md): What changed in each release.
 - [../../apps/desktop/AGENTS.md](../../apps/desktop/AGENTS.md): Module rules of the harness and the app (extending [../../AGENTS.md](../../AGENTS.md)).
 

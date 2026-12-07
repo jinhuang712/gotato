@@ -64,7 +64,8 @@ The backend comes first.
 - **Decided (2026-12-07, the maintainer), a stopped Run**: one stop of a Run is one fact, so its notice is triggered by the Run's end as canceled and not by the request to stop, and a Run has one.
 - **Proposed, not decided**: the part keeps how far it has read the Events and refuses a second notice of the same cause and kind, so a letter is neither lost when the Daemon stops between the Event and the notice nor written twice; a notice names the Event that caused it, which the runtime keeps today for its own notices alone; and a notice keeps its data, such as the two models of a change, beside the text the model read.
 - **Open**: whether the model is shown the part of a reply the person saw before the stop; whether a message from another Session goes through the same part ([CP11: Many agents](ROADMAP.md#cp11-many-agents)); and a change of effort, rules or skills, which the maintainer has not chosen. The harness names its signals to a Client notices too (`contract.Notice`), another thing under the same name.
-- **Next**: the table of notices, a row for each with what triggers it and its text, whose first rows are a change of model and a stopped Run; then the part itself, the two defects of a second stop, and a conversation with a real model for each row.
+- **Written (2026-12-07)**: every kind of Event and of notice, with what of each Event reaches the model, in one page ([specs/events-and-notices.md](../specs/events-and-notices.md)); no test holds it to the code yet.
+- **Next**: the text of the stopped Run's notice, which the maintainer reads before it is built; one place in the code where the harness's notices and the Events that trigger them are declared together, with a test that holds the page to it; then the part itself, the two defects of a second stop, and a conversation with a real model for each notice.
 - **For**: [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices).
 
 ## Deferred discussions

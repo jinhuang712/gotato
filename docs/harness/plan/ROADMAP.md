@@ -349,7 +349,7 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 
 **Delivers** (5):
 
-- An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context ([Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of)).
+- ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
 - The gaps the maintainer chooses from the inventory, each told to the model.
 - The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text.
 - A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07.

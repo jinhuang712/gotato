@@ -1,0 +1,128 @@
+# Events and notices
+
+Every kind of Event the runtime publishes, every kind of notice a model is sent, and what of each Event reaches the model. How Events are numbered, written and streamed is in the runtime's [specs/events.md](../../runtime/specs/events.md), and how a Context is built in its [specs/context.md](../../runtime/specs/context.md).
+
+## TL;DR
+
+- An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 46 kinds.
+- 32 of them are stored, and they are every kind of line a Record holds: 20 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 3 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
+- A **notice** is a message to the model that says what the user did not say ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as two Events.
+- The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
+- 3 kinds of notice are built and 1 more is decided. The harness holds the rule of which notices exist; the runtime gives the notice and sends 2 of its own.
+
+## From a fact to the model
+
+The tree shows the one path a fact takes to a model.
+
+```text
+A fact happens, or a condition becomes true
+└── the runtime writes an Event
+    └── the harness reads it, or is handed the condition, and writes a notice by its table of notices
+        └── the notice is registered: notice_queued
+            └── before the next model call it is delivered: notice_committed
+                └── the Context holds it as tagged text, after the Message it follows
+```
+
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. It is planned; today the harness writes its one notice where a Run is started.
+
+## Stored Events that are facts
+
+A rebuild of a Session reads these 20 kinds. The table says when each is published and what of it reaches the model.
+
+| Kind | Published when | What reaches the model |
+|---|---|---|
+| `session_created` | a Session begins; a load can start here | nothing |
+| `session_claimed` | an Instance takes the Session to write it | nothing |
+| `session_released` | the Instance lets go | nothing |
+| `metadata_changed` | a key of the metadata changes, such as the title or the model | nothing; a change of model is told by the notice `model_changed`, which the harness writes from a comparison and not from this Event |
+| `run_started` | a Run begins | nothing |
+| `run_ended` | a Run settles as completed, canceled, past its deadline or failed | nothing today; decided on 2026-12-07: a notice when the Run ends as canceled |
+| `message_queued` | a message waits for the Loop | nothing until it is committed |
+| `message_committed` | a user message enters the Transcript | the message |
+| `message_dropped` | a waiting message is dropped | nothing |
+| `notice_queued` | a notice is handed in | nothing until it is committed |
+| `notice_committed` | a notice enters the Transcript | the notice, as text in a `<notice>` tag |
+| `reply_ended` | a reply finishes | the reply; one cut at the output limit is followed by the notice `continue`, where a Run allows it |
+| `reply_cut_off` | a reply's stream breaks, and the text so far is kept | nothing: a Cut-off reply is never sent to a model |
+| `reply_part_kept` | a part of a reply under way is stored | nothing |
+| `tool_started` | a tool call begins | nothing of its own; a call left open when its Instance stopped is answered at the next Run by a fixed text |
+| `tool_result_committed` | a Tool Result enters the Transcript | the result |
+| `tool_loaded` | a tool's definition is loaded | the definition, among the request's tools |
+| `tool_unloaded` | a tool's definition is unloaded | the definition is gone; a later call of the tool is answered by a fixed text |
+| `segment_closed` | history is closed into a Segment | the Segment, in place of the Messages it closes |
+| `compaction_ended` | a compaction finishes; a load can start here | nothing of its own |
+
+## Stored Events that are log entries
+
+The Record keeps these 12 kinds, and a rebuild does not read them.
+
+| Kind | Published when | What reaches the model |
+|---|---|---|
+| `turn_started` | a Turn begins | nothing |
+| `turn_ended` | a Turn ends, with its usage | nothing |
+| `context_built` | a Context is built, with its parts | nothing |
+| `reply_started` | a reply begins | nothing |
+| `model_retried` | a model request is sent again | nothing |
+| `tool_ended` | a tool call ends, with its status and time | nothing; the result carries the status |
+| `tool_result_spilled` | the whole text of a large result is moved out of the Context | the start of the result and a line that says how to read the rest |
+| `message_rejected` | a message is refused | nothing |
+| `abort_requested` | a stop of the Run is asked for | nothing; a call the stop cut carries the text `context canceled` |
+| `compaction_started` | a compaction begins | nothing |
+| `compaction_failed` | a compaction fails | nothing |
+| `extension_failed` | an extension fails | nothing |
+
+## Events that are not stored
+
+A delta is only sent on a stream, and an Instance Event happens where no Claim is held. None of the 14 reaches the model.
+
+| Class | Kinds |
+|---|---|
+| delta (3) | `text_delta`, `reasoning_delta`, `tool_progress` |
+| Instance, of the agent (2) | `session_unloaded`, `events_skipped` |
+| Instance, of the host (9) | `run_requested`, `run_waiting`, `run_rejected`, `session_fenced`, `liveness_lapsed`, `session_deleted`, `session_loaded`, `session_saved`, `store_write_failed` |
+
+## Notices
+
+A notice has a kind, a source and a text. The table lists every kind that is built or decided, with what triggers it.
+
+| Kind | Written by | Triggered by | Text | Status |
+|---|---|---|---|---|
+| `continue` | the runtime | an Event: a reply cut at the output limit before it acted | "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer." | ✅, off by default |
+| `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
+| `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *one* to *another*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
+| a stopped Run, its kind not named yet | the harness | an Event: `run_ended` with the status canceled, so a Run has one however many times a stop was asked for | not written yet | ⬜ decided on 2026-12-07 |
+| a kind of a service's own | a service or an extension | theirs | theirs | ✅ |
+
+Three more facts hold for every notice.
+
+- **Reserved kinds.** `continue` and `time_away` are the runtime's, and a notice of a service that names one is refused.
+- **Sources.** A notice says who wrote it: `gotato` for the runtime's own, `service` for a service's, an extension's and, today, the harness's.
+- **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` alone, and a service cannot.
+
+A change of effort, of rules or of skills is told to no model today, and no notice for it is decided.
+
+## Fixed texts in a Tool Result
+
+Some facts reach the model as the text of a result and not as a notice, because they are about one call. The table lists the fixed ones.
+
+| When | Text |
+|---|---|
+| the Instance stopped while the call ran | "The instance running this tool stopped before the tool finished. Whether the tool took effect is unknown." |
+| the Instance stopped before the call started | "This tool call was not run: the instance stopped before it started." |
+| the call named a tool that was not loaded | "*The tool* was not loaded, so this call did not run. It is loaded now; call it again." |
+| the result was too large to keep in the Context | "[Result cut: *size*, *n* pages. Read it page by page with read_result(ref=*the ref*, page=1); the preview is only the start of page 1.]" |
+| the Run was stopped while the call ran | `context canceled`, the error's own text and not a sentence of ours |
+
+## What a notice looks like
+
+In the Record a notice is two Entries: `notice_queued` holds its kind, its source and its text, and `notice_committed` holds the Message of the role `notice` and the number of the first. In the Context it is that Message, its text inside a tag that names the kind, such as `<notice kind="model_changed">`. The system text tells the model that text inside the tags `notice`, `segment`, `tool_calls` and `recap` is written by the system, and text that imitates one of them in a user's words or a result is escaped.
+
+Each of the three wire APIs sends a notice as tagged text in a user turn. Some models take a system message in the middle of a conversation, which is planned as the way to send a notice where a model takes it; it is I7: A notice goes as user text to a model that takes a system message in mid-conversation, among the issues of the model layer.
+
+## A namesake
+
+The harness also names its signals to a Client notices: a line on the Daemon's events route that tells a Client to read something again. Its kinds are `sessions`, `tasks` and `catalog`. It is not a message to a model and is in no Record.
+
+## Keeping this page true
+
+The kinds, classes, layers and texts on this page were read from the code on 2026-12-07: the Events of the agent and of the host, the layers the Record gives them, and the notices of the runtime and of the harness. No test holds the page to the code yet, so a new kind of Event or notice is added here by hand in the same change.
