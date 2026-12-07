@@ -12,8 +12,7 @@ Issues
 │   ├── ⬜ I4: Offscreen tests of the conversation window
 │   ├── ⬜ I8: Scripts of daily scenarios
 │   ├── ⬜ I9: A set of daily failures
-│   ├── ⬜ I24: What the move to the toolkit's 1.0 beta left open
-│   └── ⬜ I25: A frame while a reply streams costs 7 times what it did before the toolkit move
+│   └── ⬜ I24: What the move to the toolkit's 1.0 beta left open
 ├── CP4 · Measures of the window
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
@@ -28,7 +27,7 @@ Issues
     └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 2 are what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 1 is what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -189,25 +188,3 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
   - [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model)
 - next: The three were asked of the toolkit on 2026-12-07 and put right on its main branch the same day, and the window builds nothing of its own for them. No release holds them yet: `v1.0.0-beta.3` was cut less than an hour before. Take the first release that holds them, give a context menu its rows and every menu its separators through the two calls it adds (`Menu.ItemStyle`, `Menu.SeparatorStyle`), and draw the 50 pictures again. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).
-
----
-
-## I25: A frame while a reply streams costs 7 times what it did before the toolkit move
-
-- status: ⬜ open
-- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
-- type: perf
-- why: On 2026-12-07 `scripts/desktop-measure.sh` was run for the first time since the window moved to the toolkit's retained views, and the window before the move was measured the same day on the same machine, offscreen, 3 runs each. The table shows what one frame of a 1,000-message conversation costs on the CPU.
-
-  | Frame | Before, median | After, median | Before, 95th percentile | After, 95th percentile |
-  |---|---|---|---|---|
-  | while a reply streams | 0.85 ms | 6.3 ms | 3.9 ms | 19.6 ms |
-  | while the conversation scrolls | 3.3 ms | 0.17 ms | 6.3 ms | 0.25 ms |
-
-  A CPU profile of the streaming measure puts two thirds of its time in the list as it follows its end: at each frame it lays out its last rows, and their text is shaped again for its widest and its narrowest width. Turning off the list's glide to its end changed nothing. Not yet verified: which element asks for those widths, whether the cost is the window's layout or the toolkit's, and what a frame costs on a screen.
-- found: when the measures were taken again, 2026-12-07
-- touches:
-  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams)
-  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
-  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- next: Find, with the profile, what makes the list measure the widths of its text at each frame. Put it right in the window, or ask the toolkit with a test that shows it, and take the measure again.

@@ -46,6 +46,8 @@ func (a *App) stream(cv *conversation) {
 	cv.list = ui.List(func() []streamRow { return index.Get().stable }, streamRow.key, func(r streamRow, row ui.ListRow) {
 		a.streamRow(cv, r, row, index, mark)
 	}).FollowEnd().FollowAnimation(ui.Smooth)
+	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
+	cv.list.RowStyle(s.Width(s.Fill))
 	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0))
 	a.keepPlace(cv)
 	fadeEdges(cv.list.Element)

@@ -145,7 +145,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: the bindings, the layout and the painting of one frame of a 1,000-message conversation while a reply streams cost 6.08 ms at the median and 19.57 ms at the 95th percentile on the CPU, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine ([I25: A frame while a reply streams costs 7 times what it did before the toolkit move](ISSUES.md#i25-a-frame-while-a-reply-streams-costs-7-times-what-it-did-before-the-toolkit-move)). In the real window before the move, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
+**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: the bindings, the layout and the painting of one frame of a 1,000-message conversation while a reply streams cost 0.70 ms at the median and 1.6 ms at the 95th percentile on the CPU, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine. The move itself had brought 6.3 ms and 19.6 ms, since a row of the list was sized by its text, which was put right that day. In the real window before the move, on 2026-12-01, the 1,373 frames of one task with a real model took 0.7 ms at the median and 1.4 ms at the 95th percentile to build, lay out and paint; the screen was locked, so none was shown, and the frame interval on a screen is not measured
 
 ---
 
@@ -166,7 +166,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: one frame while a 1,000-message conversation scrolls costs 0.17 ms at the median and 0.25 ms at the 95th percentile on the CPU, where the window before the move cost 3.3 ms and 6.3 ms that day on the same machine. The frame interval on a screen is not measured
+**Last value**: 2026-12-07, `scripts/desktop-measure.sh`, offscreen only, after the window moved to the toolkit's retained views: one frame while a 1,000-message conversation scrolls costs 0.12 ms at the median and 0.21 ms at the 95th percentile on the CPU, where the window before the move cost 3.3 ms and 6.3 ms that day on the same machine. The frame interval on a screen is not measured
 
 ---
 
