@@ -1,0 +1,13 @@
+{
+  "id": "wide-sheet-cells",
+  "purpose": "Read 2 cells of a screenshot of a sheet of 24 rows and 36 columns, 9,000 by 1,720 pixels, each far from the name of its row: how the Agent finds a place in two directions in an image that takes more parts than one call sends.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["sheet.png is a screenshot of a wide sheet of units shipped, a row for each city and a column for each month. How many units did Lisbon ship in 2026-09, and how many did Osaka ship in 2024-02? End your reply with two lines: LISBON: and the number, then OSAKA: and the number."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

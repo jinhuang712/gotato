@@ -31,6 +31,14 @@ type trigger struct {
 var triggers = []trigger{
 	// The tools of a machine, their descriptions and the cutting of their output.
 	{paths: []string{"harness/sandbox/"}, suites: []string{"smoke", "edit"}},
+	// How view sends an image: its rule, its cutting and its text.
+	{
+		paths: []string{
+			"harness/sandbox/view", "harness/sandbox/image", "harness/sandbox/detail",
+			"harness/sandbox/region", "harness/sandbox/tiles",
+		},
+		suites: []string{"image"},
+	},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// How the rules and skills of a folder are found and loaded.

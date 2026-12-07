@@ -1,0 +1,13 @@
+{
+  "id": "long-list-failures",
+  "purpose": "Name the 5 rows that say FAIL in a screenshot of 120 rows, 1,290 by 8,000 pixels, which no shrunk image shows: how many requests a long image takes, whether the Agent cuts it up itself, and whether it views a row again.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["page.png is a long screenshot of a list of nightly checks. Each row has a row number, the code of a check, which is 8 characters such as ABCD-2345, and OK or FAIL. Which checks say FAIL? End your reply with one line: FAILED: and their codes, top to bottom, separated by spaces."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

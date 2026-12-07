@@ -1,0 +1,13 @@
+{
+  "id": "chart-crossing",
+  "purpose": "Name the month in which one line of a chart of 3 first passes another, and the number printed at its point, in 13-pixel print: whether the Agent reads a legend, lines that nearly meet and small numbers together, in an image its model reads whole.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["chart.png is a line chart of orders by channel. In which month does the Web line first rise above the Store line, and what number is printed at the Web line's point for that month? End your reply with two lines: MONTH: and the month, then VALUE: and the number."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

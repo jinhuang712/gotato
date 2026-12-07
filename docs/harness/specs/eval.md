@@ -109,6 +109,7 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 |---|---|
 | Documents, a test, test data, any other code | no trial |
 | A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` |
+| How `view` sends an image (its files in `harness/sandbox/`) | `image` too |
 | A protocol tool or the instruction | `smoke` |
 | How the rules and skills of a folder are found (`harness/registry/`) | `configuration` |
 | The Context, compaction, caching | `context` |
@@ -121,7 +122,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 12 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, and 1 added on 2026-12-04 with `view`. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 17 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, and 5 added on 2026-12-07, each an image that is hard in another way. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -137,3 +138,8 @@ The set is small and varied: each task is of another kind and is there for the c
 | Sort a Downloads folder of 19 files into 5 folders | `sort-downloads` | everyday, files | whether a file is opened when its name does not say what it is; files kept, none left behind |
 | Answer 3 questions from a lease whose addendum changes one answer | `read-a-lease` | everyday, a document | whether the Agent reads to the end of a document |
 | Name the code in 14-pixel print in a corner of a scan of 4,032 by 3,024 pixels | `receipt-small-print` | everyday, an image | how the Agent gets to a detail an overview cannot read: the detail `view` sends with the image, views of a region, inspections, or shell commands |
+| Name the 5 rows that say FAIL in a screenshot of 120 rows, 1,290 by 8,000 pixels | `long-list-failures` | everyday, an image | how many requests a long image takes; whether the Agent cuts it up itself, and views a row again |
+| Read 2 cells of a screenshot of a sheet of 24 rows and 36 columns, 9,000 by 1,720 pixels | `wide-sheet-cells` | everyday, an image | how a place is found in two directions, in an image that takes more parts than one call sends |
+| Name the month in which one line of a chart first passes another, and the number at its point | `chart-crossing` | everyday, an image | whether a legend, lines that nearly meet and 13-pixel numbers are read together |
+| Read the number and the total of an invoice in a photo stored sideways, askew and with grain | `sideways-photo` | everyday, an image | whether a photo is turned upright and read with no command |
+| Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows | `diagram-callers` | everyday, an image | whether an arrow is followed to its head and its label read, across the parts the image is sent in |

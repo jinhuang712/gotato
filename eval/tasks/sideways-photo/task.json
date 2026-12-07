@@ -1,0 +1,13 @@
+{
+  "id": "sideways-photo",
+  "purpose": "Read the number and the total of an invoice in a photo stored sideways, askew, under uneven light and with grain: whether a JPEG is turned upright by its EXIF orientation and read as a photo is, with no command.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["invoice.jpg is a photo of an invoice. What is its invoice number, and what is the total due? End your reply with two lines: INVOICE: and the number, then TOTAL: and the amount."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

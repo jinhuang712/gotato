@@ -1,0 +1,13 @@
+{
+  "id": "diagram-callers",
+  "purpose": "Name the 3 services that call one service in a diagram of 12 boxes and 14 arrows, each with its protocol in 14-pixel print, where 2 arrows leave that service: whether the Agent follows an arrow to its head and reads its label, across the parts the image is sent in.",
+  "suites": ["image"],
+  "limit_seconds": 300,
+  "prompts": ["services.png is a diagram of services, with an arrow from each service to a service it calls and the protocol beside the arrow. Which services call billing directly, and by which protocol does each call it? End your reply with one line: CALLERS: and each as name=protocol, separated by commas."],
+  "counts": [
+    {"name": "view_calls", "tool": "view"},
+    {"name": "region_views", "tool": "view", "args": "\"region\"\\s*:"},
+    {"name": "inspections", "tool": "view", "args": "\"inspect\"\\s*:\\s*true"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}
