@@ -97,8 +97,16 @@ func measuredBinary(t *testing.T) string {
 	if bin := os.Getenv(measureBinEnv); bin != "" {
 		return bin
 	}
+	return buildProgram(t)
+}
+
+// buildProgram builds the program with cgo off and the build flags given,
+// and returns its path.
+func buildProgram(t *testing.T, flags ...string) string {
+	t.Helper()
 	bin := filepath.Join(t.TempDir(), "gotato-desktop")
-	build := exec.Command("go", "build", "-o", bin, "./cmd/gotato-desktop")
+	args := append(append([]string{"build"}, flags...), "-o", bin, "./cmd/gotato-desktop")
+	build := exec.Command("go", args...)
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build the program: %v\n%s", err, out)
@@ -128,7 +136,14 @@ func startDaemonProcess(t *testing.T, bin string) (*measuredDaemon, time.Duratio
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
-	run := filepath.Join(home, "run")
+	return startDaemonIn(t, bin, home, filepath.Join(home, "run"))
+}
+
+// startDaemonIn starts bin as a Daemon of the home directory, with its
+// socket in run, no key in its environment and no login shell, and returns
+// once it answers on its socket, with how long that took.
+func startDaemonIn(t *testing.T, bin, home, run string) (*measuredDaemon, time.Duration) {
+	t.Helper()
 	env := []string{"HOME=" + home, client.EnvRunDir + "=" + run, "PATH=" + os.Getenv("PATH"), "SHELL=", "TMPDIR=" + os.TempDir()}
 	for _, p := range catalog.Embedded().Providers {
 		for _, name := range p.Env {
