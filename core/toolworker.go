@@ -5,21 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
 // runTool is one worker: it executes one planned Tool call and reports its
-// progress and its result on signals. abandon releases a send nobody will
-// receive. At the call's ToolCallDeadline it stops waiting and reports the
-// call as timed out, with its outcome unknown.
-func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- toolSignal, abandon <-chan struct{}) {
+// progress and then exactly one result on signals. Once the call's ctx ends,
+// by the Run's end or its ToolCallDeadline, it waits only the grace of
+// Limits.endedCallGrace for what the Tool returns.
+func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- toolSignal) {
 	toolCtx, toolCancel := boundedContext(ctx, a.def.limits.ToolCallDeadline)
 	defer toolCancel()
 	progress := newToolProgress(func(text string) {
 		select {
 		case signals <- toolSignal{index: plan.index, update: true, text: text}:
-		case <-abandon:
 		case <-toolCtx.Done():
 		}
 	})
@@ -27,52 +27,45 @@ func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- too
 	// [LIMITATION] Go cannot stop a goroutine: a Tool that ignores ctx runs on until Execute returns, as after an Abort.
 	go func() {
 		result, err := executeToolSafely(toolCtx, plan.tool, plan.use, progress)
-		done <- toolExecution{result, err}
+		done <- toolExecution{result: result, err: err, late: toolCtx.Err() != nil}
 	}()
-	executed, ok := awaitTool(ctx, toolCtx, done)
-	if !ok {
-		return
-	}
-	result := a.toolCallResult(ctx, toolCtx, plan, executed)
-	select {
-	case signals <- toolSignal{index: plan.index, result: result}:
-	case <-abandon:
-	}
+	executed := awaitTool(toolCtx, done, a.def.limits.endedCallGrace())
+	signals <- toolSignal{index: plan.index, result: a.toolCallResult(ctx, plan, executed)}
 }
 
-// toolExecution is what a Tool's Execute returned.
+// toolExecution is what a Tool's Execute returned. late is true when the
+// call's ctx had ended by then.
 type toolExecution struct {
 	result models.ToolResult
 	err    error
+	late   bool
 }
 
-// awaitTool waits for the execution of a Tool on done, or until toolCtx ends.
-// ok is false when the Run is canceled, and collect settles the call.
-func awaitTool(ctx, toolCtx context.Context, done <-chan toolExecution) (executed toolExecution, ok bool) {
+// awaitTool waits for the execution of a Tool on done, at most grace past the
+// end of toolCtx. A Tool that has not returned by then is late with nothing.
+func awaitTool(toolCtx context.Context, done <-chan toolExecution, grace time.Duration) toolExecution {
 	select {
-	case executed = <-done:
-	// [LIVENESS] a Tool that ignores its ctx must not hold the Run past the call's deadline.
+	case executed := <-done:
+		return executed
 	case <-toolCtx.Done():
-		select {
-		case executed = <-done:
-		default:
-			if ctx.Err() != nil {
-				// The Run is canceled: collect settles this call.
-				return executed, false
-			}
-			executed.err = toolCtx.Err()
-		}
 	}
-	return executed, true
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case executed := <-done:
+		return executed
+	// [LIVENESS] a Tool that ignores its ctx must not hold the Run past the grace.
+	case <-timer.C:
+		return toolExecution{late: true}
+	}
 }
 
 // toolCallResult is the result of the call of plan, which executed: a call
-// past its ToolCallDeadline, a failed call, or the Tool's own result.
-func (a *Session) toolCallResult(ctx, toolCtx context.Context, plan toolPlan, executed toolExecution) models.ToolResult {
+// whose ctx ended first, a failed call, or the Tool's own result.
+func (a *Session) toolCallResult(ctx context.Context, plan toolPlan, executed toolExecution) models.ToolResult {
 	switch {
-	case executed.err != nil && ctx.Err() == nil && errors.Is(toolCtx.Err(), context.DeadlineExceeded):
-		text := fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline)
-		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: text, Code: models.CodeDeadlineExceeded, Executed: true}
+	case executed.late:
+		return a.lateResult(ctx, plan, executed.result)
 	case executed.err != nil:
 		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: toolErrorText(executed.err), Code: toolErrorCode(executed.err), Executed: true}
 	}
@@ -83,6 +76,31 @@ func (a *Session) toolCallResult(ctx, toolCtx context.Context, plan toolPlan, ex
 	result := ownResult(executed.result, owned)
 	if result.Status == "" {
 		result.Status = models.ToolResultStatusOK
+	}
+	return result
+}
+
+// lateResult is the result of a call whose ctx ended before its Tool
+// returned: canceled with the Run, or past its ToolCallDeadline. Of what the
+// Tool returned it keeps the Content and the Metadata.
+func (a *Session) lateResult(ctx context.Context, plan toolPlan, returned models.ToolResult) models.ToolResult {
+	result := models.ToolResult{CallID: plan.call.ID, Content: returned.Content, Metadata: returned.Metadata, Executed: true}
+	if ctx.Err() != nil {
+		return canceledOutcome(ctx, result)
+	}
+	result.Status, result.Code = models.ToolResultStatusFailed, models.CodeDeadlineExceeded
+	return withNotice(result, fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline))
+}
+
+// withNotice sets the SafeError of result to notice, and puts notice on a
+// line before the Content when there is any: a provider is sent the SafeError
+// only of a result with no text. It goes first because a spilled result keeps
+// its start.
+func withNotice(result models.ToolResult, notice string) models.ToolResult {
+	result.SafeError = notice
+	if len(result.Content) > 0 {
+		line := models.ContentPart{Kind: models.ContentKindText, Text: notice + "\n"}
+		result.Content = append([]models.ContentPart{line}, result.Content...)
 	}
 	return result
 }

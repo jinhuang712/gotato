@@ -32,9 +32,10 @@ type Limits struct {
 	MaxParallelTools uint32
 	// ModelCallDeadline and ToolCallDeadline end one Model call or one Tool
 	// call that hangs. A Tool call past its deadline fails with
-	// deadline_exceeded and the Run goes on, even when the Tool ignores its
-	// ctx. Zero is the default, 2 minutes; a negative value means no
-	// deadline, so only the Run's ctx ends the call.
+	// deadline_exceeded and the Run goes on, after a short grace for what the
+	// Tool returns when its ctx ends, even when the Tool ignores its ctx. Zero
+	// is the default, 2 minutes; a negative value means no deadline, so only
+	// the Run's ctx ends the call.
 	ModelCallDeadline time.Duration
 	ToolCallDeadline  time.Duration
 	// SpillPreviewBytes is the start of a spilled Tool Result that stays in the
@@ -113,6 +114,20 @@ const (
 	maxToolProgressBytes   = 1 << 20
 	maxToolProgressUpdates = 1000
 )
+
+// maxEndedCallGrace is the longest a Run waits, once the ctx of a Tool call
+// ended, for what the Tool returns: long enough to hand back what it has, and
+// short enough that a person who stopped the Run does not wait for it.
+const maxEndedCallGrace = 500 * time.Millisecond
+
+// endedCallGrace is maxEndedCallGrace, or ToolCallDeadline when that is set
+// and shorter, so the grace never outlasts the time the call itself had.
+func (l Limits) endedCallGrace() time.Duration {
+	if l.ToolCallDeadline > 0 {
+		return min(maxEndedCallGrace, l.ToolCallDeadline)
+	}
+	return maxEndedCallGrace
+}
 
 // withDefaults returns l with every zero field set to its default.
 // MaxTruncatedContinuations is the one field whose default is zero.

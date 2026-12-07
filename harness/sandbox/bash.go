@@ -83,7 +83,8 @@ const (
 )
 
 // run runs one command until it exits, its timeout passes or ctx ends. Its
-// result names the files of the Workspace the command changed.
+// result names the files of the Workspace the command changed. When ctx ends
+// it returns at once, with what the command printed so far and ctx's error.
 func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	scratch, err := s.makeScratchpad(session)
 	if err != nil {
@@ -99,10 +100,11 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 	}
 	stopProgress := out.startProgress()
 	timeout := timeoutOf(args.Timeout)
-	stopped := waitCommand(ctx, cmd, timeout)
+	stopped := s.waitCommand(ctx, cmd, timeout)
 	stopProgress()
 	if stopped == stopCanceled {
-		return models.ToolResult{}, ctx.Err()
+		// [LIMITATION] the changed files are left out: the command may still be ending, and a walk of a large Workspace would not fit in the runtime's grace.
+		return printedSoFar(out), ctx.Err()
 	}
 	meta := map[string]string{}
 	s.trackChanges(meta, ws, before)
@@ -121,9 +123,20 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 	return okResult(text, meta), nil
 }
 
+// printedSoFar is the result of a canceled command: its output, or no content
+// when it printed nothing.
+func printedSoFar(out *output) models.ToolResult {
+	text := out.text()
+	if text == "" {
+		return models.ToolResult{}
+	}
+	return failedResult(text, nil)
+}
+
 // waitCommand waits until cmd exits, its timeout passes or ctx ends, and
-// says how it was stopped, or "" when it exited.
-func waitCommand(ctx context.Context, cmd *exec.Cmd, timeout time.Duration) string {
+// says how it was stopped, or "" when it exited. A canceled command may still
+// be ending when it returns.
+func (s *Sandbox) waitCommand(ctx context.Context, cmd *exec.Cmd, timeout time.Duration) string {
 	done := make(chan struct{})
 	go func() {
 		_ = cmd.Wait()
@@ -135,11 +148,27 @@ func waitCommand(ctx context.Context, cmd *exec.Cmd, timeout time.Duration) stri
 	case <-done:
 		return ""
 	case <-ctx.Done():
-		stopGroup(cmd.Process.Pid, done)
+		s.stopInBackground(cmd.Process.Pid, done)
 		return stopCanceled
 	case <-timer.C:
 		stopGroup(cmd.Process.Pid, done)
 		return stopTimeout
+	}
+}
+
+// stopInBackground ends the process group pid leads without waiting for it,
+// because a command that ignores SIGTERM outlasts the time the runtime waits
+// for a canceled call. Close waits for it.
+func (s *Sandbox) stopInBackground(pid int, done <-chan struct{}) {
+	s.mu.Lock()
+	closed := s.closed
+	if !closed {
+		s.stopping.Go(func() { stopGroup(pid, done) })
+	}
+	s.mu.Unlock()
+	// [LIVENESS] a closed Sandbox no longer waits for a group, so the call ends it itself.
+	if closed {
+		stopGroup(pid, done)
 	}
 }
 

@@ -150,8 +150,8 @@ func (t *task) stop() {
 	}
 }
 
-// Close stops every background task and waits for them. The Sandbox starts
-// no background task after it.
+// Close stops every background task and waits for them, and for the commands
+// of canceled calls to end. The Sandbox starts no background task after it.
 func (s *Sandbox) Close() error {
 	s.mu.Lock()
 	s.closed = true
@@ -162,5 +162,6 @@ func (s *Sandbox) Close() error {
 		wg.Go(t.stop)
 	}
 	wg.Wait()
+	s.stopping.Wait()
 	return nil
 }

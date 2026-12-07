@@ -195,17 +195,11 @@ func (a *Session) executeToolGroup(
 	// A Run canceled before this group started never launches it: a Tool that
 	// ignores its context would still carry out its side effect.
 	if ctx.Err() != nil {
-		return run.cancelRest(false)
+		return run.cancelUnstarted()
 	}
 	signals := make(chan toolSignal, (len(group)+1)*signalsPerCall)
-	// abandon is closed when executeToolGroup returns. A worker that finishes
-	// after the batch was canceled or abandoned uses it so its final send
-	// never blocks forever, which removes the need for a drainer goroutine
-	// that could outlive the Run when a Tool ignores cancellation.
-	abandon := make(chan struct{})
-	defer close(abandon)
 	for _, index := range group {
-		go a.runTool(ctx, plans[index], signals, abandon)
+		go a.runTool(ctx, plans[index], signals)
 	}
 	return run.collect(signals)
 }
@@ -235,38 +229,47 @@ func (g *toolGroupRun) settle(index int, result models.ToolResult) {
 	g.a.stage(ToolEnded{Header: NewHeader(g.a.def.id, g.runID, g.turn), CallID: call.ID, ToolID: call.ToolID, Status: result.Status, Code: result.Code, Executed: result.Executed, ElapsedMS: millis(time.Since(g.launched))})
 }
 
-// cancelRest settles every call of the group that has no outcome yet as
-// canceled. started says whether their executors were started: a started Tool
-// may have carried out its side effect before it saw the cancellation, so it
-// is recorded as executed, with its outcome unknown.
-func (g *toolGroupRun) cancelRest(started bool) map[int]models.ToolResult {
+// cancelUnstarted settles every call of a group that was never launched as
+// canceled, and not executed.
+func (g *toolGroupRun) cancelUnstarted() map[int]models.ToolResult {
 	for _, index := range g.group {
-		if _, done := g.outcomes[index]; done {
-			continue
-		}
-		g.settle(index, models.ToolResult{CallID: g.plans[index].call.ID, Status: models.ToolResultStatusCanceled, SafeError: safeError(g.ctx.Err()), Executed: started})
+		g.settle(index, canceledOutcome(g.ctx, models.ToolResult{CallID: g.plans[index].call.ID}))
 	}
 	return g.outcomes
 }
 
 // collect waits for the workers' signals until every call of the group has an
-// outcome, or the Run is canceled.
+// outcome. Every worker reports one result, a canceled one within the grace of
+// Limits.endedCallGrace, so a Tool that ignores its context does not hold a
+// canceled Run, and no worker is left sending.
 func (g *toolGroupRun) collect(signals chan toolSignal) map[int]models.ToolResult {
 	for len(g.outcomes) < len(g.group) {
 		select {
 		case <-g.ctx.Done():
-			// Cancellation must settle the Run even when a Tool ignores its
-			// context. A worker that already reported keeps its outcome; the
-			// rest are canceled, as executed, because their executors were
-			// started. abandon (closed on return) releases any worker still
-			// trying to report a late result.
 			g.drain(signals)
-			return g.cancelRest(true)
+			g.collectCanceled(signals)
 		case signal := <-signals:
 			g.handle(signal)
 		}
 	}
 	return g.outcomes
+}
+
+// collectCanceled waits for the results a canceled group still misses, and
+// settles them in source order. A Tool that ran may have carried out its side
+// effect before it saw the cancellation, so each is recorded as executed.
+func (g *toolGroupRun) collectCanceled(signals chan toolSignal) {
+	rest := make(map[int]models.ToolResult, len(g.group))
+	for len(g.outcomes)+len(rest) < len(g.group) {
+		if signal := <-signals; !signal.update {
+			rest[signal.index] = canceledOutcome(g.ctx, signal.result)
+		}
+	}
+	for _, index := range g.group {
+		if result, ok := rest[index]; ok {
+			g.settle(index, result)
+		}
+	}
 }
 
 // drain settles the results already waiting in signals, without blocking.
@@ -292,14 +295,16 @@ func (g *toolGroupRun) handle(signal toolSignal) {
 	g.settle(signal.index, canceledOutcome(g.ctx, signal.result))
 }
 
-// canceledOutcome marks an outcome that arrived after the Run was canceled.
-// The Tool ran, so Executed stays true.
+// canceledOutcome marks an outcome that arrived after the Run was canceled. A
+// result that names no error of its own gets the context's, which the Model
+// reads before the Content.
 func canceledOutcome(ctx context.Context, result models.ToolResult) models.ToolResult {
-	if ctx.Err() != nil {
-		result.Status = models.ToolResultStatusCanceled
-		if result.SafeError == "" {
-			result.SafeError = safeError(ctx.Err())
-		}
+	if ctx.Err() == nil {
+		return result
+	}
+	result.Status = models.ToolResultStatusCanceled
+	if result.SafeError == "" {
+		result = withNotice(result, safeError(ctx.Err()))
 	}
 	return result
 }

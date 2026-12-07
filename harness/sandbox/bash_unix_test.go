@@ -46,3 +46,31 @@ func TestBashCancelKillsGroup(t *testing.T) {
 	}
 	waitGone(t, childPID(t, pidFile))
 }
+
+// A canceled command that ignores SIGTERM gives back what it printed before
+// its group is killed, and Close returns only once the group is gone.
+func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	pidFile := filepath.Join(ws, "shell.pid")
+	go func() {
+		childPID(t, pidFile)
+		cancel()
+	}()
+	r, err := callWith(t, s, toolCall{ctx: ctx, id: contract.ToolBash, args: contract.BashArgs{Command: "trap '' TERM; echo printed; echo $$ > shell.pid; while :; do sleep 0.1; done"}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want canceled", err)
+	}
+	wantContains(t, r, "printed")
+	pid := childPID(t, pidFile)
+	if err := syscall.Kill(pid, 0); err != nil {
+		t.Errorf("the shell was gone when the call returned: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
+		t.Errorf("the shell runs on after Close: %v", err)
+	}
+}

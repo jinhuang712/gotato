@@ -72,6 +72,9 @@ type Sandbox struct {
 	mu     sync.Mutex
 	tasks  []*task
 	closed bool
+	// stopping counts the groups of canceled commands that are being ended.
+	// It grows only under mu and before closed is set.
+	stopping sync.WaitGroup
 }
 
 // New returns a Sandbox for cfg. It creates cfg.ScratchDir when it is missing.
