@@ -187,4 +187,4 @@ Each checkpoint builds its checks before its features, so 6 issues of `CP3` and 
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
   - [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model)
-- next: Settle how the three are put right: the toolkit takes them upstream, the window keeps a fork of it, or the window draws its own tables and menus and keeps the square ground. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).
+- next: The three were asked of the toolkit on 2026-12-07, and the window builds nothing of its own for them: take the release that puts them right, and draw the 50 pictures again. Then move to 1.0 once it is published, and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).
