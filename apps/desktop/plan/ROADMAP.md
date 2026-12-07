@@ -2,7 +2,7 @@
 
 **Current checkpoint**: [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal). [CP1: A proof of concept](#cp1-a-proof-of-concept) is met. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
 
-Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name.
+Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. A bug is fixed with the checkpoint of the feature it breaks; what only the means of a later checkpoint can mend is written in the feature as a limit, and waits for them.
 
 ## Now & Next
 

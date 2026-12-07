@@ -2,7 +2,7 @@
 
 **Current checkpoint**: [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal). The checkpoints of the window are in [apps/desktop/plan/ROADMAP.md](../../../apps/desktop/plan/ROADMAP.md).
 
-Each checkpoint is one feature group, area or module, or one step of a group, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). A checkpoint adds tasks of its group to the light evaluation, so a later change that breaks the group shows in the next light run. The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. The checkpoints stand in the order they are taken: a number names a checkpoint and says nothing of its place.
+Each checkpoint is one feature group, area or module, or one step of a group, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its checks pass and its measure is read ([GOALS.md](GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). A checkpoint adds tasks of its group to the light evaluation, so a later change that breaks the group shows in the next light run. The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. A bug is fixed with the checkpoint of the feature it breaks; what only the means of a later checkpoint can mend is written in the feature as a limit, and waits for them. The checkpoints stand in the order they are taken: a number names a checkpoint and says nothing of its place.
 
 ## Now & Next
 
@@ -168,7 +168,7 @@ The tools every Session has: read and change a file, run a command, and view an 
 **Delivers** (3):
 
 - ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, and since 2026-12-07 it finds the fine detail of an image and sends it in the same call; every wire carries an image in a tool result, and a model that takes none is told that it cannot see; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
-- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on), [I30: A Message holds each image twice](ISSUES.md#i30-a-message-holds-each-image-twice) and [I32: A Context of more than 600 images is refused](ISSUES.md#i32-a-context-of-more-than-600-images-is-refused).
+- [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on) and [I32: A Context of more than 600 images is refused](ISSUES.md#i32-a-context-of-more-than-600-images-is-refused).
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 
 **Left to its first use** (1):

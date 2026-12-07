@@ -12,7 +12,6 @@ Issues
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
 │   ├── ⬜ I29: What view has not been tried on
-│   ├── ⬜ I30: A Message holds each image twice
 │   └── ⬜ I32: A Context of more than 600 images is refused
 ├── CP6 · Sessions and the Daemon
 │   ├── ⬜ I23: A message sent between two Runs starts a Run of its own
@@ -31,7 +30,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 10 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 9 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -131,18 +130,16 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 
 - status: ⬜ open
 - checkpoint: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), with the shell's bounds
-- type: bug
-- why: Since 2026-12-04 a command's result names the files of the Workspace it changed, from the size and the modification time of each file before and after it. The list shows its 5 gaps.
+- type: task
+- why: Since 2026-12-04 a command's result names the files of the Workspace it changed, from the size and the modification time of each file before and after it. The list shows its 3 gaps, which [F3.4: Shell](../features/F3-tools.md#f34-shell) names as limits: each waits until a file's earlier content is kept and a command's writes are seen apart from another's. What the window leaves out of a command's changes is the window's, in [apps/desktop/plan/ISSUES.md](../../../apps/desktop/plan/ISSUES.md).
   - A command's change counts no lines, since a file's earlier content is not kept.
   - A background task's changes are not tracked, nor those of a Workspace of more than 100,000 files.
-  - A result lists 100 files at most; the rest count on the command's line and are missing from Changed files.
   - Two commands that run at once in one Workspace each name the other's changes as their own.
-  - The window's card and line were checked by unit tests of their text, and never drawn in an offscreen frame with a command's changes.
 - found: when the changed files of a command were built, 2026-12-04
 - touches:
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
   - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
-- next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the first 4; draw the card in an offscreen frame.
+- next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the 3.
 
 ---
 
@@ -162,20 +159,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - found: when `view` was built, 2026-12-04
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: view a HEIC photo taken with a phone held upright and one held sideways, a TIFF, a BMP and a WebP, a photographed page and a screenshot of a desktop; play the two questions of [F3.7: View an image](../features/F3-tools.md#f37-view-an-image) on a model of `openai-responses` with a key and on one of `openai-chat-completions`, the second with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
-
----
-
-## I30: A Message holds each image twice
-
-- status: ⬜ open
-- checkpoint: [CP5: Tools](ROADMAP.md#cp5-tools)
-- type: task
-- why: The runtime keeps a tool's result in one Message of at most 4 MiB, and the Message holds each image twice, in base64, so the images of one result take about 1.5 MB together, and a Record takes twice the bytes of every image. `view` stays within that: an image that takes too many bytes is sent as a JPEG, and places and parts that take too many are left to calls of their own, which costs the model a request. One image fits: a photograph of 2,236 by 1,257 pixels saved as a PNG of 4.1 MB reached `claude-haiku-5-5` as a JPEG of 449 kB.
-- found: when `view` was read again for what it could do better, 2026-12-04, with a photograph, where every run before used a scan a script drew
-- touches:
-  - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: the maintainer chooses: the runtime keeps an image once in a Message, which halves what a Record holds of each image and doubles what one result sends, or it stays.
+- next: view a HEIC photo taken with a phone held upright and one held sideways, and a screenshot of a desktop, the two kinds a person hands over first. The other formats, a photographed page and the wires not yet played are left until a Session meets one, as the maintainer chose on 2026-12-07; `openai-chat-completions` comes with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
 
 ---
 
@@ -201,7 +185,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - found: when the images of a call were bounded, 2026-12-07
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
-- next: the maintainer chooses: leave it until a Session meets it, or let a compaction come early when the images of a Context near what a provider takes, which is a change of the runtime.
+- next: let a compaction come early when the images of a Context near what a provider takes, which is a change of the runtime and is made there first; on 2026-12-07 the maintainer chose that a bug is fixed with its checkpoint. Then see that a Session past the limit is brought back by a compaction.
 
 ---
 

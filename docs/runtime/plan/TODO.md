@@ -31,7 +31,7 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ### [P3][IDEA] A Tool Result Message holds its text twice
 
-- description: A Tool Result Message keeps the result's content in its Parts and again in its Tool Result, so the Record and a warm Session hold that text twice; the wire sends it once, and since 2026-12-03 the estimate counts it once. Open: whether one of the two copies can go, and what then reads the other.
+- description: A Tool Result Message keeps the result's content in its Parts and again in its Tool Result, so the Record and a warm Session hold that text twice; the wire sends it once, and since 2026-12-03 the estimate counts it once. Open: whether one of the two copies can go, and what then reads the other. An image is held twice the same way, in base64: the images of one result take about 1.5 MB together inside the 4 MiB of a Message, a Record takes twice the bytes of every image, and the harness's `view` leaves what takes too many bytes to calls of their own, which costs the model a request (found with `view` on 2026-12-04).
 - created: 2026-12-03
 - status: open
 - found: closing I8, the Context estimate that counted the text twice, on 2026-12-03.

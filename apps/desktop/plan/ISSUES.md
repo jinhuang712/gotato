@@ -190,14 +190,15 @@ Of the 13 issues, 5 are checks and measures (`I2`, `I3`, `I10`, `I11` and `I26`)
 - status: ⬜ open
 - checkpoint: [CP8: Tool calls, progress, and control of a Run](ROADMAP.md#cp8-tool-calls-progress-and-control-of-a-run)
 - type: task
-- why: The first cut leaves 2 gaps, which the features named and no issue held.
+- why: The first cut leaves 3 gaps, which the features named and no issue held.
   - A tool's result cut into pages shows its first page only.
+  - The line of a command that changed files was checked by unit tests of its text, and never drawn in an offscreen frame with a command's changes.
   - A queued message cannot be edited or taken back: no public call of Gotato Runtime takes a queued message back, and the runtime holds no issue for one.
 - found: while the roadmap was ordered by the harness's MVP, 2026-12-07
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
   - [F1.6.4: FollowUp (Queue)](../features/F1-conversation.md#f164-followup-queue)
-- next: Show the later pages of a result on demand. For the queue, the maintainer decides whether the runtime gets a call that takes a queued message back; until then a line of the queue has no control.
+- next: Show the later pages of a result on demand, and draw the line of a command with its changes in an offscreen frame. For the queue, the maintainer decides whether the runtime gets a call that takes a queued message back; until then a line of the queue has no control.
 
 ---
 
@@ -206,7 +207,8 @@ Of the 13 issues, 5 are checks and measures (`I2`, `I3`, `I10`, `I11` and `I26`)
 - status: ⬜ open
 - checkpoint: [CP10: Inspection](ROADMAP.md#cp10-inspection)
 - type: task
-- why: The first cut of inspection leaves 3 gaps, which the features named and no issue held.
+- why: The first cut of inspection leaves 4 gaps, which the features named and no issue held.
+  - A command that changed more than 100 files lists 100 of them under Changed files and says nothing of the rest, which its line in the conversation counts.
   - No view shows the messages the model is sent.
   - A compaction shows its tokens before and after, and not what it kept.
   - The usage of a compaction's own request is not counted.
@@ -215,4 +217,5 @@ Of the 13 issues, 5 are checks and measures (`I2`, `I3`, `I10`, `I11` and `I26`)
   - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds)
   - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
   - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
+  - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress)
 - next: Count a compaction's own usage first, since the total it leaves out is shown as money.
