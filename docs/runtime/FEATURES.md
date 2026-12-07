@@ -295,6 +295,7 @@ Each limit guards a real failure, a zero value means its default, and one past a
 **Stories:**
 
 - A tool hangs on a network call, and after two minutes the call fails and the Run goes on.
+- A person stops a Run while a long command prints, and the model reads what it had printed when the person goes on.
 
 | Limit | Default | Guards |
 |---|---|---|
@@ -304,6 +305,8 @@ Each limit guards a real failure, a zero value means its default, and one past a
 | tools at once | 1 | tools running together that were never meant to |
 | one model call, one tool call | 2 minutes each | one stuck call holding the Run, even a tool that ignores its context; negative turns it off |
 | continues after the output limit | 0, off | how many times a Run asks the model to go on ([F4.4.2: The continue notice](#f442-the-continue-notice)) |
+
+When a call's context ends, by a stop or by its deadline, the Run waits for what the tool then returns: at most half a second, or the call's own deadline when that is shorter, and once for tools that run together. The content it returns is kept in the result, behind the words that say the call was canceled or ran out of time. A tool that ignores its context is settled without it.
 
 ### F1.8: Your code panics
 

@@ -139,7 +139,7 @@ Each limit guards one failure that a real Session can hit, and a team sets them 
  a tool floods its progress               a fixed cap on the bytes and the reports of one call
 ```
 
-A limit that is passed fails the one thing it guards, with `limit_exceeded` or `deadline_exceeded`: the load, the reply, the message or the call. A deadline ends one call and the Run goes on, and progress past its caps is dropped. `MaxTruncatedContinuations` is not a guard but a choice, and it is off by default.
+A limit that is passed fails the one thing it guards, with `limit_exceeded` or `deadline_exceeded`: the load, the reply, the message or the call. A deadline ends one call and the Run goes on, and progress past its caps is dropped. A Tool call whose context ended, by its deadline or with the Run, has half a second to hand back what it has, so a Tool that ignores its context holds a canceled Run no longer than that, however many run together. `MaxTruncatedContinuations` is not a guard but a choice, and it is off by default.
 
 ## When your code panics
 

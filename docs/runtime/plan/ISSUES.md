@@ -10,7 +10,6 @@ Issues
 ├── ⬜ I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0 [P3 · perf]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-├── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
 ├── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
 └── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
 ```
@@ -58,17 +57,6 @@ Issues
 - found: while the layers were cut on 2026-12-01.
 - next: at the 0.4.0 release, move the install guide and the skill to the new paths and Go 1.27.4, and measure B13 and C1 again; decide with the maintainer whether the error texts change.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)
-
-## I7: A call that is canceled or past its deadline loses what its tool printed
-
-- status: ⬜ open
-- priority: P2
-- type: bug
-- created: 2026-12-02
-- description: When a Run is stopped while a tool runs, or a call passes `ToolCallDeadline` and the Run goes on, the core writes the call's result itself and drops what the tool returns. The model reads `context canceled`, or that the tool did not finish and its outcome is unknown, and nothing the tool had produced by then. A shell command that printed for two minutes is the common case, and the model then picks its next step without that output. The tool's progress texts reach subscribers during the call and are never stored.
-- found: by a probe of the harness's shell tool on 2026-12-02, then read in `awaitTool` and `toolCallResult` of `core/toolworker.go`; a one-off probe with a tool that returns its content the moment its context ends kept it in 0 of 200 canceled calls.
-- next: choose between attaching the progress texts the core already receives to the canceled or late result, which asks nothing of the tool, and a short bounded wait for the tool's own result; then let the harness's shell tool return what was printed.
-- related: [F1.7: Limits](../FEATURES.md#f17-limits), [F13.5: Results and progress](../FEATURES.md#f135-results-and-progress)
 
 ## I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small
 

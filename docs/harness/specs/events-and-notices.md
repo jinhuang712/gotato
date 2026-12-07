@@ -132,7 +132,7 @@ Some facts reach the model as the text of a result and not as a notice, because 
 | the Instance stopped before the call started | "This tool call was not run: the instance stopped before it started." |
 | the call named a tool that was not loaded | "*The tool* was not loaded, so this call did not run. It is loaded now; call it again." |
 | the result was too large to keep in the Context | "[Result cut: *size*, *n* pages. Read it page by page with read_result(ref=*the ref*, page=1); the preview is only the start of page 1.]" |
-| the Run was stopped while the call ran | `context canceled`, the error's own text and not a sentence of ours |
+| the Run was stopped while the call ran | `context canceled`, the error's own text and not a sentence of ours, and after it what the tool returned, such as what a command had printed |
 
 ## What a notice looks like
 

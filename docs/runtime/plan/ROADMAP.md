@@ -27,7 +27,7 @@ Roadmap
 ├── 🟨 CP5: Documents that serve the goal — the runtime's stance as the runtime's, the harness and its users named
 ├── ⬜ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
 ├── 🟨 CP7: Live measures — the live goals played, several Instances as separate processes
-├── ⬜ CP8: Tools and their results — what a canceled or late call printed, a result held once
+├── 🟨 CP8: Tools and their results — what a canceled or late call printed, a result held once
 ├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a fork from an earlier Message, a lighter warm Session
 ├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
 ├── 🟨 CP11: Examples and a first agent — runnable examples, the time to a first agent
@@ -286,18 +286,18 @@ What a checkpoint of the runtime reads at its end with a real model or with Inst
 
 ## CP8: Tools and their results
 
-**Status:** ⬜
+**Status:** 🟨, a canceled or late call keeps what its tool returned since 2026-12-08; the text held twice is open
 
 A tool's result reaches the model whole and is kept once, even when its call is canceled or runs late.
 
 **Delivers:**
 
-- [I7: A call that is canceled or past its deadline loses what its tool printed](ISSUES.md#i7-a-call-that-is-canceled-or-past-its-deadline-loses-what-its-tool-printed)
+- ✅ A call that is canceled or past its deadline keeps what its tool returned for its ended context, and the harness's shell tool returns what its command printed ([F1.7: Limits](../FEATURES.md#f17-limits)).
 - The idea [A Tool Result Message holds its text twice](TODO.md#p3idea-a-tool-result-message-holds-its-text-twice)
 
 **Exit criteria:**
 
-- A test with a tool that returns its content the moment its context ends keeps that content in a canceled call, and fails before the fix.
+- A test with a tool that returns its content the moment its context ends keeps that content in a canceled call, and fails before the fix: ✅ 2026-12-08, `core/toolgrace_test.go`.
 
 ## CP9: The Record
 
