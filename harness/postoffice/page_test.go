@@ -341,7 +341,12 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	if !ok {
 		t.Fatal("a change of model built no letter")
 	}
+	stopped, ok := postoffice.RunStopped(core.RunEnded{Status: core.RunStatusCanceled})
+	if !ok {
+		t.Fatal("a Run that ended as canceled built no letter")
+	}
 	for name, text := range map[string]string{
+		"the notice run_stopped":                           stopped.Text,
 		"the notice continue":                              core.TruncatedContinuationText,
 		"the notice model_changed":                         changed.Text,
 		"the result of a call that an Instance's stop cut": record.StoppedToolResult,

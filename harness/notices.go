@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -204,6 +205,7 @@ func (h *Harness) observe(event core.Event) {
 	case core.RunEnded:
 		// [LIVENESS] a call whose result never came holds no title past its Run.
 		delete(h.titles, id)
+		h.noteStop(e)
 		h.runEnded(id, e.RunID)
 	case core.SessionCreated:
 		h.hub.send(contract.NoticeSessions)
@@ -219,6 +221,21 @@ func (h *Harness) observe(event core.Event) {
 		}
 		h.hub.send(contract.NoticeSessions)
 	}
+}
+
+// noteStop hands the post office the letter of a Run that was stopped, for
+// the model of the Session's next Run. The watch calls it once for a Run's
+// end, so a Run has one letter.
+func (h *Harness) noteStop(ended core.RunEnded) {
+	letter, stopped := postoffice.RunStopped(ended)
+	if !stopped {
+		return
+	}
+	// [LIVENESS] the letter is sent beside the watch: the runtime may hold it until the Session's next Run lets go, and the watch reads every Session.
+	h.letters.Go(func() {
+		// [LIMITATION] a letter the runtime refuses, or one whose Daemon stops before it is written, is lost: nothing keeps how far the Events were read.
+		_ = h.office.Send(h.ctx, letter)
+	})
 }
 
 // awaitTitles keeps the title each update_session call of a reply names,

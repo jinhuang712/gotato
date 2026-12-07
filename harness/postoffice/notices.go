@@ -10,6 +10,15 @@ import (
 // conversation over from another.
 const NoticeModelChanged = "model_changed"
 
+// NoticeRunStopped is the kind of the notice that tells a model the Run
+// before its own was stopped.
+const NoticeRunStopped = "run_stopped"
+
+// runStoppedText is what a model reads of a stopped Run: what happened, and
+// no advice.
+// [CONTRACT] the text is public and the maintainer chose it; the Records of earlier conversations hold it, and the page of notices quotes it.
+const runStoppedText = "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part."
+
 // Writer says which unit writes a kind of notice.
 type Writer string
 
@@ -50,6 +59,10 @@ var table = []Row{
 		Kind: NoticeModelChanged, Writer: WriterHarness,
 		When: "the model of the Run about to start is not the one that wrote the replies above",
 	},
+	{
+		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
+		When: "a Run ended as canceled",
+	},
 }
 
 // Table returns every kind of notice, in the order the table lists them.
@@ -70,4 +83,16 @@ func ModelChanged(sessionID, wrote, now string) (Letter, bool) {
 		". The replies above were written by " + wrote + ", which was shown the results of its tool calls in full; " +
 		"a result may be shown differently now."
 	return Letter{SessionID: sessionID, Kind: NoticeModelChanged, Text: text}, true
+}
+
+// RunStopped builds the letter that tells the model of a Session's next Run
+// that the Run before it was stopped. It reports false for a Run that ended
+// any other way. One stop of a Run is one fact, so the Run's end triggers
+// the letter and a request to stop does not: a Run has one however many
+// times its stop was asked for.
+func RunStopped(ended core.RunEnded) (Letter, bool) {
+	if ended.Status != core.RunStatusCanceled {
+		return Letter{}, false
+	}
+	return Letter{SessionID: string(ended.SessionID), Kind: NoticeRunStopped, Text: runStoppedText}, true
 }

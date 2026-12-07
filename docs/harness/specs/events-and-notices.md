@@ -8,7 +8,7 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 - 32 of them are stored, and they are every kind of line a Record holds: 20 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 3 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
 - A **notice** is a message to the model that says what the user did not say ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as two Events.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
-- 3 kinds of notice are built and 1 more is decided. The harness holds the rule of which notices exist; the runtime gives the notice and sends 2 of its own.
+- 4 kinds of notice are built. The harness holds the rule of which notices exist and sends 2; the runtime gives the notice and sends 2 of its own.
 
 ## From a fact to the model
 
@@ -23,7 +23,7 @@ A fact happens, or a condition becomes true
                 └── the Context holds it as tagged text, after the Message it follows
 ```
 
-The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the notice of a change of model, which is written where a Run is started. It reads no Event yet.
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's two. The notice of a change of model is written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions.
 
 ## Stored Events that are facts
 
@@ -36,7 +36,7 @@ A rebuild of a Session reads these 20 kinds. The table says when each is publish
 | `session_released` | the Instance lets go | nothing |
 | `metadata_changed` | a key of the metadata changes, such as the title or the model | nothing; a change of model is told by the notice `model_changed`, which the harness writes from a comparison and not from this Event |
 | `run_started` | a Run begins | nothing |
-| `run_ended` | a Run settles as completed, canceled, past its deadline or failed | nothing today; decided on 2026-12-07: a notice when the Run ends as canceled |
+| `run_ended` | a Run settles as completed, canceled, past its deadline or failed | nothing of its own; a Run that ended as canceled is told to the Session's next Run by the notice `run_stopped` |
 | `message_queued` | a message waits for the Loop | nothing until it is committed |
 | `message_committed` | a user message enters the Transcript | the message |
 | `message_dropped` | a waiting message is dropped | nothing |
@@ -83,14 +83,14 @@ A delta is only sent on a stream, and an Instance Event happens where no Claim i
 
 ## Notices
 
-A notice has a kind, a source and a text. The table lists every kind that is built or decided, with what triggers it.
+A notice has a kind, a source and a text. The table lists every kind that is built, with what triggers it.
 
 | Kind | Written by | Triggered by | Text | Status |
 |---|---|---|---|---|
 | `continue` | the runtime | an Event: a reply cut at the output limit before it acted | "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer." | ✅, off by default |
 | `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
 | `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *the first* to *the second*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
-| a stopped Run, its kind not named yet | the harness | an Event: `run_ended` with the status canceled, so a Run has one however many times a stop was asked for | not written yet | ⬜ decided on 2026-12-07 |
+| `run_stopped` | the harness | an Event: a Run ended as canceled (`run_ended`), so a Run has one however many times a stop was asked for | "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part." | ✅ |
 | a kind of a service's own | a service or an extension | theirs | theirs | ✅ |
 
 Three more facts hold for every notice.
@@ -98,6 +98,8 @@ Three more facts hold for every notice.
 - **Reserved kinds.** `continue` and `time_away` are the runtime's, and a notice of a service that names one is refused.
 - **Sources.** A notice says who wrote it: `gotato` for the runtime's own, `service` for a service's, an extension's and, today, the harness's.
 - **Cause.** A notice can name the Event that caused it. Today the runtime fills that for `continue` alone, and a service cannot.
+
+The notice of a stopped Run has two limits. Nothing keeps how far the harness has read the Events, so a Daemon that stops between a Run's end and the notice loses it. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
 
 A change of effort, of rules or of skills is told to no model today, and no notice for it is decided.
 
@@ -125,6 +127,6 @@ The harness also names its signals to a Client notices: a line on the Daemon's e
 
 ## Keeping this page true
 
-A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the text of `continue`, of `model_changed` and of the call an Instance's stop cut, as the code sends them.
+A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the text of `continue`, of `model_changed`, of `run_stopped` and of the call an Instance's stop cut, as the code sends them.
 
 It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.

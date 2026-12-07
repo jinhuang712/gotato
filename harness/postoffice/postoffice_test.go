@@ -11,12 +11,13 @@ import (
 )
 
 // TestTheTableListsEveryKindOnce checks the kinds of the table: the runtime's
-// two, the harness's one, each once, and each row with what triggers it.
+// two and the harness's two, each once, and each row with what triggers it.
 func TestTheTableListsEveryKindOnce(t *testing.T) {
 	want := map[string]postoffice.Writer{
 		core.NoticeContinue:           postoffice.WriterRuntime,
 		core.NoticeTimeAway:           postoffice.WriterRuntime,
 		postoffice.NoticeModelChanged: postoffice.WriterHarness,
+		postoffice.NoticeRunStopped:   postoffice.WriterHarness,
 	}
 	rows := postoffice.Table()
 	if len(rows) != len(want) {
@@ -102,5 +103,26 @@ func TestSendHandsTheLetterOnAsWritten(t *testing.T) {
 	want := host.NoticeRequest{SessionID: "s1", Kind: "k", Text: " as written "}
 	if len(got) != 2 || got[0] != want {
 		t.Fatalf("the runtime was handed %+v, want first %+v", got, want)
+	}
+}
+
+// TestRunStoppedIsForACanceledRunAlone checks the trigger and the letter: a
+// Run that ended as canceled has one, with the text the maintainer chose, and
+// a Run that ended any other way has none.
+func TestRunStoppedIsForACanceledRunAlone(t *testing.T) {
+	head := core.NewHeader("s1", "r1", 0)
+	letter, ok := postoffice.RunStopped(core.RunEnded{Header: head, Status: core.RunStatusCanceled})
+	want := postoffice.Letter{
+		SessionID: "s1",
+		Kind:      "run_stopped",
+		Text:      "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part.",
+	}
+	if !ok || letter != want {
+		t.Fatalf("a canceled Run:\n got %+v, %v\nwant %+v", letter, ok, want)
+	}
+	for _, status := range []core.RunStatus{core.RunStatusCompleted, core.RunStatusFailed, core.RunStatusDeadlineExceeded, core.RunStatusRunning} {
+		if letter, ok := postoffice.RunStopped(core.RunEnded{Header: head, Status: status}); ok {
+			t.Errorf("a Run that ended as %s got the letter %+v", status, letter)
+		}
 	}
 }

@@ -116,6 +116,9 @@ type Harness struct {
 	// titles holds, by Session and call, the titles of the update_session
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]map[models.ToolCallID]string
+	// letters are the goroutines that hand the post office a letter the
+	// watch found. Only the watch adds one, and Close waits once it is over.
+	letters sync.WaitGroup
 
 	// settleMu guards settled, the Sessions settled after a stopped Daemon,
 	// and waiting, those whose last holder still counts as alive; settles
@@ -276,6 +279,7 @@ func (h *Harness) Close(ctx context.Context) error {
 		h.cancel()
 		h.hub.close()
 		<-h.watched
+		h.letters.Wait()
 		h.settles.Wait()
 		h.closeErr = errors.Join(h.waitRuns(ctx), h.runner.Close(ctx))
 	})
