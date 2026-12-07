@@ -606,7 +606,10 @@ You send a notice with a kind of your own and its text. The call answers at once
 
 #### F4.4.2: The continue notice
 
-When a reply stops at the output limit, the Run asks the model to go on, up to the number of times you allow; it is off by default.
+When a reply stops at the output limit, the Run asks the model to go on, up to the number of times you allow; it is off by default. The notice says where the reply stopped: a reply cut in its text is asked to go on exactly where the text stops, and one that held no text to keep its reasoning short and then act or answer.
+
+- With `claude-haiku-5-5` on 2026-12-07, an answer of about 900 words at an output limit of 600 tokens reached its end within 4 continuations in 8 of 10 Runs and was begun again in none, and a question cut while the model reasoned, at 200 tokens, was answered in 7 of 10; with one text for both cases the long answer was begun again in 11 of 12 continuations.
+- Not yet run on a second model, nor at an output limit a model states itself.
 
 #### F4.4.3: The time-away notice
 

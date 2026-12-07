@@ -347,7 +347,8 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	}
 	for name, text := range map[string]string{
 		"the notice run_stopped":                           stopped.Text,
-		"the notice continue":                              core.TruncatedContinuationText,
+		"the notice continue, after a reply with no text":  core.TruncatedContinuationText,
+		"the notice continue, after a reply cut mid-text":  core.TruncatedContinuationMidText,
 		"the notice model_changed":                         changed.Text,
 		"the result of a call that an Instance's stop cut": record.StoppedToolResult,
 	} {

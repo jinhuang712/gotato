@@ -13,8 +13,7 @@ Issues
 ├── ⬜ I5: No scenario runs several Instances on a real cluster any more [P2 · test]
 ├── ⬜ I7: A call that is canceled or past its deadline loses what its tool printed [P2 · bug]
 ├── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
-├── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
-└── ⬜ I11: After the continue notice, a real model writes its reply again from the start [P2 · bug]
+└── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
 ```
 
 ## I1: Play the live goals that no driver plays yet
@@ -104,17 +103,3 @@ Issues
 - found: when the maintainer asked on 2026-12-07 whether the harness lets a person go back to a message they sent; `Runner.Fork` takes a Session and a new ID alone.
 - next: let a fork name the Message it ends before; decide what it gives when that Message lies inside a Segment, or in a Run whose tool calls it would leave open; then hold with the Store suite that the child reads its parent's Segments and large results up to that point and keeps its parent's cache key.
 - related: [F2.2: Fork a Session](../FEATURES.md#f22-fork-a-session)
-
-## I11: After the continue notice, a real model writes its reply again from the start
-
-- status: ⬜ open
-- priority: P2
-- type: bug
-- created: 2026-12-07
-- description: A Run that allows it goes on after a reply cut at the output limit: the notice `continue` follows the cut reply, and the model is called again ([F4.4.2: The continue notice](../FEATURES.md#f442-the-continue-notice)). With `claude-haiku-5-5`, an output limit of 150 tokens and 4 continuations allowed, an answer of about 220 words of prose was begun again from its first sentence after the notice in 3 of 3 runs, so the Run ended with four beginnings and no whole answer. The reply right after the first notice held reasoning and no text in 3 of 3. The 3 runs before the notice's tag became `<system:continue>` did the same, so the tag is not the cause. The notice's text speaks of a reply cut "before you acted" and offers "give your final answer", which fits a reply cut while the model reasons and not one cut in the middle of its text. The notice is off by default, and neither the harness nor the test CLI turns it on.
-- found: by a probe of the agent alone on 2026-12-07, when each kind of notice was read by a real model under its new tag. One other text was tried, 3 runs: "The reply above was cut off here at the output limit. Go on from exactly where it stops, and do not repeat what is already written." The model began again in 0 of 3; it went on from the cut word in 2 of 3, for a few words, and every other reply held reasoning alone, so a limit of 150 tokens is too small to say that it goes on to the end. The same day 49 more Runs were played, on two questions: an answer of about 900 words at a limit of 600 tokens, and a question the model reasons on at a limit of 200.
-  - With the notice's text as it is, the long answer was begun again in 11 of 12 continuations and reached its end in 0 of 3 Runs; the reasoned question was answered in 3 of 4.
-  - With two texts, picked by whether the cut reply held text, the long answer went on from where it was cut, with no part begun again, and reached its end in 4 of 4 Runs, and the reasoned question was answered in 4 of 4. The text after a reply that held text was "Your last reply was cut off at the output limit in the middle of its text. Go on from exactly where the text stops, and do not write again what is already written.", and after one that held none "Your last reply was cut off at the output limit before it wrote any text. Keep your reasoning short this time, then take the next step: call a tool, or write your answer, going on from any part of it already written above."
-  - A text that says to go on from exactly where the reply stops, sent after a reply that held reasoning alone, ended 13 of 34 Runs with the provider's stop reason `refusal`; the 15 Runs with the two texts above and with the text as it is ended with none. Why the provider refuses is not known.
-- next: the maintainer's choice between the two texts above and one text; then a test that holds which text follows which reply, and the same runs on a second model.
-- related: [F4.4.2: The continue notice](../FEATURES.md#f442-the-continue-notice), [F4.4.4: The cut-off notice](../FEATURES.md#f444-the-cut-off-notice)

@@ -87,7 +87,7 @@ A notice has a kind, a source and a text. The table lists every kind that is bui
 
 | Kind | Written by | Triggered by | Text | Status |
 |---|---|---|---|---|
-| `continue` | the runtime | an Event: a reply cut at the output limit before it acted | "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer." | ✅, off by default |
+| `continue` | the runtime | an Event: a reply cut at the output limit before it acted | one of the two texts below, by where the reply stopped | ✅, off by default |
 | `reply_cut_off` | the runtime | an Event: a reply was cut off after some text, and its stream is not sent again (`reply_cut_off`) | one of the four texts below, by what cut the reply | ✅ |
 | `time_away` | the runtime | a condition: a message starts a Run after 30 minutes idle | "It has been *how long* since the last message. It is now *the time*." | ✅ |
 | `model_changed` | the harness | a condition: the model of the Run about to start is not the one that wrote the replies above ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)) | "The model answering this conversation changed from *the first* to *the second*. The replies above were written by *the first*, which was shown the results of its tool calls in full; a result may be shown differently now." | ✅ |
@@ -110,6 +110,13 @@ The notice of a cut reply goes into the Transcript right after the reply, and th
 | anything else, such as an Instance that stopped while the reply streamed | "The reply above was cut off here." |
 
 A reply of white space alone gets no notice and is not sent, because a provider refuses a request that holds one.
+
+The `continue` notice says where the reply stopped, since a model told only that its reply was cut off begins its answer again. The table gives its text by what the cut reply held.
+
+| What the cut reply held | Text |
+|---|---|
+| some text | "Your last reply hit the output limit mid-text. Go on exactly where the text stops, and repeat nothing." |
+| no text, or white space alone | "Your last reply hit the output limit before any text. Keep your reasoning short this time, then call a tool or write your answer, going on from any part already written above." |
 
 The notice of a stopped Run has two limits. Nothing keeps how far the harness has read the Events, so a Daemon that stops between a Run's end and the notice loses it. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
 
@@ -139,6 +146,6 @@ The harness also names its signals to a Client notices: a line on the Daemon's e
 
 ## Keeping this page true
 
-A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the text of `continue`, of `model_changed`, of `run_stopped` and of the call an Instance's stop cut, as the code sends them.
+A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the two texts of `continue` and the text of `model_changed`, of `run_stopped` and of the call an Instance's stop cut, as the code sends them.
 
 It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the four texts of `reply_cut_off` and the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.

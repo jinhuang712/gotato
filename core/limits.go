@@ -47,8 +47,15 @@ type Limits struct {
 
 // TruncatedContinuationText is the text of the continue notice a Run goes on
 // with after a Turn stopped at the output limit without a Tool Call (see
-// Limits.MaxTruncatedContinuations).
-const TruncatedContinuationText = "Your last reply was cut off at the output limit before you acted. Continue from where you stopped: keep any reasoning short and take the next step with a tool call, or give your final answer."
+// Limits.MaxTruncatedContinuations), when the reply held no text: the Model
+// ran out of room while it reasoned.
+const TruncatedContinuationText = "Your last reply hit the output limit before any text. Keep your reasoning short this time, then call a tool or write your answer, going on from any part already written above."
+
+// TruncatedContinuationMidText is the text of the continue notice when the
+// reply stopped in the middle of its text. A Model told only that it was cut
+// off begins its answer again; told where the text stops, it goes on from
+// there.
+const TruncatedContinuationMidText = "Your last reply hit the output limit mid-text. Go on exactly where the text stops, and repeat nothing."
 
 // DefaultLimits returns the limits a Session applies. A zero field of
 // Limits always means its default, with or without WithLimits, so

@@ -190,6 +190,48 @@ func truncated() testkit.Script {
 	}
 }
 
+// The continue notice says where the reply stopped. A real model that is told
+// only that its reply was cut off begins its answer again, so a reply that
+// stopped in its text is told to go on where the text stops, and one that
+// held none, or white space alone, to keep its reasoning short.
+func TestTheContinueNoticeSaysWhereTheReplyStopped(t *testing.T) {
+	cutWith := func(text string) testkit.Script {
+		return testkit.Script{
+			{Kind: models.ModelEventKindReasoningDelta, Text: "thinking"},
+			{Kind: models.ModelEventKindTextDelta, Text: text},
+			{Kind: models.ModelEventKindDone, StopReason: models.StopReasonMaxTokens},
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		cut  testkit.Script
+		want string
+	}{
+		{"a reply cut in its text", cutWith("A canal lock is a cham"), core.TruncatedContinuationMidText},
+		{"a reply of reasoning alone", truncated(), core.TruncatedContinuationText},
+		{"a reply of white space alone", cutWith(" \n"), core.TruncatedContinuationText},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			model := testkit.NewFakeModel(tc.cut, testkit.Text("done"))
+			limits := core.DefaultLimits()
+			limits.MaxTruncatedContinuations = 1
+			agent, err := core.NewSession(context.Background(), core.WithModel(model), core.WithLimits(limits))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = agent.Close(context.Background()) }() // test teardown; the Run already settled
+			if _, err := agent.Prompt(context.Background(), models.UserMessage("explain a canal lock")); err != nil {
+				t.Fatal(err)
+			}
+			request, _ := model.LastRequest()
+			last := request.Messages[len(request.Messages)-1]
+			if want := `<system:continue>` + tc.want + `</system:continue>`; models.TextOf(last) != want {
+				t.Fatalf("the notice = %q, want %q", models.TextOf(last), want)
+			}
+		})
+	}
+}
+
 // Observed in Mow (I29): a DeepSeek Worker reasoned through all of its work
 // in one Turn, hit the output limit, and returned no Tool Call; the Loop took
 // the cut-off Message as the final answer and the Run completed with nothing

@@ -2,6 +2,7 @@ package core
 
 import (
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -100,9 +101,15 @@ func (t *turnRun) endAnswerTurn(st *runState, replyNumber uint64) (bool, RunResu
 	// configured bound the Run continues instead of settling on it.
 	if assistant.StopReason == models.StopReasonMaxTokens && st.truncatedContinuations < a.def.limits.MaxTruncatedContinuations {
 		st.truncatedContinuations++
+		// The notice says where this reply stopped: one cut in its text goes
+		// on from there, and one that held none is asked for less reasoning.
+		continuation := TruncatedContinuationText
+		if strings.TrimSpace(models.TextOf(assistant)) != "" {
+			continuation = TruncatedContinuationMidText
+		}
 		// A notice, not a user Message: it starts no Round, so the
 		// reasoning of the cut reply stays in the request.
-		notice := newNotice(models.NoticeSourceGotato, NoticeContinue, TruncatedContinuationText)
+		notice := newNotice(models.NoticeSourceGotato, NoticeContinue, continuation)
 		notice.Notice.CausedBy = replyNumber
 		if err := a.commitNotice(st.runCtx, st.runID, turn, control{message: notice, source: MessageSourceNotice, kind: kindNotice}, nil); err != nil {
 			return st.failTurn(err)
