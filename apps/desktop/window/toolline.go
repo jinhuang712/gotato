@@ -215,11 +215,9 @@ func spillCut(text string) (kept, size string) {
 // long to keep whole ends with a quiet line that says how much it was. It
 // follows the call as it runs and ends.
 func (a *App) toolBody(cv *conversation, it *timeline.Item) {
-	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
-		ui.Text(func() string {
-			cv.state()
-			return orDefault(toolOutput(it), "No output")
-		}).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose+2, toolPad))
+	a.outputBlock(func() string {
+		cv.state()
+		return orDefault(toolOutput(it), "No output")
 	})
 	ui.Show(func() bool {
 		cv.state()
@@ -229,6 +227,15 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 			cv.state()
 			return spillNote(it.Text)
 		}).Style(s.Padding(gapTight, toolPad, 0, toolPad))
+	})
+}
+
+// outputBlock builds a filled block of text in the code font that follows
+// what text reads, can be selected, and scrolls once it is taller than
+// toolBodyMax.
+func (a *App) outputBlock(text func() string) {
+	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusControl), s.Background(a.look.fill)).Children(func() {
+		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose+2, toolPad))
 	})
 }
 

@@ -3,6 +3,7 @@ package timeline
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -42,8 +43,14 @@ type State struct {
 	context Context
 	usage   models.Usage
 
-	turns []TurnUsage
-	clock turnClock
+	// requests are the model requests so far, and turns how many of them are
+	// Turns.
+	requests []TurnUsage
+	turns    int
+	clock    turnClock
+
+	// closed is the last Segment closed, until its compaction ends.
+	closed core.Segment
 }
 
 // New returns an empty State.
@@ -146,6 +153,9 @@ func (s *State) applySession(e core.Event) bool {
 	case core.CompactionFailed:
 		s.compacting = false
 		return true
+	case core.SegmentClosed:
+		s.closed = e.Segment
+		return false
 	case core.CompactionEnded:
 		return s.compactionEnded(e)
 	}
@@ -178,10 +188,11 @@ func (s *State) Context() Context { return s.context }
 // loaded.
 func (s *State) Ledger() Ledger {
 	return Ledger{
-		Changed: slices.Clone(s.ledger.Changed),
-		Read:    slices.Clone(s.ledger.Read),
-		Tasks:   slices.Clone(s.ledger.Tasks),
-		Skills:  slices.Clone(s.ledger.Skills),
+		Changed:     slices.Clone(s.ledger.Changed),
+		ChangedMore: s.ledger.ChangedMore,
+		Read:        slices.Clone(s.ledger.Read),
+		Tasks:       slices.Clone(s.ledger.Tasks),
+		Skills:      slices.Clone(s.ledger.Skills),
 	}
 }
 
@@ -251,8 +262,28 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	s.compacting = false
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
-	s.add(&Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction}, "compaction:"+keyOf("", e.Number))
+	s.recapAsked(e)
+	item := &Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction}
+	if e.Compaction != nil && e.Compaction.Segment == s.closed.Number {
+		item.Text = segmentText(s.closed)
+	}
+	s.closed = core.Segment{}
+	s.add(item, "compaction:"+keyOf("", e.Number))
 	return true
+}
+
+// segmentText is the text the model is sent for a Segment: that of its
+// Messages in order, with a blank line between two parts.
+func segmentText(segment core.Segment) string {
+	var parts []string
+	for _, m := range segment.Messages {
+		for _, p := range m.Parts {
+			if p.Kind == models.ContentKindText {
+				parts = append(parts, strings.TrimSpace(p.Text))
+			}
+		}
+	}
+	return strings.Join(parts, "\n\n")
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) bool {

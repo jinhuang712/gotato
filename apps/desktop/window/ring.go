@@ -82,7 +82,7 @@ func (a *App) ringDial(used func() float32) {
 // the request, the cache rate, and what can be done about them.
 func (a *App) ringPanel(cv *conversation) {
 	ctx := func() timeline.Context { return cv.state().Context() }
-	cache := func() string { return cacheLine(timeline.Sum(cv.state().Turns())) }
+	cache := func() string { return cacheLine(timeline.Sum(cv.state().Requests())) }
 	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad), s.Gap(gapLoose)).Children(func() {
 		ui.Text(func() string { return a.contextLine(ctx()) }).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
 		ui.DynamicOn(ctx, func(c timeline.Context) { a.partsBar(c, ringBar) })

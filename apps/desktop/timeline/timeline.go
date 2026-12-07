@@ -42,8 +42,9 @@ type Item struct {
 	// Source is where a user Item came from: prompt, steer, follow_up or
 	// interrupt.
 	Source string
-	// Text is what a user, thinking, reply or notice Item says, and the result
-	// text of a tool Item.
+	// Text is what a user, thinking, reply or notice Item says, the result
+	// text of a tool Item, and what the model is sent in place of what a
+	// compaction Item closed or merged.
 	Text string
 	// Streaming is set on a thinking or reply Item while deltas still arrive.
 	Streaming bool
@@ -158,6 +159,10 @@ type Queued struct {
 type Ledger struct {
 	// Changed are the files changed, by path, in order of first change.
 	Changed []FileChange
+	// ChangedMore is how many files a command changed beyond those it names:
+	// the most any one command counted, since two commands may count the same
+	// files.
+	ChangedMore int
 	// Read are the paths read, in order of first read, each once.
 	Read []string
 	// Tasks are the background tasks started.

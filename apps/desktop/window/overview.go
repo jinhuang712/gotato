@@ -62,7 +62,7 @@ func (a *App) overview(cv *conversation) {
 // ledgerEqual reports whether two ledgers hold the same files, tasks and
 // skills.
 func ledgerEqual(x, y timeline.Ledger) bool {
-	return slices.Equal(x.Changed, y.Changed) && slices.Equal(x.Read, y.Read) && slices.Equal(x.Tasks, y.Tasks) && slices.Equal(x.Skills, y.Skills)
+	return slices.Equal(x.Changed, y.Changed) && x.ChangedMore == y.ChangedMore && slices.Equal(x.Read, y.Read) && slices.Equal(x.Tasks, y.Tasks) && slices.Equal(x.Skills, y.Skills)
 }
 
 // card builds one section of the pane: a title, a fact at its end, and its
@@ -86,16 +86,16 @@ func (a *App) cardOf(title string, fact func() string, lines func()) {
 // 5 parts the last request held, the cache rate, the cost so far when the
 // model has rates, and the way to the Context view.
 func (a *App) contextCard(cv *conversation) {
-	ctx, turns := contextOf(cv), turnsOf(cv)
+	ctx, requests := contextOf(cv), requestsOf(cv)
 	a.cardOf("Context", func() string { return shareText(float64(a.contextShare(cv))) }, func() {
 		ui.DynamicOn(ctx.Get, func(c timeline.Context) {
 			a.partsBar(c, partsHeight).Style(s.Margin(2, 0, gapTight, 0))
 		})
 		ui.Column().Style(s.Gap(lineGap)).Children(func() {
 			a.labelOf(func() string { return a.contextLine(ctx.Get()) }).Style(s.FontFeatures("tnum"))
-			a.factLabel(func() string { return cacheLine(timeline.Sum(turns.Get())) })
+			a.factLabel(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 			a.factLabel(func() string {
-				if cost, ok := a.spent(turns.Get()); ok {
+				if cost, ok := a.spent(requests.Get()); ok {
 					return money(cost) + " so far"
 				}
 				return ""
@@ -144,20 +144,21 @@ func (a *App) changedCard(cv *conversation, ledger ui.Reader[timeline.Ledger]) {
 			ui.For(func() []timeline.FileChange { return firstLines(changed()) }, func(f timeline.FileChange) string { return f.Path }, func(f timeline.FileChange) {
 				a.changedLine(cv, f)
 			})
-			a.moreLine(func() int { return len(changed()) })
+			a.moreLine(func() int { return len(changed()) + ledger.Get().ChangedMore })
 		})
 	})
 }
 
 // changedTotal is the lines all the changed files added and removed, said
-// once more than one file changed.
+// once more than one file changed and a line was counted: a command's change
+// counts none.
 func changedTotal(changed []timeline.FileChange) string {
 	added, removed := 0, 0
 	for _, f := range changed {
 		added, removed = added+f.Added, removed+f.Removed
 	}
 	total := ""
-	if len(changed) > 1 {
+	if len(changed) > 1 && added+removed > 0 {
 		total = fmt.Sprintf("+%d \u2212%d", added, removed)
 	}
 	return total

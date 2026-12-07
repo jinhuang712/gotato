@@ -67,7 +67,7 @@ func namesByPrefix(id, model string) bool {
 	return model != "" && name != "" && strings.HasPrefix(model, name)
 }
 
-// turnCost is what one Turn cost, when its model has rates.
+// turnCost is what one request cost, when its model has rates.
 func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
 	rates, ok := a.ratesOf(t.Model)
 	if !ok {
@@ -77,7 +77,7 @@ func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
 }
 
 // spent is what the conversation cost so far. It is known only when every
-// Turn that used tokens has rates.
+// request that used tokens has rates.
 func (a *App) spent(turns []timeline.TurnUsage) (float64, bool) {
 	total, known := 0.0, false
 	for _, t := range turns {
@@ -132,9 +132,10 @@ func cacheLine(u models.Usage) string {
 
 // reuseLine says when the last request could not read from the cache all
 // that the request before it had cached, so the provider wrote that part of
-// the prompt again. It says nothing while the cache is read as expected, and
-// nothing for a provider that reports no cache. A request still in flight
-// has used nothing yet and is passed over.
+// the prompt again. turns are the Turns alone: the request of a compaction is
+// not the last request the line speaks of. It says nothing while the cache is
+// read as expected, and nothing for a provider that reports no cache. A
+// request still in flight has used nothing yet and is passed over.
 func reuseLine(turns []timeline.TurnUsage) string {
 	var ended []models.Usage
 	for _, t := range turns {
@@ -179,9 +180,10 @@ func (a *App) contextJSON(cv *conversation) string {
 	r.Context.Context = state.Context()
 	r.Context.WindowTokens = a.windowTokens()
 	r.Turns = state.Turns()
-	r.Totals = timeline.Sum(r.Turns)
+	requests := state.Requests()
+	r.Totals = timeline.Sum(requests)
 	r.CacheRate = timeline.CacheRate(r.Totals)
-	if cost, ok := a.spent(r.Turns); ok {
+	if cost, ok := a.spent(requests); ok {
 		r.CostUSD = &cost
 	}
 	r.Compactions = compactionsOf(state)

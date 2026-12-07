@@ -27,22 +27,26 @@ var usageHeads = []string{"Request", "Input", "Cache read", "Cache write", "Outp
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
 
-// turnsOf is what each request of the conversation used. What reads it runs
-// again only when a request's usage changes, not on every Event.
-func turnsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
-	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Turns() }, slices.Equal[[]timeline.TurnUsage])
+// compactionRow names the row of a compaction's own request in the usage
+// table.
+const compactionRow = "Compaction"
+
+// requestsOf is what each request of the conversation used. What reads it
+// runs again only when a request's usage changes, not on every Event.
+func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
+	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Requests() }, slices.Equal[[]timeline.TurnUsage])
 }
 
 // usageSection builds the table of what each request used, newest last,
 // with its totals and the cache rate of the conversation, once a request
 // was made. The cost column shows only when a model of the conversation has
 // rates.
-func (a *App) usageSection(turns ui.Reader[[]timeline.TurnUsage]) {
-	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(turns.Get())) })
-	ui.Show(func() bool { return len(turns.Get()) > 0 }, func() {
+func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage]) {
+	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(requests.Get())) })
+	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
 		a.card("Usage", "", func() {
 			ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
-				ui.For(func() []usageRow { return a.usageRows(turns.Get()) }, func(r usageRow) string { return r.key }, a.usageLine)
+				ui.For(func() []usageRow { return a.usageRows(requests.Get()) }, func(r usageRow) string { return r.key }, a.usageLine)
 			})
 			ui.Show(func() bool { return cache.Get() != "" }, func() {
 				a.labelOf(cache.Get).Style(s.Margin(gapLoose, 0, 0, 0), s.FontFeatures("tnum"))
@@ -62,18 +66,22 @@ type usageRow struct {
 
 // usageRows are the rows of the usage table: the heads, one row per
 // request, and the totals.
-func (a *App) usageRows(turns []timeline.TurnUsage) []usageRow {
-	costs, totalCost, priced := a.costCells(turns)
+func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
+	costs, totalCost, priced := a.costCells(requests)
 	heads := usageHeads[:len(usageHeads)-1]
 	if priced {
 		heads = usageHeads
 	}
 	rows := []usageRow{{key: "usage-head", cells: heads, color: a.look.muted, weight: weightRegular}}
-	for i, t := range turns {
-		cells := append(rowCells(strconv.Itoa(t.Number), t.Usage, firstToken(t.FirstToken)), costs[i]...)
-		rows = append(rows, usageRow{key: "turn-" + strconv.Itoa(t.Number), cells: cells, color: a.look.text, weight: weightRegular})
+	for i, t := range requests {
+		key, name := "turn-"+strconv.Itoa(t.Number), strconv.Itoa(t.Number)
+		if t.Number == 0 {
+			key, name = "recap-"+strconv.Itoa(i), compactionRow
+		}
+		cells := append(rowCells(name, t.Usage, firstToken(t.FirstToken)), costs[i]...)
+		rows = append(rows, usageRow{key: key, cells: cells, color: a.look.text, weight: weightRegular})
 	}
-	total := append(rowCells("Total", timeline.Sum(turns), ""), totalCost...)
+	total := append(rowCells("Total", timeline.Sum(requests), ""), totalCost...)
 	return append(rows, usageRow{key: "usage-total", cells: total, color: a.look.text, weight: weightMedium})
 }
 

@@ -2,6 +2,7 @@ package timeline_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -155,5 +156,49 @@ func TestLedgerTimesEveryKindOfFirstPiece(t *testing.T) {
 	}
 	if replayed := fold(stored).Turns(); replayed[0].FirstToken != tick || replayed[1].FirstToken != 0 {
 		t.Errorf("replayed turns = %+v, want the tool call timed and the streamed reply unknown", replayed)
+	}
+}
+
+// recapUsage is what the request of a compaction used.
+var recapUsage = models.Usage{InputTokens: 9000, CacheReadTokens: 8000, OutputTokens: 700, TotalTokens: 9700}
+
+// The request of a compaction is a row with no number. One made in a Turn
+// comes before the Turn's request and went to the Run's model, which the Turn
+// names; one made between two Runs comes last and went to the model of the
+// last Turn. The Turns keep their numbers, their times and their usage.
+func TestRequestsHoldTheCompactions(t *testing.T) {
+	q := newSeq()
+	turn := func(n models.TurnNumber, h core.Header) core.Header { h.Turn = n; return h }
+	compacted := func(running models.RunID) core.Event {
+		return core.CompactionEnded{Header: q.stored(), Running: running, Compaction: &core.Compaction{RecapUsage: &recapUsage}}
+	}
+	events := append(usageRun(q), compacted(""))
+	q.run = "run-2"
+	events = append(events,
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: turn(1, q.stored())},
+		compacted("run-2"),
+		core.CompactionEnded{Header: q.stored(), Running: "run-2", Compaction: &core.Compaction{}},
+		core.ReplyStarted{Header: turn(1, q.stored()), MessageID: "b1"},
+		core.TextDelta{Header: turn(1, q.delta()), MessageID: "b1", Text: "Hi"},
+		core.ReplyEnded{Header: turn(1, q.stored()), Model: "model-b", Message: replyMsg("b1", "Hi", "")},
+		core.TurnEnded{Header: turn(1, q.stored()), Usage: firstUsage, ElapsedMS: 4000},
+		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted, Turns: 1},
+	)
+	s := fold(events)
+	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second}
+	want := []timeline.TurnUsage{
+		{Model: "model-a", Usage: recapUsage},
+		{Run: "run-2", Model: "model-b", Usage: recapUsage},
+		third,
+	}
+	if got := s.Requests(); len(got) != 5 || !slices.Equal(got[2:], want) {
+		t.Errorf("requests = %+v, want the two Turns of the first Run and %+v", got, want)
+	}
+	if got := s.Turns(); len(got) != 3 || got[2] != third {
+		t.Errorf("turns = %+v, want 3, the last %+v", got, third)
+	}
+	if got := s.Context().Usage; got != firstUsage {
+		t.Errorf("the last Turn used %+v, want %+v", got, firstUsage)
 	}
 }

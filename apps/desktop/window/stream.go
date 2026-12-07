@@ -211,7 +211,7 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 	case timeline.ItemNotice:
 		a.notice(it.Text)
 	case timeline.ItemCompaction:
-		a.rule(compactionText(it.Compaction))
+		a.compaction(cv, it)
 	case timeline.ItemRunEnd:
 		a.runEnd(it)
 	}
@@ -320,13 +320,15 @@ func (a *App) notice(text string) {
 	})
 }
 
-// rule builds a line across the column with a caption in its middle.
-func (a *App) rule(text string) {
-	ui.Row().Style(s.Gap(gapLoose + gapTight)).Children(func() {
+// rule builds a line across the column with a caption in its middle, which
+// it returns.
+func (a *App) rule(text string) (caption ui.Element) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+gapTight)).Children(func() {
 		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
-		a.label(text)
+		caption = a.label(text)
 		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(a.look.line))
 	})
+	return caption
 }
 
 // runEnd builds what is said when a Run did not complete: a quiet line for
@@ -347,6 +349,22 @@ func (a *App) runEnd(it *timeline.Item) {
 		text += "\n" + it.Error
 	}
 	ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.TextColor(a.look.bad), s.Padding(gapLoose, bubblePadX), s.Radius(radiusControl), s.Background(a.look.badSoft))
+}
+
+// compaction builds the rule of a compaction. A click unfolds what the model
+// is sent in place of what was closed, when the Segment says it.
+func (a *App) compaction(cv *conversation, it *timeline.Item) {
+	text := compactionText(it.Compaction)
+	if it.Text == "" {
+		a.rule(text)
+		return
+	}
+	open := func() bool { return cv.open.Has(it.ID) }
+	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
+		ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
+			a.rule(text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
+		}).OnClick(func() { cv.toggle(it.ID) })
+	}, func() { a.outputBlock(func() string { return it.Text }) })
 }
 
 // compactionText says what a compaction did to the Context.

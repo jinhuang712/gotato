@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -8,14 +9,17 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// TurnUsage is what one Turn of the conversation used: one model request.
+// TurnUsage is what one model request of the conversation used: a Turn's, or
+// the one that wrote the Recap of a compaction.
 type TurnUsage struct {
-	// Number counts the Turns of the conversation from 1, across its Runs.
-	Number int               `json:"number"`
-	Run    models.RunID      `json:"run_id"`
-	Turn   models.TurnNumber `json:"turn"`
-	Model  string            `json:"model,omitempty"`
-	Usage  models.Usage      `json:"usage"`
+	// Number counts the Turns of the conversation from 1, across its Runs. It
+	// is 0 for the request of a compaction, which is not a Turn.
+	Number int `json:"number"`
+	// Run is empty for a compaction between two Runs.
+	Run   models.RunID      `json:"run_id"`
+	Turn  models.TurnNumber `json:"turn"`
+	Model string            `json:"model,omitempty"`
+	Usage models.Usage      `json:"usage"`
 	// FirstToken is the time from the start of the model call (reply_started)
 	// to the first output: a delta, the first kept part on a replay, or the
 	// end of a reply that is only tool calls, which streams no delta. Zero
@@ -27,7 +31,7 @@ type TurnUsage struct {
 
 // turnClock times the Turn in flight.
 type turnClock struct {
-	// open is the index of the Turn in flight in turns, or -1.
+	// open is the index of the Turn in flight in requests, or -1.
 	open int
 	// replyAt is when the last model call of the Turn started, and heard
 	// says its first output came.
@@ -37,26 +41,27 @@ type turnClock struct {
 
 // Turns returns one row per Turn, oldest first.
 func (s *State) Turns() []TurnUsage {
-	out := make([]TurnUsage, len(s.turns))
-	copy(out, s.turns)
-	return out
+	return slices.DeleteFunc(s.Requests(), func(t TurnUsage) bool { return t.Number == 0 })
 }
+
+// Requests returns one row per Turn and per request of a compaction, in the
+// order they were sent: all the conversation paid for.
+func (s *State) Requests() []TurnUsage { return slices.Clone(s.requests) }
 
 // applyTurns folds the Events that make the usage ledger.
 func (s *State) applyTurns(e core.Event) bool {
 	switch e := e.(type) {
 	case core.TurnStarted:
-		s.clock = turnClock{open: len(s.turns)}
-		s.turns = append(s.turns, TurnUsage{Number: len(s.turns) + 1, Run: e.RunID, Turn: e.Turn})
+		s.clock = turnClock{open: len(s.requests)}
+		s.turns++
+		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn})
 	case core.ReplyStarted:
 		// A retried call starts again: the first token is timed from it.
 		s.clock.replyAt, s.clock.heard = e.Time, false
 	case core.TextDelta, core.ReasoningDelta, core.ReplyPartKept:
 		s.heard(e.Head().Time)
 	case core.ReplyEnded:
-		if t := s.openTurn(); t != nil && e.Model != "" {
-			t.Model = e.Model
-		}
+		s.answered(e.Model)
 		if onlyCalls(e.Message) {
 			s.heard(e.Time)
 		}
@@ -71,6 +76,42 @@ func (s *State) applyTurns(e core.Event) bool {
 		return false
 	}
 	return true
+}
+
+// answered names the model that answered the Turn in flight. The requests of
+// the compactions made for that Turn went to the same model: the Run's.
+func (s *State) answered(model string) {
+	t := s.openTurn()
+	if t == nil || model == "" {
+		return
+	}
+	t.Model = model
+	for i := s.clock.open - 1; i >= 0 && s.requests[i].Number == 0 && s.requests[i].Run == t.Run; i-- {
+		s.requests[i].Model = model
+	}
+}
+
+// recapAsked adds the request that wrote the Recap of a compaction, if a
+// model wrote it. A compaction in a Turn comes before the Turn's own request.
+// Its model is that of the last Turn answered, until the Turn it was made for
+// names its own.
+func (s *State) recapAsked(e core.CompactionEnded) {
+	if e.Compaction == nil || e.Compaction.RecapUsage == nil {
+		return
+	}
+	row := TurnUsage{Run: e.Running, Usage: *e.Compaction.RecapUsage}
+	for _, t := range slices.Backward(s.requests) {
+		if t.Model != "" {
+			row.Model = t.Model
+			break
+		}
+	}
+	at := len(s.requests)
+	if s.openTurn() != nil {
+		at = s.clock.open
+		s.clock.open++
+	}
+	s.requests = slices.Insert(s.requests, at, row)
 }
 
 // heard times the first output of the model call in flight.
@@ -91,10 +132,10 @@ func onlyCalls(m models.Message) bool {
 
 // openTurn is the Turn in flight, or nil.
 func (s *State) openTurn() *TurnUsage {
-	if s.clock.open < 0 || s.clock.open >= len(s.turns) {
+	if s.clock.open < 0 || s.clock.open >= len(s.requests) {
 		return nil
 	}
-	return &s.turns[s.clock.open]
+	return &s.requests[s.clock.open]
 }
 
 // Sum adds up the usage of turns.

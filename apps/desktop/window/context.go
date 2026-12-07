@@ -65,12 +65,12 @@ func (a *App) contextView(cv *conversation) {
 	if cv == nil {
 		return
 	}
-	ctx, turns := contextOf(cv), turnsOf(cv)
+	ctx := contextOf(cv)
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(gapLoose, contextPad, contextPad, contextPad), s.Gap(contextGap)).Children(func() {
-			a.contextTop(cv, ctx, turns)
+			a.contextTop(cv, ctx)
 			a.contextParts(ctx)
-			a.usageSection(turns)
+			a.usageSection(requestsOf(cv))
 			a.compactionsSection(cv)
 		})
 	})
@@ -78,7 +78,7 @@ func (a *App) contextView(cv *conversation) {
 
 // contextTop builds the head of the view: the tokens of the window and the
 // close button, the facts of the Context, and the actions.
-func (a *App) contextTop(cv *conversation, ctx ui.Reader[timeline.Context], turns ui.Reader[[]timeline.TurnUsage]) {
+func (a *App) contextTop(cv *conversation, ctx ui.Reader[timeline.Context]) {
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
 			ui.Text(func() string { return a.windowFigure(ctx.Get()) }).Style(s.FontSize(contextFigure), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
@@ -87,7 +87,7 @@ func (a *App) contextTop(cv *conversation, ctx ui.Reader[timeline.Context], turn
 			})
 		})
 		a.factLine(func() string { return a.compactedLine(ctx.Get()) })
-		a.factLine(func() string { return reuseLine(turns.Get()) })
+		a.factLine(func() string { return reuseLine(cv.state().Turns()) })
 		a.contextActions(cv)
 	})
 }

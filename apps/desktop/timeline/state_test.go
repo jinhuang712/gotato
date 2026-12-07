@@ -231,3 +231,18 @@ func TestContext(t *testing.T) {
 		t.Fatalf("after compaction context = %+v", c)
 	}
 }
+
+// The files a command counted and did not name are in the ledger once: a
+// command run again counts the same files.
+func TestLedgerCountsTheChangedFilesNotNamed(t *testing.T) {
+	q := newSeq()
+	var events []core.Event
+	for _, id := range []models.ToolCallID{"c1", "c2"} {
+		meta := map[string]string{contract.MetaChanged: `[{"path":"/w/a.go"}]`, contract.MetaChangedMore: "37"}
+		events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("m-"+models.MessageID(id), "", "", call(t, id, contract.ToolBash, contract.BashArgs{}))})
+		events = append(events, toolRun(q, id, contract.ToolBash, models.ToolResultStatusOK, "", meta)...)
+	}
+	if l := fold(events).Ledger(); len(l.Changed) != 1 || l.ChangedMore != 37 {
+		t.Errorf("the ledger names %d files and counts %d more, want 1 and 37", len(l.Changed), l.ChangedMore)
+	}
+}

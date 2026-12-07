@@ -201,6 +201,8 @@ func (s *State) note(c *ToolCall) {
 	for _, f := range commandChanges(meta) {
 		s.fileChanged(f, 0, 0)
 	}
+	more, _ := strconv.Atoi(meta[contract.MetaChangedMore])
+	s.ledger.ChangedMore = max(s.ledger.ChangedMore, more)
 	if id := meta[contract.MetaTaskID]; id != "" {
 		pid, _ := strconv.Atoi(meta[contract.MetaPID])
 		var args contract.BashArgs
