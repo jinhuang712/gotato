@@ -1750,7 +1750,7 @@ A program that only calls a model requires the module `models` alone (`models` a
 
 **Stories:**
 
-- A job that needs one answer from a model links the bridge and the vocabulary, 9.5 MB with no package of the Session in it.
+- A job that needs one answer from a model links the bridge and the vocabulary, with no package of the Session in it: the program `models/wire/cmd/modelcall` is 10.2 MB as `go build` writes it and 6.9 MB stripped, on darwin/arm64 with Go 1.27.4 on 2026-12-08, as `scripts/models-measure.sh` reads it.
 
 - `models.WithModelRetryReporter` tells the program of a repeated call.
 - The Loop that runs Tools until the model answers is the Session's: a program that wants it builds a Session in memory.

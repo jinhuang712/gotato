@@ -254,7 +254,7 @@ What every change to the runtime and the model layer runs at no cost, so each st
 
 **Delivers:**
 
-- [I6: Three checks of the model layer do not exist yet](../../models/plan/ISSUES.md#i6-three-checks-of-the-model-layer-do-not-exist-yet)
+- ✅ The model layer's three checks, built on 2026-12-08: a test that writes a wire API outside the package `wire` with its exported names alone, the benchmark `BenchmarkCall` of one call of the layer apart from a Session, and `scripts/models-measure.sh`, which builds the program that only calls a model and reads its size ([F7.8: Replace a layer](../../models/FEATURES.md#f78-replace-a-layer), [F14.7: A model call with no Session](../FEATURES.md#f147-a-model-call-with-no-session)).
 - [I2: The smallest tasks take about 0.01 ms a Turn more than in 0.2.0](ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020)
 
 **Exit criteria:**

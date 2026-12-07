@@ -142,6 +142,8 @@ Each layer of the bridge has a default a team can replace.
 | retry | as in [F7.4: Retries](#f74-retries) | its own counts and waits, or none |
 | meaning of an error | the default classifier | usually a function that calls the default and changes its answer |
 
+A test writes a wire API outside the package `wire` with the exported names alone, and runs it on the connection, the retry and the classifier as they are, so a name such a wire needs stays exported.
+
 ### F7.9: A catalog of providers
 
 A catalog of providers and their models ships with the layer, in `models/catalog`: each provider's wire API and endpoint, and each model's window, efforts and rates. A copy is built in, and a program fetches a newer one when it asks and keeps it. The facts Gotato states itself, which the source does not, are put over every copy when it is read, so a copy kept before a fact was stated has it. `models/provider` builds a Model from a provider of the catalog and a key, so a program that lets a person pick a model needs no table of its own. The bridge itself never reads the catalog ([F7.2: State a model's facts](#f72-state-a-models-facts)).
