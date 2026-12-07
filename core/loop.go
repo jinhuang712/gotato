@@ -89,6 +89,7 @@ func (st *runState) end(turn models.TurnNumber, result RunResult, extra func(*Ru
 	}
 	if result.Error != nil {
 		ended.Cause = result.Error.Code
+		ended.Error = result.Error.Message
 	}
 	if extra != nil {
 		extra(&ended)

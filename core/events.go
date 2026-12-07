@@ -191,6 +191,9 @@ type RunEnded struct {
 	Status RunStatus `json:"status"`
 	// Cause is the error code that ended a Run that did not complete.
 	Cause models.ErrorCode `json:"cause,omitempty"`
+	// Error is that error's Message, the text a client may read: what a
+	// provider answered when it refused the request, for one.
+	Error string `json:"error,omitempty"`
 	// StoppedByExtension is set when a TurnStopper ended the Run; StopReason
 	// is the reason it gave.
 	StoppedByExtension bool         `json:"stopped_by_extension,omitempty"`

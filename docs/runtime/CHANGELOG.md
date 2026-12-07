@@ -56,6 +56,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
 - Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
+- Added: `run_ended` carries `error`, the Message of the error that ended a Run that did not complete, such as a provider's answer to a request it refused; it carried the error's code alone, as `cause`, so a reader of the Events could not tell why a Run failed.
 
 ## 0.3.0 — 2026-11-29
 

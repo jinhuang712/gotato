@@ -32,6 +32,43 @@ func TestModelErrorTextStaysOffTheMessage(t *testing.T) {
 	}
 }
 
+// The Event that ends a Run that did not complete says why, in the text a
+// client may read: what a Model makes public, and the fixed text for any other
+// error. A Run that completed says nothing.
+func TestRunEndedSaysWhatEndedTheRun(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		model models.Model
+		want  string
+	}{
+		{"a refusal the Model makes public", erroringModel{refusal{}}, "model: HTTP 400: too many images"},
+		{"an error of another kind", erroringModel{errors.New("dial tcp 10.0.0.7:443: secret-host refused")}, "model call failed"},
+		{"a Run that completed", testkit.EchoModel{}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := core.NewSession(context.Background(), core.WithModel(tc.model))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = s.Close(context.Background()) }()
+			seen := testkit.RecordEvents(s)
+			_, _ = s.Prompt(context.Background(), models.UserMessage("hi"))
+			ends := seen.OfKind(core.EventKindRunEnded)
+			if len(ends) != 1 {
+				t.Fatalf("%d run_ended Events, want 1", len(ends))
+			}
+			if got := ends[0].(core.RunEnded).Error; got != tc.want {
+				t.Errorf("run_ended says %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+type refusal struct{}
+
+func (refusal) Error() string  { return "model: HTTP 400: too many images" }
+func (refusal) Public() string { return "model: HTTP 400: too many images" }
+
 type erroringModel struct{ err error }
 
 func (m erroringModel) Stream(context.Context, models.ModelRequest) (models.ModelStream, error) {

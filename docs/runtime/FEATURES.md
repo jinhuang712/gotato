@@ -1323,7 +1323,7 @@ A stored Event is an entry of the Record, and its number is its position there, 
 
 | Events | What they report |
 |---|---|
-| Run and Turn | a Run starts and settles with its status and cause; a Turn starts and ends with its usage and its Context |
+| Run and Turn | a Run starts and settles with its status, its cause and what its error said, such as a provider's answer to a request it refused; a Turn starts and ends with its usage and its Context |
 | Reply | a reply starts and ends; the text so far is kept as it streams; a cut reply is kept |
 | Tool | a tool starts and ends with status and duration; a tool is loaded or unloaded |
 | Message and notice | a message or notice waits, is committed, dropped or refused, with why |
