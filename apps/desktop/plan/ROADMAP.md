@@ -24,7 +24,7 @@ Roadmap
 │   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes; a check of the binary is owed
 │   └── ⬜ CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
-│   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open
+│   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
 │   ├── ⬜ CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
 │   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
@@ -37,7 +37,7 @@ Roadmap
     └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
 ```
 
-Some checkpoints follow the harness's: [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
+Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
 
 ---
 
@@ -152,9 +152,10 @@ What no offscreen test shows, proven in one sitting with the screen unlocked: th
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link or a path opens.
 
-**Delivers** (9):
+**Delivers** (10):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+- [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit), once the harness forks a Session at a message.
 - [I27: What selection and long conversations still owe](ISSUES.md#i27-what-selection-and-long-conversations-still-owe)
 - [I18: A link or a path in the conversation cannot be clicked](ISSUES.md#i18-a-link-or-a-path-in-the-conversation-cannot-be-clicked)
 - [I22: The window folds the progress when a Run settles](ISSUES.md#i22-the-window-folds-the-progress-when-a-run-settles)

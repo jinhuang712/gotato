@@ -7,7 +7,7 @@ Each checkpoint is one feature group, area or module, or one step of a group, a 
 ## Now & Next
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then MCP servers, which most of them have; and in the mid and long term, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
-- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. MCP servers, extensions with their hot reload, and many agents are not part of it.
+- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. MCP servers, extensions with their hot reload, and many agents are not part of it.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
 - **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5, [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon), [CP7: Platforms](#cp7-platforms) and [CP12: The headless command](#cp12-the-headless-command). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
@@ -24,7 +24,7 @@ Roadmap
 │   ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
 │   ├── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
 │   ├── 🟨 CP5: Tools — files, commands and images; what view has not been tried on
-│   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; messages between Runs, a title kept
+│   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; messages between Runs, a title kept, a way back to an earlier message
 │   ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
 │   └── 🟨 CP12: The headless command — its flags and a contract for its output; the MVP is met with it
 ├── After the MVP — what the agent tools beside it do not do
@@ -188,16 +188,17 @@ The tools every Session has: read and change a file, run a command, and view an 
 
 **Status**: 🟨, a first cut built ahead of its checks; a closed window and a hard crash pass their tests since 2026-12-01
 
-A conversation survives a closed window and a crash, and a message sent at any moment lands where the person meant it. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
+A conversation survives a closed window and a crash, a message sent at any moment lands where the person meant it, and a person goes back to an earlier message and goes on from there. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
 
-**Delivers** (2):
+**Delivers** (3):
 
 - [I23: A message sent between two Runs starts a Run of its own](ISSUES.md#i23-a-message-sent-between-two-runs-starts-a-run-of-its-own).
 - ✅ A title the Agent reported is kept when the Daemon stops, or is killed, during the Run that reported it ([F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions)), since 2026-12-07.
+- [F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message), which the maintainer placed here on 2026-12-07 as a part of the MVP: pi, opencode and the Codex CLI each go back to an earlier message, by their source as read that day. It rests on the runtime's [I10: A fork starts from the whole history, never from an earlier Message](../../runtime/plan/ISSUES.md#i10-a-fork-starts-from-the-whole-history-never-from-an-earlier-message).
 
 **Exit criteria** (2):
 
-- The tests of the two items above, each seen to fail first, pass.
+- The tests of the three items above, each seen to fail first, pass.
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its parts of Detach and Reattach and of a hard crash.
 

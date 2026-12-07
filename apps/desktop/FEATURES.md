@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 23 of the tree's 25 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. No check covers what a person sees on a lit screen. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 23 of the tree's 26 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. No check covers what a person sees on a lit screen. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
 
 ---
 
@@ -22,7 +22,8 @@ Features
 │   │   ├── 🚧 F1.6.2: Interrupt — a message taken at once
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message cannot be edited or taken back
-│   └── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
+│   ├── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
+│   └── ⬜ F1.8: Go back and edit — an earlier message changed and sent again, in a fork of the conversation
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step

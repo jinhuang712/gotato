@@ -8,7 +8,8 @@ F2: Sessions and Workspaces
 ├── F2.5: Idle Sessions leave memory — 30 min / cold prompt cache eviction & lease-based Daemon exit
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
-└── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
+├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
+└── F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -129,3 +130,18 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 **Stories** (1):
 
 - A coordinator Session spawns three worker sub-agents with isolated contexts, gets notified asynchronously as each completes, and shows all sub-agent statuses in the Overview sidebar.
+
+---
+
+## F2.10: Go back to an earlier message
+
+A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. The harness forks the Session: the new Session holds the history before that message, and the first one stays whole, since a Record only grows at its end and nothing is cut out of it. A fork keeps its parent's cache key, so its first request reads the prefix the provider already holds. Not built: the runtime's fork takes the whole history alone, and the Daemon has no route that forks.
+
+- The files the Agent changed after that message stay as they are: going back changes the conversation, and it undoes no command.
+
+- **Design**:
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+
+**Stories** (1):
+
+- The person sees that a message sent the Agent the wrong way, goes back to it, words it better and sends it again, with the first attempt still there to read.

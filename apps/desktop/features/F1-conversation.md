@@ -15,7 +15,8 @@ F1: Conversation
 │   ├── F1.6.2: Interrupt — a message taken at once
 │   ├── F1.6.3: Stop — end the Run
 │   └── F1.6.4: FollowUp (Queue) — wait until the current Run settles
-└── F1.7: Live progress — step checklist and objective activity inside the conversation window
+├── F1.7: Live progress — step checklist and objective activity inside the conversation window
+└── F1.8: Go back and edit — an earlier message changed and sent again, in a fork of the conversation
 ```
 
 The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
@@ -157,3 +158,13 @@ During an active Run, `ProgressView` sits inside the main conversation window ab
 **Stories** (1):
 
 - On a multi-step task, the person checks overall step progress right inside the conversation pane without opening side panels or reading raw logs.
+
+---
+
+## F1.8: Go back and edit
+
+The person picks a message they sent earlier, changes its text in the composer and sends it again. The window opens the conversation that goes on from there, a fork the harness makes ([F2.10: Go back to an earlier message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)), and the first conversation stays in the list. Not built and not designed: how a message is picked, by a key or from its menu, and how the list shows that one conversation came from another.
+
+**Stories** (1):
+
+- The person rewords a request that went the wrong way and sends it again, without typing it anew and without losing what the first attempt wrote.
