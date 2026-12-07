@@ -2,7 +2,7 @@
 
 ![Gotato Desktop](assets/hero.svg)
 
-> A light, native agent for everyday work: hand it a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no webview.
+> A light, native agent for everyday work: hand it a bug to find, a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no webview.
 
 Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness inside the [Gotato](../../README.md) monorepo, and the binary that starts the harness's local Daemon. The harness under it has documents of its own, in [../../docs/harness/README.md](../../docs/harness/README.md). The desktop window (`window/`) draws native UI with zero cgo and zero webview.
 

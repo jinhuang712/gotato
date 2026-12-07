@@ -51,7 +51,9 @@ Text typed through an input method reaches the composer as the person meant it.
 
 #### O6: Gotato Desktop carries a day of work
 
-A person who is not a developer carries a full day of everyday work in Gotato Desktop, such as sorting a folder, reading a document, writing a report and running a script, from the first start on a new machine, without falling back to another agent tool.
+A developer, or a person who is not one, carries the great majority of their everyday work in Gotato Desktop, from the first start on a new machine, without falling back to another agent tool. For a developer that is finding a bug, reading an issue and working several tasks side by side, and for anyone it is sorting a folder, reading a document, writing a report and running a script.
+
+The maintainer set three things on 2026-12-08. The goal is judged for both kinds of person. It is held as a list of kinds of work, and carries no figure such as a share of all work. A failure, such as a killed Daemon or a cut stream, is no scenario of work, so the list leaves it to the goals of the harness ([docs/harness/plan/GOALS.md](../../../docs/harness/plan/GOALS.md)) and of the runtime.
 
 **Want**: Build a fast, lightweight general-purpose agent for everyday work.
 
@@ -61,7 +63,7 @@ A person who is not a developer carries a full day of everyday work in Gotato De
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../../../docs/harness/features/F3-tools.md)
 
-**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios, which include a first start with no key set, an image and a document handed over, and work that is not code.
+**Acceptance**: Not decided. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds the scenarios, which include a developer's work on code, a first start with no key set, an image and a document handed over, and work that is not code.
 
 **Status**: ⬜
 

@@ -6,7 +6,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 
 ## Now & Next
 
-- **Order (2026-12-07):** Gotato Desktop is how a person who is not a developer hands everyday work to an agent: a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
+- **Order (2026-12-07):** Gotato Desktop is how a person, a developer or not, hands everyday work to an agent: a bug to find, an issue to read, a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and the moved window is yet to be seen on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
@@ -20,7 +20,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 Roadmap
 ├── Before the harness's MVP — the window as it is, proven
 │   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
-│   ├── 🟨 CP2: Documents that serve the goal — a person who is not a developer, every OS, a safe default, a day of work named
+│   ├── 🟨 CP2: Documents that serve the goal — developers and people who are not, every OS, a safe default, a day of work named
 │   ├── 🟨 CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
 │   └── ⬜ CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
 ├── After the MVP — the areas of the window
@@ -68,14 +68,14 @@ One window on one Session reaches a real model, and a headless command runs one 
 
 ## CP2: Documents that serve the goal
 
-**Status**: 🟨, the documents rewritten on 2026-12-03; the maintainer's reading is owed
+**Status**: 🟨, the documents rewritten on 2026-12-03, and who the day of work is judged for put right on 2026-12-08; the maintainer's reading is owed
 
 The documents of the app described one person's all-day workbench on a Mac, and were rewritten on 2026-12-03 for the people it serves. Every later checkpoint reads them first, so they are put right before the work they steer.
 
 **Delivers** (7):
 
 - `README.md`: the app opens with who it serves and what they get done, says what a person gains in plain words, and leads with installing the app and adding a key in Settings.
-- `plan/GOALS.md`: [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work) as everyday work by a person who is not a developer, wants for a first run and for documents and images, Windows and Linux as places the goals are checked, and comparisons that include general desktop assistants.
+- `plan/GOALS.md`: [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work) as the everyday work of a developer and of a person who is not one (the rewrite of 2026-12-03 named the second alone, which the maintainer put right on 2026-12-08), wants for a first run and for documents and images, Windows and Linux as places the goals are checked, and comparisons that include general desktop assistants.
 - `specs/UIUX.md`: no prompt per tool call, beside a safe default the person can rely on, and menus, names and keys for each OS.
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
