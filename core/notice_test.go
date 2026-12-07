@@ -228,6 +228,32 @@ func TestNoticeTextIsEscaped(t *testing.T) {
 	}
 }
 
+// The model reads no word "notice": each kind goes in under a tag of its own
+// name, and the sentence of the system part names those tags by their prefix.
+func TestARequestWithNoticesHoldsNoWordNotice(t *testing.T) {
+	kinds := []string{NoticeContinue, NoticeTimeAway, NoticeReplyCutOff, "order_update"}
+	var messages []models.Message
+	for _, kind := range kinds {
+		messages = append(messages, newNotice(models.NoticeSourceGotato, kind, "a fact"))
+	}
+	request, _ := assembleRequest(ModelContext{Messages: messages}, nil)
+	read := request.SystemInstructions
+	for _, message := range request.Messages {
+		read += "\n" + models.TextOf(message)
+	}
+	if strings.Contains(strings.ToLower(read), "notice") {
+		t.Errorf("the request holds the word notice:\n%s", read)
+	}
+	if !strings.Contains(request.SystemInstructions, "<system:") {
+		t.Errorf("the system part does not name the tag of a notice: %q", request.SystemInstructions)
+	}
+	for _, kind := range kinds {
+		if want := "<system:" + kind + ">a fact</system:" + kind + ">"; !strings.Contains(read, want) {
+			t.Errorf("the request lacks %s:\n%s", want, read)
+		}
+	}
+}
+
 func TestNoticeRefusals(t *testing.T) {
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
 	limits := DefaultLimits()
