@@ -26,6 +26,9 @@ type sessionRun struct {
 	// before; the write of run_started adds the abort_requested.
 	open             bool
 	abortBeforeStart bool
+	// abortAsked says a stop of this Run was asked for: one stop of a Run is
+	// one fact, so a later Abort has nothing left to stop and writes nothing.
+	abortAsked bool
 	// keeps says the ending Run leaves its queues for the host
 	// (withQueueHandoff), so a message taken in meanwhile is kept, not dropped.
 	keeps bool

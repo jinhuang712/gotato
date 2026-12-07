@@ -666,3 +666,43 @@ func TestAbortIsRecordedBeforeRunEnded(t *testing.T) {
 		t.Fatalf("RunEnded = %+v", ended)
 	}
 }
+
+// One stop of a Run is one fact: a Run that is asked to stop three times
+// records one AbortRequested.
+func TestASecondAbortOfARunIsNotRecorded(t *testing.T) {
+	started := make(chan struct{}, 1)
+	block := make(chan struct{})
+	model := &testModel{started: started, block: block, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
+	agent, err := NewSession(context.Background(), WithModel(model))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = agent.Close(context.Background()) }()
+	seen := recordAll(t, agent)
+
+	done := make(chan error, 1)
+	go func() {
+		_, runErr := agent.Prompt(context.Background(), models.UserMessage("abort me"))
+		done <- runErr
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("Model was not called")
+	}
+	agent.Abort()
+	agent.Abort()
+	agent.Abort()
+	if err := <-done; !models.IsCode(err, models.CodeCanceled) {
+		t.Fatalf("aborted Run error = %v", err)
+	}
+	requests := 0
+	for _, event := range seen.events() {
+		if event.Kind() == EventKindAbortRequested {
+			requests++
+		}
+	}
+	if requests != 1 {
+		t.Fatalf("3 Aborts of one Run recorded %d AbortRequested, want 1: %v", requests, seen.kinds())
+	}
+}

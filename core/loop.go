@@ -276,6 +276,7 @@ func (a *Session) beginRun(cancel context.CancelFunc) (models.RunID, func(), *mo
 	a.run.turn = 0
 	a.run.ending = false
 	a.run.abortBeforeStart = false
+	a.run.abortAsked = false
 	a.run.keeps = false
 	a.run.stop = cancel
 	a.run.mu.Unlock()

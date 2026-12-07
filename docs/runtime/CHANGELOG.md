@@ -49,6 +49,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 ### Runs
 
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
+- Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
 
 ## 0.3.0 — 2026-11-29
 

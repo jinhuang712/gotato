@@ -23,6 +23,12 @@ func (a *Session) abort() bool {
 		a.run.mu.Unlock()
 		return false
 	}
+	if a.run.abortAsked {
+		// [CONTRACT] one stop of a Run is one fact: the Run is stopping already, and a Record holds one abort_requested for it.
+		a.run.mu.Unlock()
+		return true
+	}
+	a.run.abortAsked = true
 	if !a.run.open {
 		// The Run's run_started is not written yet, and an abort_requested
 		// before it would name a Run that has not begun: the Run only stops,
