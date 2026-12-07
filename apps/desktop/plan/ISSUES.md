@@ -11,14 +11,14 @@ Issues
 ├── CP3 · Checks of the window
 │   ├── ⬜ I4: Offscreen tests of the conversation window
 │   ├── ⬜ I8: Scripts of daily scenarios
-│   └── ⬜ I9: A set of daily failures
+│   ├── ⬜ I9: A set of daily failures
+│   └── ⬜ I24: What the move to the toolkit's 1.0 beta left open
 ├── CP4 · Measures of the window
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   ├── ⬜ I3: A frame-time probe
 │   └── ⬜ I10: A measurement of a long stay
 ├── CP5 · Conversation
 │   ├── ⬜ I11: A first run on screen with a real model
-│   ├── ⬜ I14: An idle window builds its whole view at each blink of the caret
 │   ├── ⬜ I18: A link or a path in the conversation cannot be clicked
 │   └── ⬜ I22: The window folds the progress when a Run settles
 ├── CP9 · Sessions and folders
@@ -27,7 +27,7 @@ Issues
     └── ⬜ I13: The prototype pages are behind the window
 ```
 
-Each checkpoint builds its checks before its features, so the 6 issues of `CP3` and `CP4` are the checks and measures themselves, and the other 6 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so 6 issues of `CP3` and `CP4` are the checks and measures themselves, 1 is what the move to the toolkit's new views left open, and the other 5 are what the first cut of the app still owes. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -136,19 +136,6 @@ Each checkpoint builds its checks before its features, so the 6 issues of `CP3` 
 
 ---
 
-## I14: An idle window builds its whole view at each blink of the caret
-
-- status: ⬜ open
-- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
-- type: perf
-- why: With the composer focused and nothing going on, the window draws 19 frames in 10 seconds, one for each blink of the caret, and each builds the whole view. The toolkit's text area asks for its next blink through the view's timer, which ends in a build, so the window cannot change it; the blinking stops 30 seconds after the last key. Without the keyboard the window draws nothing. A waiting Run draws 129 frames in 10 seconds since 2026-12-01 (614 before): its pulse repaints 10 times a second without a build, and it builds once a second for its clock. A build of a 1,000-message conversation costs a few milliseconds offscreen, so the cost is small, but an idle window should cost nothing.
-- found: by `scripts/desktop-measure.sh`, 2026-11-30
-- touches:
-  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams)
-- next: Ask the toolkit to blink the caret by a repaint alone, and measure the idle CPU of the visible window against [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps).
-
----
-
 ## I15: The window keeps every conversation it opened
 
 - status: ⬜ open
@@ -186,3 +173,18 @@ Each checkpoint builds its checks before its features, so the 6 issues of `CP3` 
 - touches:
   - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - next: Keep the progress unfolded after a Run settles, unless the person folds it; then see whether the instruction tells the Agent to clear its list once the work is done.
+
+---
+
+## I24: What the move to the toolkit's 1.0 beta left open
+
+- status: ⬜ open
+- checkpoint: [CP3: Checks of the window](ROADMAP.md#cp3-checks-of-the-window)
+- type: bug
+- why: On 2026-12-07 the window moved to MyGo `v1.0.0-beta.2`, whose views are made once and follow what changes; nothing of 0.10's views, which ran at every frame, is left in it. The offscreen tests, the toolkit's own check of views and the live smoke test pass, and 50 offscreen pictures were drawn before and after. They differ in 6 things. Four come from the toolkit: code within a line of text has a square ground as high as the line, where it had a rounded one; a table measures a cell that holds code as plain text, so a header such as "Iterative (`fibIter`)" wraps where it fitted; a tab in a code block is wider; and the rows of a menu stand closer. Two come from the move: a conversation opens at its end each time it is switched to, where it kept its place; and a provider whose models failed to load is asked again only when the selection changes (not yet verified). The toolkit is a beta and may change before 1.0, and nothing of the moved window was seen on a screen.
+- found: while the window was moved, 2026-12-07
+- touches:
+  - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
+  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+  - [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model)
+- next: Ask the toolkit for the rounded ground and for the width of a cell with code, or settle to keep them as they are; keep a conversation's place across a switch; move to 1.0 once it is published; and see the window on a lit screen with [I11: A first run on screen with a real model](#i11-a-first-run-on-screen-with-a-real-model).

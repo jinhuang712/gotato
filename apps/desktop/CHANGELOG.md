@@ -51,3 +51,9 @@ The Context view (Shift+Command+I) lists every request of the conversation: inpu
 ### Model
 
 Settings has a Models page in two columns: the providers on the left, and on the right the selected provider's key and its models. A key is pasted into a masked field and saved to `env`; a switch on each model shows it in the composer or hides it, and one model is the default. A provider is added from the catalog by a search, or as one's own with its name, wire, endpoint, key variable and models. The catalog refreshes on demand. Every change is written to the same two plain files.
+
+---
+
+### Toolkit
+
+The window is drawn with MyGo `v1.0.0-beta.2`, whose views are made once and follow what changes. An idle window with no conversation running and without the keyboard draws nothing, and with the keyboard a blink of the caret paints the caret alone, where each blink built the whole view. A conversation opens at its end each time it is switched to.
