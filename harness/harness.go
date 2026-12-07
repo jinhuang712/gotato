@@ -102,7 +102,7 @@ type Harness struct {
 	running    map[string]models.RunID
 	lastEnded  map[string]models.RunID
 	ended      map[string]chan struct{}
-	registered map[string]bool
+	registered map[string]registeredProfile
 	keySeen    bool
 	draining   bool
 	// signIns holds the last sign-in of each provider, signInSeq the number
@@ -144,7 +144,7 @@ func New(cfg Config) (*Harness, error) {
 		sessions:   map[string]*facts{},
 		running:    map[string]models.RunID{},
 		ended:      map[string]chan struct{}{},
-		registered: map[string]bool{},
+		registered: map[string]registeredProfile{},
 		signIns:    map[string]contract.SignIn{},
 		signInSeq:  map[string]int{},
 		signInDone: map[string]int{},

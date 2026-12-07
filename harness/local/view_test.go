@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -129,6 +130,45 @@ func TestAViewedImageOfManyBytesReachesTheModel(t *testing.T) {
 	if err != nil || config.Width != 900 || config.Height != 700 || len(part.Data) >= stored.Len() {
 		t.Fatalf("a PNG of %d bytes reached the model as %d bytes, %d×%d (%v); want a smaller JPEG of 900×700",
 			stored.Len(), len(part.Data), config.Width, config.Height, err)
+	}
+}
+
+// statedModel is a fake model whose facts are read each time they are asked
+// for, as those of a model of the person's files are.
+type statedModel struct {
+	*testkit.FakeModel
+	facts func() models.ModelFacts
+}
+
+// Config states the model's facts as they stand.
+func (m statedModel) Config() models.ModelConfig { return models.ModelConfig{Facts: m.facts()} }
+
+// A fact stated for a model while the Daemon runs counts at the Session's
+// next Run: once the model is said to take images, view shows it the image,
+// where it told the model before that it cannot see.
+func TestAFactStatedBetweenRunsChangesTheToolsOfTheNextRun(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
+		testkit.Text("I cannot see it"),
+		testkit.ToolCalls(call(t, "call-2", contract.ToolView, contract.ViewArgs{Path: "wide.png"})),
+		testkit.Text("a wide image"),
+	)
+	var takesImages atomic.Bool
+	cfg, workspace := desk(t, statedModel{FakeModel: model, facts: func() models.ModelFacts {
+		return models.ModelFacts{Images: takesImages.Load()}
+	}})
+	writePNG(t, filepath.Join(workspace, "wide.png"), 20, 10)
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	s.run(session.ID, "look at wide.png", model, 2)
+	takesImages.Store(true)
+	s.run(session.ID, "look again", model, 4)
+	if part := lastImage(t, model.Requests()[3]); len(part.Data) == 0 {
+		t.Fatal("the model that now takes images got the image back empty")
 	}
 }
 

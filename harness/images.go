@@ -22,10 +22,10 @@ const imageNotShown = ", not shown: this model takes no images]"
 // imagesAsLines is a MessageConverter, which the compiler checks here.
 var _ core.MessageConverter = imagesAsLines{}
 
-// extensionsFor returns the Extensions of an Agent on m: imagesAsLines for a
-// model that takes no images.
-func extensionsFor(m models.Model) []any {
-	if m.Config().Facts.Images {
+// extensionsFor returns the Extensions of an Agent on a model of facts:
+// imagesAsLines for a model that takes no images.
+func extensionsFor(facts models.ModelFacts) []any {
+	if facts.Images {
 		return nil
 	}
 	return []any{imagesAsLines{}}

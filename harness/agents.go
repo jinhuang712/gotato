@@ -104,25 +104,46 @@ func (h *Harness) shownModel(model string) string {
 	return model
 }
 
+// registeredProfile is a profile as it was last registered: its model, and
+// the facts the model stated then, which chose its tools and Extensions.
+type registeredProfile struct {
+	model models.Model
+	facts models.ModelFacts
+}
+
 // ensureProfile registers the profile of a model and an effort the first time
-// it is named, and returns its name.
+// it is named, and again when its model states other facts than the profile
+// was registered on, and returns its name. A model of the person's files
+// states them as the files stand, so a fact written while the Daemon runs,
+// such as that the model takes images, counts at the next Run.
 func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	name := profileName(model, effort)
 	h.mu.Lock()
+	known, ok := h.registered[name]
+	h.mu.Unlock()
+	if !ok {
+		built, err := h.buildModel(model, effort)
+		if err != nil {
+			return "", fmt.Errorf("harness: build the model %s: %w", name, err)
+		}
+		known.model = built
+	}
+	// [CONCURRENCY] the facts are read outside the lock: a model of the person's files reads the files for them.
+	facts := known.model.Config().Facts
+	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.registered[name] {
-		return name, nil
+	if now, ok := h.registered[name]; ok {
+		if now.facts == facts {
+			return name, nil
+		}
+		known.model = now.model
 	}
-	m, err := h.buildModel(model, effort)
-	if err != nil {
-		return "", fmt.Errorf("harness: build the model %s: %w", name, err)
-	}
-	err = h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
+	err := h.profiles.RegisterAgentProfileInline(profile.AgentProfile{
 		Name:           name,
-		Model:          m,
+		Model:          known.model,
 		ModelName:      model,
-		Tools:          h.toolsFor(m),
-		Extensions:     extensionsFor(m),
+		Tools:          h.toolsFor(facts),
+		Extensions:     extensionsFor(facts),
 		ContextBuilder: h.cfg.ContextBuilder,
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
@@ -130,17 +151,17 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)
 	}
-	h.registered[name] = true
+	h.registered[name] = registeredProfile{model: known.model, facts: facts}
 	return name, nil
 }
 
-// toolsFor returns the tools of an Agent on m: Config.Tools, then
-// Config.ModelTools for its facts.
-func (h *Harness) toolsFor(m models.Model) []models.Tool {
+// toolsFor returns the tools of an Agent on a model of facts: Config.Tools,
+// then Config.ModelTools for the facts.
+func (h *Harness) toolsFor(facts models.ModelFacts) []models.Tool {
 	if h.cfg.ModelTools == nil {
 		return h.cfg.Tools
 	}
-	return append(slices.Clone(h.cfg.Tools), h.cfg.ModelTools(m.Config().Facts)...)
+	return append(slices.Clone(h.cfg.Tools), h.cfg.ModelTools(facts)...)
 }
 
 // buildModel is the model of a model and effort: Config.NewModel's, or one
