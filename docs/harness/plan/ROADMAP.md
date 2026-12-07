@@ -29,7 +29,7 @@ Roadmap
 ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
 ├── 🟨 CP12: The headless command and a Go SDK — a supported contract for scripts and programs
 ├── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
-└── ⬜ CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up after the image work of CP5
+└── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
 ```
 
 The window's checkpoints follow some of these: its composer takes images and documents once CP5 reads them, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
@@ -343,14 +343,16 @@ The numbers that make the harness a benchmark: the whole task set on several mod
 
 ## CP14: Events and notices
 
-**Status**: ⬜, opened by the maintainer on 2026-12-04, and taken up after the image work of [CP5: Tools](#cp5-tools)
+**Status**: 🟨, opened by the maintainer on 2026-12-04 and taken up on 2026-12-07, when its terms were set and a stopped Run was measured; nothing of it is built yet
 
 A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
 
-**Delivers** (3):
+**Delivers** (5):
 
 - An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context ([Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of)).
 - The gaps the maintainer chooses from the inventory, each told to the model.
+- The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text.
+- A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07.
 - ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
 
 **Exit criteria** (1):
