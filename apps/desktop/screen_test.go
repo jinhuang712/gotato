@@ -56,7 +56,10 @@ const (
 	// and the pass ends once no frame came for screenWheelQuiet.
 	screenWheelEvery = 8 * time.Millisecond
 	screenWheelStep  = 80
-	screenWheelQuiet = 400 * time.Millisecond
+	// screenWheelAcross is how far across the window's content the wheel
+	// turns: over the conversation, right of the sidebar.
+	screenWheelAcross = 0.6
+	screenWheelQuiet  = 400 * time.Millisecond
 	// screenWait is the longest one step may take, screenIdle the longest the
 	// window is given to settle, and screenPoll how often a step looks again.
 	screenWait = 90 * time.Second
@@ -311,7 +314,16 @@ func openScreenWindow(t *testing.T, bin, home string) *screenWindow {
 		time.Sleep(screenPoll)
 	}
 	w.r = bufio.NewReader(w.conn)
-	return w
+	// The socket listens before the window is open.
+	for {
+		if _, refusal := w.try("tree", nil); refusal == "" {
+			return w
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the app opened no window\n%s", w.said())
+		}
+		time.Sleep(screenPoll)
+	}
 }
 
 // read keeps the frames of the window's log, and its other lines.
@@ -477,9 +489,20 @@ func (w *screenWindow) input(events ...map[string]any) {
 	w.call("input", map[string]any{"events": events})
 }
 
-// center is the middle of an element.
-func center(n screenNode) (x, y float64) {
-	return n.Bounds.X + n.Bounds.Width/2, n.Bounds.Y + n.Bounds.Height/2
+// conversationPoint is a point of the window's content over the
+// conversation: right of the sidebar, at half the height.
+func (w *screenWindow) conversationPoint() (x, y float64) {
+	w.t.Helper()
+	var listed struct {
+		Windows []struct {
+			ContentBounds struct{ Width, Height float64 } `json:"contentBounds"`
+		} `json:"windows"`
+	}
+	if err := json.Unmarshal(w.call("windows", nil), &listed); err != nil || len(listed.Windows) == 0 {
+		w.t.Fatalf("the app lists no window: %v", err)
+	}
+	content := listed.Windows[0].ContentBounds
+	return content.Width * screenWheelAcross, content.Height / 2
 }
 
 // stream types a prompt, sends it, and returns the frames the window drew
@@ -501,12 +524,11 @@ func (w *screenWindow) stream(c *client.Client, model *pacedModel, session strin
 	return w.between(from, to)
 }
 
-// scroll turns the wheel over an element toward the start of the
-// conversation until the window draws no more, and returns the frames it
-// drew meanwhile.
-func (w *screenWindow) scroll(over screenNode) []screenFrame {
+// scroll turns the wheel over the conversation toward its start until the
+// window draws no more, and returns the frames it drew meanwhile.
+func (w *screenWindow) scroll() []screenFrame {
 	w.t.Helper()
-	x, y := center(over)
+	x, y := w.conversationPoint()
 	from := time.Now()
 	deadline := from.Add(screenWait)
 	tick := time.NewTicker(screenWheelEvery)
@@ -514,7 +536,10 @@ func (w *screenWindow) scroll(over screenNode) []screenFrame {
 	for {
 		w.input(map[string]any{"type": "wheel", "x": x, "y": y, "dx": 0, "dy": -screenWheelStep, "precise": true})
 		last := w.lastFrame()
-		if last.After(from) && time.Since(last) > screenWheelQuiet {
+		if last.Before(from) {
+			last = from
+		}
+		if time.Since(last) > screenWheelQuiet {
 			return w.between(from, last)
 		}
 		if time.Now().After(deadline) {
@@ -622,14 +647,14 @@ func TestScreenFrameIntervals(t *testing.T) {
 	session := seedConversation(t, d.client, home)
 
 	w := openScreenWindow(t, bin, home)
-	row := w.wait("the conversation in the list", labeled(screenTitle))
+	row := w.wait("the conversation in the list", func(n screenNode) bool { return n.can("press") && labeled(screenTitle)(n) })
 	w.call("act", map[string]any{"id": row.ID, "action": "press"})
 	w.wait("the last Message", labeled(screenMark(screenPrompts-1)))
 	w.idle()
 
 	streamed := passOf(t, "stream", w.stream(d.client, model, session))
-	last := w.wait("the reply", labeled(screenMark(screenPrompts)))
-	scrolled := passOf(t, "scroll", w.scroll(last))
+	w.wait("the reply", labeled(screenMark(screenPrompts)))
+	scrolled := passOf(t, "scroll", w.scroll())
 	if _, ok := w.find(labeled(screenMark(0))); !ok {
 		t.Errorf("the scroll did not reach the first Message; the window shows:\n%s", w.shown())
 	}
