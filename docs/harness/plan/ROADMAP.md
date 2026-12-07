@@ -6,8 +6,8 @@ Each checkpoint is one feature group, area or module, or one step of a group, a 
 
 ## Now & Next
 
-- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then MCP servers, which most of them have; and in the mid and long term, Linux and Windows, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
-- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. MCP servers, extensions with their hot reload, and many agents are not part of it.
+- **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then a tool for the web and MCP servers, which most of them have; and in the mid and long term, Linux and Windows, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
+- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. A tool for the web, MCP servers, extensions with their hot reload, and many agents are not part of it.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
 - **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5, [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) and [CP12: The headless command](#cp12-the-headless-command). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
@@ -30,6 +30,7 @@ Roadmap
 │   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon, Set Aside measured
 │   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
 ├── After the MVP — what most of them do
+│   ├── ⬜ CP17: The web — a search and a page read, as a tool every Session has
 │   └── ⬜ CP9: MCP servers — a shared pool, each server started on first use
 └── Mid and long term
     ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
@@ -39,7 +40,7 @@ Roadmap
     └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
 ```
 
-The window's checkpoints follow some of these: its composer takes images once CP5 reads them and documents once CP16 does, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
+The window's checkpoints follow some of these: its composer takes images once CP5 reads them and documents once CP16 does, it runs on Linux and Windows once CP7 is met, its Settings show MCP servers once CP9 is, and its release of 0.1 waits for CP17.
 
 ---
 
@@ -272,6 +273,25 @@ The documents of everyday work: a person hands over a PDF, a Word document, an E
 - `Tier 0` tests of each of the four, written before its tool and seen to fail, pass.
 
 **Measure**: a task of each kind of document added to the light evaluation.
+
+---
+
+## CP17: The web
+
+**Status**: ⬜, placed by the maintainer on 2026-12-08, after the MVP and before the release of the window's 0.1
+
+Looking a thing up is among the most common work of the people the harness serves: a developer reads the documentation of a library, and anyone checks a fact that may have changed. A command fetches a page but cannot search. Of the four agent tools the harness is read beside, three have a tool for the web and one has none: opencode and the Codex CLI by their source as read on 2026-12-08, Claude Code by the tools it offers a session, and pi has none by its source.
+
+**Delivers** (2):
+
+- [How the Agent searches and reads the web](TODO.md#p2discussion-how-the-agent-searches-and-reads-the-web), which the maintainer settles before the tool is built.
+- [F3.12: Search and read the web](../features/F3-tools.md#f312-search-and-read-the-web).
+
+**Exit criteria** (1):
+
+- `Tier 0` tests of the tool, written before it and seen to fail, pass against pages and a search that the test serves.
+
+**Measure**: a task that looks a thing up, added to the light evaluation.
 
 ---
 

@@ -37,7 +37,7 @@ Roadmap
     └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
 ```
 
-Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
+Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, [CP13: Judgement and release of 0.1](#cp13-judgement-and-release-of-01) its CP17: The web, since a day of work holds a thing looked up, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
 
 ---
 

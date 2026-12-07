@@ -92,6 +92,17 @@ Each waits for a measurement or for the checkpoint that takes it.
 - **Waits for**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), since a Run there goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
 - **For**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
+### [P2][DISCUSSION] How the Agent searches and reads the web
+
+- **Today**: no tool reaches the web. A command can fetch a page the Agent has the address of, and nothing searches.
+- **Decided (2026-12-08, the maintainer)**: searching the web and reading a page become a tool every Session has, after the MVP and before the release of the window's 0.1 ([F3.12: Search and read the web](../features/F3-tools.md#f312-search-and-read-the-web)).
+- **Open, the search**: which service does the searching. A search of a provider's own runs only on that provider's models, and the harness knows no model provider; a search service a person brings needs a key and a place in the configuration; and a default with no key is not known to exist.
+- **Open, the page**: what a page is turned into before the model reads it, how much of it one call returns, and whether a page that only a browser renders is in reach.
+- **Open, the shape**: one tool or two, and whether the tool is always offered or only where a search service is configured.
+- **Open, what a page may do**: a page can hold text written to steer the model, and no tool is confined yet ([What bounds the shell tool](#p2discussion-what-bounds-the-shell-tool)).
+- **Next**: read how the three agent tools that have one do each of these, from fresh clones, and put the choices to the maintainer on one sheet.
+- **Waits for**: [CP17: The web](ROADMAP.md#cp17-the-web).
+
 ### [P2][DISCUSSION] What shape the extension host takes
 
 - **Today**: the harness's services and tools are compiled into the Daemon, and rules and skills swap by snapshot at the next Run ([F4.5: RCU hot reload at the next Run](../features/F4-configuration.md#f45-rcu-hot-reload-at-the-next-run)). The runtime's MCP adapter can hand a Session an MCP server's tools as a ToolSet, but the harness connects no MCP server yet, and nothing starts or stops an extension on demand.

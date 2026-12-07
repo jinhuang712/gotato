@@ -12,7 +12,8 @@ F3: Tools
 ├── F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
 ├── F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 ├── F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
-└── F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
+├── F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
+└── F3.12: Search and read the web — a search and a page read, as a tool every Session has
 ```
 
 The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
@@ -241,3 +242,18 @@ The Agent reads a PowerPoint deck (`.pptx`), the text and the speaker notes of i
 
 - The person hands over a deck, and the Agent writes the talk track from its slides.
 - The person asks for a slide of last quarter's numbers, and the Agent adds it in the deck's layout.
+
+---
+
+## F3.12: Search and read the web
+
+The Agent searches the web and reads a page, for what lies outside the machine: a fact that may have changed, the documentation of a library, the offers a person compares. It is a tool every Session has, as the maintainer set on 2026-12-08, placed after the MVP and before the release of the window's 0.1. Looking a thing up is among the most common work of the people the harness serves, developers and others, and a command fetches a page but cannot search. Nothing of it is designed: [How the Agent searches and reads the web](../plan/TODO.md#p2discussion-how-the-agent-searches-and-reads-the-web) holds what is open, and which service does the searching comes first.
+
+- **Design**:
+  - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
+  - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
+
+**Stories** (2):
+
+- The person asks what changed in the newest release of a library, and the Agent searches, reads the release notes and answers with the page each fact came from.
+- The person asks which of three offers suits them, and the Agent reads the three pages and sets them side by side.

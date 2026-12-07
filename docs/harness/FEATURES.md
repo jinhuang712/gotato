@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 22 of the tree's 33 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 22 of the tree's 34 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -28,7 +28,8 @@ Features
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
 │   ├── ⬜ F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 │   ├── ⬜ F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
-│   └── ⬜ F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
+│   ├── ⬜ F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
+│   └── ⬜ F3.12: Search and read the web — a search and a page read, as a tool every Session has; not designed
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, a ChatGPT plan signed in as the provider `chatgpt`, and a reply may be as long as its model allows; the chat-completions wire alone has not run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
@@ -62,7 +63,7 @@ Features
 5 things the harness will not build in v0.1:
 
 - **Tool approval**: A dialog before each tool call trains the person to click through it, so the person steers or stops a Run instead ([F1.6: Control a Run in flight](../../apps/desktop/features/F1-conversation.md#f16-control-a-run-in-flight)).
-- **A dedicated search tool**: File and content search runs through [F3.4: Shell](features/F3-tools.md#f34-shell) with the system's own commands, keeping the built-in toolset minimal ([F3: Tools](features/F3-tools.md)).
+- **A dedicated tool to search files**: File and content search runs through [F3.4: Shell](features/F3-tools.md#f34-shell) with the system's own commands, keeping the built-in toolset minimal ([F3: Tools](features/F3-tools.md)).
 - **A terminal UI**: It is a second interface to build and keep ([003: A headless command and no terminal UI](plan/decisions/003-a-headless-command-and-no-terminal-ui.md)).
 - **A language server and a debugger**: They are products of their own, and editors already do both.
 - **A hosted web evaluation platform**: A lightweight tiered CLI evaluation runner lives at `/eval/` ([GOALS.md](plan/GOALS.md)), and a hosted web control plane is a product of its own.
