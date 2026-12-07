@@ -124,7 +124,7 @@ While a Run goes, the person can change its course or end it. Nothing they do wa
 
 ### F1.6.1: Steer
 
-A message sent while a Run goes is taken at the next Turn (`QueueBar`). Up to 8 messages can wait, which is Gotato's limit.
+A message sent while a Run goes is taken at the next Turn (`QueueBar`). Up to 8 messages can wait, which is Gotato's limit. When a Run ends with messages still waiting, a Run follows with them, and a message sent in the milliseconds between the two is taken one Run late: it starts a Run of its own once the following one has ended. On 2026-12-07 the maintainer chose to leave this as it is, since no message is lost and it was never met in use.
 
 ---
 
