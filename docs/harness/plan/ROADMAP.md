@@ -143,7 +143,7 @@ A person brings the model they already pay for, and their rules and skills count
 
 A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
 
-**Delivers** (7):
+**Delivers** (8):
 
 - ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
 - The gaps the maintainer chooses from the inventory, each told to the model.
@@ -151,7 +151,8 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 - ✅ A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07, with its text; built and tried with a real model that day.
 - ✅ A reply that was cut off, sent to the model as far as it got with a notice right after it that says why, as the maintainer chose on 2026-12-07. The runtime writes the notice ([F4.4.4: The cut-off notice](../../runtime/FEATURES.md#f444-the-cut-off-notice)); built and tried with a real model that day.
 - ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
-- ✅ A notice that reaches the model in a tag named for its kind, `<system:kind>`, so the Context holds no word "notice", as the maintainer chose on 2026-12-07 ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)); built and tried with a real model that day.
+- ✅ A notice that reaches the model in a tag named for its kind, `<system:kind>`, so the Context holds no word "notice", as the maintainer chose on 2026-12-07 ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)); built that day, and each of the 5 kinds and one of a service was read by a real model under its tag, in requests that held the word nowhere.
+- ⬜ The `continue` notice, after which a real model wrote its reply again from the start in 3 of 3 runs ([I11: After the continue notice, a real model writes its reply again from the start](../../runtime/plan/ISSUES.md#i11-after-the-continue-notice-a-real-model-writes-its-reply-again-from-the-start)); it is off by default and the harness does not turn it on.
 
 **Exit criteria** (1):
 
