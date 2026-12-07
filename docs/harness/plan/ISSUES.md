@@ -78,7 +78,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - found: in the review of 2026-11-30
 - touches:
   - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- next: The test exists since 2026-12-02 and passes: after the harness ends and another starts on the same directories, the next request begins with every Message of the one before it, under the same instruction and tools (`harness/local`). The code already keeps one idle timer and counts no warm Session among its leases. Owed: the documents, which still tie Set Aside to a cold cache and name warm Sessions among the leases.
+- next: The test exists since 2026-12-02 and passes: after the harness ends and another starts on the same directories, the next request begins with every Message of the one before it, under the same instruction and tools (`harness/local`). The code already keeps one idle timer and counts no warm Session among its leases. Owed: the documents, which still tie Set Aside to a cold cache and name warm Sessions among the leases. `PHILOSOPHY.md` and `PROPOSAL.md` are among them, so the maintainer's leave comes first, and all of them change together.
 
 ---
 

@@ -27,7 +27,7 @@ Roadmap
 │   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message; the MVP is met with it
 │   └── ✅ CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output
 ├── After the MVP — what the agent tools beside it do not do
-│   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon, Set Aside measured
+│   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon; an idle Session leaves memory, met
 │   ├── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
 │   └── ⬜ CP18: A way back — the files of a folder as they were before the Agent changed them
 ├── After the MVP — what most of them do
@@ -238,7 +238,7 @@ Developers and scripts drive the harness from a command, so the command gets a c
 
 ## CP15: Upgrades and idle Sessions
 
-**Status**: 🟨, cut from [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) on 2026-12-07, since the agent tools the harness is read beside do neither; a Session leaves memory since the first cut, which is not measured, and the upgrade is not built
+**Status**: 🟨, cut from [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) on 2026-12-07, since the agent tools the harness is read beside do neither; a Session leaves memory since the first cut, which a test holds since 2026-12-08, and the upgrade is not built
 
 A conversation survives an upgrade, and leaves memory when it is idle.
 
@@ -246,14 +246,14 @@ A conversation survives an upgrade, and leaves memory when it is idle.
 
 - The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)).
 - [I32: A Daemon shows a Run that another Daemon holds as not running](ISSUES.md#i32-a-daemon-shows-a-run-that-another-daemon-holds-as-not-running), which the window and the headless command meet today, each with a Daemon of its own build.
-- [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed.
-- [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), measured.
+- [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents wait for the maintainer.
+- ✅ [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), held by a test since 2026-12-08.
 
 **Exit criteria** (2):
 
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its part of the upgrade.
-  - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole)
+  - [O5: An idle Session leaves memory and comes back whole](GOALS.md#o5-an-idle-session-leaves-memory-and-comes-back-whole): ✅ 2026-12-08.
 
 **Measure**: `Tier 0` checks that upgrade the Daemon and age a Session past its threshold.
 

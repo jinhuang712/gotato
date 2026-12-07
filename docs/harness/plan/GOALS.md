@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the harness are checked on macOS, Linux, Windows and a server; every result so far was taken on a Mac with Apple silicon, the others have none yet, and each result names its date and its machine. One objective and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
+The goals of the harness are checked on macOS, Linux, Windows and a server; every result so far was taken on a Mac with Apple silicon, the others have none yet, and each result names its date and its machine. Two objectives and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -14,7 +14,7 @@ Goals
 │   ├── ✅ O2: A headless run finishes a task from one command
 │   ├── ⬜ O3: A changed configuration counts at the next Run — atomic RCU swap with no reload
 │   ├── ⬜ O4: A detached, upgraded, or crashed Session recovers cleanly
-│   └── ⬜ O5: An idle Session leaves memory and comes back whole — 30 min / cold cache Set Aside & daemon lease exit
+│   └── ✅ O5: An idle Session leaves memory and comes back whole — 30 min / cold cache Set Aside & daemon lease exit
 ├── Constraints
 │   ├── ✅ R2: The harness imports no window
 │   ├── ✅ R3: Public API of the runtime only
@@ -139,7 +139,7 @@ An idle Session whose provider prompt cache is cold past its threshold (default 
 
 **Acceptance**: A `Tier 0` fake-clock test ages a Session past its cold-cache threshold (30 minutes). It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
 
-**Status**: ⬜
+**Status**: ✅ 2026-12-08: `harness/aside_test.go` ages a Session by a fake clock, which leaves memory after the half hour with every goroutine it had, and whose next message reaches the model after the whole conversation; `harness/daemon/daemon_test.go` ends the Daemon once nothing holds it. The title and the folder that the list of conversations shows stay in memory, as they do for a conversation never opened. The threshold is the 30 idle minutes alone, and what the documents say of the provider's cache is [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease)
 
 ---
 

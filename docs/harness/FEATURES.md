@@ -12,7 +12,7 @@ Features
 │   ├── 🚧 F2.1: Workspaces — a conversation works in the folder picked for it, a local folder only
 │   ├── 🚧 F2.3: Session lifecycle, Detach, and zero-downtime upgrade — Detach and Reattach built, and a Client brings a Daemon back when its Daemon dies; the upgrade beside a running Daemon is not
 │   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill is shown as interrupted, which the Agent is told at the next message
-│   ├── 🚧 F2.5: Idle Sessions leave memory — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease; not measured
+│   ├── ✅ F2.5: Idle Sessions leave memory — a Session leaves memory after 30 idle minutes and the Daemon ends with its last lease
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   ├── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups

@@ -174,7 +174,7 @@ Run again on 2026-11-27, and on 2026-11-28 on the final code of 0.3.0: the suite
 
 **Status:** ✅ 2026-11-27
 
-Run on 2026-11-27 with 0.2.0 built beside the current code and played alternately, on a machine with other work running (load average 4 to 10), which the release notes say. Two passes over the whole history that made a Turn 1.2 to 1.4 times slower than in 0.2.0 were removed; a fixed cost of about 0.01 ms a Turn on the smallest tasks is left ([ISSUES.md](ISSUES.md#i2-the-smallest-tasks-take-about-001-ms-a-turn-more-than-in-020)). The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) is measured by `bench/refservice/memory.sh`. On 2026-11-28 the final code took 0.96 to 1.02 times as long on the reference tasks as the code measured here, with the same allocations to within 5 a task, and the reference service's binary was 1,280 bytes larger, so the scores stand.
+Run on 2026-11-27 with 0.2.0 built beside the current code and played alternately, on a machine with other work running (load average 4 to 10), which the release notes say. Two passes over the whole history that made a Turn 1.2 to 1.4 times slower than in 0.2.0 were removed; a fixed cost of about 0.01 ms a Turn on the smallest tasks was left, and went on 2026-12-08. The reference service's resident memory ([B8: Memory per task](GOALS.md#b8-memory-per-task)) is measured by `bench/refservice/memory.sh`. On 2026-11-28 the final code took 0.96 to 1.02 times as long on the reference tasks as the code measured here, with the same allocations to within 5 a task, and the reference service's binary was 1,280 bytes larger, so the scores stand.
 
 **Exit criteria:**
 
