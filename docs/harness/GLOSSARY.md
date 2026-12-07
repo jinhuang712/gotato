@@ -4,13 +4,13 @@ The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOS
 
 The harness has 17 terms of its own:
 
-- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
+- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato-run daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
   - Not: worker process · background service installed in launchd.
 - **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
   - It has no window.
   - In code: the module `harness/`, at the repository root.
   - Not: backend · core.
-- **Headless command**: A CLI Client that runs prompts through the harness with no window and prints its events as JSON lines, for scripts, servers, tests and evaluations.
+- **Headless command**: A CLI Client that runs prompts through the harness with no window and prints the final answer, or its events as JSON lines, for scripts, servers, tests and evaluations.
   - In code: `harness/cmd/gotato-run/`.
   - Not: CLI · TUI.
 - **Set Aside**: Automatic release of an idle Session's in-memory state once its provider prompt cache is cold and idle duration exceeds its threshold (default 30 minutes), while keeping its complete Record durable on disk.

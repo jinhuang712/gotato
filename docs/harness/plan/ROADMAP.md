@@ -7,9 +7,9 @@ Each checkpoint is one feature group, area or module, or one step of a group, a 
 ## Now & Next
 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then a tool for the web and MCP servers, which most of them have; and in the mid and long term, Linux and Windows, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
-- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. It is met with [CP12: The headless command](#cp12-the-headless-command), the last of these that lacks a part. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. A tool for the web, a way back from what the Agent changed, MCP servers, extensions with their hot reload, and many agents are not part of it.
+- **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. Of these, [CP12: The headless command](#cp12-the-headless-command) is met since 2026-12-08, and the way back to an earlier message, in [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon), is the one part not built, so the MVP is met with it. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. A tool for the web, a way back from what the Agent changed, MCP servers, extensions with their hot reload, and many agents are not part of it.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5, [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) and [CP12: The headless command](#cp12-the-headless-command). An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, so next is [CP14: Events and notices](#cp14-events-and-notices), which the maintainer opened on 2026-12-04, and then the rest of CP5 and [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon). [CP12: The headless command](#cp12-the-headless-command) was taken before them and met on 2026-12-08, since its contract was chosen and what stands before it waited for a choice. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -24,8 +24,8 @@ Roadmap
 │   ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
 │   ├── 🟨 CP14: Events and notices — what happens outside the model's view, recorded and told to it; taken up on 2026-12-07
 │   ├── 🟨 CP5: Tools — files, commands and images; what view has not been tried on
-│   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message
-│   └── 🟨 CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output; the MVP is met with it
+│   ├── 🟨 CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message; the MVP is met with it
+│   └── ✅ CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output
 ├── After the MVP — what the agent tools beside it do not do
 │   ├── 🟨 CP15: Upgrades and idle Sessions — an upgrade beside a running Daemon, Set Aside measured
 │   ├── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
@@ -194,7 +194,7 @@ The tools every Session has: read and change a file, run a command, and view an 
 
 ## CP6: Sessions and the Daemon
 
-**Status**: 🟨, a first cut built ahead of its checks; a closed window and a hard crash pass their tests since 2026-12-01
+**Status**: 🟨, a first cut built ahead of its checks; a closed window and a hard crash pass their tests since 2026-12-01; the MVP is met with its way back to an earlier message
 
 A conversation survives a closed window and a crash, and a person goes back to an earlier message and goes on from there. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
 
@@ -215,13 +215,13 @@ A conversation survives a closed window and a crash, and a person goes back to a
 
 ## CP12: The headless command
 
-**Status**: 🟨, a first cut built ahead of its checks; the MVP is met with it
+**Status**: ✅ 2026-12-08: the contract is built, a test holds each part of it, and the command was driven with a real model as a person would drive it
 
 Developers and scripts drive the harness from a command, so the command gets a contract.
 
 **Delivers** (2):
 
-- [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): the contract the maintainer chose on 2026-12-07. The command is a Client of the Daemon, so its conversations are kept and go on; a flag gives one that is not kept; and it has flags for the model and the output, a prompt from standard input, a Control+C that stops the Run, and its exit codes.
+- ✅ [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out): the contract the maintainer chose on 2026-12-07, built on 2026-12-08. The command is a Client of the Daemon, so its conversations are kept and go on; a flag gives one that is not kept; and it has flags for the model and the output, a prompt from standard input, a Control+C that stops the Run, and its exit codes. Driven with `claude-haiku-5-5` that day: a file written from one prompt, the conversation gone on with by `--continue` and by `--session`, a Run stopped with Control+C, which the next prompt's answer knew of, and the exit codes 0, 1, 2 and 130. What two Daemons on one desk leave open is [I32: A Daemon shows a Run that another Daemon holds as not running](ISSUES.md#i32-a-daemon-shows-a-run-that-another-daemon-holds-as-not-running).
 - ✅ A Run that does not complete says what its error said, such as a provider's answer to a request it refused, in the event that ends it and in the command's own error ([F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)); built on 2026-12-07 and run against a real provider's refusal.
 
 **Exit criteria** (3):
@@ -242,9 +242,10 @@ Developers and scripts drive the harness from a command, so the command gets a c
 
 A conversation survives an upgrade, and leaves memory when it is idle.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)).
+- [I32: A Daemon shows a Run that another Daemon holds as not running](ISSUES.md#i32-a-daemon-shows-a-run-that-another-daemon-holds-as-not-running), which the window and the headless command meet today, each with a Daemon of its own build.
 - [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease), whose test is in and whose documents are owed.
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), measured.
 

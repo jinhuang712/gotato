@@ -34,7 +34,7 @@ A count is a name and a matcher over the calls of the trace: a tool, a pattern o
 
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run`, gives it the prompts in the file `GOTATO_PROMPTS` names, and reads the Events it prints. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. The tree shows what a trace holds.
 
 ```text
 trace

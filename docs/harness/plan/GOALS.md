@@ -81,9 +81,9 @@ One command runs a prompt through the harness with no window and exits when the 
 - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
 
-**Acceptance**: A test runs the headless command with one prompt against a test server that speaks the provider's wire. It passes when the command returns no error, every line it printed is valid JSON and the last Event is a completed Run.
+**Acceptance**: A test runs the headless command with one prompt against a test server that speaks the provider's wire. It passes when the command returns no error, every line it printed with `--json` is valid JSON and the last Event is a completed Run.
 
-**Status**: ✅ 2026-11-29
+**Status**: ✅ 2026-11-29; held with the command's contract since 2026-12-08, whose every part has a test
 
 ---
 

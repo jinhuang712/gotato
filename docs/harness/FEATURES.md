@@ -37,8 +37,8 @@ Features
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── ✅ F4.4: Layers — Global and Workspace rules add up, a Workspace skill replaces a Global one of its name, and a Folder's rules are listed for the model to read
 │   └── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
-├── 🚧 F6: Headless command — the harness with no window
-│   └── 🚧 F6.1: One prompt in and events out — with the tools, rules and skills of the current directory; no flags yet, and its conversation is gone when it exits
+├── ✅ F6: Headless command — the harness with no window
+│   └── ✅ F6.1: One prompt in and events out — a Client of the Daemon with a contract: the answer as text or each event as JSON, a conversation kept and gone on with, flags for the model, and exit codes
 └── ⬜ F7: Remote and extensions — beyond one machine and the built-in tools
     ├── ⬜ F7.1: Local and remote Sessions in one window — unified HTTP + SSE Client–Daemon transport
     ├── ⬜ F7.2: Extensions in Go and UI boundaries — Go extensions plus mid/long-term declarative UI extension boundaries

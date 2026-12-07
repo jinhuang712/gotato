@@ -40,7 +40,11 @@ A person with a ChatGPT Plus or Pro plan signs in with ChatGPT instead of saving
 
 ### Headless command
 
-`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints each event as a line of JSON. `GOTATO_SIGN_IN=chatgpt gotato-run` starts a sign-in with ChatGPT, prints the address to open with a word that a refusal shows only in the browser, and ends with one line of JSON that says how it went.
+`gotato-run "<prompt>"` runs one prompt in the current directory with no window, with the same tools, rules and skills, and prints the final answer. The prompt is the words of its arguments, or what it reads from standard input; `--prompts <file>` sends the prompts of a JSON array of strings to one conversation in order. `--model` and `--effort` choose the model of the Run, and `--json` prints each event as a line of JSON in place of the answer. The command is a Client of the Daemon: its conversation is kept where the window's are, `--continue` goes on with the newest conversation of the current directory and `--session <id>` with the one named, and it starts a Daemon, `gotato-run daemon`, when none of its build runs. `--temporary` runs a conversation that is not kept, in the command's own process. Control+C stops the Run. The command exits with 0 when every Run completed, 1 when one did not, 2 for a wrong use and 130 after Control+C. These flags, the output and the exit codes are its contract.
+
+Before, the command had no flags: it read the model from `GOTATO_MODEL`, the effort from `GOTATO_EFFORT` and a file of prompts from `GOTATO_PROMPTS`, always printed each event as a line of JSON, ran in its own process, and kept no conversation. Now `GOTATO_MODEL=<model> gotato-run "<prompt>"` is `gotato-run --temporary --json --model <model> "<prompt>"`, and the three variables are no longer read.
+
+`GOTATO_SIGN_IN=chatgpt gotato-run` starts a sign-in with ChatGPT, prints the address to open with a word that a refusal shows only in the browser, and ends with one line of JSON that says how it went.
 
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
@@ -54,6 +58,4 @@ A built-in catalog names the providers and their models: each model's name, cont
 
 A fact stated in `models.json` for a model while the Daemon runs counts at the next Run: that it takes images, the size of an image it reads, its longest reply, or that its provider binds reasoning. Before, a model already in use kept what it was first built on until the Daemon started again, apart from its window and how it is reached.
 
-A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato-run` prints the problems of the person's files beside its events, which only the window showed.
-
-`gotato-run` takes `GOTATO_MODEL` (`<provider>/<model>`) and `GOTATO_EFFORT`, and sends the prompts of the file `GOTATO_PROMPTS` names to one conversation in order.
+A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato-run` prints the problems of the person's files on standard error, which only the window showed.

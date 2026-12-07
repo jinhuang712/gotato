@@ -13,7 +13,8 @@ Issues
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
 ├── CP15 · Upgrades and idle Sessions
-│   └── ⬜ I20: Set Aside may need no warm-Session lease
+│   ├── ⬜ I20: Set Aside may need no warm-Session lease
+│   └── ⬜ I32: A Daemon shows a Run that another Daemon holds as not running
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP8 · Servers and remote Sessions
@@ -24,7 +25,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -141,3 +142,17 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
 - next: view a HEIC photo taken with a phone held upright and one held sideways, and a screenshot of a desktop, the two kinds a person hands over first. The other formats, a photographed page and the wires not yet played are left until a Session meets one, as the maintainer chose on 2026-12-07; `openai-chat-completions` comes with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
+
+---
+
+## I32: A Daemon shows a Run that another Daemon holds as not running
+
+- status: ⬜ open
+- checkpoint: [CP15: Upgrades and idle Sessions](ROADMAP.md#cp15-upgrades-and-idle-sessions), whose upgrade puts two Daemons beside each other
+- type: bug
+- why: The window and the headless command are two programs, and each starts a Daemon of its own build, so a desk may run two Daemons on the same conversations. On 2026-12-08 two builds of the command were run on one conversation with `claude-haiku-5-5`. Between Runs each Daemon went on with what the other had written. While a Run went on in one Daemon, the other listed the conversation with `running` false, streamed its stored Events and none of the text as it was written, and refused a prompt for it with `busy: host: the session is running on another instance`. A person who starts a Run with the command and opens the window therefore sees a conversation that looks idle, and whose prompt is refused. The window itself was not driven for this.
+- found: when the headless command became a Client of the Daemon, 2026-12-08
+- touches:
+  - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
+  - [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
+- next: with the upgrade, a Daemon that is not a conversation's writer says which Daemon is, and a Client follows it there for the list, the stream and a prompt; then drive the window beside a Run of the command.

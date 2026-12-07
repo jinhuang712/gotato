@@ -12,7 +12,7 @@ Gotato Desktop is measured against agent CLIs as well as desktop apps, and the h
 
 ## The choice
 
-`apps/desktop` has one headless command, `cmd/gotato-run`: one prompt goes in, the events come out as JSON, and the command exits. It is a tool for tests and measurements, and its flags, fields and exit codes promise nothing.
+The harness has one headless command, `harness/cmd/gotato-run`: a prompt goes in, the answer or the events come out, and the command exits. It is a supported way to use the harness, for scripts and servers as well as for tests and measurements, as the maintainer set on 2026-12-07, and its flags, its output and its exit codes are a contract ([F6.1: One prompt in and events out](../../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)).
 
 ---
 
@@ -28,4 +28,4 @@ Gotato Desktop is measured against agent CLIs as well as desktop apps, and the h
 - The harness can be built and checked while the window is still failing its checks.
 - The agent CLIs are compared in their own headless modes, like against like.
 - A terminal UI stays possible later, since the harness already stands apart from the window.
-- A script outside the project may not rely on the command.
+- A script outside the project may rely on the command, so a change to a flag, to its output or to an exit code is a break and is written down as one.

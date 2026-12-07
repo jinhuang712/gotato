@@ -15,7 +15,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 ## Component map
 
 ```text
-  clients                 cmd/gotato-desktop (window/)     cmd/gotato-run (JSONL)     Remote HTTPS clients
+  clients                 cmd/gotato-desktop (window/)     cmd/gotato-run (text, JSONL)  Remote HTTPS clients
                                 │                                  │                          │
   transport                     └──────────────────────────────────┴──────────────────────────┘
                                 HTTP/1.1 + JSON + SSE (after_seq) via adapters/http
@@ -33,7 +33,7 @@ The table shows the harness as a service and the two places it is meant to run, 
                           Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
 ```
 
-`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
+`cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon ([008](../plan/decisions/008-a-client-derives-a-sessions-state-from-its-stream.md)). `cmd/gotato-run` is a Client the same way, with `gotato-run daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of the module `harness`, which carries no window, and what each holds; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `cmd/gotato-run` is built from `harness`, and `cmd/gotato-desktop` from `apps/desktop`.
 
 | Package | Holds |
 |---|---|
@@ -67,7 +67,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 
 | Layer / Service | Location | Owns | Must not own |
 |---|---|---|---|
-| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, JSONL output | Business logic, tool loops, state machines |
+| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato-run/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn_agent`/`send_message`/`read_agent`, parent/child metadata (`Session.Metadata`), `Notice` completion wakeups, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry & MCP Pool** | `harness/` | `atomic.Pointer[CatalogSnapshot]`, file watching/diffing, per-Run `Acquire`/`Release`, shared MCP client pool (`adapters/mcp`), Connection Draining on snapshot retirement | Direct UI updates; rewriting an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
