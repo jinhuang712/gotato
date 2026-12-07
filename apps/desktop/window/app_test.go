@@ -1,6 +1,8 @@
 package window
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,6 +76,28 @@ func TestAMessageDuringARunIsQueued(t *testing.T) {
 	}
 	if n := len(r.daemon.prompts); n != 0 {
 		t.Errorf("a message during a Run started %d Runs", n)
+	}
+}
+
+// Messages queued one right after another reach the Daemon in the order the
+// person sent them, however long the Daemon takes for each.
+func TestQueuedMessagesKeepTheirOrder(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	var want []string
+	for i := range 20 {
+		want = append(want, fmt.Sprint("message ", i))
+		r.say(want[i], 0)
+	}
+	r.until("every message reaches the Daemon", func() bool {
+		return r.daemon.count(func() int { return len(r.daemon.messages) }) == len(want)
+	})
+	var got []string
+	for _, m := range r.daemon.messages {
+		got = append(got, m.Text)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the Daemon took %q", got)
 	}
 }
 

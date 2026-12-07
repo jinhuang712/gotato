@@ -45,6 +45,9 @@ type conversation struct {
 	problem *ui.Signal[string]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
+	// lastQueued is closed once the Daemon answered the last message the
+	// person queued. It is nil before the first.
+	lastQueued chan struct{}
 
 	mu      sync.Mutex
 	inbox   []core.Event
@@ -186,7 +189,7 @@ func (a *App) submit(kind, text string) {
 	cv := a.conv()
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort()}
 	if cv != nil && cv.state().Run().Running {
-		go a.queue(cv, contract.Message{Kind: kind, Text: text})
+		a.queueNext(cv, contract.Message{Kind: kind, Text: text})
 		return
 	}
 	go a.prompt(cv, a.workspace.Peek(), prompt)
@@ -215,6 +218,21 @@ func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
 	}
 	err := a.cfg.Backend.Prompt(a.ctx, id, p)
 	a.cfg.Post(func() { a.sent(id, p.Text, err) })
+}
+
+// queueNext queues a message for the Run in flight, off the UI thread and
+// after the ones queued before it, so that the Daemon takes them in the order
+// the person sent them.
+func (a *App) queueNext(cv *conversation, m contract.Message) {
+	before, done := cv.lastQueued, make(chan struct{})
+	cv.lastQueued = done
+	go func() {
+		defer close(done)
+		if before != nil {
+			<-before
+		}
+		a.queue(cv, m)
+	}()
 }
 
 // queue queues a message for the Run in flight. It runs off the UI thread.
