@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/window"
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
@@ -90,7 +91,7 @@ func connectWindow(home, executable string) (*client.Client, error) {
 func connectConfig(home, executable string) client.ConnectConfig {
 	dirs := local.DirsOf(home)
 	return client.ConnectConfig{
-		RunDir: dirs.Run, Version: version(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
+		RunDir: dirs.Run, Version: daemon.ExecutableVersion(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
 	}
 }
 

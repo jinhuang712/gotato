@@ -1,0 +1,34 @@
+package local
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/jinhuang712/gotato/harness/daemon"
+)
+
+// ServeDaemon runs the Daemon of a desk for the program that calls it: the
+// harness of dirs, kept on disk, served on the Daemon's socket in dirs.Run
+// until a signal, a shutdown request, or the end of its last lease. The
+// Daemon's version names the build of the running program, and log receives a
+// line when it starts and ends.
+func ServeDaemon(dirs Dirs, log io.Writer) error {
+	// A missing key is no reason to stop: the Daemon serves everything but a
+	// Prompt, a Client says what is missing, and the key file is read again
+	// for each Prompt.
+	l, err := New(Config{
+		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: daemon.ExecutableVersion(),
+		Socket: daemon.SocketPath(dirs.Run, os.Getpid()),
+	})
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	served := daemon.Serve(ctx, daemon.Config{Harness: l.Harness, RunDir: dirs.Run, Log: log})
+	return errors.Join(served, l.Close(context.WithoutCancel(ctx)))
+}
