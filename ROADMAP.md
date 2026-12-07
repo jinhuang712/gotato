@@ -19,13 +19,13 @@ Status marks across the repository: `✅` done/met · `🚧` partial / built wit
 
 Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. Each product orders its own checkpoints, one feature group, area or module each, so the work moves in small steps that land on their own. Every product begins with documents that say so and with measurement: light checks on every change, heavy ones at a checkpoint's end with the maintainer's approval, and the full comparison at a release. An item that comes up is placed in a checkpoint of its product before it is started.
 
-The first line to reach is the MVP, which the maintainer set on 2026-12-07: a harness that does what the agent tools it is read beside all do. It is met with the harness's CP12: The headless command. Until then the window proves itself as it is, and its areas follow; MCP servers, extensions with their hot reload, and many agents come after it.
+The first line to reach is the MVP, which the maintainer set on 2026-12-07: a harness that does what the agent tools it is read beside all do. It is met with the harness's CP12: The headless command. Until then the window proves itself as it is, and its areas follow; MCP servers, Linux and Windows, extensions with their hot reload, and many agents come after it.
 
 ```text
 Now & Next
 ├── The harness (docs/harness/plan/ROADMAP.md)
 │   ├── now: CP14: Events and notices, taken up after the image work of CP5: Tools; CP1: Documents that serve the goal waits for the maintainer's reading
-│   └── next: the rest of CP5: Tools, CP6: Sessions and the Daemon and CP7: Platforms, then CP12: The headless command, with which the MVP is met
+│   └── next: the rest of CP5: Tools and CP6: Sessions and the Daemon, then CP12: The headless command, with which the MVP is met
 ├── Gotato Desktop (apps/desktop/plan/ROADMAP.md)
 │   ├── now: CP2: Documents that serve the goal
 │   └── next: CP3: Checks and measures of the window and CP4: The window on a lit screen; its areas, from CP5: Conversation on, follow the harness's MVP
@@ -45,9 +45,9 @@ Gotato Monorepo
 │   └── ⬜ CP11: Examples and a first agent · CP12: The 0.4.0 release · CP13: What an operator sees
 ├── The harness (docs/harness/)
 │   ├── to the MVP: 🟨 CP1: Documents · ✅ CP2: Light evaluation · ✅ CP3: Heavy evaluation · ✅ CP4: Models and configuration
-│   ├── to the MVP: 🟨 CP14: Events and notices · CP5: Tools · CP6: Sessions and the Daemon · CP7: Platforms · CP12: The headless command
+│   ├── to the MVP: 🟨 CP14: Events and notices · CP5: Tools · CP6: Sessions and the Daemon · CP12: The headless command
 │   ├── after it: 🟨 CP15: Upgrades and idle Sessions · ⬜ CP16: PDF and office files · CP9: MCP servers
-│   └── mid and long term: ⬜ CP8: Servers and remote Sessions · CP10: Extensions · CP11: Many agents · CP13: Full evaluation
+│   └── mid and long term: 🟨 CP7: Platforms · ⬜ CP8: Servers and remote Sessions · CP10: Extensions · CP11: Many agents · CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)
     ├── ✅ CP1: A proof of concept, 2026-11-30
     ├── before the harness's MVP: 🟨 CP2: Documents · CP3: Checks and measures of the window · ⬜ CP4: The window on a lit screen

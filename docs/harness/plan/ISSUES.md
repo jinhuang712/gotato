@@ -12,12 +12,12 @@ Issues
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
-├── CP7 · Platforms
-│   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP12 · The headless command
 │   └── ⬜ I31: A failed Run does not say what the provider answered
 ├── CP15 · Upgrades and idle Sessions
 │   └── ⬜ I20: Set Aside may need no warm-Session lease
+├── CP7 · Platforms
+│   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP8 · Servers and remote Sessions
 │   └── ⬜ I28: What the changed files of a command leave out
 └── CP13 · Full evaluation
