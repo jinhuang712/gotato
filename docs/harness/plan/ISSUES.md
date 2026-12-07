@@ -10,6 +10,8 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 Issues
 ├── CP4 · Models and configuration
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
+├── CP14 · Events and notices
+│   └── ⬜ I32: After its first notice, every prompt of a Session on a Claude model fails
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
 ├── CP12 · The headless command
@@ -26,7 +28,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 7 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -156,3 +158,19 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
 - next: find whether the Record keeps the provider's answer; carry its public text in the Event that ends the Run, print it in `gotato-run`, and hold both with a test on the fake provider's refusal.
+
+---
+
+## I32: After its first notice, every prompt of a Session on a Claude model fails
+
+- status: ⬜ open
+- checkpoint: [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices)
+- type: bug
+- why: A Session on `claude-haiku-5-5` or `claude-sonnet-5-5` with a key takes no prompt after its first notice, once a reply before the notice held reasoning. The provider refuses each request with HTTP 400, "Invalid `signature` in `thinking` block. The block is bound to a different conversation", and the Run ends as failed with `model_failure`. On 2026-12-07 a whole reply, then a Run the person stopped, then a prompt did this on each of the two models, in 3 runs of 3, and the prompt after it failed the same way. Two things meet.
+  - The system part of a request gains a sentence when the request first holds a notice or a Segment, so the reasoning written before it was written under another system part, which the provider checks.
+  - The model that a catalog entry builds states no `ThinkingBinding`, the fact that asks the provider to drop such reasoning where it would refuse the request. The test tools state it in their gateway file, so their runs passed.
+- found: by a probe of the `continue` notice with a real model, then through the harness's routes, 2026-12-07. With the fact stated, 49 Runs of the agent alone went past their first notice with no refusal of this kind. A first compaction puts a Segment in the request and replaces the history before the reasoning it keeps; that was not run.
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+  - [F4.4: Notices](../../runtime/FEATURES.md#f44-notices)
+- next: the maintainer's choice between two mends, which may both be made: state the fact for the catalog's models that check the prefix, and keep the system part the same through a Session. Then a test on the fake provider, which already refuses such reasoning, seen to fail first, and the same conversation with a real model.
