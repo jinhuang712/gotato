@@ -345,7 +345,7 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	if !ok {
 		t.Fatal("a Run that ended as canceled built no letter")
 	}
-	rewound, ok := postoffice.SessionRewound("s1", core.SessionRewound{}, []core.Event{core.ToolStarted{Number: 1}})
+	rewound, ok := postoffice.SessionRewound("s1", 0, nil, []core.Event{core.ToolStarted{Number: 1}})
 	if !ok {
 		t.Fatal("a Session that went back past a tool call built no letter")
 	}

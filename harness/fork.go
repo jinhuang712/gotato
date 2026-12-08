@@ -1,0 +1,126 @@
+package harness
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
+)
+
+// forkTitle follows the title of a forked Session, so the list tells it from
+// the one it was forked from.
+const forkTitle = " (fork)"
+
+// staleNotices are the kinds of notice written for one Run that say nothing
+// true once the Session goes on from before it: each is written anew for the
+// Run that comes instead.
+var staleNotices = []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged}
+
+// fork answers POST RouteFork.
+func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
+	var request contract.Fork
+	if !decode(w, r, &request) {
+		return
+	}
+	info, err := h.forkSession(r.Context(), r.PathValue("id"), models.MessageID(request.Before))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
+	h.hub.send(contract.NoticeSessions)
+	writeJSON(w, http.StatusCreated, h.infoOf(info, f))
+}
+
+// forkSession makes a Session of its own from a copy of the history of id, as
+// it stood before the message before, or as it stands when before is empty.
+// The model of its next Run is told that what the tools changed after that
+// point stays changed.
+func (h *Harness) forkSession(ctx context.Context, id string, before models.MessageID) (record.Info, error) {
+	h.settle(ctx, id)
+	f, err := h.facts(ctx, id)
+	if err != nil {
+		return record.Info{}, err
+	}
+	events, err := h.runner.Events(ctx, id)
+	if err != nil {
+		return record.Info{}, err
+	}
+	metadata := map[string]string{contract.SessionForked: "true"}
+	if title := f.shownTitle(); title != "" {
+		metadata = f.titleMetadata(strings.TrimSuffix(title, forkTitle) + forkTitle)
+		metadata[contract.SessionForked] = "true"
+	}
+	info, err := h.runner.Fork(ctx, host.ForkRequest{SessionID: id, Before: before, Clone: true, DropNotices: staleNotices, Metadata: metadata})
+	if err != nil || before == "" {
+		return info, err
+	}
+	kept := sentAs(events, before).Number
+	if letter, changed := postoffice.SessionRewound(info.ID, kept, waitingAt(events, kept), events); changed {
+		// [LIMITATION] a letter the runtime refuses is dropped: the fork exists already.
+		_ = h.office.Send(ctx, letter)
+	}
+	return info, nil
+}
+
+// waitingAt returns the notices that waited at the Event numbered at.
+func waitingAt(events []core.Event, at uint64) []core.PendingNotice {
+	var waiting []core.PendingNotice
+	for _, event := range events {
+		if event.Head().Number > at {
+			break
+		}
+		switch e := event.(type) {
+		case core.NoticeQueued:
+			waiting = append(waiting, core.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
+		case core.NoticeCommitted:
+			waiting = slices.DeleteFunc(waiting, func(n core.PendingNotice) bool { return n.Number == e.Queued })
+		case core.SessionRewound:
+			waiting = slices.Clone(e.Notices)
+		}
+	}
+	return waiting
+}
+
+// noteFork writes the notices of the first Run of a forked Session, which is
+// about to start on model with text, and returns the encoded Versions the
+// Messages above were written with. The metadata was copied from the Run that
+// the fork left out, so who wrote what is read from the Record. A fork with
+// nothing above is named after text, as a new Session is.
+func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given string, err error) {
+	doc, err := h.runner.Record(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	events, err := h.runner.Events(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if len(doc.Messages) == 0 {
+		h.nameAfter(id, text)
+	}
+	wrote, given := writtenAbove(doc.Messages, events)
+	if letter, changed := postoffice.ModelChanged(id, wrote, model); changed {
+		if err := h.office.Send(ctx, letter); err != nil {
+			return "", err
+		}
+	}
+	return given, nil
+}
+
+// nameAfter gives the Session the first line of text for its title, unless the
+// person gave it one.
+func (h *Harness) nameAfter(id, text string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if f := h.sessions[id]; f != nil && !f.byPerson {
+		f.reported = firstLine(text)
+	}
+}

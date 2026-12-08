@@ -195,18 +195,19 @@ The tools every Session has: read and change a file, run a command, and view an 
 
 ## CP6: Sessions and the Daemon
 
-**Status**: ✅ 2026-12-08, with the way back to an earlier message; a closed window and a hard crash pass their tests since 2026-12-01
+**Status**: ✅ 2026-12-08, with the way back to an earlier message and the fork; a closed window and a hard crash pass their tests since 2026-12-01
 
 A conversation survives a closed window and a crash, and a person goes back to an earlier message and goes on from there. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
 
-**Delivers** (2):
+**Delivers** (3):
 
 - ✅ A title the Agent reported is kept when the Daemon stops, or is killed, during the Run that reported it ([F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions)), since 2026-12-07.
 - ✅ [F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message), since 2026-12-08, in the same Session, as the maintainer chose that day. The maintainer placed it here on 2026-12-07 as a part of the MVP: pi, opencode and the Codex CLI each go back to an earlier message, by their source as read that day. It rests on the runtime's [F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session), and was played past a compaction with a real model.
+- ✅ [F2.12: Fork a conversation](../features/F2-sessions-and-workspaces.md#f212-fork-a-conversation), since 2026-12-08: the maintainer named it that day as one of the four actions on a message, with a history that is copied.
 
 **Exit criteria** (2):
 
-- The tests of the two items above, each seen to fail first, pass: ✅ 2026-12-08.
+- The tests of the first two items above, each seen to fail first, and those of the fork pass: ✅ 2026-12-08.
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its parts of Detach and Reattach and of a hard crash: ✅ 2026-12-01.
 

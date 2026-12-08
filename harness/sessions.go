@@ -41,6 +41,9 @@ type facts struct {
 	here bool
 	// versions are the encoded Versions of the Session's last Run.
 	versions string
+	// forked says the Session was forked and had no Run since, so its
+	// metadata does not say what wrote the Messages above.
+	forked bool
 }
 
 // shownTitle is the title the list shows.
@@ -59,6 +62,7 @@ func factsOf(metadata map[string]string, runs int) facts {
 		effort:    effort,
 		byPerson:  metadata[contract.SessionTitleBy] == contract.TitleByPerson,
 		versions:  metadata[contract.SessionVersions],
+		forked:    metadata[contract.SessionForked] != "",
 	}
 }
 

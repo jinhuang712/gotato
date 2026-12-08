@@ -16,15 +16,14 @@ import (
 // of, and writes the notices of the Run about to start on model: another model
 // wrote the replies above it, and what the tools changed since stays changed.
 // It returns the encoded Versions the Messages above were written with
-// (givenAbove). The caller holds the Session's reservation.
+// (writtenAbove). The caller holds the Session's reservation.
 func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Prompt) (given string, err error) {
 	if err := h.closeStop(ctx, id); err != nil {
 		return "", err
 	}
 	rewound, err := h.runner.Rewind(ctx, host.RewindRequest{
 		SessionID: id, Before: models.MessageID(p.Before),
-		// The notice a Run left behind was sent may name a model, or a change of a rule or a skill, that no longer follows.
-		DropNotices: []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged},
+		DropNotices: staleNotices,
 	})
 	if err != nil {
 		return "", err
@@ -33,18 +32,19 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 	if err != nil {
 		return "", err
 	}
-	h.retitle(id, textOf(events, rewound.Before), p.Text)
-	if letter, changed := postoffice.ModelChanged(id, wroteAbove(rewound, events), model); changed {
+	h.retitle(id, models.TextOf(sentAs(events, rewound.Before).Message), p.Text)
+	wrote, given := writtenAbove(rewound.Messages, events)
+	if letter, changed := postoffice.ModelChanged(id, wrote, model); changed {
 		if err := h.office.Send(ctx, letter); err != nil {
 			return "", err
 		}
 	}
-	if letter, changed := postoffice.SessionRewound(id, rewound, events); changed {
+	if letter, changed := postoffice.SessionRewound(id, rewound.Kept, rewound.Notices, events); changed {
 		if err := h.office.Send(ctx, letter); err != nil {
 			return "", err
 		}
 	}
-	return givenAbove(rewound, events), nil
+	return given, nil
 }
 
 // retitle gives the Session the first line of now for its title when its
@@ -58,46 +58,67 @@ func (h *Harness) retitle(id, before, now string) {
 	}
 }
 
-// textOf returns the text of a message the person sent.
-func textOf(events []core.Event, id models.MessageID) string {
+// sentAs returns the Event that committed a message the person sent.
+func sentAs(events []core.Event, id models.MessageID) core.MessageCommitted {
 	for _, event := range events {
 		if e, ok := event.(core.MessageCommitted); ok && e.Message.ID == id {
-			return models.TextOf(e.Message)
+			return e
 		}
 	}
-	return ""
+	return core.MessageCommitted{}
 }
 
-// wroteAbove returns the model that wrote the last reply the Context holds
-// after going back, or none when it holds no reply.
-func wroteAbove(rewound core.SessionRewound, events []core.Event) string {
-	for _, message := range slices.Backward(rewound.Messages) {
+// writing is what a Message was written with: the AgentProfile and the encoded
+// Versions of its Run.
+type writing struct{ agent, versions string }
+
+// writtenAbove returns the model that wrote the last reply among messages, the
+// Context of a Session that goes on from an earlier point, and the encoded
+// Versions its last Message was written with. Either is empty when the Context
+// holds no such Message. The metadata cannot say: it names the last Run, which
+// may be one the Session left out.
+func writtenAbove(messages []models.Message, events []core.Event) (model, versions string) {
+	with, last := writings(events), true
+	for _, message := range slices.Backward(messages) {
+		w, ok := with[message.ID]
+		if !ok {
+			continue
+		}
+		if last {
+			versions, last = w.versions, false
+		}
 		if message.Role == models.RoleAssistant {
-			model, _ := parseProfile(agentsOf(events)[message.ID])
-			return model
+			model, _ = parseProfile(w.agent)
+			return model, versions
 		}
 	}
-	return ""
+	return "", versions
 }
 
-// agentsOf returns the AgentProfile that wrote each reply.
-func agentsOf(events []core.Event) map[models.MessageID]string {
-	wrote, agent := map[models.MessageID]string{}, ""
+// writings returns what each message of the person and each reply was written
+// with.
+func writings(events []core.Event) map[models.MessageID]writing {
+	with, now := map[models.MessageID]writing{}, writing{}
 	for _, event := range events {
 		switch e := event.(type) {
 		case core.SessionCreated:
-			agent = e.Metadata[agentKey]
+			now = writing{agent: e.Metadata[agentKey], versions: e.Metadata[contract.SessionVersions]}
 		case core.MetadataChanged:
-			if e.Key == agentKey {
-				agent = e.Value
+			switch e.Key {
+			case agentKey:
+				now.agent = e.Value
+			case contract.SessionVersions:
+				now.versions = e.Value
 			}
+		case core.MessageCommitted:
+			with[e.Message.ID] = now
 		case core.ReplyEnded:
-			wrote[e.Message.ID] = agent
+			with[e.Message.ID] = now
 		case core.ReplyCutOff:
-			wrote[e.Message.ID] = agent
+			with[e.Message.ID] = now
 		}
 	}
-	return wrote
+	return with
 }
 
 // stopLetter is the letter of one Run's stop. done is closed once the letter

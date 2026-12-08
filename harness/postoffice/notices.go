@@ -103,7 +103,7 @@ var table = []Row{
 	},
 	{
 		Kind: NoticeSessionRewound, Writer: WriterHarness, Event: core.EventKindSessionRewound,
-		When: "the Session went back past a tool call",
+		When: "the Session went back past a tool call, or was forked from before one",
 	},
 }
 
@@ -157,14 +157,16 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 
 // SessionRewound builds the letter that tells the model of the Run about to
 // start that the conversation went back and the work of its tools did not.
-// events are the Session's. It reports false when no tool call started after
-// the point the Session went back to, since nothing was left changed, and when
-// the same letter already waits from an earlier time.
-func SessionRewound(sessionID string, rewound core.SessionRewound, events []core.Event) (Letter, bool) {
+// events are those of the Session that went back, or that this one was forked
+// from; kept is the number of the last one it goes on from, and waiting are
+// the notices that wait. It reports false when no tool call started after kept,
+// since nothing was left changed, and when the same letter already waits from
+// an earlier time.
+func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice, events []core.Event) (Letter, bool) {
 	called := slices.ContainsFunc(events, func(event core.Event) bool {
-		return event.Kind() == core.EventKindToolStarted && event.Head().Number > rewound.Kept
+		return event.Kind() == core.EventKindToolStarted && event.Head().Number > kept
 	})
-	waits := slices.ContainsFunc(rewound.Notices, func(n core.PendingNotice) bool { return n.Kind == NoticeSessionRewound })
+	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return n.Kind == NoticeSessionRewound })
 	if !called || waits {
 		return Letter{}, false
 	}

@@ -84,6 +84,8 @@ const (
 	// SessionVersions is what tells the next Run which rules and skills
 	// changed since this one, as the harness encodes it.
 	SessionVersions = "versions"
+	// SessionForked is set from the fork of a Session to its first Run.
+	SessionForked = "forked"
 )
 
 // ReadArgs are the arguments of ToolRead.

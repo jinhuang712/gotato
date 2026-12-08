@@ -54,6 +54,14 @@ func (c *Client) Send(ctx context.Context, session string, m contract.Message) (
 	return out, err
 }
 
+// Fork makes a new Session from a copy of the Session's history and returns
+// it.
+func (c *Client) Fork(ctx context.Context, session string, f contract.Fork) (contract.SessionInfo, error) {
+	var out contract.SessionInfo
+	err := c.call(ctx, http.MethodPost, pathOf(contract.RouteFork, session), f, &out)
+	return out, err
+}
+
 // Tasks returns the background tasks, newest first.
 func (c *Client) Tasks(ctx context.Context) ([]contract.TaskInfo, error) {
 	var out contract.TaskList

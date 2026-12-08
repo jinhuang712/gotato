@@ -10,7 +10,8 @@ F2: Sessions and Workspaces
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 ├── F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction
-└── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
+├── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
+└── F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -121,6 +122,7 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 
 - **Flat Runtime identity:** Main and Sub Sessions are identical `core.Session` instances; parent/child lineage, roles, and aggregation state live strictly in `Session.Metadata` ([DESIGNS.md → 7](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)).
 - **Clean Context & asynchronous Notice wakeup:** Sub-agents launch with a clean isolated Context seeded by an explicit `brief` and references, share the Sandbox and MCP Pool, accept standard `Steer`/`Interrupt`/`Abort` controls, and wake their parent cleanly upon completion via Gotato `Notice`.
+- **Or a fork of the parent:** a parameter of the call starts the sub-agent from the parent's history instead, which it reads in the parent's log and from its cache ([F2.2: Fork a Session](../../runtime/FEATURES.md#f22-fork-a-session)). The maintainer set this on 2026-12-08, apart from the fork a person makes, which copies the history.
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -136,7 +138,7 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 
 ## F2.10: Go back to an earlier message
 
-A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. It stays the same Session: one Session can hold several branches, and a fork, which makes a second Session with the same history, is another thing. A prompt names the message it takes the place of, and nothing changes until it is sent. The runtime takes the Session back ([F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session)), so the model is sent what it was sent then, also when a compaction has closed that message since. Played with a real model on 2026-12-08: after a compaction and a further Run, the model knew what came before the message, knew nothing of what came after it, and found the file as the later Run had left it.
+A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. It stays the same Session: one Session can hold several branches, and a fork, which makes a second Session with the same history, is another thing ([F2.12: Fork a conversation](#f212-fork-a-conversation)). A prompt names the message it takes the place of, and nothing changes until it is sent. The runtime takes the Session back ([F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session)), so the model is sent what it was sent then, also when a compaction has closed that message since. Played with a real model on 2026-12-08: after a compaction and a further Run, the model knew what came before the message, knew nothing of what came after it, and found the file as the later Run had left it.
 
 - The branch that was left stays in the Record, and what it cost still counts. No Client shows it or goes back to it yet.
 - A title that is still the first line of the first message follows that message when it is replaced. One the person gave or the Agent reported stays.
@@ -165,3 +167,22 @@ A person takes back what the Agent did to the files of a folder, such as a sorti
 
 - The person asks for a downloads folder sorted, finds the result wrong, and takes the whole Run back.
 - A developer lets the Agent change twenty files, dislikes the direction, and has the files as they were, with no commit made.
+
+---
+
+## F2.12: Fork a conversation
+
+A person opens a second conversation from before a message they sent, and the first stays as it is: from then on they are two Sessions, and either can be deleted. `POST /daemon/v1/sessions/{id}/fork` makes it, with a copy of the history up to that message, or of the whole of it when no message is named. It rests on the runtime's clone ([F2.2: Fork a Session](../../runtime/FEATURES.md#f22-fork-a-session)). Played with a real model on 2026-12-08: the fork's first request read the history from the prompt cache, and its model found the file that the first conversation had made after that message.
+
+- The first conversation's Run goes on while it is forked. Only a fork of the whole history waits for its end.
+- Both work in the same folder, and nothing keeps their changes to its files apart.
+- When a tool was called after that message, the fork's model gets the notice of a conversation that went back: what the tools changed was not changed back ([events and notices](../specs/events-and-notices.md)).
+- Its title is the first one's with "(fork)" after it. A fork from before the first message is empty, and takes its title from what is sent in it, unless the person had named the first.
+- The Scratchpad and the background tasks stay with the first conversation.
+
+- **Design**:
+  - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
+
+**Stories** (1):
+
+- The person tries a second way from the middle of a long conversation, keeps both to compare, and deletes the one they do not need.

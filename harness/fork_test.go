@@ -1,0 +1,136 @@
+package harness
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// fork forks a Session from before the last message with a text, or as it
+// stands for no text, and returns the new one.
+func (r *rig) fork(id, text string) contract.SessionInfo {
+	r.t.Helper()
+	var request contract.Fork
+	if text != "" {
+		request.Before = r.messageID(id, text)
+	}
+	var out contract.SessionInfo
+	if status := r.do(http.MethodPost, path(contract.RouteFork, id), request, &out); status != http.StatusCreated {
+		r.t.Fatalf("fork before %q = %d, want 201", text, status)
+	}
+	return out
+}
+
+// A fork is a conversation of its own beside the one it was made from, which
+// stays as it is and can be deleted. Its model is told, once, that what the
+// tools changed after that point stays changed.
+func TestAForkIsAConversationOfItsOwn(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(testkit.Text("one"), testkit.ToolCalls(call), testkit.Text("two"))
+	r := newRig(t, model, func(cfg *testConfig) { cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")} })
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
+
+	fork := r.fork(s.ID, "second")
+	if fork.ID == s.ID || fork.Title != "first (fork)" || fork.Workspace != s.Workspace || fork.Running {
+		t.Errorf("the fork is %+v", fork)
+	}
+	if sessions := r.list().Sessions; len(sessions) != 2 {
+		t.Errorf("the list holds %d Sessions, want both", len(sessions))
+	}
+	r.completes(s.ID, contract.Prompt{Text: "third"}, 3)
+	holds(t, model, "first", "second", "third")
+	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, nil); status != http.StatusOK {
+		t.Fatalf("delete = %d", status)
+	}
+	r.completes(fork.ID, contract.Prompt{Text: "another"}, 2)
+	holds(t, model, "first", "another", "notice session_rewound")
+	r.completes(fork.ID, contract.Prompt{Text: "more"}, 3)
+	holds(t, model, "first", "another", "notice session_rewound", "more")
+
+	again := r.fork(fork.ID, "another")
+	if again.Title != "first (fork)" {
+		t.Errorf("the fork of a fork is titled %q", again.Title)
+	}
+	r.completes(again.ID, contract.Prompt{Text: "a third"}, 2)
+	holds(t, model, "first", "a third", "notice session_rewound")
+}
+
+// The first Run of a fork is told of another model only when another one wrote
+// the replies above, whatever wrote the message the fork was made at and the
+// part the Session had left behind.
+func TestAForkTellsTheModelWhoWroteTheRepliesAbove(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "first", Model: haiku}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "second", Model: sonnet}, 2)
+	r.completes(s.ID, contract.Prompt{Text: "reworded", Model: sonnet, Before: r.messageID(s.ID, "second")}, 3)
+
+	for text, runs := range map[string]int{"second": 2, "reworded": 3} {
+		fork := r.fork(s.ID, text)
+		if fork.Model != sonnet {
+			t.Errorf("the fork before %q shows the model %s, want that message's", text, fork.Model)
+		}
+		r.completes(fork.ID, contract.Prompt{Text: "on haiku", Model: haiku}, runs)
+		holds(t, model, "first", "on haiku")
+		r.completes(fork.ID, contract.Prompt{Text: "then sonnet", Model: sonnet}, runs+1)
+		holds(t, model, "first", "on haiku", "then sonnet", "notice model_changed")
+		r.completes(r.fork(s.ID, text).ID, contract.Prompt{Text: "on sonnet", Model: sonnet}, runs)
+		holds(t, model, "first", "on sonnet", "notice model_changed")
+	}
+}
+
+// A fork from before the first message starts an empty conversation, which is
+// named after what is sent in it, unless the person had named the first.
+func TestAForkBeforeTheFirstMessageIsNamedAfterItsOwn(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "by name"}, 1)
+	fork := r.fork(s.ID, "by name")
+	r.completes(fork.ID, contract.Prompt{Text: "by date"}, 1)
+	holds(t, model, "by date")
+	if got := r.session(fork.ID).Title; got != "by date" {
+		t.Errorf("the fork is titled %q", got)
+	}
+	r.rename(s.ID, "Sorting")
+	fork = r.fork(s.ID, "by name")
+	r.completes(fork.ID, contract.Prompt{Text: "by size"}, 1)
+	if got := r.session(fork.ID).Title; got != "Sorting (fork)" {
+		t.Errorf("the fork of a conversation the person named is titled %q", got)
+	}
+}
+
+// A conversation is forked from before a message while its Run goes, and the
+// Run goes on. Only a fork of the whole waits for its end.
+func TestAForkWhileARunGoes(t *testing.T) {
+	model, release := blocked(testkit.Text("ok"))
+	defer release()
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), contract.Fork{}, nil); status != http.StatusConflict {
+		t.Errorf("a fork of the whole while a Run goes = %d, want 409", status)
+	}
+	fork := r.fork(s.ID, "first")
+	if fork.Running || fork.Messages != 0 {
+		t.Errorf("the fork is %+v", fork)
+	}
+	release()
+	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	if whole := r.fork(s.ID, ""); whole.Messages != 2 {
+		t.Errorf("the fork of the whole holds %d messages, want 2", whole.Messages)
+	}
+	if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), contract.Fork{Before: "no-such-message"}, nil); status != http.StatusBadRequest {
+		t.Errorf("a fork before no message = %d, want 400", status)
+	}
+}

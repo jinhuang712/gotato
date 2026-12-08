@@ -14,6 +14,8 @@ After a Run is stopped, the model of the conversation's next Run is told so in a
 
 A prompt can take the place of an earlier one: with `before`, the ID of a message that started a Run, the conversation goes back to where it stood before that message and goes on from there, in the same conversation and also past a compaction. What came after stays in its Record, and the files stay as they are, which the model is told when a tool was called since.
 
+A conversation can be forked: `POST /daemon/v1/sessions/{id}/fork` makes a second one with a copy of the history from before a message, also while a Run goes, and either can then be deleted. Both work in the same folder.
+
 A reply that was cut off, by a Stop, by a message that interrupts, or by a failure of the model's stream, is shown to the model as far as it got, with a line right after it that says why it stops there. Before, the model was sent nothing of such a reply.
 
 A notice reaches a model that takes a system message in the middle of a conversation as one, where it follows a prompt or a Tool Result: the notice of a stopped Run and of a change of model among them, on 8 of Anthropic's models. A notice that follows a reply, and every notice to another model, is text in the user turn, as before.

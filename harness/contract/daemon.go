@@ -28,6 +28,9 @@ const (
 	// RouteTitle answers POST (Rename) with 204 once the title the person
 	// gave is kept. The Agent's later reports do not replace it.
 	RouteTitle = "/daemon/v1/sessions/{id}/title"
+	// RouteFork answers POST (Fork) with the SessionInfo of a new Session that
+	// holds a copy of this one's history. Either can then be deleted.
+	RouteFork = "/daemon/v1/sessions/{id}/fork"
 	// RouteTasks answers GET with a TaskList.
 	RouteTasks = "/daemon/v1/tasks"
 	// RouteStopTask answers POST by stopping the background task {id}.
@@ -167,6 +170,15 @@ const (
 	// MessageInterrupt cuts the model call under way and is taken at once.
 	MessageInterrupt = "interrupt"
 )
+
+// Fork is the body of POST RouteFork.
+type Fork struct {
+	// Before is the ID of a message that started a Run: the new Session holds
+	// the history from before it. The Session that is forked stays as it is, and
+	// its Run in flight goes on. Empty copies the whole history, which is
+	// refused while a Run goes. The files are shared, and stay as they are.
+	Before string `json:"before,omitempty"`
+}
 
 // Rename is the body of POST RouteTitle.
 type Rename struct {

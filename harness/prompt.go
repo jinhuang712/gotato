@@ -106,6 +106,9 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 	if versions != "" {
 		update[contract.SessionVersions] = versions
 	}
+	if f.forked {
+		update[contract.SessionForked] = ""
+	}
 	request := host.RunRequest{SessionID: id, Agent: agent, Prompt: p.Text, Update: update}
 	if err := h.launch(request, release); err != nil {
 		return err
@@ -230,7 +233,7 @@ func firstLine(text string) string {
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
-		f.model, f.effort, f.ran, f.here = model, effort, true, true
+		f.model, f.effort, f.ran, f.here, f.forked = model, effort, true, true, false
 		if versions, ok := update[contract.SessionVersions]; ok {
 			f.versions = versions
 		}

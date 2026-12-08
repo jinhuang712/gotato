@@ -87,11 +87,12 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 
 // A Session that goes back to before a change is told of it again, since the
 // notice was left behind and the Context holds the skill's earlier text. Going
-// back once more writes the notices anew and not a second time.
+// back once more writes the notices anew and not a second time, and so does a
+// fork from there.
 func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
-		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"), testkit.Text("six"),
+		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"), testkit.Text("six"), testkit.Text("seven"),
 	)
 	cfg, workspace := desk(t, model)
 	skill := filepath.Join(workspace, ".gotato", "skills", "note", "SKILL.md")
@@ -133,6 +134,14 @@ func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
 	told("back to before the change", 2)
 	back("a third second", "another second", 6)
 	told("back once more", 2)
+	request, _ := model.LastRequest()
+	at := slices.IndexFunc(request.Messages, func(m models.Message) bool { return models.TextOf(m) == "a third second" })
 	s.run(session.ID, "go on", model, 7)
 	told("the next Run", 2)
+	fork, err := s.client.Fork(context.Background(), session.ID, contract.Fork{Before: string(request.Messages[at].ID)})
+	if err != nil {
+		t.Fatalf("Fork: %v", err)
+	}
+	s.run(fork.ID, "in a fork", model, 8)
+	told("a fork from before the change", 2)
 }

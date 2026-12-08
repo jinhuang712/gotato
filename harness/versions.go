@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
@@ -56,31 +55,6 @@ func (h *Harness) lastVersions(id string) string {
 		return f.versions
 	}
 	return ""
-}
-
-// givenAbove returns the encoded Versions that the last Message the Context
-// holds after going back was written with, or none when it holds only
-// Segments: the metadata stays as it is when a Session goes back, so it names
-// those of a Run that may be left behind.
-func givenAbove(rewound core.SessionRewound, events []core.Event) string {
-	if len(rewound.Tail) == 0 {
-		return ""
-	}
-	last, given := rewound.Tail[len(rewound.Tail)-1].Number, ""
-	for _, event := range events {
-		if event.Head().Number > last {
-			break
-		}
-		switch e := event.(type) {
-		case core.SessionCreated:
-			given = e.Metadata[contract.SessionVersions]
-		case core.MetadataChanged:
-			if e.Key == contract.SessionVersions {
-				given = e.Value
-			}
-		}
-	}
-	return given
 }
 
 // configLetters are the letters of what changed from before to now: one for
