@@ -14,6 +14,15 @@ const NoticeModelChanged = "model_changed"
 // before its own was stopped.
 const NoticeRunStopped = "run_stopped"
 
+// NoticeSessionRewound is the kind of the notice that tells a model the
+// conversation went back, and that what the tools changed did not.
+const NoticeSessionRewound = "session_rewound"
+
+// sessionRewoundText is what a model reads after the conversation went back:
+// what happened, and no advice.
+// [CONTRACT] the text is public, and the page of notices quotes it.
+const sessionRewoundText = "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back."
+
 // runStoppedText is what a model reads of a stopped Run: what happened, and
 // no advice.
 // [CONTRACT] the text is public and the maintainer chose it; the Records of earlier conversations hold it, and the page of notices quotes it.
@@ -67,6 +76,10 @@ var table = []Row{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
 		When: "a Run ended as canceled",
 	},
+	{
+		Kind: NoticeSessionRewound, Writer: WriterHarness, Event: core.EventKindSessionRewound,
+		When: "the Session went back past a tool call",
+	},
 }
 
 // Table returns every kind of notice, in the order the table lists them.
@@ -99,4 +112,20 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 		return Letter{}, false
 	}
 	return Letter{SessionID: string(ended.SessionID), Kind: NoticeRunStopped, Text: runStoppedText}, true
+}
+
+// SessionRewound builds the letter that tells the model of the Run about to
+// start that the conversation went back and the work of its tools did not.
+// events are the Session's. It reports false when no tool call started after
+// the point the Session went back to, since nothing was left changed, and when
+// the same letter already waits from an earlier time.
+func SessionRewound(sessionID string, rewound core.SessionRewound, events []core.Event) (Letter, bool) {
+	called := slices.ContainsFunc(events, func(event core.Event) bool {
+		return event.Kind() == core.EventKindToolStarted && event.Head().Number > rewound.Kept
+	})
+	waits := slices.ContainsFunc(rewound.Notices, func(n core.PendingNotice) bool { return n.Kind == NoticeSessionRewound })
+	if !called || waits {
+		return Letter{}, false
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeSessionRewound, Text: sessionRewoundText}, true
 }

@@ -194,6 +194,7 @@ func (h *Harness) forget(id string) {
 	defer h.mu.Unlock()
 	delete(h.sessions, id)
 	delete(h.lastEnded, id)
+	delete(h.stops, id)
 }
 
 // isNotFound reports whether err says a Session does not exist.

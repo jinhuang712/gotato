@@ -9,7 +9,7 @@ F2: Sessions and Workspaces
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
-├── F2.10: Go back to an earlier message — a fork that ends before the message, with the first conversation kept whole
+├── F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction
 └── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
 ```
 
@@ -136,8 +136,11 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 
 ## F2.10: Go back to an earlier message
 
-A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. The harness forks the Session: the new Session holds the history before that message, and the first one stays whole, since a Record only grows at its end and nothing is cut out of it. A fork keeps its parent's cache key, so its first request reads the prefix the provider already holds. Not built: the runtime's fork takes the whole history alone, and the Daemon has no route that forks.
+A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. It stays the same Session: one Session can hold several branches, and a fork, which makes a second Session with the same history, is another thing. A prompt names the message it takes the place of, and nothing changes until it is sent. The runtime takes the Session back ([F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session)), so the model is sent what it was sent then, also when a compaction has closed that message since. Played with a real model on 2026-12-08: after a compaction and a further Run, the model knew what came before the message, knew nothing of what came after it, and found the file as the later Run had left it.
 
+- The branch that was left stays in the Record, and what it cost still counts. No Client shows it or goes back to it yet.
+- Only a message that started a Run can be gone back to, not one that a Run took while it went, and not while a Run goes.
+- When a tool was called after that point, the model is told that the conversation went back and that what the tools changed did not ([events and notices](../specs/events-and-notices.md)). A message stopped at once, changed and sent again leaves nothing of the first try in the Context.
 - The files the Agent changed after that message stay as they are: going back changes the conversation, and it undoes no command. What takes a change of files back is [F2.11: Undo what the Agent changed](#f211-undo-what-the-agent-changed).
 
 - **Design**:

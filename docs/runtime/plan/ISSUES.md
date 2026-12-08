@@ -9,8 +9,7 @@ Issues
 ├── ⬜ I1: Play the live goals that no run has played yet [P2 · test]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-├── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
-└── ⬜ I10: A fork starts from the whole history, never from an earlier Message [P2 · feature-gap]
+└── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
 ```
 
 ## I1: Play the live goals that no run has played yet
@@ -56,14 +55,3 @@ Issues
 - found: by counting the texts of the 12 baseline runs of the harness with the provider's free token counter and with `o200k_base`, 2026-12-03.
 - next: carry the provider's rate to where a Session keeps none, such as the rate of the last count before a compaction, and measure whether a rate taken between two counts, which leaves out the tokens a provider adds of its own, holds on the first requests of a Session.
 - related: [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), [F5: Compaction](../FEATURES.md#f5-compaction)
-
-## I10: A fork starts from the whole history, never from an earlier Message
-
-- status: ⬜ open
-- priority: P2
-- type: feature-gap
-- created: 2026-12-07
-- description: `Runner.Fork` copies its parent's whole history, so an application cannot let a person go back to an earlier Message, change it and go on from there, which the harness plans as a part of its MVP ([F2.10: Go back to an earlier message](../../harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)). A Record only grows at its end, so the way back is a fork that ends before a Message the caller names, and the parent stays whole.
-- found: when the maintainer asked on 2026-12-07 whether the harness lets a person go back to a message they sent; `Runner.Fork` takes a Session and a new ID alone.
-- next: let a fork name the Message it ends before; decide what it gives when that Message lies inside a Segment, or in a Run whose tool calls it would leave open; then hold with the Store suite that the child reads its parent's Segments and large results up to that point and keeps its parent's cache key.
-- related: [F2.2: Fork a Session](../FEATURES.md#f22-fork-a-session)

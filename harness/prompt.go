@@ -106,8 +106,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
-	h.noteLostStop(ctx, id)
-	if err := h.noteModelChange(ctx, id, f, model); err != nil {
+	if err := h.noteBefore(ctx, id, f, model, p.Before); err != nil {
 		release()
 		h.unreserve(id)
 		return err

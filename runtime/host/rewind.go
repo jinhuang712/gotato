@@ -3,19 +3,29 @@ package host
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
+
+// RewindRequest says where Rewind takes a Session back to.
+type RewindRequest struct {
+	SessionID string
+	// Before is the user Message to go back to: the Session stands as it did
+	// before it. It names a Message that started a Run. One that a Run took
+	// while it went (Send) is refused with invalid_argument, and so is a
+	// Message the Session's log does not hold, such as one a fork inherited.
+	Before models.MessageID
+	// DropNotices are the kinds of notice that do not wait again, for a
+	// caller that writes them anew for the Run to come.
+	DropNotices []string
+}
 
 // Rewind takes a Session back to where it stood before an earlier user
 // Message, so the next Run goes on from there: the model is sent what it was
 // sent then, also when a compaction has closed that Message since. The Session
 // stays the same one. What came after that point is left behind: it stays in
 // the Record, no model is sent it, and a session_rewound Event says where it
-// begins. Fork makes a second Session instead.
-//
-// before names the Message that started a Run. One that a Run took while it
-// went (Send) is refused with invalid_argument, and so is a Message the
-// Session's log does not hold, such as one a fork inherited.
+// begins, which Rewind returns. Fork makes a second Session instead.
 //
 // The Session's metadata, its Agent among them, its usage and its count of Runs
 // stay as they are. A notice that waited for a Run left behind waits again, and
@@ -25,36 +35,41 @@ import (
 // It runs under the Session lock, claimed as this Runner's Instance, as Compact
 // does: a Run of this Runner is waited for or the call refused with busy, as
 // the queue policy says, and a draining Runner refuses it with ErrDraining.
-func (r *Runner) Rewind(ctx context.Context, sessionID string, before models.MessageID) error {
+func (r *Runner) Rewind(ctx context.Context, request RewindRequest) (core.SessionRewound, error) {
 	if r.Draining() {
-		return ErrDraining
+		return core.SessionRewound{}, ErrDraining
 	}
-	return r.withSessionLock(ctx, sessionID, func() error {
-		return r.rewindLocked(ctx, sessionID, before)
+	var rewound core.SessionRewound
+	err := r.withSessionLock(ctx, request.SessionID, func() error {
+		var err error
+		rewound, err = r.rewindLocked(ctx, request)
+		return err
 	})
+	return rewound, err
 }
 
 // rewindLocked is Rewind under the Session lock: it claims the Session, takes
 // its Record back, releases it, and keeps it warm when its Agent is known.
-func (r *Runner) rewindLocked(ctx context.Context, sessionID string, before models.MessageID) error {
-	writer, early, _, err := r.acquire(ctx, sessionID)
+func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest) (core.SessionRewound, error) {
+	writer, early, _, err := r.acquire(ctx, request.SessionID)
 	if err != nil {
-		return err
+		return core.SessionRewound{}, err
 	}
 	s := writer.Record()
 	agentName, _ := s.Get(metaAgent)
 	r.publishOpened(writer, early, agentName)
-	entries, err := r.store.Records.Log(ctx, sessionID, 0, 0)
+	var rewound core.SessionRewound
+	entries, err := r.store.Records.Log(ctx, request.SessionID, 0, 0)
 	if err != nil {
 		err = storeFailureOf(ctx, err)
 	} else {
-		err = rewindRecord(s, entries, before)
+		rewound, err = rewindRecord(s, entries, request.Before, request.DropNotices)
 	}
 	if releaseErr := r.releaseWriter(ctx, writer); releaseErr != nil {
-		return releaseErr
+		return core.SessionRewound{}, releaseErr
 	}
 	if spec, unknown := r.agentOf(ctx, s); unknown == nil {
 		r.keepWarm(writer, spec)
 	}
-	return err
+	return rewound, err
 }

@@ -77,6 +77,16 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 	return model, effort, nil
 }
 
+// noteBefore writes the notices of the Run about to start on model, and first
+// takes the Session back when the Prompt says before which message.
+func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model, before string) error {
+	if before != "" {
+		return h.goBack(ctx, id, before, model)
+	}
+	h.noteLostStop(ctx, id)
+	return h.noteModelChange(ctx, id, f, model)
+}
+
 // noteModelChange tells the model of the Run about to start that the replies
 // before it were written by another model, when the Session ran on one. The
 // notice is kept in the Record and follows the prompt in the Context.

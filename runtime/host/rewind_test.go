@@ -82,9 +82,25 @@ func (r *rewindRig) message(text string) models.MessageID {
 // back goes back to before the user Message with a text.
 func (r *rewindRig) back(text string) {
 	r.t.Helper()
-	if err := r.runner.Rewind(context.Background(), r.id, r.message(text)); err != nil {
-		r.t.Fatalf("rewind to %q: %v", text, err)
+	r.backTo(r.message(text))
+}
+
+// backTo goes back to before a user Message, without the notices of a kind.
+func (r *rewindRig) backTo(before models.MessageID, drop ...string) {
+	r.t.Helper()
+	if _, err := r.runner.Rewind(context.Background(), host.RewindRequest{SessionID: r.id, Before: before, DropNotices: drop}); err != nil {
+		r.t.Fatalf("rewind to %q: %v", before, err)
 	}
+}
+
+// waiting are the texts of the notices that wait in the Record.
+func (r *rewindRig) waiting() []string {
+	r.t.Helper()
+	var out []string
+	for _, pending := range viewOf(r.t, r.st, r.id).PendingNotices() {
+		out = append(out, pending.Text)
+	}
+	return out
 }
 
 // firstRequests are the Messages of the first request of each Run whose
@@ -202,6 +218,47 @@ func TestASegmentReadsBackNothingThatWasLeftBehind(t *testing.T) {
 	}
 }
 
+// A compaction after going back past another numbers its Segment anew, so the
+// Segment left behind is never taken for it, from the copy in memory and from
+// the store alike.
+func TestACompactionAfterARewindNumbersItsSegmentAnew(t *testing.T) {
+	for name, mutate := range map[string]func(*host.Config){"warm": nil, "loaded": noWarm} {
+		t.Run(name, func(t *testing.T) {
+			rig := newRewindRig(t, mutate)
+			rig.say("one", "two")
+			rig.compact()
+			rig.say("three", "four")
+			rig.compact()
+			rig.say("five")
+			rig.back("three")
+			rig.say("three again", "four again")
+			rig.compact()
+
+			var numbers []int
+			events, err := rig.runner.Events(context.Background(), rig.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, event := range events {
+				if e, ok := event.(core.SegmentClosed); ok {
+					numbers = append(numbers, e.Segment.Number)
+				}
+			}
+			if !slices.Equal(numbers, []int{1, 2, 3}) {
+				t.Errorf("the Segments are numbered %v, want 1, 2 and 3", numbers)
+			}
+			loaded, err := store.Open(context.Background(), rig.st.Records, rig.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			held := strings.Join(texts(loaded.Messages()), "\n")
+			if !strings.Contains(held, "three again") || strings.Contains(held, "three\n") || strings.Contains(held, "five") {
+				t.Errorf("the Context after the compaction holds\n%s", held)
+			}
+		})
+	}
+}
+
 // A large result read back by its ref is the one of the history as it stands,
 // and not a later one of a part left behind whose call had the same ID.
 func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
@@ -218,9 +275,7 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 	three := rig.message("three")
 	rig.back("two")
 	rig.say("two")
-	if err := rig.runner.Rewind(context.Background(), rig.id, three); err != nil {
-		t.Fatal(err)
-	}
+	rig.backTo(three)
 	rig.say("three again")
 	rig.compact()
 	message, err := record.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records).Ref(context.Background(), ref.Result("call-two"))
@@ -233,27 +288,24 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 }
 
 // A notice that waited for the Run left behind waits again, and one queued
-// since, which no Run took, is dropped.
+// since, which no Run took, is dropped, as is one of a kind the caller names.
 func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
 	rig := newRewindRig(t, nil)
 	ctx := context.Background()
-	notice := func(text string) {
+	notice := func(kind, text string) {
 		t.Helper()
-		if _, err := rig.runner.Notice(ctx, host.NoticeRequest{SessionID: rig.id, Kind: "news", Text: text}); err != nil {
+		if _, err := rig.runner.Notice(ctx, host.NoticeRequest{SessionID: rig.id, Kind: kind, Text: text}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	rig.say("one")
-	notice("known then")
+	notice("news", "known then")
+	notice("weather", "written anew")
 	rig.say("two")
-	notice("queued since")
+	notice("news", "queued since")
 
-	rig.back("two")
-	var waiting []string
-	for _, pending := range viewOf(t, rig.st, rig.id).PendingNotices() {
-		waiting = append(waiting, pending.Text)
-	}
-	if !slices.Equal(waiting, []string{"known then"}) {
+	rig.backTo(rig.message("two"), "weather")
+	if waiting := rig.waiting(); !slices.Equal(waiting, []string{"known then"}) {
 		t.Fatalf("notices waiting = %q, want the one of that time", waiting)
 	}
 	events, err := rig.runner.Events(ctx, rig.id)
@@ -271,7 +323,7 @@ func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
 	}
 	rig.say("two again")
 	told := strings.Join(texts(viewOf(t, rig.st, rig.id).Messages()), "\n")
-	if strings.Count(told, "known then") != 1 || strings.Contains(told, "queued since") {
+	if strings.Count(told, "known then") != 1 || strings.Contains(told, "queued since") || strings.Contains(told, "written anew") {
 		t.Errorf("the model was told\n%s", told)
 	}
 }
@@ -300,7 +352,7 @@ func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
 
 	before := viewOf(t, st, id)
 	for _, message := range []models.MessageID{models.MessageID(sent.MessageID), "no-such-message", ""} {
-		if err := runner.Rewind(context.Background(), id, message); !models.IsCode(err, models.CodeInvalidArgument) {
+		if _, err := runner.Rewind(context.Background(), host.RewindRequest{SessionID: id, Before: message}); !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Errorf("rewind to %q = %v, want invalid_argument", message, err)
 		}
 	}
@@ -313,7 +365,7 @@ func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
 	if err := runner.Drain(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Rewind(context.Background(), id, "x"); !models.IsCode(err, host.CodeDraining) {
+	if _, err := runner.Rewind(context.Background(), host.RewindRequest{SessionID: id, Before: "x"}); !models.IsCode(err, host.CodeDraining) {
 		t.Errorf("rewind on a draining Runner = %v", err)
 	}
 }

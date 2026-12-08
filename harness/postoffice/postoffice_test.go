@@ -14,11 +14,12 @@ import (
 // three and the harness's two, each once, and each row with what triggers it.
 func TestTheTableListsEveryKindOnce(t *testing.T) {
 	want := map[string]postoffice.Writer{
-		core.NoticeContinue:           postoffice.WriterRuntime,
-		core.NoticeReplyCutOff:        postoffice.WriterRuntime,
-		core.NoticeTimeAway:           postoffice.WriterRuntime,
-		postoffice.NoticeModelChanged: postoffice.WriterHarness,
-		postoffice.NoticeRunStopped:   postoffice.WriterHarness,
+		core.NoticeContinue:             postoffice.WriterRuntime,
+		core.NoticeReplyCutOff:          postoffice.WriterRuntime,
+		core.NoticeTimeAway:             postoffice.WriterRuntime,
+		postoffice.NoticeModelChanged:   postoffice.WriterHarness,
+		postoffice.NoticeRunStopped:     postoffice.WriterHarness,
+		postoffice.NoticeSessionRewound: postoffice.WriterHarness,
 	}
 	rows := postoffice.Table()
 	if len(rows) != len(want) {

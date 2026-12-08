@@ -151,6 +151,11 @@ type Prompt struct {
 	Text   string `json:"text"`
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
+	// Before is the ID of an earlier message that started a Run. The Session
+	// goes back to where it stood before that message, and Text is sent in its
+	// place. What came after it stays in the Record, and the files stay as
+	// they are. It is refused while a Run goes.
+	Before string `json:"before,omitempty"`
 }
 
 // The kinds of a Message, as the runtime names them.

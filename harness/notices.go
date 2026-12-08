@@ -220,15 +220,20 @@ func (h *Harness) observe(event core.Event) {
 }
 
 // noteStop hands the post office the letter of a Run that was stopped, for
-// the model of the Session's next Run. The watch calls it once for a Run's
-// end, so a Run has one letter.
+// the model of the Session's next Run, unless the Session went back past that
+// Run. The watch calls it once for a Run's end, so a Run has one letter.
 func (h *Harness) noteStop(ended core.RunEnded) {
 	letter, stopped := postoffice.RunStopped(ended)
 	if !stopped {
 		return
 	}
+	done, claimed := h.claimStop(string(ended.SessionID), ended.RunID)
+	if !claimed {
+		return
+	}
 	// [LIVENESS] the letter is sent beside the watch: the runtime may hold it until the Session's next Run lets go, and the watch reads every Session.
 	h.letters.Go(func() {
+		defer close(done)
 		// [LIMITATION] a letter the runtime refuses is lost while this Daemon lives; one its end cut off is written by the next Daemon (noteLostStop).
 		_ = h.office.Send(h.ctx, letter)
 	})

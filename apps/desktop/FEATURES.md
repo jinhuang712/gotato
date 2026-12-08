@@ -23,7 +23,7 @@ Features
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message cannot be edited or taken back
 │   ├── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
-│   └── ⬜ F1.8: Go back and edit — an earlier message changed and sent again, in a fork of the conversation
+│   └── ⬜ F1.8: Go back and edit — an earlier message changed and sent again, in the same conversation; the harness does it, and the window has no way to pick a message
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step

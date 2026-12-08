@@ -11,46 +11,51 @@ import (
 )
 
 func init() {
-	hostlink.Rewind = func(s *Record, entries []Entry, before models.MessageID) error { return s.rewind(entries, before) }
+	hostlink.Rewind = func(s *Record, entries []Entry, before models.MessageID, drop []string) (core.SessionRewound, error) {
+		return s.rewind(entries, before, drop)
+	}
 }
 
 // rewind takes the Record back to where it stood before the Run that the user
 // Message before started, and appends the session_rewound Checkpoint that
 // holds it. entries are the Record's whole log. The Context, the loaded Tools
 // and the notices that waited are as they were then; the metadata, the usage
-// and the count of Runs stay as they are. A notice queued since, which no Run
-// committed, is dropped with a message_dropped Event.
+// and the count of Runs stay as they are. A notice that waits now and is not
+// among those of then is dropped with a message_dropped Event, and so is one
+// whose kind is in drop.
 //
 // Nothing written before is rewritten, and it must not run while a Run is
 // using the Record. When it returns an error, nothing changed.
-func (s *Record) rewind(entries []Entry, before models.MessageID) error {
+func (s *Record) rewind(entries []Entry, before models.MessageID, drop []string) (core.SessionRewound, error) {
 	kept, err := runStartOf(entries, s.ID(), before)
 	if err != nil {
-		return err
+		return core.SessionRewound{}, err
 	}
 	then, err := recordAt(entries, kept)
 	if err != nil {
-		return err
+		return core.SessionRewound{}, err
 	}
+	notices := slices.DeleteFunc(then.notices, func(n core.PendingNotice) bool { return slices.Contains(drop, n.Kind) })
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, notice := range s.notices {
-		if notice.Number > kept {
+		if !slices.ContainsFunc(notices, func(n core.PendingNotice) bool { return n.MessageID == notice.MessageID }) {
 			s.emit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: "rewound"})
 		}
 	}
 	s.messages, s.used, s.positions = then.messages, then.used, then.positions
-	s.loaded, s.notices, s.lastRunEnd = then.loaded, then.notices, then.lastRunEnd
+	s.loaded, s.notices, s.lastRunEnd = then.loaded, notices, then.lastRunEnd
 	tail := cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
 	s.touch()
-	s.emit(core.SessionRewound{
+	rewound := core.SessionRewound{
 		Header: s.header(), Instance: s.claim.Instance, Epoch: s.claim.Epoch, Before: before, Kept: kept,
 		Messages: tail, Segments: slices.Clone(s.used), Tail: tailPositions(tail, s.positions),
 		LoadedTools: slices.Clone(s.loaded), Notices: slices.Clone(s.notices), LastRunEnd: s.lastRunEnd,
 		Metadata: maps.Clone(s.metadata), History: slices.Clone(s.compactions),
 		Runs: s.baseRuns + len(s.runs), Usage: s.usage,
-	})
-	return nil
+	}
+	s.emit(rewound)
+	return rewound, nil
 }
 
 // foldRewound folds a session_rewound Checkpoint into the Record's state. The

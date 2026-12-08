@@ -345,7 +345,12 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	if !ok {
 		t.Fatal("a Run that ended as canceled built no letter")
 	}
+	rewound, ok := postoffice.SessionRewound("s1", core.SessionRewound{}, []core.Event{core.ToolStarted{Number: 1}})
+	if !ok {
+		t.Fatal("a Session that went back past a tool call built no letter")
+	}
 	for name, text := range map[string]string{
+		"the notice session_rewound":                       rewound.Text,
 		"the notice run_stopped":                           stopped.Text,
 		"the notice continue, after a reply with no text":  core.TruncatedContinuationText,
 		"the notice continue, after a reply cut mid-text":  core.TruncatedContinuationMidText,

@@ -28,7 +28,7 @@ Roadmap
 ├── ✅ CP6: Light measures — the model layer's three checks, a Turn as fast as in 0.2.0
 ├── 🟨 CP7: Live measures — the live goals played, several Instances as separate processes
 ├── 🟨 CP8: Tools and their results — what a canceled or late call printed, a result held once
-├── ⬜ CP9: The Record — events and metadata in the middle of a Run, a fork from an earlier Message, a lighter warm Session
+├── 🟨 CP9: The Record — events and metadata in the middle of a Run, a way back in a Session, a lighter warm Session
 ├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
 ├── 🟨 CP11: Examples and a first agent — runnable examples, the time to a first agent
 ├── ⬜ CP12: The 0.4.0 release — the five libraries on one train, the guides on the new paths
@@ -301,14 +301,14 @@ A tool's result reaches the model whole and is kept once, even when its call is 
 
 ## CP9: The Record
 
-**Status:** ⬜
+**Status:** 🟨, a Session goes back to an earlier Message since 2026-12-08; the other two items are open
 
 An application records what it observes in the middle of a Run in the same Record, and a warm Session holds less beside its Messages.
 
 **Delivers:**
 
 - [I3: Support mid-Run custom application events or metadata updates in Record](ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record), which the timeline of the harness's `update_session` needs.
-- [I10: A fork starts from the whole history, never from an earlier Message](ISSUES.md#i10-a-fork-starts-from-the-whole-history-never-from-an-earlier-message), which the harness's CP6: Sessions and the Daemon needs for its MVP, so it is taken with that checkpoint, ahead of the other items here.
+- ✅ [F2.7: Go back in a Session](../FEATURES.md#f27-go-back-in-a-session), taken on 2026-12-08 ahead of the other items here, since the harness's CP6: Sessions and the Daemon needed it for its MVP.
 - The idea [A warm Session holds about 550 bytes a Message](TODO.md#p3idea-a-warm-session-holds-about-550-bytes-a-message)
 
 **Exit criteria:**

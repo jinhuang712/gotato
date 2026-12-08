@@ -65,7 +65,7 @@ var (
 var (
 	estimateTokens = hostlink.EstimateTokens.(func([]models.Message) int)
 	reportOf       = hostlink.ReportOf.(func(core.ContextInspection) record.Report)
-	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, models.MessageID) error)
+	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, models.MessageID, []string) (core.SessionRewound, error))
 )
 
 // newNotice is the core's notice Message, handed over through

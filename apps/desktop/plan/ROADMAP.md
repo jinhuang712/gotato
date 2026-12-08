@@ -155,7 +155,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 **Delivers** (12):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
-- [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit), once the harness forks a Session at a message.
+- [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit): the harness goes back since 2026-12-08, and the maintainer picks on a sheet how a message is picked and how the branch that was left is shown.
 - ✅ A web address in a reply opens in the browser, held by a test since 2026-12-08.
 - ✅ A selection dragged through a reply and copied, and a conversation of 1,000 messages, each with a test since 2026-12-08.
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.

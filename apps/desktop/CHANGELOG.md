@@ -18,6 +18,8 @@ Under a reply that was cut off, by a Stop, an interrupt or a failure of the stre
 
 A Run that failed shows, under its cause, what its error said, such as a provider's answer to a request it refused. Before, it showed the cause alone.
 
+A conversation that another Client takes back to an earlier message shows what leads to where it stands, and no longer what came after.
+
 Command+F finds text in the conversation: a field at the upper right counts the matches, Enter and Shift+Enter move between them, and work that holds a match unfolds. A right click on a message copies it; on a reply it copies the text or the Markdown, or quotes it into the composer; on a tool call it copies the command, the path or the output. A tool result too long to keep says how much of it is shown. A click on the line of a compaction unfolds what the model is sent in place of what was closed. A wide table wraps its cells to fit the column, and scrolls sideways only when it has too many columns to fit.
 
 The window names things as the person does: a model by its name and an effort as a word, never a model ID, a process ID or a code of the runtime. A new conversation opens on one line and the composer under it. The sidebar, the conversation and the Overview share one neutral ground parted by hairlines, and the conversation is a narrow column.

@@ -30,7 +30,8 @@ Features
 │   ├── ✅ F2.3: One Run at a time — a second is refused or waits
 │   ├── ✅ F2.4: Your own metadata — keys under gotato. are refused
 │   ├── ✅ F2.5: Delete a Session
-│   └── ✅ F2.6: Read a Session — its Record and its Events
+│   ├── ✅ F2.6: Read a Session — its Record and its Events
+│   └── ✅ F2.7: Go back in a Session — on from before an earlier message, in the same Session
 ├── ✅ F3: Agent profiles and tasks — define once, use again
 │   ├── ✅ F3.1: Agent profiles — the whole definition of a kind of Agent
 │   │   ├── ✅ F3.1.1: Register inline — in your code
@@ -433,6 +434,25 @@ You read a Session's Record, its stored Events, and its summary, on any instance
 **Stories:**
 
 - A support engineer opens a Session to see every step the agent took.
+
+### F2.7: Go back in a Session
+
+A Session goes back to where it stood before an earlier user message, and its next Run goes on from there. The model is sent what it was sent then, also when a compaction has closed that message since. It stays the same Session, where a fork makes a second one ([F2.2: Fork a Session](#f22-fork-a-session)).
+
+- **Design:** [1 The store is the only truth](DESIGNS.md#1-the-store-is-the-only-truth), [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
+- **How it works:** [specs/record.md](specs/record.md)
+- **Why:** [017 An append-only Record](plan/decisions/017-the-record-is-an-append-only-log.md)
+
+**Stories:**
+
+- A user rewords a question they asked an hour ago, and the conversation goes on from there as if the first wording had not been sent.
+
+- What came after that point stays in the Record and reaches no model; a Segment closed later reads back without it. A Session can also go back to a message in a part it had left.
+- The history, the loaded tools and the waiting notices are those of that time. The metadata, the Agent, the usage and the count of Runs stay as they are now, and a notice that came later and was not sent is dropped.
+- Only a message that started a Run can be gone back to. Any other, and one that only a fork's parent holds, is refused with `invalid_argument`.
+- What a tool changed outside the Session is not undone.
+- It is a call in Go (`Runner.Rewind`) with no HTTP route, and a draining instance refuses it.
+- A team that deleted the entries that held that point gets `invalid_state`.
 
 ## F3: Agent profiles and tasks
 

@@ -1,0 +1,113 @@
+package timeline_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// talk builds the Events of a Session that goes back.
+type talk struct {
+	t      *testing.T
+	q      *seq
+	events []core.Event
+	// before is the number of the last Event before the Run of each prompt.
+	before map[string]uint64
+}
+
+// run adds a Run that answers a prompt after the Agent reported one step,
+// named as the prompt is.
+func (k *talk) run(prompt string) {
+	k.before[prompt] = k.q.number
+	k.q.run = models.RunID("run-" + prompt)
+	id := models.ToolCallID("report-" + prompt)
+	report := call(k.t, id, contract.ToolUpdateSession, contract.SessionUpdate{Status: prompt, Steps: []contract.Step{{Label: prompt, State: contract.StepDone}}})
+	k.events = append(k.events,
+		core.RunStarted{Header: k.q.stored()},
+		core.MessageCommitted{Header: k.q.stored(), Message: userMsg(models.MessageID("u-"+prompt), prompt), Source: "prompt"},
+		core.ReplyEnded{Header: k.q.stored(), Message: replyMsg(models.MessageID("c-"+prompt), "", "", report)},
+		core.ToolResultCommitted{Header: k.q.stored(), CallID: id, Status: models.ToolResultStatusOK, Message: resultMsg(models.MessageID("r-"+prompt), id, models.ToolResultStatusOK, "ok", nil)},
+		core.ReplyStarted{Header: k.q.stored(), MessageID: models.MessageID("a-" + prompt)},
+		core.TextDelta{Header: k.q.delta(), MessageID: models.MessageID("a-" + prompt), Text: "re: "},
+		core.ReplyEnded{Header: k.q.stored(), Message: replyMsg(models.MessageID("a-"+prompt), "re: "+prompt, "thought")},
+		core.RunEnded{Header: k.q.stored(), Status: core.RunStatusCompleted, Usage: models.Usage{TotalTokens: 1}},
+	)
+}
+
+// back goes back to before a prompt.
+func (k *talk) back(prompt string) {
+	k.events = append(k.events, core.SessionRewound{Header: k.q.stored(), Before: models.MessageID("u-" + prompt), Kept: k.before[prompt]})
+}
+
+// prompts are the texts of the person's messages a State shows.
+func prompts(s *timeline.State) []string {
+	var out []string
+	for _, item := range s.Items() {
+		if item.Kind == timeline.ItemUser {
+			out = append(out, item.Text)
+		}
+	}
+	return out
+}
+
+// A Session that went back shows the messages, the replies and the steps that
+// lead to where it stands, also when it went back into a part it had left
+// behind, and a replay without the deltas shows the same. What it used still
+// counts.
+func TestAStateGoesBackWithItsSession(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		play func(*talk)
+		want []string
+		runs uint64
+	}{
+		{"to the first message", func(k *talk) { k.run("a"); k.run("b"); k.back("a") }, nil, 2},
+		{"once", func(k *talk) { k.run("a"); k.run("b"); k.back("b"); k.run("c") }, []string{"a", "c"}, 3},
+		{"not yet sent", func(k *talk) { k.run("a"); k.run("b"); k.back("b") }, []string{"a"}, 2},
+		{"twice", func(k *talk) {
+			k.run("a")
+			k.run("b")
+			k.back("b")
+			k.run("c")
+			k.back("a")
+			k.run("d")
+		}, []string{"d"}, 4},
+		{"into a part left behind", func(k *talk) {
+			k.run("a")
+			k.run("b")
+			k.run("c")
+			k.back("b")
+			k.run("d")
+			k.back("c")
+			k.run("e")
+		}, []string{"a", "b", "e"}, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			k := &talk{t: t, q: newSeq(), before: map[string]uint64{}}
+			tc.play(k)
+			stored := slices.DeleteFunc(slices.Clone(k.events), func(e core.Event) bool { return e.Class() == core.EventClassDelta })
+			for name, s := range map[string]*timeline.State{"live": fold(k.events), "replay": fold(stored)} {
+				if got := prompts(s); !slices.Equal(got, tc.want) {
+					t.Errorf("%s: the State shows %q, want %q", name, got, tc.want)
+				}
+				if got := len(s.Items()); got != 3*len(tc.want) {
+					t.Errorf("%s: the State shows %d items, want a message, a thought and a reply of each of %d Runs", name, got, len(tc.want))
+				}
+				last := ""
+				if len(tc.want) > 0 {
+					last = tc.want[len(tc.want)-1]
+				}
+				if got := s.Semantic().Status; got != last {
+					t.Errorf("%s: the status is %q, want %q", name, got, last)
+				}
+				if got := s.Usage().TotalTokens; got != tc.runs {
+					t.Errorf("%s: the usage counts %d Runs, want all %d", name, got, tc.runs)
+				}
+			}
+		})
+	}
+}

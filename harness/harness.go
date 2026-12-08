@@ -99,8 +99,11 @@ type Harness struct {
 	// that Run: empty while a Run the Harness launched has not started.
 	// lastEnded is the ID of the last Run of each Session that ended, made
 	// at the first.
-	running    map[string]models.RunID
-	lastEnded  map[string]models.RunID
+	running   map[string]models.RunID
+	lastEnded map[string]models.RunID
+	// stops holds the letter of each Session's last Run that was stopped or
+	// gone back past, made at the first.
+	stops      map[string]stopLetter
 	ended      map[string]chan struct{}
 	registered map[string]registeredProfile
 	keySeen    bool

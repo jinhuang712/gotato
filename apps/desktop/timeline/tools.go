@@ -90,6 +90,7 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 		// [CONTRACT] a report shows only once update_session accepted it.
 		if e.Status == models.ToolResultStatusOK {
 			s.semantic.update(args)
+			s.past.reports = append(s.past.reports, report{number: s.head, semantic: s.semantic})
 			return true
 		}
 		return false

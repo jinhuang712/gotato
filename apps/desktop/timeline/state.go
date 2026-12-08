@@ -16,6 +16,7 @@ type State struct {
 	head  uint64
 	items []*Item
 	ids   map[string]bool
+	past  branches
 
 	replies map[models.MessageID]*reply
 	open    *reply
@@ -57,6 +58,7 @@ type State struct {
 func New() *State {
 	return &State{
 		ids:     map[string]bool{},
+		past:    branches{made: map[*Item]uint64{}},
 		replies: map[models.MessageID]*reply{},
 		tools:   map[models.ToolCallID]*Item{},
 		reports: map[models.ToolCallID][]byte{},
@@ -158,6 +160,8 @@ func (s *State) applySession(e core.Event) bool {
 		return false
 	case core.CompactionEnded:
 		return s.compactionEnded(e)
+	case core.SessionRewound:
+		return s.sessionRewound(e)
 	}
 	return false
 }
@@ -165,7 +169,8 @@ func (s *State) applySession(e core.Event) bool {
 // Head returns the Number of the last stored Event applied.
 func (s *State) Head() uint64 { return s.head }
 
-// Items returns the conversation, in order. The slice is the State's own.
+// Items returns the conversation as it stands, in order: what a Session that
+// went back left behind is not in it. The slice is the State's own.
 func (s *State) Items() []*Item { return s.items }
 
 // Run returns the Run in flight, or the last one.
@@ -297,21 +302,29 @@ func (s *State) noticeCommitted(e core.NoticeCommitted) bool {
 
 // add appends item to the conversation under an ID made from base.
 func (s *State) add(item *Item, base string) *Item {
-	item.ID = s.newID(base)
-	s.items = append(s.items, item)
-	return item
+	return s.insertBefore(item, base, nil)
 }
 
 // insertBefore puts item right before next in the conversation, or at the end
 // when next is not in it.
 func (s *State) insertBefore(item *Item, base string, next *Item) *Item {
 	item.ID = s.newID(base)
-	i := slices.Index(s.items, next)
-	if i < 0 {
-		i = len(s.items)
-	}
-	s.items = slices.Insert(s.items, i, item)
+	s.items = insertItem(s.items, item, next)
+	s.past.items = insertItem(s.past.items, item, next)
+	s.past.made[item] = s.head
 	return item
+}
+
+// insertItem puts item right before next in items, or at their end.
+func insertItem(items []*Item, item, next *Item) []*Item {
+	i := -1
+	if next != nil {
+		i = slices.Index(items, next)
+	}
+	if i < 0 {
+		return append(items, item)
+	}
+	return slices.Insert(items, i, item)
 }
 
 // newID returns base, or base with a counter when base is taken, so IDs stay

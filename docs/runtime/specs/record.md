@@ -6,6 +6,7 @@ A Session has to outlive its Instance, so Gotato keeps what happened in a Record
 - A Record is an append-only log of Entries. Facts rebuild the Session, Log entries only say what happened, and every Entry is also an Event.
 - A load starts at the last Checkpoint, which holds the Facts at one point and lists the Segments the Context uses, so a long Session opens as fast as a new one.
 - A Session opened for a TaskSpec keeps that TaskSpec in its metadata, so every Instance rebuilds the Session the same.
+- A Rewind takes a Session back by appending a Checkpoint with its earlier state, and the history then skips what it left behind.
 - A Fork and a spilled result point into a log by position and epoch. They copy no body and never read another Record's future.
 
 ## The Record in memory
@@ -33,7 +34,7 @@ One table in the code says which kinds are Facts, so a new kind that is forgotte
 | `message_committed`, `notice_committed`, `message_queued`, `notice_queued`, `message_dropped` | `message_rejected` |
 | `reply_ended`, `reply_cut_off`, `reply_part_kept` | `context_built`, `reply_started`, `model_retried` |
 | `tool_started`, `tool_result_committed`, `tool_loaded`, `tool_unloaded` | `tool_ended`, `tool_result_spilled` |
-| `metadata_changed`, `segment_closed`, `compaction_ended` (a Checkpoint) | `compaction_started`, `compaction_failed`, `extension_failed` |
+| `metadata_changed`, `segment_closed`, `compaction_ended` and `session_rewound` (each a Checkpoint) | `compaction_started`, `compaction_failed`, `extension_failed` |
 
 A kind is a Fact when a rebuild that missed it would build another Session ([054: Every Entry a rebuild reads is a fact](../plan/decisions/054-every-entry-a-rebuild-reads-is-a-fact.md)). Log entries only tell what happened, for people and telemetry. Splitting them keeps a load cheap, because its cost follows the state of the Session and not how chatty its Runs were.
 
@@ -66,6 +67,19 @@ A Session opened for a TaskSpec keeps the TaskSpec as it was, in its first Entry
 
 Any Instance that loads the Session decodes the document and narrows the AgentProfile it looks up by name, whatever the registered spec says by then. A registered spec that changes reaches only new Sessions. Both keys are the Runner's, and a caller who sets one is refused. How a TaskSpec is registered and narrowed is in `profile.md`.
 
+## A Rewind
+
+A Rewind takes a Session back to before a user Message that started a Run. It rebuilds the state at the Entry before that Run, from the last Checkpoint up to there, and appends it as a new Checkpoint.
+
+```text
+ Record   1 ... 20 │ 21 run_started "b" ... 40 │ 41 session_rewound │ 42 run_started "c" ...
+                   │                           │    kept 20         │
+ history  1 ... 20 ┤     left behind: 21 to 41                      ├ 42 ...
+                   └────────────────────────────────────────────────┘
+```
+
+A load starts at the new Checkpoint and needs no rule of its own. What reads the log by range, the originals of a Segment and a spilled result found by its call, walks back from its end instead: from each `session_rewound` it goes on at the Entry that one kept. A `session_rewound` in a part left behind is then never met, so a Session can go back into such a part. The Messages, Segments, loaded Tools, waiting notices and the last Run's end are those of the kept Entry; the metadata, the Runs, the usage, the list of compactions and the next Segment's number go on from now.
+
 ## A Fork
 
 A Fork is a new Record that starts from a point in another Record's log, and it writes the Store only.
@@ -95,4 +109,4 @@ A Tool Result over one page is stored whole as an Entry of its own, and the Mess
 The body is written before the Message, so a crash between the two leaves a Log entry nobody points to, and nothing else. It is a Log entry, so a load does not read it, and a Session with many large results loads as fast as one with none. A fork keeps the parent's Session and epoch in the pointer, so a parent that was deleted and created again reads as pruned and not as another body.
 
 ## See also
-[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [the store is the only truth](../DESIGNS.md#1-the-store-is-the-only-truth), [no instance is special](../DESIGNS.md#8-no-instance-is-special) and [a Session has one writer at a time](../DESIGNS.md#11-a-session-has-one-writer-at-a-time), [F8: Store](../FEATURES.md#f8-store), [F3.3.4: A task Session keeps its spec](../FEATURES.md#f334-a-task-session-keeps-its-spec) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [002: The store is the truth](../plan/decisions/002-the-store-is-the-truth-and-memory-is-a-cache.md), [017: An append-only Record](../plan/decisions/017-the-record-is-an-append-only-log.md), [028: Facts and a log](../plan/decisions/028-every-step-is-written-as-facts-and-a-log.md), [030: Every Entry is an Event](../plan/decisions/030-every-entry-is-an-event.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md), [044: A job only narrows its Agent](../plan/decisions/044-an-agent-profile-and-a-task-spec-are-registered-inline-or-from-a-store.md), [050: A transport is an adapter](../plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) and [054: Every Entry a rebuild reads is a fact](../plan/decisions/054-every-entry-a-rebuild-reads-is-a-fact.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [the store is the only truth](../DESIGNS.md#1-the-store-is-the-only-truth), [no instance is special](../DESIGNS.md#8-no-instance-is-special) and [a Session has one writer at a time](../DESIGNS.md#11-a-session-has-one-writer-at-a-time), [F8: Store](../FEATURES.md#f8-store), [F2.7: Go back in a Session](../FEATURES.md#f27-go-back-in-a-session), [F3.3.4: A task Session keeps its spec](../FEATURES.md#f334-a-task-session-keeps-its-spec) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [002: The store is the truth](../plan/decisions/002-the-store-is-the-truth-and-memory-is-a-cache.md), [017: An append-only Record](../plan/decisions/017-the-record-is-an-append-only-log.md), [028: Facts and a log](../plan/decisions/028-every-step-is-written-as-facts-and-a-log.md), [030: Every Entry is an Event](../plan/decisions/030-every-entry-is-an-event.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md), [044: A job only narrows its Agent](../plan/decisions/044-an-agent-profile-and-a-task-spec-are-registered-inline-or-from-a-store.md), [050: A transport is an adapter](../plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) and [054: Every Entry a rebuild reads is a fact](../plan/decisions/054-every-entry-a-rebuild-reads-is-a-fact.md).
