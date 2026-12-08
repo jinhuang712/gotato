@@ -243,13 +243,14 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 
 A person sees in plain words what the model sees and what it costs, and a developer opens the detail behind it. The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part).
 
-**Delivers** (7):
+**Delivers** (8):
 
 - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds), with the parts by group.
 - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), with MCP servers and sub-agents once the harness has them.
 - ✅ What a compaction kept, the cost of its own request, and the count of the changed files a command does not name, since 2026-12-08.
+- ✅ The card of the Context, in three sizes, in the right sidebar or over the composer, since 2026-12-09.
 - [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 

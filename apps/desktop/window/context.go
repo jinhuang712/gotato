@@ -145,15 +145,8 @@ func (a *App) compactedLine(ctx timeline.Context) string {
 // part with its tokens and share. It is made anew as the Context changes.
 func (a *App) contextParts(ctx ui.Reader[timeline.Context]) {
 	ui.Show(func() bool { return ctx.Get().TotalTokens > 0 }, func() {
-		a.card("What the request holds", "", func() {
-			ui.DynamicOn(ctx.Get, func(c timeline.Context) {
-				a.partsBar(c, contextBar).Style(s.Margin(gapTight, 0, gapLoose, 0))
-				for i, tokens := range partTokens(c) {
-					if tokens > 0 {
-						a.partRow(i, tokens, c.TotalTokens)
-					}
-				}
-			})
+		a.section("What the request holds", func() {
+			ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, contextBar) })
 		})
 	})
 }
@@ -162,7 +155,7 @@ func (a *App) contextParts(ctx ui.Reader[timeline.Context]) {
 // tokens and its share of total.
 func (a *App) partRow(i, tokens, total int) {
 	ui.Row().Style(s.Height(cardRow+2), s.Gap(gapLoose)).Children(func() {
-		ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.Radius(2), s.Background(a.partShade(i)))
+		a.partMark(i)
 		ui.Text(partNames[i]).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.cell(thousands(tokens), partTokensWidth, a.look.text2)
 		a.cell(shareText(float64(tokens)/float64(total)), partShareWidth, a.look.muted)

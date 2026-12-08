@@ -218,7 +218,6 @@ func (a *App) View() {
 			})
 		})
 		ui.Show(func() bool { return a.overviewShown.Get() && a.pane() == paneBody }, func() {
-			a.divider()
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})

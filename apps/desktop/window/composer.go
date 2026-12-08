@@ -124,7 +124,8 @@ func (a *App) composerCard() {
 			}
 			a.modelButton()
 			a.planLabel()
-			ui.Show(func() bool { return a.conv() != nil }, func() {
+			// The card of the Context over the composer says what the ring does.
+			ui.Show(func() bool { return a.conv() != nil && a.prefs.Get().card(cardContext).Place != placeComposer }, func() {
 				a.contextRing(func() float32 { return a.contextShare(a.conv()) })
 			})
 			ui.Spacer()

@@ -24,6 +24,8 @@ type Prefs struct {
 	SuggestSize bool `json:"suggest_size"`
 	// SizesPutAway are the models whose suggestion the person put away.
 	SizesPutAway []string `json:"sizes_put_away,omitempty"`
+	// Cards are the cards the person moved or gave another size.
+	Cards []CardPref `json:"cards,omitempty"`
 }
 
 // The values of Prefs.Theme and Prefs.TextSize, in the order the Appearance
@@ -61,9 +63,10 @@ func loadPrefs(path string) Prefs {
 		Theme    string `json:"theme"`
 		TextSize string `json:"text_size"`
 		// WrapCode and SuggestSize are nil in a file that does not name them.
-		WrapCode     *bool    `json:"wrap_code"`
-		SuggestSize  *bool    `json:"suggest_size"`
-		SizesPutAway []string `json:"sizes_put_away"`
+		WrapCode     *bool      `json:"wrap_code"`
+		SuggestSize  *bool      `json:"suggest_size"`
+		SizesPutAway []string   `json:"sizes_put_away"`
+		Cards        []CardPref `json:"cards"`
 	}
 	// [FAILURE-CLASS] a broken file is the defaults, never an error on screen.
 	if err := json.Unmarshal(data, &read); err != nil {
@@ -82,6 +85,7 @@ func loadPrefs(path string) Prefs {
 		p.SuggestSize = *read.SuggestSize
 	}
 	p.SizesPutAway = read.SizesPutAway
+	p.Cards = knownCards(read.Cards)
 	return p
 }
 

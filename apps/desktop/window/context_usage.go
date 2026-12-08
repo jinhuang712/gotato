@@ -44,7 +44,7 @@ func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
 func (a *App) usageSection(requests ui.Reader[[]timeline.TurnUsage]) {
 	cache := ui.NewMemo(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
-		a.card("Usage", "", func() {
+		a.section("Usage", func() {
 			ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
 				ui.For(func() []usageRow { return a.usageRows(requests.Get()) }, func(r usageRow) string { return r.key }, a.usageLine)
 			})
@@ -170,7 +170,7 @@ func (a *App) compactionsSection(cv *conversation) {
 		return out
 	}, func(x, y []numberedCompaction) bool { return len(x) == len(y) })
 	ui.Show(func() bool { return len(list.Get()) > 0 }, func() {
-		a.card("Compactions", "", func() {
+		a.section("Compactions", func() {
 			ui.Column().Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(func() {
 				ui.For(list, func(c numberedCompaction) int { return c.n }, a.compactionLine)
 			})

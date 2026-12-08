@@ -14,9 +14,9 @@ The first cut of the window drew a near-black sidebar beside a lighter conversat
 
 The maintainer picked the structure of the second look with the color and the type of the first.
 
-- The side panes and the conversation share one ground, and a hairline alone parts them. One ground removes the hard edge between a dark slab and the conversation, which drew the eye more than anything said in the window.
+- The side panes and the conversation share one ground, and a hairline alone parts them; since 2026-12-09 nothing parts the right sidebar, whose cards have an edge of their own. One ground removes the hard edge between a dark slab and the conversation, which drew the eye more than anything said in the window.
 - The reading column is 660 points at most, with the conversation's text at 15 points and a line height of 1.66. A narrow column makes a long reply easy to read and leaves quiet room on both sides of a wide window.
-- The color is neutral: one ink at an opacity for every gray, with no warm tint and no accent hue.
+- The color is neutral: one ink at an opacity for every gray, with no warm tint and no accent hue. Since 2026-12-09 the parts of a request have five muted hues, since the maintainer could not tell five grays apart.
 - The type is the system's sans, for replies as for controls. A neutral ink and the system's type keep the window native and calm.
 - The work between two messages folds to one line once a reply follows it, with a hairline between the line and the reply since 2026-12-08. What the person asked and what the model answered then sit next to each other, and every step stays one click away.
 

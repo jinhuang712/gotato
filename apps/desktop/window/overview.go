@@ -15,14 +15,12 @@ import (
 
 // The sizes of the Overview pane, in points.
 const (
-	// overviewPad is the room around the pane's sections, and sectionGap the
+	// overviewPad is the room around the pane's cards, and overviewGap the
 	// room between two of them.
-	overviewPad = 20
-	sectionGap  = 22
-	// cardRow is the height of one line of a section.
+	overviewPad = 14
+	overviewGap = 8
+	// cardRow is the height of one line of a card.
 	cardRow = 22
-	// partsHeight is the height of the bar that shows what a request holds.
-	partsHeight = 6
 	// taskRow is the height of a background task's line, which holds a
 	// button.
 	taskRow = controlHeight
@@ -30,27 +28,27 @@ const (
 	lineGap = 3
 	// stateWidth is the widest the state of a background task gets.
 	stateWidth = 110
-	// listMax is the most lines a section lists before it says how many
+	// listMax is the most lines a card lists before it says how many
 	// more there are.
 	listMax = 6
 )
 
-// partShades are the shares of the text color the 5 parts of a request are
-// drawn in, from the instruction to the tool results: one ink, no hue.
-var partShades = [...]float32{0.85, 0.65, 0.48, 0.32, 0.18}
-
 // overview builds the right pane: what code knows about the open
-// conversation, with no token spent on it. A section shows once it has
-// something to say, and whitespace alone parts one from the next.
+// conversation, with no token spent on it, in cards. A card shows once it has
+// something to say.
 func (a *App) overview(cv *conversation) {
 	ui.ScrollView().Style(s.Width(overviewWidth), s.NoShrink(true), s.Background(a.look.chrome)).Children(func() {
-		ui.Column().Style(s.Padding(headerHeight, overviewPad, overviewPad, overviewPad), s.Gap(sectionGap)).Children(func() {
+		ui.Column().Style(s.Padding(headerHeight, overviewPad, overviewPad, overviewPad), s.Gap(overviewGap)).Children(func() {
 			if cv == nil {
 				a.label("Nothing yet")
 				return
 			}
 			ledger := ui.NewMemoFunc(func() timeline.Ledger { return cv.state().Ledger() }, ledgerEqual)
-			a.contextCard(cv)
+			ui.DynamicOn(func() CardPref { return a.prefs.Get().card(cardContext) }, func(card CardPref) {
+				if card.Place == placeSidebar {
+					a.contextCard(cv, card)
+				}
+			})
 			a.changedCard(cv, ledger)
 			a.listCard("Files", func() []string { return a.relative(cv, ledger.Get().Read) }, "%d read")
 			a.listCard("Skills", func() []string { return ledger.Get().Skills }, "%d loaded")
@@ -65,47 +63,23 @@ func ledgerEqual(x, y timeline.Ledger) bool {
 	return slices.Equal(x.Changed, y.Changed) && x.ChangedMore == y.ChangedMore && slices.Equal(x.Read, y.Read) && slices.Equal(x.Tasks, y.Tasks) && slices.Equal(x.Skills, y.Skills)
 }
 
-// card builds one section of the pane: a title, a fact at its end, and its
-// lines under them. It has no ground and no edge.
-func (a *App) card(title, fact string, lines func()) {
-	a.cardOf(title, func() string { return fact }, lines)
-}
-
-// cardOf is card with a fact that follows what fact reads.
-func (a *App) cardOf(title string, fact func() string, lines func()) {
+// section builds one section of a page: a title and its lines under it. It
+// has no ground and no edge.
+func (a *App) section(title string, lines func()) {
 	ui.Column().Children(func() {
-		ui.Row().Style(s.Height(cardRow+4), s.Gap(gapLoose)).Children(func() {
+		ui.Row().Style(s.Height(cardRow + 4)).Children(func() {
 			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-			ui.Text(fact).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
 		})
 		lines()
 	})
 }
 
-// contextCard builds the card of the model's Context: how full it is, the
-// 5 parts the last request held, the cache rate, the cost so far when the
-// model has rates, and the way to the Context view.
-func (a *App) contextCard(cv *conversation) {
-	ctx, requests := contextOf(cv), requestsOf(cv)
-	a.cardOf("Context", func() string { return shareText(float64(a.contextShare(cv))) }, func() {
-		ui.DynamicOn(ctx.Get, func(c timeline.Context) {
-			a.partsBar(c, partsHeight).Style(s.Margin(2, 0, gapTight, 0))
-		})
-		ui.Column().Style(s.Gap(lineGap)).Children(func() {
-			a.labelOf(func() string { return a.contextLine(ctx.Get()) }).Style(s.FontFeatures("tnum"))
-			a.factLabel(func() string { return cacheLine(timeline.Sum(requests.Get())) })
-			a.factLabel(func() string {
-				if cost, ok := a.spent(requests.Get()); ok {
-					return money(cost) + " so far"
-				}
-				return ""
-			})
-		})
-		ui.Row().Style(s.Margin(gapTight, 0, 0, -padControl)).Children(func() {
-			a.textButton("overview-context", "Open Context", nil, nil).OnClick(func() {
-				a.ToggleContext()
-			})
-		})
+// cardOf builds a card of the sidebar that lists lines under its title and a
+// fact.
+func (a *App) cardOf(title string, fact func() string, lines func()) {
+	ui.Column().Style(cardEdge, s.Padding(cardPadY, cardPadX)).Children(func() {
+		a.cardTitle(title, fact, a.look.muted)
+		ui.Column().Style(s.Margin(gapTight, 0, 0, 0)).Children(lines)
 	})
 }
 
@@ -116,23 +90,6 @@ func (a *App) factLabel(text func() string) {
 	ui.Show(func() bool { return line.Get() != "" }, func() {
 		a.labelOf(line.Get).Style(s.FontFeatures("tnum"))
 	})
-}
-
-// contextLine says how many tokens the last request held, of how many the
-// model takes, and how often the Context was compacted once it was.
-func (a *App) contextLine(ctx timeline.Context) string {
-	line := thousands(ctx.TotalTokens) + " tokens"
-	if window := a.windowTokens(); window > 0 {
-		line = thousands(ctx.TotalTokens) + " of " + thousands(window) + " tokens"
-	}
-	switch ctx.Compactions {
-	case 0:
-		return line
-	case 1:
-		return line + ", compacted once"
-	default:
-		return fmt.Sprintf("%s, compacted %d times", line, ctx.Compactions)
-	}
 }
 
 // changedCard builds the card of the files the conversation changed, each
@@ -174,12 +131,12 @@ func (a *App) changedLine(cv *conversation, f timeline.FileChange) {
 	a.pathMenu(row, f.Path)
 }
 
-// firstLines are the lines a section lists: at most listMax of them.
+// firstLines are the lines a card lists: at most listMax of them.
 func firstLines[T any](lines []T) []T {
 	return lines[:min(len(lines), listMax)]
 }
 
-// moreLine builds the line that says how many lines past listMax a section
+// moreLine builds the line that says how many lines past listMax a card
 // does not list, while count is past it.
 func (a *App) moreLine(count func() int) {
 	ui.Show(func() bool { return count() > listMax }, func() {

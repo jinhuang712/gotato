@@ -72,6 +72,10 @@ type look struct {
 	solid, onSolid s.Color
 	// ok, warn and bad mark states, and badSoft is the ground of a problem.
 	ok, warn, bad, badSoft s.Color
+	// parts tell the 5 parts of a request apart, from the instruction to the
+	// tool results. Two that can stand side by side differ for a color-blind
+	// person too.
+	parts [partCount]s.Color
 	// shadow is the shadow under the composer and the popovers, and glint
 	// the light on their upper edge.
 	shadow, glint s.Color
@@ -86,6 +90,7 @@ func lightLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.ok, l.warn, l.bad = s.Hex("#147a43"), s.Hex("#9a5b00"), s.Hex("#c92a33")
 	l.badSoft = s.Hex("#fdeeee")
+	l.parts = [...]s.Color{s.Hex("#4c5f9f"), s.Hex("#cba24e"), s.Hex("#12907a"), s.Hex("#6699d4"), s.Hex("#b25f80")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -98,6 +103,7 @@ func darkLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.ok, l.warn, l.bad = s.Hex("#46cf85"), s.Hex("#f0b343"), s.Hex("#f47a80")
 	l.badSoft = s.Hex("#2b1517")
+	l.parts = [...]s.Color{s.Hex("#7183c8"), s.Hex("#b98f3c"), s.Hex("#0f8f74"), s.Hex("#5b93d3"), s.Hex("#be6a8b")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }
@@ -126,13 +132,17 @@ func inked(text, ink s.Color) *look {
 // paired joins the two appearances into the one look the views draw with.
 func paired(l, d *look) *look {
 	p := s.LightDark
+	var parts [partCount]s.Color
+	for i := range parts {
+		parts[i] = p(l.parts[i], d.parts[i])
+	}
 	return &look{
 		canvas: p(l.canvas, d.canvas), chrome: p(l.chrome, d.chrome), raised: p(l.raised, d.raised),
 		text: p(l.text, d.text), text2: p(l.text2, d.text2), muted: p(l.muted, d.muted),
 		fill: p(l.fill, d.fill), fill2: p(l.fill2, d.fill2), line: p(l.line, d.line), line2: p(l.line2, d.line2),
 		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
 		ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad), badSoft: p(l.badSoft, d.badSoft),
-		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint),
+		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts,
 	}
 }
 

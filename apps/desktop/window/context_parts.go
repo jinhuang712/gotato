@@ -14,30 +14,58 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// partNames name the 5 parts of a request as the person reads them, in the
-// order of partShades.
-var partNames = [...]string{"Instruction and rules", "Tool definitions", "Summaries of earlier work", "Conversation", "Tool results"}
+// partCount is how many parts a request holds.
+const partCount = 5
+
+// partNames name the parts of a request as the person reads them, in the
+// order of look.parts.
+var partNames = [partCount]string{"Instruction", "Tools", "Summaries", "Conversation", "Tool results"}
 
 // partTokens are the tokens of the 5 parts of the last request.
-func partTokens(ctx timeline.Context) [len(partNames)]int {
+func partTokens(ctx timeline.Context) [partCount]int {
 	return [...]int{ctx.SystemTokens, ctx.ToolDefsTokens, ctx.SegmentsTokens, ctx.HistoryTokens, ctx.ToolResultsTokens}
 }
 
+// partsGap is the room between two parts of the bar, and partsRound rounds
+// the corners of a part and of its mark.
+const (
+	partsGap   = 2
+	partsRound = 2
+)
+
 // partsBar builds one bar of the 5 parts of a request's Context ctx, each as
-// wide as its share, in shades of one ink. The bar shows ctx as it was made:
-// what shows a Context that changes makes the bar anew with it.
+// wide as its share and in its color, and an empty bar before the first
+// request. The bar shows ctx as it was made: what shows a Context that changes
+// makes the bar anew with it.
 func (a *App) partsBar(ctx timeline.Context, height float32) ui.Element {
-	return ui.Row().Style(s.Height(height), s.Gap(1), s.Radius(height/2), s.Overflow(s.Clip)).Children(func() {
+	return ui.Row().Style(s.Height(height), s.NoShrink(true), s.Gap(partsGap)).Children(func() {
+		if ctx.TotalTokens == 0 {
+			ui.Box().Style(s.Height(s.Fill), s.Grow(1), s.Radius(partsRound), s.Background(a.look.fill2))
+		}
 		for i, tokens := range partTokens(ctx) {
 			if tokens > 0 {
-				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(tokens)), s.Background(a.partShade(i)))
+				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(tokens)), s.Radius(partsRound), s.Background(a.look.parts[i]))
 			}
 		}
 	})
 }
 
-// partShade is the color of part i of a request.
-func (a *App) partShade(i int) s.Color { return a.look.text.Alpha(partShades[i]) }
+// partMark builds the mark of part i of a request: a small square in its
+// color.
+func (a *App) partMark(i int) {
+	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.NoShrink(true), s.Radius(partsRound), s.Background(a.look.parts[i]))
+}
+
+// partsList builds the bar of a request's parts at a height and under it one
+// row per part it holds, with its tokens and its share.
+func (a *App) partsList(ctx timeline.Context, height float32) {
+	a.partsBar(ctx, height).Style(s.Margin(gapLoose, 0, gapLoose, 0))
+	for i, tokens := range partTokens(ctx) {
+		if tokens > 0 {
+			a.partRow(i, tokens, ctx.TotalTokens)
+		}
+	}
+}
 
 // ratesOf finds the rates of a model a reply names: the catalog's entry of
 // that ID or of that name at its provider, else of the name the model's own

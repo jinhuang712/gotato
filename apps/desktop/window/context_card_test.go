@@ -1,0 +1,237 @@
+package window
+
+import (
+	"image"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
+)
+
+// cardRig is the priced conversation in a window with the sidebar open, its
+// preferences kept in a file, and a model whose window it fills to a quarter.
+type cardRig struct {
+	t   *testing.T
+	app *App
+	tt  *ui.Tester
+}
+
+func newCardRig(t *testing.T) *cardRig {
+	t.Helper()
+	a, cv := pricedApp(t)
+	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
+		for i := range models {
+			models[i].WindowTokens = 4 * cv.live.Peek().Context().TotalTokens
+		}
+		return models
+	})
+	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
+	a.overviewShown.Set(true)
+	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
+	settle(r.tt)
+	return r
+}
+
+// put gives the card of the Context a place and a size.
+func (r *cardRig) put(place, size string) {
+	r.app.setCard(CardPref{Name: cardContext, Place: place, Size: size})
+	settle(r.tt)
+}
+
+// pick takes an item of the card's menu.
+func (r *cardRig) pick(item string) {
+	r.t.Helper()
+	if err := r.tt.RightClick("Context card"); err != nil {
+		r.t.Fatalf("%v: %q", err, r.tt.Texts())
+	}
+	r.tt.Frame()
+	if err := r.tt.Click(item); err != nil {
+		r.t.Fatalf("%v: %q", err, r.tt.Texts())
+	}
+	settle(r.tt)
+}
+
+func (r *cardRig) shows(text string) bool { return slices.Contains(r.tt.Texts(), text) }
+
+// box is where the card of the Context stands.
+func (r *cardRig) box() ui.Rect {
+	r.t.Helper()
+	box, ok := r.tt.Find("Context card")
+	if !ok {
+		r.t.Fatalf("no card of the Context: %q", r.tt.Texts())
+	}
+	return box
+}
+
+// The card of the Context shows one figure when small, and the parts of the
+// request when large, in both places.
+func TestContextCardSizes(t *testing.T) {
+	r := newCardRig(t)
+	now := contextNow{r.app.conv().live.Peek().Context(), r.app.windowTokens()}
+	figure, of := now.figure()
+	for _, place := range cardPlaces {
+		for _, size := range cardSizes {
+			r.put(place, size)
+			whole := figure + " " + of
+			if size == cardSmall && place == placeSidebar {
+				whole = figure
+			}
+			if !r.shows(whole) {
+				t.Errorf("%s, %s: %q does not show: %q", place, size, whole, r.tt.Texts())
+			}
+			if got, want := r.shows("Tool results"), size == cardLarge; got != want {
+				t.Errorf("%s, %s: the parts show: %v, want %v", place, size, got, want)
+			}
+		}
+	}
+}
+
+// A larger size is never lower than a smaller one over the composer, and a
+// small card is half as wide as the others in the sidebar.
+func TestContextCardMeasures(t *testing.T) {
+	r := newCardRig(t)
+	r.put(placeSidebar, cardSmall)
+	if got := r.box(); got.W != cardHalf || got.H != cardLow {
+		t.Errorf("a small card is %v by %v", got.W, got.H)
+	}
+	r.put(placeSidebar, cardMedium)
+	if got := r.box(); got.W != overviewWidth-2*overviewPad {
+		t.Errorf("a medium card is %v wide", got.W)
+	}
+	last := float32(0)
+	for _, size := range cardSizes {
+		r.put(placeComposer, size)
+		if got := r.box(); got.H <= last {
+			t.Errorf("a %s card over the composer is %v high, and the one before it %v", size, got.H, last)
+		} else {
+			last = got.H
+		}
+	}
+}
+
+// The card's menu gives it another size and place, which are kept. Over the
+// composer it takes the ring's place, and it opens the sidebar as it goes
+// back there.
+func TestContextCardMenu(t *testing.T) {
+	r := newCardRig(t)
+	r.pick("Medium")
+	r.pick("Move over the composer")
+	want := []CardPref{{Name: cardContext, Place: placeComposer, Size: cardMedium}}
+	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
+		t.Fatalf("kept %+v, want %+v", got, want)
+	}
+	if r.ringShows() {
+		t.Error("the ring shows beside the card that says the same")
+	}
+	r.app.overviewShown.Set(false)
+	settle(r.tt)
+	r.pick("Move to the sidebar")
+	if !r.app.overviewShown.Peek() {
+		t.Error("the card went to a sidebar that does not show")
+	}
+	if !r.ringShows() {
+		t.Error("the ring did not come back")
+	}
+}
+
+// ringShows reports whether the ring is drawn: its share stands in a text of
+// its own, where a medium card writes the window beside it.
+func (r *cardRig) ringShows() bool { return r.shows("25%") }
+
+// A click on the card opens its details, with the cache rate and the cost,
+// and Open Context there leaves for the Context view.
+func TestContextCardDetails(t *testing.T) {
+	for _, place := range cardPlaces {
+		r := newCardRig(t)
+		r.put(place, cardSmall)
+		if err := r.tt.Click("Context card"); err != nil {
+			t.Fatalf("%v: %q", err, r.tt.Texts())
+		}
+		settle(r.tt)
+		all := strings.Join(r.tt.Texts(), "\n")
+		for _, want := range []string{"Tool results", "of the input read from the cache", " so far"} {
+			if !strings.Contains(all, want) {
+				t.Errorf("%s: the details do not say %q: %q", place, want, r.tt.Texts())
+			}
+		}
+		if err := r.tt.Click("Open Context"); err != nil {
+			t.Fatal(err)
+		}
+		settle(r.tt)
+		if !r.app.showsContext() {
+			t.Errorf("%s: Open Context did not open the Context view", place)
+		}
+	}
+}
+
+// A card kept with a place or a size the window does not know stands where it
+// does by default.
+func TestUnknownCardPrefsAreLeftOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	for _, kept := range []CardPref{{cardContext, "moon", cardSmall}, {cardContext, placeComposer, "huge"}} {
+		if err := savePrefs(path, Prefs{Cards: []CardPref{kept}}); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := loadPrefs(path).card(cardContext), (CardPref{cardContext, placeSidebar, cardLarge}); got != want {
+			t.Errorf("%+v gave %+v", kept, got)
+		}
+	}
+}
+
+// A model whose window is not known has its tokens written alone, and a
+// share is written of the window it is of.
+func TestContextFigure(t *testing.T) {
+	for _, c := range []struct {
+		tokens, window int
+		want           string
+	}{
+		{48_000, 400_000, "12% / 400k"},
+		{300, 400_000, "<1% / 400k"},
+		{0, 1_000_000, "0% / 1M"},
+		{48_000, 0, "48k tokens"},
+	} {
+		figure, of := contextNow{timeline.Context{TotalTokens: c.tokens}, c.window}.figure()
+		if got := figure + " " + of; got != c.want {
+			t.Errorf("%d of %d reads %q, want %q", c.tokens, c.window, got, c.want)
+		}
+	}
+}
+
+// A small card over the composer stands as far from the progress over it as
+// from the composer under it.
+func TestContextCardStandsEvenly(t *testing.T) {
+	r := newCardRig(t)
+	r.put(placeComposer, cardSmall)
+	card := r.box()
+	step, ok := r.tt.Find("Run the window tests")
+	if !ok {
+		t.Fatalf("no progress: %q", r.tt.Texts())
+	}
+	// The last step's text stands in the middle of its row.
+	over := card.Y - (step.Y + step.H/2 + stepRow/2 + blockFoot)
+	if over < gapLoose-1 || over > gapLoose+1 {
+		t.Errorf("the card stands %v under the progress, want %v", over, gapLoose)
+	}
+}
+
+func TestSnapshotContextCards(t *testing.T) {
+	for _, place := range cardPlaces {
+		for _, size := range cardSizes {
+			a, _ := pricedApp(t)
+			a.overviewShown.Set(true)
+			a.setCard(CardPref{Name: cardContext, Place: place, Size: size})
+			snap(t, "card-"+place+"-"+size, snapWidth+overviewWidth, snapHeight, a.View)
+			snapEach(t, "card-"+place+"-"+size+"-open", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {
+				if err := tt.Click("Context card"); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}

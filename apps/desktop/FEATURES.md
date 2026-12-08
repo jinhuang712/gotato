@@ -32,10 +32,10 @@ Features
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   └── 🚧 F4.6: Settings view — 7 pages: Models connects a provider by its key or a ChatGPT plan by a sign-in, is where a first start leads, picks the models to show and the default, and adds a provider of one's own; Compaction shows at which size each model's conversations are compacted and takes a suggested one, which a hint over the composer offers too; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
 └── 🚧 F5: Inspection — see what the model sees and what it costs
-    ├── 🚧 F5.1: What a request holds — the context ring with its panel, the 5 parts in Overview and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
+    ├── 🚧 F5.1: What a request holds — the context ring with its details, the 5 parts in the card of the Context and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
     ├── 🚧 F5.2: Compactions — a line in the conversation, which unfolds what the model is sent in place of what was closed, and a list in the Context view, each with its tokens before and after; offscreen-tested only
     ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total, the request that wrote a Recap among them; a compaction that failed after its model call is not counted
-    └── 🚧 F5.4: Session overview and progress — Overview shows context with cache rate and cost, changed files, files, skills and background tasks with Stop; no MCP servers and no sub-agents
+    └── 🚧 F5.4: Session overview and progress — Overview is made of cards: the context, in three sizes there or over the composer, changed files, files, skills and background tasks with Stop; only the card of the context can be moved and sized, and none can be dragged; no MCP servers and no sub-agents
 ```
 
 ---
