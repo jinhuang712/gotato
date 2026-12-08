@@ -35,20 +35,24 @@ func (r streamRow) hasBar() bool {
 }
 
 // userMessage builds the person's message with its bar: its time, Copy, and
-// for a message that started a Run, Edit, Rewind and Fork.
+// for a message that started a Run, Edit, Rewind and Fork. The arrows between
+// its versions stand beside the bar.
 func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 	ui.Row().Children(func() {
 		ui.Spacer()
 		ui.Column().Group().Style(s.Align(s.End), s.MinWidth(0)).Children(func() {
 			a.userBubble(it)
-			ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
-				a.barTime(cv, it)
-				a.barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
-				if it.StartsRun {
-					a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
-					a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.rewindTo(it) })
-					a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
-				}
+			ui.Row().Children(func() {
+				ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
+					a.barTime(cv, it)
+					a.barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
+					if it.StartsRun {
+						a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
+						a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.rewindTo(it) })
+						a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
+					}
+				})
+				a.versions(cv, it)
 			})
 		})
 	})

@@ -34,8 +34,7 @@ const (
 func (a *App) stream(cv *conversation) {
 	cv.theme = a.markdownTheme()
 	index := ui.NewMemoFunc(func() streamIndex {
-		st := cv.state()
-		return indexRows(streamRows(st.Items(), st.Run()))
+		return indexRows(streamRows(cv.shown().Items, cv.state().Run()))
 	}, nil)
 	hits := ui.NewMemoFunc(func() []findHit {
 		if !a.find.open.Get() {
@@ -68,7 +67,7 @@ func (a *App) stream(cv *conversation) {
 	a.stand(cv, index)
 	fadeEdges(cv.list.Element)
 	a.findFollow(cv, index, hits)
-	a.jumpToEnd(cv)
+	a.pills(cv)
 	a.outline(cv, index, height)
 	a.findBar(hits)
 }
@@ -138,10 +137,13 @@ func maskEnds(list ui.Element, height, reach, over, under float32) {
 // straightDown is the angle of a gradient from top to bottom, in degrees.
 const straightDown = 180
 
-// jumpToEnd builds the pill that shows while something of the conversation is
-// below the view. One click goes to its end.
-func (a *App) jumpToEnd(cv *conversation) {
-	ui.Row().Key("jump-row").Style(s.NoShrink(true), s.Justify(s.Center), s.Height(0)).Children(func() {
+// pills builds what floats over the composer, side by side: the way back from
+// another version, and the way to the end of the conversation.
+func (a *App) pills(cv *conversation) {
+	ui.Row().Key("pills").Style(s.NoShrink(true), s.Justify(s.Center), s.Gap(gapLoose), s.Height(0)).Children(func() {
+		ui.Show(cv.elsewhere, func() {
+			a.pill("current", "Back to current version", iconBack).OnClick(a.toCurrent)
+		})
 		// [IMPORTANT] a list not yet laid out is not at its end either; the
 		// pill would flash as a conversation opens.
 		ui.Show(func() bool {
@@ -151,18 +153,22 @@ func (a *App) jumpToEnd(cv *conversation) {
 			below := cv.place.MaxY() - cv.place.Y()
 			return last >= first && !atEnd && below > barGap+barHeight && !cv.stands.on.Get()
 		}, func() {
-			pill := ui.ButtonBase().Key("jump").Label("Jump to latest").Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
-			a.floating(pill, controlHeight/2)
-			pill.Children(func() {
-				ui.Icon(iconDown).Style(s.Width(iconSize-3), s.Height(iconSize-3))
-				ui.Text("Jump to latest").Style(s.SingleLine(true))
-			})
-			pill.OnClick(cv.scrollToEnd)
+			a.pill("jump", "Jump to latest", iconDown).OnClick(cv.scrollToEnd)
 		})
 	})
 }
 
-// pillMotion is how the "Jump to latest" pill comes and goes: it fades,
+// pill builds one of the pills.
+func (a *App) pill(key, label string, svg *ui.SVG) ui.Element {
+	pill := ui.ButtonBase().Key(key).Label(label).Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
+	a.floating(pill, controlHeight/2)
+	return pill.Children(func() {
+		ui.Icon(svg).Style(s.Width(iconSize-3), s.Height(iconSize-3))
+		ui.Text(label).Style(s.SingleLine(true))
+	})
+}
+
+// pillMotion is how a pill comes and goes: it fades,
 // rising a little as it comes.
 var pillMotion = s.Of(
 	s.Enter(s.Opacity(0), s.Y(pillRise)),

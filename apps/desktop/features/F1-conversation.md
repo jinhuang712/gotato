@@ -224,7 +224,16 @@ The person takes the conversation back to a message they sent earlier, and the s
 
 Nothing changes until the next message is sent. Until then the part it leaves behind is faint, and a line in the composer says what happens, with Cancel, which Escape does too. After it the conversation shows what leads to where it stands, with the Agent's steps as they were then, while the cost and the changed files count all that happened. A message that a Run took while it went has neither button, and while a Run goes both are off and say to stop the task first.
 
-The maintainer chose the buttons under the person's message on 2026-12-08, and no key for them: the window serves people who are not developers, and a double Escape is a habit of terminals. Not built and not designed: how the branch that was left is shown.
+The maintainer chose the buttons under the person's message on 2026-12-08, and no key for them: the window serves people who are not developers, and a double Escape is a habit of terminals.
+
+**Versions.** A message that was sent anew has arrows under it, such as `‹ 2 / 2 ›`, which always show. An arrow shows the conversation as it last stood with the other version, its replies and the Agent's steps among it, and the message stays where it is in the view. Looking changes nothing.
+
+- The current version is the one the last message was sent in. While the person looks at another, the pill "Back to current version" floats over the composer, beside "Jump to latest" when both show, and takes them back to where they left.
+- A message sent in another version goes on from its end, and that version is the current one from then on.
+- While a Run goes the conversation shows as it stands, and the arrows are off and say to stop the task first.
+- The files the Agent changed stay as they are in every version.
+
+The maintainer picked the arrows on 2026-12-08 over a line that unfolds the earlier version, asked for the way back, and picked the pill for it over a line in the composer.
 
 **Stories** (1):
 

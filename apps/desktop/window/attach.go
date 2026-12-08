@@ -17,7 +17,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // handed is a file the person hands over, with the key its picture is kept
@@ -148,7 +147,7 @@ func (a *App) lastNumber() int {
 		last = max(last, numberIn(f.Label))
 	}
 	if cv := ui.Untrack(a.conv); cv != nil {
-		for _, f := range filesOf(cv.live.Peek()) {
+		for _, f := range cv.files() {
 			last = max(last, numberIn(f.Label))
 		}
 	}
@@ -162,14 +161,14 @@ func numberIn(label string) int {
 	return n
 }
 
-// filesOf are the files of a conversation's messages, the queued ones among
-// them.
-func filesOf(state *timeline.State) []contract.Attachment {
+// files are the files of the messages the conversation shows, the queued ones
+// among them.
+func (cv *conversation) files() []contract.Attachment {
 	var out []contract.Attachment
-	for _, it := range state.Items() {
+	for _, it := range ui.Untrack(cv.shown).Items {
 		out = append(out, it.Files...)
 	}
-	for _, m := range state.Queue() {
+	for _, m := range cv.live.Peek().Queue() {
 		out = append(out, m.Files...)
 	}
 	return out

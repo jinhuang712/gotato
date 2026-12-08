@@ -72,7 +72,7 @@ func (a *App) headerMenu(cv *conversation) {
 func (a *App) shareItems(m *ui.Menu, cv *conversation) {
 	c := ui.Current()
 	m.Item("Copy as Markdown").OnClick(func() {
-		c.WriteClipboard(conversationMarkdown(cv.live.Peek().Items()))
+		c.WriteClipboard(conversationMarkdown(ui.Untrack(cv.shown).Items))
 	})
 	if a.cfg.SaveFile != nil {
 		m.Item("Export as Markdown…").OnClick(func() { a.export(cv) })
@@ -98,7 +98,7 @@ func (a *App) keepItems(m *ui.Menu, cv *conversation) {
 // thread, since the dialog waits for the person.
 func (a *App) export(cv *conversation) {
 	name := exportName(a.title())
-	data := []byte(conversationMarkdown(cv.live.Peek().Items()))
+	data := []byte(conversationMarkdown(ui.Untrack(cv.shown).Items))
 	go a.cfg.SaveFile(name, data)
 }
 

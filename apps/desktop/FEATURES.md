@@ -23,7 +23,7 @@ Features
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message can be edited or removed; offscreen-tested only
 │   ├── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
-│   ├── 🚧 F1.8: Go back and edit — Edit and Rewind under an earlier message, in the same conversation; the branch that was left is not shown; offscreen-tested only
+│   ├── 🚧 F1.8: Go back and edit — Edit and Rewind under an earlier message, in the same conversation; arrows under a message that was sent anew go between its versions; offscreen-tested only
 │   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
 │   └── ⬜ F1.10: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically

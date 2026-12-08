@@ -142,7 +142,7 @@ func (a *App) dropped() {
 // in a new one. A binding that calls it follows the conversation's Events.
 func (a *App) semantic() timeline.Semantic {
 	if cv := a.conv(); cv != nil {
-		return cv.state().Semantic()
+		return cv.shown().Semantic
 	}
 	return timeline.Semantic{}
 }

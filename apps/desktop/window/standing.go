@@ -38,6 +38,15 @@ type standing struct {
 	// writes or wrote last, when it does not work on under it.
 	index streamIndex
 	text  string
+	// stay is where the rows that come put a message, and left where the
+	// person left the conversation as it stands for another version.
+	stay, left spot
+}
+
+// spot is a message and how far it is under the top of the view.
+type spot struct {
+	key string
+	y   float32
 }
 
 // atOnce is the glide of a list that keeps up with a fold.
@@ -50,6 +59,10 @@ func newStanding() *standing {
 
 // changed moves the stream as its rows change, before they are laid out.
 func (p *standing) changed(ix streamIndex, read bool) {
+	if p.stays(ix) {
+		p.read = read
+		return
+	}
 	was, stood := p.text, p.follows()
 	came := p.arrived(ix, read)
 	p.index, p.text = ix, lastText(ix.rows)
@@ -77,6 +90,46 @@ func (p *standing) changed(ix streamIndex, read bool) {
 	default:
 		p.list.HoldPlace()
 	}
+}
+
+// leaves keeps where the person is, to come back to.
+func (p *standing) leaves() {
+	in := ui.Untrack(func() int {
+		in, _ := p.inView()
+		return in
+	})
+	p.left = spot{}
+	if in < len(p.index.messages) {
+		p.left.key = p.index.messages[in]
+		p.left.y, _ = p.under(p.left.key)
+	}
+}
+
+// keeps puts the message to, once its rows come, where the message from is.
+func (p *standing) keeps(from, to string) {
+	y, _ := p.under(from)
+	p.stay = spot{key: to, y: y}
+}
+
+// returns puts the stream, once its rows come, where the person left it.
+func (p *standing) returns() { p.stay = p.left }
+
+// stays puts the message of stay at its place as its rows come, and reports
+// whether it did. The newest message gets the room, so that a short version
+// holds that place as a long one does.
+func (p *standing) stays(ix streamIndex) bool {
+	at, ok := ix.of(p.stay.key)
+	if !ok {
+		return false
+	}
+	y := p.stay.y
+	p.stay = spot{}
+	p.index, p.text, p.newest = ix, lastText(ix.rows), ix.newest()
+	p.top.Set(p.newest)
+	p.on.Set(false)
+	p.list.HoldPlace()
+	p.list.Reveal(at, -y, p.tall())
+	return true
 }
 
 // arrived reports whether a message of the person came, or the conversation

@@ -40,6 +40,9 @@ type conversation struct {
 	atEnd bool
 	// stands moves the list by itself.
 	stands *standing
+	// version is the message whose version of the conversation the person
+	// looks at, and "" for the conversation as it stands.
+	version *ui.Signal[models.MessageID]
 	// found is the row the find field went to.
 	found *ui.Signal[foundRow]
 	// theme is the look of the replies' Markdown, once the view made it.
@@ -79,7 +82,7 @@ type feed struct {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), found: ui.NewSignal(foundRow{}),
+		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), version: ui.NewSignal(models.MessageID("")), found: ui.NewSignal(foundRow{}),
 		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
 	}
 }
@@ -245,9 +248,14 @@ func (cv *conversation) drain(f *feed) {
 	if anew {
 		cv.live.Set(timeline.New())
 	}
-	state := cv.live.Peek()
+	state, ran := cv.live.Peek(), false
 	for _, e := range events {
 		state.Apply(e)
+		ran = ran || !anew && e.Kind() == core.EventKindRunStarted
+	}
+	if ran || state.Run().Running {
+		// The conversation goes on as it stands, wherever its message was sent.
+		cv.version.Set("")
 	}
 	if len(events) > 0 {
 		cv.live.Notify()
@@ -290,6 +298,7 @@ func (a *App) submit(kind, text string) {
 	}
 	if cv != nil {
 		cv.stands.sending = true
+		prompt.After = string(ui.Untrack(cv.shown).Last)
 	}
 	go a.prompt(cv, a.workspace.Peek(), prompt)
 }
