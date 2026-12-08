@@ -245,6 +245,8 @@ type Runner struct {
 	// warm holds the idle Sessions, each a cache of a Record and never a lock
 	// (warm.go).
 	warm *warm.Cache[*warmCopy]
+	// recaps holds the Recaps under way, which outlive a canceled compaction.
+	recaps recaps
 	// locks serializes the Runs of a Session in this process (locks.go).
 	locks *sessionLocks
 	// feeds are the Instance's stream and the Feeds of the Records in use

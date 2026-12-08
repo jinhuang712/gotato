@@ -36,7 +36,7 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	}
 	// Every Run has its Session compacted when the provider refuses a request
 	// as too long, and past the ceiling when there is one.
-	auto := record.AutoCompact(s, compactorFor(spec))
+	auto := record.AutoCompact(s, r.recaps.carry(compactorFor(spec), s))
 	options := []core.SessionOption{
 		core.WithModel(spec.Model),
 		core.WithInstruction(instruction),

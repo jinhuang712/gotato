@@ -134,6 +134,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	defer r.runs.Locked()()
 	// Runs once the lock and the hold are let go, so the compaction finds the Session free.
 	defer r.compactPastCeiling(sessionID)
+	defer r.recaps.use(sessionID)()
 	unhold, err := r.holdWarm(ctx, sessionID)
 	if err != nil {
 		return err

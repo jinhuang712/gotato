@@ -178,6 +178,7 @@ func (r *Runner) dropAllWarm(why string) {
 // Writer, and drops the copy, if it is still the cached one.
 func (r *Runner) dropEntry(entry *warm.Entry[*warmCopy], why string) {
 	entry.CancelIdle()
+	r.recaps.drop(entry.ID)
 	if r.warm.Remove(entry) {
 		r.unloaded(entry.ID, entry.Agent, why)
 	}
@@ -218,13 +219,16 @@ func (r *Runner) idleCompact(entry *warm.Entry[*warmCopy], why core.CompactionWh
 // lets go of it, when the next Run would compact it before its first call:
 // past the soft ceiling, or the ceiling. The end of a Run is when nobody waits
 // for the Session. The setting that turns the idle compaction off turns this
-// one off too, and the next Run then compacts first.
+// one off too, and the next Run then compacts first. A message cancels it, and
+// the Recap it was having written goes to that message's Run (recaps).
 func (r *Runner) compactPastCeiling(id string) {
 	entry := r.warm.Get(id)
 	if entry == nil || r.warmPolicy.NoIdleCompaction {
+		r.recaps.drop(id)
 		return
 	}
 	if _, due := pendingCompaction(entry.Value.writer.Record(), entry.Value.spec); !due {
+		r.recaps.drop(id)
 		return
 	}
 	go r.compactWarm(entry, func(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, int, bool) {
@@ -286,7 +290,14 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 	if !r.resumeIdle(ctx, entry, writer) {
 		return
 	}
-	r.compactIdle(ctx, rec, spec, minTokens, why)
+	compactor := compactorFor(spec)
+	if why == core.CompactionWhyPastCeiling || why == core.CompactionWhyPastSoftCeiling {
+		// The next Run would make this compaction itself, so it can use the Recap.
+		compactor = r.recaps.carry(compactor, rec)
+	}
+	compactOpts := []record.CompactOption{record.WithCompactionWhy(why), record.WithRecapContext(r.recapContext(spec, rec))}
+	// The result needs no report: the compaction's Events say what it did.
+	_, _ = record.Compact(ctx, rec, compactor, record.CompactConfig{MinTokens: minTokens}, compactOpts...)
 	r.releaseIdle(ctx, entry, writer)
 }
 
@@ -321,13 +332,6 @@ func (r *Runner) resumeIdle(ctx context.Context, entry *warm.Entry[*warmCopy], w
 		r.unloaded(entry.ID, entry.Agent, reason)
 	}
 	return false
-}
-
-// compactIdle compacts the Record of a warm entry, with the recap of its Agent.
-func (r *Runner) compactIdle(ctx context.Context, rec *record.Record, spec profile.AgentProfile, minTokens int, why core.CompactionWhy) {
-	compactOpts := []record.CompactOption{record.WithCompactionWhy(why), record.WithRecapContext(r.recapContext(spec, rec))}
-	// The result needs no report: the compaction's Events say what it did.
-	_, _ = record.Compact(ctx, rec, compactorFor(spec), record.CompactConfig{MinTokens: minTokens}, compactOpts...)
 }
 
 // releaseIdle saves and releases the entry's Writer, and drops the copy when
