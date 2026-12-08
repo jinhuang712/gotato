@@ -2,28 +2,16 @@ package record
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// RunInfo is the per-Run record kept in a Record: what its RunStarted and
-// RunEnded Events say.
-type RunInfo struct {
-	RunID      models.RunID   `json:"run_id"`
-	Status     core.RunStatus `json:"status"`
-	Error      string         `json:"error,omitempty"`
-	StartedAt  time.Time      `json:"started_at"`
-	EndedAt    time.Time      `json:"ended_at,omitzero"`
-	Turns      uint32         `json:"turns"`
-	ToolCalls  uint32         `json:"tool_calls"`
-	Usage      models.Usage   `json:"usage"`
-	StopReason string         `json:"stop_reason,omitempty"`
-	// RequestID is the caller's identifier of the request that started the
-	// Run (RunStarted.RequestID).
-	RequestID string `json:"request_id,omitempty"`
-}
+// lastReplyBytes is how much of a reply the listing view holds.
+const lastReplyBytes = 1000
 
 func runStarted(e core.RunStarted) RunInfo {
 	return RunInfo{RunID: e.RunID, Status: core.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}
@@ -75,14 +63,34 @@ func (s *Record) endRun(run RunInfo) {
 	if s.running == run.RunID {
 		s.running = ""
 	}
-	if run.EndedAt.After(s.lastRunEnd) {
-		s.lastRunEnd = run.EndedAt
-	}
+	s.noteEnd(run)
 	s.usage.InputTokens += run.Usage.InputTokens
 	s.usage.OutputTokens += run.Usage.OutputTokens
 	s.usage.TotalTokens += run.Usage.TotalTokens
 	s.usage.CacheReadTokens += run.Usage.CacheReadTokens
 	s.usage.CacheWriteTokens += run.Usage.CacheWriteTokens
+}
+
+// noteEnd notes run as the last that ended, unless a later one is. The caller
+// holds the lock.
+func (s *Record) noteEnd(run RunInfo) {
+	if !run.EndedAt.After(s.lastRunEnd) {
+		return
+	}
+	s.lastRunEnd = run.EndedAt
+	s.ended, s.endedReply = run, ""
+	for _, message := range slices.Backward(s.messages) {
+		if message.Role != models.RoleAssistant {
+			continue
+		}
+		if message.RunID != run.RunID {
+			return
+		}
+		if reply := strings.TrimSpace(models.TextOf(message)); reply != "" {
+			s.endedReply = strings.TrimSpace(reply[:text.Cut(reply, lastReplyBytes)])
+			return
+		}
+	}
 }
 
 // interruptRun ends a Run that started and never ended, because the writer

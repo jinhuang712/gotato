@@ -14,7 +14,7 @@ func (s *Record) Info() Info {
 // infoLocked is the listing columns: what a store may index, and nothing that
 // a rebuild reads.
 func (s *Record) infoLocked() Info {
-	return Info{
+	info := Info{
 		ID:        s.id,
 		ParentID:  s.parentID,
 		CreatedAt: s.createdAt,
@@ -24,4 +24,12 @@ func (s *Record) infoLocked() Info {
 		Usage:     s.usage,
 		Metadata:  maps.Clone(s.metadata),
 	}
+	// A clone holds the Runs of the Session it was copied from, which ended
+	// before it was made.
+	own := !s.ended.EndedAt.IsZero() && !s.ended.EndedAt.Before(s.createdAt)
+	if own && s.running == "" && s.ended.EndedAt.Equal(s.lastRunEnd) {
+		run := s.ended
+		info.LastRun, info.LastReply = &run, s.endedReply
+	}
+	return info
 }

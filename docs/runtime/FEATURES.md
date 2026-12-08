@@ -1164,7 +1164,7 @@ A Session ID is at most 100 bytes of valid UTF-8 with no control character, slas
 
 ### F8.7: List Sessions
 
-A store with a lister gives a page of Session summaries, most recently updated first, with a cursor for the next.
+A store with a lister gives a page of Session summaries, most recently updated first, with a cursor for the next. A summary says how the last Run ended and how its last reply starts.
 
 - **Design:** [9 A Session can be stopped and seen](DESIGNS.md#9-a-session-can-be-stopped-and-seen)
 - **How it works:** [specs/store.md](specs/store.md)

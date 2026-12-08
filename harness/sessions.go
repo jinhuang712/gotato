@@ -133,7 +133,17 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		UpdatedAt: info.UpdatedAt,
 		Messages:  info.Messages,
 		Running:   h.isRunning(info.ID) || elsewhere.socket != "",
+		Last:      lastOf(info),
 	}
+}
+
+// lastOf is how the last Run of a Session ended, as its stored header says.
+func lastOf(info record.Info) *contract.LastRun {
+	run := info.LastRun
+	if run == nil {
+		return nil
+	}
+	return &contract.LastRun{Status: string(run.Status), StartedAt: run.StartedAt, EndedAt: run.EndedAt, Reply: info.LastReply, Error: run.Error}
 }
 
 // newest lists the listLimit Sessions updated last.

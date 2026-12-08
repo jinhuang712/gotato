@@ -120,9 +120,7 @@ func FromDocument(doc Document) (*Record, error) {
 		retainRead:  true,
 	}
 	for _, run := range s.runs {
-		if run.EndedAt.After(s.lastRunEnd) {
-			s.lastRunEnd = run.EndedAt
-		}
+		s.noteEnd(run)
 	}
 	for _, segment := range doc.Segments {
 		s.closed[segment.Number] = segment.Clone()

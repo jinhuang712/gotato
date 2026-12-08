@@ -48,6 +48,7 @@ func (s *Record) rewind(entries []Entry, before, after models.MessageID, drop []
 	}
 	s.messages, s.used, s.positions = then.messages, then.used, then.positions
 	s.loaded, s.notices, s.lastRunEnd = then.loaded, notices, then.lastRunEnd
+	s.ended, s.endedReply = then.ended, then.endedReply
 	tail := cloneMessages(s.messages[min(s.prefixLen(), len(s.messages)):])
 	s.touch()
 	rewound := core.SessionRewound{

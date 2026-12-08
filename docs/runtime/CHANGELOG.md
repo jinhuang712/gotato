@@ -24,6 +24,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `Runner.Rewind` takes a Session back to where it stood before an earlier user Message that started a Run, in the same Session and also past a compaction, or, with `After` in place of `Before`, to where it stood once the Run that Message started had ended, so a Session goes on from the end of a part it left. It appends the new Event `session_rewound`, a Checkpoint: a Store that decides by itself which Entries are Checkpoints, and not by `Entry.IsCheckpoint`, must count it.
 - Breaking: `Runner.Fork` takes a `host.ForkRequest`: `Fork(ctx, host.ForkRequest{SessionID: id, NewID: newID})` was `Fork(ctx, id, newID)`.
 - Added: A fork starts from before an earlier user Message with `ForkRequest.Before`, takes metadata of its own with `Metadata`, and with `Clone` copies the history, so it outlives the Session it was made from and goes back to a Message of that history. `message_dropped` has the new whys `rewound` and `forked`.
+- Added: A listed Session says how its last Run ended, in `record.Info.LastRun`, and the start of what the Model wrote last in it, in `LastReply`. Both are empty while a Run goes, and the HTTP API lists them as `last_run` and `last_reply`.
 - Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
 
 ### Context

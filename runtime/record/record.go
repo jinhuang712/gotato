@@ -89,6 +89,11 @@ type Record struct {
 	// lastRunEnd is when the last Run that ended did; a Checkpoint keeps it,
 	// so a Record loaded from it knows it too.
 	lastRunEnd time.Time
+	// ended is the Run that ended at lastRunEnd, and endedReply the start of
+	// the last text of it, for the listing view. No Checkpoint keeps them, so
+	// a Record loaded from one takes them from its Header.
+	ended      RunInfo
+	endedReply string
 	baseRuns   int
 	// started and openParts hold, while a log is read, the Tool calls that
 	// started and the replies that were streaming, for repair.

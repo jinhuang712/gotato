@@ -95,10 +95,10 @@ A write passes a `Header` with its Entries, and the Store keeps the last one wit
 
 ```text
  Header   Epoch    the Record epoch: the fence, read by every store
-          Info     listing columns: ID, parent, times, Messages, Runs, Usage, metadata   (read by a Lister)
+          Info     listing columns: ID, parent, times, Messages, Runs, Usage, metadata, last Run and reply   (read by a Lister)
 ```
 
-`Info` holds what a service lists and a database may index, and nothing a rebuild needs. So a store keeps the Header as it is, and a later field of `Info` needs no change to an adapter.
+`Info` holds what a service lists and a database may index, and nothing a rebuild needs. How the last Run ended and the start of its last reply are columns too, so a list of Sessions shows them with no read of a log; no Checkpoint holds them, and a Record loaded from one takes them over from the Header. So a store keeps the Header as it is, and a later field of `Info` needs no change to an adapter.
 
 ## Listing
 

@@ -167,6 +167,9 @@ func fromLoaded(loaded Loaded) (*Record, error) {
 	if r.epoch == "" {
 		r.epoch = loaded.Header.Epoch
 	}
+	if last := loaded.Header.Info.LastRun; last != nil && last.EndedAt.Equal(r.lastRunEnd) {
+		r.ended, r.endedReply = *last, loaded.Header.Info.LastReply
+	}
 	r.logging = false
 	r.retainRead = true
 	return r, nil

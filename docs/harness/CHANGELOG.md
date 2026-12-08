@@ -24,6 +24,8 @@ A prompt and a message to a running conversation carry files in `attachments`, e
 
 A message that waits for a Run can be taken back: `DELETE /daemon/v1/sessions/{id}/messages/{message}` answers with its text, and the model never reads it. One the Run took already, or one that interrupts, answers 409. `harness/timeline` drops such a message from the queue without a word, and one dropped for another reason now keeps its files, where it lost them.
 
+The list of conversations says of each how its last Run ended, when, and the start of its last reply, in `last`, also after the Daemon that ran it is gone.
+
 A conversation can be forked: `POST /daemon/v1/sessions/{id}/fork` makes a second one with a copy of the history from before a message, also while a Run goes, and either can then be deleted. Both work in the same folder.
 
 A reply that was cut off, by a Stop, by a message that interrupts, or by a failure of the model's stream, is shown to the model as far as it got, with a line right after it that says why it stops there. Before, the model was sent nothing of such a reply.

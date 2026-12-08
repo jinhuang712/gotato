@@ -168,6 +168,24 @@ type SessionInfo struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Messages  int       `json:"messages"`
 	Running   bool      `json:"running"`
+	// Last is how the last Run ended. It is nil before one has and while one
+	// goes.
+	Last *LastRun `json:"last,omitempty"`
+}
+
+// LastRun is how one Run ended, and what it answered.
+type LastRun struct {
+	// Status is the one run_ended gives: completed, canceled,
+	// deadline_exceeded or failed.
+	Status    string    `json:"status"`
+	StartedAt time.Time `json:"started_at"`
+	EndedAt   time.Time `json:"ended_at"`
+	// Reply is the start of the last text the model wrote in the Run, as it
+	// wrote it, in Markdown.
+	Reply string `json:"reply,omitempty"`
+	// Error is the code of what failed, and CauseInterrupted for a Run that its
+	// Daemon left unfinished.
+	Error string `json:"error,omitempty"`
 }
 
 // SessionList is the answer of GET RouteSessions, most recently updated first.

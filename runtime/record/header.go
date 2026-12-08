@@ -3,11 +3,12 @@ package record
 import (
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // Info is the listing view of a Record: the columns a store may index and a
-// service lists. It carries nothing a rebuild needs; the facts hold all of it.
+// service lists. It carries nothing a rebuild of the Session needs.
 // A writer passes it with every write (Header.Info), so a store can list
 // Sessions without reading their logs.
 type Info struct {
@@ -19,6 +20,30 @@ type Info struct {
 	Runs      int               `json:"runs"`
 	Usage     models.Usage      `json:"usage"`
 	Metadata  map[string]string `json:"metadata,omitempty"`
+	// LastRun is how the Session's last Run ended. It is nil before one has,
+	// while a Run goes, and for a Run that ended in the Session this one was
+	// copied from.
+	LastRun *RunInfo `json:"last_run,omitempty"`
+	// LastReply is the start of the last text the Model wrote in LastRun: at
+	// most 1,000 bytes, with no white space at its ends.
+	LastReply string `json:"last_reply,omitempty"`
+}
+
+// RunInfo is the per-Run record kept in a Record: what its RunStarted and
+// RunEnded Events say.
+type RunInfo struct {
+	RunID      models.RunID   `json:"run_id"`
+	Status     core.RunStatus `json:"status"`
+	Error      string         `json:"error,omitempty"`
+	StartedAt  time.Time      `json:"started_at"`
+	EndedAt    time.Time      `json:"ended_at,omitzero"`
+	Turns      uint32         `json:"turns"`
+	ToolCalls  uint32         `json:"tool_calls"`
+	Usage      models.Usage   `json:"usage"`
+	StopReason string         `json:"stop_reason,omitempty"`
+	// RequestID is the caller's identifier of the request that started the
+	// Run (RunStarted.RequestID).
+	RequestID string `json:"request_id,omitempty"`
 }
 
 // Header is what a Record hands out with every batch of Entries, and what a
