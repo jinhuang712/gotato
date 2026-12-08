@@ -32,7 +32,7 @@ Everything inside the window is what the app draws, and nothing else. A color or
 
 ## Pages
 
-Each table lists the pages of one folder. A page is one of two kinds: a `wireframe` is a screen or a part to build, and a `direction` shows where the design is heading and locks nothing, until [How the conversation window looks](../plan/TODO.md#p2discussion-how-the-conversation-window-looks) is settled.
+Each table lists the pages of one folder. A page is one of two kinds: a `wireframe` is a screen or a part to build, and a `direction` shows where the design is heading and locks nothing. What is locked of `S1` and `S2` is in [UIUX.md](../specs/UIUX.md#typography-theme-and-performance-targets).
 
 ### Screens
 
@@ -95,6 +95,6 @@ Two marks appear on the pages of `menus/`, `parts/` and `screens/`: `◇` is an 
 
 ## Workflow
 
-1. Open `index.html` and go through the pages to resolve [How the conversation window looks](../plan/TODO.md#p2discussion-how-the-conversation-window-looks).
+1. Draw the open point on a sheet of its own, which varies that point alone, and let the maintainer pick.
 2. Review and lock final layout proportions and details back into [specs/UIUX.md](../specs/UIUX.md).
 3. Implement natively in `window/` with MyGo and verify via offscreen tests (`ui.Tester`), state transition tests, and `MYGO_FRAME_STATS` (`M5`, `M6`).

@@ -153,7 +153,7 @@ M3 = resident memory at the end / resident memory after first conversation opens
 M5 = 95th percentile frame interval (ms) during active streaming
 ```
 
-**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the real window on the lit screen of a Mac with an M5 Pro: 8.96 ms at the 95th percentile and 8.33 ms at the median, which is 120 frames a second, over the 1,093 frames of a reply of 4,369 bytes that streamed into a conversation of 1,000 messages, a piece every 10 ms. The work of a frame before it is handed to the screen took 0.3 ms at the median and 0.8 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.70 ms and 1.6 ms for that work on 2026-12-07, after the window moved to the toolkit's retained views, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine. Not yet read: the reply of a real model, whose pieces come unevenly, and Linux and Windows
+**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the real window on the lit screen of a Mac with an M5 Pro: 8.96 ms at the 95th percentile and 8.33 ms at the median, which is 120 frames a second, over the 1,093 frames of a reply of 4,369 bytes that streamed into a conversation of 1,000 messages, a piece every 10 ms. The work of a frame before it is handed to the screen took 0.3 ms at the median and 0.8 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.72 ms and 1.6 ms for that work on 2026-12-08, and 0.70 ms and 1.6 ms on 2026-12-07, after the window moved to the toolkit's retained views, where the window before the move cost 0.85 ms and 3.9 ms that day on the same machine. Not yet read: the reply of a real model, whose pieces come unevenly, and Linux and Windows
 
 ---
 
@@ -174,7 +174,7 @@ M5 = 95th percentile frame interval (ms) during active streaming
 M6 = 95th percentile frame interval (ms) during 1,000-message scroll
 ```
 
-**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the same window and screen: 9.88 ms at the 95th percentile and 8.00 ms at the median over the 2,216 frames of a conversation of 1,002 messages scrolled from its end to its start, with a wheel event of 80 points every 8 ms, so a frame came for each event. The work of a frame before it is handed to the screen took 0.2 ms at the median and 1.0 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.12 ms and 0.21 ms for that work on 2026-12-07, where the window before its move to the toolkit's retained views cost 3.3 ms and 6.3 ms that day on the same machine. Not yet read: Linux and Windows
+**Last value**: 2026-12-08, `scripts/desktop-frames.sh`, the same window and screen: 9.88 ms at the 95th percentile and 8.00 ms at the median over the 2,216 frames of a conversation of 1,002 messages scrolled from its end to its start, with a wheel event of 80 points every 8 ms, so a frame came for each event. The work of a frame before it is handed to the screen took 0.2 ms at the median and 1.0 ms at the 95th percentile. Offscreen, `scripts/desktop-measure.sh` read 0.16 ms and 0.30 ms for that work on 2026-12-08, with the outline and the versions of a message built since, and 0.12 ms and 0.21 ms on 2026-12-07, where the window before its move to the toolkit's retained views cost 3.3 ms and 6.3 ms that day on the same machine. Not yet read: Linux and Windows
 
 ---
 

@@ -70,8 +70,8 @@ type look struct {
 	fill, fill2, line, line2 s.Color
 	// solid is the primary action and onSolid the text on it.
 	solid, onSolid s.Color
-	// ok, warn and bad mark states; warnSoft and badSoft are their grounds.
-	ok, warn, warnSoft, bad, badSoft s.Color
+	// ok, warn and bad mark states, and badSoft is the ground of a problem.
+	ok, warn, bad, badSoft s.Color
 	// shadow is the shadow under the composer and the popovers, and glint
 	// the light on their upper edge.
 	shadow, glint s.Color
@@ -84,8 +84,8 @@ func lightLook() *look {
 	l.canvas, l.chrome, l.raised = s.Hex("#ffffff"), s.Hex("#ffffff"), s.Hex("#ffffff")
 	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
 	l.glint = s.Hex("#ffffff").Alpha(0)
-	l.ok, l.warn, l.bad = s.Hex("#1d9a55"), s.Hex("#a86400"), s.Hex("#cf2f38")
-	l.warnSoft, l.badSoft = s.Hex("#fff5dd"), s.Hex("#fdeeee")
+	l.ok, l.warn, l.bad = s.Hex("#147a43"), s.Hex("#9a5b00"), s.Hex("#c92a33")
+	l.badSoft = s.Hex("#fdeeee")
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -97,7 +97,7 @@ func darkLook() *look {
 	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.ok, l.warn, l.bad = s.Hex("#46cf85"), s.Hex("#f0b343"), s.Hex("#f47a80")
-	l.warnSoft, l.badSoft = s.Hex("#2a2110"), s.Hex("#2b1517")
+	l.badSoft = s.Hex("#2b1517")
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }
@@ -131,8 +131,7 @@ func paired(l, d *look) *look {
 		text: p(l.text, d.text), text2: p(l.text2, d.text2), muted: p(l.muted, d.muted),
 		fill: p(l.fill, d.fill), fill2: p(l.fill2, d.fill2), line: p(l.line, d.line), line2: p(l.line2, d.line2),
 		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
-		ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), warnSoft: p(l.warnSoft, d.warnSoft),
-		bad: p(l.bad, d.bad), badSoft: p(l.badSoft, d.badSoft),
+		ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad), badSoft: p(l.badSoft, d.badSoft),
 		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint),
 	}
 }

@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current checkpoint**: [CP5: Conversation](#cp5-conversation). [CP1: A proof of concept](#cp1-a-proof-of-concept) and [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) are met, and [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal) waits for the maintainer's reading. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
+**Current checkpoint**: [CP9: Sessions and folders](#cp9-sessions-and-folders), whose designs come before the install. [CP1: A proof of concept](#cp1-a-proof-of-concept), [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) and [CP5: Conversation](#cp5-conversation) are met, and [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal) waits for the maintainer's reading. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
 
 Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. A bug is fixed with the checkpoint of the feature it breaks; what only the means of a later checkpoint can mend is written in the feature as a limit, and waits for them.
 
@@ -10,7 +10,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and a person is yet to work in the moved window on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
-- **Next:** [CP5: Conversation](#cp5-conversation), whose open items are designs the maintainer picks one at a time, then the areas in their order. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
+- **Next:** the open designs of the window, which the maintainer put before the install on 2026-12-08: those of [CP9: Sessions and folders](#cp9-sessions-and-folders) and [CP10: Inspection](#cp10-inspection), then the other areas in their order. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
 
 ---
 
@@ -23,7 +23,7 @@ Roadmap
 │   ├── 🟨 CP2: Documents that serve the goal — developers and people who are not, every OS, a safe default, a day of work named
 │   └── ✅ CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
 ├── After the MVP — the areas of the window, and its release
-│   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
+│   ├── ✅ CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
 │   ├── 🟨 CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
 │   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
@@ -121,7 +121,7 @@ What every change to the window runs, at no cost or a cent, and what a checkpoin
 
 ## CP5: Conversation
 
-**Status**: 🟨, a first cut built ahead of its checks
+**Status**: ✅ 2026-12-08, offscreen and with a real model; a person sees it move in [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen)
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link opens. A path that opens is [CP15: References and quotes](#cp15-references-and-quotes)'s.
 
@@ -135,14 +135,14 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
 - A conversation read from the top of the screen, as the maintainer described it on 2026-12-08, in three steps in their order: what a reply's text is, commentary or the answer, told by the model layer and the runtime (✅ 2026-12-08); what the Agent does now, worked out in the harness and not in the window (✅ 2026-12-08); and the scrolling built on both (✅ 2026-12-08, offscreen and with a real model; a person is yet to see it move on a lit screen).
-- [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
+- ✅ How the conversation window looks, since 2026-12-08: the maintainer picked the opening lines, how they are typed and their size, and left the place of the composer and the rest to the agent. [specs/UIUX.md](../specs/UIUX.md#typography-theme-and-performance-targets) holds the sizes of `S1` and `S2` and the colors of states.
 - ✅ An outline of the person's messages at the left of the conversation, with a button to the message before and one to the next, since 2026-12-08, as the maintainer picked it on sheets; offscreen alone.
 
 **Exit criteria** (2):
 
 - **Measures**
-  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): recorded.
-  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): recorded.
+  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): recorded: ✅ 2026-12-08.
+  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): recorded: ✅ 2026-12-08.
 
 **Measure**: the offscreen tests on every change, and the frame-time probe at the end.
 
@@ -154,11 +154,12 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 
 A person who is not a developer installs the app on a Mac, adds a key in Settings or signs in with a ChatGPT plan, and gets a first reply, with no file to edit and no command to type. Windows and Linux are [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux)'s.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - An install for macOS: the app that `scripts/desktop-app.sh` builds, as a person downloads and opens it; whether the app as built opens on another Mac is not yet verified.
 - ✅ A first start that leads to Settings → Models when nothing is connected, since 2026-12-08.
 - ✅ The sign-in with a ChatGPT plan, since 2026-12-08, played against a fake of OpenAI's sign-in alone and built as OpenAI asks of an app that uses a plan: a button **Continue with ChatGPT** at the first start beside adding a key, the words **Using ChatGPT plan** by the model selector, and a welcome shown at the first sign-in alone.
+- How a person learns of a newer version, Check Updates in the app's menu, once there is a release to update to.
 
 **Exit criteria** (1):
 
@@ -270,7 +271,7 @@ A person changes what the agent may use without editing a file by hand. The MCP 
 
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP page.
 - The web search in Settings: a key for a search service, and the search turned off, which are two files today.
-- Rules and skills read and changed in the window, with the folder on disk still one click away.
+- Rules and skills read and changed in the window, a skill turned on or off among it, with the folder on disk still one click away.
 - ✅ The Compaction page and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
 
 **Exit criteria** (1):

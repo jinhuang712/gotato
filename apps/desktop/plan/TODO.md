@@ -6,15 +6,6 @@ Open design discussions for `apps/desktop`. A task with a check lives in [ISSUES
 
 On 2026-12-02 the maintainer put every item that designs or redesigns a part of the window after the backend logic. Ordered by checkpoint.
 
-### [P2][DISCUSSION] How the conversation window looks
-
-- **Open, the look**: the proportions of `S1` and `S2`, the right-aligned `UserBubble`, and the colors of the 3 states and of the 5 parts of the Context bar.
-- **Open, the scope**: [specs/UIUX.md](../specs/UIUX.md) specifies 7 screens, 22 menu surfaces and 7 state machines, and a proposal is to lock only `S1` and `S2` and keep the other 5 screens as direction.
-- **Open, 6 actions**: on 2026-11-30 its menus named 13 actions that [FEATURES.md](../FEATURES.md) did not list. 7 are built and listed since: Rename Title and Delete Session ([F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)), Export Conversation ([F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy)), Find in Conversation ([F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)), Edit & Branch ([F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit)), Fork Session ([F1.9: Fork a conversation](../features/F1-conversation.md#f19-fork-a-conversation)) and Attach Folder Reference, as a folder dropped or pasted ([F1.3.3: Paste an image or a file](../features/F1-conversation.md#f133-paste-an-image-or-a-file)). The other 6 each get a feature or are dropped: Check Updates, Save Snippet, Paste as Quoted Context, Insert Workspace File, Test connection, and enabling or disabling a skill.
-- **Not yet verified**: that MyGo draws the Composer's soft shadow and half-point hairline.
-- **Next**: the maintainer picks the open points one at a time, each on a sheet that varies only that point, and the dimensions of `S1` and `S2` are then locked in the spec.
-- **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
@@ -50,7 +41,7 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Today**: a web address in a reply opens on a click, and a path is plain text. A file the person handed over stands in a reply as the model writes it, `[Image #1]`, at times with the path a pasted image is kept under, which says nothing to the person. A right click on a reply offers Quote in the composer, which puts the selection, or the whole reply, at the start of the draft as plain text. There are no annotations.
 - **Open, what a reply can refer to**: a file the person handed over, a file of the folder and a line in it, a file the Agent made, a web page it read, and an earlier message or Tool Result.
 - **Open, who marks a reference**: the model, in a form the instruction gives it, such as a Markdown link, or the window, which recognizes what the model writes by itself.
-- **Open, quoting**: whether a tool's output and a selection across messages can be quoted too, whether a key or a button does it, and whether the Agent is told which message was quoted.
+- **Open, quoting**: whether a tool's output and a selection across messages can be quoted too, whether a key or a button does it, and whether the Agent is told which message was quoted. Two actions [specs/UIUX.md](../specs/UIUX.md) names wait for this: Paste as Quoted Context, and Insert Workspace File by a fuzzy search.
 - **Open, an annotation**: what it is. One reading is a note the person writes on a part of a reply, sent with their next message.
 - **Open, the look**: one look for all of them in the sentence, in the composer and once sent, and what a click does, which is also open for a path alone ([I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)).
 - **Next**: the maintainer says what an annotation is; the looks then come side by side on one sheet.
