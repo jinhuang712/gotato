@@ -105,22 +105,11 @@ Each waits for a measurement or for the checkpoint that takes it.
 - **Waits for**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), since a Run there goes on with nobody watching it; on 2026-12-04 the maintainer judged the harness not yet at the stage of a sandbox.
 - **For**: [CP8: Servers and remote Sessions](ROADMAP.md#cp8-servers-and-remote-sessions), [F3.4: Shell](../features/F3-tools.md#f34-shell).
 
-### [P2][DISCUSSION] How the Agent searches and reads the web
-
-- **Today**: no tool reaches the web. A command can fetch a page the Agent has the address of, and nothing searches.
-- **Decided (2026-12-08, the maintainer)**: searching the web and reading a page become a tool every Session has, after the MVP and before the release of the window's 0.1 ([F3.12: Search and read the web](../features/F3-tools.md#f312-search-and-read-the-web)).
-- **Open, the search**: which service does the searching. A search of a provider's own runs only on that provider's models, and the harness knows no model provider; a search service a person brings needs a key and a place in the configuration; and a default with no key is not known to exist.
-- **Open, the page**: what a page is turned into before the model reads it, how much of it one call returns, and whether a page that only a browser renders is in reach.
-- **Open, the shape**: one tool or two, and whether the tool is always offered or only where a search service is configured.
-- **Open, what a page may do**: a page can hold text written to steer the model, and no tool is confined yet ([What bounds the shell tool](#p2discussion-what-bounds-the-shell-tool)).
-- **Next**: read how the three agent tools that have one do each of these, from fresh clones, and put the choices to the maintainer on one sheet.
-- **Waits for**: [CP17: The web](ROADMAP.md#cp17-the-web).
-
 ### [P2][DISCUSSION] How a person undoes what the Agent changed
 
 - **Today**: nothing is undone. The Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before ([F3.4: Shell](../features/F3-tools.md#f34-shell)). Going back to an earlier message changes the conversation and no file ([F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)).
 - **Decided (2026-12-08, the maintainer)**: a way back is built after the MVP and before the release of the window's 0.1 ([F2.11: Undo what the Agent changed](../features/F2-sessions-and-workspaces.md#f211-undo-what-the-agent-changed)).
-- **Read (2026-12-04)**: opencode undoes the files of each step from a snapshot in a Git repository of its own, for a project in Git alone.
+- **Read (2026-12-08), whether it needs a sandbox**: opencode's does not. For a project in Git, it takes a snapshot of each step into a Git repository of its own, leaves out an untracked file past 2 MB, and puts back files of the project alone. Without a sandbox a way back covers the folder and no more; a sandbox would stop a write outside it before it happens ([What bounds the shell tool](#p2discussion-what-bounds-the-shell-tool)).
 - **Open, what is kept**: the earlier content of each file a tool changed, or a snapshot of the folder. A command changes files nobody declared, and a folder may hold more than is worth copying.
 - **Open, what is taken back**: a whole Run, one step of it or one file, and whether the conversation goes back with the files.
 - **Open, where it is kept and for how long**: a Session's Scratchpad goes with the Session, and nothing bounds its size ([What the Scratchpad leaves open](#p2discussion-what-the-scratchpad-leaves-open)).

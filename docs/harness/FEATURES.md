@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 25 of the tree's 37 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 26 of the tree's 37 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -32,7 +32,7 @@ Features
 │   ├── ⬜ F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 │   ├── ⬜ F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
 │   ├── ⬜ F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
-│   └── ⬜ F3.12: Search and read the web — a search and a page read, as a tool every Session has; not designed
+│   └── ✅ F3.12: Search and read the web — `web_search` on two services that need no key or on one's own, and `web_fetch` for a page as Markdown
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   ├── 🚧 F4.1: Model and provider — a built-in catalog of providers and models on three wires, keys in `env`, choices in `models.json`, a ChatGPT plan signed in as the provider `chatgpt`, and a reply may be as long as its model allows; the chat-completions wire alone has not run against a real model
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill

@@ -179,9 +179,9 @@ func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
 	return filepath.Join(s.cfg.ScratchDir, name), nil
 }
 
-// makeScratchpad returns the Scratchpad of session, and creates the folder
+// MakeScratchpad returns the Scratchpad of session, and creates the folder
 // when it is missing.
-func (s *Sandbox) makeScratchpad(session models.SessionID) (string, error) {
+func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
 	dir, err := s.scratchpad(session)
 	if err != nil {
 		return "", err

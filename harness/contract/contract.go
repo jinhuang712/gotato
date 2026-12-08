@@ -23,6 +23,10 @@ const (
 	// ToolView shows the model an image file. A model that takes no images
 	// is told what the file is, and shown nothing.
 	ToolView = "view"
+	// ToolWebSearch asks a search service for pages of the web.
+	ToolWebSearch = "web_search"
+	// ToolWebFetch reads a page of the web.
+	ToolWebFetch = "web_fetch"
 	// ToolUpdateSession reports the Agent's semantic state.
 	ToolUpdateSession = "update_session"
 	// ToolLoadSkill loads the body of a skill.
@@ -139,6 +143,16 @@ type ViewRegion struct {
 	Top    float64 `json:"top" description:"Top edge, 0 to 100"`
 	Right  float64 `json:"right" description:"Right edge, 0 to 100, more than left"`
 	Bottom float64 `json:"bottom" description:"Bottom edge, 0 to 100, more than top"`
+}
+
+// WebSearchArgs are the arguments of ToolWebSearch.
+type WebSearchArgs struct {
+	Query string `json:"query" description:"What to search for, in the words a page about it would use"`
+}
+
+// WebFetchArgs are the arguments of ToolWebFetch.
+type WebFetchArgs struct {
+	URL string `json:"url" description:"The http or https address to read"`
 }
 
 // LoadSkillArgs are the arguments of ToolLoadSkill.

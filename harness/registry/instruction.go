@@ -15,6 +15,8 @@ const toolsSection = `<tools>
 - write: create a file or replace all of its content
 - edit: replace exact pieces of text in a file
 - bash: run a shell command in the workspace; search with rg, fd or find; pass background=true for a server or a watcher
+- web_search: search the web
+- web_fetch: read a web page
 - update_session: say what the task is and where you are in it
 - load_skill: load the instructions of a skill listed below
 </tools>`

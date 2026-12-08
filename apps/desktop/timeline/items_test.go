@@ -218,6 +218,8 @@ func TestToolSummaries(t *testing.T) {
 		{contract.ToolEdit, contract.EditArgs{Path: "c.go"}, "c.go"},
 		{contract.ToolBash, contract.BashArgs{Command: "ls\npwd"}, "ls"},
 		{contract.ToolBash, contract.BashArgs{Command: long}, strings.Repeat("é", timeline.MaxSummaryRunes)},
+		{contract.ToolWebSearch, contract.WebSearchArgs{Query: "potato\nprices"}, "potato"},
+		{contract.ToolWebFetch, contract.WebFetchArgs{URL: "https://example.org/a"}, "https://example.org/a"},
 		{contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "go"}, "go"},
 		{"other", map[string]string{"path": "x"}, ""},
 	}

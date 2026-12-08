@@ -39,6 +39,8 @@ var triggers = []trigger{
 		},
 		suites: []string{"image"},
 	},
+	// The tools of the web. Their task reads the live web.
+	{paths: []string{"harness/web/"}, suites: []string{"web"}},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go"}, suites: []string{"smoke"}},
 	// How the rules and skills of a folder are found and loaded.

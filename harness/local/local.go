@@ -1,6 +1,6 @@
 // Package local assembles the harness's services into the one a desk runs:
-// the Shared Sandbox, the Service Registry and the protocol tools behind one
-// Harness, all in one process. The Daemon and the headless command start
+// the Shared Sandbox, the tools of the web, the Service Registry and the
+// protocol tools behind one Harness, all in one process. The Daemon and the headless command start
 // here, so both run the same Agent with the same tools.
 package local
 
@@ -12,6 +12,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/sandbox"
+	"github.com/jinhuang712/gotato/harness/web"
 )
 
 // scratchDir is the directory under the data directory that holds the
@@ -78,19 +80,24 @@ func New(cfg Config) (*Local, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())
 	}
+	account := accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
+	outside, err := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Scratchpad: l.sandbox.MakeScratchpad})
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
+	}
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir})
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
-	tools := append(l.sandbox.Tools(), protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held))
+	tools := slices.Concat(l.sandbox.Tools(), outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held)})
 	l.Harness, err = harness.New(harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Peers: cfg.Peers,
-		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT}),
+		Models:   account,
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
 		ModelTools: l.modelTools,
 		Pin:        pinWith(reg),
 		Versions:   versionsWith(reg),
-		Describe:   describeWith(reg),
+		Describe:   describeWith(reg, outside),
 		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
 		Tasks:  taskSource{l.sandbox},
 		Forget: l.forget,
@@ -166,8 +173,8 @@ func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Version
 }
 
 // describeWith lists the rules and skills a new Run in a workspace would
-// carry.
-func describeWith(reg *registry.Registry) func(string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
+// carry, and what is wrong with the person's files.
+func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
 	return func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
 		if workspace == "" {
 			return nil, nil, nil
@@ -184,7 +191,11 @@ func describeWith(reg *registry.Registry) func(string) ([]contract.RuleInfo, []c
 		for i, s := range snap.Skills {
 			skills[i] = contract.SkillInfo{Name: s.Name, Description: s.Description, Layer: string(s.Layer), Path: s.Path, Bytes: int(s.Bytes)}
 		}
-		return rules, skills, snap.Problems
+		problems := slices.Clone(snap.Problems)
+		if problem := outside.Problem(); problem != "" {
+			problems = append(problems, problem)
+		}
+		return rules, skills, problems
 	}
 }
 

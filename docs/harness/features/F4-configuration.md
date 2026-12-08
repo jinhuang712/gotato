@@ -9,7 +9,7 @@ F4: Configuration
 └── F4.5: RCU hot reload at the next Run — atomic snapshot swap with connection draining
 ```
 
-The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` compares the files when a Run is admitted, with no reload command and no watcher. The view that shows it is the window's, in [F4: Configuration](../../../apps/desktop/features/F4-configuration.md).
+The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, which services a web search asks ([F3.12: Search and read the web](F3-tools.md#f312-search-and-read-the-web)), and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` compares the files when a Run is admitted, with no reload command and no watcher. The view that shows it is the window's, in [F4: Configuration](../../../apps/desktop/features/F4-configuration.md).
 
 ---
 

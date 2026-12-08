@@ -1,0 +1,164 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+const host = "example.org"
+
+// serve makes the test's site answer every request with a body of a type.
+func (r *rig) serve(contentType, body string) {
+	r.hosts[host] = func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		_, _ = w.Write([]byte(body))
+	}
+}
+
+func page(url string) contract.WebFetchArgs { return contract.WebFetchArgs{URL: url} }
+
+// A page comes back as Markdown: its title, the text of its main part with
+// whole links, its table, and nothing of its menus and scripts.
+func TestAPageIsReadAsMarkdown(t *testing.T) {
+	r := newRig(t)
+	r.serve("text/html; charset=utf-8", `<html><head><title> The  lease </title><style>.x{}</style></head><body>
+		<nav><a href="/home">Menu</a></nav>
+		<main><h1>Notice</h1><p>Give <b>three months</b>, see <a href="/law#2">the law</a>.</p>
+		<table><tr><th>Year</th><th>Rent</th></tr><tr><td>2026</td><td>900</td></tr></table>
+		<img src="data:image/png;base64,AAAA" alt="a chart of rents"><script>track()</script>`+strings.Repeat("<p>More text of the page.</p>", 20)+`</main>
+		<footer>Imprint</footer></body></html>`)
+	text := r.call(contract.ToolWebFetch, page("https://example.org/lease"), models.ToolResultStatusOK)
+	wants(t, text, "https://example.org/lease\nThe lease\n\n", "# Notice", "**three months**", "[the law](https://example.org/law#2)", "a chart of rents")
+	if !regexp.MustCompile(`\| *2026 *\| *900 *\|`).MatchString(text) {
+		t.Errorf("the table is not a table:\n%s", text)
+	}
+	lacks(t, text, "Menu", "Imprint", "track()", ".x{}", "base64")
+}
+
+// A page with no main part is read whole, and one whose main part is an empty
+// shell too.
+func TestAPageWithNoMainPart(t *testing.T) {
+	for _, body := range []string{`<h1>Plain</h1><p>All of it.</p>`, `<main></main><div><h1>Plain</h1><p>All of it.</p></div>`} {
+		r := newRig(t)
+		r.serve("text/html", "<html><body>"+body+"</body></html>")
+		wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "# Plain", "All of it.")
+	}
+}
+
+// A page in the older encoding of Chinese sites is read as text.
+func TestAPageInAnotherEncoding(t *testing.T) {
+	r := newRig(t)
+	r.serve("text/html; charset=gb2312", "<html><body><p>\xb8\xf6\xc8\xcb\xcb\xf9\xb5\xc3\xcb\xb0</p></body></html>")
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "个人所得税")
+}
+
+// A page that shows its text only in a browser is said to.
+func TestAPageDrawnByScripts(t *testing.T) {
+	r := newRig(t)
+	r.serve("text/html", `<html><body><div id="root"></div><script src="/app.js"></script></body></html>`)
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "needs a browser")
+}
+
+// A text that is no page comes back as it is.
+func TestATextIsReadAsItIs(t *testing.T) {
+	r := newRig(t)
+	r.serve("application/json", `{"a": "<b>"}`)
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org/a.json"), models.ToolResultStatusOK), `{"a": "<b>"}`)
+}
+
+// Of a long page the start comes back, with the file that holds all of it and
+// the line to read on from.
+func TestALongPageIsKeptWhole(t *testing.T) {
+	r := newRig(t)
+	var body strings.Builder
+	for n := range 3000 {
+		fmt.Fprintf(&body, "line %d\n", n+1)
+	}
+	r.serve("text/plain", body.String())
+	text := r.call(contract.ToolWebFetch, page("https://example.org/long.txt"), models.ToolResultStatusOK)
+	note := regexp.MustCompile(`\[Cut here: .* Read on with read, offset=(\d+), path (\S+)\]`).FindStringSubmatch(text)
+	if len(text) > pageBytes+1024 || note == nil {
+		t.Fatalf("the page was not cut as a long one is, at %d bytes:\n%.200s", len(text), text)
+	}
+	saved, err := os.ReadFile(note[2])
+	if err != nil || string(saved) != body.String() || !strings.HasPrefix(note[2], r.scratch) {
+		t.Fatalf("the file %s does not hold the page: %v", note[2], err)
+	}
+	if strings.Contains(text, "line "+note[1]+"\n") {
+		t.Errorf("line %s is in the result and read again", note[1])
+	}
+}
+
+// What is no text is saved as a file for the other tools.
+func TestAFileIsSaved(t *testing.T) {
+	r := newRig(t)
+	r.serve("application/pdf", "%PDF-1.7 \x00\x01")
+	text := r.call(contract.ToolWebFetch, page("https://example.org/a%20lease.pdf"), models.ToolResultStatusOK)
+	wants(t, text, "application/pdf", ".pdf")
+	path := regexp.MustCompile(regexp.QuoteMeta(r.scratch) + `\S+\.pdf`).FindString(text)
+	if saved, err := os.ReadFile(path); err != nil || string(saved) != "%PDF-1.7 \x00\x01" {
+		t.Errorf("the file was not saved whole: %q, %v", saved, err)
+	}
+}
+
+// A page that cannot be had goes back to the model as a failed result.
+func TestAPageThatCannotBeHad(t *testing.T) {
+	r := newRig(t)
+	r.hosts[host] = func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "members only", http.StatusForbidden) }
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusFailed), "403", "members only")
+	for _, url := range []string{"", "file:///etc/passwd", "ftp://example.org/x", "https://"} {
+		wants(t, r.call(contract.ToolWebFetch, page(url), models.ToolResultStatusFailed), "http")
+	}
+	r.serve("text/plain", strings.Repeat("x", maxDownloadBytes+1))
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusFailed), "larger than")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r.web.client.Transport = http.DefaultTransport
+	if _, err := r.execute(ctx, contract.ToolWebFetch, page("https://example.org")); !errors.Is(err, context.Canceled) {
+		t.Errorf("a stopped fetch returned %v, want context.Canceled", err)
+	}
+}
+
+// An address with no scheme is taken as https, and a redirect is followed and
+// named.
+func TestAnAddressAsAPersonWritesIt(t *testing.T) {
+	r := newRig(t)
+	r.hosts[host] = func(w http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/new" {
+			http.Redirect(w, request, "/new", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte("moved here"))
+	}
+	wants(t, r.call(contract.ToolWebFetch, page("example.org/old"), models.ToolResultStatusOK), "https://example.org/new", "moved here")
+}
+
+// A long list of links goes after the text, a mark beside a heading goes, and
+// a link within the page is text, so the part the model reads first is the
+// page's own.
+func TestLinksStayOutOfTheWay(t *testing.T) {
+	r := newRig(t)
+	var menu strings.Builder
+	for n := range manyLinks {
+		fmt.Fprintf(&menu, `<li><a href="/%d" title="Title %d">Language %d</a></li>`, n, n, n)
+	}
+	r.serve("text/html", `<html><body><ul>`+menu.String()+`</ul><h1>Potato<a href="#potato">¶</a></h1>
+		<p>It is a <a href="#tuber">tuber</a>. <a href="javascript:void(0)">Share</a> <a href="/empty"></a></p>
+		<ol><li><a href="/a">One</a></li></ol></body></html>`)
+	text := r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK)
+	wants(t, text, "# Potato\n", "It is a tuber.", "[One](https://example.org/a)", "[Language 9](https://example.org/9)")
+	lacks(t, text, "¶", "javascript", "#tuber", "Title 1", "/empty")
+	if strings.Index(text, "Language 0") < strings.Index(text, "[One]") {
+		t.Errorf("the menu comes before the text:\n%s", text)
+	}
+}

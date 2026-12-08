@@ -170,6 +170,8 @@ func summary(toolID string, args []byte) string {
 		Path    string `json:"path"`
 		Command string `json:"command"`
 		Name    string `json:"name"`
+		Query   string `json:"query"`
+		URL     string `json:"url"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -178,15 +180,24 @@ func summary(toolID string, args []byte) string {
 	case contract.ToolRead, contract.ToolView, contract.ToolWrite, contract.ToolEdit:
 		return a.Path
 	case contract.ToolBash:
-		line, _, _ := strings.Cut(a.Command, "\n")
-		if utf8.RuneCountInString(line) > MaxSummaryRunes {
-			line = string([]rune(line)[:MaxSummaryRunes])
-		}
-		return line
+		return firstLine(a.Command)
+	case contract.ToolWebSearch:
+		return firstLine(a.Query)
+	case contract.ToolWebFetch:
+		return firstLine(a.URL)
 	case contract.ToolLoadSkill:
 		return a.Name
 	}
 	return ""
+}
+
+// firstLine is the first line of text, at most MaxSummaryRunes of it.
+func firstLine(text string) string {
+	line, _, _ := strings.Cut(text, "\n")
+	if utf8.RuneCountInString(line) > MaxSummaryRunes {
+		line = string([]rune(line)[:MaxSummaryRunes])
+	}
+	return line
 }
 
 // note adds what a call that ended ok did to the ledger.

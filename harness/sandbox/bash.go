@@ -86,7 +86,7 @@ const (
 // result names the files of the Workspace the command changed. When ctx ends
 // it returns at once, with what the command printed so far and ctx's error.
 func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	scratch, err := s.makeScratchpad(session)
+	scratch, err := s.MakeScratchpad(session)
 	if err != nil {
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}

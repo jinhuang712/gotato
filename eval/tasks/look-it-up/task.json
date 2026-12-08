@@ -1,0 +1,12 @@
+{
+  "id": "look-it-up",
+  "purpose": "Answer two questions about releases that came out after the models were trained, from the live web: whether the Agent looks a thing up, and how many searches and pages it takes.",
+  "suites": ["web"],
+  "limit_seconds": 300,
+  "prompts": ["On which day was Go 1.27.4 released, and in which package of the standard library was the security fix of Go 1.27.3? End your reply with two lines: RELEASED: and the date as YYYY-MM-DD, then PACKAGE: and its import path."],
+  "counts": [
+    {"name": "searches", "tool": "web_search"},
+    {"name": "pages", "tool": "web_fetch"},
+    {"name": "shell_calls", "tool": "bash"}
+  ]
+}

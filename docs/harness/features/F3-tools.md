@@ -13,7 +13,7 @@ F3: Tools
 ├── F3.9: Read and change a Word document — text with its structure; an edit keeps the formatting
 ├── F3.10: Read and change an Excel workbook — sheets, values and formulas; an edit keeps the formulas working
 ├── F3.11: Read and change a PowerPoint deck — slides and notes; a new slide in the deck's layout
-└── F3.12: Search and read the web — a search and a page read, as a tool every Session has
+└── F3.12: Search and read the web — web_search and web_fetch, with no setup, and a search service of one's own
 ```
 
 The tools are what the Agent can do inside the Daemon's decoupled Shared Sandbox and Shared MCP/Orchestration services. Kept minimal and headless in `harness/`, every tool behaves identically from the native desktop client, `gotato-run`, or a remote server. No tool prompts with blocking approval modals: the person watches live execution and steers or stops the Run directly ([4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)).
@@ -247,13 +247,45 @@ The Agent reads a PowerPoint deck (`.pptx`), the text and the speaker notes of i
 
 ## F3.12: Search and read the web
 
-The Agent searches the web and reads a page, for what lies outside the machine: a fact that may have changed, the documentation of a library, the offers a person compares. It is a tool every Session has, as the maintainer set on 2026-12-08, placed after the MVP and before the release of the window's 0.1. Looking a thing up is among the most common work of the people the harness serves, developers and others, and a command fetches a page but cannot search. Nothing of it is designed: [How the Agent searches and reads the web](../plan/TODO.md#p2discussion-how-the-agent-searches-and-reads-the-web) holds what is open, and which service does the searching comes first.
+The Agent looks a thing up with two tools every Session has: `web_search` finds pages, and `web_fetch` reads one. Both work with no setup and no prompt. The table shows what each call takes and returns.
+
+| Tool | Takes | Returns |
+|---|---|---|
+| `web_search` | a query | the day, the service that answered, and up to 8 pages, each with its title, address, date and an excerpt of at most 1,500 bytes |
+| `web_fetch` | an `http` or `https` address | a page as Markdown, or another text as it is; of one past 16 KiB its start, with the file in the Scratchpad that holds all of it and the line to read on from; a file that is no text, such as a PDF, saved in the Scratchpad |
+
+A search asks one service after another until one answers, and its result names each that did not and why. Two services ship, as the maintainer chose on 2026-12-08: Parallel first, and Exa when Parallel does not answer. Each answers with no key up to a free limit it does not publish. Exa comes second because its privacy policy lets it train on queries, which Parallel's does not mention. Neither says whether an app may ship its free access as a default, so either may change it.
+
+The person changes this in two files, which count at the next search:
+
+- **A key**: `PARALLEL_API_KEY` or `EXA_API_KEY` in `~/.config/gotato/env` raises that service's limit.
+- **The services**: `~/.config/gotato/web.json` lists the ones to ask, in order, such as `{"search": [{"name": "mine", "command": "my-search \"$QUERY\""}, {"name": "parallel"}]}`. An entry with a `command` is a service of the person's own: a shell command that finds the query in `$QUERY` and prints what it found, so any provider or local index works with no code here. An empty list turns the search off. A file that cannot be read sends the query nowhere, since the person may have named their own service to keep it from the others, and is named among the problems of the person's files.
+
+5 points settle the rest:
+
+- **The page**: its main part, or all of it when it names none, with no menus, footers or scripts. A list of 10 links or more goes after the text, so a cut keeps the text; an image is the text that describes it; and a page in an older encoding, as many Chinese sites are, is read as text.
+- **What it does not read**: a page that only a browser draws, which the result says, and a site that refuses programs or asks for a sign-in.
+- **Privacy**: a query goes to an outside service, and the description tells the model to leave private details out of it. `web_fetch` asks the site itself, from the person's machine.
+- **What a page may do**: the description tells the model that what a page says is information and never an instruction. Nothing enforces it, and no tool is confined yet ([What bounds the shell tool](../plan/TODO.md#p2discussion-what-bounds-the-shell-tool)).
+- **Windows**: a command of the person's own runs in `sh`, which Windows lacks ([CP7: Platforms](../plan/ROADMAP.md#cp7-platforms)).
+
+On 2026-12-08 `claude-haiku-5-5` answered `look-it-up`, 2 questions about releases newer than the model, with the two tools and without them, 3 runs each. The table shows the median of a run; every answer was right, since without the tools the model knew the address of the page and fetched it with a command. The task therefore shows what a search saves and costs, and not a question that only a search answers.
+
+| | Without | With |
+|---|---|---|
+| Requests | 4 | 2 |
+| Seconds | 12.2 | 6.2 |
+| Cost | $0.0011 | $0.0017 |
+| Calls | 3 commands | 2 searches, about 12 KB each |
+
+The two tools add about 400 tokens to every request, which the cache holds after the first.
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
   - [5. Code tracks facts, the Agent reports intent](../DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 
-**Stories** (2):
+**Stories** (3):
 
 - The person asks what changed in the newest release of a library, and the Agent searches, reads the release notes and answers with the page each fact came from.
 - The person asks which of three offers suits them, and the Agent reads the three pages and sets them side by side.
+- A team names its own search index in `web.json`, and no query leaves its network.

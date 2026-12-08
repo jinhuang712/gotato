@@ -24,6 +24,7 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "documents and tests", files: []string{"docs/harness/FEATURES.md", "harness/sandbox/edit_test.go", "harness/sandbox/testdata/a.txt", "eval/tasks/README.md"}},
 		{name: "other code", files: []string{"harness/sessions.go", "eval/metrics/metrics.go", "apps/desktop/window/window.go"}},
 		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, suites: []string{"smoke", "edit"}},
+		{name: "a tool of the web", files: []string{"harness/web/search.go"}, suites: []string{"web"}},
 		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},

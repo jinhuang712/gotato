@@ -251,7 +251,7 @@ func shellQuote(s string) string {
 // sips converts the image at path to a JPEG in the Session's Scratchpad and
 // returns its bytes; the copy is removed once read.
 func (v *viewing) sips(path string) ([]byte, error) {
-	dir, err := v.t.s.makeScratchpad(v.session)
+	dir, err := v.t.s.MakeScratchpad(v.session)
 	if err != nil {
 		return nil, err
 	}

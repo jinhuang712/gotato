@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -147,6 +148,17 @@ func (a *Accounts) Model(id, effort string) models.Model {
 func (a *Accounts) Refresh(ctx context.Context) error {
 	_, err := a.catalog.Refresh(ctx)
 	return err
+}
+
+// Key is the key set in a variable of the environment or of the key file,
+// or "".
+func (a *Accounts) Key(variable string) string {
+	getenv := a.cfg.Getenv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	keys, _ := readKeys(a.cfg.Dir)
+	return keyOf([]string{variable}, getenv, keys)
 }
 
 // SetKey writes the key of a variable to the key file.

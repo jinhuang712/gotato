@@ -354,13 +354,16 @@ type ModelInfo struct {
 }
 
 // The files in the configuration directory the person states their models
-// in. Both are read again each time they are needed.
+// in. Each is read again every time it is needed.
 const (
 	// KeyFile holds lines of NAME=value: the keys of the providers.
 	KeyFile = "env"
 	// ModelsFile holds the default model, the models offered, and the
 	// providers the catalog lacks or that differ from it.
 	ModelsFile = "models.json"
+	// WebFile names the search services of ToolWebSearch, in the order they
+	// are asked.
+	WebFile = "web.json"
 )
 
 // Rates are the prices of a model, in US dollars per million tokens: input
