@@ -250,8 +250,12 @@ func (a *App) divider() {
 	})
 }
 
-// foldMotion is how a fold, and what moves with one, goes to its place.
-var foldMotion = ui.Animation{Duration: foldTime, Ease: ui.EaseOut}
+// foldMotion is how a fold, and what moves with one, goes to its place, and
+// fadeMotion how what only fades does.
+var (
+	foldMotion = ui.Animation{Duration: foldTime, Ease: ui.EaseOut}
+	fadeMotion = ui.Animation{Duration: fadeTime, Ease: ui.EaseOut, NonMotion: true}
+)
 
 // header builds the bar over the conversation: the sidebar's toggle, the
 // title, and the Overview's toggle. The window is dragged by it. It keeps

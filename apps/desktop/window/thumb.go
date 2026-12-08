@@ -86,6 +86,16 @@ func (a *App) thumb(f handed) *ui.Signal[ui.ImageSource] {
 	return picture
 }
 
+// rename keeps a picture under another key, when there is none under it yet.
+func (t *thumbs) rename(from, to string) {
+	at := slices.Index(t.order, from)
+	if _, taken := t.made[to]; at < 0 || taken {
+		return
+	}
+	t.made[to], t.order[at] = t.made[from], to
+	delete(t.made, from)
+}
+
 // makeThumb makes the picture of a file. The system draws what it can, which
 // turns a photo upright and knows the first page of a document; a PNG and a
 // GIF need no help.

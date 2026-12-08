@@ -112,10 +112,12 @@ func (a *App) composerCard() {
 	a.focusAfterPanels()
 	card.Children(func() {
 		ui.Show(a.goesBack, a.backLine)
-		a.handedStrip()
-		a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
-			OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
-		a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl, 0, padControl)).AutoFocus()
+		ui.Column().Key("draft").Children(func() {
+			a.handedStrip()
+			a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
+				OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftChips)
+			a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl, 0, padControl)).AutoFocus()
+		})
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if a.cfg.PickFiles != nil {
 				a.iconButton("attach", iconAttach, "Attach files").OnClick(a.AttachFiles)

@@ -87,6 +87,7 @@ The person hands over an image, a file or a folder with a message ([F2.13: Files
 - **In the composer** each file is a small square over the text: an image or the first page of a document, and otherwise its name. With several files each square has the number of its mark, and the pointer on a square lights that mark.
 - **The text decides** what the message carries. Deleting a mark takes its file out, undo puts it back, and the button on a square deletes the mark. Backspace and the arrows treat a mark as one character.
 - **Once sent**, the images stand over the message in their own shape, and a message that is a mark alone shows no text. A click opens an image or a document, and shows any other file in Finder. Edit and Fork bring the files back with the text.
+- **The motion** is small: the composer opens for the first file, and a sent message with files fades in where it stands. The maintainer chose this on 2026-12-08 over pictures that fly from the composer into the message.
 - **The numbers** run on through a conversation, over images, files and folders together.
 
 Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 6 limits are known:

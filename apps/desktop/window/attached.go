@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -66,25 +67,41 @@ var (
 	paperText     = s.Hex("#1a1a1b")
 )
 
-// tileMotion is how a file comes into the composer and leaves it.
+// tileMotion is how a file comes into the composer, as if laid down on it,
+// and how it leaves. The files beside one that left close the gap.
 var tileMotion = s.Of(
 	s.Enter(s.Opacity(0), s.Scale(tileFrom)),
-	s.Exit(s.Opacity(0), s.Scale(tileFrom)),
-	ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true, Pose: true}),
+	s.Exit(s.Opacity(0), s.Scale(tileTo)),
+	ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true, Pose: true, Position: true, ExitDuration: tileLeaves}),
 )
 
-// tileFrom is the size a tile grows from as it comes.
-const tileFrom = 0.9
+// tileFrom is the size a tile comes from, over the composer, tileTo the size
+// it leaves at, and tileLeaves how long it takes to. tileOver is the room
+// around the tiles that one larger than its place shows in.
+const (
+	tileFrom   = 1.1
+	tileTo     = 0.86
+	tileLeaves = 120 * time.Millisecond
+	tileOver   = 4
+)
 
 // handedStrip builds the files the next message carries, over its text: one
-// small tile each, in a row that scrolls when it is too long.
+// small tile each, in a row that scrolls when it is too long. The row opens
+// and closes the composer as the first file comes and the last one leaves. It
+// stays made while it is closed, since a tile moves only in a row that showed
+// before it.
 func (a *App) handedStrip() {
 	files := ui.NewMemoFunc(func() []handed { return namedIn(a.draft.Get(), a.handing.files.Get()) }, nil)
 	several := func() bool { return len(files.Get()) > 1 }
-	ui.Show(func() bool { return len(files.Get()) > 0 }, func() {
-		ui.Row().Key("handed").Label("Attached files").Style(s.Gap(tileGap), s.Padding(0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true)).Children(func() {
-			ui.For(files.Get, func(f handed) string { return f.Label }, func(f handed) { a.tile(f, several) })
-		})
+	open := ui.AnimateTo(func() float32 {
+		if len(files.Get()) == 0 {
+			return 0
+		}
+		return 1
+	}, foldMotion)
+	ui.Row().Key("handed").Style(s.Align(s.Start), s.Gap(tileGap), s.Margin(-tileOver, 0, 0, 0), s.Padding(tileOver, padControl, 0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true),
+		s.Height(func() float32 { return tileOver + open.Get()*(tileSize+gapLoose) })).Children(func() {
+		ui.For(files.Get, func(f handed) string { return f.Label }, func(f handed) { a.tile(f, several) })
 	})
 }
 
@@ -115,9 +132,17 @@ func (a *App) tile(f handed, several func() bool) {
 	})
 }
 
-// namedTile fills a tile with the file's name, for a file with no picture.
+// namedTile fills a tile with the file's name, for a file with no picture. One
+// whose picture is being made shows its ground alone at first, since most
+// pictures are there before a name could be read.
 func (a *App) namedTile(f handed, several func() bool) {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(tilePad), s.Align(s.Start), s.Background(a.look.fill2)).Children(func() {
+	named := ui.NewAnimated(1, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
+	if a.pictured(f) {
+		named.Jump(0)
+		named.Set(1)
+	}
+	ui.Box().Style(filling, s.Background(a.look.fill2))
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(tilePad), s.Align(s.Start), ui.LiveOpacity(named)).Children(func() {
 		ui.Row().Style(s.Gap(tileInset), s.TextColor(a.look.text2)).Children(func() {
 			a.fileIcon(f)
 			ui.Show(several, func() { a.numberOf(f) })
@@ -126,6 +151,9 @@ func (a *App) namedTile(f handed, several func() bool) {
 		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(a.look.text))
 	})
 }
+
+// nameWait is how long a tile waits for a picture before it shows the name.
+const nameWait = 400 * time.Millisecond
 
 // fileIcon builds the icon of a file with no picture.
 func (a *App) fileIcon(f handed) {
@@ -173,9 +201,12 @@ func (a *App) openFile(f handed) {
 // its end when its shape is another. A hairline over it keeps a white page
 // apart from a white window.
 func (a *App) picture(of *ui.Signal[ui.ImageSource], radius float32) {
-	ui.Image(of).Fit(ui.Cover).ObjectPosition(0, 0).Style(filling)
+	ui.Image(of).Fit(ui.Cover).ObjectPosition(0, 0).Style(filling, pictureMotion)
 	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: a.look.line2, Inset: true}))
 }
+
+// pictureMotion fades in a picture that was made after its place showed.
+var pictureMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
 
 // filling lays an element over the whole of its parent.
 var filling = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill))
@@ -195,7 +226,7 @@ func (a *App) badge(f handed) {
 func (a *App) dropHint() {
 	ui.Show(a.handing.over, func() {
 		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: a.look.muted, Inset: true}), dropMotion)
-		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), dropMotion).Children(func() {
+		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), pillUp).Children(func() {
 			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(a.look.solid), s.TextColor(a.look.onSolid)).Children(func() {
 				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
 			})
@@ -212,8 +243,16 @@ const (
 	dropPad  = 10
 )
 
-// dropMotion is how the drop hint comes and goes.
-var dropMotion = s.Of(s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: foldMotion, Opacity: true}))
+// dropMotion is how the ring of the drop hint comes, and pillUp how its pill
+// comes and goes, which rises a little onto the ring. The ring leaves at once:
+// one on its way out would keep its height while a drop opens the composer.
+var (
+	dropMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
+	pillUp     = s.Of(s.Enter(s.Opacity(0), s.Y(dropRise)), s.Exit(s.Opacity(0), s.Y(dropRise)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true, Pose: true}))
+)
+
+// dropRise is how far the pill rises, in points.
+const dropRise = 4
 
 // handedOf are the files of a message that was sent.
 func handedOf(it *timeline.Item) []handed {

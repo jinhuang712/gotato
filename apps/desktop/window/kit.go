@@ -98,8 +98,12 @@ var (
 	rowGround = s.Of(s.Focused(s.Background(colors.fill)), ground)
 )
 
-// foldTime is how long a fold takes to open or to close.
-const foldTime = 200 * time.Millisecond
+// foldTime is how long a fold takes to open or to close, and fadeTime how
+// long a fade in place takes.
+const (
+	foldTime = 200 * time.Millisecond
+	fadeTime = 160 * time.Millisecond
+)
 
 // folding is one fold: key names it among its siblings, open says whether
 // it is open, which the fold follows, and cv, when not nil, is the

@@ -269,8 +269,11 @@ func (a *App) submit(kind, text string) {
 		return
 	}
 	cv := a.conv()
-	files := a.carried(text)
+	files, shown := a.carried(text), namedIn(text, a.handing.files.Peek())
 	text = said(text)
+	if len(files) > 0 {
+		a.handing.sent[strings.TrimSpace(text)] = shown
+	}
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort(), Attachments: files}
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
@@ -294,6 +297,7 @@ func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
 		info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
 		if err != nil {
 			a.cfg.Post(func() {
+				delete(a.handing.sent, strings.TrimSpace(p.Text))
 				a.draft.Set(a.adopt(p.Text, p.Attachments))
 				a.problem.Set(err.Error())
 			})
@@ -347,6 +351,7 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	if err == nil {
 		a.dropSent()
 	} else {
+		delete(a.handing.sent, strings.TrimSpace(text))
 		cv.problem.Set(err.Error())
 		if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 			// The line over the composer already says what to do.

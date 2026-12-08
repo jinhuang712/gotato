@@ -248,12 +248,14 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 // text to show.
 func (a *App) userBubble(it *timeline.Item) {
 	files := handedOf(it)
-	a.sentFiles(files)
-	if len(files) > 0 && onlyMarks(it.Text) {
-		return
-	}
-	bubble := a.bubbleText(it.Text, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
-	a.userMenu(bubble, it)
+	ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.arrival(it.Text, files)).Children(func() {
+		a.sentFiles(files)
+		if len(files) > 0 && onlyMarks(it.Text) {
+			return
+		}
+		bubble := a.bubbleText(it.Text, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		a.userMenu(bubble, it)
+	})
 }
 
 // thinking builds the model's reasoning as one line that unfolds:

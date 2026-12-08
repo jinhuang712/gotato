@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
@@ -53,10 +54,13 @@ type handing struct {
 	// file under the pointer, whose chip shows.
 	over *ui.Signal[bool]
 	lit  *ui.Signal[string]
+	// sent are the files of the messages sent from here that do not show in
+	// the conversation yet, by the message's text without the space around it.
+	sent map[string][]handed
 }
 
 func newHanding() handing {
-	return handing{files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal("")}
+	return handing{files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
 }
 
 // keyOf is the key of a file's picture: the hash of a file with no path, and
@@ -212,6 +216,27 @@ func (a *App) carried(text string) []contract.Attachment {
 	return out
 }
 
+// arrival is how a message comes into the conversation: one with files that
+// was just sent from here fades in, as its files leave the composer, and any
+// other is there. A pasted image, which has a path only once it was sent,
+// keeps the picture it had.
+func (a *App) arrival(text string, files []handed) s.Attr {
+	text = strings.TrimSpace(text)
+	before, ok := a.handing.sent[text]
+	if !ok {
+		return s.Attr{}
+	}
+	delete(a.handing.sent, text)
+	for i, f := range files {
+		if i < len(before) {
+			a.thumbs.rename(before[i].key, f.key)
+		}
+	}
+	shown := ui.NewAnimated(0, fadeMotion)
+	shown.Set(1)
+	return ui.LiveOpacity(shown)
+}
+
 // dropSent lets go of the files that neither the draft nor the one an Edit
 // put aside names, once a message was taken.
 func (a *App) dropSent() {
@@ -226,25 +251,32 @@ func (a *App) dropSent() {
 }
 
 // unhand takes a file out of the draft: each of its chips, with the space
-// that would be left over.
+// that would be left over. The caret stays beside the words it was at.
 func (a *App) unhand(label string) {
+	_, caret := a.composer.TextSelection()
 	for _, c := range slices.Backward(chipsIn(a.draft.Peek(), a.handing.files.Peek())) {
-		if c.file.Label == label {
-			a.cutChip(c)
+		if c.file.Label != label {
+			continue
+		}
+		if cut := a.cutChip(c); caret > c.start {
+			caret = max(c.start, caret-cut)
 		}
 	}
+	a.composer.SetTextSelection(caret, caret)
 	a.focusComposer()
 }
 
 // cutChip deletes one chip from the draft, and one space with it when it
-// stands between two, or at the start before one.
-func (a *App) cutChip(c chipAt) {
+// stands between two, or at the start before one. It returns how many runes
+// it deleted.
+func (a *App) cutChip(c chipAt) int {
 	text := []rune(a.draft.Peek())
 	end := c.end
 	if end < len(text) && text[end] == ' ' && (c.start == 0 || isSpace(text[c.start-1])) {
 		end++
 	}
 	a.composer.ReplaceText(c.start, end, "")
+	return end - c.start
 }
 
 // chipKey has the caret treat a chip as one character: an arrow passes it,

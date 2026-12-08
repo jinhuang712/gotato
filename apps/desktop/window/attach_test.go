@@ -216,6 +216,8 @@ func TestRemovingAFileTakesItsChipOut(t *testing.T) {
 	if !r.typing() {
 		t.Error("the composer lost the focus")
 	}
+	r.tt.Type(" or later")
+	r.wantDraft("see now or later")
 }
 
 // Files dropped anywhere on the conversation are handed over, and the
@@ -260,6 +262,36 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 	r.app.sent("s1", said(text), files, errRefused)
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
 		t.Errorf("after another message the composer shows %q", got)
+	}
+}
+
+// A pasted image gets a path as it is sent, and the message shows the picture
+// the composer had, with no empty place while it is made again.
+func TestASentImageKeepsItsPicture(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	data := pngOf(t, 80, 40, teal)
+	r.pasteImage(data)
+	pasted := keyOf(contract.Attachment{Data: data})
+	r.until("the picture is made", func() bool {
+		picture := r.app.thumbs.made[pasted]
+		return picture != nil && picture.Peek() != nil
+	})
+	before := r.app.thumbs.made[pasted]
+	r.tt.Key(0, ui.KeyEnter)
+	r.until("the message is taken", func() bool { return len(r.app.handing.files.Peek()) == 0 })
+	path := filepath.Join(t.TempDir(), "pasted.png")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := contract.Attachment{Label: "Image #1", Path: path, Note: "PNG image, 80×40 pixels"}
+	r.feed(committed(2, "m1", "[Image #1]", file))
+	settle(r.tt)
+	if r.app.thumbs.made[keyOf(file)] != before {
+		t.Error("the message made the picture again")
+	}
+	if n := len(r.app.handing.sent); n != 0 {
+		t.Errorf("%d messages still wait to show", n)
 	}
 }
 
