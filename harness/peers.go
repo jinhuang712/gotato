@@ -309,7 +309,7 @@ func ask(ctx context.Context, socket, method, path string, out any) error {
 // as it arrives. It reports false, with the request as it was, when that
 // Daemon is gone, so that the request is served here.
 func forward(w http.ResponseWriter, r *http.Request, socket string) bool {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMessageBody))
 	if err != nil {
 		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
 		return true

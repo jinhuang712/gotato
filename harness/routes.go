@@ -185,7 +185,18 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 // decode reads a request body into into; an empty body leaves it zero. It
 // answers the request itself and reports false when the body is wrong.
 func decode(w http.ResponseWriter, r *http.Request, into any) bool {
-	decoder := json.NewDecoder(io.LimitReader(r.Body, maxBody))
+	return decodeUpTo(w, r, maxBody, into)
+}
+
+// decodeMessage decodes a body that holds a message and its files.
+func decodeMessage(w http.ResponseWriter, r *http.Request, into any) bool {
+	return decodeUpTo(w, r, maxMessageBody, into)
+}
+
+// decodeUpTo decodes a body of at most limit bytes into into, and answers the
+// request when it cannot.
+func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil && !errors.Is(err, io.EOF) {
 		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))

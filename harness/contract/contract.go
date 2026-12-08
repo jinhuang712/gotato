@@ -86,6 +86,10 @@ const (
 	SessionVersions = "versions"
 	// SessionForked is set from the fork of a Session to its first Run.
 	SessionForked = "forked"
+	// SessionFiles names the folder of the files the Session's messages
+	// carried, when that is another Session's: the one it was forked from.
+	// Without it the folder is named for the Session.
+	SessionFiles = "files"
 )
 
 // ReadArgs are the arguments of ToolRead.

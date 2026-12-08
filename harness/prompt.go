@@ -23,7 +23,7 @@ var errNotRun = models.ErrorOf(models.CodeInternalInvariant, "harness: the run w
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	var request contract.Prompt
-	if !decode(w, r, &request) {
+	if !decodeMessage(w, r, &request) {
 		return
 	}
 	if err := h.startRun(r.Context(), r.PathValue("id"), request); err != nil {
@@ -36,17 +36,17 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 // message answers POST RouteMessages.
 func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 	var request contract.Message
-	if !decode(w, r, &request) {
+	if !decodeMessage(w, r, &request) {
 		return
 	}
 	id := r.PathValue("id")
 	if h.isRunning(id) {
-		result, err := h.runner.Send(h.ctx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(request.Kind), Text: request.Text})
+		sent, err := h.queue(r.Context(), id, request)
 		if err != nil {
 			writeError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusAccepted, contract.Sent{MessageID: result.MessageID, Queued: result.Queued})
+		writeJSON(w, http.StatusAccepted, sent)
 		return
 	}
 	switch request.Kind {
@@ -58,63 +58,100 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: unknown message kind "+request.Kind))
 		return
 	}
-	if err := h.startRun(r.Context(), id, contract.Prompt{Text: request.Text}); err != nil {
+	if err := h.startRun(r.Context(), id, contract.Prompt{Text: request.Text, Attachments: request.Attachments}); err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, contract.Sent{Queued: false})
 }
 
+// queue hands a message to the Run in flight.
+func (h *Harness) queue(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
+	f, err := h.facts(ctx, id)
+	if err != nil {
+		return contract.Sent{}, err
+	}
+	text, err := h.attach(id, f, m.Text, m.Attachments)
+	if err != nil {
+		return contract.Sent{}, err
+	}
+	result, err := h.runner.Send(h.ctx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(m.Kind), Text: text})
+	if err != nil {
+		return contract.Sent{}, err
+	}
+	return contract.Sent{MessageID: result.MessageID, Queued: result.Queued, Text: text}, nil
+}
+
 // startRun starts a Run of the Session in a goroutine of the Harness and
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
-	if strings.TrimSpace(p.Text) == "" {
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
-	}
-	setup := h.setup()
-	if !h.keySet(setup) {
-		return errNoKey
-	}
-	h.settle(ctx, id)
-	f, err := h.reread(ctx, id)
-	if err != nil {
-		return err
-	}
-	model, effort, err := h.choose(setup, f, p)
-	if err != nil {
-		return err
-	}
-	agent, err := h.ensureProfile(model, effort)
+	run, err := h.plan(ctx, id, p)
 	if err != nil {
 		return err
 	}
 	if err := h.reserveOrWait(ctx, id); err != nil {
 		return err
 	}
-	release, err := h.pin(id, f.workspace)
+	release, err := h.pin(id, run.facts.workspace)
 	if err != nil {
 		h.unreserve(id)
 		return err
 	}
-	versions, err := h.noteBefore(ctx, id, f, model, p)
+	versions, err := h.noteBefore(ctx, id, run.facts, run.model, run.prompt)
 	if err != nil {
 		release()
 		h.unreserve(id)
 		return err
 	}
-	update := h.titleUpdate(id, p.Text)
+	update := h.titleUpdate(id, run.prompt.Text)
 	if versions != "" {
 		update[contract.SessionVersions] = versions
 	}
-	if f.forked {
+	if run.facts.forked {
 		update[contract.SessionForked] = ""
 	}
-	request := host.RunRequest{SessionID: id, Agent: agent, Prompt: p.Text, Update: update}
+	request := host.RunRequest{SessionID: id, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
 	if err := h.launch(request, release); err != nil {
 		return err
 	}
-	h.admitted(id, model, effort, update)
+	h.admitted(id, run.model, run.effort, update)
 	return nil
+}
+
+// plannedRun is what a Run is started with: the facts of its Session, the
+// prompt with the lines of its files, and the model with its Agent.
+type plannedRun struct {
+	facts                facts
+	prompt               contract.Prompt
+	model, effort, agent string
+}
+
+// plan reads what a Run of p needs, or refuses it. It reserves nothing.
+func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plannedRun, error) {
+	if strings.TrimSpace(p.Text) == "" {
+		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
+	}
+	setup := h.setup()
+	if !h.keySet(setup) {
+		return plannedRun{}, errNoKey
+	}
+	h.settle(ctx, id)
+	f, err := h.reread(ctx, id)
+	if err != nil {
+		return plannedRun{}, err
+	}
+	model, effort, err := h.choose(setup, f, p)
+	if err != nil {
+		return plannedRun{}, err
+	}
+	agent, err := h.ensureProfile(model, effort)
+	if err != nil {
+		return plannedRun{}, err
+	}
+	if p.Text, err = h.attach(id, f, p.Text, p.Attachments); err != nil {
+		return plannedRun{}, err
+	}
+	return plannedRun{facts: f, prompt: p, model: model, effort: effort, agent: agent}, nil
 }
 
 // launch runs request in a goroutine under the Harness's context, which no
@@ -209,11 +246,13 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 // titleMore follows a first title that left part of its line out.
 const titleMore = "…"
 
-// firstLine is the first line of text that holds anything, cut between two
-// words to fit titleRunes, or at titleRunes when no space fits, with
-// titleMore after it when anything was left out.
-func firstLine(text string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+// firstLine is the first line of a message that holds anything, cut between
+// two words to fit titleRunes, or at titleRunes when no space fits, with
+// titleMore after it when anything was left out. It leaves out the marks of
+// files, unless the message holds nothing else.
+func firstLine(message string) string {
+	text, _ := contract.SplitAttachments(message)
+	line, _, _ := strings.Cut(strings.TrimSpace(withoutMarks(text)), "\n")
 	line = strings.TrimSpace(line)
 	runes := []rune(line)
 	if len(runes) <= titleRunes {

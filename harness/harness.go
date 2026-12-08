@@ -55,6 +55,12 @@ type Config struct {
 	// Describe fills the rules, skills and problems of a Catalog for a
 	// workspace. Nil is none.
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
+	// FilesDir holds the files that messages carried, in a folder for each
+	// Session. Empty refuses them.
+	FilesDir string
+	// DescribeFile says in a few words what the file at a path is, such as its
+	// format and size. Nil calls each a file.
+	DescribeFile func(path string) string
 	// Tasks are the background tasks. Nil is none.
 	Tasks TaskSource
 	// Forget is called once a Session is deleted, so that the services drop

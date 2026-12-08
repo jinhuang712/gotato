@@ -175,6 +175,8 @@ type Prompt struct {
 	// place. What came after it stays in the Record, and the files stay as
 	// they are. It is refused while a Run goes.
 	Before string `json:"before,omitempty"`
+	// Attachments are the files Text names.
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
 // The kinds of a Message, as the runtime names them.
@@ -213,6 +215,8 @@ const TitleByPerson = "person"
 type Message struct {
 	Kind string `json:"kind"`
 	Text string `json:"text"`
+	// Attachments are the files Text names.
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
 
 // Sent is the answer of POST RouteMessages.
@@ -222,6 +226,9 @@ type Sent struct {
 	// Queued is true when a Run in flight took the message into its queue,
 	// and false when the message started a Run of its own.
 	Queued bool `json:"queued"`
+	// Text is a queued message as the model will read it, with the lines of
+	// its files.
+	Text string `json:"text,omitempty"`
 }
 
 // Catalog is what a new Run would be built from.

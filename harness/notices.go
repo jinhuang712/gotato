@@ -214,6 +214,7 @@ func (h *Harness) observe(event core.Event) {
 		h.forget(id)
 		// [LIVENESS] the tasks are stopped beside the watch, which reads every Session and waits for no other Daemon.
 		h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
+		h.letters.Go(func() { h.sweepFiles(h.ctx) })
 		if h.cfg.Forget != nil {
 			h.cfg.Forget(models.SessionID(id))
 		}

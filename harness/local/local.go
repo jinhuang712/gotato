@@ -5,6 +5,7 @@
 package local
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,10 @@ import (
 // scratchDir is the directory under the data directory that holds the
 // Scratchpad of each Session.
 const scratchDir = "scratch"
+
+// filesDir is the directory that holds the files messages carried: under the
+// data directory, or in the temporary scratch directory when there is none.
+const filesDir = "attachments"
 
 // Config is what a local harness is built from.
 type Config struct {
@@ -86,6 +91,7 @@ func New(cfg Config) (*Local, error) {
 		Pin:        pinWith(reg),
 		Versions:   versionsWith(reg),
 		Describe:   describeWith(reg),
+		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
 		Tasks:      taskSource{l.sandbox},
 		Forget:     l.forget,
 	})

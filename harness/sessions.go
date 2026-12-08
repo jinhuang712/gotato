@@ -44,7 +44,12 @@ type facts struct {
 	// forked says the Session was forked and had no Run since, so its
 	// metadata does not say what wrote the Messages above.
 	forked bool
+	// files is the folder of the Session's kept files, when it is not its own.
+	files string
 }
+
+// filesOf is the folder of the kept files of the Session id.
+func (f facts) filesOf(id string) string { return orDefault(f.files, id) }
 
 // shownTitle is the title the list shows.
 func (f facts) shownTitle() string { return orDefault(f.reported, f.title) }
@@ -63,6 +68,7 @@ func factsOf(metadata map[string]string, runs int) facts {
 		byPerson:  metadata[contract.SessionTitleBy] == contract.TitleByPerson,
 		versions:  metadata[contract.SessionVersions],
 		forked:    metadata[contract.SessionForked] != "",
+		files:     metadata[contract.SessionFiles],
 	}
 }
 
@@ -144,6 +150,24 @@ func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 		list.Sessions = append(list.Sessions, h.infoOf(info, f))
 	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+// filesInUse returns the folders of kept files that the stored Sessions use.
+func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
+	used := map[string]bool{}
+	for query := (store.ListQuery{Limit: listLimit}); ; {
+		page, err := h.runner.Sessions(ctx, query)
+		if err != nil {
+			return nil, err
+		}
+		for _, info := range page.Infos {
+			used[factsOf(info.Metadata, info.Runs).filesOf(info.ID)] = true
+		}
+		if page.Next == "" {
+			return used, nil
+		}
+		query.Cursor = page.Next
+	}
 }
 
 // createSession answers POST RouteSessions.

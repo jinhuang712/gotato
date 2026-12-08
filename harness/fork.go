@@ -53,11 +53,11 @@ func (h *Harness) forkSession(ctx context.Context, id string, before models.Mess
 	if err != nil {
 		return record.Info{}, err
 	}
-	metadata := map[string]string{contract.SessionForked: "true"}
+	metadata := map[string]string{}
 	if title := f.shownTitle(); title != "" {
 		metadata = f.titleMetadata(strings.TrimSuffix(title, forkTitle) + forkTitle)
-		metadata[contract.SessionForked] = "true"
 	}
+	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(id)
 	info, err := h.runner.Fork(ctx, host.ForkRequest{SessionID: id, Before: before, Clone: true, DropNotices: staleNotices, Metadata: metadata})
 	if err != nil || before == "" {
 		return info, err

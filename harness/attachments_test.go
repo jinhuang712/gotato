@@ -1,0 +1,146 @@
+package harness
+
+import (
+	"bytes"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// keepsFiles gives a rig a place for the files messages carry.
+func keepsFiles(cfg *testConfig) { cfg.FilesDir = filepath.Join(cfg.DataDir, "attachments") }
+
+// pasted is a file with no path: the first bytes of a PNG, and more.
+func pasted(more string) []byte { return []byte("\x89PNG\r\n\x1a\n" + more) }
+
+// lastSent returns the files of the last message the model was sent.
+func lastSent(t *testing.T, model *testkit.FakeModel) (text string, files []contract.Attachment) {
+	t.Helper()
+	requests := model.Requests()
+	if len(requests) == 0 {
+		t.Fatal("the model was sent nothing")
+	}
+	for _, m := range requests[len(requests)-1].Messages {
+		if m.Role == models.RoleUser {
+			text, files = contract.SplitAttachments(models.TextOf(m))
+		}
+	}
+	return text, files
+}
+
+// A file handed over reaches the model as its mark in the text and a line with
+// its path: the person's own path for a file that has one, and for one with
+// none a copy the Daemon keeps, as large as a screenshot gets.
+func TestAMessageCarriesFiles(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, keepsFiles)
+	s := r.create(t.TempDir())
+	own := filepath.Join(t.TempDir(), "lease (signed).pdf")
+	if err := os.WriteFile(own, []byte("%PDF-"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	shot := pasted(strings.Repeat("x", 4<<20))
+	r.completes(s.ID, contract.Prompt{Text: "[Image #1] Does [File #2] say so?", Attachments: []contract.Attachment{
+		{Label: "Image #1", Data: shot}, {Label: "File #2", Path: own},
+	}}, 1)
+
+	text, files := lastSent(t, model)
+	if text != "[Image #1] Does [File #2] say so?" || len(files) != 2 || files[1].Path != own {
+		t.Fatalf("the model was sent %q with %+v", text, files)
+	}
+	kept, err := os.ReadFile(files[0].Path)
+	if err != nil || !bytes.Equal(kept, shot) || filepath.Ext(files[0].Path) != ".png" {
+		t.Errorf("the pasted image is kept at %s with %d bytes: %v", files[0].Path, len(kept), err)
+	}
+	if title := r.session(s.ID).Title; title != "Does say so?" {
+		t.Errorf("the conversation is titled %q, want the words alone", title)
+	}
+}
+
+// A message queued during a Run carries its files too, and the answer tells
+// the Client the message as the model will read it.
+func TestAQueuedMessageCarriesFiles(t *testing.T) {
+	model, release := blocked(testkit.Text("one"), testkit.Text("two"))
+	defer release()
+	r := newRig(t, model, keepsFiles)
+	s := r.create(t.TempDir())
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	var sent contract.Sent
+	m := contract.Message{Kind: contract.MessageFollowUp, Text: "and [Image #1]", Attachments: []contract.Attachment{{Label: "Image #1", Data: pasted("a")}}}
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), m, &sent); status != http.StatusAccepted || !sent.Queued {
+		t.Fatalf("message = %d, %+v", status, sent)
+	}
+	release()
+	eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	text, files := lastSent(t, model)
+	if text != m.Text || len(files) != 1 || sent.Text != contract.JoinAttachments(text, files) {
+		t.Errorf("the model was sent %q with %+v, and the Client was told %q", text, files, sent.Text)
+	}
+}
+
+// A file that cannot be handed over refuses the message, and no Run starts.
+func TestAMessageWithABadFileIsRefused(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, keepsFiles)
+	s := r.create(t.TempDir())
+	for name, file := range map[string]contract.Attachment{
+		"gone":     {Label: "File #1", Path: filepath.Join(t.TempDir(), "gone.txt")},
+		"relative": {Label: "File #1", Path: "notes.txt"},
+		"label":    {Label: "Photo", Path: t.TempDir()},
+		"empty":    {Label: "Image #1"},
+	} {
+		if status, _ := r.prompt(s.ID, contract.Prompt{Text: "see", Attachments: []contract.Attachment{file}}); status != http.StatusBadRequest {
+			t.Errorf("%s: prompt = %d, want 400", name, status)
+		}
+	}
+	if n := len(model.Requests()); n != 0 {
+		t.Errorf("the model got %d requests", n)
+	}
+}
+
+// The files a conversation carried go as it is deleted, and stay while a fork
+// of it, whose copied messages name them, is there.
+func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, keepsFiles)
+	hand := func(id, data string, runs int) string {
+		t.Helper()
+		r.completes(id, contract.Prompt{Text: "see [Image #1]", Attachments: []contract.Attachment{{Label: "Image #1", Data: pasted(data)}}}, runs)
+		_, files := lastSent(t, model)
+		return files[0].Path
+	}
+	remove := func(id string) {
+		t.Helper()
+		if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil, nil); status != http.StatusOK {
+			t.Fatalf("delete = %d", status)
+		}
+	}
+	there := func(path string) bool { _, err := os.Stat(path); return err == nil }
+
+	first, other, alone := r.create(t.TempDir()), r.create(t.TempDir()), r.create(t.TempDir())
+	shared, kept, gone := hand(first.ID, "a", 1), hand(other.ID, "b", 1), hand(alone.ID, "c", 1)
+	fork := r.fork(first.ID, "")
+	again := r.fork(fork.ID, "")
+	added := hand(again.ID, "d", 2)
+	remove(first.ID)
+	remove(fork.ID)
+	remove(alone.ID)
+	eventually(t, "the files of a deleted conversation to go", func() bool { return !there(gone) })
+	if !there(shared) || !there(added) || !there(kept) {
+		t.Fatalf("a deletion took files still named: shared %t, added %t, another's %t", there(shared), there(added), there(kept))
+	}
+	remove(again.ID)
+	eventually(t, "the shared files to go with the last fork", func() bool { return !there(shared) && !there(added) })
+	if !there(kept) {
+		t.Error("another conversation's file went too")
+	}
+}
