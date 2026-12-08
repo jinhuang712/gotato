@@ -1,6 +1,7 @@
 package window
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -61,9 +62,14 @@ func TestKeysWhileComposingLeaveTheRunAndTheDraft(t *testing.T) {
 
 // The composer edits as a text field of the system does: the caret moves by
 // letter, word and line, a word is deleted at once, an undo brings it back, and
-// a paste goes in at the caret with its lines.
+// a paste goes in at the caret with its lines. The keys are those of the system
+// the test runs on.
 func TestTheComposerEditsText(t *testing.T) {
 	r := newRig(t)
+	word, line, lineStart, lineEnd := ui.Alt, ui.Cmd, ui.KeyLeft, ui.KeyRight
+	if runtime.GOOS != "darwin" {
+		word, line, lineStart, lineEnd = ui.Ctrl, 0, ui.KeyHome, ui.KeyEnd
+	}
 	holds := func(want string) {
 		t.Helper()
 		r.tt.Frame()
@@ -72,19 +78,19 @@ func TestTheComposerEditsText(t *testing.T) {
 		}
 	}
 	r.tt.Type("fix the test")
-	r.tt.Key(ui.Alt, ui.KeyBackspace)
+	r.tt.Key(word, ui.KeyBackspace)
 	holds("fix the ")
 	r.tt.Key(ui.Cmd, ui.KeyZ)
 	holds("fix the test")
-	r.tt.Key(ui.Cmd, ui.KeyLeft)
+	r.tt.Key(line, lineStart)
 	r.tt.Type("now ")
 	holds("now fix the test")
-	r.tt.Key(ui.Alt, ui.KeyRight)
+	r.tt.Key(word, ui.KeyRight)
 	r.tt.SetClipboard(",\nplease,")
 	r.tt.Key(ui.Cmd, ui.KeyV)
 	holds("now fix,\nplease, the test")
 	r.tt.Key(0, ui.KeyUp)
-	r.tt.Key(ui.Cmd, ui.KeyRight)
+	r.tt.Key(line, lineEnd)
 	r.tt.Type(" it")
 	holds("now fix, it\nplease, the test")
 }
