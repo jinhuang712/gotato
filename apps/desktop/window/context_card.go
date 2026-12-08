@@ -83,12 +83,7 @@ func (a *App) contextFace(card CardPref, now contextNow) {
 			a.cardTitle("Context", line, a.fullInk(now.share(), a.look.text))
 		})
 	default:
-		a.cardTitle("Context", func() string { return "" }, a.look.muted)
-		ui.Spacer()
-		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
-			ui.Text(figure).Style(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.TextColor(a.fullInk(now.share(), a.look.text)), s.SingleLine(true))
-			ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
-		})
+		a.cardFigure("Context", figure, of, a.fullInk(now.share(), a.look.text))
 	}
 }
 

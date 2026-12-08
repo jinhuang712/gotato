@@ -1,13 +1,11 @@
 package window
 
 import (
-	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -18,27 +16,23 @@ const (
 	blockHead = 34
 	blockPad  = 12
 	blockFoot = 10
-	// stepRow is the height of one step of the progress, and queueRow of one
-	// queued message.
-	stepRow  = 24
+	// queueRow is the height of one queued message.
 	queueRow = 26
 )
 
 // dockBlocks builds what sits over the composer: a banner when something is
 // wrong, the way to connect a model while none is, a suggested size, the
-// cards the person put there, the Agent's progress, and the messages that
-// wait. A small card stands right over the composer. The progress and the
-// queue are two blocks, never one. Each shows while it has something to show,
-// in the open conversation.
+// cards that stand there, and the messages that wait. The small cards stand in
+// one line right over the composer. Each shows while it has something to
+// show, in the open conversation.
 func (a *App) dockBlocks() {
 	a.banner()
 	a.connectLine()
 	a.dropped()
 	a.sizeHint()
-	a.cardsOver(cardMedium, cardLarge)
-	a.progress()
+	a.cardsIn(placeComposer, cardMedium, cardLarge)
 	a.queueBlock()
-	a.cardsOver(cardSmall)
+	a.cardsIn(placeComposer, cardSmall)
 }
 
 // lineStartFailed is the line over the composer while the Daemon is gone
@@ -138,161 +132,5 @@ func (a *App) dropped() {
 			})
 			a.iconButton("dismiss-dropped", iconClose, "Dismiss").OnClick(a.clearDropped)
 		})
-	})
-}
-
-// semantic is what the Agent reported in the open conversation, and none
-// in a new one. A binding that calls it follows the conversation's Events.
-func (a *App) semantic() timeline.Semantic {
-	if cv := a.conv(); cv != nil {
-		return cv.shown().Semantic
-	}
-	return timeline.Semantic{}
-}
-
-// numberedStep is a step of the progress with its place among the steps,
-// which keys its row.
-type numberedStep struct {
-	at   int
-	step timeline.Step
-}
-
-// progress builds the Agent's progress: the steps it reported, one to a
-// line, under a line with how many are done. It shows while the Agent's list
-// has a step, and only the person folds it to one line.
-func (a *App) progress() {
-	ui.Show(func() bool { return len(a.semantic().Steps) > 0 }, func() {
-		a.block().Children(func() {
-			open := func() bool {
-				cv := a.conv()
-				return cv != nil && !cv.folded.Get()
-			}
-			a.fold(folding{key: "progress", open: open}, a.progressHead, func() {
-				ui.Column().Style(s.Padding(0, blockPad, blockFoot, blockPad)).Children(func() {
-					a.steps()
-				})
-			})
-		})
-	})
-}
-
-// stepsShown is the most steps the progress shows at once.
-const stepsShown = 6
-
-// steps builds the steps of the progress. More than stepsShown scroll, and
-// fade toward an end with more. The one under way stands in the middle, and
-// the steps glide on as the Agent does.
-func (a *App) steps() {
-	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { a.step(n.step) }).RowHeight(stepRow)
-	list.RowStyle(s.Width(s.Fill))
-	list.Style(s.Height(func() float32 { return float32(min(len(a.semantic().Steps), stepsShown)) * stepRow }))
-	place := ui.NewScrollState()
-	list.TrackScroll(place)
-	fadeMore(list.Element, place, stepRow)
-	type reported struct{ now, of int }
-	ui.Watch(func() reported {
-		steps := a.semantic().Steps
-		return reported{stepNow(steps), len(steps)}
-	}, func(is, was reported) {
-		if was.of == 0 {
-			list.ScrollTo(is.now, s.Center)
-			return
-		}
-		list.ScrollTo(is.now, s.Center, foldMotion)
-	})
-}
-
-// stepNow is the place of the step under way, or else of the first one that
-// is not done, or of the last.
-func stepNow(steps []timeline.Step) int {
-	for i, st := range steps {
-		if st.State == timeline.StepState(contract.StepInProgress) {
-			return i
-		}
-	}
-	for i, st := range steps {
-		if st.State != timeline.StepState(contract.StepDone) {
-			return i
-		}
-	}
-	return max(0, len(steps)-1)
-}
-
-// numberedSteps is the steps of the open conversation, each with its place.
-func (a *App) numberedSteps() []numberedStep {
-	steps := a.semantic().Steps
-	out := make([]numberedStep, len(steps))
-	for i, st := range steps {
-		out[i] = numberedStep{i, st}
-	}
-	return out
-}
-
-// progressHead builds the first line of the progress: its name, or the step
-// under way when it is folded, then the steps done and the fold, whose
-// chevron turns as far as shown says the steps are open.
-func (a *App) progressHead(shown *ui.Animated) {
-	now := func() (string, bool) {
-		cv := a.conv()
-		if cv == nil || !cv.folded.Get() {
-			return "", false
-		}
-		return current(a.semantic())
-	}
-	title := func() string {
-		if label, ok := now(); ok {
-			return label
-		}
-		return "Progress"
-	}
-	count := func() string {
-		sem := a.semantic()
-		return fmt.Sprintf("%d of %d", sem.Done(), len(sem.Steps))
-	}
-	turn := func() float32 { return halfTurn * (1 - shown.Get()) }
-	ui.ButtonBase().Key("progress-head").Label("Progress").Style(s.Height(blockHead), s.Padding(0, blockPad, 0, blockPad)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
-				s.When(func() bool { _, ok := now(); return ok }, s.TextColor(a.look.text)))
-			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-			ui.Icon(iconFold).Style(s.Width(iconSize-3), s.Height(iconSize-3), s.TextColor(a.look.muted), s.Rotate(turn))
-		})
-	}).OnClick(func() {
-		if cv := a.conv(); cv != nil {
-			cv.folded.Set(!cv.folded.Peek())
-		}
-	})
-}
-
-// halfTurn is how far the progress's chevron turns as its steps open, in
-// degrees: down while folded, up while open.
-const halfTurn = 180
-
-// current is the label of the step under way.
-func current(sem timeline.Semantic) (string, bool) {
-	for _, st := range sem.Steps {
-		if st.State == timeline.StepState(contract.StepInProgress) {
-			return st.Label, true
-		}
-	}
-	return "", false
-}
-
-// step builds one step: a mark of its state and its label. A done step is
-// struck through, and the step under way is set heavier.
-func (a *App) step(st timeline.Step) {
-	mark, ink := iconTodo, a.look.text2
-	var stress s.Attr
-	switch st.State {
-	case timeline.StepState(contract.StepDone):
-		mark, ink, stress = iconDone, a.look.muted, s.Strikethrough(true)
-	case timeline.StepState(contract.StepInProgress):
-		mark, ink, stress = iconNow, a.look.text, s.FontWeight(s.Weight(weightMedium))
-	case timeline.StepState(contract.StepBlocked):
-		mark, ink = iconAlert, a.look.warn
-	}
-	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
-		ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(ink))
-		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), stress)
 	})
 }

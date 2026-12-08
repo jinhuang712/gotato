@@ -51,8 +51,6 @@ type conversation struct {
 	// whose fold the person turned and that still move.
 	open *ui.Set[string]
 	held map[string]bool
-	// folded says the person folded the progress.
-	folded *ui.Signal[bool]
 	// down says the connection to the Daemon dropped.
 	down *ui.Signal[bool]
 	// problem is what the last message could not do, shown over the composer.
@@ -83,7 +81,7 @@ type feed struct {
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
 		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), version: ui.NewSignal(models.MessageID("")), found: ui.NewSignal(foundRow{}),
-		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
+		held: map[string]bool{}, down: ui.NewSignal(false), problem: ui.NewSignal(""),
 	}
 }
 

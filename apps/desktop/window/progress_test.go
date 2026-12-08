@@ -9,6 +9,11 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// worksOn has the Agent report one step, which is under way.
+func (k *talk) worksOn(label string) {
+	k.updates(contract.SessionUpdate{Title: "A task", Steps: []contract.Step{{Label: label, State: contract.StepInProgress}}})
+}
+
 // reports has the Agent report n steps, with done of them done and the next
 // one under way.
 func (k *talk) reports(n, done int) {
@@ -23,6 +28,11 @@ func (k *talk) reports(n, done int) {
 		}
 		update.Steps = append(update.Steps, contract.Step{Label: fmt.Sprint("Step ", i+1), State: state})
 	}
+	k.updates(update)
+}
+
+// updates has the Agent make one call of update_session.
+func (k *talk) updates(update contract.SessionUpdate) {
 	k.calls++
 	id := models.ToolCallID(fmt.Sprint("call-", k.calls))
 	c := call(k.t, string(id), contract.ToolUpdateSession, update)

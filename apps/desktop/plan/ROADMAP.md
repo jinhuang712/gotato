@@ -133,7 +133,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ A web address in a reply opens in the browser, held by a test since 2026-12-08.
 - ✅ A selection dragged through a reply and copied, and a conversation of 1,000 messages, each with a test since 2026-12-08.
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.
-- ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
+- ✅ The progress stays as the Agent reported it when a Run settles, the person alone makes it smaller, and the Agent can clear it, since 2026-12-08.
 - A conversation read from the top of the screen, as the maintainer described it on 2026-12-08, in three steps in their order: what a reply's text is, commentary or the answer, told by the model layer and the runtime (✅ 2026-12-08); what the Agent does now, worked out in the harness and not in the window (✅ 2026-12-08); and the scrolling built on both (✅ 2026-12-08, offscreen and with a real model; a person is yet to see it move on a lit screen).
 - ✅ How the conversation window looks, since 2026-12-08: the maintainer picked the opening lines, how they are typed and their size, and left the place of the composer and the rest to the agent. [specs/UIUX.md](../specs/UIUX.md#typography-theme-and-performance-targets) holds the sizes of `S1` and `S2` and the colors of states.
 - ✅ An outline of the person's messages at the left of the conversation, with a button to the message before and one to the next, since 2026-12-08, as the maintainer picked it on sheets; offscreen alone.
@@ -250,7 +250,7 @@ A person sees in plain words what the model sees and what it costs, and a develo
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), with MCP servers and sub-agents once the harness has them.
 - ✅ What a compaction kept, the cost of its own request, and the count of the changed files a command does not name, since 2026-12-08.
-- ✅ The card of the Context, in three sizes, in the right sidebar or over the composer, since 2026-12-09.
+- ✅ The cards of the Context and of the progress, in three sizes, in the right sidebar or over the composer, since 2026-12-09.
 - [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 

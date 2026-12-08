@@ -112,8 +112,8 @@ const (
 )
 
 // folding is one fold: key names it among its siblings, open says whether
-// it is open, which the fold follows, and cv, when not nil, is the
-// conversation whose place holds while a fold the person turned moves.
+// it is open, which the fold follows, and cv is the conversation whose place
+// holds while a fold the person turned moves.
 type folding struct {
 	key  string
 	open func() bool
@@ -148,9 +148,6 @@ func (a *App) fold(f folding, head func(shown *ui.Animated), body func()) {
 			}))
 		})
 	})
-	if f.cv == nil {
-		return
-	}
 	// [IMPORTANT] a fold the person turned keeps the line they clicked
 	// under the pointer: without it a list that follows its end slides as
 	// the fold grows.

@@ -27,8 +27,14 @@ var (
 	cardSizes  = []string{cardSmall, cardMedium, cardLarge}
 )
 
-// cardContext names the card of the model's Context.
-const cardContext = "context"
+// The cards: the model's Context, and the Agent's progress.
+const (
+	cardContext  = "context"
+	cardProgress = "progress"
+)
+
+// cardNames are the cards, in the order they stand in.
+var cardNames = []string{cardContext, cardProgress}
 
 // The measures of a card, in points.
 const (
@@ -66,15 +72,20 @@ func knownCards(cards []CardPref) []CardPref {
 	})
 }
 
-// card is where a card stands and its size: large and in the sidebar until
-// the person says otherwise.
+// card is where a card stands and its size. Until the person says otherwise
+// it is large, and the progress stands over the composer and any other card
+// in the sidebar.
 func (p Prefs) card(name string) CardPref {
 	for _, c := range p.Cards {
 		if c.Name == name {
 			return c
 		}
 	}
-	return CardPref{Name: name, Place: placeSidebar, Size: cardLarge}
+	place := placeSidebar
+	if name == cardProgress {
+		place = placeComposer
+	}
+	return CardPref{Name: name, Place: place, Size: cardLarge}
 }
 
 // setCard keeps where the person put a card and the size they gave it. A
@@ -94,13 +105,14 @@ func (a *App) setCard(card CardPref) {
 var cardEdge = s.Of(s.Radius(radiusControl), s.BorderWidth(1), s.BorderColor(colors.line2))
 
 // cardShape is the shape of a card of one size in one place. A small card
-// over the composer is one line.
+// over the composer is one line, and in a line too long for its cards the
+// progress gives way, since the Agent's step is as long as it wrote it.
 func cardShape(card CardPref) s.Attr {
 	switch {
 	case card.Size != cardSmall:
-		return s.Of(cardEdge, s.Padding(cardPadY, cardPadX))
+		return s.Of(cardEdge, s.Width(s.Fill), s.Padding(cardPadY, cardPadX))
 	case card.Place == placeComposer:
-		return s.Of(cardEdge, s.Height(controlHeight), s.Padding(0, smallPad))
+		return s.Of(cardEdge, s.Height(controlHeight), s.Padding(0, smallPad), s.MinWidth(0), s.NoShrink(card.Name != cardProgress))
 	default:
 		return s.Of(cardEdge, s.Width(cardHalf), s.Height(cardLow), s.Padding(cardPadY, cardPadX))
 	}
@@ -164,22 +176,58 @@ func (a *App) cardTitle(title string, fact func() string, ink s.Color) {
 	})
 }
 
-// cardsOver builds the cards the person put over the composer, of the sizes
-// given, while a conversation is open.
-func (a *App) cardsOver(sizes ...string) {
-	type docked struct {
+// cardFigure builds what a small card of the sidebar shows: its name, and
+// under it one figure in the color ink, and what it is of.
+func (a *App) cardFigure(title, figure, of string, ink s.Color) {
+	a.cardTitle(title, func() string { return "" }, a.look.muted)
+	ui.Spacer()
+	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
+		ui.Text(figure).Style(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.TextColor(ink), s.SingleLine(true))
+		ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
+	})
+}
+
+// cardStands reports whether a card stands in a place in one of the sizes,
+// and has something to say: the progress says nothing while the Agent
+// reported no step.
+func (a *App) cardStands(name, place string, sizes []string) bool {
+	card := a.prefs.Get().card(name)
+	if a.conv() == nil || card.Place != place || !slices.Contains(sizes, card.Size) {
+		return false
+	}
+	return name != cardProgress || len(a.semantic().Steps) > 0
+}
+
+// cardsIn builds the cards that stand in a place in one of the sizes, while
+// there is one. A medium or large card takes a line of its own, and small ones
+// stand side by side.
+func (a *App) cardsIn(place string, sizes ...string) {
+	stands := func(name string) bool { return a.cardStands(name, place, sizes) }
+	ui.Show(func() bool { return slices.ContainsFunc(cardNames, stands) }, func() {
+		// The small cards over the composer keep to one line.
+		wraps := place == placeSidebar || !slices.Contains(sizes, cardSmall)
+		ui.Row().Style(s.Wrap(wraps), s.Gap(overviewGap), s.Align(s.Start), s.NoShrink(true)).Children(func() {
+			for _, name := range cardNames {
+				ui.Show(func() bool { return stands(name) }, func() { a.card(name) })
+			}
+		})
+	})
+}
+
+// card builds a card of the open conversation, and builds it anew as another
+// conversation opens or the person gives it another size.
+func (a *App) card(name string) {
+	type drawn struct {
 		cv   *conversation
 		card CardPref
 	}
-	ui.DynamicOn(func() docked { return docked{a.conv(), a.prefs.Get().card(cardContext)} }, func(d docked) {
-		if d.cv == nil || d.card.Place != placeComposer || !slices.Contains(sizes, d.card.Size) {
-			return
+	ui.DynamicOn(func() drawn { return drawn{a.conv(), a.prefs.Get().card(name)} }, func(d drawn) {
+		switch {
+		case d.cv == nil:
+		case name == cardProgress:
+			a.progressCard(d.card)
+		default:
+			a.contextCard(d.cv, d.card)
 		}
-		// A row keeps a small card as wide as what it says.
-		line := ui.Column
-		if d.card.Size == cardSmall {
-			line = ui.Row
-		}
-		line().Children(func() { a.contextCard(d.cv, d.card) })
 	})
 }

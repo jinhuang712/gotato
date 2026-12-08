@@ -201,28 +201,29 @@ func TestARunShowsInTheWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Advance(snapSettle)
-	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 \u2212118", "Progress", "2 of 3", "The window now only draws"} {
+	for _, want := range []string{"Split chat.go so the window only draws", "apps/desktop/window/chat.go", "+42 \u2212118", "Progress", "2 / 3", "The window now only draws"} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}
 	}
 }
 
-// The progress stays open when the Run settles, as clearing it is the
-// Agent's own job, and only the person folds it, to one line.
-func TestOnlyThePersonFoldsTheProgress(t *testing.T) {
+// The progress keeps its size when the Run settles, as clearing it is the
+// Agent's own job, and only the person makes it smaller, from its menu.
+func TestOnlyThePersonSizesTheProgress(t *testing.T) {
 	r := newRigListing(t, sampleList)
 	r.sampled()
 	const step = "Move the state to session.go"
 	if !r.shows(step) {
-		t.Fatalf("the steps folded as the Run settled: %q", r.tt.Texts())
+		t.Fatalf("the steps left as the Run settled: %q", r.tt.Texts())
 	}
-	if err := r.tt.Click("Progress"); err != nil {
+	if err := r.tt.RightClick("Progress card"); err != nil {
 		t.Fatal(err)
 	}
+	r.pick("Medium")
 	r.tt.Advance(snapSettle)
 	if r.shows(step) {
-		t.Errorf("a click did not fold the steps: %q", r.tt.Texts())
+		t.Errorf("the medium card lists the steps: %q", r.tt.Texts())
 	}
 }
 

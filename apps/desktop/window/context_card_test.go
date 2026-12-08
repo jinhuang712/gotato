@@ -203,23 +203,6 @@ func TestContextFigure(t *testing.T) {
 	}
 }
 
-// A small card over the composer stands as far from the progress over it as
-// from the composer under it.
-func TestContextCardStandsEvenly(t *testing.T) {
-	r := newCardRig(t)
-	r.put(placeComposer, cardSmall)
-	card := r.box()
-	step, ok := r.tt.Find("Run the window tests")
-	if !ok {
-		t.Fatalf("no progress: %q", r.tt.Texts())
-	}
-	// The last step's text stands in the middle of its row.
-	over := card.Y - (step.Y + step.H/2 + stepRow/2 + blockFoot)
-	if over < gapLoose-1 || over > gapLoose+1 {
-		t.Errorf("the card stands %v under the progress, want %v", over, gapLoose)
-	}
-}
-
 func TestSnapshotContextCards(t *testing.T) {
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes {

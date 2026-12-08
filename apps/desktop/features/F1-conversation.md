@@ -15,7 +15,7 @@ F1: Conversation
 │   ├── F1.6.2: Interrupt — a message taken at once
 │   ├── F1.6.3: Stop — end the Run
 │   └── F1.6.4: FollowUp (Queue) — wait until the current Run settles
-├── F1.7: Live progress — step checklist and objective activity inside the conversation window
+├── F1.7: Live progress — the Agent's steps as a card over the composer or in the sidebar
 ├── F1.8: Go back and edit — an earlier message changed and sent again, in the same conversation
 ├── F1.9: Fork a conversation — a second conversation from an earlier message
 └── F1.10: References and quotes — what a reply rests on, and a part of the conversation pointed at
@@ -200,7 +200,9 @@ Sent again, an edited message goes to the end of its queue, and the person choos
 
 ## F1.7: Live progress
 
-During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither folds nor removes the list, when a Run settles or fails. The person folds it, and the Agent clears it by reporting an empty list.
+The progress is a card over the composer, which shows once the Agent reported a step. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither shrinks nor removes the list, when a Run settles or fails. The Agent clears it by reporting an empty list.
+
+The card has the sizes and places of every card ([F5.4: Session overview and progress](F5-inspection.md#f54-session-overview-and-progress)): the count of the steps done, the step under way, or every step. The maintainer picked the step under way for the medium size on a sheet on 2026-12-09, over a bar with a piece for each step, which says no more than the count. A click opens every step with its whole text, and the sizes took the place of the fold.
 
 A long list takes no more room than 6 steps: it scrolls, the step under way stands in the middle and the list glides on with it, and it fades toward an end with more. The maintainer picked this on a sheet on 2026-12-08 over folding what is done and what is far ahead into a line each.
 

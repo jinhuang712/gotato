@@ -5,7 +5,7 @@ F5: Inspection
 ├── F5.1: What a request holds — its parts and their size
 ├── F5.2: Compactions — what was taken out and what replaced it
 ├── F5.3: Usage and cost — tokens and money for each Turn
-└── F5.4: Session overview and progress — right Overview sidebar and conversation-window progress
+└── F5.4: Session overview and progress — cards in the right Overview sidebar or over the composer
 ```
 
 Inspection shows the person what the model is given and what it costs. It speaks in plain words first, such as how full the conversation is and what it has cost, and opens the detail a developer reads, such as the cache and the parts of a request, on demand. It reads what Gotato already reports about a Session and computes nothing of its own ([UI/UX spec](../specs/UIUX.md#3-right-inspector-drawer-cp10--f5), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
@@ -53,7 +53,7 @@ Each Turn shows the tokens it used, with the tokens read from the provider's cac
 
 ## F5.4: Session overview and progress
 
-The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M` for a `write` or an `edit`, and new, changed or deleted for a file a command changed, with a count of those past the 100 a command names), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Each is a card. A card comes in three sizes, stands in the sidebar or over the composer, and opens its details on a click, so a person keeps in view what they care about and no more. Live step-by-step `Progress` (`ProgressView`) sits inside the main conversation window during active Runs.
+The right `Overview` sidebar shows live resource and inspection state for the active Session: Context occupancy, Changed files (`+N -M` for a `write` or an `edit`, and new, changed or deleted for a file a command changed, with a count of those past the 100 a command names), Files read or referenced, active Skills, shared MCP server status, application-composed Sub-agents (tracked in `Session.Metadata` while keeping Gotato Runtime's Agent identity flat), and Background tasks. Each is a card. A card comes in three sizes, stands in the sidebar or over the composer, and opens its details on a click, so a person keeps in view what they care about and no more. The progress is a card too, which stands over the composer until the person moves it ([F1.7: Live progress](F1-conversation.md#f17-live-progress)).
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../../../docs/harness/DESIGNS.md#7-gotato-runtime-through-its-public-api-only)

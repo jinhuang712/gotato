@@ -211,7 +211,7 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	v.until("Haiku 5.5")
 	v.tt.Type("Greet the world in notes.txt")
 	v.tt.Key(0, ui.KeyEnter)
-	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "Worked", "1 of 2")
+	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "Worked", "1 / 2")
 	if err := v.tt.Click("Worked"); err != nil {
 		t.Fatal(err)
 	}
