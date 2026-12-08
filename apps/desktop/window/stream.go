@@ -107,17 +107,32 @@ const edgeFade = 16
 // list's height as it changes.
 func fadeEdges(list ui.Element) {
 	size := list.Size()
-	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
-		if h <= 2*edgeFade {
-			list.Mask()
-			return
-		}
-		solid := s.RGB(0, 0, 0)
-		at := float32(edgeFade) / h
-		list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
-			{Color: s.Transparent}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: s.Transparent, At: 1},
-		}}})
-	})
+	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) { maskEnds(list, h, edgeFade, 1, 1) })
+}
+
+// fadeMore fades a list out over reach toward an end with more past it. An
+// end that is in view stays clear, and the fade comes as the list scrolls
+// away from it.
+func fadeMore(list ui.Element, place *ui.ScrollState, reach float32) {
+	type ends struct{ height, over, under float32 }
+	size := list.Size()
+	ui.Watch(func() ends {
+		return ends{size.Get().Height, min(place.Y()/reach, 1), min((place.MaxY()-place.Y())/reach, 1)}
+	}, func(e, _ ends) { maskEnds(list, e.height, reach, e.over, e.under) })
+}
+
+// maskEnds fades a list of the given height over reach at both ends: at 1
+// nothing is left at the very edge, and at 0 nothing fades.
+func maskEnds(list ui.Element, height, reach, over, under float32) {
+	if height <= 2*reach {
+		list.Mask()
+		return
+	}
+	solid := s.RGB(0, 0, 0)
+	at := reach / height
+	list.Mask(ui.Mask{Image: ui.LinearGradient{Angle: straightDown, Stops: []ui.GradientStop{
+		{Color: solid.Alpha(1 - over)}, {Color: solid, At: at}, {Color: solid, At: 1 - at}, {Color: solid.Alpha(1 - under), At: 1},
+	}}})
 }
 
 // straightDown is the angle of a gradient from top to bottom, in degrees.

@@ -41,10 +41,9 @@ const (
 	// dockRest is the height of the dock with an empty composer alone.
 	dockRest = 132
 	// outlineWidth is the width of the list of the messages, and outlineRows
-	// the most rows it shows at once, an odd number, so that whole rows
-	// stand around the one in the middle.
+	// the most rows it shows at once.
 	outlineWidth = 280
-	outlineRows  = 9
+	outlineRows  = 10
 )
 
 // How long the pointer rests on the outline before the list opens, so that
@@ -271,7 +270,7 @@ func (o *outline) hover() func(in bool) {
 
 // outlineList builds the list of the messages, each as its first line. It
 // opens with the one whose line is under the pointer in the middle, which is
-// filled, or else the one in view.
+// filled, or else the one in view, and fades toward an end with more.
 func (a *App) outlineList(o *outline) {
 	list := ui.List(o.asked.Get, func(in int) int { return in }, func(in int, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
@@ -284,9 +283,13 @@ func (a *App) outlineList(o *outline) {
 			})
 	}).RowHeight(menuRow)
 	list.Style(s.Height(func() float32 { return float32(min(len(o.asked.Get()), outlineRows)) * menuRow }))
+	place := ui.NewScrollState()
+	list.TrackScroll(place)
+	fadeMore(list.Element, place, menuRow)
 	ui.Watch(o.lit.Get, func(lit, _ int) {
 		if lit >= 0 {
-			list.ScrollTo(lit, 0)
+			// With a row on either side, it is clear of the fade.
+			list.Reveal(lit, -menuRow, 3*menuRow)
 		}
 	})
 	// The watch scrolls as it is made, and the last scroll counts.

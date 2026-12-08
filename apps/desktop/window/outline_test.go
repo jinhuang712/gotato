@@ -167,6 +167,13 @@ func TestALongConversationGlidesAtOnce(t *testing.T) {
 			t.Errorf("the list does not show %q: %q", want, k.tt.Texts())
 		}
 	}
+	// The row of the first line has one over it, so that it does not fade.
+	k.tt.MoveTo(ui.Point{X: lines.X + lines.W/2, Y: lines.Y + 1})
+	k.rest()
+	over, lit, next := place(t, k.tt, "Question 53"), place(t, k.tt, "Question 54"), place(t, k.tt, "Question 55")
+	if lit-over != menuRow || next-lit != menuRow {
+		t.Errorf("the rows stand at %v, %v and %v", over, lit, next)
+	}
 }
 
 // The outline stays where it is as the composer grows.
