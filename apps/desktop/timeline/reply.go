@@ -1,24 +1,41 @@
 package timeline
 
 import (
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// reply is one model reply being folded: its thinking and reply Items, and
-// the text its kept parts add up to.
+// reply is one model reply being folded: its thinking Item, a reply Item for
+// each stretch of one phase, and the text its kept parts add up to.
 type reply struct {
 	id            models.MessageID
 	thinking      *Item
-	text          *Item
+	pieces        []piece
 	started       time.Time
-	kept          string
+	kept          []said
 	keptReasoning string
 	thought       bool
-	streaming     bool
-	done          bool
+	// called says the model began a tool call, so a text with no phase of its
+	// own is commentary.
+	called    bool
+	streaming bool
+	done      bool
+}
+
+// piece is a reply Item and the phase its provider gave it, if any.
+type piece struct {
+	item  *Item
+	given models.TextPhase
+}
+
+// said is a stretch of what a reply says to the person: its text, the phase
+// its provider gave it, and what it is.
+type said struct {
+	text         string
+	given, phase models.TextPhase
 }
 
 func (s *State) replyFor(id models.MessageID) *reply {
@@ -43,6 +60,9 @@ func (s *State) reasoningDelta(e core.ReasoningDelta) bool {
 	if r.done {
 		return false
 	}
+	if e.Phase == models.TextPhaseCommentary {
+		return s.say(r, e.Text, e.Phase, e.Time)
+	}
 	item := s.thinkingItem(r, e.Time)
 	item.Text += e.Text
 	item.Streaming = true
@@ -56,13 +76,61 @@ func (s *State) textDelta(e core.TextDelta) bool {
 	if r.done {
 		return false
 	}
-	s.endThinking(r, e.Time)
-	item := s.replyItem(r, e.Time)
-	item.Text += e.Text
+	if e.Text == "" {
+		return r.name(e.Phase)
+	}
+	return s.say(r, e.Text, e.Phase, e.Time)
+}
+
+// say adds a delta of what the reply says to the person: to its last piece,
+// or to a new one when the provider gives it another phase.
+func (s *State) say(r *reply, text string, given models.TextPhase, at time.Time) bool {
+	s.endThinking(r, at)
+	if n := len(r.pieces); n == 0 || r.pieces[n-1].given != given {
+		s.addPiece(r, given, at)
+	}
+	item := r.pieces[len(r.pieces)-1].item
+	item.Text += text
 	item.Streaming = true
 	r.streaming = true
 	s.open = r
 	return true
+}
+
+// name gives the last piece the phase its provider named only after its text.
+func (r *reply) name(phase models.TextPhase) bool {
+	n := len(r.pieces)
+	if phase == "" || n == 0 || r.pieces[n-1].given != "" {
+		return false
+	}
+	last := &r.pieces[n-1]
+	last.given, last.item.Phase = phase, phase
+	return true
+}
+
+// toolCallOpened ends the thinking and the text before the call the model
+// begins to write, and says what that text was.
+func (s *State) toolCallOpened(e core.ToolCallOpened) bool {
+	r := s.replyFor(e.MessageID)
+	if r.done {
+		return false
+	}
+	r.called, r.streaming = true, true
+	s.open = r
+	s.endThinking(r, e.Time)
+	for _, p := range r.pieces {
+		p.item.Streaming = false
+		p.item.Phase = r.phaseOf(p.given)
+	}
+	return true
+}
+
+// phaseOf is what a text of the reply is as far as it is known now.
+func (r *reply) phaseOf(given models.TextPhase) models.TextPhase {
+	if given == "" && r.called {
+		return models.TextPhaseCommentary
+	}
+	return given
 }
 
 // replyPartKept takes the text the kept parts add up to when it is longer than
@@ -72,8 +140,7 @@ func (s *State) replyPartKept(e core.ReplyPartKept) bool {
 	if r.done {
 		return false
 	}
-	r.kept += e.Text
-	r.keptReasoning += e.Reasoning
+	r.keep(e)
 	r.streaming = true
 	s.open = r
 	changed := false
@@ -81,28 +148,57 @@ func (s *State) replyPartKept(e core.ReplyPartKept) bool {
 		item := s.thinkingItem(r, e.Time)
 		item.Text, item.Streaming, changed = r.keptReasoning, true, true
 	}
-	if r.kept != "" && (r.text == nil || len(r.kept) > len(r.text.Text)) {
-		item := s.replyItem(r, e.Time)
-		item.Text, item.Streaming, changed = r.kept, true, true
+	for i, k := range r.kept {
+		if i == len(r.pieces) {
+			s.addPiece(r, k.given, e.Time)
+		}
+		p := r.pieces[i]
+		if p.given == k.given && len(k.text) > len(p.item.Text) {
+			s.endThinking(r, e.Time)
+			p.item.Text, p.item.Streaming, changed = k.text, i == len(r.kept)-1, true
+		}
 	}
 	return changed
+}
+
+// keep adds a kept part to what the parts before it add up to.
+func (r *reply) keep(e core.ReplyPartKept) {
+	text := e.Text
+	if e.Phase == models.TextPhaseCommentary {
+		text = e.Reasoning + text
+	} else {
+		r.keptReasoning += e.Reasoning
+	}
+	if text == "" {
+		return
+	}
+	if n := len(r.kept); n == 0 || r.kept[n-1].given != e.Phase {
+		r.kept = append(r.kept, said{given: e.Phase})
+	}
+	r.kept[len(r.kept)-1].text += text
 }
 
 // finishReply sets a reply's final text and reasoning from its Message, and
 // makes an Item for each of its tool calls.
 func (s *State) finishReply(m models.Message, model string, cutOff bool, at time.Time) bool {
 	r := s.replyFor(m.ID)
-	if reasoning := models.ReasoningOf(m); reasoning != "" || r.thinking != nil {
+	if reasoning := thinkingOf(m); reasoning != "" || r.thinking != nil {
 		item := s.thinkingItem(r, at)
 		item.Text = reasoning
 	}
-	if text := models.TextOf(m); text != "" || r.text != nil {
-		item := s.replyItem(r, at)
-		item.Text = text
-		item.CutOff = cutOff
+	told := saidIn(m)
+	for len(r.pieces) < len(told) {
+		s.addPiece(r, told[len(r.pieces)].given, at)
 	}
-	for _, item := range []*Item{r.thinking, r.text} {
-		if item != nil && model != "" {
+	for i, p := range r.pieces {
+		var final said
+		if i < len(told) {
+			final = told[i]
+		}
+		p.item.Text, p.item.Phase, p.item.CutOff = final.text, final.phase, cutOff
+	}
+	for _, item := range r.items() {
+		if model != "" {
 			item.Model = model
 		}
 	}
@@ -111,6 +207,40 @@ func (s *State) finishReply(m models.Message, model string, cutOff bool, at time
 		s.toolCalled(c, at)
 	}
 	return true
+}
+
+// thinkingOf is the reasoning of m that the model wrote for itself.
+func thinkingOf(m models.Message) string {
+	var b strings.Builder
+	for _, p := range m.Parts {
+		if p.Kind == models.ContentKindReasoning && p.Phase != models.TextPhaseCommentary {
+			b.WriteString(p.Text)
+		}
+	}
+	return b.String()
+}
+
+// saidIn is what m says to the person, one stretch for each phase its provider
+// gave in a row: its text, and the notes a provider keeps with the reasoning,
+// each a paragraph of its own.
+func saidIn(m models.Message) []said {
+	var out []said
+	for _, p := range m.Parts {
+		note := p.Kind == models.ContentKindReasoning && p.Phase == models.TextPhaseCommentary
+		if p.Text == "" || (p.Kind != models.ContentKindText && !note) {
+			continue
+		}
+		n := len(out)
+		switch {
+		case n == 0 || out[n-1].given != p.Phase:
+			out = append(out, said{text: p.Text, given: p.Phase, phase: m.PhaseOf(p)})
+		case note:
+			out[n-1].text += "\n\n" + p.Text
+		default:
+			out[n-1].text += p.Text
+		}
+	}
+	return out
 }
 
 // closeOpen ends the reply in flight, if any: a reply ends at the next
@@ -123,10 +253,8 @@ func (s *State) closeOpen(at time.Time) {
 
 func (s *State) endReply(r *reply, at time.Time) {
 	s.endThinking(r, at)
-	for _, item := range []*Item{r.thinking, r.text} {
-		if item != nil {
-			item.Streaming = false
-		}
+	for _, item := range r.items() {
+		item.Streaming = false
 	}
 	r.streaming = false
 	r.done = true
@@ -135,9 +263,26 @@ func (s *State) endReply(r *reply, at time.Time) {
 	}
 }
 
-// endThinking fixes how long the reply thought, once.
+// items are the Items of the reply.
+func (r *reply) items() []*Item {
+	var out []*Item
+	if r.thinking != nil {
+		out = append(out, r.thinking)
+	}
+	for _, p := range r.pieces {
+		out = append(out, p.item)
+	}
+	return out
+}
+
+// endThinking ends the reply's thinking as something follows it, and fixes how
+// long it thought, once.
 func (s *State) endThinking(r *reply, at time.Time) {
-	if r.thought || r.thinking == nil {
+	if r.thinking == nil {
+		return
+	}
+	r.thinking.Streaming = false
+	if r.thought {
 		return
 	}
 	r.thought = true
@@ -146,20 +291,27 @@ func (s *State) endThinking(r *reply, at time.Time) {
 	}
 }
 
-// thinkingItem returns the reply's thinking Item, made before its reply Item.
+// thinkingItem returns the reply's thinking Item, made before its first piece.
 func (s *State) thinkingItem(r *reply, at time.Time) *Item {
 	if r.thinking == nil {
+		var first *Item
+		if len(r.pieces) > 0 {
+			first = r.pieces[0].item
+		}
 		item := &Item{Kind: ItemThinking, At: r.at(at)}
-		r.thinking = s.insertBefore(item, "thinking:"+string(r.id), r.text)
+		r.thinking = s.insertBefore(item, "thinking:"+string(r.id), first)
 	}
 	return r.thinking
 }
 
-func (s *State) replyItem(r *reply, at time.Time) *Item {
-	if r.text == nil {
-		r.text = s.add(&Item{Kind: ItemReply, At: r.at(at)}, "reply:"+string(r.id))
+// addPiece starts the next piece of what the reply says to the person, which
+// ends the one before it.
+func (s *State) addPiece(r *reply, given models.TextPhase, at time.Time) {
+	if n := len(r.pieces); n > 0 {
+		r.pieces[n-1].item.Streaming = false
 	}
-	return r.text
+	item := s.add(&Item{Kind: ItemReply, At: r.at(at), Phase: r.phaseOf(given)}, "reply:"+string(r.id))
+	r.pieces = append(r.pieces, piece{item: item, given: given})
 }
 
 // at returns the time of the reply's reply_started, or fallback when none

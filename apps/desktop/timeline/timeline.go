@@ -56,6 +56,11 @@ type Item struct {
 	Text string
 	// Streaming is set on a thinking or reply Item while deltas still arrive.
 	Streaming bool
+	// Phase says what a reply Item is to the person: commentary on the way, or
+	// the answer. It is empty while a text that its provider gave no phase
+	// streams, until the model begins a tool call or the reply ends, and on
+	// such a text of a reply that was cut off.
+	Phase models.TextPhase
 	// Elapsed is how long a thinking Item thought: from reply_started to the
 	// first text delta or the end of the reply.
 	Elapsed time.Duration

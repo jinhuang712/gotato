@@ -102,6 +102,8 @@ func (s *State) applyConversation(e core.Event) bool {
 		return s.reasoningDelta(e)
 	case core.TextDelta:
 		return s.textDelta(e)
+	case core.ToolCallOpened:
+		return s.toolCallOpened(e)
 	case core.ReplyPartKept:
 		return s.replyPartKept(e)
 	case core.ReplyEnded:
