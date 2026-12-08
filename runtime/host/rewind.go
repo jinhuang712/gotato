@@ -15,13 +15,18 @@ type RewindRequest struct {
 	// while it went (Send) is refused with invalid_argument, and so is a
 	// Message the Session's log does not hold, such as one a fork inherited.
 	Before models.MessageID
+	// After is a user Message as Before is, set in its place: the Session
+	// stands as it did once the Run that Message started had ended, before
+	// another Run followed or the Session went back. So a Session that went
+	// back goes on again from the end of a part it left behind.
+	After models.MessageID
 	// DropNotices are the kinds of notice that do not wait again, for a
 	// caller that writes them anew for the Run to come.
 	DropNotices []string
 }
 
 // Rewind takes a Session back to where it stood before an earlier user
-// Message, so the next Run goes on from there: the model is sent what it was
+// Message, or after the Run that one started, so the next Run goes on from there: the model is sent what it was
 // sent then, also when a compaction has closed that Message since. The Session
 // stays the same one. What came after that point is left behind: it stays in
 // the Record, no model is sent it, and a session_rewound Event says where it
@@ -63,7 +68,7 @@ func (r *Runner) rewindLocked(ctx context.Context, request RewindRequest) (core.
 	if err != nil {
 		err = storeFailureOf(ctx, err)
 	} else {
-		rewound, err = rewindRecord(s, entries, request.Before, request.DropNotices)
+		rewound, err = rewindRecord(s, entries, request.Before, request.After, request.DropNotices)
 	}
 	if releaseErr := r.releaseWriter(ctx, writer); releaseErr != nil {
 		return core.SessionRewound{}, releaseErr

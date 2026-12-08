@@ -31,7 +31,7 @@ Features
 │   ├── ✅ F2.4: Your own metadata — keys under gotato. are refused
 │   ├── ✅ F2.5: Delete a Session
 │   ├── ✅ F2.6: Read a Session — its Record and its Events
-│   └── ✅ F2.7: Go back in a Session — on from before an earlier message, in the same Session
+│   └── ✅ F2.7: Go back in a Session — on from before an earlier message, or from the end of a part it left, in the same Session
 ├── ✅ F3: Agent profiles and tasks — define once, use again
 │   ├── ✅ F3.1: Agent profiles — the whole definition of a kind of Agent
 │   │   ├── ✅ F3.1.1: Register inline — in your code
@@ -458,7 +458,7 @@ A Session goes back to where it stood before an earlier user message, and its ne
 
 - A user rewords a question they asked an hour ago, and the conversation goes on from there as if the first wording had not been sent.
 
-- What came after that point stays in the Record and reaches no model; a Segment closed later reads back without it. A Session can also go back to a message in a part it had left.
+- What came after that point stays in the Record and reaches no model; a Segment closed later reads back without it. A Session can also go back to a message in a part it had left, and to the end of such a part: it names the message that started the last Run there, and stands as it did once that Run had ended, with a compaction since and the notices that waited then.
 - The history, the loaded tools and the waiting notices are those of that time. The metadata, the Agent, the usage and the count of Runs stay as they are now, and a notice that came later and was not sent is dropped.
 - Only a message that started a Run can be gone back to. Any other, and one that only the parent of a fork by reference holds, is refused with `invalid_argument`.
 - What a tool changed outside the Session is not undone.

@@ -620,7 +620,8 @@ type CompactionEnded struct {
 }
 
 // SessionRewound is published when a Session goes back to where it stood
-// before an earlier user Message (host.Runner.Rewind). It is a Checkpoint: it
+// before an earlier user Message, or after the Run that one started
+// (host.Runner.Rewind). It is a Checkpoint: it
 // holds the Segments by number and the Messages the Context held then, so a
 // load that starts here needs nothing before it.
 //
@@ -631,8 +632,10 @@ type SessionRewound struct {
 	Instance string `json:"instance,omitempty"`
 	Epoch    uint64 `json:"epoch,omitempty"`
 	// Before is the user Message the Session went back to. It is left behind
-	// too, with the Run it started.
-	Before models.MessageID `json:"before"`
+	// too, with the Run it started. After is the one whose Run the Session
+	// went back to the end of, which is kept. One of the two is set.
+	Before models.MessageID `json:"before,omitempty"`
+	After  models.MessageID `json:"after,omitempty"`
 	// Kept is the number of the last Event that is still part of the history.
 	Kept uint64 `json:"kept"`
 	// Messages, Segments, Tail, LoadedTools, Notices and LastRunEnd are as

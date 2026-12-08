@@ -93,6 +93,15 @@ func (r *rewindRig) backTo(before models.MessageID, drop ...string) {
 	}
 }
 
+// backAfter goes back to the end of the Run of the user Message with a text.
+func (r *rewindRig) backAfter(text string) {
+	r.t.Helper()
+	after := r.message(text)
+	if rewound, err := r.runner.Rewind(context.Background(), host.RewindRequest{SessionID: r.id, After: after}); err != nil || rewound.After != after {
+		r.t.Fatalf("rewind to after %q = %+v, %v", text, rewound, err)
+	}
+}
+
 // waiting are the texts of the notices that wait in the Record.
 func (r *rewindRig) waiting() []string {
 	r.t.Helper()
@@ -367,5 +376,66 @@ func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
 	}
 	if _, err := runner.Rewind(context.Background(), host.RewindRequest{SessionID: id, Before: "x"}); !models.IsCode(err, host.CodeDraining) {
 		t.Errorf("rewind on a draining Runner = %v", err)
+	}
+}
+
+// A Session that went back goes on from the end of the part it left: the model
+// is sent what it would have been sent there, also when that part was
+// compacted, with the notice that waited. The part it leaves now can be gone
+// on with in the same way.
+func TestRewindGoesOnFromTheEndOfAPartLeftBehind(t *testing.T) {
+	for _, compacted := range []bool{false, true} {
+		t.Run(fmt.Sprint("compacted ", compacted), func(t *testing.T) {
+			rig := newRewindRig(t, nil)
+			rig.say("a", "b", "c")
+			if compacted {
+				rig.compact()
+			}
+			if _, err := rig.runner.Notice(context.Background(), host.NoticeRequest{SessionID: rig.id, Kind: "told", Text: "waits after c"}); err != nil {
+				t.Fatal(err)
+			}
+			want := contextOf(t, rig)
+			rig.back("b")
+			if got := rig.waiting(); len(got) != 0 {
+				t.Fatalf("before b these notices wait: %q", got)
+			}
+			rig.say("d")
+			other := contextOf(t, rig)
+			rig.backAfter("c")
+			if got := contextOf(t, rig); got != want {
+				t.Errorf("after c the model is sent\n%s\nwant\n%s", got, want)
+			}
+			if got := rig.waiting(); !slices.Equal(got, []string{"waits after c"}) {
+				t.Errorf("after c these notices wait: %q", got)
+			}
+			rig.backAfter("d")
+			if got := contextOf(t, rig); got != other {
+				t.Errorf("after d the model is sent\n%s\nwant\n%s", got, other)
+			}
+		})
+	}
+}
+
+// contextOf is what the Session's Record holds for the model.
+func contextOf(t *testing.T, rig *rewindRig) string {
+	t.Helper()
+	report, err := rig.runner.Inspect(context.Background(), rig.id, host.InspectConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(report.Request.Messages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// A Rewind takes one point: before a Message or after one.
+func TestRewindRefusesTwoPoints(t *testing.T) {
+	rig := newRewindRig(t, nil)
+	rig.say("a", "b")
+	_, err := rig.runner.Rewind(context.Background(), host.RewindRequest{SessionID: rig.id, Before: rig.message("b"), After: rig.message("a")})
+	if !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("Rewind = %v, want invalid_argument", err)
 	}
 }

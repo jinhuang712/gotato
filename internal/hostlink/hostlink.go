@@ -169,8 +169,9 @@ var (
 	// reads of the Messages, over 4.
 	EstimateTokens any
 	// Rewind is func(*record.Record, []record.Entry, models.MessageID,
-	// []string) (core.SessionRewound, error): it takes the Record back to where
-	// it stood before the user Message that started a Run, read from the
+	// models.MessageID, []string) (core.SessionRewound, error): it takes the
+	// Record back to where it stood before the Run that the first user Message
+	// started, or after the one that the second started, read from the
 	// Record's whole log, without the waiting notices of the kinds given.
 	Rewind any
 	// EntriesBefore is func([]record.Entry, models.MessageID)
