@@ -25,6 +25,11 @@ const (
 	RoutePrompt = "/daemon/v1/sessions/{id}/prompt"
 	// RouteMessages answers POST (Message) with a Sent.
 	RouteMessages = "/daemon/v1/sessions/{id}/messages"
+	// RouteMessage answers DELETE with a Withdrawn once the Steer or FollowUp
+	// {message} that waits for the Run of the Session {id} is taken back, and
+	// 409 invalid_state when it does not wait any more. An Interrupt cannot be
+	// taken back.
+	RouteMessage = "/daemon/v1/sessions/{id}/messages/{message}"
 	// RouteTitle answers POST (Rename) with 204 once the title the person
 	// gave is kept. The Agent's later reports do not replace it.
 	RouteTitle = "/daemon/v1/sessions/{id}/title"
@@ -234,6 +239,13 @@ type Sent struct {
 	// Text is a queued message as the model will read it, with the lines of
 	// its files.
 	Text string `json:"text,omitempty"`
+}
+
+// Withdrawn is the answer of DELETE RouteMessage.
+type Withdrawn struct {
+	// Text is the message as the model would have read it, with the lines of
+	// its files.
+	Text string `json:"text"`
 }
 
 // Catalog is what a new Run would be built from.

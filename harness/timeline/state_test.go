@@ -147,7 +147,24 @@ func TestQueue(t *testing.T) {
 	if len(dropped) != 2 || dropped[0].ID != "m2" || dropped[0].Text != "then Z" || dropped[0].Why != "run_ended" || dropped[1].Why != "queue_full" {
 		t.Fatalf("dropped = %+v", dropped)
 	}
+	s.Apply(core.MessageDropped{Header: q.stored(), MessageID: "m3", Source: core.MessageSourceFollowUp, Why: "withdrawn"})
+	if len(s.Queue()) != 0 || len(s.Dropped()) != 2 {
+		t.Fatalf("after m3 was taken back: queue %+v, dropped %+v", s.Queue(), s.Dropped())
+	}
 	wantKinds(t, s, timeline.ItemUser)
+}
+
+// A message with a file that is dropped keeps the file, to be sent again.
+func TestADroppedMessageKeepsItsFiles(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	file := contract.Attachment{Label: "File #1", Path: "/tmp/a.txt"}
+	s.NoteQueued("m1", contract.JoinAttachments("read [File #1]", []contract.Attachment{file}))
+	s.Apply(core.MessageQueued{Header: q.stored(), MessageID: "m1", Source: core.MessageSourceSteer})
+	s.Apply(core.MessageDropped{Header: q.stored(), MessageID: "m1", Source: core.MessageSourceSteer, Why: "run_ended"})
+	if got := s.Dropped(); len(got) != 1 || got[0].Text != "read [File #1]" || len(got[0].Files) != 1 {
+		t.Errorf("dropped = %+v", got)
+	}
 }
 
 func TestLedger(t *testing.T) {

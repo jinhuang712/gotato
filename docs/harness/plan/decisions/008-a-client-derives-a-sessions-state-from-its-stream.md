@@ -34,5 +34,5 @@ Three more things were open: what the window reads a Session through, where the 
 ## Consequences
 
 - A Session whose stream a Client has not read shows only what its metadata holds. The Daemon writes the title there when a Run starts.
-- A queued message cannot be taken back, edited or promoted, because the runtime has no call for it, so `QueueBar` shows the queue and offers no action on a line.
+- The stream names a queued message by its ID and holds no text of it, so a Client shows the text of the messages it sent itself. Since 2026-12-08 a Client takes one back by that ID, whoever sent it, and is answered with the text.
 - The Daemon's own routes are a contract of `apps/desktop`, apart from the runtime's.

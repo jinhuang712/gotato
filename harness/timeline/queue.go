@@ -53,18 +53,27 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	return true
 }
 
+// whyWithdrawn is the why of a message the person took back.
+const whyWithdrawn = "withdrawn"
+
 // messageDropped moves a waiting message to the dropped ones. A dropped
-// notice is not the Client's message, so it is not listed.
+// notice is not the Client's message, so it is not listed, and neither is a
+// message the person took back.
 func (s *State) messageDropped(id models.MessageID, source core.MessageSource, why string, at time.Time) bool {
-	q := Queued{ID: id, Source: source, At: at, Why: why, Text: s.takeNote(id)}
+	q := Queued{ID: id, Source: source, At: at}
 	if i := indexOf(s.queue, id); i >= 0 {
-		q.Text = s.queue[i].Text
-		q.At = s.queue[i].At
+		q = s.queue[i]
 		s.queue = slices.Delete(s.queue, i, i+1)
-	} else if source == core.MessageSourceNotice {
-		return false
+	} else {
+		q.Text, q.Files = contract.SplitAttachments(s.takeNote(id))
+		if source == core.MessageSourceNotice {
+			return false
+		}
 	}
-	s.dropped = append(s.dropped, q)
+	if why != whyWithdrawn {
+		q.Why = why
+		s.dropped = append(s.dropped, q)
+	}
 	return true
 }
 

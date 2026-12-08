@@ -82,6 +82,16 @@ func (h *Harness) queue(ctx context.Context, id string, m contract.Message) (con
 	return contract.Sent{MessageID: result.MessageID, Queued: result.Queued, Text: text}, nil
 }
 
+// withdraw answers DELETE RouteMessage.
+func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
+	message, err := h.runner.Withdraw(r.Context(), r.PathValue("id"), r.PathValue("message"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, contract.Withdrawn{Text: models.TextOf(message)})
+}
+
 // startRun starts a Run of the Session in a goroutine of the Harness and
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {

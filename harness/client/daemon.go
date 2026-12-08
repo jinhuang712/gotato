@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -51,6 +52,16 @@ func (c *Client) Prompt(ctx context.Context, session string, p contract.Prompt) 
 func (c *Client) Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error) {
 	var out contract.Sent
 	err := c.call(ctx, http.MethodPost, pathOf(contract.RouteMessages, session), m, &out)
+	return out, err
+}
+
+// Withdraw takes back a Steer or a FollowUp that waits for the Session's Run,
+// and returns its text. It fails with invalid_state when the message does not
+// wait any more.
+func (c *Client) Withdraw(ctx context.Context, session, message string) (contract.Withdrawn, error) {
+	var out contract.Withdrawn
+	path := strings.Replace(pathOf(contract.RouteMessage, session), "{message}", url.PathEscape(message), 1)
+	err := c.call(ctx, http.MethodDelete, path, nil, &out)
 	return out, err
 }
 

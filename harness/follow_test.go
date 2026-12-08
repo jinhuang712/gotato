@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -77,6 +78,31 @@ func (r *rig) send(id, kind, text string) (int, contract.Sent) {
 	var sent contract.Sent
 	status := r.do(http.MethodPost, path(contract.RouteMessages, id), contract.Message{Kind: kind, Text: text}, &sent)
 	return status, sent
+}
+
+// A message that waits is taken back with its text, once.
+func TestAQueuedMessageIsTakenBack(t *testing.T) {
+	g := newGates(answer("one"))
+	r := newRig(t, nil, withModel(g.model()))
+	s := r.create(t.TempDir())
+	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d", status)
+	}
+	eventually(t, "the model call", func() bool { return g.count() == 1 })
+	_, sent := r.send(s.ID, contract.MessageFollowUp, "and then")
+	back := strings.Replace(path(contract.RouteMessage, s.ID), "{message}", sent.MessageID, 1)
+	var got contract.Withdrawn
+	if status := r.do(http.MethodDelete, back, nil, &got); status != http.StatusOK || got.Text != "and then" {
+		t.Errorf("take back = %d %+v", status, got)
+	}
+	if status := r.do(http.MethodDelete, back, nil, nil); status != http.StatusConflict {
+		t.Errorf("take back twice = %d, want 409", status)
+	}
+	g.open(0)
+	eventually(t, "the run's end", func() bool { return !r.session(s.ID).Running })
+	if g.count() != 1 {
+		t.Errorf("%d model calls, want the one", g.count())
+	}
 }
 
 // While a Run the runtime started by itself is in flight (a Run failed with a
