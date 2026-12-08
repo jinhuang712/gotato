@@ -328,6 +328,7 @@ The Context's budgets count at the provider's rate, and a long Session stays lea
 
 - [I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)
 - [A soft ceiling for a model priced alike at every size](TODO.md#p2discussion-a-soft-ceiling-for-a-model-priced-alike-at-every-size), with its measurement on a real model.
+- [How compaction improves in the long term](TODO.md#p2discussion-how-compaction-improves-in-the-long-term)
 
 **Exit criteria:**
 
