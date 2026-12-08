@@ -70,14 +70,15 @@ func Serve(ctx context.Context, cfg Config) error {
 	if cfg.Log == nil {
 		cfg.Log = io.Discard
 	}
+	// A Daemon that was killed leaves its socket behind, and nothing else
+	// removes it: Clients would ask it again at each start. It goes before this
+	// Daemon's own socket appears, so who sees that one finds no dead one.
+	Sockets(cfg.RunDir)
 	listener, socket, err := listen(cfg.RunDir)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.Remove(socket) }()
-	// A Daemon that was killed leaves its socket behind, and nothing else
-	// removes it: Clients would ask it again at each start.
-	Sockets(cfg.RunDir)
 	server := &http.Server{Handler: cfg.Harness.Handler(), ReadHeaderTimeout: readHeaderTimeout}
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
