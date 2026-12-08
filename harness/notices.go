@@ -229,7 +229,7 @@ func (h *Harness) noteStop(ended core.RunEnded) {
 	}
 	// [LIVENESS] the letter is sent beside the watch: the runtime may hold it until the Session's next Run lets go, and the watch reads every Session.
 	h.letters.Go(func() {
-		// [LIMITATION] a letter the runtime refuses, or one whose Daemon stops before it is written, is lost: nothing keeps how far the Events were read.
+		// [LIMITATION] a letter the runtime refuses is lost while this Daemon lives; one its end cut off is written by the next Daemon (noteLostStop).
 		_ = h.office.Send(h.ctx, letter)
 	})
 }

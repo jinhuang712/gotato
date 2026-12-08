@@ -106,6 +106,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
+	h.noteLostStop(ctx, id)
 	if err := h.noteModelChange(ctx, id, f, model); err != nil {
 		release()
 		h.unreserve(id)
@@ -261,11 +262,13 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
 }
 
-// unreserve marks the Run of the Session as ended.
+// unreserve gives back a reservation that no launch took over.
 func (h *Harness) unreserve(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.clearRun(id)
+	// [LIVENESS] the reservation counted a goroutine that will not run, and Close would wait for it.
+	h.runs.Done()
 }
 
 // clearRun forgets the Run of the Session in flight; the caller holds mu.
@@ -284,8 +287,6 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 	}
 	release, err := h.cfg.Pin(models.SessionID(id), workspace)
 	if err != nil {
-		// [CONCURRENCY] the reservation counted a goroutine that will not run.
-		h.runs.Done()
 		return nil, err
 	}
 	if release == nil {
@@ -338,7 +339,7 @@ func firstLine(text string) string {
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
-		f.model, f.effort, f.ran = model, effort, true
+		f.model, f.effort, f.ran, f.here = model, effort, true, true
 		if title, ok := update[contract.SessionTitle]; ok {
 			f.title = title
 			if f.reported == title {

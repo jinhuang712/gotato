@@ -23,7 +23,7 @@ A fact happens, or a condition becomes true
                 └── the Context holds it as tagged text, after the Message it follows
 ```
 
-The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's two. The notice of a change of model is written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions.
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's two. The notice of a change of model is written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session.
 
 ## Stored Events that are facts
 
@@ -66,7 +66,7 @@ The Record keeps these 12 kinds, and a rebuild does not read them.
 | `tool_ended` | a tool call ends, with its status and time | nothing; the result carries the status |
 | `tool_result_spilled` | the whole text of a large result is moved out of the Context | the start of the result and a line that says how to read the rest |
 | `message_rejected` | a message is refused | nothing |
-| `abort_requested` | a stop of the Run is asked for | nothing of its own; a reply the stop cut is told by the notice `reply_cut_off`, and a call the stop cut carries the text `context canceled` |
+| `abort_requested` | a stop of the Run is asked for | nothing of its own; a reply the stop cut is told by the notice `reply_cut_off`, and a call the stop cut says so in its result |
 | `compaction_started` | a compaction begins | nothing |
 | `compaction_failed` | a compaction fails | nothing |
 | `extension_failed` | an extension fails | nothing |
@@ -118,7 +118,7 @@ The `continue` notice says where the reply stopped, since a model told only that
 | some text | "Your last reply hit the output limit mid-text. Go on exactly where the text stops, and repeat nothing." |
 | no text, or white space alone | "Your last reply hit the output limit before any text. Keep your reasoning short this time, then call a tool or write your answer, going on from any part already written above." |
 
-The notice of a stopped Run has two limits. Nothing keeps how far the harness has read the Events, so a Daemon that stops between a Run's end and the notice loses it. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
+A Daemon that stops between a Run's end and the notice, as one does whose own end stopped the Run, leaves the notice to the next Daemon. The Record says whether it is owed: the last Run ended as canceled, and no such notice waits for the next Run. The notice has two limits. The next Daemon reads the Record from its last Checkpoint, so it does not see a stopped Run that a compaction followed before the first Daemon stopped. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
 
 A change of effort, of rules or of skills is told to no model today, and no notice for it is decided.
 
@@ -132,7 +132,10 @@ Some facts reach the model as the text of a result and not as a notice, because 
 | the Instance stopped before the call started | "This tool call was not run: the instance stopped before it started." |
 | the call named a tool that was not loaded | "*The tool* was not loaded, so this call did not run. It is loaded now; call it again." |
 | the result was too large to keep in the Context | "[Result cut: *size*, *n* pages. Read it page by page with read_result(ref=*the ref*, page=1); the preview is only the start of page 1.]" |
-| the Run was stopped while the call ran | `context canceled`, the error's own text and not a sentence of ours, and after it what the tool returned, such as what a command had printed |
+| a stop of the Run was asked for while the call ran | "This tool call was stopped on request before it finished. It may have taken effect in part.", and after it what the tool returned, such as what a command had printed |
+| a deadline of the Run passed while the call ran | "This tool call was stopped by a time limit before it finished. It may have taken effect in part.", and after it the same |
+| the context of the Run's caller ended while the call ran | "This tool call was stopped before it finished. It may have taken effect in part.", and after it the same |
+| the Run ended before the call started | "This tool call was not run: the Run ended before it started." |
 
 ## What a notice looks like
 
@@ -148,4 +151,4 @@ The harness also names its signals to a Client notices: a line on the Daemon's e
 
 A test of the package `harness/postoffice` holds this page to the code, so a change that leaves one behind fails the checks of the harness. It reads the kinds of Event from the code of the agent and of the host, with the class each type states and the layer the Record gives it, and compares them with the three tables of Events and the counts above. It compares the table of notices with the post office's, kind by kind, with who writes each and what triggers it. And it looks for the two texts of `continue` and the text of `model_changed`, of `run_stopped` and of the call an Instance's stop cut, as the code sends them.
 
-It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the four texts of `reply_cut_off` and the three other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
+It does not read the column of what reaches the model, the text of `time_away`, which is built from a time, or the four texts of `reply_cut_off` and the seven other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.

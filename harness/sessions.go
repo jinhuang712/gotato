@@ -36,6 +36,9 @@ type facts struct {
 	byPerson bool
 	// ran says a Run of the Session was admitted, so model wrote its replies.
 	ran bool
+	// here says this Harness admitted a Run of the Session, so its watch
+	// writes the notice of a stopped one.
+	here bool
 }
 
 // shownTitle is the title the list shows.
@@ -74,6 +77,7 @@ func (h *Harness) remember(id string, f facts) facts {
 		f.reported = old.reported
 		f.byPerson = f.byPerson || old.byPerson
 		f.ran = f.ran || old.ran
+		f.here = old.here
 	}
 	h.sessions[id] = &f
 	return f
@@ -289,7 +293,6 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 		// [CONCURRENCY] the reservation keeps a Run from claiming the Session while the title is written.
 		h.storeTitle(id)
 		h.unreserve(id)
-		h.runs.Done()
 	}
 	h.hub.send(contract.NoticeSessions)
 	w.WriteHeader(http.StatusNoContent)

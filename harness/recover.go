@@ -7,7 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -132,6 +135,46 @@ func (h *Harness) retitled(id, title string) {
 	}
 	h.mu.Unlock()
 	h.hub.send(contract.NoticeSessions)
+}
+
+// noteLostStop writes the notice of a stopped Run that the Daemon which ended
+// the Run did not write, because it stopped first. It looks once, before the
+// first Run this Harness starts in the Session; the watch tells the later
+// ones. The caller holds the Session's reservation.
+func (h *Harness) noteLostStop(ctx context.Context, id string) {
+	h.mu.Lock()
+	f := h.sessions[id]
+	look := f != nil && f.ran && !f.here
+	h.mu.Unlock()
+	if !look {
+		return
+	}
+	rec, err := store.Open(ctx, h.records, id)
+	if err != nil {
+		return
+	}
+	if letter, lost := lostStop(rec); lost {
+		// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
+		_ = h.office.Send(ctx, letter)
+	}
+}
+
+// lostStop returns the letter of the Session's last Run when that Run was
+// stopped and its notice is not in the Record. The notice waits there until
+// the next Run, so one that does not wait was never written.
+// [LIMITATION] the Record is read from its last Checkpoint, so a Run that a compaction followed before its Daemon stopped is not seen.
+func lostStop(rec *record.Record) (postoffice.Letter, bool) {
+	runs := rec.Runs()
+	if len(runs) == 0 {
+		return postoffice.Letter{}, false
+	}
+	for _, waiting := range rec.PendingNotices() {
+		if waiting.Kind == postoffice.NoticeRunStopped {
+			return postoffice.Letter{}, false
+		}
+	}
+	last := runs[len(runs)-1]
+	return postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(rec.ID()), last.RunID, 0), Status: last.Status})
 }
 
 // leftRunning reports whether the Session's last Run never ended.

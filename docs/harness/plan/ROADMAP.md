@@ -142,16 +142,17 @@ A person brings the model they already pay for, and their rules and skills count
 
 ## CP14: Events and notices
 
-**Status**: 🟨, opened by the maintainer on 2026-12-04 and taken up on 2026-12-07, when its terms were set and a stopped Run was measured; the inventory is written, the part that writes notices has a first cut, and a stopped Run and a reply that was cut are told
+**Status**: 🟨, opened by the maintainer on 2026-12-04 and taken up on 2026-12-07, when its terms were set and a stopped Run was measured; the inventory is written, the part that writes notices is built, and a stopped Run, a call it cut and a reply that was cut are told; a change of effort, rules or skills waits for the maintainer's choice
 
 A model sees only its Context, so what happens outside it, such as a compaction, a change of model or an interruption, is kept in the Record as an Event and told to the model where it needs it.
 
-**Delivers** (11):
+**Delivers** (12):
 
 - ✅ An inventory of the Events: for each kind, whether the Record keeps it and what of it reaches the Context, written on 2026-12-07 with the kinds of notice beside them ([specs/events-and-notices.md](../specs/events-and-notices.md)); what it leaves open is in [Which events the model is told of](TODO.md#p2discussion-which-events-the-model-is-told-of).
 - The gaps the maintainer chooses from the inventory, each told to the model.
-- 🟨 The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the harness's 2 notices (`harness/postoffice`), and a test holds the inventory to the table and to the Events of the code. It does not keep how far it has read the Events, so a Daemon that stops between an Event and its notice loses the notice.
+- ✅ The part of the harness that writes notices, with its table of notices: what triggers each, an Event or a condition, and its text. A first cut of 2026-12-07 holds the table and sends the harness's 2 notices (`harness/postoffice`), and a test holds the inventory to the table and to the Events of the code. Since 2026-12-08 the notice of a stopped Run that a Daemon did not write before it stopped is written by the next one.
 - ✅ A Run the person stopped, told in a notice that the Run's end as canceled triggers, as the maintainer chose on 2026-12-07, with its text; built and tried with a real model that day.
+- ✅ A tool call that a stop cut says so in its result, in the sentence the maintainer chose on 2026-12-08, where the model read `context canceled`; built and tried with a real model that day.
 - ✅ A reply that was cut off, sent to the model as far as it got with a notice right after it that says why, as the maintainer chose on 2026-12-07. The runtime writes the notice ([F4.4.4: The cut-off notice](../../runtime/FEATURES.md#f444-the-cut-off-notice)); built and tried with a real model that day.
 - ✅ A change of model, told in a notice since 2026-12-04 ([F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)).
 - ✅ A notice that reaches the model in a tag named for its kind, `<system:kind>`, so the Context holds no word "notice", as the maintainer chose on 2026-12-07 ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)); built that day, and each of the 5 kinds and one of a service was read by a real model under its tag, in requests that held the word nowhere.
