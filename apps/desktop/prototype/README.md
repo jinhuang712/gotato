@@ -85,7 +85,7 @@ Two marks appear on the pages of `menus/`, `parts/` and `screens/`: `◇` is an 
 
 ## Rules for a page
 
-- Keep the left sidebar **conversation-only** (`+ New conversation`, flat list, `DaemonStatusBadge` + `⚙ Settings`; no `Done`/`Archived` or workspace trees).
+- Keep the left sidebar to conversations and the folders they work in (`+ New conversation`, the list, `⚙ Settings`; no `Done`/`Archived`).
 - Keep model/effort switching (`ModelSelector`), `+` attachment and `RunControls` inside the floating Composer footer.
 - Keep `ProgressView` above `QueueBar` and `QueueBar` on the Composer, as two separate blocks inside the **main conversation window**, and distinguish `Steer` (next Turn, max 8) from `FollowUp` (after settlement, max 4) in `QueueBar` and `SendModeMenu`.
 - Keep every component implementable natively in MyGo (filled rounded rectangles with no border, a `1px` line only between rows, one soft shadow under the Composer and the popovers, system sans + tabular monospace, no blurred glassmorphism or tool-approval modals).

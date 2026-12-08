@@ -2,7 +2,7 @@
 
 ```text
 F2: Sessions and Workspaces
-├── F2.2: Session list — conversation-only sidebar list with live lifecycle & activity indicators
+├── F2.2: Session list — conversations by folder or by date, with live lifecycle & activity indicators
 └── F2.7: A quick Session for a small job — started in one step
 ```
 
@@ -12,7 +12,7 @@ A Session is one conversation running inside the Harness Daemon. This group cove
 
 ## F2.2: Session list
 
-The left sidebar presents a flat conversation-only list showing each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. Until [CP9: Sessions and folders](../plan/ROADMAP.md#cp9-sessions-and-folders), navigation stays strictly **conversation-only** in the left sidebar; how it shows the folders is open in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
+The left sidebar lists the conversations, grouped by the folder they work in, and shows each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. A panel groups them by date or not at all instead, sorts them, and hides those that do not run or are older than 7 or 30 days. What is open is in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
 
 **Stories** (1):
 

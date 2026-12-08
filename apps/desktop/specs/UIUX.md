@@ -50,8 +50,9 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `AppShell` | Shell | 3-pane responsive container (`Wide` ≥1280pt / `Standard` 960–1279pt / `Compact` <960pt) | `CP5` | 🚧 |
 | `SessionHeader` | Shell | Left sidebar toggle, title (or `SubAgentBreadcrumb`: `← Parent / Sub-agent`) with the folder of the conversation under it, which a click shows in the Finder, a `…` menu when a conversation is open (`Rename`, `Copy as Markdown`, `Export as Markdown…`, `Open Context`, `Compact now`, `Delete`), `Overview ⌘I`. The breadcrumb is not built | `CP9` | 🚧 |
 | `InlineBanner` | Shell | Non-blocking line over the Composer, the one place that says how the Daemon stands when something is wrong: SSE reconnect (`after_seq`), RCU config change, missing API key | `CP9` | 🚧 |
-| `ConversationList` | Left | `New conversation` button + flat `ui.List` of Sessions (`SessionRow`), `Settings` pinned at the foot | `CP9` | 🚧 |
-| `SessionRow` | Left | Title, relative age, a pulsing mark while it runs (dimmed if `set_aside`), right-click menu: `Rename` (the title becomes a field; `Enter` keeps, `Esc` leaves), `Copy the Session ID`, `Delete`. A title the person gave is kept over the Agent's | `CP9` | 🚧 |
+| `ConversationList` | Left | `New conversation`, the `ViewPanel` button beside it, a `ui.List` of Sessions (`SessionRow`) under the headers of their groups, `Settings` pinned at the foot. A folder's header has its icon and name, with the parent's name after it where two folders share one; a click folds the group, whose header then shows a chevron and its count, or the mark of a Run. With the pointer or the keyboard on it, a plus starts a conversation in the folder. The group of a conversation that is opened unfolds | `CP9` | 🚧 |
+| `ViewPanel` | Left | Opens under its button and over the conversation, so the list stays in view, and stays open while the person chooses. `Group by`: Folder, Date, None. `Sort by`: Recent, Created, Name, which orders the groups of folders too. `Show`: All, Running, 7 days, 30 days. The first of each is the default, and the choices and the folded groups are kept in `~/.gotato/window.json`. While `Show` hides conversations, the button stays filled and the list ends with `12 not shown`, whose click goes back to All; the open conversation and a running one always show | `CP9` | 🚧 |
+| `SessionRow` | Left | One line, `30pt`, under the header of its folder; otherwise two, `44pt`, with the folder's name under the title. Title, relative age, a pulsing mark while it runs (dimmed if `set_aside`), right-click menu: `Rename` (the title becomes a field; `Enter` keeps, `Esc` leaves), `Copy the Session ID`, `Delete`. A title the person gave is kept over the Agent's | `CP9` | 🚧 |
 | `QuickSessionLauncher` | Overlay | `⌘K` centered card for 1-step isolated small-context Session (`F2.7`) | `CP9` | ⬜ |
 | `SettingsPanel` | Modal/View | `S6` in the conversation's place, opened from `Settings` or `⌘,`, left with `Esc`: a list of pages and the page that is open. A page is its title and groups of rows, a row its name on the left and its value or control on the right, with quiet actions at its end (`Open`, `Reveal in Finder`). 7 pages are built; the MCP page waits for the MCP pool | `CP11` | 🚧 |
 | `ContextProfileView` | Modal/View | `S7` in the conversation's place, titled `Context`, opened by `⇧⌘I`, the menu, or the details of the `ContextCard`, left with `Esc`: tokens of the window, a line when the last request could not reuse the cache, the 5 parts as one bar and one row each, a table of every request (input, cache read, cache write, output, first token, cost) with totals and the cache rate, the compactions, `Copy as JSON` and `Compact now`. The Wire Stack preview is not built | `CP10` | 🚧 |
@@ -110,7 +111,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 
 ### 1. Left sidebar (`CP9` · [F2](../features/F2-sessions-and-workspaces.md))
 
-- Strictly conversation-only: `New conversation`, flat list sorted by recent activity, and `Settings` (`S6`) at the foot. The sidebar says nothing about the Daemon: `InlineBanner` does when something is wrong, and `Settings → Daemon` holds its facts.
+- `New conversation`, the conversations, grouped by the folder they work in unless the person chose otherwise, and `Settings` (`S6`) at the foot. The sidebar says nothing about the Daemon: `InlineBanner` does when something is wrong, and `Settings → Daemon` holds its facts.
 - Clicking a dimmed `set_aside` row triggers lazy disk reload with a brief inline skeleton while restoring the full `Record`.
 
 ### 2. Center conversation pane (`CP5`, `CP7`, `CP8` · [F1](../features/F1-conversation.md))
@@ -218,6 +219,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 
 | Target Surface | Menu Items & Enabled Rules |
 |---|---|
+| A folder's header (Left) | New conversation here · Reveal in Finder · Copy path |
 | **1. `SessionRow` (Left)** | Rename Title · Fork Session · Copy Session ID · Reload from Disk (if `set_aside`) · *(separator)* · Delete Session (blocked while active Run without confirm) |
 | **2. `UserBubble`** | Copy Text · Resend as New Run (idle) / Queue as Steer (running) |
 | **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block)* |

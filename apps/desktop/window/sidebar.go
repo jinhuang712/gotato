@@ -20,8 +20,10 @@ const (
 	// left and right of its title.
 	rowHeight = 30
 	rowPad    = 10
-	// dotSize is the size of the mark of a running conversation.
+	// dotSize is the size of the mark of a running conversation, and sideGap
+	// the room between New conversation and the view button.
 	dotSize = 6
+	sideGap = 2
 )
 
 // The grounds of the sidebar's rows. rowOpen is the row of the open
@@ -42,7 +44,10 @@ func (a *App) sidebar(bar ui.Reader[ui.TitleBar]) {
 	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome)).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
-			a.sideAction("new", iconCompose, "New conversation").OnClick(a.startNew)
+			ui.Row().Style(style.Gap(sideGap)).Children(func() {
+				a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
+				a.viewButton()
+			})
 		})
 		a.conversations()
 		a.sideFoot()
@@ -78,91 +83,6 @@ func (a *App) sideAction(key string, svg *ui.SVG, label string) ui.Element {
 				ui.Text(label).Style(style.SingleLine(true))
 			})
 		})
-}
-
-// conversations builds the flat list of conversations, most recent first.
-// The ages it shows follow the clock: tick changes as the next age under an
-// hour changes.
-func (a *App) conversations() {
-	tick := ui.NewSignal(0)
-	a.followAges(tick)
-	ui.List(a.sessions, func(s contract.SessionInfo) string { return s.ID }, func(s contract.SessionInfo, _ ui.ListRow) {
-		a.conversationRow(s, tick)
-	}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(1))
-}
-
-// followAges moves tick on as the next age of a row under an hour changes,
-// and waits for nothing while no row shows one.
-func (a *App) followAges(tick *ui.Signal[int]) {
-	c := ui.Current()
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
-	ui.Watch(func() time.Time {
-		tick.Get()
-		now := a.cfg.Now()
-		wait, ok := nextAge(a.sessions.Get(), now)
-		if !ok {
-			return time.Time{}
-		}
-		return now.Add(wait)
-	}, func(at, _ time.Time) {
-		cancel()
-		cancel = func() {}
-		if at.IsZero() {
-			return
-		}
-		cancel = c.After(at.Sub(a.cfg.Now()), func() { tick.Set(tick.Peek() + 1) })
-	})
-}
-
-// conversationRow builds one conversation: its title, and its age or the
-// mark of a Run in flight. While the person renames it, its title is a
-// field. A row is made anew as its Session changes in the list.
-func (a *App) conversationRow(s contract.SessionInfo, tick *ui.Signal[int]) {
-	ui.Show(func() bool { return a.renaming(s.ID, false) }, func() {
-		field := ui.Row().Key(s.ID).Style(style.Height(rowHeight), style.Padding(0, rowPad, 0, rowPad))
-		a.floating(field, radiusControl).Children(func() { a.renameField().Style(style.Grow(1)) })
-	}, func() {
-		row := ui.ButtonBase().Key(s.ID).Style(style.Height(rowHeight), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl), style.FontSize(sizeUI),
-			style.Dynamic(func() style.Attr {
-				if a.selected.Get() == s.ID {
-					return rowOpen
-				}
-				return rowShut
-			}))
-		row.Children(func() { a.rowContent(s, tick) })
-		a.rowMenu(row, s)
-		row.OnClick(func() { a.open(s.ID) })
-	})
-}
-
-// rowContent builds what a conversation's row shows: its title, and its
-// age, which follows tick, or the mark of a Run in flight.
-func (a *App) rowContent(s contract.SessionInfo, tick *ui.Signal[int]) {
-	ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose)).Children(func() {
-		ui.Text(titleOf(s)).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-		if s.Running {
-			a.liveDot()
-			return
-		}
-		ui.Text(func() string {
-			tick.Get()
-			return age(a.cfg.Now().Sub(s.UpdatedAt))
-		}).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted))
-	})
-}
-
-// rowMenu gives a conversation's row its menu: Rename, Copy the Session
-// ID, and Delete while no Run goes.
-func (a *App) rowMenu(row ui.Element, s contract.SessionInfo) {
-	c := ui.Current()
-	row.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("Rename").OnClick(func() { a.startRename(s.ID, false) })
-		m.Item("Copy the Session ID").OnClick(func() { c.WriteClipboard(s.ID) })
-		m.Separator()
-		m.Item("Delete the conversation").Disabled(s.Running).OnClick(func() { a.remove(s.ID) })
-	})
 }
 
 // renaming is a conversation whose title the person edits: in its row of

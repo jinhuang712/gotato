@@ -1,0 +1,322 @@
+package window
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// choice is one value of a setting of the sidebar's view, and the word the
+// panel writes for it. The first of each list is the default.
+type choice struct{ value, label string }
+
+// The values of the sidebar's view, in the order the panel offers them.
+const (
+	groupFolder = "folder"
+	groupDate   = "date"
+	groupNone   = "none"
+	sortRecent  = "recent"
+	sortCreated = "created"
+	sortName    = "name"
+	showAll     = "all"
+	showRunning = "running"
+	showWeek    = "7days"
+	showMonth   = "30days"
+)
+
+var (
+	groupings = []choice{{groupFolder, "Folder"}, {groupDate, "Date"}, {groupNone, "None"}}
+	sortings  = []choice{{sortRecent, "Recent"}, {sortCreated, "Created"}, {sortName, "Name"}}
+	showings  = []choice{{showAll, "All"}, {showRunning, "Running"}, {showWeek, "7 days"}, {showMonth, "30 days"}}
+)
+
+// known is value when choices offers it, else fallback.
+func known(choices []choice, value, fallback string) string {
+	if slices.ContainsFunc(choices, func(c choice) bool { return c.value == value }) {
+		return value
+	}
+	return fallback
+}
+
+// labelOf is the word the panel writes for value.
+func labelOf(choices []choice, value string) string {
+	for _, c := range choices {
+		if c.value == value {
+			return c.label
+		}
+	}
+	return value
+}
+
+// itemKind is what one line of the sidebar's list is.
+type itemKind int
+
+const (
+	// itemRow is a conversation.
+	itemRow itemKind = iota
+	// itemFolder heads the conversations of one folder, and folds them.
+	itemFolder
+	// itemDay heads the conversations of one day or more, and does not fold.
+	itemDay
+	// itemMore is the line that says how many conversations the filter hides.
+	itemMore
+)
+
+// sideItem is one line of the sidebar's list: a conversation, the header of
+// a group, or the line of the hidden ones. It holds only values that can be
+// compared, so that the list keeps the rows whose line did not change.
+type sideItem struct {
+	kind itemKind
+	key  string
+	// row is the conversation of an itemRow.
+	row contract.SessionInfo
+	// sub is the folder's name under the title of a row that takes two lines,
+	// and nested says the row stands under the header of its folder.
+	sub    string
+	nested bool
+	// path is the folder of an itemFolder, name the words of its header or of
+	// a day's, and near the name of the folder's parent when another folder
+	// has the same name.
+	path, name, near string
+	// folded, count and live describe a folded itemFolder: it holds count
+	// conversations, and live says one of them runs. count is the number of
+	// the hidden for an itemMore.
+	folded, live bool
+	count        int
+	// first says the header is the list's first line, which has less room
+	// over it.
+	first bool
+}
+
+// listing is how the sidebar arranges the conversations: the choices of the
+// panel, and what the arrangement needs to know besides.
+type listing struct {
+	group, sort, show string
+	// keep is the open conversation, which the filter never hides.
+	keep string
+	now  time.Time
+	home string
+	// folded holds the folders whose group is folded.
+	folded map[string]bool
+}
+
+// arrange makes the lines of the sidebar's list of the Sessions: those the
+// filter lets through, grouped and ordered as the listing says, and at the
+// end the line of how many the filter hid. An empty list has no lines.
+func arrange(all []contract.SessionInfo, l listing) []sideItem {
+	kept, hidden := l.filter(all)
+	slices.SortStableFunc(kept, l.compare)
+	var items []sideItem
+	switch l.group {
+	case groupFolder:
+		items = l.byFolder(kept)
+	case groupDate:
+		items = l.byDay(kept)
+	default:
+		items = l.twoLines(kept)
+	}
+	if len(items) > 0 {
+		items[0].first = true
+	}
+	if hidden > 0 {
+		items = append(items, sideItem{kind: itemMore, key: "more", count: hidden})
+	}
+	return items
+}
+
+// filter splits the Sessions into those the listing shows, in a list of its
+// own, and the number it hides. The open conversation and a running one are
+// shown whatever the filter says.
+func (l listing) filter(all []contract.SessionInfo) (kept []contract.SessionInfo, hidden int) {
+	for _, s := range all {
+		if l.admits(s) {
+			kept = append(kept, s)
+		} else {
+			hidden++
+		}
+	}
+	return kept, hidden
+}
+
+// admits reports whether the filter shows s: by the day of its last
+// activity, counted as the date headers count it.
+func (l listing) admits(s contract.SessionInfo) bool {
+	if s.Running || s.ID == l.keep {
+		return true
+	}
+	switch l.show {
+	case showRunning:
+		return false
+	case showWeek:
+		return daysAgo(s.UpdatedAt, l.now) <= weekDays
+	case showMonth:
+		return daysAgo(s.UpdatedAt, l.now) <= monthDays
+	}
+	return true
+}
+
+// compare orders two Sessions as the listing sorts them: the most recent
+// activity first, the newest first, or by title, and the most recent
+// activity first among equals.
+func (l listing) compare(a, b contract.SessionInfo) int {
+	switch l.sort {
+	case sortCreated:
+		if c := createdOf(b).Compare(createdOf(a)); c != 0 {
+			return c
+		}
+	case sortName:
+		if c := strings.Compare(strings.ToLower(titleOf(a)), strings.ToLower(titleOf(b))); c != 0 {
+			return c
+		}
+	}
+	return b.UpdatedAt.Compare(a.UpdatedAt)
+}
+
+// createdOf is when a Session was made, or when it last changed when the
+// Daemon did not say.
+func createdOf(s contract.SessionInfo) time.Time {
+	if s.CreatedAt.IsZero() {
+		return s.UpdatedAt
+	}
+	return s.CreatedAt
+}
+
+// folderOf is the folder a Session works in: a Session with none works in
+// the person's home.
+func folderOf(s contract.SessionInfo, home string) string {
+	if s.Workspace == "" {
+		return home
+	}
+	return s.Workspace
+}
+
+// folderGroup is the conversations of one folder, with the times its place
+// among the groups follows.
+type folderGroup struct {
+	dir  string
+	rows []contract.SessionInfo
+	// active is the latest activity in the group, and newest the latest
+	// creation.
+	active, newest time.Time
+}
+
+// byFolder makes one group of the Sessions of each folder. The groups follow
+// the sort: the latest activity in them, the newest conversation in them, or
+// the folder's name.
+func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
+	var groups []*folderGroup
+	at := map[string]*folderGroup{}
+	for _, s := range list {
+		dir := folderOf(s, l.home)
+		g := at[dir]
+		if g == nil {
+			g = &folderGroup{dir: dir}
+			at[dir] = g
+			groups = append(groups, g)
+		}
+		g.rows = append(g.rows, s)
+		g.active = latest(g.active, s.UpdatedAt)
+		g.newest = latest(g.newest, createdOf(s))
+	}
+	names := folderNames(groups, l.home)
+	slices.SortStableFunc(groups, func(a, b *folderGroup) int {
+		switch l.sort {
+		case sortCreated:
+			return b.newest.Compare(a.newest)
+		case sortName:
+			return strings.Compare(strings.ToLower(names[a.dir].name), strings.ToLower(names[b.dir].name))
+		}
+		return b.active.Compare(a.active)
+	})
+	var items []sideItem
+	for _, g := range groups {
+		items = append(items, l.folderLines(g, names[g.dir])...)
+	}
+	return items
+}
+
+// latest is the later of two times.
+func latest(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
+// folderLines are the lines of one group: its header, and its rows unless
+// the group is folded.
+func (l listing) folderLines(g *folderGroup, n folderName) []sideItem {
+	head := sideItem{kind: itemFolder, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near, count: len(g.rows)}
+	if l.folded[g.dir] {
+		head.folded = true
+		head.live = slices.ContainsFunc(g.rows, func(s contract.SessionInfo) bool { return s.Running })
+		return []sideItem{head}
+	}
+	lines := []sideItem{head}
+	for _, s := range g.rows {
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s, nested: true})
+	}
+	return lines
+}
+
+// folderName is how a folder is called: its name, and the name of its parent
+// when another folder in the list has the same name.
+type folderName struct{ name, near string }
+
+// folderNames names the folders of the groups. Two folders of one name each
+// carry the name of their parent too.
+func folderNames(groups []*folderGroup, home string) map[string]folderName {
+	count := map[string]int{}
+	for _, g := range groups {
+		count[folderBase(g.dir, home)]++
+	}
+	names := make(map[string]folderName, len(groups))
+	for _, g := range groups {
+		n := folderName{name: folderBase(g.dir, home)}
+		if count[n.name] > 1 && g.dir != home && g.dir != "" {
+			n.near = folderBase(filepath.Dir(g.dir), home)
+		}
+		names[g.dir] = n
+	}
+	return names
+}
+
+// folderBase is the last name of a folder's path, and "Home" for the
+// person's home folder, or for none.
+func folderBase(dir, home string) string {
+	if dir == "" || dir == home {
+		return "Home"
+	}
+	return filepath.Base(dir)
+}
+
+// twoLines makes a row of each Session that names its folder under its
+// title, as the lists with no folder groups do.
+func (l listing) twoLines(list []contract.SessionInfo) []sideItem {
+	items := make([]sideItem, 0, len(list))
+	for _, s := range list {
+		items = append(items, sideItem{kind: itemRow, key: s.ID, row: s, sub: folderBase(folderOf(s, l.home), l.home)})
+	}
+	return items
+}
+
+// toggled is folded with dir in it when it was not, and without it when it
+// was. It leaves folded as it is.
+func toggled(folded []string, dir string) []string {
+	if i := slices.Index(folded, dir); i >= 0 {
+		return slices.Delete(slices.Clone(folded), i, i+1)
+	}
+	return append(slices.Clone(folded), dir)
+}
+
+// foldedSet is the folders of folded as a set.
+func foldedSet(folded []string) map[string]bool {
+	set := make(map[string]bool, len(folded))
+	for _, dir := range folded {
+		set[dir] = true
+	}
+	return set
+}

@@ -27,7 +27,7 @@ Features
 │   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
 │   └── ⬜ F1.10: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
-│   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
+│   ├── ✅ F2.2: Session list — conversations grouped by folder, by date or not at all, sorted and filtered, with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   └── 🚧 F4.6: Settings view — 7 pages: Models connects a provider by its key or a ChatGPT plan by a sign-in, is where a first start leads, picks the models to show and the default, and adds a provider of one's own; Compaction shows at which size each model's conversations are compacted and takes a suggested one, which a hint over the composer offers too; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
@@ -55,5 +55,5 @@ Features
 
 2 things `apps/desktop` will not build in v0.1:
 
-- **Manual Done / Archived states in the sidebar**: Memory leaves automatically when a conversation's prompt cache ends ([F2.5: Idle Sessions leave memory](../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)); sidebar stays conversation-only.
+- **Manual Done / Archived states in the sidebar**: Memory leaves automatically when a conversation's prompt cache ends ([F2.5: Idle Sessions leave memory](../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)); a filter by last activity keeps the list short.
 - **A web page in the window**: Every part is native UI by [8. One zero-cgo binary and a native window](DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window).
