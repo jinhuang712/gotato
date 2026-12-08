@@ -28,7 +28,12 @@ func (a *App) iconButton(key string, svg *ui.SVG, label string) ui.Element {
 // iconButtonOf builds an iconButton of another height, with an icon of
 // another size.
 func (a *App) iconButtonOf(key string, svg *ui.SVG, label string, height, icon float32) ui.Element {
-	return ui.ButtonBase().Key(key).Label(label).Tooltip(label).
+	return a.iconButtonIn(ui.ButtonBase().Key(key), svg, label, height, icon)
+}
+
+// iconButtonIn makes the element b an iconButtonOf, as a menu's own button is.
+func (a *App) iconButtonIn(b ui.Element, svg *ui.SVG, label string, height, icon float32) ui.Element {
+	return b.Label(label).Tooltip(label).
 		Style(s.Width(controlHeight), s.Height(height), s.Radius(radiusControl), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text2), ground).
 		Children(func() { ui.Icon(svg).Style(s.Width(icon), s.Height(icon)) })
 }

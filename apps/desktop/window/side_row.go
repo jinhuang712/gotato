@@ -109,12 +109,11 @@ func (a *App) titleLine(s contract.SessionInfo, tick *ui.Signal[int]) {
 // ID, and Delete while no Run goes.
 func (a *App) rowMenu(row ui.Element, s contract.SessionInfo) {
 	c := ui.Current()
-	row.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("Rename").OnClick(func() { a.startRename(s.ID, false) })
-		m.Item("Copy the Session ID").OnClick(func() { c.WriteClipboard(s.ID) })
+	a.contextMenu(row, func(m *letterMenu) {
+		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(s.ID, false) })
+		m.Item("Copy the Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(s.ID) })
 		m.Separator()
-		m.Item("Delete the conversation").Disabled(s.Running).OnClick(func() { a.remove(s.ID) })
+		m.Item("Delete the conversation", ui.KeyD).Disabled(s.Running).OnClick(func() { a.remove(s.ID) })
 	})
 }
 

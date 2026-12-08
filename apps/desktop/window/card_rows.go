@@ -145,9 +145,8 @@ func (a *App) rowText(name string, ink s.Color, sub func() string, more s.Attr) 
 
 // cardRowMenu gives a row the menu a right click opens: the items of the row, and
 // after them what the card's own menu offers.
-func (a *App) cardRowMenu(cell ui.Element, card string, items func(m *ui.Menu)) {
-	cell.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
+func (a *App) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
+	a.contextMenu(cell, func(m *letterMenu) {
 		items(m)
 		m.Separator()
 		a.cardMenu(m, a.prefs.Peek().card(card))

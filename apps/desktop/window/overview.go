@@ -45,11 +45,10 @@ func (a *App) section(title string, lines func()) {
 // path, and show it in Finder when the window can.
 func (a *App) pathMenu(row ui.Element, path string) {
 	c := ui.Current()
-	row.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("Copy path").OnClick(func() { c.WriteClipboard(path) })
+	a.contextMenu(row, func(m *letterMenu) {
+		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder").OnClick(func() { a.cfg.Reveal(path) })
+			m.Item("Reveal in Finder", ui.KeyF).OnClick(func() { a.cfg.Reveal(path) })
 		}
 	})
 }

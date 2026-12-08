@@ -65,10 +65,10 @@ func (a *App) folderOf(path string) string {
 // there, and then what the card's menu offers.
 func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
 	c := ui.Current()
-	a.cardRowMenu(cell, cardChanged, func(m *ui.Menu) {
-		m.Item("Copy path").OnClick(func() { c.WriteClipboard(f.Path) })
+	a.cardRowMenu(cell, cardChanged, func(m *letterMenu) {
+		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })
 		if a.cfg.Reveal != nil && !f.Deleted {
-			m.Item("Reveal in Finder").OnClick(func() { a.cfg.Reveal(f.Path) })
+			m.Item("Reveal in Finder", ui.KeyF).OnClick(func() { a.cfg.Reveal(f.Path) })
 		}
 	})
 }

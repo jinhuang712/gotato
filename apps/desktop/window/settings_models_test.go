@@ -97,9 +97,8 @@ func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 	if err := r.tt.RightClick("Fable 5.2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.tt.ChooseMenuItem("Make default"); err != nil {
-		t.Fatalf("choose Make default: %v; the menu holds %q", err, r.tt.Menu())
-	}
+	// The window draws the menu, and the letter beside its entry chooses it.
+	r.tt.Key(0, ui.KeyM)
 	r.tt.Frame()
 	r.until("the default", func() bool {
 		var calls []string

@@ -1,0 +1,129 @@
+package window
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// menuScene is one menu of the window and the way to open it: open gives the
+// tester with the menu showing, and entries are the entries of the menu that
+// the window shows with it, each as its label, a space and its letter.
+type menuScene struct {
+	name    string
+	open    func(t *testing.T) *ui.Tester
+	entries []string
+}
+
+// rightClicked opens the menu of the text at on the rig's tester.
+func rightClicked(t *testing.T, tt *ui.Tester, at string) *ui.Tester {
+	t.Helper()
+	if err := tt.RightClick(at); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	settle(tt)
+	return tt
+}
+
+// sampledRig is a rig showing the sample conversation, with the window able
+// to show a file and to save one.
+func sampledRig(t *testing.T) *rig {
+	t.Helper()
+	r := newRigListing(t, sampleList)
+	r.app.cfg.SaveFile = func(string, []byte) {}
+	r.app.cfg.Reveal = func(string) {}
+	r.sampled()
+	return r
+}
+
+// menuScenes are the menus of the window, each in the state that shows the
+// most of it: every entry that it can have, and none left out.
+func menuScenes() []menuScene {
+	return []menuScene{
+		{"more", func(t *testing.T) *ui.Tester {
+			r := sampledRig(t)
+			if err := r.tt.Click("More"); err != nil {
+				t.Fatal(err)
+			}
+			settle(r.tt)
+			return r.tt
+		}, []string{"Rename R", "Copy as Markdown M", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
+		{"more-running", func(t *testing.T) *ui.Tester {
+			r := newRig(t)
+			r.app.cfg.SaveFile = func(string, []byte) {}
+			r.running()
+			if err := r.tt.Click("More"); err != nil {
+				t.Fatal(err)
+			}
+			settle(r.tt)
+			return r.tt
+		}, []string{"Rename R", "Copy as Markdown M", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
+		{"conversation-running", func(t *testing.T) *ui.Tester {
+			r := newRig(t)
+			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+			r.tt.Frame()
+			return rightClicked(t, r.tt, "A task")
+		}, []string{"Rename R", "Copy the Session ID C", "Delete the conversation D"}},
+		{"conversation", func(t *testing.T) *ui.Tester {
+			r := newRig(t)
+			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+			r.tt.Frame()
+			return rightClicked(t, r.tt, "A task")
+		}, []string{"Rename R", "Copy the Session ID C", "Delete the conversation D"}},
+		{"folder", func(t *testing.T) *ui.Tester {
+			r, _ := sideRig(t)
+			r.app.cfg.Reveal = func(string) {}
+			return rightClicked(t, r.tt, "alpha")
+		}, []string{"New conversation here N", "Reveal in Finder F", "Copy path C"}},
+		{"person", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, sampledRig(t).tt, "Split chat.go so the window only draws. Keep the tests green.")
+		}, []string{"Copy C"}},
+		{"reply", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, sampledRig(t).tt, "The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192.")
+		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q"}},
+		{"tool", func(t *testing.T) *ui.Tester {
+			r := sampledRig(t)
+			if err := r.tt.Click("Worked"); err != nil {
+				t.Fatal(err)
+			}
+			r.tt.Advance(snapSettle)
+			return rightClicked(t, r.tt, "Ran")
+		}, []string{"Copy the command C", "Copy the output O"}},
+		{"card", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, newCardRig(t).tt, "Context card")
+		}, []string{"Small S", "Medium M", "Large L", "Move over the composer V"}},
+		{"file", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, usedRig(t, cardFiles).tt, "costs.csv, spreadsheets")
+		}, []string{"Copy path C", "Reveal in Finder F", "Small S", "Medium M", "Large L", "Move over the composer V"}},
+		{"task", func(t *testing.T) *ui.Tester {
+			r := tasksRig(t, workTasks...)
+			return rightClicked(t, r.tt, "npm run dev, running")
+		}, []string{"Open the log O", "Copy command C", "Stop T", "Small S", "Medium M", "Large L", "Move over the composer V"}},
+		{"source", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, usedRig(t, cardSources).tt, "Invoice rules, web pages")
+		}, []string{"Open in the browser O", "Copy address C", "Small S", "Medium M", "Large L", "Move over the composer V"}},
+		{"model", func(t *testing.T) *ui.Tester {
+			r, _ := newModelsRig(t)
+			return rightClicked(t, r.tt, "Fable 5.2")
+		}, []string{"Make default M"}},
+	}
+}
+
+// split takes an entry of a scene apart: its label, and its letter.
+func split(entry string) (label, letter string) {
+	at := strings.LastIndex(entry, " ")
+	return entry[:at], entry[at+1:]
+}
+
+// labels are the labels of the entries of a scene.
+func (m menuScene) labels() []string {
+	var out []string
+	for _, e := range m.entries {
+		label, _ := split(e)
+		out = append(out, label)
+	}
+	return out
+}

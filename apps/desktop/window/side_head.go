@@ -119,13 +119,12 @@ const padPlus = 4
 // folder, show it in Finder, and copy its path.
 func (a *App) headMenu(head ui.Element, dir string) {
 	c := ui.Current()
-	head.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("New conversation here").OnClick(func() { a.startNewIn(dir) })
+	a.contextMenu(head, func(m *letterMenu) {
+		m.Item("New conversation here", ui.KeyN).OnClick(func() { a.startNewIn(dir) })
 		if a.cfg.Reveal != nil {
-			m.Item("Reveal in Finder").Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
+			m.Item("Reveal in Finder", ui.KeyF).Disabled(dir == "").OnClick(func() { a.cfg.Reveal(dir) })
 		}
-		m.Item("Copy path").Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
+		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 	})
 }
 

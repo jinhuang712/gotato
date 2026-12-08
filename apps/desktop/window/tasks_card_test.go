@@ -279,10 +279,11 @@ func TestTheMenuOfATask(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(r.tt)
-		// The two tasks that run have a Stop each, which the menu of one adds to.
+		// The two tasks that run have a Stop each, which the menu of one adds to:
+		// its label, which names the row with its letter, and its text.
 		stops := 2
 		if c.stop {
-			stops++
+			stops += 2
 		}
 		if !r.shows("Copy command") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Open the log") != c.log || r.count("Stop") != stops {
 			t.Errorf("the menu of %s offers %q", c.label, r.tt.Texts())

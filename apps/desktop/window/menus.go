@@ -32,66 +32,51 @@ const (
 	menuShadowInk  = 0.18
 )
 
-// The look of a menu over the toolkit's: its panel, a row, and the line
-// between two groups, which stops short of the panel's edges as a row's
-// label does.
-var (
-	menuPanel = s.Of(s.MinWidth(menuWidth), s.Radius(radiusControl+2), s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
-	menuItem  = s.Of(s.Padding(menuRowPadY, menuRowPadX), s.Radius(radiusControl))
-	menuLine  = s.Of(s.Margin(menuLineGap, menuRowPadX))
-)
-
-// menuLook gives a menu the window's look. A build of a menu calls it first.
-func menuLook(m *ui.Menu) {
-	m.Style(menuPanel).ItemStyle(menuItem).SeparatorStyle(menuLine)
-}
-
 // headerMenu builds the header's menu button and its menu: what the person
 // does to the open conversation as a whole. The menu lines up with the
 // button's end, under it.
 func (a *App) headerMenu(cv *conversation) {
-	more := a.iconButton("conversation-menu", iconMore, "More").Style(s.Dynamic(func() s.Attr {
+	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(cv.id, true) })
+		m.Separator()
+		a.shareItems(m, cv)
+		m.Separator()
+		a.keepItems(m, cv)
+	})
+	a.iconButtonIn(more.Key("conversation-menu"), iconMore, "More", controlHeight, iconSize).Style(s.Dynamic(func() s.Attr {
 		if a.moreOpen.Get() {
 			return moreShown
 		}
 		return s.Attr{}
 	}))
-	more.PopoverMenuButton(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("Rename").OnClick(func() { a.startRename(cv.id, true) })
-		m.Separator()
-		a.shareItems(m, cv)
-		m.Separator()
-		a.keepItems(m, cv)
-	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}, Open: a.moreOpen})
 }
 
 // shareItems are the items of the header's menu that take the
 // conversation out of the window: Copy as Markdown, and Export when the
 // window can save a file.
-func (a *App) shareItems(m *ui.Menu, cv *conversation) {
+func (a *App) shareItems(m *letterMenu, cv *conversation) {
 	c := ui.Current()
-	m.Item("Copy as Markdown").OnClick(func() {
+	m.Item("Copy as Markdown", ui.KeyM).OnClick(func() {
 		c.WriteClipboard(conversationMarkdown(ui.Untrack(cv.shown).Items))
 	})
 	if a.cfg.SaveFile != nil {
-		m.Item("Export as Markdown…").OnClick(func() { a.export(cv) })
+		m.Item("Export as Markdown…", ui.KeyE).OnClick(func() { a.export(cv) })
 	}
 }
 
 // keepItems are the items of the header's menu that look after the
 // conversation: Open Context, Compact now, and Delete, the last two not
 // while a Run goes as the menu opens.
-func (a *App) keepItems(m *ui.Menu, cv *conversation) {
+func (a *App) keepItems(m *letterMenu, cv *conversation) {
 	running := cv.live.Peek().Run().Running
-	m.Item("Open Context").OnClick(func() {
+	m.Item("Open Context", ui.KeyO).OnClick(func() {
 		if !a.showsContext() {
 			a.ToggleContext()
 		}
 	})
-	m.Item("Compact now").Disabled(running).OnClick(func() { a.compact(cv) })
+	m.Item("Compact now", ui.KeyC).Disabled(running).OnClick(func() { a.compact(cv) })
 	m.Separator()
-	m.Item("Delete").Disabled(running).OnClick(func() { a.remove(cv.id) })
+	m.Item("Delete", ui.KeyD).Disabled(running).OnClick(func() { a.remove(cv.id) })
 }
 
 // export hands the conversation's Markdown to the save dialog, off the UI
@@ -115,9 +100,8 @@ func exportName(title string) string {
 // userMenu gives the person's message its menu: Copy.
 func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
 	c := ui.Current()
-	bubble.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
-		m.Item("Copy").OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
+	a.contextMenu(bubble, func(m *letterMenu) {
+		m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
 	})
 }
 
@@ -127,13 +111,12 @@ func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
 // the start of the draft.
 func (a *App) replyMenu(md ui.Element, it *timeline.Item) {
 	c := ui.Current()
-	md.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
+	a.contextMenu(md, func(m *letterMenu) {
 		selected := selectedText(md.SelectedTexts())
-		m.Item("Copy").OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
-		m.Item("Copy as Markdown").OnClick(func() { c.WriteClipboard(it.Text) })
+		m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(orDefault(selected, plainText(it.Text))) })
+		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
-		m.Item("Quote in the composer").OnClick(func() { a.quote(orDefault(selected, it.Text)) })
+		m.Item("Quote in the composer", ui.KeyQ).OnClick(func() { a.quote(orDefault(selected, it.Text)) })
 	})
 }
 
@@ -163,17 +146,16 @@ func selectedText(parts []ui.SelectedText) string {
 
 // toolMenu gives a tool call's line its menu: copy its command or its
 // path, and its output when it has one as the menu opens. A line with
-// neither then shows no menu, as the toolkit shows none without an item.
+// neither then shows no menu, as a menu with no entry does not show.
 func (a *App) toolMenu(line ui.Element, it *timeline.Item) {
 	c := ui.Current()
-	line.PopoverMenu(func(m *ui.Menu) {
-		menuLook(m)
+	a.contextMenu(line, func(m *letterMenu) {
 		what, text := toolCopy(it.Tool)
 		if what != "" {
-			m.Item(what).OnClick(func() { c.WriteClipboard(text) })
+			m.Item(what, ui.KeyC).OnClick(func() { c.WriteClipboard(text) })
 		}
 		if output := toolOutput(it); output != "" {
-			m.Item("Copy the output").OnClick(func() { c.WriteClipboard(output) })
+			m.Item("Copy the output", ui.KeyO).OnClick(func() { c.WriteClipboard(output) })
 		}
 	})
 }

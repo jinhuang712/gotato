@@ -192,13 +192,13 @@ func (a *App) stopButton(id string) {
 // command, Stop while it runs, and then what the card's menu offers.
 func (a *App) taskMenu(cell ui.Element, t contract.TaskInfo, log string) {
 	c := ui.Current()
-	a.cardRowMenu(cell, cardTasks, func(m *ui.Menu) {
+	a.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
 		if log != "" {
-			m.Item("Open the log").OnClick(func() { a.cfg.OpenPath(log) })
+			m.Item("Open the log", ui.KeyO).OnClick(func() { a.cfg.OpenPath(log) })
 		}
-		m.Item("Copy command").OnClick(func() { c.WriteClipboard(t.Command) })
+		m.Item("Copy command", ui.KeyC).OnClick(func() { c.WriteClipboard(t.Command) })
 		if t.Running {
-			m.Item("Stop").OnClick(func() { a.stopTask(t.ID) })
+			m.Item("Stop", ui.KeyT).OnClick(func() { a.stopTask(t.ID) })
 		}
 	})
 }

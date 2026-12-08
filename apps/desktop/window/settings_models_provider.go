@@ -141,9 +141,9 @@ func (a *App) modelRow(m contract.ShownModel) {
 // defaultMenu gives a model's row the menu that makes it the default,
 // which holds its item while can says the model can be made the default.
 func (a *App) defaultMenu(row ui.Element, id string, can func() bool) {
-	row.ContextMenu(func(menu *ui.Menu) {
-		if ui.Untrack(can) {
-			menu.Item("Make default").OnClick(func() { a.makeDefault(id) })
+	a.contextMenu(row, func(m *letterMenu) {
+		if can() {
+			m.Item("Make default", ui.KeyM).OnClick(func() { a.makeDefault(id) })
 		}
 	})
 }

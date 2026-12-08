@@ -1,0 +1,224 @@
+package window
+
+import (
+	"slices"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// The sizes of a menu's letters, in points: the least room between the
+// longest label and the letter at the end of its row, the room the row keeps
+// between its parts, the width of the column the letters stand in, so that
+// they line up, and the width of the column of marks.
+const (
+	menuLetterGap   = 24
+	menuRowGap      = 8
+	menuLetterWidth = 12
+	menuMarkWidth   = 12
+	menuRowMinH     = 24
+	menuPanelPad    = 4
+	menuPanelEdge   = 1
+	menuPlaceGap    = 4
+)
+
+// The look of a menu: its panel, a row and the highlight of the row with the
+// focus, the line between two groups, which stops short of the panel's edges
+// as a row's label does, and the letter at a row's end, which takes the
+// highlight's text color while its row has the focus. letterOff is a row that
+// cannot be chosen.
+var (
+	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(radiusControl+2),
+		s.Background(s.Palette.Background), s.BorderWidth(menuPanelEdge), s.BorderColor(s.Palette.Border),
+		s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
+	letterRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(menuRowGap), s.Padding(menuRowPadY, menuRowPadX), s.MinHeight(menuRowMinH), s.Radius(radiusControl),
+		s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
+	letterLine = s.Of(s.Height(1), s.NoShrink(true), s.Background(s.Palette.Border), s.Margin(menuLineGap, menuRowPadX))
+	letterMark = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.Width(menuLetterWidth), s.TextAlign(s.Center), s.NoShrink(true),
+		s.Margin(0, 0, 0, menuLetterGap-menuRowGap), s.GroupFocusWithin(s.TextColor(s.Palette.AccentText)))
+	letterOff = s.TextColor(s.Palette.TextMuted)
+)
+
+// letterMenu is what a menu holds as it opens: its entries, each with the
+// letter that runs it.
+type letterMenu struct {
+	parts *ui.MenuParts
+	items []*letterItem
+	// marks says that some row has a mark, which every row then leaves room
+	// for.
+	marks bool
+	// ran is where the key that ran an entry is noted, for heldKey.
+	ran *ui.Key
+}
+
+// letterItem is an entry of a menu, or a line between two groups of entries.
+type letterItem struct {
+	label    string
+	key      ui.Key
+	line     bool
+	disabled bool
+	radio    bool
+	checked  bool
+	run      func()
+}
+
+// Item adds an entry that the key, one of KeyA to KeyZ, runs as a click does.
+func (m *letterMenu) Item(label string, key ui.Key) *letterItem {
+	it := &letterItem{label: label, key: key}
+	m.items = append(m.items, it)
+	return it
+}
+
+// Separator adds a line between two groups of entries.
+func (m *letterMenu) Separator() {
+	m.items = append(m.items, &letterItem{line: true})
+}
+
+// OnClick sets what the entry does when it is chosen, after the menu closed.
+func (it *letterItem) OnClick(fn func()) *letterItem {
+	it.run = fn
+	return it
+}
+
+// Disabled makes the entry one that cannot be chosen, by a click or by its
+// letter, when off is true.
+func (it *letterItem) Disabled(off bool) *letterItem {
+	it.disabled = off
+	return it
+}
+
+// Radio makes the entry one of a group of which one is chosen, marked while
+// on is true.
+func (it *letterItem) Radio(on bool) *letterItem {
+	it.radio, it.checked = true, on
+	return it
+}
+
+// letter is the capital that shows an entry's key at the end of its row.
+func (it *letterItem) letter() string {
+	return string(rune('A' + it.key - ui.KeyA))
+}
+
+// contextMenu gives target a menu that a right click, the menu key or
+// Shift+F10 opens. fill makes its entries anew each time it opens; a menu with
+// no entry does not show.
+func (a *App) contextMenu(target ui.Element, fill func(m *letterMenu)) {
+	open := ui.NewSignal(false)
+	a.popupMenu(ui.ContextMenuBase(target, open), open, fill)
+}
+
+// buttonMenu returns the button that opens a menu placed by it as place says,
+// showing while open is true. fill makes the entries anew each time it opens.
+func (a *App) buttonMenu(open *ui.Signal[bool], place ui.Placement, fill func(m *letterMenu)) ui.Element {
+	parts := ui.MenuBase(open)
+	a.popupMenu(parts, open, fill, place)
+	return parts.Trigger
+}
+
+// popupMenu makes the menu of parts while open is true.
+func (a *App) popupMenu(parts *ui.MenuParts, open *ui.Signal[bool], fill func(m *letterMenu), place ...ui.Placement) {
+	m := &letterMenu{parts: parts, ran: &a.ranKey}
+	parts.Popup(func(panel ui.Element) {
+		m.items = nil
+		ui.Untrack(func() struct{} { fill(m); return struct{}{} })
+		if !slices.ContainsFunc(m.items, func(it *letterItem) bool { return !it.line }) {
+			open.Set(false)
+			return
+		}
+		m.draw(panel)
+	}, place...)
+}
+
+// draw makes the panel and the rows of the menu.
+func (m *letterMenu) draw(panel ui.Element) {
+	panel.Style(letterPanel).OnKey(m.key)
+	m.marks = slices.ContainsFunc(m.items, func(it *letterItem) bool { return it.radio })
+	for _, it := range m.items {
+		if it.line {
+			m.parts.Separator().Style(letterLine)
+			continue
+		}
+		m.row(it)
+	}
+}
+
+// row makes the row of an entry: its label, and its letter at the end.
+func (m *letterMenu) row(it *letterItem) {
+	row := m.parts.Item().Label(it.label).Group().FocusRing(false).Style(letterRow)
+	if it.radio {
+		row.Role(ui.RoleMenuItemRadio).Checked(it.checked)
+	}
+	if it.disabled {
+		row.Disabled(true).Style(letterOff)
+	}
+	if it.run != nil {
+		row.OnClick(it.run)
+	}
+	row.Children(func() {
+		if m.marks {
+			ui.Text(markOf(it)).Style(s.Width(menuMarkWidth), s.NoShrink(true))
+		}
+		ui.Column().Style(s.Grow(1)).Children(func() { ui.Text(it.label) })
+		ui.Text(it.letter()).Style(letterMark)
+	})
+}
+
+// markOf is what shows before the label of a row in a menu that has marks.
+func markOf(it *letterItem) string {
+	if it.radio && it.checked {
+		return "•"
+	}
+	return ""
+}
+
+// key runs the entry whose letter is pressed, as a click does: the menu
+// closes and gives the focus back, then the action runs. It goes by the key,
+// not by the text typed, so that it works while an input method is on. A
+// letter or a digit that no entry has, one of a disabled entry, and a key held
+// down do nothing, and the toolkit's own jump to the entry that a letter starts
+// is kept from the menu. Other keys, and any with Command, Control or Option,
+// are left to the toolkit's menu and to the window.
+func (m *letterMenu) key(k ui.KeyEvent) bool {
+	if k.Mods&^ui.Shift != 0 || !letterOrDigit(k.Key) {
+		return false
+	}
+	// [CONTRACT] a key held down runs an entry once, and a letter no entry has moves nothing.
+	if k.Repeat {
+		return true
+	}
+	if run := m.runOf(k.Key); run != nil {
+		*m.ran = k.Key
+		m.parts.Close()
+		run()
+	}
+	return true
+}
+
+// runOf is what the entry of a letter does, or nil when no entry that can be
+// chosen has it.
+func (m *letterMenu) runOf(key ui.Key) func() {
+	for _, it := range m.items {
+		if !it.line && !it.disabled && it.key == key {
+			return it.run
+		}
+	}
+	return nil
+}
+
+// letterOrDigit reports whether a key is one the toolkit's menu would jump to
+// a label by.
+func letterOrDigit(key ui.Key) bool {
+	return key >= ui.KeyA && key <= ui.KeyZ || key >= ui.Key0 && key <= ui.Key9
+}
+
+// heldKey takes the repeats of the key that ran an entry of a menu, until
+// another press. The window's root hears them after a text field, which leaves
+// the keys that type, and before they type.
+func (a *App) heldKey(k ui.KeyEvent) bool {
+	if !k.Repeat {
+		a.ranKey = ui.KeyUnknown
+		return false
+	}
+	// [DATA-LOSS] R held a little long on Rename would type over the title, which is selected in its field.
+	return k.Key != ui.KeyUnknown && k.Key == a.ranKey
+}

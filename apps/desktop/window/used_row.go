@@ -13,7 +13,7 @@ import (
 // card's own menu does.
 type usedAct struct {
 	click func()
-	menu  func(m *ui.Menu)
+	menu  func(m *letterMenu)
 }
 
 // webAddress reports whether an address is one the window opens in the browser.
@@ -38,24 +38,24 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 	case cardFiles:
 		return usedAct{
 			click: func() { a.openFile(handed{Path: it.Detail}) },
-			menu: func(m *ui.Menu) {
-				m.Item("Copy path").OnClick(func() { c.WriteClipboard(it.Detail) })
+			menu: func(m *letterMenu) {
+				m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Detail) })
 				if a.cfg.Reveal != nil {
-					m.Item("Reveal in Finder").OnClick(func() { a.cfg.Reveal(it.Detail) })
+					m.Item("Reveal in Finder", ui.KeyF).OnClick(func() { a.cfg.Reveal(it.Detail) })
 				}
 			},
 		}
 	case cardExtensions:
-		return usedAct{menu: func(m *ui.Menu) { m.Item("Copy name").OnClick(func() { c.WriteClipboard(it.Title) }) }}
+		return usedAct{menu: func(m *letterMenu) { m.Item("Copy name", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Title) }) }}
 	}
 	if it.Address == "" {
-		return usedAct{menu: func(m *ui.Menu) { m.Item("Copy").OnClick(func() { c.WriteClipboard(it.Title) }) }}
+		return usedAct{menu: func(m *letterMenu) { m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Title) }) }}
 	}
-	act := usedAct{menu: func(m *ui.Menu) {
+	act := usedAct{menu: func(m *letterMenu) {
 		if webAddress(it.Address) {
-			m.Item("Open in the browser").OnClick(func() { a.openPage(it.Address) })
+			m.Item("Open in the browser", ui.KeyO).OnClick(func() { a.openPage(it.Address) })
 		}
-		m.Item("Copy address").OnClick(func() { c.WriteClipboard(it.Address) })
+		m.Item("Copy address", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Address) })
 	}}
 	if webAddress(it.Address) {
 		act.click = func() { a.openPage(it.Address) }

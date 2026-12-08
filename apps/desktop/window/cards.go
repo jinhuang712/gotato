@@ -31,8 +31,12 @@ var (
 	}
 )
 
-// sizeNames are the sizes in the words of a card's menu.
-var sizeNames = map[string]string{cardSmall: "Small", cardMedium: "Medium", cardLarge: "Large"}
+// sizeNames are the sizes in the words of a card's menu, and sizeKeys the keys
+// that choose them there.
+var (
+	sizeNames = map[string]string{cardSmall: "Small", cardMedium: "Medium", cardLarge: "Large"}
+	sizeKeys  = map[string]ui.Key{cardSmall: ui.KeyS, cardMedium: ui.KeyM, cardLarge: ui.KeyL}
+)
 
 // The cards: the model's Context, the Agent's progress, the files the
 // conversation changed, its background tasks, what it cost, how the prompt
@@ -342,7 +346,7 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 		s.When(func() bool { return a.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
-	b.PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, card.Peek()) })
+	a.contextMenu(b, func(m *letterMenu) { a.cardMenu(m, card.Peek()) })
 	beside := ui.Placement{Side: ui.SideLeft, Align: s.Start, Offset: panelGap}
 	if now.Place == placeComposer {
 		beside = ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: panelGap}
@@ -355,10 +359,9 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 
 // cardMenu fills the menu of a card: the sizes it has where it stands, and the
 // way to the other place.
-func (a *App) cardMenu(m *ui.Menu, card CardPref) {
-	menuLook(m)
+func (a *App) cardMenu(m *letterMenu, card CardPref) {
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size]).Radio(card.Size == size).OnClick(func() {
+		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).OnClick(func() {
 			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}
@@ -367,7 +370,7 @@ func (a *App) cardMenu(m *ui.Menu, card CardPref) {
 	if card.Place == placeComposer {
 		label, place = "Move to the sidebar", placeSidebar
 	}
-	m.Item(label).OnClick(func() { a.setCard(card.in(place)) })
+	m.Item(label, ui.KeyV).OnClick(func() { a.setCard(card.in(place)) })
 }
 
 // cardTitle builds the first line of a card: its name, and at its end a fact

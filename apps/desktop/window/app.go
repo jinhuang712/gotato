@@ -152,6 +152,9 @@ type App struct {
 	rename   renaming
 	moreOpen *ui.Signal[bool]
 	find     finder
+	// ranKey is the key that last ran an entry of a menu, until another is
+	// pressed.
+	ranKey ui.Key
 }
 
 // linkState is how the connection to the Daemon stands.
@@ -218,7 +221,7 @@ func (a *App) View() {
 	a.followTheme()
 	a.followSizes()
 	bar := ui.Current().TitleBar()
-	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
+	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.heldKey)
 	a.root = window
 	a.followChanges()
 	a.followTasks()
