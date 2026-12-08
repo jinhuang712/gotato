@@ -1,0 +1,123 @@
+package window
+
+import "math/rand/v2"
+
+// greetings are the lines a new conversation opens with, one at a time. Each
+// is true for anyone, at any hour and for any task, and fits the narrowest
+// window.
+var greetings = []string{
+	"What needs doing?",
+	"What’s next?",
+	"What are we working on?",
+	"Where do we start?",
+	"What are we making?",
+	"What’s the plan?",
+	"What should we sort out?",
+	"What’s first?",
+	"What’s the job?",
+	"What’s the goal?",
+	"What’s on the list?",
+	"What’s on your plate?",
+	"What’s on your desk?",
+	"What are you after?",
+	"What are we building?",
+	"What are we fixing?",
+	"What are we solving?",
+	"What are we writing?",
+	"What are we looking for?",
+	"What needs a fix?",
+	"What needs finishing?",
+	"What needs a second look?",
+	"What needs tidying?",
+	"What needs checking?",
+	"What needs an answer?",
+	"What’s in the way?",
+	"What’s taking too long?",
+	"What’s the question?",
+	"What’s the puzzle?",
+	"What’s the tricky part?",
+	"What’s the first step?",
+	"What’s the idea?",
+	"What’s stuck?",
+	"What’s missing?",
+	"What’s waiting?",
+	"What’s broken?",
+	"What’s due?",
+	"What would help?",
+	"What shall we tackle?",
+	"What matters most?",
+	"What’s it going to be?",
+	"Where to?",
+	"Which one first?",
+	"Who needs a reply?",
+	"When is it due?",
+	"Start anywhere.",
+	"Ready when you are.",
+	"Over to you.",
+	"Go ahead.",
+	"All yours.",
+	"Take your time.",
+	"One thing at a time.",
+	"Start small.",
+	"Start with the hard part.",
+	"Start with the easy one.",
+	"Begin in the middle.",
+	"A rough idea is enough.",
+	"Half an idea will do.",
+	"Use your own words.",
+	"Any order is fine.",
+	"Messy is fine.",
+	"No job too small.",
+	"Big or small, start here.",
+	"Blank page, no pressure.",
+	"Name the first thing.",
+	"Point me at it.",
+	"Let’s begin.",
+	"Let’s take a look.",
+	"Let’s sort it out.",
+	"Let’s figure it out.",
+	"Let’s make something.",
+	"Let’s finish something.",
+	"Shall we?",
+	"Need a hand?",
+	"Got something tedious?",
+	"Got a hot potato?",
+	"Small potatoes welcome.",
+	"Hand me the boring part.",
+	"What’s the boring bit?",
+	"What’s been nagging you?",
+	"What did you put off?",
+	"What’s the worst of it?",
+	"Where does it hurt?",
+	"Where’s the mess?",
+	"Show me the mess.",
+	"Too many tabs open?",
+	"Too much to read?",
+	"Spreadsheet trouble?",
+	"Lost a file?",
+	"Something to untangle?",
+	"Something to look up?",
+	"Something to write?",
+	"Something to compare?",
+	"Something to clean up?",
+	"Dreading something?",
+	"Rather be outside?",
+	"Coffee first?",
+	"The kettle’s on.",
+	"Sleeves rolled up.",
+	"Pencils sharpened.",
+}
+
+// deck gives the greetings in a random order, and each once before any comes
+// again.
+type deck struct{ left []int }
+
+// draw takes the next greeting.
+func (d *deck) draw() string {
+	if len(d.left) == 0 {
+		d.left = rand.Perm(len(greetings))
+	}
+	next := d.left[0]
+	d.left = d.left[1:]
+	return greetings[next]
+}

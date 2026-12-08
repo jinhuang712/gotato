@@ -73,7 +73,7 @@ func TestAFirstStartFromNoKeyToAReply(t *testing.T) {
 	v.click("Save")
 	v.until("A model is connected.", "Start a conversation")
 	v.click("Start a conversation")
-	v.until("What needs doing?", "small-model")
+	v.until("Send", "small-model")
 	v.tt.Type("say hello")
 	v.tt.Key(0, ui.KeyEnter)
 	v.until("fake: say hello")

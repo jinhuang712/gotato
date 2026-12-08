@@ -96,6 +96,8 @@ type App struct {
 
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
+	// greetings gives the line each new conversation opens with.
+	greetings deck
 	// draft is the text in the composer, and workspace the directory a new
 	// conversation works in.
 	draft     *ui.Signal[string]
@@ -359,12 +361,9 @@ var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetin
 func (a *App) start() {
 	ui.Box().Style(s.Grow(1))
 	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
-		ui.Text(greeting).Style(greetingStyle, s.SingleLine(true))
+		ui.Text(a.greetings.draw()).Style(greetingStyle, s.SingleLine(true))
 	})
 }
-
-// greeting is the line a new conversation opens with.
-const greeting = "What needs doing?"
 
 // startHeight is the height the top of a new conversation takes before the
 // free room is shared out, and 0 in a conversation. A binding that calls it
@@ -373,7 +372,7 @@ func (a *App) startHeight() float32 {
 	if a.conv() != nil {
 		return 0
 	}
-	return ui.ShapeText(greeting, greetingStyle, 0).Height + startGap
+	return ui.ShapeText(greetings[0], greetingStyle, 0).Height + startGap
 }
 
 // startGap is the room between the line a new conversation opens with and
