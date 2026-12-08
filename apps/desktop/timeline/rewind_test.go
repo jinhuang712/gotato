@@ -111,3 +111,27 @@ func TestAStateGoesBackWithItsSession(t *testing.T) {
 		})
 	}
 }
+
+// The first message of a Run says it started the Run, and one the Run took
+// while it went does not.
+func TestAMessageSaysWhetherItStartedItsRun(t *testing.T) {
+	q := newSeq()
+	say := func(id models.MessageID, source core.MessageSource) core.Event {
+		return core.MessageCommitted{Header: q.stored(), Message: userMsg(id, string(id)), Source: source}
+	}
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()}, say("a", "prompt"), say("b", "steer"),
+		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted},
+		core.RunStarted{Header: q.stored()}, say("c", "steer"), say("d", "steer"),
+	})
+	want := map[models.MessageID]bool{"a": true, "b": false, "c": true, "d": false}
+	for _, item := range s.Items() {
+		if starts, ok := want[item.Message]; !ok || item.StartsRun != starts {
+			t.Errorf("message %q started its Run: %v, want %v", item.Message, item.StartsRun, starts)
+		}
+		delete(want, item.Message)
+	}
+	if len(want) > 0 {
+		t.Errorf("the State does not show %v", want)
+	}
+}

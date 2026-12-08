@@ -80,9 +80,9 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // noteBefore writes the notices of the Run about to start on model, and first
 // takes the Session back when the Prompt says before which message. It returns
 // the Versions to keep with the Run, as noteConfigChange does.
-func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model, before string) (versions string, err error) {
-	if before != "" {
-		given, err := h.goBack(ctx, id, before, model)
+func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model string, p contract.Prompt) (versions string, err error) {
+	if p.Before != "" {
+		given, err := h.goBack(ctx, id, model, p)
 		if err != nil {
 			return "", err
 		}

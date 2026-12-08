@@ -29,7 +29,9 @@ type State struct {
 	// unended holds the calls that have neither ended nor got a result.
 	unended map[models.ToolCallID]bool
 
-	run        Run
+	run Run
+	// fresh says the Run in flight has committed no message yet.
+	fresh      bool
 	compacting bool
 	semantic   Semantic
 
@@ -218,6 +220,7 @@ func (s *State) activity() Activity {
 
 func (s *State) runStarted(e core.RunStarted) bool {
 	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: core.RunStatusRunning}
+	s.fresh = true
 	return true
 }
 

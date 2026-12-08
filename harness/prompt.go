@@ -96,7 +96,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
-	versions, err := h.noteBefore(ctx, id, f, model, p.Before)
+	versions, err := h.noteBefore(ctx, id, f, model, p)
 	if err != nil {
 		release()
 		h.unreserve(id)

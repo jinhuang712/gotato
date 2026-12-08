@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"math"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -43,8 +44,15 @@ func (a *App) stream(cv *conversation) {
 		return findHits(index.Get().rows, a.find.query.Get())
 	}, nil)
 	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
+	left := ui.NewMemo(func() int {
+		if at, ok := index.Get().at[a.back.Get().key]; ok {
+			return at
+		}
+		return math.MaxInt
+	})
+	view := streamView{cv: cv, index: index, mark: mark, left: left}
 	cv.list = ui.List(func() []streamRow { return index.Get().stable }, streamRow.key, func(r streamRow, row ui.ListRow) {
-		a.streamRow(cv, r, row, index, mark)
+		a.streamRow(view, r, row)
 	}).FollowEnd().FollowAnimation(ui.Smooth)
 	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
 	cv.list.RowStyle(s.Width(s.Fill))
@@ -77,25 +85,43 @@ func (a *App) keepPlace(cv *conversation) {
 	})
 }
 
+// streamView is what the rows of one conversation's stream share: where each
+// row is, the row the find field marks, and the first row the next message
+// leaves behind.
+type streamView struct {
+	cv    *conversation
+	index *ui.Memo[streamIndex]
+	mark  *ui.Memo[string]
+	left  *ui.Memo[int]
+}
+
+// over is the room over the row at: none over the first, and none under a
+// row whose bar parts the two.
+func (v streamView) over(at int) float32 {
+	rows := v.index.Get().rows
+	if at <= 0 || (at <= len(rows) && rows[at-1].hasBar()) {
+		return 0
+	}
+	return streamGap
+}
+
 // streamRow builds one row of the stream in the reading column: an item, or
 // a run of work, under the room that parts it from the row over it. The
-// row of the current match of the find field is marked.
-func (a *App) streamRow(cv *conversation, r streamRow, row ui.ListRow, index *ui.Memo[streamIndex], mark *ui.Memo[string]) {
+// row of the current match of the find field is marked, and the rows the
+// next message leaves behind are faint.
+func (a *App) streamRow(v streamView, r streamRow, row ui.ListRow) {
 	key := r.key()
-	ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr {
-		over := float32(streamGap)
-		if row.Index() == 0 {
-			over = 0
-		}
-		return s.Padding(over, dockPad, 0, dockPad)
-	})).Children(func() {
-		col := ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.When(func() bool { return mark.Get() == key }, findMarkStyle))
+	over := ui.NewMemo(func() float32 { return v.over(row.Index()) })
+	ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr { return s.Padding(over.Get(), dockPad, 0, dockPad) })).Children(func() {
+		col := ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth),
+			s.When(func() bool { return v.mark.Get() == key }, findMarkStyle),
+			s.When(func() bool { return row.Index() >= v.left.Get() }, s.Opacity(alphaLeft)))
 		col.Children(func() {
 			if r.item != nil {
-				a.item(cv, r.item)
+				a.item(v.cv, r.item)
 				return
 			}
-			a.work(cv, key, func() streamRow { return index.Get().row(key) })
+			a.work(v.cv, key, func() streamRow { return v.index.Get().row(key) })
 		})
 	})
 }
@@ -201,11 +227,11 @@ const pillRise = 6
 func (a *App) item(cv *conversation, it *timeline.Item) {
 	switch it.Kind {
 	case timeline.ItemUser:
-		a.userBubble(it)
+		a.userMessage(cv, it)
 	case timeline.ItemThinking:
 		a.thinking(cv, it)
 	case timeline.ItemReply:
-		a.reply(cv, it)
+		a.replyMessage(cv, it)
 	case timeline.ItemTool:
 		a.toolLine(cv, it)
 	case timeline.ItemNotice:
@@ -217,14 +243,11 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 	}
 }
 
-// userBubble builds the person's message: right-aligned, filled, and no
-// wider than bubbleWidth.
+// userBubble builds the text of the person's message: filled, and no wider
+// than bubbleWidth.
 func (a *App) userBubble(it *timeline.Item) {
-	ui.Row().Children(func() {
-		ui.Spacer()
-		bubble := ui.Text(it.Text).Selectable().Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
-		a.userMenu(bubble, it)
-	})
+	bubble := ui.Text(it.Text).Selectable().Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+	a.userMenu(bubble, it)
 }
 
 // thinking builds the model's reasoning as one line that unfolds:

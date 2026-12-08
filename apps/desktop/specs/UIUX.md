@@ -56,9 +56,10 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `SettingsPanel` | Modal/View | `S6` in the conversation's place, opened from `Settings` or `⌘,`, left with `Esc`: a list of pages and the page that is open. A page is its title and groups of rows, a row its name on the left and its value or control on the right, with quiet actions at its end (`Open`, `Reveal in Finder`). 6 pages are built; the MCP page waits for the MCP pool | `CP11` | 🚧 |
 | `ContextProfileView` | Modal/View | `S7` in the conversation's place, titled `Context`, opened by `⇧⌘I`, the menu, the `ContextRing` panel or `Overview → Open Context`, left with `Esc`: tokens of the window, a line when the last request could not reuse the cache, the 5 parts as one bar and one row each, a table of every request (input, cache read, cache write, output, first token, cost) with totals and the cache rate, the compactions, `Copy as JSON` and `Compact now`. The Wire Stack preview is not built | `CP10` | 🚧 |
 | `MessageList` | Stream | Virtualized `ui.List` that starts at the top of the pane (`FollowEnd` auto-scroll; pauses on scroll-up with `↓ Jump to latest` pill). The tool calls and the reasoning between two messages are one row, a run of work: while it goes every line shows, the running one pulses and counts its time, and a `Working` line stands in when no tool call runs; once a reply follows, it folds to one line (`Worked for 41s`) that a click unfolds. Work of one line shows as that line | `CP5` | 🚧 |
-| `UserBubble` | Stream | Right-aligned `theme.Surface` card, attachment chips, selectable text, right-click actions | `CP5` | 🚧 |
+| `UserBubble` | Stream | Right-aligned `theme.Surface` card, attachment chips, selectable text, right-click actions, and a `MessageBar` | `CP5` | 🚧 |
+| `MessageBar` | Stream | One quiet row under a message, which shows only with the pointer on the message or the keyboard in the row, and keeps its room so that nothing moves. Under the person's message: its time, `Copy`, `Edit`, `Rewind to here` and `Fork`, the last three only on a message that started a Run, and off while one goes. Under a reply: `Copy` and its time. `Fork` is not built | `CP5` | 🚧 |
 | `ThinkingBlock` | Stream | One line of text fed by `reasoning_delta`: `Thinking` while it arrives, `Thought for 4s` once the Turn settles; a click unfolds the reasoning in a filled block | `CP5` | 🚧 |
-| `AssistantMarkdown` | Stream | Full-width prose (`markdown.Stream` → `markdown.View` on settle), syntax-highlighted code + `Copy` button | `CP5` | 🚧 |
+| `AssistantMarkdown` | Stream | Full-width prose (`markdown.Stream` → `markdown.View` on settle), syntax-highlighted code + `Copy` button, and a `MessageBar` | `CP5` | 🚧 |
 | `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`; `Reading`, `Running` while it goes), the target in the code font, and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP8` | 🚧 |
 | `CutOffReplyNotice` | Stream | Muted line under a reply that was cut off, with what the model is told after it: that the reply stops there, and why (an interrupt, a stream error, a time limit). Built as a line `Interrupted` under the muted reply; what the model is told is not shown | `CP8` | 🚧 |
 | `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices. The pill is built, with the text of the notice | `CP8` | 🚧 |
@@ -66,7 +67,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP8` | 🚧 |
 | `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Progress`, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar, no percentage and no `Activity` code; a step shows the state the Agent last reported | `CP8` | 🚧 |
 | `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header, then one line per pending message with its text, and when it is taken (`when the task ends`, `interrupts`) if that is not the next step; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP8` | 🚧 |
-| `ComposerInput` | Composer | Floating card: 1–8 line IME-safe `ui.TextArea`, `AttachmentStrip`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu` | `CP7` | 🚧 |
+| `ComposerInput` | Composer | Floating card: 1–8 line IME-safe `ui.TextArea`, `AttachmentStrip`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu`. While the next message takes the place of an earlier one, a line at its top says so, with `Cancel`, and the part of the stream it leaves behind is faint | `CP7` | 🚧 |
 | `ModelSelector` | Composer | Footer dropdown that shows the model's name and, muted beside it, the effort as a word (`Sonnet 5.5` `High` `▾`), applying from next Run (`DESIGNS.md → 2`). Its panel lists the offered models under their provider when more than one is connected, and only the efforts the chosen model takes | `CP7` | 🚧 |
 | `ContextRing` | Composer | Footer ring beside `ModelSelector`, with the share beside it once it is at least `1%` (`◯ 63%`), and not drawn before the first message: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP10` | 🚧 |
 | `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP8` | 🚧 |
@@ -211,8 +212,8 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | Target Surface | Menu Items & Enabled Rules |
 |---|---|
 | **1. `SessionRow` (Left)** | Rename Title · Fork Session · Copy Session ID · Reload from Disk (if `set_aside`) · *(separator)* · Delete Session (blocked while active Run without confirm) |
-| **2. `UserBubble`** | Copy Text · Edit & Branch (Fork before this Turn) · Resend as New Run (idle) / Queue as Steer (running) |
-| **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Fork from After Message · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block · Save Snippet…)* |
+| **2. `UserBubble`** | Copy Text · Resend as New Run (idle) / Queue as Steer (running) |
+| **3. `AssistantMarkdown`** | Copy Selection · Copy Message as Markdown · Quote into Composer · Open Usage in Context Profile *(Inside code fence adds: Copy Code Block · Save Snippet…)* |
 | **4. `ToolCallLine`** | Expand / Collapse · Copy Tool Input Args · Copy Output / Error · Open Spilled `result:<call_id>` Viewer (when spilled) · Reveal File in Finder (if file tool) |
 | **5. `QueueBar` line** | Edit in Composer · Promote FollowUp → Steer (when FollowUp) · Move to Top · Remove from Queue (until committed) |
 | **6. `CompactionDivider`** | Open in `Context Profile` · View Covered Message Range · Copy Recap |
@@ -242,7 +243,7 @@ Every UI state derives strictly from Daemon HTTP + SSE telemetry (`Lifecycle`, `
 | `Shift+Enter` | Insert newline | Composer |
 | `Cmd/Ctrl+Enter` | Queue `FollowUp` (while Run is active) | Composer |
 | `Alt+.` | `Interrupt` current model call cleanly (active tool finishes) | Window |
-| `Esc` / `Cmd/Ctrl+.` | Close open popover/modal first; otherwise `Stop` (`Abort`) active Run | Window |
+| `Esc` / `Cmd/Ctrl+.` | Close open popover/modal first, then take back the pick of an earlier message; otherwise `Stop` (`Abort`) active Run | Window |
 | `Cmd/Ctrl+N` | New conversation | Window |
 | `Cmd/Ctrl+K` | Open Quick Session launcher (`S5`) | Window |
 | `Cmd/Ctrl+\` | Toggle Left sidebar | Window |

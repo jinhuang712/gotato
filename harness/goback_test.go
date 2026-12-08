@@ -141,3 +141,26 @@ func TestAPromptThatCannotGoBackIsRefused(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
 	holds(t, model, "first", "second")
 }
+
+// A title that is the first line of the first message follows that message
+// when another is sent in its place, and a title the person gave stays.
+func TestTheFirstTitleFollowsTheFirstMessage(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	s := r.create(t.TempDir())
+	title := func() string { return r.list().Sessions[0].Title }
+	r.completes(s.ID, contract.Prompt{Text: "by name"}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "and then"}, 2)
+	r.completes(s.ID, contract.Prompt{Text: "or else", Before: r.messageID(s.ID, "and then")}, 3)
+	if got := title(); got != "by name" {
+		t.Errorf("the title is %q after a later message was replaced", got)
+	}
+	r.completes(s.ID, contract.Prompt{Text: "by date", Before: r.messageID(s.ID, "by name")}, 4)
+	if got := title(); got != "by date" {
+		t.Errorf("the title is %q after the first message was replaced", got)
+	}
+	r.rename(s.ID, "by date")
+	r.completes(s.ID, contract.Prompt{Text: "by size", Before: r.messageID(s.ID, "by date")}, 5)
+	if got := title(); got != "by date" {
+		t.Errorf("the title is %q, want the one the person gave", got)
+	}
+}

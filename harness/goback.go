@@ -6,22 +6,23 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// goBack takes the Session back to before an earlier message, and writes the
-// notices of the Run about to start on model: another model wrote the replies
-// above it, and what the tools changed since stays changed. It returns the
-// encoded Versions the Messages above were written with (givenAbove). The
-// caller holds the Session's reservation.
-func (h *Harness) goBack(ctx context.Context, id, before, model string) (given string, err error) {
+// goBack takes the Session back to before the message that p takes the place
+// of, and writes the notices of the Run about to start on model: another model
+// wrote the replies above it, and what the tools changed since stays changed.
+// It returns the encoded Versions the Messages above were written with
+// (givenAbove). The caller holds the Session's reservation.
+func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Prompt) (given string, err error) {
 	if err := h.closeStop(ctx, id); err != nil {
 		return "", err
 	}
 	rewound, err := h.runner.Rewind(ctx, host.RewindRequest{
-		SessionID: id, Before: models.MessageID(before),
+		SessionID: id, Before: models.MessageID(p.Before),
 		// The notice a Run left behind was sent may name a model, or a change of a rule or a skill, that no longer follows.
 		DropNotices: []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged},
 	})
@@ -32,6 +33,7 @@ func (h *Harness) goBack(ctx context.Context, id, before, model string) (given s
 	if err != nil {
 		return "", err
 	}
+	h.retitle(id, textOf(events, rewound.Before), p.Text)
 	if letter, changed := postoffice.ModelChanged(id, wroteAbove(rewound, events), model); changed {
 		if err := h.office.Send(ctx, letter); err != nil {
 			return "", err
@@ -43,6 +45,27 @@ func (h *Harness) goBack(ctx context.Context, id, before, model string) (given s
 		}
 	}
 	return givenAbove(rewound, events), nil
+}
+
+// retitle gives the Session the first line of now for its title when its
+// title is still the first line of before, the message now takes the place
+// of. A title the person gave or the Agent reported stays.
+func (h *Harness) retitle(id, before, now string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if f := h.sessions[id]; f != nil && !f.byPerson && f.reported == "" && f.title == firstLine(before) {
+		f.reported = firstLine(now)
+	}
+}
+
+// textOf returns the text of a message the person sent.
+func textOf(events []core.Event, id models.MessageID) string {
+	for _, event := range events {
+		if e, ok := event.(core.MessageCommitted); ok && e.Message.ID == id {
+			return models.TextOf(e.Message)
+		}
+	}
+	return ""
 }
 
 // wroteAbove returns the model that wrote the last reply the Context holds

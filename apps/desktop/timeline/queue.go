@@ -40,10 +40,12 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 		s.queue = slices.Delete(s.queue, i, i+1)
 	}
 	delete(s.notes, e.Message.ID)
+	starts := s.fresh
+	s.fresh = false
 	if e.Message.Role != models.RoleUser {
 		return true
 	}
-	s.add(&Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: models.TextOf(e.Message)},
+	s.add(&Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: models.TextOf(e.Message), Message: e.Message.ID, StartsRun: starts},
 		"user:"+keyOf(string(e.Message.ID), e.Number))
 	return true
 }

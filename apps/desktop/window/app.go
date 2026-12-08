@@ -90,6 +90,8 @@ type App struct {
 	// conversation works in.
 	draft     *ui.Signal[string]
 	workspace *ui.Signal[string]
+	// back is the earlier message the next one takes the place of.
+	back *ui.Signal[goingBack]
 	// composer is the composer's text area, once the view made it.
 	composer *ui.TextAreaElement
 
@@ -160,6 +162,7 @@ func New(cfg Config) *App {
 		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
 		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false),
 		draft: ui.NewSignal(""), workspace: ui.NewSignal(cfg.Workspace),
+		back:        ui.NewSignal(goingBack{}),
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
 		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
@@ -195,7 +198,10 @@ func (a *App) View() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})
-	ui.Watch(a.selected.Get, func(_, before string) { a.letGo(before) })
+	ui.Watch(a.selected.Get, func(_, before string) {
+		a.stayHere()
+		a.letGo(before)
+	})
 	ui.Watch(a.settingsShown.Get, func(shown, was bool) {
 		if !shown {
 			a.models.forget()
@@ -362,8 +368,8 @@ const (
 
 // shortcuts takes the keys that act on the conversation: Command+Down
 // jumps to its end, Command+F finds in it, and, once no panel is open to
-// close first, Escape stops the Run in flight and Option+period interrupts it
-// with the composer's text. A key is taken only while it has something to do,
+// close first, Escape takes back the pick of an earlier message, or stops the
+// Run in flight, and Option+period interrupts it with the composer's text. A key is taken only while it has something to do,
 // so that it reaches what else would take it. Option+period is no key of the
 // composer, since it types a character there.
 func (a *App) shortcuts() {
@@ -371,6 +377,7 @@ func (a *App) shortcuts() {
 		ui.Shortcut(ui.Cmd, ui.KeyDown, func() { a.conv().scrollToEnd() })
 		ui.Shortcut(ui.Cmd, ui.KeyF, a.openFind)
 	})
+	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { ui.Shortcut(0, ui.KeyEscape, a.stayHere) })
 	ui.Show(a.stoppable, func() {
 		ui.Shortcut(0, ui.KeyEscape, a.abort)
 		ui.Shortcut(ui.Alt, ui.KeyPeriod, func() { a.send(contract.MessageInterrupt) })
@@ -378,10 +385,15 @@ func (a *App) shortcuts() {
 }
 
 // stoppable says Escape would stop a Run: one is in flight in the open
-// conversation, and no panel is open that Escape closes first.
+// conversation, and there is nothing that Escape closes first.
 func (a *App) stoppable() bool {
-	cv := a.conv()
-	return a.pane() == paneBody && cv != nil && cv.state().Run().Running && !a.modelOpen.Get() && !a.sendOpen.Get()
+	return a.running() && a.unpaneled() && !a.goesBack()
+}
+
+// unpaneled says the conversation shows with no panel open that Escape
+// closes first.
+func (a *App) unpaneled() bool {
+	return a.pane() == paneBody && !a.modelOpen.Get() && !a.sendOpen.Get()
 }
 
 // greetingSize is the size of the line a new conversation opens with.

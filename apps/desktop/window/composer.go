@@ -108,6 +108,7 @@ func (a *App) composerCard() {
 	a.floating(card, radiusComposer)
 	a.focusAfterPanels()
 	card.Children(func() {
+		ui.Show(a.goesBack, a.backLine)
 		a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey)
 		a.composer.Key("composer").Style(s.FontSize(sizeBody), s.Padding(0, padControl, 0, padControl)).AutoFocus()
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {

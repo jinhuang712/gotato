@@ -42,6 +42,10 @@ type Item struct {
 	// Source is where a user Item came from: prompt, steer, follow_up or
 	// interrupt.
 	Source string
+	// Message is the message of a user Item, and StartsRun says it started
+	// its Run: a Session goes back to such a message alone.
+	Message   models.MessageID
+	StartsRun bool
 	// Text is what a user, thinking, reply or notice Item says, the result
 	// text of a tool Item, and what the model is sent in place of what a
 	// compaction Item closed or merged.

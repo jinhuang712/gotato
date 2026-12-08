@@ -263,13 +263,18 @@ func (a *App) send(kind string) {
 
 // submit sends one message: the first message of a new conversation creates
 // its Session, a message during a Run is queued as kind, and any other
-// starts a Run.
+// starts a Run, in place of an earlier message when the person picked one.
 func (a *App) submit(kind, text string) {
 	if a.cfg.Backend == nil || strings.TrimSpace(text) == "" {
 		return
 	}
 	cv := a.conv()
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort()}
+	if back := a.back.Peek(); cv != nil && back.key != "" {
+		a.stayHere()
+		go a.promptBack(cv, prompt, back)
+		return
+	}
 	if cv != nil && cv.state().Run().Running {
 		a.queueNext(cv, contract.Message{Kind: kind, Text: text})
 		return

@@ -253,3 +253,35 @@ func TestAChangeBetweenTwoMessagesCountsAtTheNext(t *testing.T) {
 	second.reply <- testkit.Text("Hej igen.")
 	d.until("Hej igen.")
 }
+
+// A person rewords their first message after a command ran for it. The model
+// is sent the new words with nothing of the first try, and that what the
+// command changed stayed; the window shows the new way alone.
+func TestAPersonRewordsAnEarlierMessage(t *testing.T) {
+	d, again := newDay(t)
+	d.say("Sort the photos by name", 0, ui.KeyEnter)
+	d.asked().runs(t, "c1", "touch sorted")
+	d.asked().reply <- testkit.Text("They are sorted by name.")
+	d.until("They are sorted by name.")
+	d.over()
+
+	d.click("Edit")
+	d.tt.Key(ui.Cmd, ui.KeyA)
+	d.say("Sort the photos by date", 0, ui.KeyEnter)
+	second := d.asked()
+	second.wantHolds(t, "Sort the photos by date", "were not changed back")
+	if second.holds("by name") {
+		t.Error("the model is sent the first try")
+	}
+	second.reply <- testkit.Text("They are sorted by date.")
+	for _, v := range []*view{d.view, again()} {
+		if v != d.view {
+			v.until("Sort the photos by date")
+			v.click("Sort the photos by date")
+		}
+		v.until("They are sorted by date.")
+		if v.shows("They are sorted by name.") {
+			t.Errorf("the window shows the first try: %q", v.tt.Texts())
+		}
+	}
+}

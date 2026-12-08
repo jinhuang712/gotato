@@ -16,7 +16,8 @@ F1: Conversation
 │   ├── F1.6.3: Stop — end the Run
 │   └── F1.6.4: FollowUp (Queue) — wait until the current Run settles
 ├── F1.7: Live progress — step checklist and objective activity inside the conversation window
-└── F1.8: Go back and edit — an earlier message changed and sent again, in the same conversation
+├── F1.8: Go back and edit — an earlier message changed and sent again, in the same conversation
+└── F1.9: Fork a conversation — a second conversation from an earlier message
 ```
 
 The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
@@ -40,7 +41,7 @@ A reply streams live as Markdown while code blocks highlight by language (`Think
 
 ## F1.2: Selection and copy
 
-The person selects any text in the conversation with the pointer and copies it. A selection can run across the paragraphs of a message and ends with it: the list holds only the messages in view, so a selection across messages would copy a text with holes. A longer stretch is copied with the conversation as Markdown. Code blocks offer quick copy actions, and a web address in a reply opens in the browser.
+The person selects any text in the conversation with the pointer and copies it. With the pointer on a message or a reply, its time and a Copy button show under it. A selection can run across the paragraphs of a message and ends with it: the list holds only the messages in view, so a selection across messages would copy a text with holes. A longer stretch is copied with the conversation as Markdown. Code blocks offer quick copy actions, and a web address in a reply opens in the browser.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -163,8 +164,25 @@ During an active Run, `ProgressView` sits inside the main conversation window ab
 
 ## F1.8: Go back and edit
 
-The person picks a message they sent earlier, changes its text in the composer and sends it again. The same conversation goes on from there ([F2.10: Go back to an earlier message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)): it shows what leads to where it stands, with the Agent's steps as they were then, while the cost and the changed files count all that happened. This much is built, for a conversation that another Client takes back. Not built and not designed: how a message is picked, by a key or from its menu, and how the branch that was left is shown.
+The person takes the conversation back to a message they sent earlier, and the same conversation goes on from there ([F2.10: Go back to an earlier message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)). With the pointer on the message, its buttons show under it, beside its time:
+
+- **Edit** puts the message's text in the composer, to be changed and sent in its place. What the composer held comes back after it.
+- **Rewind** leaves the composer as it is, and the next message takes the place of the one picked.
+
+Nothing changes until the next message is sent. Until then the part it leaves behind is faint, and a line in the composer says what happens, with Cancel, which Escape does too. After it the conversation shows what leads to where it stands, with the Agent's steps as they were then, while the cost and the changed files count all that happened. A message that a Run took while it went has neither button, and while a Run goes both are off and say to stop the task first.
+
+The maintainer chose the buttons under the person's message on 2026-12-08, and no key for them: the window serves people who are not developers, and a double Escape is a habit of terminals. Not built and not designed: how the branch that was left is shown.
 
 **Stories** (1):
 
 - The person rewords a request that went the wrong way and sends it again, without typing it anew and without losing what the first attempt wrote.
+
+---
+
+## F1.9: Fork a conversation
+
+A Fork button stands beside Edit and Rewind. It opens a second conversation with the history before that message, and the first stays as it is: from then on they are two Sessions. Not built: the runtime forks a Session only where it stands now ([F2.2: Fork a Session](../../../docs/runtime/FEATURES.md#f22-fork-a-session)), the Daemon has no route for it, and the window shows no history that a Session got from another.
+
+**Stories** (1):
+
+- The person tries a second way from the middle of a long conversation, and keeps both to compare.
