@@ -33,6 +33,27 @@ func (d *fakeDaemon) RemoveKey(context.Context, string) error             { retu
 func (d *fakeDaemon) ShowModel(context.Context, contract.ShowModel) error { return nil }
 func (d *fakeDaemon) SetDefault(context.Context, string) error            { return nil }
 
+func (d *fakeDaemon) SoftCeilings(context.Context) (contract.SoftCeilings, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sizeAsks = append(d.sizeAsks, false)
+	return d.sizes, nil
+}
+
+func (d *fakeDaemon) SuggestSoftCeilings(context.Context) (contract.SoftCeilings, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sizeAsks = append(d.sizeAsks, true)
+	return d.sizes, nil
+}
+
+func (d *fakeDaemon) SetSoftCeiling(_ context.Context, s contract.SetSoftCeiling) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.stated = append(d.stated, s)
+	return d.refuse
+}
+
 func (d *fakeDaemon) SignIn(context.Context, string) (contract.SignIn, error) {
 	return contract.SignIn{State: contract.SignInPending}, nil
 }

@@ -28,6 +28,9 @@ type Models interface {
 	// ID, in tokens (record.CompactPolicy.SoftCeilingTokens): 0 states none,
 	// and a negative one turns it off.
 	SoftCeiling(id string) int
+	// SetSoftCeiling states the soft ceiling of a model; 0 takes the person's
+	// away.
+	SetSoftCeiling(s contract.SetSoftCeiling) error
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
 	// SetKey writes the key of a variable, and RemoveKey removes it.
@@ -71,6 +74,8 @@ func (noModels) Choose(string, string) (string, string, bool, bool) { return "",
 func (noModels) Model(string, string) models.Model { return nil }
 
 func (noModels) SoftCeiling(string) int { return 0 }
+
+func (noModels) SetSoftCeiling(contract.SetSoftCeiling) error { return errNoModels }
 
 func (noModels) Refresh(context.Context) error { return errNoModels }
 

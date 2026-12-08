@@ -33,6 +33,13 @@ type Backend interface {
 	ShowModel(ctx context.Context, m contract.ShowModel) error
 	// SetDefault makes a model the default of a new conversation.
 	SetDefault(ctx context.Context, model string) error
+	// SoftCeilings says past which size each model's conversations are
+	// compacted, and SuggestSoftCeilings also which size would have cost the
+	// person less.
+	SoftCeilings(ctx context.Context) (contract.SoftCeilings, error)
+	SuggestSoftCeilings(ctx context.Context) (contract.SoftCeilings, error)
+	// SetSoftCeiling states that size for a model.
+	SetSoftCeiling(ctx context.Context, s contract.SetSoftCeiling) error
 	// Sessions lists the conversations, most recently updated first.
 	Sessions(ctx context.Context) ([]contract.SessionInfo, error)
 	// NewSession creates a conversation.

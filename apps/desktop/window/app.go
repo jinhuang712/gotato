@@ -127,6 +127,8 @@ type App struct {
 	ringOpen     *ui.Signal[bool]
 	// models is the state of the Models page of Settings.
 	models modelsView
+	// sizes is past which size conversations are compacted.
+	sizes compactSizes
 	// tasks are the Daemon's background tasks, newest first.
 	tasks *ui.Signal[[]contract.TaskInfo]
 	// rename is the title the person edits, moreOpen says whether the
@@ -183,10 +185,10 @@ func New(cfg Config) *App {
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
 		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
-		prefs:        ui.NewSignal(loadPrefs(cfg.PrefsPath)),
+		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false), ringOpen: ui.NewSignal(false),
 		tasks: ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		models: newModelsView(), rename: newRenaming(), find: newFinder(),
+		models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
 	}
 }
 
@@ -198,6 +200,7 @@ func (a *App) Close() { a.stop() }
 // the App's signals.
 func (a *App) View() {
 	a.followTheme()
+	a.followSizes()
 	bar := ui.Current().TitleBar()
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
 		a.sidePane(bar)

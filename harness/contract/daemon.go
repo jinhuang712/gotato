@@ -59,6 +59,11 @@ const (
 	// RouteDefaultModel answers POST (SetDefault) with 204 once the model is
 	// the default of a new conversation.
 	RouteDefaultModel = "/daemon/v1/models/default"
+	// RouteSoftCeilings answers GET with the SoftCeilings of the models
+	// offered; with the query "suggest=true" it also works out which would
+	// have cost the person less, from their stored Sessions. It answers POST
+	// (SetSoftCeiling) with 204 once the size is written to ModelsFile.
+	RouteSoftCeilings = "/daemon/v1/models/soft-ceilings"
 )
 
 // The routes of the runtime's HTTP contract that the Daemon serves, because
@@ -332,6 +337,52 @@ type ShowModel struct {
 // "<provider>/<model>"; the effort stays when the model takes it.
 type SetDefault struct {
 	Model string `json:"model"`
+}
+
+// SoftCeilings is the answer of GET RouteSoftCeilings.
+type SoftCeilings struct {
+	Models []SoftCeiling `json:"models"`
+	// Compactions is how many compactions of the stored Sessions say what a
+	// compaction costs, and NeedsCompactions the fewest a suggestion rests on.
+	// Both are 0 when no suggestion was asked for.
+	Compactions      int `json:"compactions,omitempty"`
+	NeedsCompactions int `json:"needs_compactions,omitempty"`
+}
+
+// SoftCeiling is the size past which the conversations of a model are
+// compacted when a Run ends.
+type SoftCeiling struct {
+	// Model is "<provider>/<model>".
+	Model string `json:"model"`
+	// Tokens is the size in force. Zero is none: a conversation is compacted
+	// only when the model's window is nearly full.
+	Tokens int `json:"tokens"`
+	// Stated is true when the person states the size in ModelsFile.
+	Stated bool `json:"stated,omitempty"`
+	// Suggested is a size that would have cost the person less. Nil is none,
+	// or one that is not sure enough; a size the person states gets none.
+	Suggested *SuggestedCeiling `json:"suggested,omitempty"`
+}
+
+// SuggestedCeiling is a soft ceiling worked out from the person's own work on
+// the model.
+type SuggestedCeiling struct {
+	Tokens int `json:"tokens"`
+	// Saves is the share of the cost of that work it would have saved, between
+	// 0 and 1.
+	Saves float64 `json:"saves"`
+	// Compactions is how many compactions that work would have had at Tokens,
+	// and CompactionsNow how many at the size in force.
+	Compactions    int `json:"compactions"`
+	CompactionsNow int `json:"compactions_now"`
+}
+
+// SetSoftCeiling is the body of POST RouteSoftCeilings. Model is
+// "<provider>/<model>". Tokens of 0 takes the person's size out of ModelsFile,
+// and a negative one turns the soft ceiling off.
+type SetSoftCeiling struct {
+	Model  string `json:"model"`
+	Tokens int    `json:"tokens"`
 }
 
 // ModelInfo is one model a Run can use.

@@ -41,6 +41,11 @@ type fakeDaemon struct {
 	compacts int
 	stopped  []string
 	tasks    []contract.TaskInfo
+	// sizes answers SoftCeilings, sizeAsks holds whether each call asked for a
+	// suggestion, and stated what SetSoftCeiling was given.
+	sizes    contract.SoftCeilings
+	sizeAsks []bool
+	stated   []contract.SetSoftCeiling
 	refuse   error
 	keySet   bool
 	events   chan core.Event

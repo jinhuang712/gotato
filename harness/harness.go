@@ -133,6 +133,9 @@ type Harness struct {
 	// the watch adds one, and Close waits once it is over.
 	letters sync.WaitGroup
 
+	// work is what the stored Sessions say of the person's work.
+	work workRead
+
 	// peers are the other Daemons on the same Sessions.
 	peers peers
 

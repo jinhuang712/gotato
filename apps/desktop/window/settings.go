@@ -31,6 +31,7 @@ const (
 // The pages of the Settings view, in order.
 const (
 	pageModels = iota
+	pageCompaction
 	pageRules
 	pageSkills
 	pageAppearance
@@ -39,7 +40,7 @@ const (
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
+var settingsPages = []string{"Models", "Compaction", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
 
 // settings builds the Settings view: the list of pages and the page that is
 // open, in a column. Escape goes back to the conversation.
@@ -102,6 +103,8 @@ func (a *App) settingsTab(i int, name string) {
 // settingsPageBody builds the groups of page, an index of settingsPages.
 func (a *App) settingsPageBody(page int) {
 	switch page {
+	case pageCompaction:
+		a.compactionPage()
 	case pageRules:
 		a.rulesPage()
 	case pageSkills:

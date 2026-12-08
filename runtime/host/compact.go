@@ -114,23 +114,30 @@ func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) fun
 // would compact a long task too often.
 const defaultSoftCeilingTokens = 400_000
 
-// compactorFor is the Agent's Compactor with the Model's window applied, and its
-// Recap writer given the Agent's Model when it names none. The ceiling is the
-// Agent's alone. The soft ceiling is the Agent's, else the Model's price tier,
-// else defaultSoftCeilingTokens when the ceiling is higher.
+// CompactPolicyFor is policy as a Runner runs it for an Agent on a Model of
+// facts: with the Model's window, when policy states none, and with a soft
+// ceiling, which is policy's own, else the Model's price tier, else 400K tokens
+// when the ceiling is higher. A service reads it to show at which size its
+// Sessions are compacted.
+func CompactPolicyFor(policy record.CompactPolicy, facts models.ModelFacts) record.CompactPolicy {
+	policy.DropReasoning = policy.DropReasoning || facts.RoundReasoning
+	if policy.WindowTokens <= 0 {
+		policy.WindowTokens = facts.Window.Tokens()
+	}
+	if policy.SoftCeilingTokens == 0 {
+		policy.SoftCeilingTokens = facts.PriceTierTokens
+	}
+	if policy.SoftCeilingTokens == 0 && policy.EffectiveCeilingTokens() > defaultSoftCeilingTokens {
+		policy.SoftCeilingTokens = defaultSoftCeilingTokens
+	}
+	return policy
+}
+
+// compactorFor is the Agent's Compactor with the numbers CompactPolicyFor
+// gives, and its Recap writer given the Agent's Model when it names none.
 func compactorFor(spec profile.AgentProfile) record.Compactor {
 	compactor := spec.Compact
-	facts := spec.Model.Config().Facts
+	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, spec.Model.Config().Facts)
 	compactor.Recap = withAgentModel(compactor.Recap, spec.Model)
-	compactor.DropReasoning = compactor.DropReasoning || facts.RoundReasoning
-	if compactor.WindowTokens <= 0 {
-		compactor.WindowTokens = facts.Window.Tokens()
-	}
-	if compactor.SoftCeilingTokens == 0 {
-		compactor.SoftCeilingTokens = facts.PriceTierTokens
-	}
-	if compactor.SoftCeilingTokens == 0 && compactor.EffectiveCeilingTokens() > defaultSoftCeilingTokens {
-		compactor.SoftCeilingTokens = defaultSoftCeilingTokens
-	}
 	return compactor
 }

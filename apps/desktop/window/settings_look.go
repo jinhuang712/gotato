@@ -60,17 +60,24 @@ func (a *App) appearancePage() {
 			a.segmented(textSizes, func(p *Prefs) *string { return &p.TextSize }, "Small", "Default", "Large")
 		})
 		a.controlRow("wrap", "Wrap long code lines", func() {
-			on := ui.NewSignal(a.prefs.Peek().WrapCode)
-			ui.Watch(func() bool { return a.prefs.Get().WrapCode }, func(v, _ bool) { on.Set(v) })
-			ui.Watch(on.Get, func(v, _ bool) {
-				if p := a.prefs.Peek(); p.WrapCode != v {
-					p.WrapCode = v
-					a.setPrefs(p)
-				}
-			})
-			a.onOff("wrap-switch", on, "Wrap long code lines")
+			a.prefSwitch("wrap-switch", "Wrap long code lines", func(p *Prefs) *bool { return &p.WrapCode })
 		})
 	})
+}
+
+// prefSwitch builds a switch that shows the preference field gives and sets it
+// as the person turns it. label names it for a screen reader.
+func (a *App) prefSwitch(key, label string, field func(p *Prefs) *bool) {
+	value := func(p Prefs) bool { return *field(&p) }
+	on := ui.NewSignal(value(a.prefs.Peek()))
+	ui.Watch(func() bool { return value(a.prefs.Get()) }, func(v, _ bool) { on.Set(v) })
+	ui.Watch(on.Get, func(v, _ bool) {
+		if p := a.prefs.Peek(); *field(&p) != v {
+			*field(&p) = v
+			a.setPrefs(p)
+		}
+	})
+	a.onOff(key, on, label)
 }
 
 // segmented builds a segmented control over values, with one label each,

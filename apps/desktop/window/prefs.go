@@ -8,8 +8,8 @@ import (
 	"slices"
 )
 
-// Prefs are how the person likes the window to look. They are kept as JSON
-// in the file Config.PrefsPath names.
+// Prefs are how the person likes the window to look and what it suggests. They
+// are kept as JSON in the file Config.PrefsPath names.
 type Prefs struct {
 	// Theme is "system", "light" or "dark".
 	Theme string `json:"theme"`
@@ -19,6 +19,11 @@ type Prefs struct {
 	// WrapCode wraps the long lines of a code block rather than scrolling
 	// them sideways. It is on until the person turns it off.
 	WrapCode bool `json:"wrap_code"`
+	// SuggestSize lets the window suggest a size past which conversations are
+	// compacted. It is on until the person turns it off.
+	SuggestSize bool `json:"suggest_size"`
+	// SizesPutAway are the models whose suggestion the person put away.
+	SizesPutAway []string `json:"sizes_put_away,omitempty"`
 }
 
 // The values of Prefs.Theme and Prefs.TextSize, in the order the Appearance
@@ -35,7 +40,9 @@ const (
 )
 
 // defaultPrefs are the Prefs of a person who chose nothing.
-func defaultPrefs() Prefs { return Prefs{Theme: themes[0], TextSize: textSizes[1], WrapCode: true} }
+func defaultPrefs() Prefs {
+	return Prefs{Theme: themes[0], TextSize: textSizes[1], WrapCode: true, SuggestSize: true}
+}
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
 // unreadable or not JSON gives the defaults, and a value it does not know
@@ -53,8 +60,10 @@ func loadPrefs(path string) Prefs {
 	var read struct {
 		Theme    string `json:"theme"`
 		TextSize string `json:"text_size"`
-		// WrapCode is nil in a file that does not name it.
-		WrapCode *bool `json:"wrap_code"`
+		// WrapCode and SuggestSize are nil in a file that does not name them.
+		WrapCode     *bool    `json:"wrap_code"`
+		SuggestSize  *bool    `json:"suggest_size"`
+		SizesPutAway []string `json:"sizes_put_away"`
 	}
 	// [FAILURE-CLASS] a broken file is the defaults, never an error on screen.
 	if err := json.Unmarshal(data, &read); err != nil {
@@ -69,6 +78,10 @@ func loadPrefs(path string) Prefs {
 	if read.WrapCode != nil {
 		p.WrapCode = *read.WrapCode
 	}
+	if read.SuggestSize != nil {
+		p.SuggestSize = *read.SuggestSize
+	}
+	p.SizesPutAway = read.SizesPutAway
 	return p
 }
 

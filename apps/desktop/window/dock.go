@@ -25,13 +25,15 @@ const (
 )
 
 // dockBlocks builds what sits over the composer: a banner when something is
-// wrong, the way to connect a model while none is, the Agent's progress, and
-// the messages that wait. The progress and the queue are two blocks, never
-// one. Each shows while it has something to show, in the open conversation.
+// wrong, the way to connect a model while none is, a suggested size, the
+// Agent's progress, and the messages that wait. The progress and the queue are
+// two blocks, never one. Each shows while it has something to show, in the open
+// conversation.
 func (a *App) dockBlocks() {
 	a.banner()
 	a.connectLine()
 	a.dropped()
+	a.sizeHint()
 	a.progress()
 	a.queueBlock()
 }

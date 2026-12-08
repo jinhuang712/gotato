@@ -2,6 +2,7 @@ package window
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -33,11 +34,11 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 		t.Fatal("the page has no switch to wrap code")
 	}
 	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
-	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true}
-	if got := a.prefs.Peek(); got != want {
+	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true, SuggestSize: true}
+	if got := a.prefs.Peek(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the window applies %+v, want %+v", got, want)
 	}
-	if got := loadPrefs(path); got != want {
+	if got := loadPrefs(path); !reflect.DeepEqual(got, want) {
 		t.Errorf("the file keeps %+v, want %+v", got, want)
 	}
 }

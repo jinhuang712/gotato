@@ -136,16 +136,22 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 	}
 }
 
+// newest lists the listLimit Sessions updated last.
+func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
+	page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: listLimit})
+	return page.Infos, err
+}
+
 // listSessions answers GET RouteSessions.
 func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 	h.look(r.Context())
-	page, err := h.runner.Sessions(r.Context(), store.ListQuery{Limit: listLimit})
+	infos, err := h.newest(r.Context())
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, len(page.Infos))}
-	for _, info := range page.Infos {
+	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, len(infos))}
+	for _, info := range infos {
 		f := h.remember(info.ID, factsOf(info.Metadata, info.Runs))
 		list.Sessions = append(list.Sessions, h.infoOf(info, f))
 	}

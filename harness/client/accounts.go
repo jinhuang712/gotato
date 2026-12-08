@@ -68,6 +68,28 @@ func (c *Client) ShowModel(ctx context.Context, m contract.ShowModel) error {
 	return c.call(ctx, http.MethodPost, contract.RouteShowModel, m, nil)
 }
 
+// SoftCeilings returns the sizes past which conversations are compacted, by
+// model.
+func (c *Client) SoftCeilings(ctx context.Context) (contract.SoftCeilings, error) {
+	var out contract.SoftCeilings
+	err := c.call(ctx, http.MethodGet, contract.RouteSoftCeilings, nil, &out)
+	return out, err
+}
+
+// SuggestSoftCeilings is SoftCeilings with the sizes that would have cost the
+// person less.
+func (c *Client) SuggestSoftCeilings(ctx context.Context) (contract.SoftCeilings, error) {
+	var out contract.SoftCeilings
+	err := c.call(ctx, http.MethodGet, contract.RouteSoftCeilings+"?suggest=true", nil, &out)
+	return out, err
+}
+
+// SetSoftCeiling states the size past which the conversations of a model are
+// compacted.
+func (c *Client) SetSoftCeiling(ctx context.Context, s contract.SetSoftCeiling) error {
+	return c.call(ctx, http.MethodPost, contract.RouteSoftCeilings, s, nil)
+}
+
 // SetDefault makes a model the default of a new conversation.
 func (c *Client) SetDefault(ctx context.Context, model string) error {
 	return c.call(ctx, http.MethodPost, contract.RouteDefaultModel, contract.SetDefault{Model: model}, nil)

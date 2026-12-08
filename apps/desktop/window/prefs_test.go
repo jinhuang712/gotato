@@ -3,6 +3,7 @@ package window
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -12,11 +13,11 @@ import (
 // its folder.
 func TestPrefsRoundTripThroughAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "window.json")
-	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true}
+	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true, SizesPutAway: []string{"anthropic/claude-opus-5-5"}}
 	if err := savePrefs(path, want); err != nil {
 		t.Fatal(err)
 	}
-	if got := loadPrefs(path); got != want {
+	if got := loadPrefs(path); !reflect.DeepEqual(got, want) {
 		t.Errorf("read back %+v, want %+v", got, want)
 	}
 	entries, err := os.ReadDir(filepath.Dir(path))
@@ -40,14 +41,14 @@ func TestBrokenPrefsGiveTheDefaults(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := loadPrefs(path); got != defaultPrefs() {
+		if got := loadPrefs(path); !reflect.DeepEqual(got, defaultPrefs()) {
 			t.Errorf("%s gave %+v", name, got)
 		}
 	}
-	if got := loadPrefs(filepath.Join(dir, "missing.json")); got != defaultPrefs() {
+	if got := loadPrefs(filepath.Join(dir, "missing.json")); !reflect.DeepEqual(got, defaultPrefs()) {
 		t.Errorf("a missing file gave %+v", got)
 	}
-	if got := loadPrefs(""); got != defaultPrefs() {
+	if got := loadPrefs(""); !reflect.DeepEqual(got, defaultPrefs()) {
 		t.Errorf("no file gave %+v", got)
 	}
 }

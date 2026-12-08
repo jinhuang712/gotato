@@ -26,9 +26,10 @@ const (
 
 // The keys of the models file the writers change.
 const (
-	keyDefault   = "default"
-	keyShow      = "show"
-	keyProviders = "providers"
+	keyDefault      = "default"
+	keyShow         = "show"
+	keyProviders    = "providers"
+	keySoftCeilings = "soft_ceiling_tokens"
 )
 
 // variableName is what a variable of the key file looks like.
@@ -146,6 +147,33 @@ func (s Setup) SetDefault(dir, id string) error {
 			}
 		}
 		return putJSON(doc, keyDefault, Choice{Model: found.ID, Effort: found.EffortOr(s.Default.Effort)})
+	})
+}
+
+// SetSoftCeiling states the soft ceiling of a model in the models file of dir,
+// and keeps those of the other models; 0 takes the model's away, and the key
+// with the last one.
+func (s Setup) SetSoftCeiling(dir string, c contract.SetSoftCeiling) error {
+	found, ok := s.Find(c.Model)
+	if !ok {
+		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, c.Model)
+	}
+	return editSettings(dir, func(doc map[string]json.RawMessage) error {
+		stated := map[string]int{}
+		if raw, ok := doc[keySoftCeilings]; ok {
+			if err := json.Unmarshal(raw, &stated); err != nil {
+				return fmt.Errorf("%w: %s of %s does not parse: %v", ErrInvalid, keySoftCeilings, contract.ModelsFile, err)
+			}
+		}
+		stated[found.ID] = c.Tokens
+		if c.Tokens == 0 {
+			delete(stated, found.ID)
+		}
+		if len(stated) == 0 {
+			delete(doc, keySoftCeilings)
+			return nil
+		}
+		return putJSON(doc, keySoftCeilings, stated)
 	})
 }
 

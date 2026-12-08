@@ -153,6 +153,12 @@ func (a *Accounts) SoftCeiling(id string) int {
 	return s.softCeilings[id]
 }
 
+// SetSoftCeiling states the soft ceiling of a model in the models file; 0
+// takes the person's away.
+func (a *Accounts) SetSoftCeiling(s contract.SetSoftCeiling) error {
+	return failureOf(a.read(providerOf(s.Model)).SetSoftCeiling(a.cfg.Dir, s))
+}
+
 // Refresh fetches the catalog of providers again and makes it the one in
 // use; on a failure the catalog in use stays as it was.
 func (a *Accounts) Refresh(ctx context.Context) error {
