@@ -67,18 +67,27 @@ func (a *App) partsList(ctx timeline.Context, height float32) {
 	}
 }
 
-// ratesOf finds the rates of a model a reply names: the catalog's entry of
-// that ID or of that name at its provider, else of the name the model's own
-// starts with, as a provider may add a date.
-func (a *App) ratesOf(model string) (contract.Rates, bool) {
+// modelNamed finds the catalog's model a reply names that passes want: the
+// entry of that ID or of that name at its provider, else of the name the
+// model's own starts with, as a provider may add a date.
+func (a *App) modelNamed(model string, want func(contract.ModelInfo) bool) (contract.ModelInfo, bool) {
 	for _, names := range []func(id, model string) bool{namesExactly, namesByPrefix} {
 		for _, m := range a.catalog.Get().Models {
-			if m.Rates != nil && names(m.ID, model) {
-				return *m.Rates, true
+			if want(m) && names(m.ID, model) {
+				return m, true
 			}
 		}
 	}
-	return contract.Rates{}, false
+	return contract.ModelInfo{}, false
+}
+
+// ratesOf finds the rates of the model a reply names.
+func (a *App) ratesOf(model string) (contract.Rates, bool) {
+	m, ok := a.modelNamed(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
+	if !ok {
+		return contract.Rates{}, false
+	}
+	return *m.Rates, true
 }
 
 // namesExactly reports whether a reply's model is the catalog's model id:
@@ -102,6 +111,15 @@ func (a *App) turnCost(t timeline.TurnUsage) (float64, bool) {
 		return 0, false
 	}
 	return timeline.Cost(t.Usage, rates), true
+}
+
+// splitOf is what one request cost by kind of token, when its model has rates.
+func (a *App) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
+	rates, ok := a.ratesOf(t.Model)
+	if !ok {
+		return timeline.CostSplit{}, false
+	}
+	return timeline.CostBy(t.Usage, rates), true
 }
 
 // spent is what the conversation cost so far. It is known only when every
