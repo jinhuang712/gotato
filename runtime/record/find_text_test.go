@@ -55,8 +55,8 @@ func TestWithARecapTheCallsOfAPlaceAreOneRef(t *testing.T) {
 	}
 }
 
-// A merge keeps the user's words and leaves the refs of the replies and the
-// calls, which still read; a later merge keeps them too.
+// A merge keeps the user's words, leaves the refs of the replies and the calls,
+// which still read, and drops the notices; a later merge does the same.
 func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 	f := newFixture(t)
 	threeRuns(f)
@@ -64,8 +64,13 @@ func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 	// The replies are what a merge leaves out, so they are what makes one due.
 	long := strings.Repeat("an answer ", 300)
 	f.user("r4", "one more question", 60)
+	f.commit(models.Message{Role: models.RoleNotice, RunID: "r4", Notice: &models.NoticeInfo{Kind: "note", Source: models.NoticeSourceService},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "A-PASSING-FACT"}}}, 60)
 	f.reply("r4", long, 61)
 	mustCompact(t, f.rec, withRecap(), record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+	if text := dump(f.rec.Segments()[1].Messages); !strings.Contains(text, "A-PASSING-FACT") {
+		t.Fatalf("a Segment just closed left its notice out:\n%s", text)
+	}
 	for round := range 2 {
 		if round == 1 {
 			f.user("r5", "the last question", 70)
@@ -82,8 +87,8 @@ func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
 				t.Errorf("round %d: the merged Segment holds %q %d times:\n%s", round, want, strings.Count(text, want), text)
 			}
 		}
-		if strings.Contains(text, "3 of 412 failed.") {
-			t.Errorf("round %d: the merged Segment kept a reply:\n%s", round, text)
+		if strings.Contains(text, "3 of 412 failed.") || strings.Contains(text, "A-PASSING-FACT") {
+			t.Errorf("round %d: the merged Segment kept a reply or a notice:\n%s", round, text)
 		}
 		if got, err := f.read("calls:1.1", 0); err != nil || !strings.Contains(got, "[result:c1]") {
 			t.Errorf("round %d: calls:1.1 = %q, %v", round, got, err)

@@ -21,6 +21,7 @@ var (
 	MergeDigest            = mergeDigest
 	MergeOldest            = mergeOldest
 	SegmentsBudget         = segmentsBudget
+	TokenRate              = tokenRate
 	MergeRecapAsk          = mergeRecapAsk
 	MergeRecapModelRequest = mergeRecapModelRequest
 	LastTurnStart          = lastTurnStart

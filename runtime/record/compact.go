@@ -175,7 +175,7 @@ func failCompaction(store SegmentStore, why core.CompactionWhy, err error) error
 // frame's rules: inside the stretch, at a Turn boundary and, in the middle of a
 // Run, no later than the Run's last Turn. It is 0 when nothing is closed.
 func (c compactCall) cutOf(stretch []models.Message) (int, error) {
-	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), CurrentRun: c.currentRun}
+	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.EffectiveCeilingTokens(), TokenRate: tokenRate(stretch), CurrentRun: c.currentRun}
 	cutter := c.cutter()
 	raw, err := callPart("Cutter", func() (int, error) { return cutter.Cut(cloneAll(stretch), info), nil })
 	if err != nil {
@@ -305,7 +305,7 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		MessagesBefore: len(all), MessagesAfter: len(after),
 		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
 	}
-	return mergeAfterClose(ctx, store, call.Compactor, why, result)
+	return call.mergeAfterClose(ctx, store, atRate(call.effectiveBudget(), tokenRate(stretch)), result)
 }
 
 // emitUnloaded emits a tool_unloaded Event for each loaded Tool not kept.
@@ -318,10 +318,10 @@ func emitUnloaded(store SegmentStore, loaded, kept []string) {
 }
 
 // mergeAfterClose merges the oldest Segments, in a Checkpoint of their own,
-// if the Segment just closed took them past their budget. A merge that fails
+// if the Segment just closed took them past budget. A merge that fails
 // leaves the Segment just closed in place, and the Segments unmerged.
-func mergeAfterClose(ctx context.Context, store SegmentStore, c Compactor, why core.CompactionWhy, result Result) (Result, error) {
-	merge, err := mergeOldest(ctx, store, c, c.effectiveBudget(), why)
+func (call compactCall) mergeAfterClose(ctx context.Context, store SegmentStore, budget int, result Result) (Result, error) {
+	merge, err := mergeOldest(ctx, store, call.Compactor, budget, call.why)
 	if err != nil {
 		return result, err
 	}

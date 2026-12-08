@@ -99,6 +99,9 @@ type CutInfo struct {
 	// the ceiling in force, 0 for none.
 	WindowTokens  int
 	CeilingTokens int
+	// TokenRate is how many tokens the provider counted for one estimated
+	// token (bytes over 4) of the stretch, 1 when it is not known.
+	TokenRate float64
 	// CurrentRun is the Run that is starting, 0 when none is: its Messages are
 	// not "the latest Run" when a tail is chosen.
 	CurrentRun models.RunID

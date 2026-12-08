@@ -34,7 +34,7 @@ func (CeilingTrigger) Due(_ context.Context, state TurnState) (core.CompactionWh
 // TailBudget is the default Cutter. With KeepMessages above 0 the tail is the
 // last KeepMessages Messages. Without, it is the latest Run's Turns within
 // TailTokens (20K tokens by default), and no more than a quarter of the window,
-// or of the ceiling when no window is known.
+// or of the ceiling when no window is known, counted at the provider's rate.
 type TailBudget struct {
 	// KeepMessages is the number of most recent Messages to keep in the tail.
 	KeepMessages int
@@ -61,7 +61,7 @@ func (t TailBudget) Cut(stretch []models.Message, info CutInfo) int {
 	if base > 0 {
 		budget = min(budget, base/tailWindowDivisor)
 	}
-	return turnCut(stretch, withinBudget(stretch, budget, runStart(stretch, info.CurrentRun)))
+	return turnCut(stretch, withinBudget(stretch, atRate(budget, info.TokenRate), runStart(stretch, info.CurrentRun)))
 }
 
 // OldestToHalf is the default Picker: it takes the oldest Segments until the

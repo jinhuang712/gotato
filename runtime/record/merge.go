@@ -361,12 +361,13 @@ func mergedWords(segments []core.Segment) []models.ContentPart {
 }
 
 // saidIn returns the Parts of a Segment's user Message that a merge keeps: the
-// user's words, a service's notices and the lines that hold a ref.
+// user's words and the lines that hold a ref. A notice told a fact of its
+// moment, which is past.
 func saidIn(message models.Message) []models.ContentPart {
 	var out []models.ContentPart
 	for _, part := range message.Parts {
 		tag, about := part.Metadata[core.MetaTag], part.Metadata[metaRef]
-		if tag == "" || tag == core.TagSystem || tag == core.TagSegment && about != "" {
+		if tag == "" || tag == core.TagSegment && about != "" {
 			out = append(out, part)
 		}
 	}

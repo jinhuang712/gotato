@@ -33,6 +33,36 @@ func tailTokens(n, input, sent int) int {
 	return (n*input + sent - 1) / sent
 }
 
+// tokenRate is how many tokens the provider counts for one estimated token of
+// stretch: what its count grew by from the first counted reply to the last,
+// over the estimate of what came between, so the tokens a provider adds of its
+// own are left out. It is 1 with fewer than two counts, and never below.
+func tokenRate(stretch []models.Message) float64 {
+	first, last := -1, -1
+	for i, message := range stretch {
+		if message.Role == models.RoleAssistant && message.Usage.InputTokens > 0 {
+			last = i
+			if first < 0 {
+				first = i
+			}
+		}
+	}
+	if first == last {
+		return 1
+	}
+	grown := float64(stretch[last].Usage.InputTokens) - float64(stretch[first].Usage.InputTokens)
+	// A token holds at least a byte.
+	return min(max(grown/float64(max(estimateTokens(stretch[first:last]), 1)), 1), bytesPerToken)
+}
+
+// atRate is a budget of tokens in estimated tokens, at the provider's rate.
+func atRate(tokens int, rate float64) int {
+	if rate <= 1 {
+		return tokens
+	}
+	return max(int(float64(tokens)/rate), 1)
+}
+
 // partsTotal is the sum of the parts' tokens.
 func partsTotal(parts []core.ContextPart) int {
 	total := 0

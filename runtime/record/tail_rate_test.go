@@ -48,3 +48,47 @@ func TestWhatCameAfterASmallRequestCountsAtMostATokenAByte(t *testing.T) {
 		t.Fatal("1,000 tokens for 2 bytes made the 4,000 bytes after them past a ceiling of 6,000")
 	}
 }
+
+// countedTurns are n Turns of one Run with 400 estimated tokens each, after which
+// the provider counted perTurn tokens more, and 9,000 of its own from the start.
+func countedTurns(n, perTurn int) []models.Message {
+	var out []models.Message
+	for i := range n {
+		reply := models.AssistantMessage(strings.Repeat("x", 1600))
+		reply.RunID, reply.Usage = "r1", models.Usage{InputTokens: uint64(9000 + i*perTurn)}
+		out = append(out, reply)
+	}
+	return out
+}
+
+// The rate is taken between two counts, so what a provider adds of its own does
+// not raise it. It is never below 1, nor above a token a byte.
+func TestTheTokenRateIsTakenBetweenTwoCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		turns []models.Message
+		want  float64
+	}{
+		{"no count", []models.Message{models.UserMessage("hi")}, 1},
+		{"one count", countedTurns(1, 800), 1},
+		{"twice the estimate", countedTurns(10, 800), 2},
+		{"below the estimate", countedTurns(10, 100), 1},
+		{"past a token a byte", countedTurns(10, 9000), 4},
+	} {
+		if got := record.TokenRate(tc.turns); got != tc.want {
+			t.Errorf("%s: rate = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The kept tail is 20K tokens as the provider counts them: at twice the
+// estimate it keeps half as many Turns.
+func TestTheKeptTailIsCountedAtTheProvidersRate(t *testing.T) {
+	turns := countedTurns(100, 800)
+	for rate, want := range map[float64]int{0: 50, 1: 50, 2: 25} {
+		cut := record.TailBudget{}.Cut(turns, record.CutInfo{WindowTokens: 200_000, TokenRate: rate})
+		if kept := len(turns) - cut; kept != want {
+			t.Errorf("at a rate of %v the tail keeps %d Turns, want %d", rate, kept, want)
+		}
+	}
+}
