@@ -104,7 +104,7 @@ func (r *reply) name(phase models.TextPhase) bool {
 		return false
 	}
 	last := &r.pieces[n-1]
-	last.given, last.item.Phase = phase, phase
+	last.given, last.item.Phase, last.item.Labeled = phase, phase, true
 	return true
 }
 
@@ -195,7 +195,7 @@ func (s *State) finishReply(m models.Message, model string, cutOff bool, at time
 		if i < len(told) {
 			final = told[i]
 		}
-		p.item.Text, p.item.Phase, p.item.CutOff = final.text, final.phase, cutOff
+		p.item.Text, p.item.Phase, p.item.Labeled, p.item.CutOff = final.text, final.phase, final.given != "", cutOff
 	}
 	for _, item := range r.items() {
 		if model != "" {
@@ -310,7 +310,7 @@ func (s *State) addPiece(r *reply, given models.TextPhase, at time.Time) {
 	if n := len(r.pieces); n > 0 {
 		r.pieces[n-1].item.Streaming = false
 	}
-	item := s.add(&Item{Kind: ItemReply, At: r.at(at), Phase: r.phaseOf(given)}, "reply:"+string(r.id))
+	item := s.add(&Item{Kind: ItemReply, At: r.at(at), Phase: r.phaseOf(given), Labeled: given != ""}, "reply:"+string(r.id))
 	r.pieces = append(r.pieces, piece{item: item, given: given})
 }
 

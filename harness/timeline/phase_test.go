@@ -118,3 +118,24 @@ func TestACutOffTextHasNoPhase(t *testing.T) {
 	})
 	wantTold(t, s, "reply  false I will")
 }
+
+// An Item says whether its provider gave the phase, as it streams and once it
+// is replayed: one worked out from what followed the text has no label.
+func TestAnItemSaysWhetherItsProviderGaveThePhase(t *testing.T) {
+	for _, phase := range []models.TextPhase{"", answer} {
+		q := newSeq()
+		live, replayed := timeline.New(), timeline.New()
+		live.Apply(core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "Done.", Phase: phase})
+		ended := core.ReplyEnded{Header: q.stored(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Done.", Phase: phase}}}}
+		want := phase != ""
+		if got := live.Items()[0].Labeled; got != want {
+			t.Errorf("phase %q: labeled %t as it streams, want %t", phase, got, want)
+		}
+		for _, s := range []*timeline.State{live, replayed} {
+			s.Apply(ended)
+			if it := s.Items()[0]; it.Phase != answer || it.Labeled != want {
+				t.Errorf("phase %q: the Item is %s and labeled %t, want the answer and %t", phase, it.Phase, it.Labeled, want)
+			}
+		}
+	}
+}

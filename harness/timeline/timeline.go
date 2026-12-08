@@ -61,6 +61,9 @@ type Item struct {
 	// streams, until the model begins a tool call or the reply ends, and on
 	// such a text of a reply that was cut off.
 	Phase models.TextPhase
+	// Labeled says the provider gave the Phase, so it is known from the first
+	// word or the last, and not only by what followed the text.
+	Labeled bool
 	// Elapsed is how long a thinking Item thought: from reply_started to the
 	// first text delta or the end of the reply.
 	Elapsed time.Duration
