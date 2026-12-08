@@ -39,6 +39,8 @@ type Backend interface {
 	NewSession(ctx context.Context, s contract.NewSession) (contract.SessionInfo, error)
 	// Rename gives a conversation the title the person chose.
 	Rename(ctx context.Context, session, title string) error
+	// Fork makes a second conversation from a copy of the first one's history.
+	Fork(ctx context.Context, session string, f contract.Fork) (contract.SessionInfo, error)
 	// Delete removes a conversation.
 	Delete(ctx context.Context, session string) error
 	// Prompt starts a Run with a message.

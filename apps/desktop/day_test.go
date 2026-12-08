@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -53,7 +54,8 @@ func (p playedModel) build(model, effort string) (models.Model, error) {
 type day struct {
 	*view
 	desk
-	model playedModel
+	model  playedModel
+	client *client.Client
 }
 
 // newDay starts the Daemon and opens the window, with a model to pick.
@@ -64,6 +66,7 @@ func newDay(t *testing.T) (*day, func() *view) {
 		DataDir: d.data, GlobalDir: configure(t, d.desk, "ANTHROPIC_API_KEY=test-key\n"), Version: "test", NewModel: d.model.build,
 	})
 	t.Cleanup(stop)
+	d.client = c
 	again := func() *view {
 		v := openWindow(t, c, d.desk)
 		v.until("Haiku 5.5")
@@ -78,6 +81,68 @@ func (d *day) say(text string, mods ui.Modifiers, key ui.Key) {
 	d.tt.Type(text)
 	d.tt.Key(mods, key)
 	d.tt.Frame()
+}
+
+// under clicks the button label of the bar under the message that shows text.
+func (d *day) under(text, label string) {
+	d.t.Helper()
+	at, ok := d.tt.Find(text)
+	if !ok {
+		d.t.Fatalf("the window shows no %q", text)
+	}
+	for _, info := range d.tt.AccessAll() {
+		if info.Name == label && info.Bounds.Y >= at.Y+at.H {
+			d.tt.ClickAt(info.Bounds.Center())
+			d.tt.Frame()
+			return
+		}
+	}
+	d.t.Fatalf("no %q under %q", label, text)
+}
+
+// opened waits until the conversation titled title is the open one: the list
+// names it, and the header too.
+func (d *day) opened(title string) {
+	d.t.Helper()
+	timeout := time.After(e2eWait)
+	for {
+		named := 0
+		for _, text := range d.tt.Texts() {
+			if text == title {
+				named++
+			}
+		}
+		if named > 1 {
+			return
+		}
+		select {
+		case fn := <-d.posts:
+			fn()
+			d.tt.Frame()
+		case <-timeout:
+			d.t.Fatalf("%q did not open; the window shows %q", title, d.tt.Texts())
+		}
+	}
+}
+
+// deletes deletes the conversation titled title once its Run has ended.
+func (d *day) deletes(title string) {
+	d.t.Helper()
+	for deadline := time.Now().Add(e2eWait); time.Now().Before(deadline); time.Sleep(e2eIdle) {
+		sessions, err := d.client.Sessions(d.t.Context())
+		if err != nil {
+			d.t.Fatal(err)
+		}
+		at := slices.IndexFunc(sessions, func(s contract.SessionInfo) bool { return s.Title == title && !s.Running })
+		if at < 0 {
+			continue
+		}
+		if err := d.client.Delete(d.t.Context(), sessions[at].ID); err != nil {
+			d.t.Fatal(err)
+		}
+		return
+	}
+	d.t.Fatalf("no conversation %q whose Run ended", title)
 }
 
 // asked is the next request to the model, while the window goes on.
@@ -283,5 +348,42 @@ func TestAPersonRewordsAnEarlierMessage(t *testing.T) {
 		if v.shows("They are sorted by name.") {
 			t.Errorf("the window shows the first try: %q", v.tt.Texts())
 		}
+	}
+}
+
+// A person forks a conversation at their second message while the model works
+// on it. The fork holds what came before, its model is told that what the
+// command changed stayed, and each conversation goes on alone, also once the
+// first is deleted and the window opened again.
+func TestAPersonForksAConversation(t *testing.T) {
+	d, again := newDay(t)
+	d.say("Sort the photos", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.Text("They are sorted by name.")
+	d.until("They are sorted by name.")
+	d.over()
+	d.say("Split them by month", 0, ui.KeyEnter)
+	d.asked().runs(t, "c1", "touch split")
+	first := d.asked()
+
+	d.under("Split them by month", "Fork from here")
+	d.opened("Sort the photos (fork)")
+	d.tt.Key(ui.Cmd, ui.KeyA)
+	d.say("Split them by place", 0, ui.KeyEnter)
+	second := d.asked()
+	second.wantHolds(t, "They are sorted by name.", "Split them by place", "were not changed back")
+	if second.holds("by month") {
+		t.Error("the fork's model is sent the message the fork was made at")
+	}
+	second.reply <- testkit.Text("One folder for each place.")
+	d.until("One folder for each place.")
+	first.reply <- testkit.Text("One folder for each month.")
+
+	d.deletes("Sort the photos")
+	v := again()
+	v.until("Sort the photos (fork)")
+	v.click("Sort the photos (fork)")
+	v.until("They are sorted by name.", "Split them by place", "One folder for each place.")
+	if v.shows("by month") {
+		t.Errorf("the fork shows the other way: %q", v.tt.Texts())
 	}
 }

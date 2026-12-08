@@ -86,6 +86,8 @@ type App struct {
 	sidebarHidden *ui.Signal[bool]
 	overviewShown *ui.Signal[bool]
 
+	// forking says the Daemon was asked for a fork and has not answered.
+	forking bool
 	// draft is the text in the composer, and workspace the directory a new
 	// conversation works in.
 	draft     *ui.Signal[string]

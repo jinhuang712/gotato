@@ -181,7 +181,9 @@ The maintainer chose the buttons under the person's message on 2026-12-08, and n
 
 ## F1.9: Fork a conversation
 
-A Fork button stands beside Edit and Rewind. It opens a second conversation with the history before that message, and the first stays as it is: from then on they are two Sessions. Not built: the runtime forks a Session only where it stands now ([F2.2: Fork a Session](../../../docs/runtime/FEATURES.md#f22-fork-a-session)), the Daemon has no route for it, and the window shows no history that a Session got from another.
+A Fork button stands beside Edit and Rewind. It opens a second conversation with the history before that message, and the first stays as it is ([F2.12: Fork a conversation](../../../docs/harness/features/F2-sessions-and-workspaces.md#f212-fork-a-conversation)). The message itself is put in the composer, to be changed or sent again, unless the person was typing; nothing is sent for them. The list shows the fork under the first one's title with "(fork)" after it.
+
+Unlike Edit and Rewind it works while a Run goes, since it changes nothing in the first conversation. The maintainer decided on 2026-12-08 that the history is copied, so either conversation can be deleted, and that the window says Fork and nothing of how it is done.
 
 **Stories** (1):
 

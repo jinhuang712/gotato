@@ -34,7 +34,7 @@ func (r streamRow) hasBar() bool {
 }
 
 // userMessage builds the person's message with its bar: its time, Copy, and
-// for a message that started a Run, Edit and Rewind.
+// for a message that started a Run, Edit, Rewind and Fork.
 func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 	ui.Row().Children(func() {
 		ui.Spacer()
@@ -46,6 +46,7 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 				if it.StartsRun {
 					a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
 					a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.rewindTo(it) })
+					a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
 				}
 			})
 		})

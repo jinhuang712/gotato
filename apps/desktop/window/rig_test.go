@@ -36,6 +36,7 @@ type fakeDaemon struct {
 	aborts   int
 	deleted  int
 	renamed  []string
+	forks    []contract.Fork
 	listed   []contract.SessionInfo
 	compacts int
 	stopped  []string
@@ -82,6 +83,13 @@ func (d *fakeDaemon) Rename(_ context.Context, session, title string) error {
 	defer d.mu.Unlock()
 	d.renamed = append(d.renamed, session+": "+title)
 	return nil
+}
+
+func (d *fakeDaemon) Fork(_ context.Context, session string, f contract.Fork) (contract.SessionInfo, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.forks = append(d.forks, f)
+	return contract.SessionInfo{ID: session + "-fork", Title: "A task (fork)"}, d.refuse
 }
 
 func (d *fakeDaemon) Delete(context.Context, string) error {

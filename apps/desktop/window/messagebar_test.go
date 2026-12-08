@@ -204,8 +204,10 @@ func TestWhichMessagesCanBeGoneBackTo(t *testing.T) {
 	if info, ok := r.button("first question", "Edit"); !ok || !info.Disabled {
 		t.Errorf("Edit while a Run goes: found %v, disabled %v", ok, info.Disabled)
 	}
-	if _, ok := r.button("one more thing", "Edit"); ok {
-		t.Error("a message a Run took while it went has Edit")
+	for _, label := range []string{"Edit", "Rewind to here", "Fork from here"} {
+		if _, ok := r.button("one more thing", label); ok {
+			t.Errorf("a message a Run took while it went has %q", label)
+		}
 	}
 	r.act("one more thing", "Copy")
 	if got := r.tt.Clipboard(); got != "one more thing" {
@@ -214,6 +216,49 @@ func TestWhichMessagesCanBeGoneBackTo(t *testing.T) {
 	r.act("first answer", "Copy")
 	if got := r.tt.Clipboard(); got != "first answer" {
 		t.Errorf("Copy of the reply gave %q", got)
+	}
+}
+
+// Fork opens a second conversation from before the message, with the message
+// in the composer, also while a Run goes and once for a double click. What the
+// person was typing stays.
+func TestForkOpensASecondConversation(t *testing.T) {
+	for typed, want := range map[string]string{"": "second question", "half a thought": "half a thought"} {
+		t.Run("typed "+typed, func(t *testing.T) {
+			c := newChat(t)
+			c.say("first question", "first answer")
+			c.ask("second question")
+			r := c.r
+			r.tt.Type(typed)
+			r.act("second question", "Fork from here")
+			r.act("second question", "Fork from here")
+			r.until("the fork opens", func() bool { return r.app.selected.Peek() == "s1-fork" })
+			r.tt.Frame()
+			if got := r.app.draft.Peek(); got != want || !r.typing() {
+				t.Errorf("the composer holds %q, typing %v, want %q", got, r.typing(), want)
+			}
+			if !r.shows("A task (fork)") {
+				t.Errorf("the list does not show the fork: %q", r.tt.Texts())
+			}
+			r.daemon.mu.Lock()
+			defer r.daemon.mu.Unlock()
+			if forks := r.daemon.forks; len(forks) != 1 || forks[0].Before != "u-second question" {
+				t.Errorf("the Daemon was asked for %+v", forks)
+			}
+		})
+	}
+}
+
+// A fork the Daemon refuses leaves the person where they are, with the reason.
+func TestARefusedForkSaysWhy(t *testing.T) {
+	c := newChat(t)
+	c.say("first question", "first answer")
+	r := c.r
+	r.daemon.refuse = errRefused
+	r.act("first question", "Fork from here")
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
+	if got := r.app.selected.Peek(); got != "s1" {
+		t.Errorf("the window opened %q", got)
 	}
 }
 
