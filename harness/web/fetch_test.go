@@ -162,3 +162,31 @@ func TestLinksStayOutOfTheWay(t *testing.T) {
 		t.Errorf("the menu comes before the text:\n%s", text)
 	}
 }
+
+// The title a page states goes to the Client as the result's Metadata, on one
+// line and no longer than titleBytes, and the text the model is sent is the
+// same as it was without: the address, the whole title, a blank line and the
+// page. A page with no title, and a text, carry none.
+func TestAPageStatesItsTitleToTheClient(t *testing.T) {
+	long := strings.Repeat("é", titleBytes)
+	for name, c := range map[string]struct {
+		contentType, body, text, title string
+	}{
+		"a title": {"text/html", "<html><head><title> The  lease </title></head><body><main><h1>Notice</h1><p>Hello.</p></main></body></html>",
+			"https://example.org/lease\nThe lease\n\n# Notice\n\nHello.", "The lease"},
+		"a long title": {"text/html", "<html><head><title>" + long + "</title></head><body><p>Hello.</p></body></html>",
+			"https://example.org/lease\n" + long + "\n\nHello.", long[:titleBytes]},
+		"no title": {"text/html", "<html><body><p>Hello.</p></body></html>", "https://example.org/lease\n\nHello.", ""},
+		"a text":   {"text/plain", "Hello.", "https://example.org/lease\n\nHello.", ""},
+	} {
+		r := newRig(t)
+		r.serve(c.contentType, c.body)
+		res, err := r.execute(context.Background(), contract.ToolWebFetch, page("https://example.org/lease"))
+		if err != nil || len(res.Content) != 1 || res.Content[0].Text != c.text {
+			t.Errorf("%s: the model is sent %+v (%v), want exactly %q", name, res.Content, err, c.text)
+		}
+		if got := res.Metadata[contract.MetaTitle]; got != c.title || (c.title == "") != (res.Metadata == nil) {
+			t.Errorf("%s: metadata = %v, want the title %q alone", name, res.Metadata, c.title)
+		}
+	}
+}

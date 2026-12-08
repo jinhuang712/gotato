@@ -225,6 +225,44 @@ func (s *State) note(c *ToolCall) {
 	if skill := meta[contract.MetaSkill]; skill != "" {
 		s.once(&s.ledger.Skills, "skill:", skill)
 	}
+	s.noteWeb(c)
+}
+
+// noteWeb adds the page a web fetch read, or the words a web search was made
+// with, to the ledger.
+func (s *State) noteWeb(c *ToolCall) {
+	switch c.ToolID {
+	case contract.ToolWebFetch:
+		var args contract.WebFetchArgs
+		if json.Unmarshal(c.Args, &args) == nil && strings.TrimSpace(args.URL) != "" {
+			s.source("page:", Source{Address: pageAddress(args.URL), Title: firstLine(strings.TrimSpace(c.Metadata[contract.MetaTitle]))})
+		}
+	case contract.ToolWebSearch:
+		var args contract.WebSearchArgs
+		if json.Unmarshal(c.Args, &args) == nil && strings.TrimSpace(args.Query) != "" {
+			s.source("search:", Source{Words: strings.TrimSpace(args.Query)})
+		}
+	}
+}
+
+// source adds a page or a search to the ledger the first time it is seen.
+func (s *State) source(kind string, source Source) {
+	key := kind + source.Address + source.Words
+	if s.seen[key] {
+		return
+	}
+	s.seen[key] = true
+	s.ledger.Sources = append(s.ledger.Sources, source)
+}
+
+// pageAddress is the address a web fetch was given, read as the tool reads
+// it: with https when it names no scheme.
+func pageAddress(address string) string {
+	address = strings.TrimSpace(address)
+	if !strings.Contains(address, "://") {
+		return "https://" + address
+	}
+	return address
 }
 
 // noteChange adds what a write or an edit did to path to the ledger.

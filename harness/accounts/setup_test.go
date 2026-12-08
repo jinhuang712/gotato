@@ -238,3 +238,23 @@ func TestReadAsksForTheModelsInUse(t *testing.T) {
 		t.Errorf("the models of %v are asked for, want anthropic, connected, and deepseek, added", src.kept)
 	}
 }
+
+// A model lists how long its provider keeps the prompt cache when the
+// catalog knows it, and zero when it does not: no default is guessed.
+func TestAModelListsItsCacheMinutes(t *testing.T) {
+	cat := testCatalog()
+	p := cat.Providers["anthropic"]
+	a5 := p.Models["a5"]
+	a5.CacheMinutes = 60
+	p.Models["a5"] = a5
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nDEEPSEEK_API_KEY=k\n")
+	s := Read(cat, dir, env{}.get)
+	got := map[string]int{}
+	for _, m := range s.Offered() {
+		got[m.ID] = m.CacheMinutes
+	}
+	if got["anthropic/a5"] != 60 || got["anthropic/a4"] != 0 || got["deepseek/deepseek-flash"] != 0 {
+		t.Errorf("cache minutes = %v, want 60 for a5 and 0 for the rest", got)
+	}
+}

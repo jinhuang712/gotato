@@ -27,6 +27,54 @@ type TurnUsage struct {
 	FirstToken time.Duration `json:"first_token_ns,omitempty"`
 	// Elapsed is how long the whole Turn took, tools included.
 	Elapsed time.Duration `json:"elapsed_ns,omitempty"`
+	// StartedAt is when the model call last started (reply_started), so a
+	// retried call counts from its last start; for the request of a
+	// compaction it is when the compaction ended. Zero is not known.
+	StartedAt time.Time `json:"started_at,omitzero"`
+	// Compacted says a compaction ended since the Turn before, whether or not
+	// a model wrote its Recap. It is false on the request of a compaction.
+	Compacted bool `json:"compacted,omitempty"`
+	// Request is the estimated size of the request. Nil is not known: a Record
+	// written before the parts of a request were kept has none. The value is
+	// never changed once set, so rows compare by it.
+	Request *RequestTokens `json:"request,omitempty"`
+}
+
+// RequestTokens is a request's estimated tokens, as its context_built Event
+// gives them.
+type RequestTokens struct {
+	// Total is the whole request.
+	Total int `json:"total"`
+	// Setup is the instruction and the definitions of the Tools together.
+	Setup int `json:"setup,omitempty"`
+	// Results are the Tool results by the Tool's name, in the order the request
+	// first holds them.
+	Results []ToolTokens `json:"results,omitempty"`
+}
+
+// ToolTokens is the estimated tokens of the results of one Tool.
+type ToolTokens struct {
+	Tool   string `json:"tool"`
+	Tokens int    `json:"tokens"`
+}
+
+// requestOf folds the parts of a request into what a row keeps, or nil when
+// there are none.
+func requestOf(parts []core.ContextPart) *RequestTokens {
+	if len(parts) == 0 {
+		return nil
+	}
+	r := &RequestTokens{}
+	for _, p := range parts {
+		r.Total += p.Tokens
+		switch p.Kind {
+		case core.ContextPartKindInstruction, core.ContextPartKindTools:
+			r.Setup += p.Tokens
+		case core.ContextPartKindToolResult:
+			r.Results = append(r.Results, ToolTokens{Tool: p.Name, Tokens: p.Tokens})
+		}
+	}
+	return r
 }
 
 // turnClock times the Turn in flight.
@@ -54,10 +102,20 @@ func (s *State) applyTurns(e core.Event) bool {
 	case core.TurnStarted:
 		s.clock = turnClock{open: len(s.requests)}
 		s.turns++
-		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn})
+		s.requests = append(s.requests, TurnUsage{Number: s.turns, Run: e.RunID, Turn: e.Turn, Compacted: s.compacted})
+		s.compacted = false
+	case core.ContextBuilt:
+		// A request built again in the Turn, after a compaction or a refusal as
+		// too long, replaces the one before it.
+		if t := s.openTurn(); t != nil {
+			t.Request = requestOf(e.Parts)
+		}
 	case core.ReplyStarted:
 		// A retried call starts again: the first token is timed from it.
 		s.clock.replyAt, s.clock.heard = e.Time, false
+		if t := s.openTurn(); t != nil {
+			t.StartedAt = e.Time
+		}
 	case core.TextDelta, core.ReasoningDelta, core.ReplyPartKept:
 		s.heard(e.Head().Time)
 	case core.ReplyEnded:
@@ -91,6 +149,22 @@ func (s *State) answered(model string) {
 	}
 }
 
+// Compacted reports whether a compaction ended since the last Turn started:
+// the next request sends another prompt. A compaction inside a Turn is on the
+// Turn's row.
+func (s *State) Compacted() bool { return s.compacted }
+
+// compactionSeen marks the Turn after a compaction, or the Turn in flight
+// when the compaction came inside it. A compaction may be done with no model,
+// which leaves no row, so the Turn carries the fact.
+func (s *State) compactionSeen() {
+	if t := s.openTurn(); t != nil {
+		t.Compacted = true
+		return
+	}
+	s.compacted = true
+}
+
 // recapAsked adds the request that wrote the Recap of a compaction, if a
 // model wrote it. A compaction in a Turn comes before the Turn's own request.
 // Its model is that of the last Turn answered, until the Turn it was made for
@@ -99,7 +173,7 @@ func (s *State) recapAsked(e core.CompactionEnded) {
 	if e.Compaction == nil || e.Compaction.RecapUsage == nil {
 		return
 	}
-	row := TurnUsage{Run: e.Running, Usage: *e.Compaction.RecapUsage}
+	row := TurnUsage{Run: e.Running, Usage: *e.Compaction.RecapUsage, StartedAt: e.Time}
 	for _, t := range slices.Backward(s.requests) {
 		if t.Model != "" {
 			row.Model = t.Model
@@ -161,16 +235,44 @@ func CacheRate(u models.Usage) float64 {
 // perMillion is the count of tokens Rates are priced per.
 const perMillion = 1e6
 
+// CostSplit is what a usage costs by kind of token, in US dollars.
+type CostSplit struct {
+	// Output is the output tokens.
+	Output float64
+	// Input is the input sent fresh and the input written to the cache.
+	Input float64
+	// Cached is the input read from the cache.
+	Cached float64
+}
+
+// Total is the whole cost.
+func (c CostSplit) Total() float64 { return c.Output + c.Input + c.Cached }
+
 // Cost is what u costs at rates, in US dollars, at the tier its prompt size
-// falls in. The input sent fresh is the input less what was read from or
-// written to the cache.
-func Cost(u models.Usage, rates contract.Rates) float64 {
+// falls in.
+func Cost(u models.Usage, rates contract.Rates) float64 { return CostBy(u, rates).Total() }
+
+// CostBy splits Cost by kind of token. The input sent fresh is the input
+// less what was read from or written to the cache.
+func CostBy(u models.Usage, rates contract.Rates) CostSplit {
 	rates = rates.At(u.InputTokens)
 	cached := u.CacheReadTokens + u.CacheWriteTokens
 	fresh := uint64(0)
 	if u.InputTokens > cached {
 		fresh = u.InputTokens - cached
 	}
-	return (float64(fresh)*rates.Input + float64(u.CacheReadTokens)*rates.CacheRead +
-		float64(u.CacheWriteTokens)*rates.CacheWrite + float64(u.OutputTokens)*rates.Output) / perMillion
+	return CostSplit{
+		Output: float64(u.OutputTokens) * rates.Output / perMillion,
+		Input:  (float64(fresh)*rates.Input + float64(u.CacheWriteTokens)*rates.CacheWrite) / perMillion,
+		Cached: float64(u.CacheReadTokens) * rates.CacheRead / perMillion,
+	}
+}
+
+// Saved is what the prompt cache saved on u at rates: what u would have cost
+// with every input token sent fresh, less what it cost. It is below 0 while
+// what was written to the cache has not been read, as writing costs more than
+// plain input.
+func Saved(u models.Usage, rates contract.Rates) float64 {
+	c := CostBy(u, rates)
+	return float64(u.InputTokens)*rates.At(u.InputTokens).Input/perMillion - c.Input - c.Cached
 }

@@ -28,6 +28,8 @@ const (
 	// the same in bytes.
 	maxDownloadMB    = 20
 	maxDownloadBytes = maxDownloadMB << 20
+	// titleBytes is the most of a page's title the result's Metadata holds.
+	titleBytes = 200
 	// fetchTimeout bounds a fetch.
 	fetchTimeout = 60 * time.Second
 	// sniffBytes is how much of a file tells its type.
@@ -48,47 +50,54 @@ func (t fetchTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if failure := decode(use, &args); failure != "" {
 		return result(models.ToolResultStatusFailed, failure), nil
 	}
-	text, err := t.w.read(ctx, use.SessionID, args.URL)
+	text, title, err := t.w.read(ctx, use.SessionID, args.URL)
 	if ctx.Err() != nil {
 		return models.ToolResult{}, ctx.Err()
 	}
 	if err != nil {
 		return result(models.ToolResultStatusFailed, "Cannot read "+args.URL+": "+err.Error()+"."), nil
 	}
-	return result(models.ToolResultStatusOK, text), nil
+	res := result(models.ToolResultStatusOK, text)
+	if title != "" {
+		// The title goes to the Client only: the text the model is sent is the same.
+		res.Metadata = map[string]string{contract.MetaTitle: cut(title, titleBytes)}
+	}
+	return res, nil
 }
 
-// read fetches an address and returns what the model is told of it.
-func (w *Web) read(ctx context.Context, session models.SessionID, address string) (string, error) {
+// read fetches an address and returns what the model is told of it, then the
+// title of the page when it states one.
+func (w *Web) read(ctx context.Context, session models.SessionID, address string) (string, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	target, err := addressOf(address)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	d, err := w.download(ctx, target)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if !d.isText() {
 		file, err := w.keep(session, "file-*"+d.extension(), d.body)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
-		return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes, saved as %s", d.url, d.kind, len(d.body), file), nil
+		return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes, saved as %s", d.url, d.kind, len(d.body), file), "", nil
 	}
 	title, text, err := d.text()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	text, err = w.fit(session, text)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	if title != "" {
-		title += "\n"
+	line := title
+	if line != "" {
+		line += "\n"
 	}
-	return d.url.String() + "\n" + title + "\n" + text, nil
+	return d.url.String() + "\n" + line + "\n" + text, title, nil
 }
 
 // addressOf reads an address as a person writes it, with https when it names

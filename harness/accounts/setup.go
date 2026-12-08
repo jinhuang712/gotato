@@ -259,7 +259,7 @@ func (a Account) All() []contract.ModelInfo {
 func infoOf(f provider.Found) contract.ModelInfo {
 	return contract.ModelInfo{
 		ID: f.ID, Name: cmp.Or(f.Model.Name, f.Name), Provider: cmp.Or(f.Account.Name, f.Account.ID),
-		WindowTokens: f.Window, Efforts: f.Efforts, Rates: ratesOf(f.Rates),
+		WindowTokens: f.Window, Efforts: f.Efforts, Rates: ratesOf(f.Rates), CacheMinutes: f.CacheMinutes,
 	}
 }
 

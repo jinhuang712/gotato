@@ -187,6 +187,23 @@ type Ledger struct {
 	Tasks []TaskRef
 	// Skills are the skills loaded, each once.
 	Skills []string
+	// Sources are the pages read with the web fetch tool and the searches made
+	// with the web search tool, each once, in order of first use.
+	Sources []Source
+}
+
+// Source is a page the web fetch tool read or a search the web search tool
+// made: a page has an Address, a search has Words, and the other is empty.
+// A page may have a Title.
+type Source struct {
+	// Address is the address the model gave, with https added when it gave
+	// no scheme, as the tool reads it.
+	Address string
+	// Title is the title the page stated, on one line and at most
+	// MaxSummaryRunes long, or empty when it stated none.
+	Title string
+	// Words are what was searched for.
+	Words string
 }
 
 // FileChange is what the calls did to one file: the lines added and removed,

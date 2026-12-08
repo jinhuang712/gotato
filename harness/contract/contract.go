@@ -58,6 +58,9 @@ const (
 	MetaPID = "pid"
 	// MetaLog is the path of the file a background task writes its output to.
 	MetaLog = "log"
+	// MetaTitle is the title a page states, as a fetch read it, on one line.
+	// It is left out when the page states none.
+	MetaTitle = "title"
 	// MetaSkill is the name of the skill a call loaded.
 	MetaSkill = "skill"
 	// MetaChanged is the files of the Workspace a command created, changed or

@@ -420,6 +420,9 @@ type ModelInfo struct {
 	// Rates are the model's prices. Nil is not known, and then no cost is
 	// shown for it.
 	Rates *Rates `json:"rates,omitempty"`
+	// CacheMinutes is how long the model's provider keeps the prompt cache a
+	// request writes or reads. Zero is not known.
+	CacheMinutes int `json:"cache_minutes,omitempty"`
 }
 
 // The files in the configuration directory the person states their models

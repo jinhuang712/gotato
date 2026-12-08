@@ -51,6 +51,9 @@ type State struct {
 	requests []TurnUsage
 	turns    int
 	clock    turnClock
+	// compacted says a compaction ended with no Turn in flight, so the next
+	// Turn follows it.
+	compacted bool
 
 	// closed is the last Segment closed, until its compaction ends.
 	closed core.Segment
@@ -193,7 +196,7 @@ func (s *State) Usage() models.Usage { return s.usage }
 // Context returns what the last request held.
 func (s *State) Context() Context { return s.context }
 
-// Ledger returns the files read and changed, the tasks started and the skills
+// Ledger returns the files read and changed, the tasks started, the skills
 // loaded.
 func (s *State) Ledger() Ledger {
 	return Ledger{
@@ -202,6 +205,7 @@ func (s *State) Ledger() Ledger {
 		Read:        slices.Clone(s.ledger.Read),
 		Tasks:       slices.Clone(s.ledger.Tasks),
 		Skills:      slices.Clone(s.ledger.Skills),
+		Sources:     slices.Clone(s.ledger.Sources),
 	}
 }
 
@@ -272,6 +276,7 @@ func (s *State) compactionEnded(e core.CompactionEnded) bool {
 	s.compacting = false
 	// History lists every compaction so far; a Checkpoint without it adds one.
 	s.context.Compactions = max(s.context.Compactions+1, len(e.History))
+	s.compactionSeen()
 	s.recapAsked(e)
 	item := &Item{Kind: ItemCompaction, At: e.Time, Compaction: e.Compaction}
 	if e.Compaction != nil && e.Compaction.Segment == s.closed.Number {

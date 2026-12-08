@@ -42,15 +42,21 @@ func usageRun(q *seq) []core.Event {
 	}
 }
 
+// at is the time of the n-th Event a new seq stamps.
+func at(n int) time.Time {
+	return newSeq().at.Add(time.Duration(n) * tick)
+}
+
 func TestLedgerRowsAndTotals(t *testing.T) {
 	s := fold(usageRun(newSeq()))
 	turns := s.Turns()
 	if len(turns) != 2 {
 		t.Fatalf("turns = %+v", turns)
 	}
+	// The second Turn's call was retried; its row keeps the start of the last call.
 	want := []timeline.TurnUsage{
-		{Number: 1, Run: "run-1", Turn: 1, Model: "model-a", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second},
-		{Number: 2, Run: "run-1", Turn: 2, Model: "model-a", Usage: secondUsage, FirstToken: 2 * tick, Elapsed: 6500 * time.Millisecond},
+		{Number: 1, Run: "run-1", Turn: 1, Model: "model-a", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second, StartedAt: at(4)},
+		{Number: 2, Run: "run-1", Turn: 2, Model: "model-a", Usage: secondUsage, FirstToken: 2 * tick, Elapsed: 6500 * time.Millisecond, StartedAt: at(11)},
 	}
 	for i := range want {
 		if turns[i] != want[i] {
@@ -84,7 +90,7 @@ func TestLedgerReplay(t *testing.T) {
 	if len(turns) != 2 || len(again) != 2 || turns[1] != again[1] {
 		t.Fatalf("replay turns = %+v, twice %+v", turns, again)
 	}
-	if turns[0].FirstToken != 0 || turns[0].Usage != firstUsage || turns[1].FirstToken != 2*tick {
+	if turns[0].FirstToken != 0 || turns[0].Usage != firstUsage || turns[1].FirstToken != 2*tick || turns[0].StartedAt.IsZero() {
 		t.Errorf("replay turns = %+v", turns)
 	}
 }
@@ -186,10 +192,10 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted, Turns: 1},
 	)
 	s := fold(events)
-	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second}
+	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true}
 	want := []timeline.TurnUsage{
-		{Model: "model-a", Usage: recapUsage},
-		{Run: "run-2", Model: "model-b", Usage: recapUsage},
+		{Model: "model-a", Usage: recapUsage, StartedAt: at(17)},
+		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: at(20)},
 		third,
 	}
 	if got := s.Requests(); len(got) != 5 || !slices.Equal(got[2:], want) {
@@ -200,5 +206,36 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 	}
 	if got := s.Context().Usage; got != firstUsage {
 		t.Errorf("the last Turn used %+v, want %+v", got, firstUsage)
+	}
+}
+
+// CostBy splits the cost by kind of token and Cost is its sum, at the tier of
+// the prompt; Saved is what sending every input token fresh would have cost
+// more.
+func TestCostBySplitsTheCost(t *testing.T) {
+	rates := contract.Rates{Input: 3, CacheRead: 0.3, CacheWrite: 3.75, Output: 15, Tiers: []contract.RateTier{
+		{AboveTokens: 5000, Input: 6, CacheRead: 0.6, CacheWrite: 7.5, Output: 30},
+	}}
+	for _, c := range []struct {
+		name  string
+		usage models.Usage
+		split timeline.CostSplit
+		saved float64
+	}{
+		{"base rates", firstUsage, timeline.CostSplit{Output: 50 * 15e-6, Input: (200*3 + 800*3.75) * 1e-6}, 1000*3e-6 - (200*3+800*3.75)*1e-6},
+		{"above a tier", models.Usage{InputTokens: 10000, CacheReadTokens: 8000, OutputTokens: 100},
+			timeline.CostSplit{Output: 100 * 30e-6, Input: 2000 * 6e-6, Cached: 8000 * 0.6e-6}, 10000*6e-6 - 2000*6e-6 - 8000*0.6e-6},
+		{"nothing", models.Usage{}, timeline.CostSplit{}, 0},
+	} {
+		got := timeline.CostBy(c.usage, rates)
+		if math.Abs(got.Output-c.split.Output) > 1e-12 || math.Abs(got.Input-c.split.Input) > 1e-12 || math.Abs(got.Cached-c.split.Cached) > 1e-12 {
+			t.Errorf("%s: split = %+v, want %+v", c.name, got, c.split)
+		}
+		if math.Abs(timeline.Cost(c.usage, rates)-got.Total()) > 1e-15 {
+			t.Errorf("%s: cost = %v, want the split's total %v", c.name, timeline.Cost(c.usage, rates), got.Total())
+		}
+		if saved := timeline.Saved(c.usage, rates); math.Abs(saved-c.saved) > 1e-12 {
+			t.Errorf("%s: saved = %v, want %v", c.name, saved, c.saved)
+		}
 	}
 }
