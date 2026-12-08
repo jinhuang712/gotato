@@ -58,6 +58,9 @@ var (
 	// DropQueued is func(*core.Session, []core.Queued, string): it reports
 	// messages that will not run, with why.
 	DropQueued any
+	// Withdraw is func(*core.Session, models.MessageID) (models.Message,
+	// error): it takes back a Steer or a FollowUp that still waits.
+	Withdraw any
 	// PromptQueued is func(context.Context, *core.Session, core.Queued)
 	// (core.RunResult, error): Prompt with a message a settled Run left
 	// queued, committed with the source it was queued under.

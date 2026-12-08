@@ -203,6 +203,21 @@ func (l *lease) putBack() {
 	l.settled = len(l.items)
 }
 
+// withdraw removes the Steer or FollowUp named id, and reports whether it
+// waited.
+// [CONCURRENCY] an Interrupt stays: the Run whose model call it cut goes on only while the Interrupt waits.
+func (q *controlQueue) withdraw(id models.MessageID) (control, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	taken := q.split(func(c control) bool {
+		return c.message.ID == id && (c.source == MessageSourceSteer || c.source == MessageSourceFollowUp)
+	})
+	if len(taken) == 0 {
+		return control{}, false
+	}
+	return taken[0], true
+}
+
 // drain removes and returns every message that waits, notices only when
 // withNotices.
 func (q *controlQueue) drain(withNotices bool) []control {

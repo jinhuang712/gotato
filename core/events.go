@@ -479,8 +479,8 @@ type NoticeCommitted struct {
 // queue_full (the following Run's queue was full), run_failed (the following
 // Run failed before its live Session took it), session_closed, writer_gone (the
 // Writer that queued it died; the Instance that took the Session over writes
-// the drop), rewound (the Session went back to before it) or forked (a clone
-// starts without it).
+// the drop), rewound (the Session went back to before it), forked (a clone
+// starts without it) or withdrawn (the caller took it back).
 type MessageDropped struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`

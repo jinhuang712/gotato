@@ -59,6 +59,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 
 ### Runs
 
+- Added: `Runner.Withdraw` takes back a Steer or a FollowUp that still waits for a Run, by the ID `Send` gave, and returns the Message. Its `message_dropped` has the new why `withdrawn`, and a Message that does not wait any more is refused with `invalid_state`.
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
 - Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
 - Added: `run_ended` carries `error`, the Message of the error that ended a Run that did not complete, such as a provider's answer to a request it refused; it carried the error's code alone, as `cause`, so a reader of the Events could not tell why a Run failed.

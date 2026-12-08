@@ -65,8 +65,9 @@ var (
 	// from the first Event.
 	ErrCannotResume = errorOf(CodeCannotResume, "host: the stream cannot resume from that position")
 
-	// ErrNoRun is returned by AbortSession when no Run is going on the Session,
-	// here or on the Instance that writes it: a Stop finds nothing to stop.
+	// ErrNoRun is returned by AbortSession and Withdraw when no Run is going on
+	// the Session, here or on the Instance that writes it: there is nothing to
+	// stop, and no message waits.
 	ErrNoRun = models.ErrorOf(models.CodeInvalidState, "host: session has no active run")
 )
 

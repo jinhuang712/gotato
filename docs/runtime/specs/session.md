@@ -180,6 +180,7 @@ Each message is written as queued before it can be committed, so the Record neve
 | `writer_failed` | the Writer failed, so nothing more can be written |
 | `writer_gone` | its Writer died, and the Instance that took the Session over says so |
 | `forked` | it waited at the point a clone was made from, and the clone starts without it |
+| `withdrawn` | the caller took it back while it waited; an Interrupt cannot be, since the Run whose model call it cut goes on only while it waits |
 
 ## Extensions at fixed stages
 

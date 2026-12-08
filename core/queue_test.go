@@ -706,3 +706,71 @@ func TestASecondAbortOfARunIsNotRecorded(t *testing.T) {
 		t.Fatalf("3 Aborts of one Run recorded %d AbortRequested, want 1: %v", requests, seen.kinds())
 	}
 }
+
+// A Steer and a FollowUp that wait can be taken back, once, and the Run then
+// ends without them. An Interrupt cannot, nor a message the Run took.
+func TestAWaitingMessageIsWithdrawn(t *testing.T) {
+	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("a"), finalScript("b")}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
+	session, err := NewSession(context.Background(), WithModel(model))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close(context.Background()) }()
+	seen := recordAll(t, session)
+	done := make(chan error, 1)
+	go func() {
+		_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
+		done <- runErr
+	}()
+	waitForCall(t, model.started, 0)
+	send := func(id models.MessageID, how func(context.Context, models.Message) error) {
+		message := models.UserMessage(string(id))
+		message.ID = id
+		if err := how(context.Background(), message); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("steer", session.Steer)
+	send("kept", session.Steer)
+	send("follow", session.FollowUp)
+	for _, id := range []models.MessageID{"steer", "follow"} {
+		if message, err := session.withdraw(id); err != nil || models.TextOf(message) != string(id) {
+			t.Errorf("withdraw(%s) = %+v, %v", id, message, err)
+		}
+		if _, err := session.withdraw(id); !models.IsCode(err, models.CodeInvalidState) {
+			t.Errorf("a second withdraw(%s) = %v, want invalid_state", id, err)
+		}
+	}
+	model.gate <- struct{}{}
+	waitForCall(t, model.started, 1)
+	if _, err := session.withdraw("kept"); !models.IsCode(err, models.CodeInvalidState) {
+		t.Errorf("withdraw of a message the Run took = %v, want invalid_state", err)
+	}
+	model.gate <- struct{}{}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	dropped := map[models.MessageID]string{}
+	for _, event := range seen.events() {
+		if e, ok := event.(MessageDropped); ok {
+			dropped[e.MessageID] = e.Why
+		}
+	}
+	if len(dropped) != 2 || dropped["steer"] != "withdrawn" || dropped["follow"] != "withdrawn" {
+		t.Errorf("dropped %v", dropped)
+	}
+}
+
+// An Interrupt that waits stays, since the Run whose model call it cut goes on
+// only while it does.
+func TestAnInterruptIsNotWithdrawn(t *testing.T) {
+	q := newControlQueue(1, 1, 1)
+	message := models.UserMessage("now")
+	message.ID = "now"
+	if !q.add(control{message: message, source: MessageSourceInterrupt, kind: kindSteer}) {
+		t.Fatal("no room")
+	}
+	if _, ok := q.withdraw("now"); ok || !q.interrupting() {
+		t.Error("the Interrupt was withdrawn")
+	}
+}

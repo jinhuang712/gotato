@@ -82,6 +82,37 @@ func TestSteerReachesTheRunAtItsNextTurn(t *testing.T) {
 	}
 }
 
+// A queued message taken back reaches no model call, and its text comes back.
+func TestAQueuedMessageIsWithdrawn(t *testing.T) {
+	ctx := context.Background()
+	model := newStagedModel(false, "first")
+	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+	if _, err := runner.Withdraw(ctx, s.ID, "none"); !errors.Is(err, host.ErrNoRun) {
+		t.Errorf("Withdraw with no Run = %v, want ErrNoRun", err)
+	}
+	done := startRun(t, runner, s.ID, "hello")
+	waitCall(t, model, 0)
+	sent, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindFollowUp, Text: "and then"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message, err := runner.Withdraw(ctx, s.ID, sent.MessageID); err != nil || models.TextOf(message) != "and then" {
+		t.Errorf("Withdraw = %+v, %v", message, err)
+	}
+	if _, err := runner.Withdraw(ctx, s.ID, sent.MessageID); !models.IsCode(err, models.CodeInvalidState) {
+		t.Errorf("a second Withdraw = %v, want invalid_state", err)
+	}
+	close(model.release[0])
+	settled(t, done)
+	if got := transcriptOf(t, runner, s.ID); !equal(got, []string{"user:hello", "assistant:first"}) {
+		t.Errorf("transcript = %v", got)
+	}
+	if got := messageKinds(t, runner, s.ID); !equal(got, []string{"queued:follow_up", "dropped:follow_up"}) {
+		t.Errorf("message events = %v", got)
+	}
+}
+
 func TestFollowUpKeepsTheRunGoingWhereItWouldSettle(t *testing.T) {
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
@@ -233,6 +264,9 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 	// A Stop is a message too.
 	if err := b.AbortSession(ctx, s.ID); !models.IsCode(err, host.CodeNotWriter) {
 		t.Fatalf("AbortSession on the other instance = %v, want not_writer", err)
+	}
+	if _, err := b.Withdraw(ctx, s.ID, "any"); !models.IsCode(err, host.CodeNotWriter) {
+		t.Fatalf("Withdraw on the other instance = %v, want not_writer", err)
 	}
 
 	// The Run is untouched, and the writer takes the message itself.

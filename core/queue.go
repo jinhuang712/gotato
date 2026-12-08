@@ -64,6 +64,20 @@ func (a *Session) FollowUp(ctx context.Context, message models.Message) error {
 	return a.enqueueControl(ctx, message, "FollowUp", MessageSourceFollowUp)
 }
 
+// withdraw takes back a Steer or a FollowUp that still waits, and returns it:
+// no Run will take it, and its message_dropped says withdrawn. It fails with
+// invalid_state when no such message waits, because a Run took it already or
+// it was dropped. An Interrupt takes effect as it is sent, so it cannot be
+// withdrawn.
+func (a *Session) withdraw(id models.MessageID) (models.Message, error) {
+	queued, ok := a.queue.withdraw(id)
+	if !ok {
+		return models.Message{}, runtimeError(models.CodeInvalidState, "Withdraw", "the message does not wait", nil)
+	}
+	_ = a.dropAfterQueued(id, queued.source, "withdrawn", nil)
+	return queued.message, nil
+}
+
 func (a *Session) enqueueControl(ctx context.Context, message models.Message, operation string, source MessageSource) error {
 	if ctx == nil {
 		ctx = context.Background()

@@ -130,6 +130,29 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 	return result, err
 }
 
+// Withdraw takes back a Steer or a FollowUp that Send reported as queued and
+// that no Run took yet, and returns it, so a caller can change it and send it
+// again. Its message_dropped says withdrawn. It fails with invalid_state when
+// the message does not wait any more, and for an Interrupt, which takes effect
+// as it is sent. For a Run on another live Instance it returns not_writer, as
+// Send does.
+func (r *Runner) Withdraw(ctx context.Context, sessionID, messageID string) (models.Message, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	handle, err := r.liveRun(ctx, sessionID)
+	if err != nil {
+		return models.Message{}, err
+	}
+	if handle != nil {
+		return handle.withdraw(models.MessageID(messageID))
+	}
+	if err := r.checkWriter(ctx, sessionID); err != nil {
+		return models.Message{}, err
+	}
+	return models.Message{}, ErrNoRun
+}
+
 // validate reports why a message cannot be sent, as an invalid_argument error.
 func (m MessageRequest) validate() *models.RuntimeError {
 	switch {

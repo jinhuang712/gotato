@@ -250,6 +250,17 @@ func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.M
 	}
 }
 
+// withdraw takes a waiting message back from the live Session, or fails with
+// invalid_state when it does not wait there.
+func (h *runHandle) withdraw(id models.MessageID) (models.Message, error) {
+	h.liveMu.Lock()
+	defer h.liveMu.Unlock()
+	if h.live == nil {
+		return models.Message{}, ErrNoRun
+	}
+	return withdraw(h.live, id)
+}
+
 // isStopped reports whether a Stop reached the Run.
 func (h *runHandle) isStopped() bool {
 	h.mu.Lock()

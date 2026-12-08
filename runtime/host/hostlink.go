@@ -26,6 +26,7 @@ var (
 	takeQueued   = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
 	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
 	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, string))
+	withdraw     = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
 	promptQueued = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
 
 	feedLast        = hostlink.FeedLast.(func(*core.Feed) uint64)

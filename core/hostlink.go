@@ -33,6 +33,7 @@ func init() {
 	hostlink.TakeQueued = func(s *Session) []Queued { return s.takeQueued() }
 	hostlink.Requeue = func(s *Session, messages []Queued) []Queued { return s.requeue(messages) }
 	hostlink.DropQueued = func(s *Session, messages []Queued, why string) { s.dropQueued(messages, why) }
+	hostlink.Withdraw = func(s *Session, id models.MessageID) (models.Message, error) { return s.withdraw(id) }
 	hostlink.PromptQueued = func(ctx context.Context, s *Session, queued Queued) (RunResult, error) {
 		return s.promptQueued(ctx, queued)
 	}

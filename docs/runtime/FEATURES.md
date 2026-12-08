@@ -251,6 +251,7 @@ While a Run works you can change its course without starting over, from any inst
 - A Run in flight takes the message and the call answers at once that it is queued, with the message's ID (HTTP 202).
 - With no Run going the message is the prompt of a new Run, and the call holds until that Run settles (HTTP 200 with the Run).
 - A message that arrives while a Run is ending waits for the release and starts the next Run; it is never answered `busy`.
+- A Steer or a Follow up that still waits can be taken back by its ID (`Runner.Withdraw`), which returns the message, so a user changes it and sends it again. One the Run took already, and an Interrupt, which takes effect as it is sent, fail with `invalid_state`. It is a call in Go with no HTTP route.
 - A message for a Run another instance writes is answered with that instance's address ([F9.5.2: A message for a Run elsewhere](#f952-a-message-for-a-run-elsewhere)).
 
 #### F1.5.1: Steer
@@ -281,7 +282,7 @@ A message the instance accepted is not lost because its Run ended. It becomes a 
 
 - A user sends two quick messages while the agent answers the first, and both get an answer.
 
-- A message is dropped, with its reason in a `message_dropped` Event, only for a cause that ends the work: the Run was stopped or past its deadline, the instance drains, the writer failed, or the queues are full.
+- A message the caller did not take back is dropped, with its reason in a `message_dropped` Event, only for a cause that ends the work: the Run was stopped or past its deadline, the instance drains, the writer failed, or the queues are full.
 - A Run that failed leaves its messages to a following Run as one that completed does, and each is committed with the source it was queued under.
 - A message the writer accepted but had not saved is lost if the writer dies; the caller sees the stream end and sends it again.
 
@@ -1269,7 +1270,7 @@ A Run for a Session in use by its live writer waits for the release up to a boun
 
 #### F9.5.2: A message for a Run elsewhere
 
-A Steer, Follow up, Interrupt, notice or Stop for a Run another instance writes is answered `not_writer`, not run and retryable, with the writer's address when the host has one. With no Run going the instance takes the Session over instead. Gotato never connects to the address itself; over HTTP it can forward ([F12.5: Forward to the writer](#f125-forward-to-the-writer)).
+A Steer, Follow up, Interrupt, notice or Stop for a Run another instance writes, or a message to take back from it, is answered `not_writer`, not run and retryable, with the writer's address when the host has one. With no Run going the instance takes the Session over instead. Gotato never connects to the address itself; over HTTP it can forward ([F12.5: Forward to the writer](#f125-forward-to-the-writer)).
 
 ### F9.6: Warm Sessions
 
