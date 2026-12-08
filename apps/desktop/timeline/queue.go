@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -14,7 +15,7 @@ import (
 func (s *State) NoteQueued(id models.MessageID, text string) {
 	for _, list := range [][]Queued{s.queue, s.dropped} {
 		if i := indexOf(list, id); i >= 0 {
-			list[i].Text = text
+			list[i].Text, list[i].Files = contract.SplitAttachments(text)
 			return
 		}
 	}
@@ -31,7 +32,8 @@ func (s *State) messageQueued(e core.MessageQueued) bool {
 	if indexOf(s.queue, e.MessageID) >= 0 {
 		return false
 	}
-	s.queue = append(s.queue, Queued{ID: e.MessageID, Source: e.Source, Text: s.takeNote(e.MessageID), At: e.Time})
+	text, files := contract.SplitAttachments(s.takeNote(e.MessageID))
+	s.queue = append(s.queue, Queued{ID: e.MessageID, Source: e.Source, Text: text, Files: files, At: e.Time})
 	return true
 }
 
@@ -45,7 +47,8 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 	if e.Message.Role != models.RoleUser {
 		return true
 	}
-	s.add(&Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: models.TextOf(e.Message), Message: e.Message.ID, StartsRun: starts},
+	text, files := contract.SplitAttachments(models.TextOf(e.Message))
+	s.add(&Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Message: e.Message.ID, StartsRun: starts},
 		"user:"+keyOf(string(e.Message.ID), e.Number))
 	return true
 }

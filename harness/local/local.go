@@ -92,8 +92,8 @@ func New(cfg Config) (*Local, error) {
 		Versions:   versionsWith(reg),
 		Describe:   describeWith(reg),
 		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
-		Tasks:      taskSource{l.sandbox},
-		Forget:     l.forget,
+		Tasks:  taskSource{l.sandbox},
+		Forget: l.forget,
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())

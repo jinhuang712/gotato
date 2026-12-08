@@ -125,7 +125,8 @@ func (a *App) dropped() {
 						return
 					}
 					if lost := cv.dropped(); len(lost) > 0 {
-						a.draft.Set(lost[len(lost)-1].Text)
+						last := lost[len(lost)-1]
+						a.draft.Set(a.adopt(last.Text, last.Files))
 					}
 					a.clearDropped()
 				})

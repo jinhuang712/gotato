@@ -199,13 +199,13 @@ A person who is not a developer installs the app on a Mac, adds a key in Setting
 
 ## CP7: Composer
 
-**Status**: 🟨, a first cut built ahead of its checks
+**Status**: 🟨, files handed over with a message since 2026-12-08; a real input method and quoting are open
 
 A person types in their own language, writes several lines, and hands over an image or a document with the message. The images follow the harness's CP5: Tools and the documents its CP16: PDF and office files, which read them.
 
 **Delivers** (2):
 
-- [F1.3: Composer](../features/F1-conversation.md#f13-composer): [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods), [F1.3.2: Several lines](../features/F1-conversation.md#f132-several-lines) and [F1.3.3: Paste an image or a file](../features/F1-conversation.md#f133-paste-an-image-or-a-file).
+- [F1.3: Composer](../features/F1-conversation.md#f13-composer): [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods), [F1.3.2: Several lines](../features/F1-conversation.md#f132-several-lines) and [F1.3.3: Paste an image or a file](../features/F1-conversation.md#f133-paste-an-image-or-a-file), the last built on 2026-12-08 in the look the maintainer picked on a sheet.
 - [What quoting covers](TODO.md#p2discussion-what-quoting-covers)
 
 **Exit criteria** (1):
@@ -213,7 +213,7 @@ A person types in their own language, writes several lines, and hands over an im
 - **Objectives**
   - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input)
 
-**Measure**: the offscreen tests, and a script of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that hands over a document.
+**Measure**: the offscreen tests, and a script of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that hands over a document; `attach_test.go` hands over an image and a text file since 2026-12-08.
 
 ---
 

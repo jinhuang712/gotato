@@ -3,6 +3,7 @@ package timeline
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 		CallID:  c.ID,
 		ToolID:  c.ToolID,
 		Args:    c.Arguments,
-		Summary: summary(c.ToolID, c.Arguments),
+		Summary: s.handedAs(summary(c.ToolID, c.Arguments)),
 		State:   ToolPending,
 	}}
 	s.tools[c.ID] = s.add(item, "tool:"+string(c.ID))
@@ -254,4 +255,18 @@ func (s *State) once(list *[]string, kind, value string) {
 	}
 	s.seen[kind+value] = true
 	*list = append(*list, value)
+}
+
+// handedAs is the label of the file the person handed over at path, or path
+// itself when they handed over none there: a pasted image is kept under a path
+// that says nothing to them.
+func (s *State) handedAs(path string) string {
+	for _, it := range slices.Backward(s.items) {
+		for _, f := range it.Files {
+			if f.Path == path {
+				return f.Label
+			}
+		}
+	}
+	return path
 }

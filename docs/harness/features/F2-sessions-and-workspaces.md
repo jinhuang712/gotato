@@ -11,7 +11,8 @@ F2: Sessions and Workspaces
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 ├── F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction
 ├── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
-└── F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
+├── F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
+└── F2.13: Files handed over with a message — each named by a mark in the text, and opened by the model from its path
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -192,3 +193,23 @@ A person opens a second conversation from before a message they sent, and the fi
 **Stories** (1):
 
 - The person tries a second way from the middle of a long conversation, keeps both to compare, and deletes the one they do not need.
+
+---
+
+## F2.13: Files handed over with a message
+
+A person hands over files with a message, such as a screenshot, a PDF or a folder, and the text says which is which: a mark such as `[Image #1]`, `[File #2]` or `[Folder #3]` stands where the person put the file. The message ends with one line for each file, its mark, its path and what it is, such as "PNG image, 1280×800 pixels". The model opens the file by that path, an image with `view` ([F3.7: View an image](F3-tools.md#f37-view-an-image)), and nothing of the file is in the message itself, as the maintainer chose on 2026-12-08.
+
+- A file with no path, such as an image from the clipboard, travels in the request, and the Daemon keeps it in its data folder, `attachments/<Session ID>`. It is kept for as long as the conversation or a fork of it is.
+- Any other file stays where it is. One that was moved or deleted since is gone for the model too.
+- A request holds at most 64 MiB, pasted images included.
+- The headless command has no flag for a file: a prompt there names a path.
+
+Played with `claude-haiku-5-5` on 2026-12-08: in 3 of 3 runs the model opened two pasted images and a text file named in one sentence and told them apart, and it gave the first image's path two messages later. A bank statement, a receipt and a lease were handed over through the window the same day, and the model found the rent that was paid twice.
+
+- **Design**:
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+
+**Stories** (1):
+
+- The person pastes a screenshot into the middle of a sentence, drops a lease after it, and asks whether the two agree.

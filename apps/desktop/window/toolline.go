@@ -126,6 +126,7 @@ var toolVerbs = map[string][2]string{
 	contract.ToolWrite:     {"Wrote", "Writing"},
 	contract.ToolEdit:      {"Edited", "Editing"},
 	contract.ToolBash:      {"Ran", "Running"},
+	contract.ToolView:      {"Viewed", "Viewing"},
 	contract.ToolLoadSkill: {"Loaded skill", "Loading skill"},
 }
 

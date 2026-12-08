@@ -37,7 +37,7 @@ func (a *App) editMessage(it *timeline.Item) {
 	}
 	a.stayHere()
 	a.back.Set(goingBack{key: it.ID, before: it.Message, edits: true, kept: a.draft.Peek()})
-	a.write(it.Text)
+	a.write(a.adopt(it.Text, it.Files))
 }
 
 // rewindTo picks an earlier message as the point to go back to: the next

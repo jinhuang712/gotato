@@ -269,14 +269,15 @@ func (a *App) submit(kind, text string) {
 		return
 	}
 	cv := a.conv()
-	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort()}
+	files := a.carried(text)
+	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort(), Attachments: files}
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
 		go a.promptBack(cv, prompt, back)
 		return
 	}
 	if cv != nil && cv.state().Run().Running {
-		a.queueNext(cv, contract.Message{Kind: kind, Text: text})
+		a.queueNext(cv, contract.Message{Kind: kind, Text: text, Attachments: files})
 		return
 	}
 	go a.prompt(cv, a.workspace.Peek(), prompt)
@@ -327,7 +328,7 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	sent, err := a.cfg.Backend.Send(a.ctx, cv.id, m)
 	a.cfg.Post(func() {
 		if err == nil && sent.Queued {
-			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), m.Text)
+			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), orDefault(sent.Text, m.Text))
 			cv.live.Notify()
 		}
 		a.sent(cv.id, m.Text, err)
@@ -342,7 +343,9 @@ func (a *App) sent(id, text string, err error) {
 		return
 	}
 	cv.problem.Set("")
-	if err != nil {
+	if err == nil {
+		a.dropSent()
+	} else {
 		cv.problem.Set(err.Error())
 		if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 			// The line over the composer already says what to do.

@@ -1,9 +1,13 @@
 package window
 
 import (
+	"image"
+	"image/draw"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 func TestSnapshotHeaderMenu(t *testing.T) {
@@ -26,6 +30,22 @@ func TestSnapshotFind(t *testing.T) {
 	a.find.at.Set(1)
 	a.find.moves.Set(1)
 	snap(t, "find", snapWidth, snapHeight, a.View)
+}
+
+func TestSnapshotAttached(t *testing.T) {
+	a := sampleApp()
+	a.cfg.PickFiles = func(string) []string { return nil }
+	picture := image.NewRGBA(image.Rect(0, 0, 16, 10))
+	draw.Draw(picture, picture.Bounds(), image.NewUniform(teal), image.Point{}, draw.Src)
+	a.thumbs.made["shot"] = ui.NewSignalFunc(ui.ImageSource(ui.NewBitmap(picture)), nil)
+	a.handing.files.Set(map[string]handed{
+		"Image #1":  {Attachment: contract.Attachment{Label: "Image #1"}, key: "shot"},
+		"File #2":   {Attachment: contract.Attachment{Label: "File #2", Path: "/Users/sam/rent-notes.md"}, key: "notes"},
+		"Folder #3": {Attachment: contract.Attachment{Label: "Folder #3", Path: "/Users/sam/Receipts"}, key: "receipts"},
+	})
+	a.handing.lit.Set("File #2")
+	a.draft.Set("Does [Image #1] match my [File #2]? The rest is in [Folder #3].")
+	snap(t, "attached", snapWidth, snapHeight, a.View)
 }
 
 // A selection is copied one paragraph to a line, only the part selected.

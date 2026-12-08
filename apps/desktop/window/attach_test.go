@@ -1,0 +1,318 @@
+package window
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/transfer"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// pngOf is a PNG of one color.
+func pngOf(t *testing.T, width, height int, c color.Color) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// The colors of the test images.
+var (
+	teal = color.RGBA{G: 120, B: 120, A: 255}
+	rust = color.RGBA{R: 160, G: 70, A: 255}
+)
+
+// paste puts data on the clipboard and pastes it as the Edit menu does.
+func (r *rig) paste(data transfer.Data) {
+	r.t.Helper()
+	r.tt.SetClipboardData(data)
+	if !r.tt.Command("paste") {
+		r.t.Fatal("the composer takes no paste")
+	}
+	r.tt.Frame()
+}
+
+// pasteImage pastes an image with no text.
+func (r *rig) pasteImage(data []byte) {
+	r.t.Helper()
+	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, data))))
+}
+
+// wantDraft fails the test when the composer holds another text.
+func (r *rig) wantDraft(want string) {
+	r.t.Helper()
+	if got := r.app.draft.Peek(); got != want {
+		r.t.Fatalf("the composer holds %q, want %q", got, want)
+	}
+}
+
+// tiles are the labels of the files the composer shows.
+func (r *rig) tiles() []string {
+	r.t.Helper()
+	settle(r.tt)
+	var out []string
+	for _, f := range namedIn(r.app.draft.Peek(), r.app.handing.files.Peek()) {
+		if _, shown := r.tt.AccessNamed("Remove " + f.Label); !shown {
+			r.t.Errorf("%s is in the text and has no tile", f.Label)
+		}
+		out = append(out, f.Label)
+	}
+	return out
+}
+
+// An image pasted into a sentence stands there as its mark, and goes with the
+// message. Two images and a file count on from each other.
+func TestPastedImagesGoWithTheMessage(t *testing.T) {
+	r := newRig(t)
+	first, second := pngOf(t, 40, 20, teal), pngOf(t, 20, 40, rust)
+	path := filepath.Join(t.TempDir(), "lease.txt")
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Type("Compare")
+	r.pasteImage(first)
+	r.tt.Type(" with ")
+	r.pasteImage(second)
+	copied, err := transfer.FileData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.paste(copied)
+	r.wantDraft("Compare [Image #1] with [Image #2] [File #3]")
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1", "Image #2", "File #3"}) {
+		t.Fatalf("the composer shows %q", got)
+	}
+	r.tt.Key(0, ui.KeyEnter)
+	r.until("the prompt is sent", func() bool { return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 })
+	files := r.daemon.prompts[0].Attachments
+	if len(files) != 3 || !bytes.Equal(files[0].Data, first) || !bytes.Equal(files[1].Data, second) || files[2].Path != path {
+		t.Errorf("the message carries %d files: %+v", len(files), files)
+	}
+	r.until("the sent files are let go", func() bool { return len(r.app.handing.files.Peek()) == 0 })
+}
+
+// A mark takes the space it needs among Latin words, and none in Chinese.
+func TestAMarkTakesTheSpaceItNeeds(t *testing.T) {
+	for typed, want := range map[string]string{
+		"see|this": "see [Image #1] this", "see |, this": "see [Image #1], this", "(|)": "([Image #1])",
+		"看看|这张": "看看[Image #1]这张", "，|": "，[Image #1]", "|": "[Image #1]",
+	} {
+		r := newRig(t)
+		before, after, _ := strings.Cut(typed, "|")
+		r.tt.Type(before + after)
+		caret := len([]rune(before))
+		r.app.composer.SetTextSelection(caret, caret)
+		r.pasteImage(pngOf(t, 4, 4, teal))
+		r.wantDraft(want)
+	}
+}
+
+// Text that comes with a picture of itself, as a spreadsheet copies it, is
+// pasted as text.
+func TestTextWithAPictureIsPastedAsText(t *testing.T) {
+	r := newRig(t)
+	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte("a cell")), transfer.Bytes(transfer.PNG, pngOf(t, 4, 4, teal)))))
+	r.wantDraft("a cell")
+}
+
+// The keyboard passes and deletes a mark as one character, undo brings the
+// file back, and a mark the person typed is text.
+func TestAMarkIsOneCharacter(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("[Image #7] a ")
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.tt.Type(" b")
+	const whole = "[Image #7] a [Image #1] b"
+	r.wantDraft(whole)
+	caretAt := func(want int) {
+		t.Helper()
+		if start, end := r.app.composer.TextSelection(); start != want || end != want {
+			t.Fatalf("the caret is at %d to %d, want %d", start, end, want)
+		}
+	}
+	mark := len("[Image #1]")
+	end := len(whole) - len(" b")
+	r.tt.Key(0, ui.KeyLeft)
+	r.tt.Key(0, ui.KeyLeft)
+	r.tt.Key(0, ui.KeyLeft)
+	caretAt(end - mark)
+	r.tt.Key(0, ui.KeyRight)
+	caretAt(end)
+	r.tt.Key(0, ui.KeyBackspace)
+	r.wantDraft("[Image #7] a b")
+	if got := r.tiles(); len(got) != 0 {
+		t.Errorf("the composer still shows %q", got)
+	}
+	r.tt.Command("undo")
+	r.tt.Frame()
+	r.wantDraft(whole)
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+		t.Errorf("after undo the composer shows %q", got)
+	}
+	r.app.composer.SetTextSelection(0, 0)
+	r.tt.Key(0, ui.KeyDelete)
+	r.wantDraft(whole[1:])
+}
+
+// The button on a file takes it and its mark out, and leaves the rest of the
+// text as it was typed.
+func TestRemovingAFileTakesItsMarkOut(t *testing.T) {
+	r := newRig(t)
+	r.tt.Type("see ")
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.tt.Type(" now")
+	settle(r.tt)
+	if err := r.tt.Click("Remove Image #1"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Frame()
+	r.wantDraft("see now")
+	if !r.typing() {
+		t.Error("the composer lost the focus")
+	}
+}
+
+// Files dropped anywhere on the conversation are handed over, and the
+// composer says so while they are over the window.
+func TestDroppedFilesAreHandedOver(t *testing.T) {
+	r := newRig(t)
+	dir := t.TempDir()
+	over := ui.Point{X: rigWidth / 2, Y: rigHeight / 4}
+	if !r.tt.DragFiles(over) {
+		t.Fatal("the conversation takes no files")
+	}
+	settle(r.tt)
+	if !r.shows("Drop to attach") {
+		t.Errorf("the window says nothing of the drop: %q", r.tt.Texts())
+	}
+	r.tt.DropFiles(over, dir, filepath.Join(dir, "photo.HEIC"))
+	settle(r.tt)
+	r.wantDraft("[Folder #1] [Image #2]")
+	if r.shows("Drop to attach") {
+		t.Error("the hint stayed after the drop")
+	}
+}
+
+// A refused message comes back with its files.
+func TestARefusedMessageKeepsItsFiles(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.daemon.mu.Lock()
+	r.daemon.refuse = errRefused
+	r.daemon.mu.Unlock()
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.tt.Key(0, ui.KeyEnter)
+	r.until("the message comes back", func() bool { return r.app.draft.Peek() != "" })
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+		t.Errorf("the composer shows %q", got)
+	}
+}
+
+// committed is a message of the person's as the Record holds it.
+func committed(number uint64, id, text string, files ...contract.Attachment) core.MessageCommitted {
+	head := core.NewHeader("s1", "run-1", 0)
+	head.Number = number
+	m := models.UserMessage(contract.JoinAttachments(text, files))
+	m.ID = models.MessageID(id)
+	return core.MessageCommitted{Header: head, Message: m, Source: core.MessageSourcePrompt}
+}
+
+// A sent message shows its files over its words, and none of the lines that
+// tell the model where they are. Edit brings them back, a file of the draft
+// with the same number keeps apart, and a press opens what is safe to open.
+func TestASentMessageShowsItsFiles(t *testing.T) {
+	r := newRig(t)
+	var opened, revealed []string
+	r.app.cfg.OpenPath = func(p string) { opened = append(opened, p) }
+	r.app.cfg.Reveal = func(p string) { revealed = append(revealed, p) }
+	r.running()
+	dir := t.TempDir()
+	shot, script := filepath.Join(dir, "shot.png"), filepath.Join(dir, "run.command")
+	for path, data := range map[string][]byte{shot: pngOf(t, 80, 40, teal), script: []byte("#!/bin/sh\n")} {
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.feed(committed(2, "m1", "Does [Image #1] match [File #2]?",
+		contract.Attachment{Label: "Image #1", Path: shot, Note: "PNG image, 80×40 pixels"}, contract.Attachment{Label: "File #2", Path: script, Note: "COMMAND file, 10 bytes"}))
+	ended := core.NewHeader("s1", "run-1", 0)
+	ended.Number = 3
+	r.feed(core.RunEnded{Header: ended, Status: core.RunStatusCompleted})
+	settle(r.tt)
+	if shown := strings.Join(r.tt.Texts(), "\n"); strings.Contains(shown, dir) || !strings.Contains(shown, "run.command") {
+		t.Errorf("the window shows %q", shown)
+	}
+	for _, label := range []string{"Image #1, shot.png", "File #2, run.command"} {
+		if err := r.tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(opened, []string{shot}) || !slices.Equal(revealed, []string{script}) {
+		t.Errorf("opened %q and revealed %q", opened, revealed)
+	}
+
+	// The draft holds another file under a number the message has, as one
+	// brought from another conversation does.
+	mine := contract.Attachment{Label: "Image #1", Data: pngOf(t, 4, 4, rust)}
+	r.app.handing.files.Set(map[string]handed{mine.Label: {Attachment: mine, key: keyOf(mine)}})
+	r.app.draft.Set("mine [Image #1]")
+	if err := r.tt.Click("Edit"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	r.wantDraft("Does [Image #3] match [File #2]?")
+	if files := r.app.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
+		t.Errorf("the edited message carries %+v", files)
+	}
+	r.app.stayHere()
+	if files := r.app.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
+		t.Errorf("the draft that was put aside carries %+v", files)
+	}
+}
+
+// A picture is made of what can be drawn, no larger than it shows, and a file
+// that claims a huge image is refused before it is decoded.
+func TestMakeThumb(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	img, err := makeThumb(ctx, handed{Data: pngOf(t, 1600, 400, teal)}, nil)
+	if err != nil || img.Bounds().Dx() != thumbPixels || img.Bounds().Dy() != thumbPixels/4 {
+		t.Errorf("a wide image gives %v, %v", img, err)
+	}
+	page := image.NewRGBA(image.Rect(0, 0, 10, 14))
+	asked := ""
+	preview := func(_ context.Context, path string, _ int) (image.Image, error) {
+		asked = path
+		return page, nil
+	}
+	pdf := filepath.Join(dir, "a.pdf")
+	if img, err := makeThumb(ctx, handed{Path: pdf}, preview); err != nil || img != image.Image(page) || asked != pdf {
+		t.Errorf("a document gives %v, %v", img, err)
+	}
+	failing := func(context.Context, string, int) (image.Image, error) { return nil, errors.New("no") }
+	if _, err := makeThumb(ctx, handed{Path: pdf}, failing); err == nil {
+		t.Error("a document the system cannot draw gave a picture")
+	}
+	huge := pngOf(t, 1, 1, teal)
+	copy(huge[16:24], []byte{0, 1, 0, 0, 0, 1, 0, 0})
+	if _, err := makeThumb(ctx, handed{Data: huge}, nil); err == nil {
+		t.Error("an image of 65536 by 65536 was decoded")
+	}
+}

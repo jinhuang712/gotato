@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 25 of the tree's 27 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. On a lit screen the time between two frames is measured, and nothing else a person sees there is checked. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 26 of the tree's 27 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. On a lit screen the time between two frames is measured, and nothing else a person sees there is checked. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
 
 ---
 
@@ -11,10 +11,10 @@ Features
 ├── 🚧 F1: Conversation — a window to work in all day
 │   ├── 🚧 F1.1: Streaming replies — Markdown, code and thinking as they arrive; the real window streamed a real model's replies while a script drove it, and no person has watched one on a lit screen since the window moved to the toolkit's retained views
 │   ├── 🚧 F1.2: Selection and copy — any text in the conversation; a button under a message or a reply copies it, and a right click copies a message, a reply as text or Markdown, a tool call's command, path or output, and quotes into the composer; the conversation copies and exports as Markdown; a selection stays within one message, since the toolkit's list holds only the rows in view
-│   ├── 🚧 F1.3: Composer — floating card with inline model/effort and context ring; attachments are not built
+│   ├── 🚧 F1.3: Composer — floating card with files, inline model/effort and context ring; offscreen-tested only
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
-│   │   └── ⬜ F1.3.3: Paste an image or a file — sent with the message
+│   │   └── 🚧 F1.3.3: Paste an image or a file — pasted, dropped or picked, and named in the text by a mark such as `[Image #1]`; offscreen-tested only
 │   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, a long one shows whole once it was read, and Command+F finds text in it; offscreen-tested only
 │   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result too long to keep shows its start only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only

@@ -46,6 +46,8 @@ func runWindow() error {
 		Home:       home,
 		Post:       func(fn func()) { win.Update(fn) },
 		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
+		PickFiles:  func(from string) []string { return pickFiles(win, from) },
+		Preview:    preview,
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
 		OpenPath:   func(path string) { openPath(home, path) },
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
@@ -107,6 +109,16 @@ func pickFolder(win *mygo.Window, from string) (string, bool) {
 	return picked[0], true
 }
 
+// pickFiles asks the person for files with the system's dialog. It blocks
+// until the dialog closes.
+func pickFiles(win *mygo.Window, from string) []string {
+	picked, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: win, Title: "Choose files to attach", DefaultPath: from, Multiple: true})
+	if err != nil {
+		return nil
+	}
+	return picked
+}
+
 // exportMode is the mode an exported file is written with.
 const exportMode = 0o644
 
@@ -157,6 +169,7 @@ func menu(app *window.App, win **mygo.Window) *mygo.Menu {
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
 			{Label: "New Conversation", Accelerator: "CmdOrCtrl+N", Click: act(app.NewConversation)},
+			{Label: "Attach Files…", Accelerator: "CmdOrCtrl+O", Click: act(app.AttachFiles)},
 			mygo.Separator(),
 			{Label: "Settings…", Accelerator: "CmdOrCtrl+,", Click: act(app.ToggleSettings)},
 		}},

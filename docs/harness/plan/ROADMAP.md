@@ -175,10 +175,11 @@ A model sees only its Context, so what happens outside it, such as a compaction,
 
 The tools every Session has: read and change a file, run a command, and view an image a person hands over. The documents of everyday work are [CP16: PDF and office files](#cp16-pdf-and-office-files)'s, and a boundary for a command is [CP8: Servers and remote Sessions](#cp8-servers-and-remote-sessions)'s.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - ✅ [F3.7: View an image](../features/F3-tools.md#f37-view-an-image): `view` is built since 2026-12-04, and since 2026-12-07 it finds the fine detail of an image and sends it in the same call; every wire carries an image in a tool result, and a model that takes none is told that it cannot see; what a run with two real models left open is in [What a change of model does to an image](TODO.md#p2discussion-what-a-change-of-model-does-to-an-image).
 - [I29: What view has not been tried on](ISSUES.md#i29-what-view-has-not-been-tried-on).
+- ✅ [F2.13: Files handed over with a message](../features/F2-sessions-and-workspaces.md#f213-files-handed-over-with-a-message), since 2026-12-08: the model is given a path, as the maintainer chose that day, and was played with a real model.
 - ✅ [F3.4: Shell](../features/F3-tools.md#f34-shell): a command's result names the files of the Workspace it changed, which the window lists beside a `write`'s, since 2026-12-04.
 
 **Left to its first use** (1):

@@ -31,6 +31,10 @@ const (
 	AttachedFolder = "Folder"
 )
 
+// PastedName starts the name of a file that had no path, which the Daemon
+// keeps.
+const PastedName = "pasted-"
+
 // attachedLabel is the form of a Label.
 const attachedLabel = `(?:` + AttachedImage + `|` + AttachedFile + `|` + AttachedFolder + `) #[1-9][0-9]{0,5}`
 

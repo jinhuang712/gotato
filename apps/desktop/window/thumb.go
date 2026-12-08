@@ -1,0 +1,146 @@
+package window
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	_ "image/gif" // a picture may be made from a GIF
+	_ "image/jpeg"
+	_ "image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"golang.org/x/image/draw"
+)
+
+const (
+	// thumbPixels is the longest edge of a file's picture: what the largest
+	// one shows at two pixels to a point.
+	thumbPixels = 800
+	// thumbsKept is how many pictures are kept for the next time they show,
+	// and thumbsAtOnce how many are made at a time.
+	thumbsKept   = 60
+	thumbsAtOnce = 2
+	// thumbSource is the most pixels of an image that is decoded for a
+	// picture, at 4 bytes each.
+	thumbSource = 100_000_000
+)
+
+// previewEndings are the endings of the files Config.Preview draws, beside
+// the images: it is not asked for others, since the system's previewer may
+// never answer for them.
+var previewEndings = []string{
+	".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pages", ".numbers", ".key", ".rtf", ".csv", ".mov", ".mp4",
+}
+
+// errNoPicture is the error of a file that no picture is made of.
+var errNoPicture = errors.New("window: no picture of this file")
+
+// thumbs are the pictures of files, made off the UI thread and kept for as
+// long as there is room.
+type thumbs struct {
+	made  map[string]*ui.Signal[ui.ImageSource]
+	order []string
+	slots chan struct{}
+}
+
+func newThumbs() thumbs {
+	return thumbs{made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
+}
+
+// pictured reports whether a picture can be made of a file.
+func (a *App) pictured(f handed) bool {
+	ending := strings.ToLower(filepath.Ext(f.Path))
+	return f.Path == "" || slices.Contains(imageEndings, ending) || (a.cfg.Preview != nil && slices.Contains(previewEndings, ending))
+}
+
+// thumb returns the picture of a file, which is nil until it is made, and
+// stays nil when it cannot be.
+func (a *App) thumb(f handed) *ui.Signal[ui.ImageSource] {
+	if held, ok := a.thumbs.made[f.key]; ok {
+		return held
+	}
+	picture := ui.NewSignalFunc(ui.ImageSource(nil), nil)
+	if !a.pictured(f) {
+		return picture
+	}
+	if len(a.thumbs.order) >= thumbsKept {
+		// [LIVENESS] a window open for weeks holds a bounded number of pictures.
+		delete(a.thumbs.made, a.thumbs.order[0])
+		a.thumbs.order = a.thumbs.order[1:]
+	}
+	a.thumbs.made[f.key], a.thumbs.order = picture, append(a.thumbs.order, f.key)
+	go func() {
+		a.thumbs.slots <- struct{}{}
+		img, err := makeThumb(a.ctx, f, a.cfg.Preview)
+		<-a.thumbs.slots
+		if err != nil {
+			return
+		}
+		a.cfg.Post(func() { picture.Set(ui.NewBitmap(img)) })
+	}()
+	return picture
+}
+
+// makeThumb makes the picture of a file. The system draws what it can, which
+// turns a photo upright and knows the first page of a document; a PNG and a
+// GIF need no help.
+func makeThumb(ctx context.Context, f handed, preview func(context.Context, string, int) (image.Image, error)) (image.Image, error) {
+	ending := strings.ToLower(filepath.Ext(f.Path))
+	plain := f.Path == "" || ending == ".png" || ending == ".gif"
+	if !plain && preview != nil {
+		img, err := preview(ctx, f.Path, thumbPixels)
+		if err == nil {
+			return shrunk(img), nil
+		}
+	}
+	data, err := imageData(f)
+	if err != nil {
+		return nil, err
+	}
+	return decoded(data)
+}
+
+// imageData is the bytes of a file that is an image.
+func imageData(f handed) ([]byte, error) {
+	if f.Path == "" {
+		return f.Data, nil
+	}
+	if !slices.Contains(imageEndings, strings.ToLower(filepath.Ext(f.Path))) {
+		return nil, errNoPicture
+	}
+	return os.ReadFile(f.Path)
+}
+
+// decoded is the image in data, shrunk.
+func decoded(data []byte) (image.Image, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	// [LIVENESS] a small file can claim an image that takes the machine's memory.
+	if config.Width*config.Height > thumbSource {
+		return nil, errNoPicture
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	return shrunk(img), nil
+}
+
+// shrunk is img with its longest edge no longer than thumbPixels.
+func shrunk(img image.Image) image.Image {
+	b := img.Bounds()
+	long := max(b.Dx(), b.Dy())
+	if long <= thumbPixels {
+		return img
+	}
+	out := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*thumbPixels/long), max(1, b.Dy()*thumbPixels/long)))
+	draw.BiLinear.Scale(out, out.Bounds(), img, b, draw.Src, nil)
+	return out
+}

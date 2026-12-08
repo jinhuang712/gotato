@@ -6,6 +6,7 @@ package window
 
 import (
 	"context"
+	"image"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -42,6 +43,13 @@ type Config struct {
 	// and Reveal shows it in Finder. Nil hides the actions that call them.
 	OpenPath func(path string)
 	Reveal   func(path string)
+	// PickFiles asks the person for files to hand over, starting at from, and
+	// may block. Nil hides the button that calls it.
+	PickFiles func(from string) []string
+	// Preview draws the file at path as the system shows it, such as the first
+	// page of a document, at most pixels long. It may block, until ctx ends.
+	// Nil draws images alone.
+	Preview func(ctx context.Context, path string, pixels int) (image.Image, error)
 	// SaveFile asks the person where to save a file named name, and writes
 	// data there. It may block. Nil hides Export as Markdown.
 	SaveFile func(name string, data []byte)
@@ -96,6 +104,9 @@ type App struct {
 	back *ui.Signal[goingBack]
 	// composer is the composer's text area, once the view made it.
 	composer *ui.TextAreaElement
+	// handing is the files of the draft, and thumbs the pictures of files.
+	handing handing
+	thumbs  thumbs
 
 	// pickedModel and pickedEffort are what the person chose for the next
 	// Run, and modelOpen says whether the selector shows.
@@ -164,7 +175,8 @@ func New(cfg Config) *App {
 		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
 		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false),
 		draft: ui.NewSignal(""), workspace: ui.NewSignal(cfg.Workspace),
-		back:        ui.NewSignal(goingBack{}),
+		back:    ui.NewSignal(goingBack{}),
+		handing: newHanding(), thumbs: newThumbs(),
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
 		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
@@ -312,7 +324,8 @@ func (a *App) session(id string) (contract.SessionInfo, bool) {
 func (a *App) body() {
 	a.shortcuts()
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
-	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
+		OnFileDrop(a.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
 			ui.DynamicOn(a.convID, func(id string) {
 				if cv := a.convs[id]; cv != nil {

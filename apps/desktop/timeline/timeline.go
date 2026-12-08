@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -46,6 +47,9 @@ type Item struct {
 	// its Run: a Session goes back to such a message alone.
 	Message   models.MessageID
 	StartsRun bool
+	// Files are the files handed over with a user Item. Its Text names them by
+	// their marks, and leaves out the lines that tell the model their paths.
+	Files []contract.Attachment
 	// Text is what a user, thinking, reply or notice Item says, the result
 	// text of a tool Item, and what the model is sent in place of what a
 	// compaction Item closed or merged.
@@ -152,9 +156,11 @@ type Run struct {
 type Queued struct {
 	ID     models.MessageID
 	Source core.MessageSource
-	// Text is the text NoteQueued gave, or empty.
-	Text string
-	At   time.Time
+	// Text is the text NoteQueued gave, or empty, and Files the files handed
+	// over with it.
+	Text  string
+	Files []contract.Attachment
+	At    time.Time
 	// Why says why a dropped message was dropped or refused.
 	Why string
 }

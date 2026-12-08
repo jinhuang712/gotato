@@ -20,7 +20,7 @@ func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 		return
 	}
 	a.forking = true
-	before, text := string(it.Message), it.Text
+	before := string(it.Message)
 	go func() {
 		info, err := a.cfg.Backend.Fork(a.ctx, cv.id, contract.Fork{Before: before})
 		a.cfg.Post(func() {
@@ -36,7 +36,7 @@ func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 			a.stayHere()
 			a.open(info.ID)
 			if strings.TrimSpace(a.draft.Peek()) == "" {
-				a.write(text)
+				a.write(a.adopt(it.Text, it.Files))
 			}
 		})
 	}()

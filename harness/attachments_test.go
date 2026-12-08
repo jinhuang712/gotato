@@ -59,8 +59,8 @@ func TestAMessageCarriesFiles(t *testing.T) {
 	if err != nil || !bytes.Equal(kept, shot) || filepath.Ext(files[0].Path) != ".png" {
 		t.Errorf("the pasted image is kept at %s with %d bytes: %v", files[0].Path, len(kept), err)
 	}
-	if title := r.session(s.ID).Title; title != "Does say so?" {
-		t.Errorf("the conversation is titled %q, want the words alone", title)
+	if title := r.session(s.ID).Title; title != "Image #1 Does File #2 say so?" {
+		t.Errorf("the conversation is titled %q, want no brackets", title)
 	}
 }
 

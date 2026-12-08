@@ -243,10 +243,16 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 	}
 }
 
-// userBubble builds the text of the person's message: filled, and no wider
-// than bubbleWidth.
+// userBubble builds the person's message: its files, and its text under them,
+// filled and no wider than bubbleWidth. A message that is files alone has no
+// text to show.
 func (a *App) userBubble(it *timeline.Item) {
-	bubble := ui.Text(it.Text).Selectable().Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+	files := handedOf(it)
+	a.sentFiles(files)
+	if len(files) > 0 && onlyMarks(it.Text) {
+		return
+	}
+	bubble := a.bubbleText(it.Text, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
 	a.userMenu(bubble, it)
 }
 

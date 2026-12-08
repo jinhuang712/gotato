@@ -56,18 +56,19 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `SettingsPanel` | Modal/View | `S6` in the conversation's place, opened from `Settings` or `⌘,`, left with `Esc`: a list of pages and the page that is open. A page is its title and groups of rows, a row its name on the left and its value or control on the right, with quiet actions at its end (`Open`, `Reveal in Finder`). 6 pages are built; the MCP page waits for the MCP pool | `CP11` | 🚧 |
 | `ContextProfileView` | Modal/View | `S7` in the conversation's place, titled `Context`, opened by `⇧⌘I`, the menu, the `ContextRing` panel or `Overview → Open Context`, left with `Esc`: tokens of the window, a line when the last request could not reuse the cache, the 5 parts as one bar and one row each, a table of every request (input, cache read, cache write, output, first token, cost) with totals and the cache rate, the compactions, `Copy as JSON` and `Compact now`. The Wire Stack preview is not built | `CP10` | 🚧 |
 | `MessageList` | Stream | Virtualized `ui.List` that starts at the top of the pane (`FollowEnd` auto-scroll; pauses on scroll-up with `↓ Jump to latest` pill). The tool calls and the reasoning between two messages are one row, a run of work: while it goes every line shows, the running one pulses and counts its time, and a `Working` line stands in when no tool call runs; once a reply follows, it folds to one line (`Worked for 41s`) that a click unfolds. Work of one line shows as that line | `CP5` | 🚧 |
-| `UserBubble` | Stream | Right-aligned `theme.Surface` card, attachment chips, selectable text, right-click actions, and a `MessageBar` | `CP5` | 🚧 |
+| `UserBubble` | Stream | Right-aligned `theme.Surface` card with selectable text, right-click actions and a `MessageBar`. Its files stand over it: an image in its own shape (`200pt` high alone, `132pt` among several), a document as its first page with its name, any other file as one line with its icon, name and size. A mark such as `[Image #1]` is a small filled box in the text that opens its file, and a message of marks alone shows its files and no card | `CP5` | 🚧 |
 | `MessageBar` | Stream | One quiet row under a message, which shows only with the pointer on the message or the keyboard in the row, and keeps its room so that nothing moves. Under the person's message: its time, `Copy`, `Edit`, `Rewind to here` and `Fork from here`, the last three only on a message that started a Run; `Edit` and `Rewind to here` are off while one goes. Under a reply: `Copy` and its time | `CP5` | 🚧 |
 | `ThinkingBlock` | Stream | One line of text fed by `reasoning_delta`: `Thinking` while it arrives, `Thought for 4s` once the Turn settles; a click unfolds the reasoning in a filled block | `CP5` | 🚧 |
 | `AssistantMarkdown` | Stream | Full-width prose (`markdown.Stream` → `markdown.View` on settle), syntax-highlighted code + `Copy` button, and a `MessageBar` | `CP5` | 🚧 |
-| `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`; `Reading`, `Running` while it goes), the target in the code font, and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP8` | 🚧 |
+| `ToolCallLine` | Stream | One line of text with no ground and no mark: what was done (`Read`, `Edited`, `Ran`, `Viewed`; `Reading`, `Running` while it goes), the target in the code font, a file the person handed over by its label (`Image #1`), and one fact only when there is one (`+42 −118`, `exit 1`, `failed`, a time of a second or more). A failed call is red. A click unfolds a filled block with the output/error and the spilled `result:<call_id>` page reader; 0 approval buttons | `CP8` | 🚧 |
 | `CutOffReplyNotice` | Stream | Muted line under a reply that was cut off, with what the model is told after it: that the reply stops there, and why (an interrupt, a stream error, a time limit). Built as a line `Interrupted` under the muted reply; what the model is told is not shown | `CP8` | 🚧 |
 | `NoticeCard` | Stream | Subtle system pill for `time_away`, Sub-agent completion `Notice`, and `continue` notices. The pill is built, with the text of the notice | `CP8` | 🚧 |
 | `CompactionDivider` | Stream | Horizontal Rule showing closed Segment token delta; a click unfolds under it the text the model is sent in place of what was closed | `CP10` | 🚧 |
 | `RunStatusNotice` | Stream | Terminal Run notice (`canceled`, `deadline_exceeded`, `failed`, `interrupted_crash` honest `SIGKILL` recovery card) | `CP8` | 🚧 |
 | `ProgressView` | Stream | Checklist block above `QueueBar`, expanded by default: a header (`Progress`, `done of total`) and one step per line (`✓` struck through, `●` `○` `!`); no bar, no percentage and no `Activity` code; a step shows the state the Agent last reported | `CP8` | 🚧 |
 | `QueueBar` | Composer | One block between `ProgressView` and the Composer: a `Queued` header, then one line per pending message with its text, and when it is taken (`when the task ends`, `interrupts`) if that is not the next step; a line has no control until the runtime can take a queued message back; queue-full alerts | `CP8` | 🚧 |
-| `ComposerInput` | Composer | Floating card: 1–8 line IME-safe `ui.TextArea`, `AttachmentStrip`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu`. While the next message takes the place of an earlier one, a line at its top says so, with `Cancel`, and the part of the stream it leaves behind is faint | `CP7` | 🚧 |
+| `ComposerInput` | Composer | Floating card: `AttachmentStrip`, 1–8 line IME-safe `ui.TextArea`, `+`, `ModelSelector`, `ContextRing`, `RunControls`, `SendModeMenu`. While the next message takes the place of an earlier one, a line at its top says so, with `Cancel`, and the part of the stream it leaves behind is faint | `CP7` | 🚧 |
+| `AttachmentStrip` | Composer | The files the text names, over it: a `64pt` square each, with the file's picture or its icon and name, and the number of its mark once there are several. The pointer on a square shows its `×` and fills its mark in the text with the solid color. While files are dragged over the conversation, the card shows a ring and `Drop to attach` | `CP7` | 🚧 |
 | `ModelSelector` | Composer | Footer dropdown that shows the model's name and, muted beside it, the effort as a word (`Sonnet 5.5` `High` `▾`), applying from next Run (`DESIGNS.md → 2`). Its panel lists the offered models under their provider when more than one is connected, and only the efforts the chosen model takes | `CP7` | 🚧 |
 | `ContextRing` | Composer | Footer ring beside `ModelSelector`, with the share beside it once it is at least `1%` (`◯ 63%`), and not drawn before the first message: warns amber ≥75%, red ≥90%; click opens quick popover / `⌘I` / `S7` | `CP10` | 🚧 |
 | `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP8` | 🚧 |
@@ -192,7 +193,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | Top Menu | Items (with non-obvious semantics explicit) |
 |---|---|
 | **Gotato** | About Gotato Desktop · Settings… (`⌘,`) · Context Profile (`⇧⌘I`) · Check Updates · **Detach & Quit Window (`⌘Q`)** · **Quit & Drain Daemon (`⌥⌘Q`)** |
-| **File** | New Conversation (`⌘N`) · Quick Session (`⌘K`) · Attach File/Image (`⌘O`) · Open Config Folder · Export Conversation (Markdown / JSONL) · Close Window (`⌘W`) |
+| **File** | New Conversation (`⌘N`) · Quick Session (`⌘K`) · Attach Files… (`⌘O`) · Open Config Folder · Export Conversation (Markdown / JSONL) · Close Window (`⌘W`) |
 | **Edit** | Undo / Redo · Cut / Copy / Paste · Copy as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
 | **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Calls · Zoom In/Out |
 | **Session** | Rename Title · Fork Session · Queue FollowUp (`⌘↩`) · Interrupt Turn (`⌥.`) · Stop Run (`Esc` / `⌘.`) · Compact Context Now (when idle) · Navigate to Parent (`⌘[`) |
@@ -202,7 +203,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 ### Inline Popover & Dropdown Menus (5)
 
 1. **`ModelSelector` popover:** Models by name, grouped by configured providers + `Effort` segmented pills (`Low` / `Medium` / `High` / `Extra high` / `Max`) + `"Applies from next Run"` footer note when mid-Run.
-2. **`+` Attachment menu:** Attach Files… · Attach Folder Reference · Paste Clipboard Image · Insert Workspace File (`@` fuzzy search).
+2. **`+` in the Composer:** opens the system's file dialog, with no menu between. A folder is dropped or pasted, and an image pasted with `⌘V`. Insert Workspace File (`@` fuzzy search) is not built.
 3. **`ContextRing` popover:** Click opens compact summary (`tokens / ceiling`, 5-part bar, cache hit %) + `Open Overview (⌘I)` + `Open Context Profile (⇧⌘I)` + `Compact Now` (disabled while busy).
 4. **`SendModeMenu` (active Run split button):** `Send at the next step ↩` (a `Steer`) · `Send when the task ends ⌘↩` (a `FollowUp`) · `Interrupt and send ⌥.`.
 5. **`SessionHeader ⋯` menu:** Context Profile (`⇧⌘I`) · Fork Session · Export Transcript · Compact Now · Reveal Session Record File · Copy Session ID.
@@ -218,7 +219,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | **5. `QueueBar` line** | Edit in Composer · Promote FollowUp → Steer (when FollowUp) · Move to Top · Remove from Queue (until committed) |
 | **6. `CompactionDivider`** | Open in `Context Profile` · View Covered Message Range · Copy Recap |
 | **7. `ProgressView`** | Collapse / Expand Steps · Copy Summary Checklist · Jump to Active Sub-agent |
-| **8. `ComposerInput`** | Cut · Copy · Paste · Paste File/Image (`F1.3.3`) · Clear Draft · Send Option (`Queue Steer` / `Queue FollowUp`) |
+| **8. `ComposerInput`** | Cut · Copy · Paste, which takes files and images too (`F1.3.3`) · Clear Draft · Send Option (`Queue Steer` / `Queue FollowUp`) |
 | **9. `OverviewSidebar` Rows** | **Files / Changed:** Copy Path, View Diff, Reveal in Finder, Quote into Composer · **Skills:** View `SKILL.md`, Disable next Run · **MCP:** View Tools/Resources, Reconnect · **Sub-agents:** Open Session, Interrupt, Stop · **Background tasks:** View Tail Log, Stop Task (`kill`) |
 
 ## State Machines and Transitions
@@ -245,6 +246,7 @@ Every UI state derives strictly from Daemon HTTP + SSE telemetry (`Lifecycle`, `
 | `Alt+.` | `Interrupt` current model call cleanly (active tool finishes) | Window |
 | `Esc` / `Cmd/Ctrl+.` | Close open popover/modal first, then take back the pick of an earlier message; otherwise `Stop` (`Abort`) active Run | Window |
 | `Cmd/Ctrl+N` | New conversation | Window |
+| `Cmd/Ctrl+O` | Attach files | Window |
 | `Cmd/Ctrl+K` | Open Quick Session launcher (`S5`) | Window |
 | `Cmd/Ctrl+\` | Toggle Left sidebar | Window |
 | `Cmd/Ctrl+I` | Toggle Right `Overview` sidebar | Window |

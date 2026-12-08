@@ -55,7 +55,7 @@ The person selects any text in the conversation with the pointer and copies it. 
 
 ## F1.3: Composer
 
-The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds file/image attachment (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), the clickable `ContextRing` occupancy indicator, and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
+The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds the button that attaches files (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), the clickable `ContextRing` occupancy indicator, and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -81,7 +81,24 @@ A message can hold several lines. The composer grows smoothly with the text (up 
 
 ### F1.3.3: Paste an image or a file
 
-The person pastes an image or picks a file into the composer (`+`), such as a photo, a PDF or an office document, and it goes to the model as a removable attachment chip with the message.
+The person hands over an image, a file or a folder with a message ([F2.13: Files handed over with a message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f213-files-handed-over-with-a-message)). They paste it, drop it anywhere on the conversation, or pick files with `+` or Command+O. A mark such as `[Image #1]` then stands in the text where the caret was, so a sentence can say which image is which, as the maintainer chose on 2026-12-08.
+
+- **In the composer** each file is a small square over the text: an image or the first page of a document, and otherwise its name. With several files each square has the number of its mark, and the pointer on a square lights that mark.
+- **The text decides** what the message carries. Deleting a mark takes its file out, undo puts it back, and the button on a square deletes the mark. Backspace and the arrows treat a mark as one character.
+- **Once sent**, the images stand over the message in their own shape, and a message that is a mark alone shows no text. A click opens an image or a document, and shows any other file in Finder. Edit and Fork bring the files back with the text.
+- **The numbers** run on through a conversation, over images, files and folders together.
+
+Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 5 limits are known:
+
+- A click can put the caret inside a mark, and typing there breaks it.
+- An image dragged straight out of a browser, which is no file, is not taken.
+- Nothing says in the composer that the chosen model takes no images; the model says so in its reply.
+- A pasted image opens on a click only once it was sent.
+- A draft taken along to another conversation keeps its numbers, which a file there may have too.
+
+**Stories** (1):
+
+- The person pastes a bank statement, drops a receipt beside it, and asks whether one payment is in both.
 
 ---
 

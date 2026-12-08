@@ -68,7 +68,7 @@ func (d *fakeDaemon) Catalog(context.Context, string) (contract.Catalog, error) 
 func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return append([]contract.SessionInfo(nil), d.listed...), nil
+	return append([]contract.SessionInfo{}, d.listed...), nil
 }
 
 func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contract.SessionInfo, error) {
@@ -212,7 +212,9 @@ func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded.Peek() && len(r.app.sessions.Peek()) == len(listed) })
+	// The list is nil until it arrives: one that came later, also an empty
+	// one, would replace what a test set.
+	r.until("the catalog and the list load", func() bool { return r.app.loaded.Peek() && r.app.sessions.Peek() != nil })
 	return r
 }
 

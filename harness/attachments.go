@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -89,7 +88,7 @@ func (h *Harness) keep(folder string, data []byte) (string, error) {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
 	sum := sha256.Sum256(data)
-	path := filepath.Join(dir, hex.EncodeToString(sum[:keptNameBytes])+keptEndings[http.DetectContentType(data)])
+	path := filepath.Join(dir, contract.PastedName+hex.EncodeToString(sum[:keptNameBytes])+keptEndings[http.DetectContentType(data)])
 	if err := os.WriteFile(path, data, keptFileMode); err != nil {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
@@ -121,20 +120,4 @@ func (h *Harness) sweepFiles(ctx context.Context) {
 			log.Printf("harness: remove the files of a deleted session: %v", err)
 		}
 	}
-}
-
-// withoutMarks is text without the marks of its files, or with their labels
-// alone when it holds nothing else.
-func withoutMarks(text string) string {
-	if !contract.AttachmentMark.MatchString(text) {
-		return text
-	}
-	lines := strings.Split(contract.AttachmentMark.ReplaceAllString(text, " "), "\n")
-	for i, line := range lines {
-		lines[i] = strings.Join(strings.Fields(line), " ")
-	}
-	if words := strings.TrimSpace(strings.Join(lines, "\n")); words != "" {
-		return words
-	}
-	return contract.AttachmentMark.ReplaceAllString(text, "$1")
 }

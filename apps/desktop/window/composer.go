@@ -17,6 +17,9 @@ const (
 	dockFoot = 12
 	// composerLines is the most lines the composer grows to.
 	composerLines = 8
+	// composerLine is the height of a line to its text: it holds the box of a
+	// file's mark.
+	composerLine = 1.45
 	// composerPadTop, composerPadSide and composerPadFoot are the room
 	// inside the composer.
 	composerPadTop  = 14
@@ -109,9 +112,14 @@ func (a *App) composerCard() {
 	a.focusAfterPanels()
 	card.Children(func() {
 		ui.Show(a.goesBack, a.backLine)
-		a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey)
-		a.composer.Key("composer").Style(s.FontSize(sizeBody), s.Padding(0, padControl, 0, padControl)).AutoFocus()
+		a.handedStrip()
+		a.composer = ui.TextAreaBase(a.draft).Lines(1, composerLines).Placeholder(a.composerHint).OnTextKey(a.composerKey).
+			OnPaste(a.pasteInto(ui.Current().Clipboard())).TextRanges(a.draftMarks)
+		a.composer.Key("composer").Style(s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl, 0, padControl)).AutoFocus()
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
+			if a.cfg.PickFiles != nil {
+				a.iconButton("attach", iconAttach, "Attach files").OnClick(a.AttachFiles)
+			}
 			a.modelButton()
 			a.planLabel()
 			ui.Show(func() bool { return a.conv() != nil }, func() {
@@ -120,6 +128,7 @@ func (a *App) composerCard() {
 			ui.Spacer()
 			a.runControls()
 		})
+		a.dropHint()
 	})
 }
 
@@ -221,9 +230,10 @@ func (a *App) menuLine(key, label, note string) ui.Element {
 }
 
 // composerKey sends the composer's text on Enter and as a FollowUp on
-// Command+Enter, jumps to the end of the conversation on Command+Down, and
-// leaves every other key, Shift+Enter among them, to the composer. A key typed
-// while an input method composes never reaches it.
+// Command+Enter, jumps to the end of the conversation on Command+Down, treats
+// the mark of a file as one character, and leaves every other key, Shift+Enter
+// among them, to the composer. A key typed while an input method composes
+// never reaches it.
 func (a *App) composerKey(k ui.TextKey) bool {
 	kind := ""
 	switch {
@@ -236,6 +246,8 @@ func (a *App) composerKey(k ui.TextKey) bool {
 			cv.scrollToEnd()
 		}
 		return false
+	case k.Key == ui.KeyBackspace, k.Key == ui.KeyDelete, k.Key == ui.KeyLeft, k.Key == ui.KeyRight:
+		return a.markKey(k)
 	default:
 		return false
 	}
