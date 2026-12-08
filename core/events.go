@@ -265,13 +265,32 @@ type TextDelta struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text"`
+	// Phase is what the text is to the person, when the provider says it: a
+	// word on the way or the answer. Text with none is commentary once a
+	// ToolCallOpened follows it, and models.Message.PhaseOf says what it was
+	// once the reply ended. A delta with a Phase and no Text gives the phase of
+	// the text before it.
+	Phase models.TextPhase `json:"phase,omitempty"`
 }
 
-// ReasoningDelta is published for a piece of the reply's reasoning.
+// ReasoningDelta is published for a piece of the reply's reasoning. One with
+// the phase models.TextPhaseCommentary is a note the model wrote for the
+// person, which its provider keeps with the reasoning.
 type ReasoningDelta struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text"`
+	Phase     models.TextPhase `json:"phase,omitempty"`
+}
+
+// ToolCallOpened is published when the model begins to write a Tool call, whose
+// arguments can take it a while. ToolStarted follows once the reply ended and
+// the Tool runs. It is sent and never stored, and a Model may leave it out.
+type ToolCallOpened struct {
+	Header
+	MessageID models.MessageID  `json:"message_id"`
+	CallID    models.ToolCallID `json:"call_id"`
+	ToolID    string            `json:"tool_id"`
 }
 
 // ReplyCutOff is published when the reply's stream breaks, and the text so far
@@ -286,12 +305,14 @@ type ReplyCutOff struct {
 
 // ReplyPartKept is published with the text and reasoning a streaming reply has
 // produced since the previous part, kept in the Record every second or few KiB
-// so that a crash loses at most the last part.
+// so that a crash loses at most the last part. Phase is the phase of its deltas:
+// a part ends where the phase changes.
 type ReplyPartKept struct {
 	Header
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text,omitempty"`
 	Reasoning string           `json:"reasoning,omitempty"`
+	Phase     models.TextPhase `json:"phase,omitempty"`
 }
 
 // ModelRetried is published when the model bridge calls the model again.

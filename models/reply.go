@@ -43,15 +43,21 @@ func (b *ReplyBuilder) Add(event ModelEvent) *RuntimeError {
 	}
 	switch event.Kind {
 	case ModelEventKindTextDelta:
-		return b.addPart(ContentKindText, event.Text)
+		if event.Text == "" {
+			namePhase(b.message.Parts, event.Phase)
+			return nil
+		}
+		return b.addPart(ContentPart{Kind: ContentKindText, Text: event.Text, Phase: event.Phase})
 	case ModelEventKindReasoningDelta:
-		return b.addPart(ContentKindReasoning, event.Text)
+		return b.addPart(ContentPart{Kind: ContentKindReasoning, Text: event.Text, Phase: event.Phase})
 	case ModelEventKindReasoningDone:
 		// The Done signs the block its deltas opened (see signReasoning).
 		if err := b.grow(len(event.ReasoningArtifact)); err != nil {
 			return err
 		}
 		b.message.Parts = signReasoning(b.message.Parts, event.ReasoningArtifact)
+	case ModelEventKindToolCallOpened:
+		// The call itself comes whole with its ModelEventKindToolCall.
 	case ModelEventKindToolCall:
 		return b.addToolCall(event.ToolCall)
 	case ModelEventKindUsage:
@@ -95,15 +101,22 @@ func (b *ReplyBuilder) CutOff() Message {
 }
 
 // addPart adds a text or reasoning delta to the reply.
-func (b *ReplyBuilder) addPart(kind ContentKind, text string) *RuntimeError {
-	if text == "" {
+func (b *ReplyBuilder) addPart(delta ContentPart) *RuntimeError {
+	if delta.Text == "" {
 		return nil
 	}
-	if err := b.grow(len(text)); err != nil {
+	if err := b.grow(len(delta.Text)); err != nil {
 		return err
 	}
-	b.message.Parts = append(b.message.Parts, ContentPart{Kind: kind, Text: text})
+	b.message.Parts = append(b.message.Parts, delta)
 	return nil
+}
+
+// namePhase gives phase to the text at the end of parts that has none.
+func namePhase(parts []ContentPart, phase TextPhase) {
+	for i := len(parts) - 1; i >= 0 && parts[i].Kind == ContentKindText && parts[i].Phase == ""; i-- {
+		parts[i].Phase = phase
+	}
 }
 
 // addToolCall adds a Tool call the Model made to the reply.
@@ -185,7 +198,7 @@ func appendToolCall(calls []ToolCall, call *ToolCall) ([]ToolCall, *RuntimeError
 }
 
 // coalesceDeltas merges the Parts that streamed deltas produced into one Part
-// per contiguous block of text or of reasoning, so a reply is stored and
+// per contiguous block of text or of reasoning in one phase, so a reply is stored and
 // replayed as the blocks the provider sent rather than as its fragments. A
 // Reasoning block closes when its signature arrives
 // (ModelEventKindReasoningDone), so a following Reasoning delta starts a new
@@ -223,7 +236,7 @@ func (c *deltaCoalescer) flush() {
 // its own otherwise.
 func (c *deltaCoalescer) add(part ContentPart) {
 	mergeable := mergeableDelta(part)
-	if c.open >= 0 && mergeable && part.Kind == c.out[c.open].Kind {
+	if c.open >= 0 && mergeable && part.Kind == c.out[c.open].Kind && part.Phase == c.out[c.open].Phase {
 		c.text.WriteString(part.Text)
 		c.out[c.open].Signature = part.Signature
 	} else {

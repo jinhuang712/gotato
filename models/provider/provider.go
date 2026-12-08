@@ -155,7 +155,8 @@ func (f Found) build(effort string) (models.Model, error) {
 // provider knows it by, its window, how long its prompt cache is kept, the
 // prompt size where its first higher rate starts, how hard it works, whether it takes images and how large,
 // whether its provider binds reasoning to the prefix it was written under,
-// whether it takes a system message in mid-conversation,
+// whether it takes a system message in mid-conversation and writes notes
+// between its Tool calls,
 // and, when the catalog knows it, the longest reply it may write; a model the
 // catalog states no length for keeps its wire's default.
 func (f Found) Describe(effort string) models.ModelConfig {
@@ -172,7 +173,7 @@ func (f Found) Describe(effort string) models.ModelConfig {
 		Facts: models.ModelFacts{
 			Window: window, CacheRetention: f.cacheRetention(), PriceTierTokens: f.priceTier(),
 			Images: f.TakesImages(), ImageEdgePixels: f.ImageEdgePixels, ImagePixels: f.ImagePixels,
-			ThinkingBinding: f.ThinkingBinding, MidSystem: f.MidSystem,
+			ThinkingBinding: f.ThinkingBinding, MidSystem: f.MidSystem, ProgressNotes: f.ProgressNotes,
 		},
 		Sampling: sampling,
 	}

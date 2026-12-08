@@ -32,6 +32,8 @@ type chatCall struct {
 	id, name, arguments string
 	// extra is the call's extra_content, from whichever delta carried it.
 	extra json.RawMessage
+	// opened records that the call's ToolCallOpened was queued.
+	opened bool
 }
 
 type chatChunk struct {
@@ -197,6 +199,10 @@ func (s *chatDecoder) addToolCallDelta(delta chatToolCallDelta) {
 	call.arguments += delta.Function.Arguments
 	if isJSONObject(delta.ExtraContent) {
 		call.extra = delta.ExtraContent
+	}
+	if !call.opened && call.id != "" && call.name != "" {
+		call.opened = true
+		s.queue = append(s.queue, toolCallOpened(s.nameMap, call.id, call.name))
 	}
 }
 

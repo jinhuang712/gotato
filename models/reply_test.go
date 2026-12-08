@@ -1,6 +1,7 @@
 package models_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -40,5 +41,48 @@ func TestReplyBuilderRefusesABadToolCall(t *testing.T) {
 	}
 	if reply.CutOff().ID != "" {
 		t.Fatal("CutOff of a reply with no text is a Message, want none")
+	}
+}
+
+// Text with no phase of its provider's is told by the reply it is in. A phase
+// the provider gave stays, and parts text from the text beside it.
+func TestPhaseOfTellsCommentaryFromAnAnswer(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "echo"}
+	text := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "said"}
+	answer := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "named", Phase: models.TextPhaseAnswer}
+	done := models.ModelEvent{Kind: models.ModelEventKindDone}
+	for name, tc := range map[string]struct {
+		events []models.ModelEvent
+		want   []models.TextPhase
+	}{
+		"a reply that calls a Tool": {[]models.ModelEvent{text, {Kind: models.ModelEventKindToolCallOpened, ToolCall: &call}, {Kind: models.ModelEventKindToolCall, ToolCall: &call}, done}, []models.TextPhase{models.TextPhaseCommentary}},
+		"a reply that calls none":   {[]models.ModelEvent{text, text, done}, []models.TextPhase{models.TextPhaseAnswer}},
+		"a phase of the provider's": {[]models.ModelEvent{text, answer, {Kind: models.ModelEventKindToolCall, ToolCall: &call}, done}, []models.TextPhase{models.TextPhaseCommentary, models.TextPhaseAnswer}},
+		"reasoning":                 {[]models.ModelEvent{{Kind: models.ModelEventKindReasoningDelta, Text: "hm"}, done}, []models.TextPhase{""}},
+	} {
+		reply := models.NewReplyBuilder(models.Message{}, 0)
+		for _, event := range tc.events {
+			if err := reply.Add(event); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		m := reply.Message()
+		var got []models.TextPhase
+		for _, part := range m.Parts {
+			got = append(got, m.PhaseOf(part))
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: phases = %q, want %q", name, got, tc.want)
+		}
+	}
+	cut := models.NewReplyBuilder(models.Message{}, 0)
+	if err := cut.Add(text); err != nil {
+		t.Fatal(err)
+	}
+	if m := cut.CutOff(); m.PhaseOf(m.Parts[0]) != "" {
+		t.Error("the text of a cut-off reply has a phase, want none: nobody knows what was to follow")
+	}
+	if m := models.UserMessage("hello"); m.PhaseOf(m.Parts[0]) != "" {
+		t.Error("a person's message has a phase")
 	}
 }

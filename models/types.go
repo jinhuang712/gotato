@@ -59,7 +59,25 @@ type ContentPart struct {
 	// Core carries it across runtime operations but never interprets it.
 	Signature []byte            `json:"signature,omitempty"`
 	Metadata  map[string]string `json:"metadata,omitempty"`
+	// Phase is the phase the provider gave a Part of a reply, and is empty
+	// when it gave none. Message.PhaseOf says what any Part is. A reasoning
+	// Part with the phase TextPhaseCommentary is a note the model wrote for
+	// the person and the provider takes back as reasoning.
+	Phase TextPhase `json:"phase,omitempty"`
 }
+
+// TextPhase says what a piece of a reply is to the person who reads it: a word
+// on the way, or the answer. It is the same word for every provider; a wire
+// API translates its provider's own into it.
+type TextPhase string
+
+const (
+	// TextPhaseCommentary is what the model tells the person while it works,
+	// such as what it found and what it does next.
+	TextPhaseCommentary TextPhase = "commentary"
+	// TextPhaseAnswer is the answer the model gives when its work is done.
+	TextPhaseAnswer TextPhase = "answer"
+)
 
 // Message is one entry in the Transcript: user input, an assistant reply, a
 // tool result or a notice. Role says which, and the fields that do not fit a
@@ -114,6 +132,23 @@ func partsText(m Message, kind ContentKind) string {
 		}
 	}
 	return b.String()
+}
+
+// PhaseOf says what part, a Part of m, is to the person. A Part keeps the
+// phase its provider gave it. Text with none is told by the reply it is in:
+// commentary when the reply goes on to call a Tool, and the answer when it
+// calls none. It is empty for what has no phase: reasoning, the text of a reply
+// cut off before either was known, and a Message that is no reply.
+func (m Message) PhaseOf(part ContentPart) TextPhase {
+	switch {
+	case part.Phase != "":
+		return part.Phase
+	case m.Role != RoleAssistant, part.Kind != ContentKindText, m.StopReason == StopReasonCutOff:
+		return ""
+	case len(m.ToolCalls) > 0:
+		return TextPhaseCommentary
+	}
+	return TextPhaseAnswer
 }
 
 // Clone returns a deep copy of m: changing the copy's Parts, ToolCalls,

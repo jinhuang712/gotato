@@ -91,6 +91,11 @@ type Model struct {
 	// of a conversation (models.ModelFacts.MidSystem). Unset is not known,
 	// which sends a notice as text in a user turn.
 	MidSystem bool `json:"mid_system,omitempty"`
+	// ProgressNotes is set when the model writes notes for the person between
+	// its Tool calls, which its provider sends only when asked
+	// (models.ModelFacts.ProgressNotes). Unset is not known, which asks for
+	// none.
+	ProgressNotes bool `json:"progress_notes,omitempty"`
 	// CacheMinutes is how long the provider keeps the prompt cache a request
 	// asks for (models.ModelFacts.CacheRetention), and Rates.CacheWrite is the
 	// price of a write to that cache. Zero is not known.
@@ -178,6 +183,7 @@ func (m Model) Over(o Model) Model {
 	}
 	out.ThinkingBinding = m.ThinkingBinding || o.ThinkingBinding
 	out.MidSystem = m.MidSystem || o.MidSystem
+	out.ProgressNotes = m.ProgressNotes || o.ProgressNotes
 	return out
 }
 

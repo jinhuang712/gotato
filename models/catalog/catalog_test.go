@@ -116,3 +116,22 @@ func TestOverStatesThatAModelTakesASystemMessage(t *testing.T) {
 		t.Errorf("a fact the catalog states is lost: %+v", m)
 	}
 }
+
+// The catalog the program carries states which of Anthropic's models write
+// notes between their Tool calls, and a provider of the person's own states it
+// for a model of theirs.
+func TestTheEmbeddedCatalogStatesWhichModelsWriteNotes(t *testing.T) {
+	var got []string
+	for id, m := range Embedded().Providers["anthropic"].Models {
+		if m.ProgressNotes {
+			got = append(got, id)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, anthropicNotes) {
+		t.Errorf("models that write notes = %v, want %v", got, anthropicNotes)
+	}
+	if m := (Model{}).Over(Model{ProgressNotes: true}); !m.ProgressNotes {
+		t.Errorf("a fact the person states is not put over: %+v", m)
+	}
+}

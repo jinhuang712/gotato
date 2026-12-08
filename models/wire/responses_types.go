@@ -109,6 +109,9 @@ type responsesOutputMessage struct {
 	Role    string `json:"role"`
 	Content []any  `json:"content"`
 	Status  string `json:"status"`
+	// Phase is the phase the provider gave the message, sent back as it
+	// asks, and left out for a message it gave none.
+	Phase string `json:"phase,omitempty"`
 }
 
 type responsesFunctionCall struct {

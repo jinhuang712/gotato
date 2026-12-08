@@ -1352,14 +1352,15 @@ A stored Event is an entry of the Record, and its number is its position there, 
 
 - Each kind has its own type, and in JSON one flat object whose `kind` names it.
 - Durations are milliseconds, and a tool is named by its ID.
-- Partial text and tool progress are sent and never stored; everything else is stored.
+- Partial text, a tool call the model begins to write and tool progress are sent and never stored; everything else is stored.
+- A piece of a reply says whether it is commentary or the answer, when its provider does ([F7.10: Commentary and answer](../models/FEATURES.md#f710-commentary-and-answer)).
 - A rebuild reads only the facts; every other Event is a log for people and telemetry.
 
 | Events | What they report |
 |---|---|
 | Run and Turn | a Run starts and settles with its status, its cause and what its error said, such as a provider's answer to a request it refused; a Turn starts and ends with its usage and its Context |
 | Reply | a reply starts and ends; the text so far is kept as it streams; a cut reply is kept |
-| Tool | a tool starts and ends with status and duration; a tool is loaded or unloaded |
+| Tool | the model begins to write a call; a tool starts and ends with status and duration; a tool is loaded or unloaded |
 | Message and notice | a message or notice waits, is committed, dropped or refused, with why |
 | Session | a Session is created, claimed or released, or its metadata changes |
 | Compaction | a compaction starts, ends or fails, with why; a Segment is closed |

@@ -92,6 +92,7 @@ type assistantReader struct {
 	// a crash loses at most the last part of it. Without a store there is
 	// nothing to lose.
 	partText, partReasoning strings.Builder
+	partPhase               models.TextPhase
 	partStarted             time.Time
 	// writeErr is the first failed write of a retry. The Model reports a retry
 	// from inside Recv, which has no error of the Session's to return, so read
@@ -137,35 +138,59 @@ func (r *assistantReader) apply(modelEvent models.ModelEvent) *models.RuntimeErr
 	if err := r.reply.Add(modelEvent); err != nil {
 		return err
 	}
-	if modelEvent.Text == "" {
-		return nil
-	}
-	a, id := r.a, r.id
+	a, id, text, phase := r.a, r.id, modelEvent.Text, modelEvent.Phase
 	switch modelEvent.Kind {
 	case models.ModelEventKindTextDelta:
-		a.send(TextDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: modelEvent.Text})
-		r.partText.WriteString(modelEvent.Text)
+		if text != "" || phase != "" {
+			a.send(TextDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: text, Phase: phase})
+		}
 	case models.ModelEventKindReasoningDelta:
-		a.send(ReasoningDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: modelEvent.Text})
-		r.partReasoning.WriteString(modelEvent.Text)
+		if text != "" {
+			a.send(ReasoningDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: text, Phase: phase})
+		}
+	case models.ModelEventKindToolCallOpened:
+		if call := modelEvent.ToolCall; call != nil {
+			a.send(ToolCallOpened{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, CallID: call.ID, ToolID: call.ToolID})
+		}
+		return nil
 	default:
 		return nil
 	}
-	return r.writePart()
+	return r.keepPart(modelEvent)
 }
 
-// writePart stores the text received since the last part, once there is
-// enough of it or it is old enough.
-func (r *assistantReader) writePart() *models.RuntimeError {
+// keepPart adds the text of a delta to the pending part, after the part
+// before it is stored when the delta has another phase.
+func (r *assistantReader) keepPart(delta models.ModelEvent) *models.RuntimeError {
+	if delta.Text == "" {
+		return nil
+	}
+	if delta.Phase != r.partPhase {
+		if err := r.writePart(0); err != nil {
+			return err
+		}
+		r.partPhase = delta.Phase
+	}
+	if delta.Kind == models.ModelEventKindTextDelta {
+		r.partText.WriteString(delta.Text)
+	} else {
+		r.partReasoning.WriteString(delta.Text)
+	}
+	return r.writePart(replyPartBytes)
+}
+
+// writePart stores the text received since the last part, once there are
+// enough bytes of it or it is old enough.
+func (r *assistantReader) writePart(enough int) *models.RuntimeError {
 	stored, failure := r.a.isDurable()
 	if failure != nil || !stored {
 		return failure
 	}
 	size := r.partText.Len() + r.partReasoning.Len()
-	if size == 0 || (size < replyPartBytes && time.Since(r.partStarted) < replyPartEvery) {
+	if size == 0 || (size < enough && time.Since(r.partStarted) < replyPartEvery) {
 		return nil
 	}
-	r.a.stage(ReplyPartKept{Header: NewHeader(r.a.def.id, r.runID, r.turn), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String()})
+	r.a.stage(ReplyPartKept{Header: NewHeader(r.a.def.id, r.runID, r.turn), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String(), Phase: r.partPhase})
 	r.resetPart()
 	return r.a.flush(r.ctx)
 }

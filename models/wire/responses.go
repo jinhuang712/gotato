@@ -304,9 +304,9 @@ func responsesAssistantItems(message models.Message, names map[string]string, re
 // appendResponsesAssistantParts adds the Parts of an assistant Message as
 // output messages and reasoning items.
 func appendResponsesAssistantParts(items []any, parts []models.ContentPart, replay reasoningReplay) ([]any, error) {
-	// Adjacent text Parts are one output message: transcripts saved
-	// before Gotato coalesced deltas hold a reply as its fragments.
-	var text strings.Builder
+	// Adjacent text Parts of one phase are one output message: transcripts
+	// saved before Gotato coalesced deltas hold a reply as its fragments.
+	var text responsesText
 	for _, part := range parts {
 		if part.Kind == models.ContentKindReasoning && replay == reasoningDropped {
 			continue
@@ -316,7 +316,43 @@ func appendResponsesAssistantParts(items []any, parts []models.ContentPart, repl
 			return nil, err
 		}
 	}
-	return flushResponsesText(items, &text), nil
+	return text.flush(items), nil
+}
+
+// responsesText is the output message that adjacent text Parts add up to.
+type responsesText struct {
+	strings.Builder
+	phase models.TextPhase
+}
+
+// add adds a text Part, after the message before it when that has another
+// phase.
+func (t *responsesText) add(items []any, part models.ContentPart) []any {
+	if part.Phase != t.phase {
+		items = t.flush(items)
+		t.phase = part.Phase
+	}
+	t.WriteString(part.Text)
+	return items
+}
+
+// flush adds the pending text as one output message and empties it.
+func (t *responsesText) flush(items []any) []any {
+	if t.Len() == 0 {
+		return items
+	}
+	message := responsesOutputMessage{
+		Type: "message", Role: "assistant", Status: "completed",
+		Content: []any{map[string]any{"type": "output_text", "text": t.String(), "annotations": []any{}}},
+	}
+	switch t.phase {
+	case models.TextPhaseCommentary:
+		message.Phase = responsesCommentary
+	case models.TextPhaseAnswer:
+		message.Phase = responsesFinalAnswer
+	}
+	t.Reset()
+	return append(items, message)
 }
 
 // appendResponsesCalls adds the Tool Calls of an assistant Message as
@@ -345,7 +381,7 @@ func appendResponsesCalls(items []any, calls []models.ToolCall, names map[string
 
 // appendResponsesAssistantPart adds one assistant part: text to the pending
 // output message, a signed reasoning item after the text before it.
-func appendResponsesAssistantPart(items []any, text *strings.Builder, part models.ContentPart) ([]any, error) {
+func appendResponsesAssistantPart(items []any, text *responsesText, part models.ContentPart) ([]any, error) {
 	switch part.Kind {
 	case models.ContentKindReasoning:
 		if len(part.Signature) == 0 {
@@ -355,29 +391,15 @@ func appendResponsesAssistantPart(items []any, text *strings.Builder, part model
 		if err := json.Unmarshal(part.Signature, &reasoning); err != nil {
 			return nil, fmt.Errorf("model: assistant reasoning signature is invalid: %w", err)
 		}
-		items = flushResponsesText(items, text)
-		return append(items, reasoning), nil
+		return append(text.flush(items), reasoning), nil
 	case models.ContentKindText:
-		text.WriteString(part.Text)
+		return text.add(items, part), nil
 	case models.ContentKindImage, models.ContentKindJSON:
 		if len(part.Data) > 0 || part.Text != "" {
 			return nil, fmt.Errorf("model: Responses assistant content kind %q is unsupported", part.Kind)
 		}
 	}
 	return items, nil
-}
-
-// flushResponsesText adds the pending text as one output message and empties it.
-func flushResponsesText(items []any, text *strings.Builder) []any {
-	if text.Len() == 0 {
-		return items
-	}
-	items = append(items, responsesOutputMessage{
-		Type: "message", Role: "assistant", Status: "completed",
-		Content: []any{map[string]any{"type": "output_text", "text": text.String(), "annotations": []any{}}},
-	})
-	text.Reset()
-	return items
 }
 
 // responsesSearchCallItem replays a call to the search tool as a tool_search_call.

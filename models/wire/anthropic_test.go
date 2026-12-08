@@ -83,7 +83,7 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	for i, event := range events {
 		kinds[i] = event.Kind
 	}
-	want := []models.ModelEventKind{models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta, models.ModelEventKindToolCall, models.ModelEventKindUsage, models.ModelEventKindDone}
+	want := []models.ModelEventKind{models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta, models.ModelEventKindToolCallOpened, models.ModelEventKindToolCall, models.ModelEventKindUsage, models.ModelEventKindDone}
 	if len(kinds) != len(want) {
 		t.Fatalf("event kinds = %v, want %v", kinds, want)
 	}
@@ -96,16 +96,19 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	if err := json.Unmarshal(events[1].ReasoningArtifact, &artifact); err != nil || artifact["type"] != "thinking" || artifact["thinking"] != "plan" || artifact["signature"] != "sig-1" {
 		t.Fatalf("reasoning artifact = %s (%v)", events[1].ReasoningArtifact, err)
 	}
-	call := events[3].ToolCall
+	if opened := events[3].ToolCall; opened == nil || opened.ID != "toolu_1" || opened.ToolID != "fs.read" || opened.Arguments != nil {
+		t.Fatalf("opened call = %+v, want its ID and its Tool alone", opened)
+	}
+	call := events[4].ToolCall
 	if call == nil || call.ID != "toolu_1" || call.ToolID != "fs.read" || string(call.Arguments) != `{"path":"a.go"}` {
 		t.Fatalf("tool call = %+v", call)
 	}
-	usage := events[4].Usage
+	usage := events[5].Usage
 	if usage.InputTokens != 125 || usage.CacheReadTokens != 100 || usage.CacheWriteTokens != 20 || usage.OutputTokens != 7 || usage.TotalTokens != 132 {
 		t.Fatalf("usage = %+v", usage)
 	}
-	if events[5].StopReason != models.StopReasonToolCalls || events[5].Usage != usage {
-		t.Fatalf("done = %+v", events[5])
+	if events[6].StopReason != models.StopReasonToolCalls || events[6].Usage != usage {
+		t.Fatalf("done = %+v", events[6])
 	}
 }
 

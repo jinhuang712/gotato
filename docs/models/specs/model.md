@@ -17,6 +17,7 @@ The Session starts a call, reads events until `done`, and always closes the stre
     │ Stream(ctx, ModelRequest) ──▶│ ──────── request ──────────▶ │
     │ ◀── ModelStream, or an error │                               │
     │ Recv ──▶ text_delta, reasoning_delta, reasoning_done         │
+    │ Recv ──▶ tool_call_opened (its ID and its Tool)              │
     │ Recv ──▶ tool_call (whole call, with its ID)                 │
     │ Recv ──▶ usage                                               │
     │ Recv ──▶ done (stop_reason)      ◀──── end of stream ─────── │
@@ -24,6 +25,8 @@ The Session starts a call, reads events until `done`, and always closes the stre
 ```
 
 The reply is a Message put together event by event, and each delta is also sent on as an Event. A stream that ends with no `done`, a tool call with no ID, or an event of an unknown kind is a protocol failure, never a finished answer. A reply that grows past the Message limit is stopped while it streams.
+
+A delta carries the phase its provider gave it, `commentary` or `answer`, and so does the Part it ends up in ([F7.10: Commentary and answer](../FEATURES.md#f710-commentary-and-answer)). A phase that is worked out, because a tool call followed or none did, is `Message.PhaseOf` and is never stored, so only what a provider said goes back to it. Anthropic's notes are Parts of reasoning with the phase `commentary`, since the provider takes them back as the thinking blocks they came in.
 
 ## A model is described once
 
@@ -39,6 +42,7 @@ The reply is a Message put together event by event, and each delta is also sent 
  │    ├── RoundReasoning    the provider takes back only the current Round's reasoning
  │    ├── ThinkingBinding   the provider checks the prefix a thinking block was written under
  │    ├── MidSystem         the model takes a system message in the middle of a conversation
+ │    ├── ProgressNotes     the model writes notes for the person between its tool calls
  │    ├── Images            the model takes images
  │    └── ImageEdgePixels   the longest edge and the most pixels of an image it reads in full (0 = unknown),
  │        ImagePixels       past which the provider shrinks it
@@ -89,6 +93,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 | `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more |
 | `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
 | `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message |
+| `ProgressNotes` | not used | not used | `thinking` display `updates`, with its beta header; thinking that then has a text is a note |
 | `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
 | `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
 | An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts |

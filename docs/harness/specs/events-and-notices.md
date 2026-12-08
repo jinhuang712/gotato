@@ -4,8 +4,8 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 
 ## TL;DR
 
-- An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 47 kinds.
-- 33 of them are stored, and they are every kind of line a Record holds: 21 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 3 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
+- An **Event** records something that happened, for the readers outside the model: a Client, a service, the Record. There are 48 kinds.
+- 33 of them are stored, and they are every kind of line a Record holds: 21 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 4 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
 - A **notice** is a message to the model that says what the user did not say ([F4.4: Notices](../../runtime/FEATURES.md#f44-notices)). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as Events of its own.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
 - 8 kinds of notice are built. The harness holds the rule of which notices exist and sends 5; the runtime gives the notice and sends 3 of its own.
@@ -74,11 +74,11 @@ The Record keeps these 12 kinds, and a rebuild does not read them.
 
 ## Events that are not stored
 
-A delta is only sent on a stream, and an Instance Event happens where no Claim is held. None of the 14 reaches the model.
+A delta is only sent on a stream, and an Instance Event happens where no Claim is held. None of the 15 reaches the model.
 
 | Class | Kinds |
 |---|---|
-| delta (3) | `text_delta`, `reasoning_delta`, `tool_progress` |
+| delta (4) | `text_delta`, `reasoning_delta`, `tool_call_opened`, `tool_progress` |
 | Instance, of the agent (2) | `session_unloaded`, `events_skipped` |
 | Instance, of the host (9) | `run_requested`, `run_waiting`, `run_rejected`, `session_fenced`, `liveness_lapsed`, `session_deleted`, `session_loaded`, `session_saved`, `store_write_failed` |
 

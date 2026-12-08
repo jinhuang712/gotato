@@ -16,7 +16,7 @@ An Event is any type that embeds a Header, and its kind decides where it lives.
  Header            time   session_id   number   run_id   turn
 
  stored    run_started  reply_ended  tool_started ...   number = its Entry's position   ─▶ the Record
- delta     text_delta  reasoning_delta  tool_progress    number = the stored Event it follows ─▶ sent, never stored
+ delta     text_delta  tool_call_opened  tool_progress   number = the stored Event it follows ─▶ sent, never stored
  instance  run_rejected  session_fenced  session_saved   no number                       ─▶ this Instance's subscribers
 ```
 
@@ -42,6 +42,10 @@ The writer that numbers Events holds the span of the Run: it opens when `run_sta
 ## What a Turn's Context is made of
 
 `context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the `turn_ended` that follows, is its size.
+
+## What a reply's text is
+
+A `text_delta` and a `reasoning_delta` carry the phase the provider gave them, commentary or answer. A provider that gives none leaves a reader two facts: a `tool_call_opened` says the text before it was commentary, and a `reply_ended` with no Tool call says it was the answer. A `reply_part_kept` holds text of one phase, so a client that comes back in the middle of a reply knows the same. The core adds no guess of its own.
 
 ## Written, then sent
 

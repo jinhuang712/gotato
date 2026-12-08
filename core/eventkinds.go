@@ -15,6 +15,7 @@ const (
 	EventKindReplyEnded          EventKind = "reply_ended"
 	EventKindTextDelta           EventKind = "text_delta"
 	EventKindReasoningDelta      EventKind = "reasoning_delta"
+	EventKindToolCallOpened      EventKind = "tool_call_opened"
 	EventKindReplyCutOff         EventKind = "reply_cut_off"
 	EventKindReplyPartKept       EventKind = "reply_part_kept"
 	EventKindModelRetried        EventKind = "model_retried"
@@ -152,6 +153,18 @@ func (ReasoningDelta) Class() EventClass { return EventClassDelta }
 func (e ReasoningDelta) MarshalJSON() ([]byte, error) {
 	type plain ReasoningDelta
 	return marshalKind(EventKindReasoningDelta, plain(e))
+}
+
+// Kind implements Event.
+func (ToolCallOpened) Kind() EventKind { return EventKindToolCallOpened }
+
+// Class implements Event.
+func (ToolCallOpened) Class() EventClass { return EventClassDelta }
+
+// MarshalJSON writes the Event as one flat object whose kind names its type.
+func (e ToolCallOpened) MarshalJSON() ([]byte, error) {
+	type plain ToolCallOpened
+	return marshalKind(EventKindToolCallOpened, plain(e))
 }
 
 // Kind implements Event.
@@ -513,6 +526,7 @@ var eventDecoders = map[EventKind]func([]byte) (Event, error){
 	EventKindReplyEnded:          decodeAs[ReplyEnded],
 	EventKindTextDelta:           decodeAs[TextDelta],
 	EventKindReasoningDelta:      decodeAs[ReasoningDelta],
+	EventKindToolCallOpened:      decodeAs[ToolCallOpened],
 	EventKindReplyCutOff:         decodeAs[ReplyCutOff],
 	EventKindReplyPartKept:       decodeAs[ReplyPartKept],
 	EventKindModelRetried:        decodeAs[ModelRetried],

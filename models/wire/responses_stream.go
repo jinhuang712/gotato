@@ -12,7 +12,7 @@ import (
 type responsesDecoder struct {
 	nameMap  map[string]string
 	calls    map[int]*responsesCall
-	texts    map[int]bool
+	texts    responsesTexts
 	queue    []models.ModelEvent
 	model    string
 	finished bool
@@ -20,7 +20,7 @@ type responsesDecoder struct {
 }
 
 func newResponsesDecoder(names map[string]string) *responsesDecoder {
-	return &responsesDecoder{nameMap: names, calls: make(map[int]*responsesCall), texts: make(map[int]bool)}
+	return &responsesDecoder{nameMap: names, calls: make(map[int]*responsesCall), texts: responsesTexts{}}
 }
 
 type responsesCall struct {
@@ -31,7 +31,9 @@ type responsesCall struct {
 	// argumentsDone records that the arguments arrived whole, through
 	// response.function_call_arguments.done or response.output_item.done.
 	argumentsDone bool
-	emitted       bool
+	// opened and emitted record that the call's ToolCallOpened and ToolCall
+	// events were queued.
+	opened, emitted bool
 }
 
 type responsesOutputItem struct {
@@ -40,6 +42,7 @@ type responsesOutputItem struct {
 	CallID           string             `json:"call_id"`
 	Name             string             `json:"name"`
 	Arguments        responsesArguments `json:"arguments"`
+	Phase            string             `json:"phase,omitempty"`
 	EncryptedContent string             `json:"encrypted_content,omitempty"`
 	Summary          []struct {
 		Type string `json:"type"`
@@ -130,8 +133,10 @@ func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []by
 			return
 		}
 		s.ensureResponsesCall(event.OutputIndex, event.Item)
+		s.openResponsesCall(event.OutputIndex)
+		s.texts.open(event.OutputIndex, *event.Item)
 	case "response.output_text.delta", "response.refusal.delta":
-		s.queueResponsesText(event)
+		s.queue = append(s.queue, s.texts.delta(event)...)
 	case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
 		if event.Delta != "" {
 			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.Delta})
@@ -152,12 +157,79 @@ func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []by
 	}
 }
 
-// queueResponsesText queues a text delta and records that its item streamed text.
-func (s *responsesDecoder) queueResponsesText(event responsesEvent) {
-	if event.Delta != "" {
-		s.texts[event.OutputIndex] = true
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: event.Delta})
+// The phases the provider names a message item by.
+const (
+	responsesCommentary  = "commentary"
+	responsesFinalAnswer = "final_answer"
+)
+
+// responsesPhase is the phase an item's name of it means, or empty for an item
+// that names none, or one this wire does not know.
+func responsesPhase(name string) models.TextPhase {
+	switch name {
+	case responsesCommentary:
+		return models.TextPhaseCommentary
+	case responsesFinalAnswer:
+		return models.TextPhaseAnswer
 	}
+	return ""
+}
+
+// responsesTexts are the message items of one reply by output index, as far
+// as they streamed.
+type responsesTexts map[int]responsesMessageState
+
+// responsesMessageState is what is known of a message item before it is
+// finished: the phase it named as it began, and that some of its text came.
+type responsesMessageState struct {
+	phase    models.TextPhase
+	streamed bool
+}
+
+// open notes the phase an item names as it begins.
+func (t responsesTexts) open(index int, item responsesOutputItem) {
+	t[index] = responsesMessageState{phase: responsesPhase(item.Phase)}
+}
+
+// delta is the event of a piece of an item's text.
+func (t responsesTexts) delta(event responsesEvent) []models.ModelEvent {
+	if event.Delta == "" {
+		return nil
+	}
+	state := t[event.OutputIndex]
+	state.streamed = true
+	t[event.OutputIndex] = state
+	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: event.Delta, Phase: state.phase}}
+}
+
+// finish is what a finished message item adds to what streamed of it: its text
+// when none streamed, or its phase when the item named none as it began.
+func (t responsesTexts) finish(index int, item responsesOutputItem) []models.ModelEvent {
+	phase := responsesPhase(item.Phase)
+	if t[index].streamed {
+		if phase == "" || t[index].phase != "" {
+			return nil
+		}
+		return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Phase: phase}}
+	}
+	var out []models.ModelEvent
+	for _, content := range item.Content {
+		if content.Type == "output_text" && content.Text != "" {
+			out = append(out, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: content.Text, Phase: phase})
+		}
+	}
+	return out
+}
+
+// openResponsesCall queues the ToolCallOpened of the call at an output index,
+// once its name and its call_id are known.
+func (s *responsesDecoder) openResponsesCall(index int) {
+	call := s.calls[index]
+	if call == nil || call.opened || call.name == "" || call.callID == "" {
+		return
+	}
+	call.opened = true
+	s.queue = append(s.queue, toolCallOpened(s.nameMap, call.callID, call.name))
 }
 
 // responsesCallAt returns the call at an output index, starting one if there is none.
@@ -239,8 +311,8 @@ func (s *responsesDecoder) finishResponsesItem(index int, item responsesOutputIt
 		s.queueResponsesReasoning(item, raw)
 		return
 	}
-	if item.Type == "message" && !s.texts[index] {
-		s.queueResponsesMessage(item)
+	if item.Type == "message" {
+		s.queue = append(s.queue, s.texts.finish(index, item)...)
 		return
 	}
 	if item.Type != "function_call" && item.Type != "tool_search_call" {
@@ -261,16 +333,6 @@ func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw
 		artifact = append([]byte(nil), raw...)
 	}
 	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
-}
-
-// queueResponsesMessage queues the text of a finished message item whose text
-// did not stream.
-func (s *responsesDecoder) queueResponsesMessage(item responsesOutputItem) {
-	for _, content := range item.Content {
-		if content.Type == "output_text" && content.Text != "" {
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: content.Text})
-		}
-	}
 }
 
 // searchToolName is the provider name the search tool was sent under.

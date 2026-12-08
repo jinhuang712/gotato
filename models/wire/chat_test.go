@@ -232,6 +232,7 @@ func TestClientStreamReassemblesToolCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
+	wantOpened(t, stream, "demo.echo")
 	toolEvent, err := stream.Recv(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -270,6 +271,7 @@ func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
+	wantOpened(t, stream, "now")
 	toolEvent, err := stream.Recv(context.Background())
 	if err != nil {
 		t.Fatal(err)

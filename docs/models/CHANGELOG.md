@@ -6,6 +6,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 
 ### Model
 
+- Added: A piece of a reply has a phase, `models.TextPhaseCommentary` or `TextPhaseAnswer`, in `ModelEvent.Phase` and `ContentPart.Phase`, and `Message.PhaseOf` says it of any Part. The Responses wire reads the phase of a message and sends it back, which it dropped, and `ModelFacts.ProgressNotes` asks Anthropic for the notes a model writes between its tool calls, which came empty; the catalog's new `Model.ProgressNotes` is set for 5 Anthropic models.
+- Added: A stream says when the model begins to write a tool call, as `ModelEventKindToolCallOpened`; a program that refuses a kind it does not know must let it pass.
 - Changed: `models/provider` asks Anthropic for the one-hour prompt cache, and states 30 minutes for OpenAI's models from GPT-5.6 on, from the catalog's new `Model.CacheMinutes`; it stated 5 minutes for every model. The catalog's `cache_write` of an Anthropic model is the price of a write to the one-hour cache, twice the input's, where it was 1.25 times.
 - Added: `models.ModelFacts.MidSystem` states that a model takes a system message in the middle of a conversation, and the Anthropic Messages wire then sends a notice as one where the provider takes one, right after a prompt or a Tool Result and last or before a reply; the catalog's new `Model.MidSystem` is set for 8 Anthropic models, and a model that states nothing is sent a notice as text in a user turn, as before.
 - Fixed: A copy of the catalog kept on disk is read with the facts Gotato states itself, such as which models bind reasoning, where a copy fetched before a fact was stated was read without it until it was fetched again.

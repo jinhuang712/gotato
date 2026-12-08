@@ -179,6 +179,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 	}
 	defer func() { _ = stream.Close() }()
 
+	wantOpened(t, stream, "demo.echo")
 	toolEvent, err := stream.Recv(context.Background())
 	if err != nil {
 		t.Fatal(err)

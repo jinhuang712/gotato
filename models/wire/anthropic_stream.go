@@ -58,7 +58,9 @@ type anthropicBlockState struct {
 
 // anthropicDecoder reads the reply of one Anthropic Messages attempt.
 type anthropicDecoder struct {
-	nameMap  map[string]string
+	nameMap map[string]string
+	// thinking is the phase of the thinking text the request asked for.
+	thinking models.TextPhase
 	blocks   map[int]*anthropicBlockState
 	queue    []models.ModelEvent
 	usage    anthropicUsage
@@ -67,8 +69,8 @@ type anthropicDecoder struct {
 	finished bool
 }
 
-func newAnthropicDecoder(names map[string]string) *anthropicDecoder {
-	return &anthropicDecoder{nameMap: names, blocks: make(map[int]*anthropicBlockState)}
+func newAnthropicDecoder(names map[string]string, thinking models.TextPhase) *anthropicDecoder {
+	return &anthropicDecoder{nameMap: names, thinking: thinking, blocks: make(map[int]*anthropicBlockState)}
 }
 
 // Decode reads one event. A body that ends before message_stop is handed back
@@ -117,8 +119,8 @@ func (s *anthropicDecoder) process(event anthropicEvent) error {
 	return nil
 }
 
-// startBlock opens a content block; a text or thinking block may carry its
-// first characters already.
+// startBlock opens a content block: a text or thinking block may carry its
+// first characters already, and a tool_use block names the call it begins.
 func (s *anthropicDecoder) startBlock(event anthropicEvent) {
 	if event.ContentBlock == nil {
 		return
@@ -134,8 +136,10 @@ func (s *anthropicDecoder) startBlock(event anthropicEvent) {
 	case "thinking":
 		if event.ContentBlock.Thinking != "" {
 			block.thinking.WriteString(event.ContentBlock.Thinking)
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.ContentBlock.Thinking})
+			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.ContentBlock.Thinking, Phase: s.thinking})
 		}
+	case "tool_use":
+		s.queue = append(s.queue, toolCallOpened(s.nameMap, block.id, block.name))
 	}
 }
 
@@ -156,7 +160,7 @@ func (s *anthropicDecoder) blockDelta(event anthropicEvent) {
 	case "thinking_delta":
 		if event.Delta.Thinking != "" {
 			block.thinking.WriteString(event.Delta.Thinking)
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.Delta.Thinking})
+			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.Delta.Thinking, Phase: s.thinking})
 		}
 	case "signature_delta":
 		block.signature += event.Delta.Signature

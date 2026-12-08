@@ -17,7 +17,8 @@ Features
     ├── ✅ F7.6: Recover a cut stream — opened again for a caller that listens
     ├── ✅ F7.7: Prompt cache retention — the cache the provider is asked for
     ├── ✅ F7.8: Replace a layer — wire, connection, retry, meaning of an error
-    └── ✅ F7.9: A catalog of providers — their models and facts, built in and refreshed on demand
+    ├── ✅ F7.9: A catalog of providers — their models and facts, built in and refreshed on demand
+    └── 🚧 F7.10: Commentary and answer — what a text is to the person, in one word for every provider; OpenAI's label is not yet run against a real model
 ```
 
 ## F7: Model
@@ -60,6 +61,7 @@ The model bridge reads nothing from an address or a name. The team states what a
 | round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
 | thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
 | system message | the model takes a system message in the middle of a conversation, which the Anthropic wire sends a notice as | a notice is text in a user turn |
+| progress notes | the model writes notes for the person between its tool calls, which its provider sends only when asked ([F7.10: Commentary and answer](#f710-commentary-and-answer)) | none are asked for |
 | images | the model takes images | the model is taken to read text alone |
 | image size | the longest edge and the most pixels of an image the model reads in full | unknown |
 
@@ -156,3 +158,25 @@ A catalog of providers and their models ships with the layer, in `models/catalog
 
 - A program shows a person the models of the providers they have a key for, and builds the one they pick.
 - A provider adds a model, and a program refreshes the catalog to offer it, with no new release.
+
+### F7.10: Commentary and answer
+
+A model that works with tools says things on the way, and then gives its answer. A program that shows a reply wants to tell the two apart, so a piece of a reply has a phase: `commentary` or `answer`. A wire API translates what its provider says into these words, and a program reads no provider's own.
+
+- **How it works:** [specs/model.md](specs/model.md)
+
+**Stories:**
+
+- A window keeps what the model says on the way with the work it belongs to, and shows the answer by itself.
+
+| Provider | What it says | How it is read |
+|---|---|---|
+| Anthropic, Claude Opus 5.5, Sonnet 5.5, Fable 5, 5.1 and 5.2 | notes between tool calls, as thinking blocks apart from the text, when the request asks for them | each note is commentary; the text has no phase |
+| OpenAI, on the Responses wire | `commentary` or `final_answer` on each message | as its phase, sent back with the message, as the provider asks |
+| Any other, such as Claude Haiku 5.5, GLM and DeepSeek | nothing; their thinking is reasoning, and they write text before a tool call too | the text has no phase while it streams |
+
+- Text with no phase is told by its reply: commentary when the reply goes on to call a tool, the answer when it calls none. That is known when the model begins to write the call, which is an event of its own, or when the reply ends.
+- The notes are a beta of the provider's, so an endpoint between may refuse them; a model of a team's own provider states none.
+- A model that writes notes writes text on the way too. On 2026-12-08 `claude-sonnet-5-5` wrote one note in a bare tool loop, and it went back in the next request. Through the harness the same day, 4 runs of a small fix on `claude-sonnet-5-5` and `claude-opus-5-5` held no note, and each of the 3 on the first held a text of 91 to 144 characters before a tool call.
+- The length of a text does not say what it is. Before a tool call `claude-haiku-5-5` and `glm-5.3-flash` wrote 118 to 221 characters through the harness, and `glm-5.3-flash` 930 in a bare tool loop; the answers were 321 to 604.
+- Whether OpenAI names the phase before the text or only with the finished message is not yet verified; both are read.

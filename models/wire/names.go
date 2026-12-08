@@ -109,6 +109,15 @@ func functionNames(request models.ModelRequest) (map[string]string, error) {
 	return names, nil
 }
 
+// toolCallOpened is the event of a call the model began to write, whose Tool
+// it named name, a provider name of names.
+func toolCallOpened(names map[string]string, id, name string) models.ModelEvent {
+	if original, ok := names[name]; ok {
+		name = original
+	}
+	return models.ModelEvent{Kind: models.ModelEventKindToolCallOpened, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: name}}
+}
+
 // assignFunctionName records the provider name for id in names (provider
 // name -> Tool ID) and returns it. When the name id sanitizes to belongs to
 // another ID, id falls back to a hashed name, so every Tool in a request

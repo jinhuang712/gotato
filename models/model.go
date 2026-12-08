@@ -100,6 +100,11 @@ type ModelFacts struct {
 	// the provider's rule of placement lets it. Left unset, a notice is text
 	// in a user turn, which every model takes.
 	MidSystem bool `json:"mid_system,omitempty"`
+	// ProgressNotes is set when the model writes notes for the person between
+	// its Tool calls, apart from its text, and its provider sends them only
+	// when asked. A wire API that can then asks for them, and they come as
+	// reasoning with the phase TextPhaseCommentary.
+	ProgressNotes bool `json:"progress_notes,omitempty"`
 	// Images is set when the model takes images. Left unset, the model is
 	// taken to read text alone.
 	Images bool `json:"images,omitempty"`
@@ -132,21 +137,29 @@ const (
 	// ModelEventKindReasoningDone carries an opaque provider reasoning artifact.
 	// Core stores it with the reasoning part but never interprets it.
 	ModelEventKindReasoningDone ModelEventKind = "reasoning_done"
-	ModelEventKindToolCall      ModelEventKind = "tool_call"
-	ModelEventKindUsage         ModelEventKind = "usage"
-	ModelEventKindDone          ModelEventKind = "done"
+	// ModelEventKindToolCallOpened says the model began to write a Tool call:
+	// its ToolCall has the ID and the ToolID, and no Arguments yet. A Model may
+	// leave it out. ModelEventKindToolCall brings the call whole.
+	ModelEventKindToolCallOpened ModelEventKind = "tool_call_opened"
+	ModelEventKindToolCall       ModelEventKind = "tool_call"
+	ModelEventKindUsage          ModelEventKind = "usage"
+	ModelEventKindDone           ModelEventKind = "done"
 )
 
 // ModelEvent is one piece of a reply: a delta of text or reasoning, a Tool
 // call, the Usage, or the end of the reply (ModelEventKindDone, with the
 // StopReason). Only the fields of its Kind are set.
 type ModelEvent struct {
-	Kind              ModelEventKind `json:"kind"`
-	Text              string         `json:"text,omitempty"`
-	ReasoningArtifact []byte         `json:"reasoning_artifact,omitempty"`
-	ToolCall          *ToolCall      `json:"tool_call,omitempty"`
-	Usage             Usage          `json:"usage,omitzero"`
-	StopReason        StopReason     `json:"stop_reason,omitempty"`
+	Kind ModelEventKind `json:"kind"`
+	Text string         `json:"text,omitempty"`
+	// Phase is the phase the provider gave the Text of a delta, when it gives
+	// one. A text delta with a Phase and no Text gives the phase of the text
+	// before it, for a provider that names it last.
+	Phase             TextPhase  `json:"phase,omitempty"`
+	ReasoningArtifact []byte     `json:"reasoning_artifact,omitempty"`
+	ToolCall          *ToolCall  `json:"tool_call,omitempty"`
+	Usage             Usage      `json:"usage,omitzero"`
+	StopReason        StopReason `json:"stop_reason,omitempty"`
 	// Model is the model the provider reports answering, when it reports
 	// one. Behind an endpoint that falls back to another model, it can differ
 	// from the model that was requested. Any event may carry it; the last

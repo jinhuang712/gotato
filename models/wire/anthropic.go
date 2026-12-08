@@ -18,6 +18,12 @@ const (
 	// anthropicBindingBeta is the beta header block_binding needs; without
 	// it, the provider refuses the field.
 	anthropicBindingBeta = "thinking-binding-controls-2026-08-01"
+	// anthropicNotesBeta is the beta header the display "updates" needs;
+	// without it, the provider refuses the value.
+	anthropicNotesBeta = "thinking-display-updates-2026-08-18"
+	// anthropicNotesDisplay asks for the text of the notes a model writes for
+	// the person between its Tool calls, and for no text of its reasoning.
+	anthropicNotesDisplay = "updates"
 	// anthropicLongTTL is the longest cache_control ttl. A cache write with
 	// it costs twice the input price; the default, five minutes, 1.25 times.
 	anthropicLongTTL = "1h"
@@ -41,12 +47,14 @@ func (w AnthropicMessages) Validate() error {
 	return err
 }
 
-// Encode implements API. The model's facts steer three things: with
+// Encode implements API. The model's facts steer four things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history
 // and a cache marker is added where the last Round started; with
 // ThinkingBinding the request asks the provider to drop a thinking block whose
 // prefix changed (block_binding drop_block, with its beta header) instead of
-// refusing the request; and with a CacheRetention of an hour or more every
+// refusing the request; with ProgressNotes the request asks for the notes the
+// model writes between its Tool calls (the thinking display "updates", with its
+// beta header); and with a CacheRetention of an hour or more every
 // cache_control marker asks for the one-hour ttl, which costs twice the input
 // price for a cache write, where a shorter or unknown retention keeps the
 // provider's default. It sends Sampling's Temperature, its MaxTokens (8192 when
@@ -68,13 +76,39 @@ func (w AnthropicMessages) Encode(call Call) (*Request, error) {
 	} else {
 		header.Set("anthropic-version", defaultAnthropicVersion)
 	}
-	if call.Model.Facts.ThinkingBinding {
-		header.Set("anthropic-beta", withAnthropicBeta(call.Header.Get("anthropic-beta"), anthropicBindingBeta))
+	if betas := anthropicBetas(call.Header.Get("anthropic-beta"), call.Model.Facts); betas != "" {
+		header.Set("anthropic-beta", betas)
 	}
 	if call.APIKey != "" {
 		header.Set("x-api-key", call.APIKey)
 	}
-	return &Request{Body: body, Header: header, NewDecoder: func() Decoder { return newAnthropicDecoder(names) }}, nil
+	return &Request{Body: body, Header: header, NewDecoder: func() Decoder {
+		return newAnthropicDecoder(names, anthropicThinkingPhase(call.Model.Facts))
+	}}, nil
+}
+
+// anthropicBetas is the anthropic-beta list a model's facts need, after the
+// configured one, or empty when they need none.
+func anthropicBetas(configured string, facts models.ModelFacts) string {
+	betas := ""
+	for _, need := range []struct {
+		fact bool
+		beta string
+	}{{facts.ThinkingBinding, anthropicBindingBeta}, {facts.ProgressNotes, anthropicNotesBeta}} {
+		if need.fact {
+			betas = withAnthropicBeta(withDefault(betas, configured), need.beta)
+		}
+	}
+	return betas
+}
+
+// anthropicThinkingPhase is the phase of the thinking text a model sends: under
+// the display "updates", thinking with a text is a note for the person.
+func anthropicThinkingPhase(facts models.ModelFacts) models.TextPhase {
+	if facts.ProgressNotes {
+		return models.TextPhaseCommentary
+	}
+	return ""
 }
 
 // anthropicBlock is one content block. A map keeps provider blocks, such as a
@@ -102,11 +136,12 @@ type anthropicOutputConfig struct {
 	Effort string `json:"effort"`
 }
 
-// anthropicThinking is sent only to carry block_binding, on the models whose
-// default is "adaptive" (thinkingPrefixModels), so it changes nothing else.
+// anthropicThinking is sent only to carry block_binding or display, on the
+// models whose default is "adaptive", so it changes nothing else.
 type anthropicThinking struct {
-	Type         string                `json:"type"`
-	BlockBinding anthropicBlockBinding `json:"block_binding"`
+	Type         string                 `json:"type"`
+	BlockBinding *anthropicBlockBinding `json:"block_binding,omitempty"`
+	Display      string                 `json:"display,omitempty"`
 }
 
 type anthropicBlockBinding struct {
@@ -186,9 +221,7 @@ func newAnthropicPayload(model models.ModelConfig, request models.ModelRequest) 
 	if request.Sampling.MaxTokens != 0 {
 		payload.MaxTokens = request.Sampling.MaxTokens
 	}
-	if model.Facts.ThinkingBinding {
-		payload.Thinking = &anthropicThinking{Type: "adaptive", BlockBinding: anthropicBlockBinding{PrefixMismatchBehavior: "drop_block"}}
-	}
+	payload.Thinking = anthropicThinkingOf(model.Facts)
 	if request.Sampling.ReasoningEffort != "" {
 		payload.OutputConfig = &anthropicOutputConfig{Effort: request.Sampling.ReasoningEffort}
 	}
@@ -196,6 +229,22 @@ func newAnthropicPayload(model models.ModelConfig, request models.ModelRequest) 
 		payload.System = []anthropicBlock{{"type": "text", "text": request.SystemInstructions}}
 	}
 	return payload
+}
+
+// anthropicThinkingOf is the thinking setting a model's facts need, or nil when
+// they need none.
+func anthropicThinkingOf(facts models.ModelFacts) *anthropicThinking {
+	if !facts.ThinkingBinding && !facts.ProgressNotes {
+		return nil
+	}
+	thinking := &anthropicThinking{Type: "adaptive"}
+	if facts.ThinkingBinding {
+		thinking.BlockBinding = &anthropicBlockBinding{PrefixMismatchBehavior: "drop_block"}
+	}
+	if facts.ProgressNotes {
+		thinking.Display = anthropicNotesDisplay
+	}
+	return thinking
 }
 
 // anthropicTools encodes the tools in the order they are sent.

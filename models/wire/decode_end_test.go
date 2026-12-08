@@ -34,7 +34,7 @@ func newDecoderFor(api apiKind) Decoder {
 	case APIResponses:
 		return newResponsesDecoder(nil)
 	case APIAnthropicMessages:
-		return newAnthropicDecoder(nil)
+		return newAnthropicDecoder(nil, "")
 	}
 	return newChatDecoder(nil)
 }

@@ -111,13 +111,14 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 // withOwnFacts is c with the facts Gotato states itself, which the source
 // does not, put over it: the image limits of Anthropic's and OpenAI's models
 // and how long their prompt cache is kept, and which of Anthropic's models bind
-// reasoning and take a system message in mid-conversation. It changes the
-// models of those two providers in place.
+// reasoning, take a system message in mid-conversation and write notes between
+// their Tool calls. It changes the models of those two providers in place.
 func withOwnFacts(c Catalog) Catalog {
 	if anthropic, ok := c.Providers[anthropicID]; ok {
 		anthropic = withImageLimits(withLongCache(anthropic), anthropicImages)
 		anthropic = withFact(anthropic, anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
-		c.Providers[anthropicID] = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
+		anthropic = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
+		c.Providers[anthropicID] = withFact(anthropic, anthropicNotes, func(m *Model) { m.ProgressNotes = true })
 	}
 	if openAI, ok := c.Providers[openAIID]; ok {
 		c.Providers[openAIID] = withImageLimits(withOpenAICache(openAI), openAIImages)
@@ -209,6 +210,18 @@ var anthropicMidSystem = []string{
 	"claude-haiku-5-5",
 	"claude-opus-4-8",
 	"claude-opus-5",
+	"claude-opus-5-5",
+	"claude-sonnet-5-5",
+}
+
+// anthropicNotes are Anthropic's models that write notes for the person between
+// their Tool calls, by model ID, as the provider's page of thinking named them
+// on 2026-12-08. Claude Haiku 5.5 writes such notes as text and is not among
+// them.
+var anthropicNotes = []string{
+	"claude-fable-5",
+	"claude-fable-5-1",
+	"claude-fable-5-2",
 	"claude-opus-5-5",
 	"claude-sonnet-5-5",
 }

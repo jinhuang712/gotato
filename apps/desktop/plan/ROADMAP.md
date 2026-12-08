@@ -125,7 +125,7 @@ What every change to the window runs, at no cost or a cent, and what a checkpoin
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link opens. A path that opens is [CP15: References and quotes](#cp15-references-and-quotes)'s.
 
-**Delivers** (11):
+**Delivers** (12):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit): Edit and Rewind under a message are built since 2026-12-08, as the maintainer picked them on a sheet; how the branch that was left is shown is open.
@@ -134,6 +134,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ A selection dragged through a reply and copied, and a conversation of 1,000 messages, each with a test since 2026-12-08.
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
+- A conversation read from the top of the screen, as the maintainer described it on 2026-12-08, in three steps in their order: what a reply's text is, commentary or the answer, told by the model layer and the runtime (✅ 2026-12-08); what the Agent does now, worked out in the harness and not in the window; and the scrolling built on both.
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
 - [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
 
