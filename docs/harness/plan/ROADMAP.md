@@ -28,6 +28,7 @@ Roadmap
 │   └── ✅ CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output
 ├── After the MVP — what the agent tools beside it do not do
 │   ├── ✅ CP15: Upgrades and idle Sessions — an upgrade in the middle of a Run; an idle Session leaves memory
+│   ├── 🟨 CP19: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
 │   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
 ├── After the MVP — what most of them do
 │   ├── ✅ CP17: The web — a search and a page read, with no setup, and a search service of one's own
@@ -36,7 +37,6 @@ Roadmap
     ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
     ├── ⬜ CP18: A way back — the files of a folder as they were before the Agent changed them
     ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
-    ├── ⬜ CP19: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
     ├── ⬜ CP10: Extensions — the extension host, the contract of a hook, and hot reload
     ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
     └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
@@ -263,6 +263,24 @@ A conversation survives an upgrade, and leaves memory when it is idle.
 
 ---
 
+## CP19: Named Workspaces
+
+**Status**: 🟨, begun on 2026-12-09, when the maintainer moved it up from the mid and long term
+
+A person's work is often in more than one folder, and its rules and skills belong to the work.
+
+**Delivers** (1):
+
+- [F2.14: Named Workspaces](../features/F2-sessions-and-workspaces.md#f214-named-workspaces). Its plugins come with [CP10: Extensions](#cp10-extensions).
+
+**Exit criteria** (1):
+
+- `Tier 0` tests, written first and seen to fail, pass: a conversation of a Workspace with two folders works in both and carries its rules and skills, and a conversation outside it does not.
+
+**Measure**: `Tier 0`.
+
+---
+
 ## CP16: PDF and office files
 
 **Status**: ⬜, cut from [CP5: Tools](#cp5-tools) on 2026-12-07; since 2026-12-08 the release of the window's 0.1 does not wait for it, as the maintainer chose
@@ -383,24 +401,6 @@ The first promise of the front page: the same harness in the cloud and at a desk
 - A server serves the same routes, tools, rules and skills behind HTTPS with authentication, and the window works a Session on it.
 
 **Measure**: `Tier 0` over HTTPS, and the suite `smoke` once against a server.
-
----
-
-## CP19: Named Workspaces
-
-**Status**: ⬜, after the plain folder, as the maintainer chose on 2026-12-09
-
-A person's work is often in more than one folder, and its rules and skills belong to the work.
-
-**Delivers** (1):
-
-- [F2.14: Named Workspaces](../features/F2-sessions-and-workspaces.md#f214-named-workspaces), designed with the maintainer before anything is built. Its plugins come with [CP10: Extensions](#cp10-extensions).
-
-**Exit criteria** (1):
-
-- `Tier 0` tests, written first and seen to fail, pass: a conversation of a Workspace with two folders works in both and carries its rules and skills, and a conversation outside it does not.
-
-**Measure**: `Tier 0`.
 
 ---
 
