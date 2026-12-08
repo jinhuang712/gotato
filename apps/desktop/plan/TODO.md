@@ -35,8 +35,8 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
   - Cost: the total; the medium card splits it into output, input and cached; the large one adds what it was spent on (the conversation, images, files, commands, the web, compaction), with shares, one to a line in the pane and as a grid over the composer.
   - Cache: the share of the input read from the cache, and in every size how long the cache still lasts; the medium card splits the input into read, written and not cached; the large one adds smooth curves of the three for the latest requests, the misses, why the last one happened and what the cache saved, over the composer as three equal columns with their rows in line.
   - Files (read), Extensions (the skills, and the plugins once there are any) and Sources (the web pages and the searches), each what the conversation used: the medium card counts by kind, and the large one lists them.
-- **No status bar (2026-12-09, the maintainer)**: the cards show what one would. The folder of a conversation moves from under the composer to the header, by its title.
-- **Next**: the cards are built as picked, and the folder under the title, where a click shows it in Finder; a new conversation keeps its picker under the composer.
+- **No status bar (2026-12-09, the maintainer)**: the cards show what one would. The folder of a conversation stands under its title, where it was under the composer.
+- **Next**: the cards are built as picked.
 - **For**: [CP10: Inspection](ROADMAP.md#cp10-inspection), [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress).
 
 ### [P2][DISCUSSION] What references and quotes cover, and how they look

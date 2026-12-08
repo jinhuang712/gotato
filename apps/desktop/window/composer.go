@@ -15,6 +15,8 @@ const (
 	// under it.
 	dockPad  = 24
 	dockFoot = 12
+	// dockMore is the room under the composer of a conversation, over dockFoot.
+	dockMore = 4
 	// composerLines is the most lines the composer grows to.
 	composerLines = 8
 	// composerLine is the height of a line to its text: it holds the box of a
@@ -32,16 +34,33 @@ const (
 )
 
 // dock builds what stays under the conversation, in the reading column: the
-// blocks over the composer, the composer, and under it the folder the
-// conversation works in. It is made once and follows the open conversation.
+// blocks over the composer, the composer, and under it the folder picker of a
+// new conversation. It is made once and follows the open conversation.
 func (a *App) dock() {
 	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, dockFoot, dockPad)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.Gap(gapLoose)).Children(func() {
 			a.dockBlocks()
 			a.composerCard()
-			ui.Row().Style(s.Padding(0, composerPadSide-padControl, 0, composerPadSide-padControl)).Children(func() {
-				folder := func() string { return brief(a.short(a.workspaceOf(a.conv()))) }
-				a.textButtonOf("workspace", folder, iconFolder, nil).
+			a.folderPicker()
+		})
+	})
+}
+
+// folderPicker builds the button that picks the folder of a new conversation.
+// As the conversation starts it closes to dockMore, which carries the composer
+// down with the rest of the dock, and the folder stands in the header.
+func (a *App) folderPicker() {
+	shown := ui.AnimateTo(func() float32 {
+		if a.conv() == nil {
+			return 1
+		}
+		return 0
+	}, foldMotion)
+	box := ui.Box().Style(s.NoShrink(true), s.Padding(0, composerPadSide-padControl), s.Height(func() float32 { return dockMore + (controlHeight-dockMore)*shown.Get() }), s.Opacity(shown.Get))
+	box.Children(func() {
+		ui.Show(func() bool { return a.conv() == nil }, func() {
+			ui.Row().Children(func() {
+				a.textButtonOf("workspace", a.folder, iconFolder, nil).
 					Style(s.TextColor(a.look.muted), s.FontSize(sizeCaption)).
 					Tooltip("The folder this conversation works in").
 					OnClick(a.pickWorkspace)

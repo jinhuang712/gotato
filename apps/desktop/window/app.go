@@ -309,17 +309,41 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 }
 
 // headerTitle builds the title in the header, or the field it is renamed
-// in.
+// in, and under it the folder the conversation works in.
 func (a *App) headerTitle() {
-	ui.Show(func() bool { return a.renaming(a.selected.Get(), true) && !a.settingsShown.Get() }, func() {
-		a.renameField().Style(s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
-	}, func() {
-		ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
+		ui.Show(func() bool { return a.renaming(a.selected.Get(), true) && !a.settingsShown.Get() }, func() {
+			a.renameField().Style(s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.Width(s.Fill))
+		}, func() {
+			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
+		})
+		ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, a.headerFolder)
 	})
 }
 
-// headerPad is the room at each end of the header.
-const headerPad = 10
+// headerFolder builds the folder of the open conversation, which no longer
+// changes. A click shows it in Finder.
+func (a *App) headerFolder() {
+	b := ui.ButtonBase().Key("folder").Tooltip("The folder this conversation works in")
+	b.Style(s.FontSize(sizeFolder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Hover(s.TextColor(a.look.text2)))
+	b.Children(func() { ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0)) })
+	b.OnClick(func() {
+		// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
+		if a.cfg.Reveal != nil {
+			a.cfg.Reveal(a.workspaceOf(a.conv()))
+		}
+	})
+}
+
+// folder writes the folder of the open conversation, or of a new one.
+func (a *App) folder() string { return brief(a.short(a.workspaceOf(a.conv()))) }
+
+// headerPad is the room at each end of the header, and titleLine the height of
+// its two lines as a multiple of their text.
+const (
+	headerPad = 10
+	titleLine = 1.25
+)
 
 // title is the title of the open conversation, or of the Settings view. A
 // conversation with no message yet has none. A binding that calls it

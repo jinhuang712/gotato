@@ -39,7 +39,7 @@ const (
 	outlineGap   = 6
 	outlineInset = 24
 	// dockRest is the height of the dock with an empty composer alone.
-	dockRest = 132
+	dockRest = 108
 	// outlineWidth is the width of the list of the messages, and outlineRows
 	// the most rows it shows at once.
 	outlineWidth = 280
