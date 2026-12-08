@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // modelCallDeadline bounds one model call of a Run.
@@ -129,18 +130,20 @@ func (h *Harness) shownModel(model string) string {
 	return model
 }
 
-// registeredProfile is a profile as it was last registered: its model, and
-// the facts the model stated then, which chose its tools and Extensions.
+// registeredProfile is a profile as it was last registered: its model, the
+// facts the model stated then, which chose its tools and Extensions, and the
+// soft ceiling the person stated for it.
 type registeredProfile struct {
-	model models.Model
-	facts models.ModelFacts
+	model       models.Model
+	facts       models.ModelFacts
+	softCeiling int
 }
 
 // ensureProfile registers the profile of a model and an effort the first time
-// it is named, and again when its model states other facts than the profile
-// was registered on, and returns its name. A model of the person's files
-// states them as the files stand, so a fact written while the Daemon runs,
-// such as that the model takes images, counts at the next Run.
+// it is named, and again when its model states other facts, or the person
+// another soft ceiling, than the profile was registered on, and returns its
+// name. Both are as the person's files stand, so a fact written while the
+// Daemon runs, such as that the model takes images, counts at the next Run.
 func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	name := profileName(model, effort)
 	h.mu.Lock()
@@ -153,12 +156,12 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		}
 		known.model = built
 	}
-	// [CONCURRENCY] the facts are read outside the lock: a model of the person's files reads the files for them.
-	facts := known.model.Config().Facts
+	// [CONCURRENCY] the facts and the soft ceiling are read outside the lock: both read the person's files.
+	facts, softCeiling := known.model.Config().Facts, h.models.SoftCeiling(model)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if now, ok := h.registered[name]; ok {
-		if now.facts == facts {
+		if now.facts == facts && now.softCeiling == softCeiling {
 			return name, nil
 		}
 		known.model = now.model
@@ -170,13 +173,14 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Tools:          h.toolsFor(facts),
 		Extensions:     extensionsFor(facts),
 		ContextBuilder: h.cfg.ContextBuilder,
+		Compact:        record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: softCeiling}},
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})
 	if err != nil {
 		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)
 	}
-	h.registered[name] = registeredProfile{model: known.model, facts: facts}
+	h.registered[name] = registeredProfile{model: known.model, facts: facts, softCeiling: softCeiling}
 	return name, nil
 }
 

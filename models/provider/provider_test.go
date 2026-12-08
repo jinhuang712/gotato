@@ -2,6 +2,7 @@ package provider
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -22,6 +23,25 @@ func TestThePriceTierIsTheFirstHigherRate(t *testing.T) {
 		if got := f.Describe("").Facts.PriceTierTokens; got != c.want {
 			t.Errorf("%+v: price tier = %d, want %d", c.rates, got, c.want)
 		}
+	}
+}
+
+// A model keeps the prompt cache as long as the catalog, or the person over
+// it, states, and 5 minutes when neither does.
+func TestAModelSaysHowLongItsCacheIsKept(t *testing.T) {
+	for minutes, want := range map[int]time.Duration{60: time.Hour, 30: 30 * time.Minute, 0: 5 * time.Minute, -1: 5 * time.Minute} {
+		var f Found
+		f.CacheMinutes = minutes
+		if got := f.Describe("").Facts.CacheRetention; got != want {
+			t.Errorf("%d minutes stated: the model says %v, want %v", minutes, got, want)
+		}
+	}
+	stated := catalog.Model{CacheMinutes: 60}
+	if got := stated.Over(catalog.Model{CacheMinutes: 5}).CacheMinutes; got != 5 {
+		t.Errorf("5 minutes over 60 = %d", got)
+	}
+	if got := stated.Over(catalog.Model{}).CacheMinutes; got != 60 {
+		t.Errorf("nothing over 60 minutes = %d", got)
 	}
 }
 

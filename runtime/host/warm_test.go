@@ -305,6 +305,8 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 		{"cache expires first", retainingModel{testkit.EchoModel{}, time.Hour}, host.WarmPolicy{TTL: 3 * time.Hour}, 3 * time.Hour, 55 * time.Minute, core.CompactionWhyBeforeCacheExpires},
 		{"cache outlasts the TTL", retainingModel{testkit.EchoModel{}, 2 * time.Hour}, host.WarmPolicy{TTL: time.Hour}, time.Hour, 55 * time.Minute, core.CompactionWhyBeforeUnload},
 		{"a retention of five minutes is not used", retainingModel{testkit.EchoModel{}, 5 * time.Minute}, host.WarmPolicy{}, time.Hour, 55 * time.Minute, core.CompactionWhyBeforeUnload},
+		{"a cache of 30 minutes is the TTL", retainingModel{testkit.EchoModel{}, 30 * time.Minute}, host.WarmPolicy{}, 30 * time.Minute, 25 * time.Minute, core.CompactionWhyBeforeCacheExpires},
+		{"a cache of two hours is the TTL", retainingModel{testkit.EchoModel{}, 2 * time.Hour}, host.WarmPolicy{}, 2 * time.Hour, 115 * time.Minute, core.CompactionWhyBeforeCacheExpires},
 		{"a lead of its own", testkit.EchoModel{}, host.WarmPolicy{IdleLead: 10 * time.Minute}, time.Hour, 50 * time.Minute, core.CompactionWhyBeforeUnload},
 	}
 	for _, kind := range storeKinds {

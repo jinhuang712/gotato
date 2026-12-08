@@ -15,7 +15,8 @@ import (
 
 // Defaults of a warm Session (WarmPolicy).
 const (
-	// defaultWarmTTL is how long an idle Session stays in memory.
+	// defaultWarmTTL is how long an idle Session stays in memory when the life
+	// of its prompt cache does not say.
 	defaultWarmTTL = 60 * time.Minute
 	// defaultIdleLead is how long before its cache expires, or before it
 	// leaves memory, an idle Session is compacted: a compaction can take a
@@ -33,8 +34,8 @@ const (
 
 // WarmPolicy says how long a Session stays in memory after its
 // Run, and whether it is compacted while it idles. The zero value is the
-// default: 60 minutes, and an idle compaction shortly before the prompt cache
-// expires or the Session leaves memory.
+// default: as long as the provider keeps its prompt cache, 60 minutes when that
+// is not known or too short to wait for, and an idle compaction shortly before.
 //
 // A warm Session is a cache, never a lock: it holds no Claim while it idles,
 // so another Instance can take the Session over, and the copy is dropped. It
@@ -42,9 +43,9 @@ const (
 // at the limit, longest idle first, without a compaction.
 type WarmPolicy struct {
 	// TTL is how long an idle Session stays in memory; the clock starts when
-	// a Run ends and starts again with the next one. Zero means
-	// 60 minutes. A negative TTL keeps no Session warm: each Run loads it
-	// and lets it go.
+	// a Run ends and starts again with the next one. Zero means the Model's
+	// CacheRetention when it is at least twice IdleLead, else 60 minutes. A
+	// negative TTL keeps no Session warm: each Run loads it and lets it go.
 	TTL time.Duration
 	// NoIdleCompaction turns off the compaction of an idle Session, the one
 	// right after a Run that left it past a ceiling included.
@@ -59,11 +60,25 @@ type WarmPolicy struct {
 	IdleMinTokens int
 }
 
-func (p WarmPolicy) ttl() time.Duration {
-	if p.TTL == 0 {
-		return defaultWarmTTL
+// ttl is how long a Session whose provider keeps its prompt cache for
+// retention stays in memory.
+func (p WarmPolicy) ttl(retention time.Duration) time.Duration {
+	switch {
+	case p.TTL != 0:
+		return p.TTL
+	case p.waitsFor(retention):
+		return retention
 	}
-	return p.TTL
+	return defaultWarmTTL
+}
+
+// waitsFor says whether the idle compaction can wait for the end of a prompt
+// cache kept for retention: one at least twice the lead. With a retention of 5
+// minutes less the lead is 0, and the Session would be compacted the moment its
+// Run ends, so a user who answers a minute later would pay to write a new
+// prefix instead of reading a warm one.
+func (p WarmPolicy) waitsFor(retention time.Duration) bool {
+	return retention >= leadMargin*p.lead()
 }
 
 func (p WarmPolicy) lead() time.Duration {
@@ -83,21 +98,18 @@ func (p WarmPolicy) minTokens() int {
 	return p.IdleMinTokens
 }
 
-// idleSchedule says when, after a Run ends, the idle compaction runs and why.
-// The cache's retention counts only when it is well above the lead (at least
-// twice): with a retention of 5 minutes less the lead is 0, and the Session
-// would be compacted the moment its Run ends, so a user who answers a minute
-// later would pay to write a new prefix instead of reading a warm one. The
-// compaction then runs before the Session leaves memory. The lead is at most
+// idleSchedule says when, after a Run ends, the idle compaction runs and why:
+// before the prompt cache expires when it can wait for that (waitsFor), or
+// before the Session leaves memory, whichever comes first. The lead is at most
 // half the TTL, so a short TTL does not compact right after a Run.
 func (p WarmPolicy) idleSchedule(retention time.Duration) (after time.Duration, why core.CompactionWhy, on bool) {
 	if p.NoIdleCompaction {
 		return 0, "", false
 	}
-	ttl := p.ttl()
+	ttl := p.ttl(retention)
 	lead := min(p.lead(), ttl/leadMargin)
 	after, why = ttl-lead, core.CompactionWhyBeforeUnload
-	if retention >= leadMargin*p.lead() && retention-lead < after {
+	if p.waitsFor(retention) && retention-lead <= after {
 		after, why = retention-lead, core.CompactionWhyBeforeCacheExpires
 	}
 	return after, why, true
@@ -117,7 +129,8 @@ func (r *Runner) WarmSessions() int { return r.warm.Len() }
 // the Agent's TTL, and arms its timers. A Writer that failed, a draining or
 // closed Runner and a negative TTL keep nothing.
 func (r *Runner) keepWarm(writer *store.Writer, spec profile.AgentProfile) {
-	ttl := r.warmPolicy.ttl()
+	retention := spec.Model.Config().Facts.CacheRetention
+	ttl := r.warmPolicy.ttl(retention)
 	// [DATA-LOSS] a failed Writer's copy may differ from the store and must not serve the next Run.
 	if ttl < 0 || writer == nil || writer.Failed() != nil {
 		return
@@ -126,7 +139,7 @@ func (r *Runner) keepWarm(writer *store.Writer, spec profile.AgentProfile) {
 		return
 	}
 	plan := warm.Plan[*warmCopy]{TTL: ttl, OnExpire: r.expire}
-	if after, why, on := r.warmPolicy.idleSchedule(spec.Model.Config().Facts.CacheRetention); on {
+	if after, why, on := r.warmPolicy.idleSchedule(retention); on {
 		plan.IdleAfter, plan.OnIdle = after, func(entry *warm.Entry[*warmCopy]) { r.idleCompact(entry, why) }
 	}
 	if r.warm.Put(writer.ID(), spec.Name, &warmCopy{writer: writer, spec: spec}, plan) == nil {

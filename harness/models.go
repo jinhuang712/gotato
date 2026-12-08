@@ -24,6 +24,10 @@ type Models interface {
 	Choose(id, effort string) (model, chosen string, takes, ok bool)
 	// Model is the model of a whole ID and an effort.
 	Model(id, effort string) models.Model
+	// SoftCeiling is the soft ceiling the person states for the model of an
+	// ID, in tokens (record.CompactPolicy.SoftCeilingTokens): 0 states none,
+	// and a negative one turns it off.
+	SoftCeiling(id string) int
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
 	// SetKey writes the key of a variable, and RemoveKey removes it.
@@ -65,6 +69,8 @@ func (noModels) Choose(string, string) (string, string, bool, bool) { return "",
 // Model is never called: New refuses a Harness with neither Models nor
 // NewModel.
 func (noModels) Model(string, string) models.Model { return nil }
+
+func (noModels) SoftCeiling(string) int { return 0 }
 
 func (noModels) Refresh(context.Context) error { return errNoModels }
 

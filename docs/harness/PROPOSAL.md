@@ -82,7 +82,7 @@ Harness cluster  Shared Orchestration · Registry · Shared MCP & Resources · S
 Gotato Runtime   the Loop, Session, durable Record, Writer Claim, Drain, Compaction
 ```
 
-On a desk, running the single zero-cgo desktop binary opens the native window and automatically starts or attaches to the local background Daemon. Locally, those services talk through ordinary Go interfaces at function-call speed; remotely, clients reach the same logical cluster over HTTPS. During a local upgrade, the new client launches a new Daemon immediately for new work while the old Daemon finishes the runs it has and then exits. Once sessions have been idle past their threshold (default 30 minutes), they leave memory into disk storage (`Set Aside`), and once all client and work leases expire, the Daemon exits cleanly down to zero memory.
+On a desk, running the single zero-cgo desktop binary opens the native window and automatically starts or attaches to the local background Daemon. Locally, those services talk through ordinary Go interfaces at function-call speed; remotely, clients reach the same logical cluster over HTTPS. During a local upgrade, the new client launches a new Daemon immediately for new work while the old Daemon finishes the runs it has and then exits. Once sessions have been idle as long as their provider keeps the prompt cache, they leave memory into disk storage (`Set Aside`), and once all client and work leases expire, the Daemon exits cleanly down to zero memory.
 
 ## Where the harness fits
 
@@ -103,7 +103,7 @@ The goals group into four areas.
 
 - **Effortless small jobs:** Starting a new Session takes a goroutine and a record, never an OS process or a fresh set of MCP subprocesses.
 - **Shared cluster layers:** Concurrent Sessions and sub-agents share one execution sandbox, one pooled connection per MCP server, and one orchestration service.
-- **Automatic memory release:** Idle Sessions leave memory (`Set Aside`) automatically after 30 idle minutes, keeping their full Record on disk, and the Daemon exits cleanly when no leases remain.
+- **Automatic memory release:** Idle Sessions leave memory (`Set Aside`) automatically once idle as long as their provider keeps the prompt cache, keeping their full Record on disk, and the Daemon exits cleanly when no leases remain.
 
 ### A service underneath, a native app on top
 

@@ -41,9 +41,10 @@ type Setup struct {
 	// Default is the model and effort a new conversation uses: the person's,
 	// else the cheapest model offered. Its Model is empty when no provider is
 	// connected.
-	Default  Choice
-	show     []string
-	problems []string
+	Default      Choice
+	show         []string
+	softCeilings map[string]int
+	problems     []string
 }
 
 // Read reads the person's files in dir, the key file and the models file,
@@ -85,7 +86,7 @@ func readSetup(src catalog.Source, dir string, getenv func(string) string, api s
 		s.reach = append(s.reach, a)
 	}
 	s.problems = append(s.problems, unknownWires(settings)...)
-	s.show = settings.Show
+	s.show, s.softCeilings = settings.Show, settings.SoftCeilingTokens
 	s.Default = s.defaultOf(settings.Default)
 	return s
 }

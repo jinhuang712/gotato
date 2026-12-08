@@ -24,6 +24,10 @@ type Settings struct {
 	// Providers add a provider the catalog lacks, or put facts over one it
 	// has, by provider ID.
 	Providers map[string]Entry `json:"providers,omitempty"`
+	// SoftCeilingTokens are the sizes past which a conversation compacts when
+	// a Run ends, by "<provider>/<model>". A model it does not name keeps the
+	// runtime's, and a negative size turns it off.
+	SoftCeilingTokens map[string]int `json:"soft_ceiling_tokens,omitempty"`
 }
 
 // Choice is a model and an effort.

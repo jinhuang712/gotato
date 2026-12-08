@@ -91,6 +91,10 @@ type Model struct {
 	// of a conversation (models.ModelFacts.MidSystem). Unset is not known,
 	// which sends a notice as text in a user turn.
 	MidSystem bool `json:"mid_system,omitempty"`
+	// CacheMinutes is how long the provider keeps the prompt cache a request
+	// asks for (models.ModelFacts.CacheRetention), and Rates.CacheWrite is the
+	// price of a write to that cache. Zero is not known.
+	CacheMinutes int `json:"cache_minutes,omitempty"`
 }
 
 // InputImage is the kind of input of a model that takes images.
@@ -168,6 +172,9 @@ func (m Model) Over(o Model) Model {
 	}
 	if o.ImagePixels > 0 {
 		out.ImagePixels = o.ImagePixels
+	}
+	if o.CacheMinutes > 0 {
+		out.CacheMinutes = o.CacheMinutes
 	}
 	out.ThinkingBinding = m.ThinkingBinding || o.ThinkingBinding
 	out.MidSystem = m.MidSystem || o.MidSystem

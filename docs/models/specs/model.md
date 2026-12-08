@@ -47,7 +47,7 @@ The reply is a Message put together event by event, and each delta is also sent 
 
 - **Facts are not guessed.** Nothing is derived from a provider's address or a model's name, and a fact left out has the cautious answer, which every provider accepts.
 - **The window is stated.** `wire.New` refuses a window left out. An unknown window leaves compaction with no ceiling, so it runs only after a refusal as too long.
-- **A price tier is a soft ceiling.** A Session on a model priced higher past a prompt size compacts when a Run ends past it; one that states none has no soft ceiling.
+- **A price tier is a soft ceiling.** A Session on a model priced higher past a prompt size compacts when a Run ends past it; one that states none has the runtime's default.
 - **Sampling holds defaults.** A Session's own sampling overrides them field by field.
 - **A wrapper forwards it for free.** A wrapper that embeds a `models.Model` has `Config` already, so no wrapper hides a fact.
 

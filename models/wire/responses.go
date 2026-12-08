@@ -14,9 +14,10 @@ import (
 // cache key.
 const defaultResponsesCacheKeyField = "prompt_cache_key"
 
-// responsesCacheTTL is the one prompt_cache_options.ttl the Responses API
-// takes, from GPT-5.6 on. It is also their default, so asking for it only makes
-// the retention explicit.
+// responsesCacheTTL is the prompt_cache_options.ttl the Responses API keeps a
+// cache for by default, from GPT-5.6 on, so asking for it only makes the
+// retention explicit. The API's other ttl, 12 hours, is not asked for: a write
+// to it costs twice as much.
 const responsesCacheTTL = 30 * time.Minute
 
 // responsesItemsPerMessage is the input items a Message is expected to give,
@@ -66,9 +67,8 @@ func (w Responses) cacheKeyField() string {
 
 // Encode implements API. The model's facts steer two things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history,
-// and with a CacheRetention of 30 minutes, the one retention this API
-// takes, the request asks for it with prompt_cache_options. A retention of
-// anything else sends no such field. It sends Sampling's Temperature,
+// and with a CacheRetention of 30 minutes the request asks for it with
+// prompt_cache_options. A retention of anything else sends no such field. It sends Sampling's Temperature,
 // MaxTokens, ReasoningEffort and ReasoningSummary.
 func (w Responses) Encode(call Call) (*Request, error) {
 	native, err := w.Deferred.native()

@@ -143,6 +143,16 @@ func (a *Accounts) Model(id, effort string) models.Model {
 	return &providerModel{read: func() Setup { return a.read() }, fresh: a.plan.fresh, id: id, effort: effort}
 }
 
+// SoftCeiling is the soft ceiling the person states for the model of an ID, in
+// tokens: 0 states none, and a negative one turns it off.
+func (a *Accounts) SoftCeiling(id string) int {
+	s := a.read()
+	if found, ok := s.Find(id); ok {
+		id = found.ID
+	}
+	return s.softCeilings[id]
+}
+
 // Refresh fetches the catalog of providers again and makes it the one in
 // use; on a failure the catalog in use stays as it was.
 func (a *Accounts) Refresh(ctx context.Context) error {

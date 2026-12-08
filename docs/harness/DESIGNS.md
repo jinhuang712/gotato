@@ -82,7 +82,7 @@ It costs semantic steps sparser than fixed code templates when an Agent emits no
 
 ## 6. Memory follows idle time and leases, not manual cleanup
 
-A Session leaves memory automatically once it has been idle past its threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, on a desk, active clients, runs, and background tasks hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
+A Session leaves memory automatically once it has been idle as long as its provider keeps the prompt cache, dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, on a desk, active clients, runs, and background tasks hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
 
 It costs manual memory-flush buttons, trusting timeout thresholds and lease accounting to reclaim RAM accurately.
 

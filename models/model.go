@@ -77,13 +77,13 @@ type ModelFacts struct {
 	Window Window `json:"window,omitzero"`
 	// CacheRetention is how long the provider keeps the prompt cache after a
 	// request. Zero means unknown, never "no cache". The Runner reads it to
-	// time a warm Session's idle compaction, and a wire API may ask the
-	// provider for that retention.
+	// time how long a Session stays warm and its idle compaction, and a wire
+	// API may ask the provider for that retention.
 	CacheRetention time.Duration `json:"cache_retention,omitempty"`
 	// PriceTierTokens is the prompt size, in tokens, past which the provider
 	// charges a higher rate for the whole request; 0 means none or unknown.
 	// The Runner reads it as the soft ceiling, past which a Session compacts
-	// when its Run ends.
+	// when its Run ends, and has a default for a model that states none.
 	PriceTierTokens int `json:"price_tier_tokens,omitempty"`
 	// RoundReasoning is set when the provider takes back only the reasoning
 	// of the current Round (the replies after the last user Message). Gotato

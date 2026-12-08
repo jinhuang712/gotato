@@ -16,9 +16,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A Session idle for setAsideAfter leaves memory with every goroutine it had,
-// and the next message finds its whole Transcript on disk. The clock is the
-// bubble's, so the half hour takes no time.
+// A Session idle for an hour leaves memory with every goroutine it had, and
+// the next message finds its whole Transcript on disk. The clock is the
+// bubble's, so the hour takes no time.
 func TestAnIdleSessionLeavesMemoryAndComesBackWhole(t *testing.T) {
 	dir, workspace := t.TempDir(), t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
@@ -51,15 +51,15 @@ func TestAnIdleSessionLeavesMemoryAndComesBackWhole(t *testing.T) {
 		id := created.ID
 		post(path(contract.RoutePrompt, id), `{"text":"first message"}`)
 
-		time.Sleep(setAsideAfter - time.Minute)
+		time.Sleep(59 * time.Minute)
 		synctest.Wait()
 		if n := h.runner.WarmSessions(); n != 1 {
-			t.Errorf("%d Sessions are in memory a minute before the half hour, want 1", n)
+			t.Errorf("%d Sessions are in memory a minute before the hour, want 1", n)
 		}
 		time.Sleep(2 * time.Minute)
 		synctest.Wait()
 		if n := h.runner.WarmSessions(); n != 0 {
-			t.Errorf("%d Sessions are in memory after the half hour, want none", n)
+			t.Errorf("%d Sessions are in memory after the hour, want none", n)
 		}
 		if n := runtime.NumGoroutine(); n > atRest {
 			t.Errorf("%d goroutines are left, where the Harness had %d before the Session", n, atRest)

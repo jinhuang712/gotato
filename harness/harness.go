@@ -86,9 +86,6 @@ type TaskSource interface {
 // instanceName is the label of the Runner's Instance.
 const instanceName = "desktop"
 
-// setAsideAfter is how long a Session sits idle before it leaves memory.
-const setAsideAfter = 30 * time.Minute
-
 // Harness is the service of a Daemon.
 type Harness struct {
 	cfg      Config
@@ -216,9 +213,6 @@ func (h *Harness) startRunner(agent string) error {
 		Instance:     instanceName,
 		// A Prompt sent as the last Run releases its Session waits for it.
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait},
-		// An idle Session leaves memory after this long (Set Aside); its
-		// Record stays whole on disk.
-		Warm: host.WarmPolicy{TTL: setAsideAfter},
 	})
 	if err != nil {
 		return fmt.Errorf("harness: start the runner: %w", err)

@@ -85,5 +85,5 @@ Decided: YYYY-MM-DD
 | [060](060-gotato-is-a-monorepo-with-applications-under-apps.md) | 2026-11-29 | Gotato is a monorepo with applications under `apps/` |
 | [062](062-the-libraries-release-as-one-train-on-the-newest-go.md) | 2026-12-01 | The libraries release as one train, on the newest Go |
 | [063](063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md) | 2026-12-01 | The tree is cut by units, and the model layer stands alone |
-| [064](064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md) | 2026-12-03 | Past the soft ceiling, the model's price tier, a Session compacts when its Run ends |
+| [064](064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md) | 2026-12-03 | Past the soft ceiling, a Session compacts when its Run ends |
 | [065](065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md) | 2026-12-03 | The estimate sizes what the model reads, and the provider's count sizes the rest |

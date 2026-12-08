@@ -87,7 +87,7 @@ The steps describe the Daemon on a desk, the one deployment built so far.
    - A Session's stream is read where the Session runs. When that changes, the stream ends with a `reconnect` frame whose `why` is `moved`, and the Client opens it again at once after its last stored Event.
    - A Run reads its Session's model, rules and title from the store as it starts, since another Daemon may have changed them.
    - A Session that another Daemon stopped running is settled again when it is next read, so a Run that a killed Daemon left is ended as interrupted.
-4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle past the threshold (default **30 minutes**). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
+4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle as long as its provider keeps the prompt cache, 60 or 30 minutes ([F2.5](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
 
 ## RCU hot reload, state model, and crash recovery
 

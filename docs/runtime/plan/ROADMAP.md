@@ -29,7 +29,7 @@ Roadmap
 ├── 🟨 CP7: Live measures — the live goals played, several Instances as separate processes
 ├── 🟨 CP8: Tools and their results — what a canceled or late call printed, a result held once
 ├── 🟨 CP9: The Record — events and metadata in the middle of a Run, a way back in a Session, a lighter warm Session
-├── ⬜ CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
+├── 🟨 CP10: Compaction and the Context — budgets at the provider's rate, a soft ceiling
 ├── 🟨 CP11: Examples and a first agent — runnable examples, the time to a first agent
 ├── ⬜ CP12: The 0.4.0 release — the five libraries on one train, the guides on the new paths
 └── ⬜ CP13: What an operator sees — an instance read beyond Go
@@ -320,14 +320,15 @@ An application records what it observes in the middle of a Run in the same Recor
 
 ## CP10: Compaction and the Context
 
-**Status:** ⬜
+**Status:** 🟨, the soft ceiling of a model priced alike built on 2026-12-08
 
 The Context's budgets count at the provider's rate, and a long Session stays lean on a model priced alike at every size. It reads the curves by part of real Sessions, which the harness's heavy evaluation records.
 
 **Delivers:**
 
 - [I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)
-- [A soft ceiling for a model priced alike at every size](TODO.md#p2discussion-a-soft-ceiling-for-a-model-priced-alike-at-every-size), with its measurement on a real model.
+- ✅ A soft ceiling of 400K tokens for a model priced alike at every size, and an idle Session kept warm as long as its prompt cache ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling), [F5.5.3: When idle](../FEATURES.md#f553-when-idle)). What the model still knows after such a compaction is not measured on a real model.
+- [A soft ceiling worked out from cost and use](TODO.md#p2discussion-a-soft-ceiling-worked-out-from-cost-and-use)
 - [How compaction improves in the long term](TODO.md#p2discussion-how-compaction-improves-in-the-long-term)
 
 **Exit criteria:**

@@ -1,6 +1,6 @@
 # Compaction
 
-A Session grows with every Turn, and the model can read only so much. Compaction closes the old Messages into a Segment, a compact copy that stays on the Record, so the Context holds the Segments and the newest Messages. This spec is the compaction half of the `record` layer of the [map](ARCHITECTURE.md), with the form of a reference in `core/ref`. A default number is a constant of the package `record`, or of `host` for the idle timer, and its doc comment is its home.
+A Session grows with every Turn, and the model can read only so much. Compaction closes the old Messages into a Segment, a compact copy that stays on the Record, so the Context holds the Segments and the newest Messages. This spec is the compaction half of the `record` layer of the [map](ARCHITECTURE.md), with the form of a reference in `core/ref`. A default number is a constant of the package `record`, or of `host` for the idle timer and the soft ceiling, and its doc comment is its home.
 
 ## TL;DR
 - A compaction closes the Messages since the last Checkpoint, less a kept tail, into a Segment; one batch writes the Segment and a Checkpoint.
@@ -163,14 +163,15 @@ The ceiling is the model's window less a reserve, unless the Agent sets its own.
 
 A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. With no count, as after a compaction, which clears the counts of the Messages it keeps, it is the estimate of the request, its bytes over 4 ([065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)).
 
-The soft ceiling is a size that costs more and does not fail: the model's price tier (`ModelFacts.PriceTierTokens`) unless the Agent sets its own, and none for a model priced alike at every size. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off. With a soft ceiling the Segments' budget is half of it, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off. With a soft ceiling the Segments' budget is half of it, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
-An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`):
+An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 
 ```text
+ TTL    = the host's, else retention if retention ≥ 2 × IdleLead, else 60 minutes
  lead   = min(IdleLead, TTL / 2)
  after  = TTL − lead                                   why: before_unload
- if retention ≥ 2 × IdleLead and retention − lead < after:
+ if retention ≥ 2 × IdleLead and retention − lead ≤ after:
  after  = retention − lead                             why: before_cache_expires
 ```
 

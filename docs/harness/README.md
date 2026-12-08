@@ -26,7 +26,7 @@ Check the module from the repository root with `scripts/check.sh harness`.
 The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each item:
 
 - 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`), shared MCP Servers & Resources, and shared Multi-Agent Orchestration run in-process locally and deploy cleanly to servers.
-- 🧊 **Automatic `Set Aside` & lease exit**: Sessions leave memory after 30 idle minutes, and the Daemon exits to `0 MB` when all leases drop.
+- 🧊 **Automatic `Set Aside` & lease exit**: Sessions leave memory after 30 or 60 idle minutes, as long as their provider keeps the prompt cache, and the Daemon exits to `0 MB` when all leases drop.
 - 🔄 **Zero-reload RCU config**: Edited skills, rules, and MCP servers swap atomically between Runs with connection draining and zero mid-Run cache breaks.
 - 🧰 **Code facts vs agent intent**: Code maintains objective Lifecycle, Activity, resources, and costs; agents report only semantic `Title`, `Status`, and `Progress`.
 

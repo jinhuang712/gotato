@@ -56,7 +56,7 @@ The model bridge reads nothing from an address or a name. The team states what a
 |---|---|---|
 | window | the context window in tokens, or unknown written out | the bridge refuses the model |
 | cache retention | how long the provider keeps the prompt cache ([F7.7: Prompt cache retention](#f77-prompt-cache-retention)) | the provider's default |
-| price tier | the prompt size past which the provider charges a higher rate ([F5.5.6: Past the soft ceiling](../runtime/FEATURES.md#f556-past-the-soft-ceiling)) | no soft ceiling |
+| price tier | the prompt size past which the provider charges a higher rate ([F5.5.6: Past the soft ceiling](../runtime/FEATURES.md#f556-past-the-soft-ceiling)) | the runtime's default soft ceiling |
 | round reasoning | the provider takes back only the current Round's reasoning ([F4.3: Reasoning goes back for the current Round](../runtime/FEATURES.md#f43-reasoning-goes-back-for-the-current-round)) | every reasoning artifact is sent |
 | thinking binding | the provider checks the prefix a thinking block was written under | nothing is sent about it |
 | system message | the model takes a system message in the middle of a conversation, which the Anthropic wire sends a notice as | a notice is text in a user turn |
@@ -120,8 +120,10 @@ The team states how long its provider keeps the prompt cache, once, on the model
 What the bridge asks for depends on the wire:
 
 - The Anthropic wire asks for the one-hour cache when retention is an hour or more, which doubles the price of a cache write.
-- The Responses wire asks for 30 minutes when it is exactly 30 minutes.
+- The Responses wire asks for 30 minutes when it is exactly 30 minutes, which is the API's default from GPT-5.6 on.
 - Any other retention keeps the provider's default.
+
+The catalog states the life of two providers' caches, as their pages said on 2026-12-08: an hour for Anthropic's models, at the price of a write to that cache, twice the input's, and 30 minutes for OpenAI's from GPT-5.6 on, the ones priced for cache writes. `models/provider` takes it from there, and 5 minutes for any other model. With `claude-haiku-5-5` on the same day, a message sent 6 and a half minutes after the one before read all 3,935 tokens that one had written. A short task with no pause pays for the hour and does not use it: 24 trials of 8 such tasks cost $0.0725, and would have cost $0.0583 with the 5-minute cache.
 
 ### F7.8: Replace a layer
 

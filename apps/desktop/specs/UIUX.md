@@ -182,7 +182,7 @@ Opened via `Settings` or `⌘,`. Two-column layout (`Category nav` + `Detail pag
 | **4. MCP** (not built) | Pooled servers from shared `MCP Pool`, status (`connected`/`connecting`/`draining`/`error`), active RCU snapshot refCount, tool & resource count, error log | `Expand tools & resource URIs`, `Reconnect server`, `Open MCP config` |
 | **5. Appearance** | Theme (`System` / `Light` / `Dark`), text size of the conversation (`Small` / `Default` / `Large`), wrap long code lines. Each applies at once and is kept in `~/.gotato/window.json` | — |
 | **6. Shortcuts** | Complete shortcut cheatsheet in two groups, the composer's keys and the window's, each action with its keys as keycaps | — |
-| **7. Daemon** | Daemon `PID`, version, per-PID Unix socket path (`0600`), where conversations and the configuration are kept, what keeps it alive (windows, conversations at work, background tasks), `Set Aside` idle threshold (`30m`), Remote endpoints (the harness's `CP8`) | `Open the logs folder`, `Open the conversations folder`, `Graceful Restart (drain to Safe Point)` |
+| **7. Daemon** | Daemon `PID`, version, per-PID Unix socket path (`0600`), where conversations and the configuration are kept, what keeps it alive (windows, conversations at work, background tasks), `Set Aside` idle threshold (`60m` or `30m`, by provider), Remote endpoints (the harness's `CP8`) | `Open the logs folder`, `Open the conversations folder`, `Graceful Restart (drain to Safe Point)` |
 
 ## Menus and Context Menus
 

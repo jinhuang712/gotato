@@ -99,6 +99,36 @@ func TestAnOldModelIDResolves(t *testing.T) {
 	}
 }
 
+// A soft ceiling the person states for a model in the models file is the
+// Session's, from the next Run on, and a negative one turns it off; a model the
+// file states none for keeps its own.
+func TestThePersonStatesAModelsSoftCeiling(t *testing.T) {
+	dir := t.TempDir()
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("1"), testkit.Text("2"), testkit.Text("3")), func(cfg *testConfig) { cfg.GlobalDir = dir })
+	s := r.create(t.TempDir())
+	for i, c := range []struct {
+		stated string
+		want   int
+	}{
+		{`{"anthropic/claude-haiku-5-5": 123456}`, 123456},
+		{`{"anthropic/claude-haiku-5-5": -1}`, 0},
+		{`{"anthropic/claude-opus-5-5": 123456}`, 0},
+	} {
+		writeFile(t, dir, contract.ModelsFile, `{"soft_ceiling_tokens": `+c.stated+`}`)
+		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-haiku-5-5"}); status != http.StatusAccepted {
+			t.Fatalf("prompt = %d %s", status, code)
+		}
+		eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == i+1 })
+		report, err := r.h.Runner().Inspect(t.Context(), s.ID, host.InspectConfig{})
+		if err != nil || report.CompactSoftCeilingTokens != c.want {
+			t.Errorf("%s: soft ceiling = %d, %v; want %d", c.stated, report.CompactSoftCeilingTokens, err, c.want)
+		}
+	}
+	if problems := r.h.models.Catalog().Problems; len(problems) != 0 {
+		t.Errorf("problems of the models file = %v", problems)
+	}
+}
+
 // A Prompt may name only an effort its model takes; with none named, the
 // Session's effort is changed to one the model takes.
 func TestAnEffortIsTheModelsOwn(t *testing.T) {

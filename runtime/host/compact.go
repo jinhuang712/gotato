@@ -109,9 +109,15 @@ func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) fun
 	}
 }
 
+// defaultSoftCeilingTokens is the soft ceiling of a model priced alike at every
+// size: a Context this large is paid for on every request, and a smaller one
+// would compact a long task too often.
+const defaultSoftCeilingTokens = 400_000
+
 // compactorFor is the Agent's Compactor with the Model's window applied, and its
 // Recap writer given the Agent's Model when it names none. The ceiling is the
-// Agent's alone.
+// Agent's alone. The soft ceiling is the Agent's, else the Model's price tier,
+// else defaultSoftCeilingTokens when the ceiling is higher.
 func compactorFor(spec profile.AgentProfile) record.Compactor {
 	compactor := spec.Compact
 	facts := spec.Model.Config().Facts
@@ -122,6 +128,9 @@ func compactorFor(spec profile.AgentProfile) record.Compactor {
 	}
 	if compactor.SoftCeilingTokens == 0 {
 		compactor.SoftCeilingTokens = facts.PriceTierTokens
+	}
+	if compactor.SoftCeilingTokens == 0 && compactor.EffectiveCeilingTokens() > defaultSoftCeilingTokens {
+		compactor.SoftCeilingTokens = defaultSoftCeilingTokens
 	}
 	return compactor
 }

@@ -6,6 +6,7 @@ What changed in the model layer, from the user's side, newest first. An entry is
 
 ### Model
 
+- Changed: `models/provider` asks Anthropic for the one-hour prompt cache, and states 30 minutes for OpenAI's models from GPT-5.6 on, from the catalog's new `Model.CacheMinutes`; it stated 5 minutes for every model. The catalog's `cache_write` of an Anthropic model is the price of a write to the one-hour cache, twice the input's, where it was 1.25 times.
 - Added: `models.ModelFacts.MidSystem` states that a model takes a system message in the middle of a conversation, and the Anthropic Messages wire then sends a notice as one where the provider takes one, right after a prompt or a Tool Result and last or before a reply; the catalog's new `Model.MidSystem` is set for 8 Anthropic models, and a model that states nothing is sent a notice as text in a user turn, as before.
 - Fixed: A copy of the catalog kept on disk is read with the facts Gotato states itself, such as which models bind reasoning, where a copy fetched before a fact was stated was read without it until it was fetched again.
 - Fixed: `models/provider` states `ModelFacts.ThinkingBinding` from the catalog's new `Model.ThinkingBinding`, set for the 5 Anthropic models that refuse a reply's reasoning sent back under another prefix, so such a request is answered with that reasoning dropped, where the provider refused it and every later request of the conversation with it.

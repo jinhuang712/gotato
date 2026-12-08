@@ -31,10 +31,12 @@ func defaultCeiling(window int) int {
 //
 // Past the soft ceiling, a Runner compacts a Session as soon as its Run ends,
 // and the default Trigger before the next Run's first model call when that
-// did not happen; never in the middle of a Run, so no work is cut short. The ceiling guards a size that fails; the soft ceiling is a size that
-// costs more, such as a model's price tier. SoftCeilingTokens above 0 is the
-// soft ceiling in force. At 0 there is none, and a Runner fills it from the
-// Model's price tier (ModelFacts.PriceTierTokens); a negative one turns it off.
+// did not happen; never in the middle of a Run, so no work is cut short. The
+// ceiling guards a size that fails; the soft ceiling is a size that costs more.
+// SoftCeilingTokens above 0 is the soft ceiling in force. At 0 there is none,
+// and a Runner fills it: from the Model's price tier
+// (ModelFacts.PriceTierTokens), else with 400K tokens when the ceiling is
+// higher. A negative one turns it off.
 //
 // CeilingTokens above 0 is the ceiling in force. At 0 it is
 // defaultCeiling(WindowTokens), so a model whose window is known is compacted

@@ -145,6 +145,36 @@ func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
 	}
 }
 
+// A model priced alike at every size has a soft ceiling of 400K tokens when its
+// ceiling is higher; a price tier, and the Agent's own, come before it.
+func TestAModelPricedAlikeHasTheDefaultSoftCeiling(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		model  windowedEcho
+		policy record.CompactPolicy
+		want   int
+	}{
+		{"a large window", windowedEcho{window: 1_000_000}, record.CompactPolicy{}, 400_000},
+		{"a price tier", windowedEcho{window: 1_000_000, tier: 100_000}, record.CompactPolicy{}, 100_000},
+		{"the Agent's own", windowedEcho{window: 1_000_000, tier: 100_000}, record.CompactPolicy{SoftCeilingTokens: 600_000}, 600_000},
+		{"turned off", windowedEcho{window: 1_000_000}, record.CompactPolicy{SoftCeilingTokens: -1}, 0},
+		{"a ceiling below it", windowedEcho{window: 200_000}, record.CompactPolicy{}, 0},
+		{"the Agent's ceiling below it", windowedEcho{window: 1_000_000}, record.CompactPolicy{CeilingTokens: 300_000}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: c.model, Compact: record.Compactor{CompactPolicy: c.policy}})
+			first, err := runner.Run(context.Background(), host.RunRequest{Prompt: "hi"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, err := runner.Inspect(context.Background(), first.SessionID, host.InspectConfig{})
+			if err != nil || report.CompactSoftCeilingTokens != c.want {
+				t.Fatalf("soft ceiling = %d, %v; want %d", report.CompactSoftCeilingTokens, err, c.want)
+			}
+		})
+	}
+}
+
 // A ModelRecap written as a pointer gets the Agent's Model like the value does.
 func TestRunnerCompactFillsTheModelOfAPointerModelRecap(t *testing.T) {
 	recap := &record.ModelRecap{}

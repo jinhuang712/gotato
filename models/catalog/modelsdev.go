@@ -3,6 +3,7 @@ package catalog
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -108,17 +109,18 @@ func FromModelsDev(raw []byte) (Catalog, error) {
 }
 
 // withOwnFacts is c with the facts Gotato states itself, which the source
-// does not, put over it: the image limits of Anthropic's and OpenAI's models,
-// and which of Anthropic's models bind reasoning and take a system message in
-// mid-conversation. It changes the models of those two providers in place.
+// does not, put over it: the image limits of Anthropic's and OpenAI's models
+// and how long their prompt cache is kept, and which of Anthropic's models bind
+// reasoning and take a system message in mid-conversation. It changes the
+// models of those two providers in place.
 func withOwnFacts(c Catalog) Catalog {
 	if anthropic, ok := c.Providers[anthropicID]; ok {
-		anthropic = withImageLimits(anthropic, anthropicImages)
+		anthropic = withImageLimits(withLongCache(anthropic), anthropicImages)
 		anthropic = withFact(anthropic, anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
 		c.Providers[anthropicID] = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
 	}
 	if openAI, ok := c.Providers[openAIID]; ok {
-		c.Providers[openAIID] = withImageLimits(openAI, openAIImages)
+		c.Providers[openAIID] = withImageLimits(withOpenAICache(openAI), openAIImages)
 	}
 	return c
 }
@@ -209,6 +211,50 @@ var anthropicMidSystem = []string{
 	"claude-opus-5",
 	"claude-opus-5-5",
 	"claude-sonnet-5-5",
+}
+
+// How long the two providers keep a prompt cache, in minutes, as their pages
+// of prompt caching said on 2026-12-08: Anthropic an hour when a request asks
+// for it, and OpenAI half an hour by default from GPT-5.6 on.
+const (
+	anthropicCacheMinutes = 60
+	openAICacheMinutes    = 30
+)
+
+// longWritePrice is the price of a write to Anthropic's one-hour cache, as a
+// multiple of the input's. The source states the price of the 5-minute one.
+const longWritePrice = 2
+
+// withLongCache is p, Anthropic, with every model on the one-hour cache, at the
+// price of a write to it.
+func withLongCache(p Provider) Provider {
+	for id, m := range p.Models {
+		m.CacheMinutes = anthropicCacheMinutes
+		if m.Rates != nil {
+			rates := *m.Rates
+			rates.CacheWrite = longWritePrice * rates.Input
+			rates.Tiers = slices.Clone(rates.Tiers)
+			for i := range rates.Tiers {
+				rates.Tiers[i].CacheWrite = longWritePrice * rates.Tiers[i].Input
+			}
+			m.Rates = &rates
+		}
+		p.Models[id] = m
+	}
+	return p
+}
+
+// withOpenAICache is p, OpenAI, with the life of the cache of its models that
+// are priced for cache writes, which are GPT-5.6 and later: the API takes the
+// life of a cache in a request from those on.
+func withOpenAICache(p Provider) Provider {
+	for id, m := range p.Models {
+		if m.Rates != nil && m.Rates.CacheWrite > 0 {
+			m.CacheMinutes = openAICacheMinutes
+			p.Models[id] = m
+		}
+	}
+	return p
 }
 
 // withFact is p with state applied to the models ids names.

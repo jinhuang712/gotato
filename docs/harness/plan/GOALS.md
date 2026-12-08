@@ -14,7 +14,7 @@ Goals
 │   ├── ✅ O2: A headless run finishes a task from one command
 │   ├── ⬜ O3: A changed configuration counts at the next Run — atomic RCU swap with no reload
 │   ├── ✅ O4: A detached, upgraded, or crashed Session recovers cleanly
-│   └── ✅ O5: An idle Session leaves memory and comes back whole — Set Aside after 30 idle minutes & daemon lease exit
+│   └── ✅ O5: An idle Session leaves memory and comes back whole — Set Aside when the prompt cache ends & daemon lease exit
 ├── Constraints
 │   ├── ✅ R2: The harness imports no window
 │   ├── ✅ R3: Public API of the runtime only
@@ -128,7 +128,7 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 
 #### O5: An idle Session leaves memory and comes back whole
 
-A Session idle past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `D6.R5`).
+A Session idle as long as its provider keeps the prompt cache evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `D6.R5`).
 
 **Want**: Let idle memory release automatically.
 
@@ -137,9 +137,9 @@ A Session idle past its threshold (default 30 minutes) evicts automatically (`Se
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
 - [6. Memory follows idle time and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-idle-time-and-leases-not-manual-cleanup)
 
-**Acceptance**: A `Tier 0` fake-clock test ages a Session past its idle threshold (30 minutes). It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
+**Acceptance**: A `Tier 0` fake-clock test ages a Session past its idle threshold. It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
 
-**Status**: ✅ 2026-12-08: `harness/aside_test.go` ages a Session by a fake clock, which leaves memory after the half hour with every goroutine it had, and whose next message reaches the model after the whole conversation; `harness/daemon/daemon_test.go` ends the Daemon once nothing holds it. The title and the folder that the list of conversations shows stay in memory, as they do for a conversation never opened.
+**Status**: ✅ 2026-12-08: `harness/aside_test.go` ages a Session by a fake clock, which leaves memory after the hour with every goroutine it had, and whose next message reaches the model after the whole conversation; `harness/daemon/daemon_test.go` ends the Daemon once nothing holds it. The title and the folder that the list of conversations shows stay in memory, as they do for a conversation never opened.
 
 ---
 

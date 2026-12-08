@@ -23,8 +23,9 @@ const (
 	// DefaultVersion is the anthropic-version header an Anthropic request
 	// carries.
 	DefaultVersion = "2026-10-21"
-	// cacheRetention is how long a provider keeps a prompt cache by default.
-	cacheRetention = 5 * time.Minute
+	// defaultCacheRetention is how long a provider is taken to keep a prompt
+	// cache when the catalog does not say.
+	defaultCacheRetention = 5 * time.Minute
 )
 
 // ChatGPT is the ID of the provider that runs models on a person's ChatGPT
@@ -151,8 +152,8 @@ func (f Found) build(effort string) (models.Model, error) {
 }
 
 // Describe is what the Model of f at an effort says of itself: the name its
-// provider knows it by, its window, the prompt size where its first higher
-// rate starts, how hard it works, whether it takes images and how large,
+// provider knows it by, its window, how long its prompt cache is kept, the
+// prompt size where its first higher rate starts, how hard it works, whether it takes images and how large,
 // whether its provider binds reasoning to the prefix it was written under,
 // whether it takes a system message in mid-conversation,
 // and, when the catalog knows it, the longest reply it may write; a model the
@@ -169,12 +170,20 @@ func (f Found) Describe(effort string) models.ModelConfig {
 	return models.ModelConfig{
 		Name: f.Name,
 		Facts: models.ModelFacts{
-			Window: window, CacheRetention: cacheRetention, PriceTierTokens: f.priceTier(),
+			Window: window, CacheRetention: f.cacheRetention(), PriceTierTokens: f.priceTier(),
 			Images: f.TakesImages(), ImageEdgePixels: f.ImageEdgePixels, ImagePixels: f.ImagePixels,
 			ThinkingBinding: f.ThinkingBinding, MidSystem: f.MidSystem,
 		},
 		Sampling: sampling,
 	}
+}
+
+// cacheRetention is how long f's provider keeps the prompt cache.
+func (f Found) cacheRetention() time.Duration {
+	if f.CacheMinutes <= 0 {
+		return defaultCacheRetention
+	}
+	return time.Duration(f.CacheMinutes) * time.Minute
 }
 
 // priceTier is the smallest prompt size past which the catalog prices f

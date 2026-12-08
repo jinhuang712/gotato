@@ -31,7 +31,7 @@ An instance is one copy of your service holding a `host.Runner`. It needs a Stor
 | `Bounds.MaxWarmSessions` | 10,000 | the most idle copies kept; negative means no bound |
 | `Bounds.Queue` | reject | a second Run on a Session this instance runs fails `busy`, or waits when set to wait |
 | `Admitter` | none | the service's own policy for whether a Run may start; `host.Limits{MaxActiveRuns: n}` bounds the Runs in flight |
-| `Warm.TTL` | 60 min | how long an idle Session stays in memory; negative keeps none |
+| `Warm.TTL` | the model's cache retention, else 60 min | how long an idle Session stays in memory; a retention under twice `Warm.IdleLead` does not count; negative keeps none |
 | `Warm.IdleLead`, `Warm.IdleMinTokens` | 5 min, 20,000 tokens | when an idle Session is compacted before its cache expires, and the least stretch worth it |
 | `TimeAwayAfter` | 30 min | idle time after which a message is followed by a `time_away` notice; negative turns it off |
 | `DrainTimeout` | 10 s | how long a drain lets Runs finish before it stops them |

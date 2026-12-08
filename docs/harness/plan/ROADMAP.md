@@ -249,7 +249,7 @@ A conversation survives an upgrade, and leaves memory when it is idle.
 
 - ✅ The upgrade beside a running Daemon ([F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)): the old Daemon finishes its Runs and the new one forwards to it, as the maintainer chose on 2026-12-08; built and played with a real model that day.
 - ✅ A Run of the headless command shows in the window as it goes, and is steered and stopped there, where it looked idle: the two have a Daemon each, of their own build.
-- ✅ Set Aside follows the 30 idle minutes alone, and a warm Session holds no lease, in the documents as in the code: leaving memory changes nothing of the next request, which a test holds since 2026-12-02.
+- ✅ Set Aside follows idle time alone, and a warm Session holds no lease, in the documents as in the code: leaving memory changes nothing of the next request, which a test holds since 2026-12-02.
 - ✅ [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory), held by a test since 2026-12-08.
 
 **Exit criteria** (2):

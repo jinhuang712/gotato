@@ -16,7 +16,7 @@ The harness has 18 terms of its own:
 - **Attachment**: A file, an image or a folder that a person hands over with a message. Its mark in the text, such as `[Image #1]`, names it, and the model opens it by its path.
   - In code: `contract.Attachment`, `contract.AttachmentMark`.
   - Not: upload.
-- **Set Aside**: Automatic release of an idle Session's in-memory state once it has been idle past its threshold (default 30 minutes), while keeping its complete Record durable on disk.
+- **Set Aside**: Automatic release of an idle Session's in-memory state once it has been idle as long as its provider keeps the prompt cache, while keeping its complete Record durable on disk.
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.
   - Not: archive · delete.
 - **Post office**: The part of the harness that writes Notices. It holds the table of every kind of Notice with what triggers it, an Event or a condition, and hands each one to the runtime as written: it does not weigh a Notice, merge two, word one or choose when one arrives.

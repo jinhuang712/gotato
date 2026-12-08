@@ -844,7 +844,7 @@ When the provider refuses a request as too long before any output, the Session c
 
 #### F5.5.3: When idle
 
-A warm Session idle until five minutes before its prompt cache or its warm time would end is compacted, when at least 20K tokens came since the last Checkpoint; below that we consider the model call to cost more than it saves. It runs outside any Run, and a message that arrives cancels it. It is on by default and can be turned off.
+A warm Session idle until five minutes before its prompt cache or its warm time would end is compacted, when at least 20K tokens came since the last Checkpoint; below that we consider the model call to cost more than it saves. The warm time is the cache's own life unless the host sets one, so a one-hour cache is compacted at 55 minutes and a 30-minute one at 25. It runs outside any Run, and a message that arrives cancels it. It is on by default and can be turned off.
 
 #### F5.5.4: Past the Segment budget
 
@@ -856,7 +856,7 @@ You compact a Session by a call, keeping a number of recent messages, or only wh
 
 #### F5.5.6: Past the soft ceiling
 
-The soft ceiling is a size that costs more and does not fail: the model's price tier, unless the Agent sets its own or turns it off, and none for a model priced alike at every size. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, while nobody waits for it. A message that arrives during that compaction cancels it and is served first, and its Run compacts before its first call instead; so does a Session the host keeps no warm copy of, or whose idle compaction is turned off. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Not yet measured against a real model ([064: Past the soft ceiling, compact when a Run ends](plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The soft ceiling is a size that costs more and does not fail: the model's price tier, or 400K tokens for a model priced alike at every size whose ceiling is higher, unless the Agent sets its own or turns it off. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, while nobody waits for it. A message that arrives during that compaction cancels it and is served first, and its Run compacts before its first call instead; so does a Session the host keeps no warm copy of, or whose idle compaction is turned off. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Played with `claude-haiku-5-5` on 2026-12-08, with the soft ceiling set to 4,200 tokens: the Session compacted as its second Run ended, and the model then answered a question on its first message. What a long task loses by it is not measured ([064: Past the soft ceiling, compact when a Run ends](plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
 ### F5.6: Replace a part
 
@@ -1057,7 +1057,7 @@ A reply cut off partway does not fail the Run. A stream cut after some output is
 
 ### F7.7: Prompt cache retention
 
-The team states how long its provider keeps the prompt cache, once, on the model ([F7.7: Prompt cache retention](../models/FEATURES.md#f77-prompt-cache-retention)), and Gotato times idle compaction by it.
+The team states how long its provider keeps the prompt cache, once, on the model ([F7.7: Prompt cache retention](../models/FEATURES.md#f77-prompt-cache-retention)), and Gotato keeps an idle Session warm for that long and compacts it shortly before.
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
 - **Why:** [045 A model bridge in layers](plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
@@ -1273,7 +1273,7 @@ A Steer, Follow up, Interrupt, notice or Stop for a Run another instance writes 
 
 ### F9.6: Warm Sessions
 
-After a Run the Session stays in memory with no claim, for 60 idle minutes by default. Before each Run the instance checks the stored head and reloads if another instance wrote since.
+After a Run the Session stays in memory with no claim, by default for as long as the provider keeps its prompt cache, or for 60 idle minutes when that is not stated or under 10 minutes. Before each Run the instance checks the stored head and reloads if another instance wrote since.
 
 - **Design:** [1 The store is the only truth](DESIGNS.md#1-the-store-is-the-only-truth)
 - **How it works:** [specs/host.md](specs/host.md)

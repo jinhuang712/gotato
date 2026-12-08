@@ -5,7 +5,7 @@ F2: Sessions and Workspaces
 ├── F2.1: Workspaces — project scope for configuration
 ├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & two Daemons side by side
 ├── F2.4: Local storage and crash recording — durable Record with honest SIGKILL interruption capture
-├── F2.5: Idle Sessions leave memory — eviction after 30 idle minutes & lease-based Daemon exit
+├── F2.5: Idle Sessions leave memory — eviction when the prompt cache ends & lease-based Daemon exit
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
@@ -73,7 +73,15 @@ Every Turn and Event persists to Gotato's disk file store as it happens (`store.
 
 ## F2.5: Idle Sessions leave memory
 
-Idle memory reclamation is automatic (`Set Aside`): once a Session has sat idle past its threshold (default **30 minutes**), the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk. The next request is built from the Record either way, so leaving memory costs nothing of the provider's prompt cache, which a test holds.
+Idle memory reclamation is automatic (`Set Aside`): once a Session has sat idle as long as its provider keeps the prompt cache, the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk. The next request is built from the Record either way, so leaving memory costs nothing of the provider's prompt cache, which a test holds. The table shows the times; 5 minutes before its end, a conversation that grew by 20K tokens or more since its last compaction is compacted, so that its next message does not pay for the whole of it again.
+
+| Models | Leaves memory after | Compacted at |
+|---|---|---|
+| Anthropic's | 60 idle minutes | 55 |
+| OpenAI's from GPT-5.6 on, with a key or on a ChatGPT plan | 30 | 25 |
+| any other | 60 | 55 |
+
+The life of a plan's cache is not documented, and 30 minutes is the API's. A Daemon that ended, as it does half a minute after the window closes, compacts nothing: the next message of such a conversation then sends the whole of it with no cache.
 
 At the process level, on a desk, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
 
@@ -85,7 +93,7 @@ At the process level, on a desk, the Daemon tracks active leases (connected UI C
 
 **Stories** (2):
 
-- The person leaves twenty conversations untouched after a workday; thirty minutes later the Sessions are `Set Aside` onto disk, and once the window closes the Daemon exits to `0 MB`.
+- The person leaves twenty conversations untouched after a workday; within the hour the Sessions are `Set Aside` onto disk, and once the window closes the Daemon exits to `0 MB`.
 - Opening a week-old conversation reloads it invisibly from disk without searching archive bins.
 
 ---

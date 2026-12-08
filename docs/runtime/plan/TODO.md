@@ -4,9 +4,9 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ## Open discussions
 
-### [P2][DISCUSSION] A soft ceiling for a model priced alike at every size
+### [P2][DISCUSSION] A soft ceiling worked out from cost and use
 
-- description: Since 2026-12-03 a Session past the soft ceiling, which is the model's price tier, compacts when its Run ends ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). A model priced alike at every size has none, so only the ceiling, near its window, compacts it ([F5.4: The ceiling](../FEATURES.md#f54-the-ceiling)). The maintainer asked for a soft limit on 2026-12-02, 400K tokens as an example, and named four ways to set it, to be discussed: a fixed number of tokens, a share of the window, either of the two, or a value worked out from the cost and the use of the Session. Open: which of them such a model gets, since a longer Context costs more on every request and a compaction costs a Recap and the cache of what it closes. In four other agent tools read on 2026-12-02 the limit is a fixed number of tokens or a share of the window.
+- description: A model priced alike at every size has a soft ceiling of 400K tokens since 2026-12-08 ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). The maintainer wants a value worked out from how Sessions are used, which takes the place of the 400K only when its confidence is high enough. The formula as discussed is `front + kept + E + E/α`: what every request starts with, the tail a compaction keeps, the tokens `E` that the Context grows back because the model reads again what was closed, and the share `α` of the work that may go into that. `E` is the number missing: one compaction says little, from −12K to 119K tokens, so it takes about 50 to 100 compactions to know it within 10K, and it comes from the evaluation or from many Sessions, never from the Session at hand. Open: the measure of `E` in the evaluation, the `α` the maintainer picks, and what confidence is enough.
 - created: 2026-12-01
 - status: open
 - found: in the review of 2026-12-01
@@ -14,7 +14,7 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ### [P2][DISCUSSION] How compaction improves in the long term
 
-- description: On 2026-12-01 the maintainer asked to discuss the compaction of today again, beside its two limits: it closes old Messages into Segments behind a Checkpoint ([F5.1: Close a Segment](../FEATURES.md#f51-close-a-segment)). The limits were taken up and this part was not. Three open items bear on it: whether a model writes the Recap, and what makes the Context grow, both in the harness's [TODO.md](../../harness/plan/TODO.md), and the budgets of the Segments ([I9](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)). Next: the maintainer says what is to improve.
+- description: On 2026-12-01 the maintainer asked to discuss the compaction of today again, beside its two limits: it closes old Messages into Segments behind a Checkpoint ([F5.1: Close a Segment](../FEATURES.md#f51-close-a-segment)). The limits were taken up and this part was not. Three open items bear on it: whether a model writes the Recap, and what makes the Context grow, both in the harness's [TODO.md](../../harness/plan/TODO.md), and the budgets of the Segments ([I9](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)). How much a Context grows back after a compaction would measure any change to it. Next: the maintainer says what is to improve.
 - created: 2026-12-08
 - status: open
 - found: in the maintainer's reading of the open work on 2026-12-08

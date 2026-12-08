@@ -70,9 +70,9 @@ func TestFromModelsDevKeepsTheFacts(t *testing.T) {
 	}
 	want := Model{
 		Name: "Claude A", Window: 200000, Output: 64000, Efforts: []string{"low", "high"}, Released: "2026-10-01",
-		Inputs: []string{"text", "image", "pdf"},
-		Rates: &Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5, Tiers: []RateTier{
-			{AboveTokens: 100000, Input: 2, CacheRead: 0.2, CacheWrite: 1.25, Output: 10},
+		Inputs: []string{"text", "image", "pdf"}, CacheMinutes: 60,
+		Rates: &Rates{Input: 1, CacheRead: 0.1, CacheWrite: 2, Output: 5, Tiers: []RateTier{
+			{AboveTokens: 100000, Input: 2, CacheRead: 0.2, CacheWrite: 4, Output: 10},
 		}},
 	}
 	if got := models["claude-a"]; !reflect.DeepEqual(got, want) {
@@ -109,6 +109,35 @@ func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
 	}
 	if m := p.Models["claude-opus-5"]; m.ThinkingBinding {
 		t.Errorf("claude-opus-5 = %+v, want no binding stated", m)
+	}
+}
+
+// Anthropic's models state the one-hour cache, and the price of a write to
+// it, twice the input's; OpenAI's that are priced for cache writes, GPT-5.6 and
+// later, state 30 minutes at the source's price, and another states nothing.
+func TestTheLifeOfAProvidersCacheIsStated(t *testing.T) {
+	newer := &Rates{Input: 2, CacheWrite: 2.5}
+	c := withOwnFacts(withOwnFacts(Catalog{Providers: map[string]Provider{
+		anthropicID: {Models: map[string]Model{"claude-new": {Rates: &Rates{Input: 5, CacheWrite: 6.25}}, "claude-unpriced": {}}},
+		openAIID:    {Models: map[string]Model{"newer": {Rates: newer}, "older": {Rates: &Rates{Input: 2}}, "unpriced": {}}},
+		"other":     {Models: map[string]Model{"m": {Rates: &Rates{Input: 2, CacheWrite: 2.5}}}},
+	}}))
+	for _, want := range []struct {
+		provider, model string
+		minutes         int
+		write           float64
+	}{
+		{anthropicID, "claude-new", 60, 10}, {anthropicID, "claude-unpriced", 60, 0},
+		{openAIID, "newer", 30, 2.5}, {openAIID, "older", 0, 0}, {openAIID, "unpriced", 0, 0}, {"other", "m", 0, 2.5},
+	} {
+		m := c.Providers[want.provider].Models[want.model]
+		write := 0.0
+		if m.Rates != nil {
+			write = m.Rates.CacheWrite
+		}
+		if m.CacheMinutes != want.minutes || write != want.write {
+			t.Errorf("%s/%s: %d minutes at $%v, want %d at $%v", want.provider, want.model, m.CacheMinutes, write, want.minutes, want.write)
+		}
 	}
 }
 

@@ -18,8 +18,8 @@ import (
 )
 
 // stayEnv runs the long stay, and says how long a person is away after each
-// stretch of work, such as 35m: longer than the 30 minutes after which the
-// Daemon lets an idle Session go.
+// stretch of work, such as 65m: longer than the hour after which the Daemon
+// lets an idle Session go.
 const stayEnv = "GOTATO_MEASURE_STAY"
 
 // The course of the long stay (M3).
@@ -130,7 +130,7 @@ func (s *stay) work(name string) {
 func TestMeasureLongStay(t *testing.T) {
 	away, err := time.ParseDuration(os.Getenv(stayEnv))
 	if err != nil {
-		t.Skip("set " + stayEnv + " to how long the person is away, such as 35m")
+		t.Skip("set " + stayEnv + " to how long the person is away, such as 65m")
 	}
 	fake := wiretest.New(wiretest.WithWindow(stayWindow), wiretest.WithMaxOutput(stayWindow))
 	provider := httptest.NewServer(fake)
