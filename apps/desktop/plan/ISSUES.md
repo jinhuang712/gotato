@@ -8,15 +8,15 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 
 ```text
 Issues
-├── CP4 · The window on a lit screen
-│   ├── ⬜ I2: A baseline of the four desktop apps
-│   └── ⬜ I11: A first run on screen with a real model
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls and the queue still owe
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
 ├── CP15 · References and quotes
 │   └── ⬜ I18: A path in the conversation cannot be clicked
+├── CP4 · The window on a lit screen
+│   ├── ⬜ I2: A baseline of the four desktop apps
+│   └── ⬜ I11: A first run on screen with a real model
 └── CP13 · Judgement and release of 0.1
     └── ⬜ I8: Scripts of daily scenarios
 ```
@@ -61,7 +61,7 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - found: while the first cut was built, 2026-11-30
 - touches:
   - [F1: Conversation](../features/F1-conversation.md)
-- next: With the screen unlocked, the maintainer tries the context menus, the keys of the menus, an input method and the three dialogs, pastes a screenshot, drags a file in from Finder, and watches a reply stream. Each thing that breaks becomes an issue here.
+- next: Before the release of 0.1, as the maintainer set on 2026-12-08, and with the screen unlocked, the maintainer tries the context menus, the keys of the menus, an input method and the three dialogs, pastes a screenshot, drags a file in from Finder, and watches a reply stream. Each thing that breaks becomes an issue here.
 
 ---
 

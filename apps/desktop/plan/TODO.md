@@ -24,12 +24,6 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: settle the stops, which the two share; candidates then come side by side on one sheet.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations).
 
-### [P2][DISCUSSION] How scrolling and folding move
-
-- **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
-- **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
-- **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen) for its first step, then [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
@@ -85,6 +79,12 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open**: a logo that serves the front page and an app icon that reads at 16 pixels.
 - **Next**: candidates come side by side on one sheet at both sizes, and the pick goes into the bundle that `scripts/desktop-app.sh` builds.
 - **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window).
+
+### [P2][DISCUSSION] How scrolling and folding move
+
+- **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
+- **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
+- **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
 
 ### [P2][IDEA] A tool that prints a text into the conversation as it is
 

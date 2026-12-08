@@ -1,16 +1,16 @@
 # Roadmap
 
-**Current checkpoint**: [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal). [CP1: A proof of concept](#cp1-a-proof-of-concept) and [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) are met. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
+**Current checkpoint**: [CP5: Conversation](#cp5-conversation). [CP1: A proof of concept](#cp1-a-proof-of-concept) and [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) are met, and [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal) waits for the maintainer's reading. The checkpoints of the harness are in [docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md).
 
 Each checkpoint is one feature group or area of the window, a small step that lands on its own: its checks are written first and seen to fail, its items are built, and it is met when its items are closed, its checks pass and its measure is read ([GOALS.md](../../../docs/harness/plan/GOALS.md#evaluation-framework-6-dimensions-40-metrics-4-tiers)). The first cut of most groups was built ahead of its checks, so a checkpoint whose group has one is 🟨 and its items are the gaps its features name. A bug is fixed with the checkpoint of the feature it breaks; what only the means of a later checkpoint can mend is written in the feature as a limit, and waits for them.
 
 ## Now & Next
 
-- **Order (2026-12-07):** Gotato Desktop is how a person, a developer or not, hands everyday work to an agent: a bug to find, an issue to read, a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; references and quotes; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
+- **Order (2026-12-07):** Gotato Desktop is how a person, a developer or not, hands everyday work to an agent: a bug to find, an issue to read, a folder to sort, a document to read, a report to write, a script to run. Until the harness reached its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), whose every part is built since 2026-12-08, the window took two checkpoints alone: documents that say so, and its checks and measures. Its areas follow, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; references and quotes; the look of the window; one sitting at a lit screen, which the maintainer put right before the release on 2026-12-08; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and a person is yet to work in the moved window on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
-- **Next:** [CP2: Documents that serve the goal](#cp2-documents-that-serve-the-goal), then [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen); [CP3: Checks and measures of the window](#cp3-checks-and-measures-of-the-window) is met since 2026-12-08. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
+- **Next:** [CP5: Conversation](#cp5-conversation), whose open items are designs the maintainer picks one at a time, then the areas in their order. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
 
 ---
 
@@ -18,12 +18,11 @@ Each checkpoint is one feature group or area of the window, a small step that la
 
 ```text
 Roadmap
-├── Before the harness's MVP — the window as it is, proven
+├── Before the harness's MVP — what every area rests on
 │   ├── ✅ CP1: A proof of concept — one window on one Session with a real model
 │   ├── 🟨 CP2: Documents that serve the goal — developers and people who are not, every OS, a safe default, a day of work named
-│   ├── ✅ CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
-│   └── 🟨 CP4: The window on a lit screen — one sitting: menus, an input method, frames, the desktop apps beside it
-├── After the MVP — the areas of the window
+│   └── ✅ CP3: Checks and measures of the window — offscreen tests, the live smoke test, the probes, the check of the binary
+├── After the MVP — the areas of the window, and its release
 │   ├── 🟨 CP5: Conversation — streaming, selection, long conversations, links that open, a way back to an earlier message
 │   ├── 🟨 CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
 │   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
@@ -33,6 +32,7 @@ Roadmap
 │   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 │   ├── ⬜ CP12: The look of the window — zoom, Appearance, the logo, the prototype pages
+│   ├── 🟨 CP4: The window on a lit screen — one sitting before the release: menus, an input method, motion, the desktop apps beside it
 │   └── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work on a Mac, beside the desktop agent apps
 └── Mid and long term
     └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
@@ -119,41 +119,13 @@ What every change to the window runs, at no cost or a cent, and what a checkpoin
 
 ---
 
-## CP4: The window on a lit screen
-
-**Status**: 🟨, the frame probe, the app's own menus, the light theme and the memory and CPU of the window's two states read on a lit screen on 2026-12-08, through a driven window; the sitting is owed, and no person has worked in the window since it moved to the toolkit's retained views on 2026-12-07
-
-What no offscreen test shows, proven in one sitting with the screen unlocked: the maintainer works through a list prepared for it, and each thing that breaks becomes an issue.
-
-**Delivers** (5):
-
-- [I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model): the menus, the folder and save dialogs, the light theme, and a reply as it streams.
-- The third layer of [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): a short list the maintainer types by hand with a real input method.
-- ✅ The frame probe, `scripts/desktop-frames.sh`: the frame interval on a screen, read on 2026-12-08.
-- [I2: A baseline of the four desktop apps](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps): both states with a visible window.
-- The first step of [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move): the maintainer names what feels wrong.
-
-**Exit criteria** (5):
-
-- Each item of the sitting's list has a result, and each thing that broke is an issue.
-- **Measures**
-  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): the frame interval on a screen recorded: ✅ 2026-12-08.
-  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): the frame interval on a screen recorded: ✅ 2026-12-08.
-- **Comparisons**
-  - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps): baselines recorded.
-  - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps): baselines recorded.
-
-**Measure**: the probes on the screen, which the maintainer's leave opens.
-
----
-
 ## CP5: Conversation
 
 **Status**: 🟨, a first cut built ahead of its checks
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link opens. A path that opens is [CP15: References and quotes](#cp15-references-and-quotes)'s.
 
-**Delivers** (12):
+**Delivers** (11):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit): Edit and Rewind under a message are built since 2026-12-08, as the maintainer picked them on a sheet; how the branch that was left is shown is open.
@@ -164,7 +136,6 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
 - [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
-- [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move)
 
 **Exit criteria** (2):
 
@@ -199,7 +170,7 @@ A person who is not a developer installs the app on a Mac, adds a key in Setting
 
 ## CP7: Composer
 
-**Status**: 🟨, files handed over with a message since 2026-12-08; a real input method is open
+**Status**: 🟨, files handed over with a message since 2026-12-08; a real input method is tried in [CP4: The window on a lit screen](#cp4-the-window-on-a-lit-screen)
 
 A person types in their own language, writes several lines, and hands over an image or a file with the message. The images follow the harness's CP5: Tools, which views them. A tool that reads a PDF or an office file is the harness's CP16: PDF and office files, and neither this checkpoint nor the release of 0.1 waits for it. Quoting is [CP15: References and quotes](#cp15-references-and-quotes)'s, which this checkpoint does not wait for either.
 
@@ -346,6 +317,34 @@ How the whole window looks and scales, after the areas above have their shapes.
 - The maintainer has picked each design on a sheet, and the window shows it.
 
 **Measure**: the offscreen tests, and the frame-time probe.
+
+---
+
+## CP4: The window on a lit screen
+
+**Status**: 🟨, the frame probe, the app's own menus, the light theme and the memory and CPU of the window's two states read on a lit screen on 2026-12-08, through a driven window; the sitting is owed, and no person has worked in the window since it moved to the toolkit's retained views on 2026-12-07
+
+What no offscreen test shows, proven in one sitting with the screen unlocked, once the areas of the window are built and before 0.1 is released: the maintainer works through a list prepared for it, and each thing that breaks becomes an issue.
+
+**Delivers** (5):
+
+- [I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model): the menus, the folder and save dialogs, the light theme, and a reply as it streams.
+- The third layer of [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input): a short list the maintainer types by hand with a real input method.
+- ✅ The frame probe, `scripts/desktop-frames.sh`: the frame interval on a screen, read on 2026-12-08.
+- [I2: A baseline of the four desktop apps](ISSUES.md#i2-a-baseline-of-the-four-desktop-apps): both states with a visible window.
+- [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move): the maintainer names what feels wrong, and each motion is then changed.
+
+**Exit criteria** (5):
+
+- Each item of the sitting's list has a result, and each thing that broke is an issue.
+- **Measures**
+  - [M5: Frame time while a reply streams](GOALS.md#m5-frame-time-while-a-reply-streams): the frame interval on a screen recorded: ✅ 2026-12-08.
+  - [M6: Frame time while a long conversation scrolls](GOALS.md#m6-frame-time-while-a-long-conversation-scrolls): the frame interval on a screen recorded: ✅ 2026-12-08.
+- **Comparisons**
+  - [C1: Memory against desktop agent apps](GOALS.md#c1-memory-against-desktop-agent-apps): baselines recorded.
+  - [C2: Idle CPU against desktop agent apps](GOALS.md#c2-idle-cpu-against-desktop-agent-apps): baselines recorded.
+
+**Measure**: the probes on the screen, which the maintainer's leave opens.
 
 ---
 
