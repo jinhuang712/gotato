@@ -88,7 +88,8 @@ func snapEach(t *testing.T, name string, size image.Point, view func(), started 
 func settle(tt *ui.Tester) {
 	for moved := time.Duration(0); moved < snapSettle; moved += ended {
 		tt.Advance(ended)
-		if !tt.Animating() {
+		// A list that scrolls asks for frames and counts as no animation.
+		if !tt.Animating() && !tt.FrameRequested() {
 			return
 		}
 	}

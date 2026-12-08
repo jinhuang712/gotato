@@ -213,7 +213,9 @@ func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded.Peek() })
+	// Either answer says the Daemon is up: one that came later would say so
+	// in the middle of a test.
+	r.until("the catalog and the list load", func() bool { return r.app.loaded.Peek() && r.app.sessions.Peek() != nil })
 	r.app.settingsShown.Set(true)
 	r.app.settingsPage.Set(pageModels)
 	r.tt.Frame()
