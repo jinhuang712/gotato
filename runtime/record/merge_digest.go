@@ -193,8 +193,10 @@ var (
 	resultRefsInLine = regexp.MustCompile(`\[((?:result:[^\s\[\]]+ ?)+)\]$`)
 	// msgRefLine matches the line a Segment writes after a kept Message.
 	msgRefLine = regexp.MustCompile(`^ref (msg:\S+)$`)
+	// callsRefInLine matches the ref that ends the line of a group of calls.
+	callsRefInLine = regexp.MustCompile(`\[(calls:[^\s\[\]]+)\]$`)
 	// anyRef matches a ref wherever a Recap states one.
-	anyRef = regexp.MustCompile(`\b(?:result|msg):[^\s\[\]()"',;<>]+`)
+	anyRef = regexp.MustCompile(`\b(?:result|msg|calls):[^\s\[\]()"',;<>]+`)
 )
 
 // segmentRefs lists the refs a Segment's own Messages carry, read only from
@@ -212,6 +214,30 @@ func segmentRefs(segment core.Segment) (msgs, results []string) {
 		}
 	}
 	return msgs, results
+}
+
+// callsRefs lists the refs of groups of Tool calls that a Segment's own
+// Messages carry.
+func callsRefs(segment core.Segment) []string {
+	var out []string
+	for _, message := range segment.Messages {
+		for _, part := range message.Parts {
+			if part.Metadata[core.MetaTag] == core.TagToolCalls {
+				out = appendCallsRefs(out, part.Text)
+			}
+		}
+	}
+	return out
+}
+
+// appendCallsRefs appends the ref that ends a line of a group of Tool calls.
+func appendCallsRefs(refs []string, text string) []string {
+	for line := range strings.SplitSeq(text, "\n") {
+		if m := callsRefInLine.FindStringSubmatch(line); m != nil {
+			refs = append(refs, m[1])
+		}
+	}
+	return refs
 }
 
 // appendMsgRefs appends the ref of each kept Message that the Segment text

@@ -163,21 +163,23 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 }
 
 func TestAutoCompactFromSpecAndSession(t *testing.T) {
-	runner, st := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 20000}}})
+	// The compaction between two Runs is off, so the Run itself compacts.
+	inRun := func(cfg *host.Config) { cfg.Warm = host.WarmPolicy{NoIdleCompaction: true} }
+	runner, st := newRunnerWith(t, inRun, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 20000}}})
 	ctx := context.Background()
 	var last host.RunResponse
 	for i := 0; i < 8 && !last.Compacted; i++ {
 		var err error
-		// A prompt past 2K tokens is cut in a Segment, so a compaction shrinks it.
+		// A prompt past 1K tokens is folded in a Segment, so a compaction shrinks it.
 		last, err = runner.Run(ctx, host.RunRequest{SessionID: last.SessionID, Prompt: strings.Repeat("word ", 4000)})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if !last.Compacted {
-		t.Fatalf("spec compaction never triggered: %+v", last)
-	}
 	s, _ := store.View(ctx, st.Records, last.SessionID)
+	if !last.Compacted {
+		t.Fatalf("no Run compacted; the Session's compactions: %+v", s.Compactions())
+	}
 	if len(s.Compactions()) == 0 {
 		t.Fatal("no compaction recorded")
 	}

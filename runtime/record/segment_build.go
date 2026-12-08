@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/core/ref"
@@ -15,10 +16,13 @@ import (
 // The defaults of a Segment built by code (FEATURES.md → F5.1.3).
 const (
 	// defaultMessageTokens is how long a user Message or a final reply may be
-	// in a Segment before it is cut, in estimated tokens (bytes ÷ 4).
-	defaultMessageTokens = 2000
-	// defaultToolLines is how many tool call lines a Segment shows before it
-	// counts the rest by tool name.
+	// in a Segment before it is folded, in estimated tokens (bytes ÷ 4).
+	defaultMessageTokens = 1000
+	// foldEndDivisor makes the start and the end a folded Message keeps an
+	// eighth of that each.
+	foldEndDivisor = 8
+	// defaultToolLines is how many tool call lines a Segment with no Recap
+	// shows, the newest.
 	defaultToolLines = 100
 	// defaultArgChars is how many characters of a tool call's arguments a
 	// line quotes.
@@ -31,11 +35,12 @@ const (
 // SegmentSettings are the settings of a Segment built by code (CodeSegments).
 // A zero value takes the default.
 type SegmentSettings struct {
-	// MessageTokens is the most a user Message or a final reply keeps, in
-	// estimated tokens (bytes ÷ 4); the rest is cut, and a line says so.
+	// MessageTokens is how long a user Message or a final reply may be, in
+	// estimated tokens (bytes ÷ 4), before it is folded: it keeps its start and
+	// its end, and between them a line with the ref that reads it whole.
 	MessageTokens int
-	// ToolLines is how many tool call lines a Segment shows; the calls past
-	// it are counted by tool name.
+	// ToolLines is how many tool call lines a Segment with no Recap shows,
+	// the newest; the calls before them are named by the ref of their group.
 	ToolLines int
 	// ArgChars is how many characters of a call's arguments a line quotes.
 	ArgChars int
@@ -50,11 +55,14 @@ func orDefault(value, fallback int) int {
 
 // CodeSegments is the default Builder (decision 033, with the refs of 043): the
 // Segment shows the user's Messages and each Run's final reply word for word,
-// cut at SegmentSettings.MessageTokens; one line per tool call, counted by tool
-// past SegmentSettings.ToolLines; and the Notices a service wrote. It leaves out
-// tool results, a Run's other text and reasoning, and names what it leaves out
-// by a ref (package ref), so the original stays readable. The model writes only
-// the Recap, which the frame appends.
+// folded past SegmentSettings.MessageTokens, the Notices a service wrote, and
+// one ref for the tool calls made between two of them. It leaves out tool
+// results, a Run's other text and reasoning; the refs (package ref) lead back
+// to them. The model writes only the Recap, which the frame appends.
+//
+// With no Recap nothing else says what a Run did before its reply, so the
+// Segment then shows the newest tool calls as a line each
+// (SegmentSettings.ToolLines), and the ref of each Message.
 type CodeSegments struct {
 	SegmentSettings
 }
@@ -72,44 +80,73 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 
 	position := info.Position
 	if position == nil {
-		position = func(models.MessageID) (core.MessagePosition, bool) { return core.MessagePosition{}, false }
+		position = noPosition
 	}
-	items := collect(closed, c.SegmentSettings, number, position)
-	limitLines(items, orDefault(c.ToolLines, defaultToolLines))
+	items := collect(closed, c.SegmentSettings, info, position)
 	for _, it := range items {
 		for _, line := range it.lines {
 			segment.ToolCalls = append(segment.ToolCalls, line.ToolCallLine)
 		}
 	}
+	lines := 0
+	if info.Recap == "" {
+		lines = orDefault(c.ToolLines, defaultToolLines)
+	}
+	showNewest(items, lines)
 
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
+	group := 0
 	for _, it := range items {
 		if !it.isCalls {
 			out.add(it.role, it.parts...)
 			continue
 		}
-		if len(it.lines) == 0 && it.overflow == "" {
-			continue
-		}
-		out.add(models.RoleAssistant, taggedPart(core.TagToolCalls, nil, callsText(it, loc)))
+		group++
+		name := ref.Calls(number, group)
+		out.add(models.RoleAssistant, withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc)), name))
 	}
 	segment.Messages = out.messages
 	return segment, nil
 }
 
-// callsText writes an item of tool call lines, with the line that counts the
-// calls past the cap, if any.
-func callsText(it item, loc *time.Location) string {
-	text := make([]string, 0, len(it.lines)+1)
-	for _, line := range it.lines {
-		text = append(text, renderLine(line, loc))
+// callsText writes a group of tool calls: the ref of the group with the count
+// of the calls not shown, if any, then the lines shown.
+func callsText(name ref.Ref, it item, loc *time.Location) string {
+	hidden := len(it.lines) - it.shown
+	var out []string
+	if hidden > 0 {
+		calls := 0
+		for _, line := range it.lines[:hidden] {
+			calls += max(line.Count, 1)
+		}
+		noun := "calls"
+		if calls == 1 {
+			noun = "call"
+		}
+		out = append(out, fmt.Sprintf("%d %s [%s]", calls, noun, name))
 	}
-	if it.overflow != "" {
-		text = append(text, it.overflow)
+	for _, line := range it.lines[hidden:] {
+		out = append(out, renderLine(line, loc))
 	}
-	return strings.Join(text, "\n")
+	return strings.Join(out, "\n")
 }
+
+// callGroups returns the groups of tool calls of a Segment's closed Messages, in
+// order: the calls made between two of the Messages it keeps. The group a
+// `calls:` ref numbers is read back this way from the Messages in the Record.
+func callGroups(closed []models.Message) [][]callLine {
+	var out [][]callLine
+	for _, it := range collect(closed, SegmentSettings{}, SegmentInfo{}, noPosition) {
+		if it.isCalls {
+			out = append(out, it.lines)
+		}
+	}
+	return out
+}
+
+// noPosition is the position of a Message when nothing knows it.
+func noPosition(models.MessageID) (core.MessagePosition, bool) { return core.MessagePosition{}, false }
 
 // stamps reads from the positions of the closed Messages when the stretch
 // began and ended, and the range of Entries it covers: what the frame stamps
@@ -163,6 +200,9 @@ type messageList struct {
 }
 
 func (l *messageList) add(role models.Role, parts ...models.ContentPart) {
+	if len(parts) == 0 {
+		return
+	}
 	if n := len(l.messages); n > 0 && l.messages[n-1].Role == role {
 		l.messages[n-1].Parts = append(l.messages[n-1].Parts, parts...)
 		return
@@ -189,17 +229,18 @@ func headerText(info SegmentInfo) string {
 	if info.Recap != "" {
 		upTo = fmt.Sprintf("The messages up to recap %d are word for word", number)
 	}
-	return fmt.Sprintf("Segment %d. %s; reasoning,\nintermediate steps and tool results were left out. read_segment(%d) returns\nthe segment in full; read_result(ref) returns one tool result or message by its ref.", number, upTo, number)
+	return fmt.Sprintf("Segment %[1]d. %[2]s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result(ref) returns\nwhat a ref stands for: calls:%[1]d.1 lists tool calls, each with the ref of its result.\nread_segment(%[1]d) returns the segment in full; read_segment(find=\"text\") searches all segments.", number, upTo)
 }
 
 // collect walks the closed Messages in order and returns what a Segment keeps
 // of them.
-func collect(closed []models.Message, settings SegmentSettings, number int, position func(models.MessageID) (core.MessagePosition, bool)) []item {
+func collect(closed []models.Message, settings SegmentSettings, info SegmentInfo, position func(models.MessageID) (core.MessagePosition, bool)) []item {
 	c := collector{
+		showRefs: info.Recap == "",
 		results:  resultsByCall(closed),
 		argChars: orDefault(settings.ArgChars, defaultArgChars),
 		limit:    orDefault(settings.MessageTokens, defaultMessageTokens),
-		number:   number,
+		number:   info.Number,
 		position: position,
 	}
 	final := finalReplies(closed)
@@ -229,6 +270,8 @@ type collector struct {
 	argChars int
 	limit    int
 	number   int
+	// showRefs writes the ref of each kept Message after it.
+	showRefs bool
 	position func(models.MessageID) (core.MessagePosition, bool)
 	items    []item
 	pending  []callLine
@@ -245,7 +288,7 @@ func resultsByCall(messages []models.Message) map[models.ToolCallID]*models.Tool
 	return results
 }
 
-// flush writes the pending tool call lines as one item.
+// flush writes the pending tool call lines as one item, the next group.
 func (c *collector) flush() {
 	if len(c.pending) > 0 {
 		c.items = append(c.items, item{isCalls: true, lines: c.pending})
@@ -256,9 +299,18 @@ func (c *collector) flush() {
 // keep writes the kept Parts of a Message as an item of role, with the ref of
 // the Message, when any are left.
 func (c *collector) keep(role models.Role, message models.Message) {
-	if parts := keptParts(message.Parts, c.limit, c.number); len(parts) > 0 {
-		c.items = append(c.items, item{role: role, parts: append(parts, refPartOf(c.number, message.ID)...)})
+	parts := keptParts(message, c.limit, c.number)
+	if len(parts) == 0 {
+		return
 	}
+	if role == models.RoleAssistant && ref.Safe(string(message.ID)) {
+		// A merge leaves the reply out and names it by this ref.
+		parts[0] = withRef(parts[0], ref.Message(string(message.ID)))
+	}
+	if c.showRefs {
+		parts = append(parts, refPartOf(c.number, message.ID)...)
+	}
+	c.items = append(c.items, item{role: role, parts: parts})
 }
 
 // notice writes a service's notice as a user item.
@@ -270,7 +322,7 @@ func (c *collector) notice(message models.Message) {
 		return
 	}
 	c.flush()
-	if parts := keptParts(message.Parts, c.limit, c.number); len(parts) > 0 {
+	if parts := keptParts(message, c.limit, c.number); len(parts) > 0 {
 		c.items = append(c.items, item{role: models.RoleUser, parts: []models.ContentPart{noticePart(message.Notice.Kind, parts)}})
 	}
 }
@@ -363,17 +415,33 @@ func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 	return final
 }
 
-// keptParts keeps the text of a Message word for word, cut at limit tokens
-// with a line that says so, and stands an image or a file in with a
-// placeholder. Reasoning is left out.
-func keptParts(parts []models.ContentPart, limit, number int) []models.ContentPart {
-	budget := limit * bytesPerToken
-	out, cut := cutParts(parts, budget)
-	if cut {
-		out = append(out, taggedPart(core.TagSegment, numberAttr(number),
-			fmt.Sprintf("This message was cut after %d of %d bytes (%d tokens). read_segment(%d) returns the rest.", budget, textBytes(parts), limit, number)))
+// keptParts keeps the text of a Message word for word, and folds one past limit
+// tokens: its start and its end stay, with a line between them that says how
+// to read it whole. An image or a file becomes a placeholder, and reasoning is
+// left out.
+func keptParts(message models.Message, limit, number int) []models.ContentPart {
+	size := textBytes(message.Parts)
+	if size <= limit*bytesPerToken {
+		out, _ := cutParts(message.Parts, size)
+		return out
 	}
-	return out
+	end := max(limit/foldEndDivisor, 1) * bytesPerToken
+	out, _ := cutParts(message.Parts, end)
+	how := fmt.Sprintf("read_segment(%d)", number)
+	if ref.Safe(string(message.ID)) {
+		how = fmt.Sprintf("read_result(%q)", ref.Message(string(message.ID)))
+	}
+	fold := taggedPart(core.TagSegment, numberAttr(number), fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.", tokensOf(size-2*end), tokensOf(size), how))
+	return append(out, withRef(fold, ref.Message(string(message.ID))), models.ContentPart{Kind: models.ContentKindText, Text: lastBytes(models.TextOf(message), end)})
+}
+
+// lastBytes returns the last n bytes of s, less a rune cut in half.
+func lastBytes(s string, n int) string {
+	from := max(len(s)-n, 0)
+	for from < len(s) && !utf8.RuneStart(s[from]) {
+		from++
+	}
+	return s[from:]
 }
 
 // textBytes is the size of the text Parts of parts, in bytes.
@@ -387,8 +455,8 @@ func textBytes(parts []models.ContentPart) int {
 	return total
 }
 
-// cutParts is keptParts without the line that says the text was cut: cut says
-// it was, past budget bytes.
+// cutParts keeps the first budget bytes of the text of parts, with a
+// placeholder for an image or a file among them; cut says there was more.
 func cutParts(parts []models.ContentPart, budget int) (out []models.ContentPart, cut bool) {
 	used := 0
 	for _, part := range parts {

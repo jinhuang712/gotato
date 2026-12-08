@@ -49,8 +49,8 @@ func (s *researchStream) Recv(context.Context) (models.ModelEvent, error) {
 func (*researchStream) Close() error { return nil }
 
 // Compact closes the old part of a Session into a Segment: the user's Messages
-// and each reply word for word, one line per tool call, and none of the tool
-// results. The next request holds the Segment in their place, and the Agent
+// and each reply word for word, one line per tool call since no Recap is
+// written, and none of the tool results. The next request holds the Segment in their place, and the Agent
 // can read the originals back.
 func ExampleRunner_Compact() {
 	ctx := context.Background()

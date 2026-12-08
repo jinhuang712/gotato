@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
@@ -13,7 +14,7 @@ import (
 
 // readResultInput is the input of read_result.
 type readResultInput struct {
-	Ref  string `json:"ref" description:"a ref from the conversation: result:call_9a2 for a tool result, from a tool call line or from the line that says a result was cut; msg:<id> for a message a segment kept"`
+	Ref  string `json:"ref" description:"a ref from the conversation: calls:3.2 for the tool calls made at one place of a segment; result:call_9a2 for one of them, or for a result that was cut; msg:<id> for a message"`
 	Page int    `json:"page,omitempty" description:"the page to read, from 1; a long result is read page by page"`
 }
 
@@ -29,8 +30,8 @@ type readResultInput struct {
 // goes into a request.
 func (r ReadBack) resultTool() models.Tool {
 	tool, err := models.NewFuncTool(ref.ReadResult,
-		"Returns the full text of one tool result or one message by its ref, such as result:call_9a2 or msg:m12, page by page. "+
-			"Use it with a ref in a segment's tool call line or after a message, or with the ref in the line that says a result was cut.",
+		"Returns what a ref in this conversation stands for, page by page: calls:3.2 lists the tool calls a segment left out, each with the ref of its result; "+
+			"result:call_9a2 returns one tool result, with its call when a segment left it out; msg:m12 returns one message whole.",
 		r.readResult)
 	if err != nil {
 		panic(err)
@@ -43,9 +44,12 @@ func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, e
 	if !ok {
 		// The zero Ref asks the Originals what there is to read.
 		_, err := r.Originals.Ref(ctx, ref.Ref{})
-		return "", readErrorf("%q is not a ref of a result or a message; a ref looks like %s<call_id> or %s<message_id>%s", in.Ref, ref.ResultPrefix, ref.MessagePrefix, hintOf(err))
+		return "", readErrorf("%q is not a ref; a ref looks like %s<call_id>, %s<message_id> or %s<segment>.<group>%s", in.Ref, ref.ResultPrefix, ref.MessagePrefix, ref.CallsPrefix, hintOf(err))
 	}
 	name := parsed.String()
+	if parsed.Kind == ref.KindCalls {
+		return r.readCalls(ctx, parsed, in.Page)
+	}
 	found, err := r.Originals.Ref(ctx, parsed)
 	switch {
 	case errors.Is(err, ErrRemoved):
@@ -56,7 +60,7 @@ func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, e
 		return "", readErrorf("%s could not be read", name)
 	}
 	if found.ToolResult != nil {
-		return r.readPage("Result", name, toolResultText(found), in.Page)
+		return r.readPage("Result", name, callText(found)+toolResultText(found), in.Page)
 	}
 	var parts []string
 	for _, part := range found.Parts {
@@ -67,9 +71,50 @@ func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, e
 	return r.readPage("Message ("+string(found.Role)+")", name, strings.Join(parts, "\n"), in.Page)
 }
 
-// readPage returns one page of body, with the line that says which page it is
-// and how to read the next.
+// readCalls lists the Tool calls of a group, a line each with the ref of its
+// result, from the Messages the Segment closed over.
+func (r ReadBack) readCalls(ctx context.Context, calls ref.Ref, page int) (string, error) {
+	number, group, _ := calls.Group()
+	if _, err := r.findRef(number); err != nil {
+		return "", err
+	}
+	messages, complete, err := r.readOriginals(ctx, number)
+	if err != nil {
+		return "", err
+	}
+	if !complete {
+		// The groups are counted from the Segment's first Message.
+		return fmt.Sprintf("%s was removed from the Record, at least in part, so only what the conversation keeps of it is left.", calls), nil
+	}
+	groups := callGroups(messages)
+	if group < 1 || group > len(groups) {
+		return "", readErrorf("segment %d has %d groups of tool calls; there is no %s", number, len(groups), calls)
+	}
+	lines := make([]string, len(groups[group-1]))
+	for i, line := range groups[group-1] {
+		lines[i] = strings.TrimPrefix(renderLine(line, time.UTC), noClock+" ")
+	}
+	return r.readPage("Tool calls", calls.String(), strings.Join(lines, "\n"), page)
+}
+
+// callText is the line of the Tool call a result answers, with its arguments
+// whole, when the Originals gave it: the Context no longer holds that call.
+func callText(result models.Message) string {
+	if len(result.ToolCalls) == 0 {
+		return ""
+	}
+	call := result.ToolCalls[0]
+	return "[call " + toolLabel(call.ToolID, string(call.ID)) + "] " + cutArgsFull(call.Arguments) + "\n"
+}
+
+// readPage returns one page of the body a ref names, with the line that says
+// which page it is and how to read the next.
 func (r ReadBack) readPage(kind, name, body string, page int) (string, error) {
+	return r.pageOf(kind, name, body, page, fmt.Sprintf("%s(ref=%q", ref.ReadResult, name))
+}
+
+// pageOf is readPage for a body that the call more, less its page, reads.
+func (r ReadBack) pageOf(kind, name, body string, page int, more string) (string, error) {
 	page = max(page, 1)
 	limit := r.PageBytes()
 	pages := text.Paginate(text.SplitLines(body, limit), limit)
@@ -80,7 +125,7 @@ func (r ReadBack) readPage(kind, name, body string, page int) (string, error) {
 	fmt.Fprintf(&b, "%s %s, %d bytes. Page %d of %d.\n", kind, name, len(body), page, len(pages))
 	b.WriteString(strings.Join(pages[page-1], "\n"))
 	if page < len(pages) {
-		fmt.Fprintf(&b, "\nMore: %s(ref=%q, page=%d).", ref.ReadResult, name, page+1)
+		fmt.Fprintf(&b, "\nMore: %s, page=%d).", more, page+1)
 	} else {
 		fmt.Fprintf(&b, "\nEnd of %s.", name)
 	}

@@ -130,7 +130,9 @@ func (c *cli) newRuntime(flags modelFlags) (*cliRuntime, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt.config = host.Config{Store: st, Profiles: rt.profiles, DefaultAgent: defaultAgent, TimeAwayAfter: timeAway}
+	// A command ends with its Run, so the next one compacts first; serve sets its own.
+	warm := host.WarmPolicy{NoIdleCompaction: true}
+	rt.config = host.Config{Store: st, Profiles: rt.profiles, DefaultAgent: defaultAgent, TimeAwayAfter: timeAway, Warm: warm}
 	runner, err := host.New(rt.config)
 	if err != nil {
 		return nil, err

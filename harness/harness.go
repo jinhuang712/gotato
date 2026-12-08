@@ -112,7 +112,10 @@ type Harness struct {
 	lastEnded map[string]models.RunID
 	// stops holds the letter of each Session's last Run that was stopped or
 	// gone back past, made at the first.
-	stops      map[string]stopLetter
+	stops map[string]stopLetter
+	// closed holds the Segments of each Session that closed with no Run in
+	// flight, for the letters of its next Run, made at the first.
+	closed     map[string][]core.Segment
 	ended      map[string]chan struct{}
 	registered map[string]registeredProfile
 	keySeen    bool

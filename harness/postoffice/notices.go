@@ -1,9 +1,12 @@
 package postoffice
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // NoticeModelChanged is the kind of the notice that tells a model it took a
@@ -17,6 +20,13 @@ const NoticeRunStopped = "run_stopped"
 // NoticeSessionRewound is the kind of the notice that tells a model the
 // conversation went back, and that what the tools changed did not.
 const NoticeSessionRewound = "session_rewound"
+
+// NoticeSegmentClosed is the kind of the notice that tells a model which files,
+// skills and background tasks a compaction took out of its sight.
+const NoticeSegmentClosed = "segment_closed"
+
+// mostFiles is how many changed files the notice of a closed Segment names.
+const mostFiles = 40
 
 // sessionRewoundText is what a model reads after the conversation went back:
 // what happened, and no advice.
@@ -105,6 +115,39 @@ var table = []Row{
 		Kind: NoticeSessionRewound, Writer: WriterHarness, Event: core.EventKindSessionRewound,
 		When: "the Session went back past a tool call, or was forked from before one",
 	},
+	{
+		Kind: NoticeSegmentClosed, Writer: WriterHarness, Event: core.EventKindSegmentClosed,
+		When: "a Segment closed over a changed file or a loaded skill, or while a background task ran",
+	},
+}
+
+// SegmentClosed builds the letter that tells a model what it worked with in the
+// Segment that closed: the files it changed, the skills it loaded and the
+// background tasks that run now. It reports false when there are none. The
+// Segment is named, so the letter stays true once a later one follows.
+func SegmentClosed(sessionID string, segment int, files, skills []string, tasks []contract.TaskInfo) (Letter, bool) {
+	var said []string
+	if len(files) > 0 {
+		named, more := files[:min(len(files), mostFiles)], ""
+		if len(files) > len(named) {
+			more = fmt.Sprintf(" and %d more", len(files)-len(named))
+		}
+		said = append(said, "Files changed in it: "+strings.Join(named, ", ")+more+".")
+	}
+	if len(skills) > 0 {
+		said = append(said, "Skills loaded in it, whose text is not shown any more: "+strings.Join(skills, ", ")+".")
+	}
+	if len(tasks) > 0 {
+		running := make([]string, len(tasks))
+		for i, task := range tasks {
+			running[i] = task.ID + " (" + task.Command + "), output in " + task.Log
+		}
+		said = append(said, "Background tasks that ran when it closed: "+strings.Join(running, "; ")+".")
+	}
+	if len(said) == 0 {
+		return Letter{}, false
+	}
+	return Letter{SessionID: sessionID, Kind: NoticeSegmentClosed, Text: fmt.Sprintf("Segment %d closed. %s", segment, strings.Join(said, " "))}, true
 }
 
 // Table returns every kind of notice, in the order the table lists them.

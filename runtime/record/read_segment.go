@@ -25,8 +25,9 @@ const wholeArgsChars = 1 << 30
 
 // readSegmentInput is the input of read_segment.
 type readSegmentInput struct {
-	Segment int `json:"segment" description:"the number of the segment, as in <segment n=\"3\">; for a merged segment such as n=\"1-3\", the number of one of the segments it merged"`
-	Page    int `json:"page,omitempty" description:"the page to read, from 1; a long segment is read page by page"`
+	Segment int    `json:"segment,omitempty" description:"the number of the segment, as in <segment n=\"3\">; for a merged segment such as n=\"1-3\", the number of one of the segments it merged. With find, leave it out to search them all"`
+	Find    string `json:"find,omitempty" description:"a text to look for, in any case; returns the lines that hold it, each with the ref of its message or tool result"`
+	Page    int    `json:"page,omitempty" description:"the page to read, from 1; a long segment is read page by page"`
 }
 
 // segmentTool returns the read_segment tool. It reads a Segment's Messages
@@ -45,7 +46,7 @@ type readSegmentInput struct {
 func (r ReadBack) segmentTool() models.Tool {
 	tool, err := models.NewFuncTool(ref.ReadSegment,
 		"Returns the messages of a segment of this conversation word for word, tool calls and tool results included, as they were before the segment was closed or merged. "+
-			"Use it when a recap leaves out a detail you need, such as an ID or a number a tool returned.",
+			"With find it searches the segments instead. Use it when the conversation leaves out a detail you need, such as a number a tool returned.",
 		r.readSegment)
 	if err != nil {
 		panic(err)
@@ -80,6 +81,9 @@ func refsOf(segments []core.Segment) (refs []segmentRef, merged map[int][]int) {
 }
 
 func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string, error) {
+	if strings.TrimSpace(in.Find) != "" {
+		return r.findText(ctx, in)
+	}
 	found, err := r.findRef(in.Segment)
 	if err != nil {
 		return "", err

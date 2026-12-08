@@ -194,7 +194,7 @@ func (a *AutoCompactor) compactCall(pending core.PendingTurn, why core.Compactio
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
 	}
-	// The budget of the Segments is half the lower ceiling, or the default. On an
+	// The budget of the Segments is a part of the lower ceiling, or the default. On an
 	// overflow the limit the refusal names, if any, sizes it too.
 	budget := a.compactor.effectiveBudget()
 	if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {

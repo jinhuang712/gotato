@@ -6,7 +6,7 @@ A Session grows with every Turn, and the model can read only so much. Compaction
 - A compaction closes the Messages since the last Checkpoint, less a kept tail, into a Segment; one batch writes the Segment and a Checkpoint.
 - Code builds the Segment; the model writes only the Recap, which may be absent.
 - Past their budget, the oldest Segments merge. A failed compaction never half-writes.
-- What a Segment leaves out stays readable: each line carries a ref, and `read_result` returns the original from the Record.
+- What a Segment leaves out stays readable: a ref stands for it, and `read_result` returns the original from the Record.
 - A fixed frame, `record.Compactor`, runs the steps and alone writes. A user replaces a step, and the frame keeps every guarantee whatever the step returns.
 
 ## The Record over time
@@ -103,34 +103,38 @@ after    [Seg 1-3, one Recap][Seg 4][Seg 5] tail
           └─ new bytes ─────┘ └─ unchanged ─┘
 ```
 
-Each Segment costs tokens every Turn, so past their budget the oldest are folded into one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were.
+The merged Segment keeps the user's messages, the newest up to a quarter of the budget, and the Recap stands for the rest. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
+
+Each Segment costs tokens every Turn, so past their budget the oldest become one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were.
 
 ## What a Segment keeps, and the way back
 
-A Segment shows the user's messages, each Run's final reply and one line per tool call. Each line names what it stands for, so the model can ask for one item.
+A Segment shows the user's messages, each Run's final reply and the Recap. One ref stands for the tool calls between two of them, so the work takes no room and can still be reached step by step.
 
 ```text
-10:02 payments.get_batch {"batch_id":"B-1"} → ok [result:c1]     result:<call_id>
 Some charges in last night's batch failed. Why?
-<segment n="1">  ref msg:m01  </segment>                          msg:<message_id>
+2 calls [calls:1.1]                       calls:<segment>.<group>
+  └ read_result lists them:  payments.get_batch {"batch_id":"B-1"} → ok [result:c1]
+      └ read_result returns the call and its whole result    result:<call_id>
+3 of 412 failed.
 ```
 
 The table shows what the default Builder, `CodeSegments`, writes for each thing it closes.
 
 | What was closed | What the Segment holds |
 |---|---|
-| a user Message, a Run's final reply | word for word up to a limit, then a line saying the rest is read with `read_segment`; the line `ref msg:<id>` after it |
-| a tool call | one line: time, tool, its arguments cut short, `ok` or the error code, and `[result:<call_id>]`; a repeated call is counted |
-| tool calls past a limit | the first lines, then the rest counted by tool name |
+| a user Message, a Run's final reply | word for word; one past a limit is folded: its start, a line with its ref `msg:<message_id>`, and its end |
+| the tool calls between two of them | with a Recap, their number and one ref |
+| the same with no Recap | the newest of them, one line each: time, tool, its arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
 | an image or a file | a placeholder that names its kind and size |
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
 
-`read_result(ref)` returns the original of either ref, page by page, from the Record, so every instance resolves it alike. Reasoning gets no ref and is not read back. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
+`read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
 
 ## The Recap
 
-The Recap is the one part of a Segment a model writes, and nothing writes it unless the team sets a writer. `ModelRecap` is the Agent's own model: it sends the Context the next call would send, so the provider reads it from the cache, followed by one user message that asks for the Recap and is never stored.
+The Recap is the one part of a Segment a model writes, and nothing writes it unless the team sets a writer. `ModelRecap` is the Agent's own model: it sends the Context the next call would send, so the provider reads it from the cache, followed by one user message that asks for the Recap and is never stored. The request offers the tools, since it is the next call's own, so the ask says that a reply which calls one is thrown away. Its output limit is the model's own, since a model's reasoning counts in it.
 
 The answer keeps five headings, in this order, and may leave out any but the first:
 
@@ -163,7 +167,7 @@ The ceiling is the model's window less a reserve, unless the Agent sets its own.
 
 A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. With no count, as after a compaction, which clears the counts of the Messages it keeps, it is the estimate of the request, its bytes over 4 ([065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)).
 
-The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off. With a soft ceiling the Segments' budget is half of it, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off. The Segments' budget is a quarter of the lower ceiling, and 50K tokens at most, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 

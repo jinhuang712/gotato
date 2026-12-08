@@ -58,6 +58,7 @@ var fileLayer = map[string]int{
 	"segment_render.go": layerFoundation,
 	"tokens.go":         layerFoundation,
 	// build and read-back
+	"find_text.go":     layerSegments,
 	"merge_digest.go":  layerSegments,
 	"originals.go":     layerSegments,
 	"read_result.go":   layerSegments,

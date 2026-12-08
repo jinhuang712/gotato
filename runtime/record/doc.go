@@ -40,8 +40,8 @@
 //
 // History shrinks only through compaction, an explicit and recorded step that
 // closes everything since the last Checkpoint into a Segment (by default built
-// by code: the user's words and each Run's final reply word for word, a line per
-// tool call, and a Recap if a RecapWriter is set) and keeps a tail as it was. The
+// by code: the user's words and each Run's final reply word for word, refs for
+// what is left out, and a Recap if a RecapWriter is set) and keeps a tail as it was. The
 // Messages it closes stay in the store. A Compactor is the frame of that step:
 // it runs its parts in order (a Trigger, a Cutter, a Builder, a RecapWriter and
 // a Picker, each a default a user can replace) over a SegmentStore, and alone
@@ -50,7 +50,7 @@
 // its Checkpoint. Compaction can be invoked directly (Compact) or triggered by
 // AutoCompact, a core.TurnPreparer, before any model call: past a ceiling in
 // tokens, which the model's window gives by default, and once when the provider
-// refuses a request as too long. Segments have a budget too, half the ceiling or
+// refuses a request as too long. Segments have a budget too, a part of the ceiling or
 // defaultSegmentsBudgetTokens with none: when they pass it, a merge merges the
 // oldest into the one merged Segment that opens the Context.
 //

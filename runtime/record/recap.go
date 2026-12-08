@@ -15,9 +15,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// DefaultRecapMaxTokens is the output limit of the model call that writes a
-// Recap. A Recap that is cut off fails, so the limit is high; output not used
-// costs nothing.
+// DefaultRecapMaxTokens is the least output limit of the model call that writes
+// a Recap when none is set: a Model whose own limit is higher keeps it. A Recap
+// that is cut off fails, and a model's reasoning counts in the limit, so it is
+// high; output not used costs nothing.
 const DefaultRecapMaxTokens = 8192
 
 // TruncateRecap is the deterministic writer for tests and for use without a
@@ -85,7 +86,8 @@ type ModelRecap struct {
 	// Model writes the Recap. A Runner fills it with the Agent's model when
 	// it is nil.
 	Model models.Model
-	// MaxTokens is the output limit; 0 means DefaultRecapMaxTokens.
+	// MaxTokens is the output limit; 0 means the Model's own, and at least
+	// DefaultRecapMaxTokens.
 	MaxTokens uint32
 	// Label is the writer's name in the compaction's record; the default is
 	// "model".
@@ -130,6 +132,14 @@ func (m ModelRecap) timeout() time.Duration {
 		return m.Timeout
 	}
 	return core.DefaultLimits().ModelCallDeadline
+}
+
+// maxTokens is the output limit of the model call.
+func (m ModelRecap) maxTokens() uint32 {
+	if m.MaxTokens > 0 {
+		return m.MaxTokens
+	}
+	return max(m.Model.Config().Sampling.MaxTokens, DefaultRecapMaxTokens)
 }
 
 // Name implements RecapWriter.
@@ -182,8 +192,11 @@ func recapAsk(request RecapRequest) string {
 	}
 	return fmt.Sprintf(`%s %s
 until now. It closes this stretch of the conversation as %s. The
-user's messages, your final replies and one line per tool call are kept next
-to it; your reasoning, your intermediate steps and all tool results are not.
+user's messages stay next to it, and your final replies for a while; your
+reasoning, your intermediate steps, the tool calls and their results do not. So
+it must say what was done and found without them, for you to go on from it.
+
+%s
 
 Write in the conversation's language, as short bullet points, under these
 headings. Leave out a heading that has nothing under it.
@@ -191,16 +204,23 @@ headings. Leave out a heading that has nothing under it.
 %s
 
 Leave out the instructions, the tool list and the environment; they are
-sent separately. Do not call tools. Do not address the user. Start with the
-first heading.`, text.RecapAskPrefix, span, number, recapHeadingBlock)
+sent separately. Do not address the user. Start with the first heading.`,
+		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock)
 }
+
+// recapTextOnly keeps a model in the middle of its work from going on with it:
+// the tools are offered, since the request is the next call's own.
+const recapTextOnly = `Reply with text only, whatever your instructions say about tools: no tool runs
+now, and a reply that calls one is thrown away. Do not go on with the work and
+do not report its state; the next message comes after this recap.`
 
 // recapHeadingBlock is the list of the five headings that every ask for a
 // Recap carries.
 const recapHeadingBlock = `## What happened     what the user asked for, and what was done
 ## Key facts         what the tools returned that still matters; copy IDs,
                      numbers, names, times and error codes exactly
-## Decisions         what the user or you decided, and why
+## Decisions         what the user or you decided, and why; what was tried and
+                     did not work
 ## Open items        what was promised, asked for, or left unfinished
 ## Where it stands   only while a task is still running: the step it is on
                      and the next one`
@@ -222,13 +242,12 @@ func mergeRecapAsk(request MergeRequest) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `%[3]s the recaps below. They close the oldest stretch of the
 conversation, segments %[1]s, and your recap takes their place. The user's
-messages, your final replies and the tool results of those segments stay in
-the record, and read_segment(n) returns segment n in full, for n in %[1]s.
+messages stay next to it. Your replies and the tool results of those segments
+stay in the record, and read_segment(n) returns segment n in full, for n in %[1]s.
 The recaps may carry refs, such as result:call_9a2 for a tool result or msg:m12
 for a message; read_result(ref) returns the original of one. Keep a ref next to
-what you state from it, exactly as written, and do not invent one. Only your
-recap is kept in this conversation, so it must carry what a later question
-needs.
+what you state from it, exactly as written, and do not invent one. Your recap
+must carry what a later question needs.
 
 Write in the conversation's language, as short bullet points, under these
 headings. Leave out a heading that has nothing under it.
@@ -311,7 +330,7 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err := m.validate(); err != nil {
 		return models.Message{}, err
 	}
-	request, err := recapModelRequest(recap, m.MaxTokens)
+	request, err := recapModelRequest(recap, m.maxTokens())
 	if err != nil {
 		return models.Message{}, err
 	}
@@ -339,7 +358,7 @@ func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (
 	if err := m.validate(); err != nil {
 		return models.Message{}, err
 	}
-	return m.complete(ctx, mergeRecapModelRequest(request, m.MaxTokens))
+	return m.complete(ctx, mergeRecapModelRequest(request, m.maxTokens()))
 }
 
 // complete sends request and reads the Recap from the reply.

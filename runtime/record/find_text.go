@@ -1,0 +1,111 @@
+package record
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jinhuang712/gotato/core/ref"
+	"github.com/jinhuang712/gotato/models"
+)
+
+const (
+	// foundLinesPerText is how many lines one Message or Tool Result gives a
+	// search, so one long log does not fill the answer.
+	foundLinesPerText = 5
+	// foundLineBytes is how much of a line a search shows, around what it found.
+	foundLineBytes = 300
+)
+
+// findText searches the originals of one Segment, or of every Segment the
+// Context stands for, for in.Find. Each line it returns names the Segment and
+// the ref that reads the whole.
+func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, error) {
+	numbers := []int{in.Segment}
+	if in.Segment == 0 {
+		segments, _ := r.segments()
+		numbers = numbersOf(segments)
+	}
+	var lines []string
+	gone := false
+	for _, number := range numbers {
+		found, complete, err := r.findInSegment(ctx, number, strings.ToLower(strings.TrimSpace(in.Find)))
+		if err != nil {
+			return "", err
+		}
+		gone = gone || !complete
+		lines = append(lines, found...)
+	}
+	body := strings.Join(lines, "\n")
+	if len(lines) == 0 {
+		body = "No line of the segments holds it."
+	}
+	if gone {
+		body += "\nSome messages were removed from the Record and could not be searched."
+	}
+	more := fmt.Sprintf("%s(find=%q", ref.ReadSegment, in.Find)
+	if in.Segment != 0 {
+		more += fmt.Sprintf(", segment=%d", in.Segment)
+	}
+	return r.pageOf("Search for", fmt.Sprintf("%q", in.Find), body, in.Page, more)
+}
+
+// findInSegment returns the lines of one Segment's originals that hold want, and
+// whether the originals are all there.
+func (r ReadBack) findInSegment(ctx context.Context, number int, want string) (lines []string, complete bool, err error) {
+	if _, err := r.findRef(number); err != nil {
+		return nil, false, err
+	}
+	messages, complete, err := r.readOriginals(ctx, number)
+	for _, message := range messages {
+		lines = append(lines, foundIn(number, message, want)...)
+	}
+	return lines, complete, err
+}
+
+// foundIn returns the lines of a Message that hold want, which is in lower
+// case, each after its Segment, whose words they are and their ref.
+func foundIn(number int, message models.Message, want string) []string {
+	var out []string
+	add := func(label string, from ref.Ref, body string) {
+		found := 0
+		for line := range strings.Lines(body) {
+			at := strings.Index(strings.ToLower(line), want)
+			if at < 0 {
+				continue
+			}
+			if found++; found > foundLinesPerText {
+				out = append(out, fmt.Sprintf("segment %d [%s] more lines in %s", number, label, from))
+				return
+			}
+			out = append(out, fmt.Sprintf("segment %d [%s] %s: %s", number, label, from, escapeLine(around(oneLine(line), want))))
+		}
+	}
+	if result := message.ToolResult; result != nil {
+		add("tool", ref.Result(string(result.CallID)), toolResultText(message))
+		return out
+	}
+	var text []string
+	for _, part := range message.Parts {
+		text = append(text, textOfPart(part))
+	}
+	add(string(message.Role), ref.Message(string(message.ID)), strings.Join(text, "\n"))
+	for _, call := range message.ToolCalls {
+		add("call "+toolLabel(call.ToolID, string(call.ID)), ref.Result(string(call.ID)), cutArgsFull(call.Arguments))
+	}
+	return out
+}
+
+// around returns the part of line around want, at most foundLineBytes of it.
+func around(line, want string) string {
+	if len(line) <= foundLineBytes {
+		return line
+	}
+	at := max(strings.Index(strings.ToLower(line), want), 0)
+	from := min(max(at-(foundLineBytes-len(want))/2, 0), len(line)-foundLineBytes)
+	for from > 0 && !utf8.RuneStart(line[from]) {
+		from--
+	}
+	return "…" + cutRunes(line[from:], foundLineBytes) + "…"
+}

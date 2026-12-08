@@ -239,6 +239,7 @@ func (h *Harness) forget(id string) {
 	delete(h.sessions, id)
 	delete(h.lastEnded, id)
 	delete(h.stops, id)
+	delete(h.closed, id)
 }
 
 // isNotFound reports whether err says a Session does not exist.

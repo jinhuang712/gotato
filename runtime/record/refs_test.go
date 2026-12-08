@@ -63,7 +63,7 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 	body := bigBody(record.DefaultPageBytes - 1000) // under one page: not spilled
 	f.commit(models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{CallID: "big1", Status: models.ToolResultStatusOK},
 		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: body}}}, 3)
-	long := strings.Repeat("word ", 5000) // 25000 bytes, past the 8000 a Segment keeps
+	long := strings.Repeat("word ", 5000) // 25000 bytes, past the 4000 a Segment keeps whole
 	f.commit(func() models.Message {
 		m := models.AssistantMessage(long)
 		m.RunID, m.StopReason, m.ID = "r1", models.StopReasonEndTurn, "final1"
@@ -77,6 +77,8 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 	if text := dump(f.rec.Segments()[0].Messages); !strings.Contains(text, "[result:big1]") || !strings.Contains(text, "ref msg:final1") {
 		t.Fatalf("Segment = %s", text)
 	}
+	// The Segment shows neither the call nor its result, so the ref returns both.
+	whole := "[call demo.read] {}\n" + body
 	var got strings.Builder
 	for page := 1; ; page++ {
 		out, err := f.read("result:big1", page)
@@ -84,7 +86,7 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 			t.Fatal(err)
 		}
 		head, rest, _ := strings.Cut(out, "\n")
-		if !strings.HasPrefix(head, fmt.Sprintf("Result result:big1, %d bytes.", len(body))) {
+		if !strings.HasPrefix(head, fmt.Sprintf("Result result:big1, %d bytes.", len(whole))) {
 			t.Fatalf("head = %q", head)
 		}
 		before, _, ok := strings.CutLast(rest, "\nMore: ")
@@ -94,8 +96,8 @@ func TestARefReadsAnUnspilledResultAndACutMessageWhole(t *testing.T) {
 		}
 		got.WriteString(before + "\n")
 	}
-	if strings.TrimRight(got.String(), "\n") != strings.TrimRight(body, "\n") {
-		t.Errorf("the pages hold %d bytes, the result %d", got.Len(), len(body))
+	if strings.TrimRight(got.String(), "\n") != strings.TrimRight(whole, "\n") {
+		t.Errorf("the pages hold %d bytes, the call and its result %d", got.Len(), len(whole))
 	}
 	out, err := f.read("msg:final1", 1)
 	if err != nil || !strings.Contains(out, "Message (assistant)") || !strings.Contains(out, strings.Repeat("word ", 100)) {

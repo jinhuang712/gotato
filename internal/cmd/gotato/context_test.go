@@ -154,12 +154,12 @@ func TestContextCompactMergesTheOldestSegmentsPastTheDefaultBudget(t *testing.T)
 			BudgetTokens int    `json:"budget_tokens"`
 		} `json:"merge"`
 	}
-	// Each Run is a question of about 2K tokens and the echo of it; the default
+	// Each Run is a question just under 1K tokens, so it is not folded, and the echo of it; the default
 	// tail keeps the latest Run, so each compaction closes the Run before.
-	long := strings.Repeat("a long question about the batch ", 250)
+	long := strings.Repeat("a long question about the batch ", 120)
 	var merged *answer
 	mergedAt := 0
-	for run := 1; run <= 10; run++ {
+	for run := 1; run <= 18; run++ {
 		h.ok("run", "--session", id, "--model", "echo", "--quiet", long)
 		if run == 1 {
 			continue
@@ -185,11 +185,11 @@ func TestContextCompactMergesTheOldestSegmentsPastTheDefaultBudget(t *testing.T)
 			}
 		}
 	}
-	// Eight Segments of about 4.1K tokens pass 32K; the merge takes the oldest
-	// down to half the budget, and the ninth Segment then fits.
-	if merged == nil || mergedAt != 8 || !merged.Merge.Merged || merged.Merge.Segment != 9 || len(merged.Merge.Replaced) < 2 || merged.Merge.Replaced[0] != 1 ||
+	// Sixteen Segments of about 2K tokens pass 32K; the merge takes the oldest
+	// down to half the budget, and the next Segment then fits.
+	if merged == nil || mergedAt != 16 || !merged.Merge.Merged || merged.Merge.Segment != 17 || len(merged.Merge.Replaced) < 2 || merged.Merge.Replaced[0] != 1 ||
 		merged.Merge.Recap != "digest" || merged.Merge.BudgetTokens != 32000 {
-		t.Fatalf("the eighth compaction did not merge the oldest: %+v at %d", merged, mergedAt)
+		t.Fatalf("compaction 16 did not merge the oldest: %+v at %d", merged, mergedAt)
 	}
 	var report inspected
 	h.mustJSON(h.ok("context", "inspect", id, "--json"), &report)
@@ -204,7 +204,7 @@ func TestContextCompactMergesTheOldestSegmentsPastTheDefaultBudget(t *testing.T)
 		} `json:"compactions"`
 	}
 	h.mustJSON(h.ok("session", "show", id, "--json"), &doc)
-	if n := len(doc.Compactions); n != 10 || doc.Compactions[8].Segment != 9 || len(doc.Compactions[8].Merged) < 2 || doc.Compactions[9].Segment != 10 {
-		t.Fatalf("compactions = %+v, want eight closings, the merge, and one more closing", doc.Compactions)
+	if n := len(doc.Compactions); n != 18 || doc.Compactions[16].Segment != 17 || len(doc.Compactions[16].Merged) < 2 || doc.Compactions[17].Segment != 18 {
+		t.Fatalf("compactions = %+v, want 16 closings, the merge, and one more closing", doc.Compactions)
 	}
 }

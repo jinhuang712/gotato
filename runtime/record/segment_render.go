@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,11 +16,14 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// noClock is the time of a tool call line whose time is not known.
+const noClock = "--:--"
+
 // renderLine writes a tool call as one line. The arguments are quoted as text
 // inside <tool_calls>, so they pass through EscapeTags: an argument holding
 // the end of the tag could end the block early.
 func renderLine(line callLine, loc *time.Location) string {
-	clock := "--:--"
+	clock := noClock
 	if !line.At.IsZero() {
 		clock = line.At.In(loc).Format("15:04")
 	}
@@ -47,10 +50,26 @@ func renderLine(line callLine, loc *time.Location) string {
 
 // callLine is a tool call line with the refs of the Tool Results it stands for,
 // one for each call it counts. The refs are only rendered: a Segment's data
-// (core.ToolCallLine) is unchanged.
+// (core.ToolCallLine) does not hold them.
 type callLine struct {
 	core.ToolCallLine
 	refs []string
+}
+
+// metaRef is the ContentPart.Metadata key that holds the ref of what a Part of a
+// Segment stands for: a reply it keeps, a Message it folded or a group of tool
+// calls. The next merge reads it, and it is not sent.
+const metaRef = "gotato.ref"
+
+// withRef returns part with the ref of what it stands for.
+func withRef(part models.ContentPart, r ref.Ref) models.ContentPart {
+	meta := maps.Clone(part.Metadata)
+	if meta == nil {
+		meta = map[string]string{}
+	}
+	meta[metaRef] = r.String()
+	part.Metadata = meta
+	return part
 }
 
 // refPartOf is the part that ends a kept user Message or final reply in a
@@ -95,58 +114,13 @@ func cutArgs(arguments []byte, limit int) string {
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// limitLines keeps the first limit lines of the Segment's tool call blocks
-// and counts the calls past them by tool name, on one line at the end of the
-// last block that shows a call.
-func limitLines(items []item, limit int) {
-	shown := 0
-	last := -1
-	over := map[string]int{}
-	for i := range items {
-		if !items[i].isCalls {
-			continue
-		}
-		keep := capLines(items[i].lines, limit-shown, over)
-		shown += len(keep)
-		items[i].lines = keep
-		if len(keep) > 0 {
-			last = i
-		}
+// showNewest marks the newest limit lines of the Segment's groups of tool calls
+// as shown: the newest say where the work stands.
+func showNewest(items []item, limit int) {
+	for i := range slices.Backward(items) {
+		items[i].shown = min(len(items[i].lines), limit)
+		limit -= items[i].shown
 	}
-	if len(over) == 0 || last < 0 {
-		return
-	}
-	items[last].overflow = overflowLine(over)
-}
-
-// capLines keeps the first room of lines and counts the rest in over, by tool
-// name.
-func capLines(lines []callLine, room int, over map[string]int) []callLine {
-	if len(lines) <= room {
-		return lines
-	}
-	keep := lines[:max(room, 0)]
-	for _, line := range lines[len(keep):] {
-		over[line.ToolID] += max(line.Count, 1)
-	}
-	return keep
-}
-
-// overflowLine counts the calls past the cap of a Segment's tool call lines,
-// over, by tool name.
-func overflowLine(over map[string]int) string {
-	names := make([]string, 0, len(over))
-	for name := range over {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	counts := make([]string, 0, len(names))
-	total := 0
-	for _, name := range names {
-		counts = append(counts, fmt.Sprintf("%s ×%d", text.EscapeTags(oneLine(name)), over[name]))
-		total += over[name]
-	}
-	return fmt.Sprintf("… %d more calls: %s", total, strings.Join(counts, ", "))
 }
 
 // cutRunes returns the first n bytes of s, less a rune cut in half.
@@ -204,13 +178,13 @@ func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
 func numberAttr(number int) [][2]string { return [][2]string{{"n", fmt.Sprint(number)}} }
 
 // item is one piece of a Segment, in order: a user Message, a final reply, or
-// a block of tool call lines.
+// a group of tool call lines, of which the last shown are written out.
 type item struct {
-	isCalls  bool
-	role     models.Role
-	parts    []models.ContentPart
-	lines    []callLine
-	overflow string
+	isCalls bool
+	role    models.Role
+	parts   []models.ContentPart
+	lines   []callLine
+	shown   int
 }
 
 // statusUnanswered is the status of a call the closed Messages hold no result

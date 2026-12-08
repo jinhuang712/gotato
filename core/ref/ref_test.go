@@ -13,6 +13,15 @@ func TestRefForm(t *testing.T) {
 	if got := ref.Message("m1").String(); got != "msg:m1" {
 		t.Errorf("Message = %q", got)
 	}
+	if got := ref.Calls(3, 2).String(); got != "calls:3.2" {
+		t.Errorf("Calls = %q", got)
+	}
+	if segment, group, ok := ref.Calls(3, 2).Group(); segment != 3 || group != 2 || !ok {
+		t.Errorf("Group = %d, %d, %v", segment, group, ok)
+	}
+	if _, _, ok := ref.Message("3.2").Group(); ok {
+		t.Error("a Message has a group")
+	}
 	if got := (ref.Ref{}).String(); got != "" {
 		t.Errorf("zero Ref = %q", got)
 	}
@@ -27,6 +36,7 @@ func TestParse(t *testing.T) {
 		"  result:c2 ": ref.Result("c2"),
 		"msg:m1":       ref.Message("m1"),
 		"\tmsg:m-2\n":  ref.Message("m-2"),
+		"calls:3.2":    ref.Calls(3, 2),
 	} {
 		got, ok := ref.Parse(in)
 		if !ok || got != want {
@@ -36,7 +46,7 @@ func TestParse(t *testing.T) {
 			t.Errorf("Parse(String(%v)) = %v, %v", got, again, ok)
 		}
 	}
-	for _, in := range []string{"", "result:", "msg:", "c1", "Result:c1", "ref msg:m1"} {
+	for _, in := range []string{"", "result:", "msg:", "c1", "Result:c1", "ref msg:m1", "calls:", "calls:3", "calls:a.b"} {
 		if got, ok := ref.Parse(in); ok {
 			t.Errorf("Parse(%q) = %v, want no ref", in, got)
 		}

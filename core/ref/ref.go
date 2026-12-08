@@ -2,15 +2,19 @@
 // digest or Recap and the preview of a spilled Tool Result carry to name one
 // original that stays readable in the Record.
 //
-// A ref is `result:<call_id>` for a Tool Result and `msg:<message_id>` for a
-// Message. It is a contract, not a helper: a Segment carries its refs for as
+// A ref is `result:<call_id>` for a Tool Result, `msg:<message_id>` for a
+// Message and `calls:<segment>.<group>` for the Tool calls made at one place of
+// a Segment. It is a contract, not a helper: a Segment carries its refs for as
 // long as the Record lives, so the form never changes, and a reader of
 // refs (the read_result tool, a user's own) and a writer (a Builder, the
 // core's spill) agree on it through this package. It imports only the
 // standard library.
 package ref
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // The IDs of the two built-in tools that read originals back. A Segment names
 // them in its text, so they cannot be renamed.
@@ -23,7 +27,7 @@ const (
 	ReadSegment = "read_segment"
 )
 
-// The prefixes of the two forms of a ref.
+// The prefixes of the forms of a ref.
 const (
 	// ResultPrefix starts the ref of a Tool Result, `result:<call_id>`.
 	ResultPrefix = "result:"
@@ -32,6 +36,10 @@ const (
 	// shares, not by an Entry number, which means something only in the
 	// Record that wrote it.
 	MessagePrefix = "msg:"
+	// CallsPrefix starts the ref of a group of Tool calls,
+	// `calls:<segment>.<group>`: the calls a Segment closed between two of
+	// the Messages it kept. A fork keeps the numbers of its parent's Segments.
+	CallsPrefix = "calls:"
 )
 
 // Kind says what a Ref names.
@@ -42,12 +50,16 @@ const (
 	KindResult Kind = iota + 1
 	// KindMessage is a user or assistant Message, named by its ID.
 	KindMessage
+	// KindCalls is a group of Tool calls, named by its Segment and its place
+	// in it.
+	KindCalls
 )
 
 // Ref names one original in the Record.
 type Ref struct {
 	Kind Kind
-	// ID is the call ID of a KindResult and the Message ID of a KindMessage.
+	// ID is the call ID of a KindResult, the Message ID of a KindMessage and
+	// `<segment>.<group>` of a KindCalls.
 	ID string
 }
 
@@ -57,14 +69,34 @@ func Result(call string) Ref { return Ref{Kind: KindResult, ID: call} }
 // Message returns the ref of the Message with ID id.
 func Message(id string) Ref { return Ref{Kind: KindMessage, ID: id} }
 
-// String writes the ref in its one form, `result:<id>` or `msg:<id>`. The zero
-// Ref is the empty string.
+// Calls returns the ref of the group of Tool calls numbered group, from 1, of
+// the Segment numbered segment.
+func Calls(segment, group int) Ref {
+	return Ref{Kind: KindCalls, ID: strconv.Itoa(segment) + "." + strconv.Itoa(group)}
+}
+
+// Group returns the Segment and the group a KindCalls names, and false for
+// another Ref or an ID that is not two numbers.
+func (r Ref) Group() (segment, group int, ok bool) {
+	first, second, found := strings.Cut(r.ID, ".")
+	segment, err := strconv.Atoi(first)
+	group, err2 := strconv.Atoi(second)
+	if r.Kind != KindCalls || !found || err != nil || err2 != nil {
+		return 0, 0, false
+	}
+	return segment, group, true
+}
+
+// String writes the ref in its one form, such as `result:<id>`. The zero Ref is
+// the empty string.
 func (r Ref) String() string {
 	switch r.Kind {
 	case KindResult:
 		return ResultPrefix + r.ID
 	case KindMessage:
 		return MessagePrefix + r.ID
+	case KindCalls:
+		return CallsPrefix + r.ID
 	}
 	return ""
 }
@@ -78,6 +110,11 @@ func Parse(s string) (Ref, bool) {
 	}
 	if id, ok := strings.CutPrefix(s, MessagePrefix); ok && id != "" {
 		return Message(id), true
+	}
+	if id, ok := strings.CutPrefix(s, CallsPrefix); ok {
+		calls := Ref{Kind: KindCalls, ID: id}
+		_, _, ok = calls.Group()
+		return calls, ok
 	}
 	return Ref{}, false
 }

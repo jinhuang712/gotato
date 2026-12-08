@@ -114,8 +114,9 @@ type Result struct {
 
 // Compact closes everything since the last Checkpoint, less a kept tail, into
 // a Segment built by the Compactor's Builder (by default the user's Messages and
-// each Run's final reply word for word, one line per tool call, and the Recap
-// the Compactor's writer writes, if any). It appends the Segment (a
+// each Run's final reply word for word, an over-long one folded, and then one
+// ref for the tool calls between two of them and the Recap the Compactor's
+// writer writes, or a line per tool call with no Recap). It appends the Segment (a
 // segment_closed Entry) and the Checkpoint that lists it (the compaction_ended
 // Event) in one step, between a compaction_started and, when the write fails,
 // a compaction_failed. The Messages it closes stay in the store, and a load
@@ -200,6 +201,7 @@ func (c compactCall) segmentOf(closed []models.Message, info SegmentInfo, loaded
 	if err != nil {
 		return core.Segment{}, err
 	}
+	built.Number = info.Number
 	if err := checkSegment(built, closed); err != nil {
 		return core.Segment{}, err
 	}

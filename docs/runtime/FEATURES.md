@@ -63,14 +63,14 @@ Features
 │   │   ├── ✅ F5.1.1: The Record is never rewritten
 │   │   ├── ✅ F5.1.2: A Segment is written once — the cache before it holds
 │   │   ├── ✅ F5.1.3: What a Segment keeps — built by code
-│   │   ├── ✅ F5.1.4: The Recap — the one part a model writes, off by default
+│   │   ├── ✅ F5.1.4: The Recap — the one part a model writes, which stands for the work
 │   │   └── ✅ F5.1.5: The kept tail — the latest stays as it was
 │   ├── ✅ F5.2: Merge Segments — past their budget, the oldest become one
 │   │   ├── ✅ F5.2.1: The Segment budget
 │   │   ├── ✅ F5.2.2: The merged Segment — first in the Context, named by its range
 │   │   ├── ✅ F5.2.3: A Recap of the Recaps — by a model, or a digest by code
 │   │   └── ✅ F5.2.4: The one rewrite of what was sent — the cache is lost on purpose
-│   ├── ✅ F5.3: Read back — anything moved out is read again by its reference
+│   ├── ✅ F5.3: Read back — anything moved out is read again by its reference, or found by a search
 │   ├── ✅ F5.4: The ceiling — a hard line, not a cost knob
 │   ├── ✅ F5.5: When it runs
 │   │   ├── ✅ F5.5.1: Past the ceiling — before any model call
@@ -749,14 +749,16 @@ Code builds the Segment, so what it keeps never depends on a model.
 
 | In the Segment | How |
 |---|---|
-| the user's messages, each Run's final reply | word for word, cut at 2K tokens each with a line saying how to read the rest; each carries a reference |
-| each tool call | one line inside its Run: time, tool, arguments cut short, the outcome and the reference of its result; repeats counted |
+| the user's messages, each Run's final reply | word for word; one past 1K tokens is folded to its start and its end, with a reference between them |
+| the tool calls between two of them | one reference, which lists the calls, each with the reference of its result; in a Segment with no Recap, a line for each of the newest 100 calls |
 | your service's notices | word for word; Gotato's own are left out |
 | the rest of a Run's text, reasoning and tool results | left out of the Context, and read back by reference ([F5.3: Read back](#f53-read-back)) |
 
 #### F5.1.4: The Recap
 
-The Recap ends a Segment: what happened, the key facts, the decisions, what is still open and where it stands. It is the one part a model writes, the Agent's own on the cached prefix. It is off by default, and a team turns it on only after its own check on its model endpoint passes. A Segment with no Recap, or one whose Recap broke the rules, is kept without one, and the compaction says why. Not yet run against a real model.
+The Recap ends a Segment: what happened, the key facts, the decisions, what is still open and where it stands. It is the one part a model writes, the Agent's own on the cached prefix. A Recap that broke the rules is dropped, and its Segment keeps a line for each tool call instead and says why. An Agent sets its writer, and with none there is no Recap; the harness sets the Agent's own model.
+
+Played with `claude-haiku-5-5` through the harness on 2026-12-08, with made-up logs that were deleted once read. One long Run over 16 files compacted 2 times, answered 10 of 10 questions and wrote its report without an error; with code alone it compacted 41 times, opened 183 results again and was stopped unfinished. In a talk of 14 prompts both ways answered 16 of 16. A Recap took 5 to 18 seconds and $0.001 to $0.015, 18 in all, and a Segment was 14 to 28 times smaller than what it closed; with a window too small for its tail, a few times smaller. Each case was played once, and a dearer model is not measured.
 
 #### F5.1.5: The kept tail
 
@@ -776,15 +778,15 @@ Segments have a token budget. Past it, the oldest merge into one Segment, so a S
 
 #### F5.2.1: The Segment budget
 
-The budget is half the lower of the ceiling and the soft ceiling, or 32K tokens with neither.
+The budget is a quarter of the lower of the ceiling and the soft ceiling, 50K tokens at most, or 32K tokens with neither.
 
 #### F5.2.2: The merged Segment
 
-The merged Segment always opens the Context and is named by the range it stands for, such as 1-3. A merge replaces two or more of the oldest Segments, by default enough to bring them under half the budget.
+The merged Segment always opens the Context and is named by the range it stands for, such as 1-3. A merge replaces two or more of the oldest Segments, by default enough to bring them under half the budget. It keeps the user's messages, the newest up to a quarter of the budget, and the references of the replies and the tool calls it leaves out.
 
 #### F5.2.3: A Recap of the Recaps
 
-The merged Segment's Recap is written by the model from the Recaps alone, or by code as a digest when no model writes it.
+The merged Segment's Recap is written by the model from the Recaps alone, or by code as a digest when no model writes it. Played with `claude-haiku-5-5` through the harness on 2026-12-09, once: in a talk of 17 prompts the model wrote 2 merges, the second over the first, each in about 9 seconds and for $0.001, and then answered 13 of 13 questions on the whole talk, for which it searched the Segments 3 times. Its long messages, kept word for word, left each Segment only about 3 times smaller than what it closed.
 
 #### F5.2.4: The one rewrite of what was sent
 
@@ -792,7 +794,7 @@ A merge changes the start of the Context, so the next request is read at full pr
 
 ### F5.3: Read back
 
-Nothing moved out of the model's view is unreadable. The model reads any Segment back in full, and any message or tool result by its reference. A merged Segment's originals stay readable by their own numbers.
+Nothing moved out of the model's view is unreadable. The model reads any Segment back in full, any message, tool result or list of tool calls by its reference, and searches the Segments for a text. A merged Segment's originals stay readable by their own numbers.
 
 - **Design:** [3 The Context is a bounded view](DESIGNS.md#3-the-context-is-a-bounded-view)
 - **How it works:** [specs/compaction.md](specs/compaction.md), [specs/tools.md](specs/tools.md)
@@ -802,7 +804,7 @@ Nothing moved out of the model's view is unreadable. The model reads any Segment
 
 - After a compaction the model needs an order number from an old tool result, and reads it back by its reference.
 
-- Two read tools do it: one for a Segment, one for a result or a message, both declared `read`.
+- Two read tools do it: one for a Segment or a search, one for a reference, both declared `read`.
 - A removed original reads as removed, with what the conversation still keeps of it.
 - A Session reads only its own results; another reference fails with a list of those it holds.
 
@@ -1813,7 +1815,7 @@ Every error answers three questions where it is made: its code says what happene
 | `limit_exceeded` from the ceiling or a message over its size | no, it ran | no | [F5.4: The ceiling](#f54-the-ceiling), [F1.7: Limits](#f17-limits) |
 | a compaction part fails or breaks a rule | the compaction is dropped, the Run goes on | next trigger | [F5.6: Replace a part](#f56-replace-a-part) |
 | a compaction inside a Run cannot be written | the Run ends `store_failure` | yes | [F5.1: Close a Segment](#f51-close-a-segment) |
-| a Recap fails | the Segment is kept without one | next compaction | [F5.1.4: The Recap](#f514-the-recap) |
+| a Recap fails | the Segment keeps a line for each tool call in its place | next compaction | [F5.1.4: The Recap](#f514-the-recap) |
 | a tool fails or is called wrong | the Run goes on | the model may try again | [F6.3: Mistakes go back to the model](#f63-mistakes-go-back-to-the-model) |
 | a tool the model had not loaded | the call did not run | the model calls again | [F6.6: Tool search](#f66-tool-search) |
 | a tool set is down | the Run goes on without it | next Run | [F6.5.2: A set that fails](#f652-a-set-that-fails) |

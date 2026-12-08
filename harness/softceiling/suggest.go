@@ -31,12 +31,18 @@ const (
 	idleLead       = 5 * time.Minute
 	idleOtherwise  = 55 * time.Minute
 	shortRetention = 5 * time.Minute
-	// keptShare is how much of what it closes a Segment keeps. Between 5% and
-	// 20% it moves the cost by a few points.
-	keptShare = 0.13
-	// The Segments merge past half the soft ceiling, down to a quarter.
-	mergePast, mergeTo = 0.5, 0.25
+	// keptShare is how much of what it closes a Segment keeps: 4% to 7% in 4
+	// compactions of work with tools, with claude-haiku-5-5.
+	keptShare = 0.05
+	// The Segments merge past a quarter of the soft ceiling, 50K tokens at
+	// most, down to half of that.
+	mergeShare, mostMerge, mergeTo = 0.25, 50_000, 0.5
+	// recapTokens is what the model writes for a Recap, its reasoning with it.
+	recapTokens = 2_000
 )
+
+// mergePast is the size past which the Segments merge, at a soft ceiling of size.
+func mergePast(size float64) float64 { return min(size*mergeShare, mostMerge) }
 
 // Model is what a replay needs of a model.
 type Model struct {
@@ -220,7 +226,7 @@ func (w work) curve(reread float64) []point {
 	var played []point
 	for size := float64(LeastTokens); size <= float64(w.model.CeilingTokens); size += gridTokens {
 		// [IMPORTANT] at a size that what a compaction leaves may pass by itself, every Run would compact again, for nothing.
-		if w.front+size*mergePast+tailTokens+reread >= size {
+		if w.front+mergePast(size)+tailTokens+reread >= size {
 			continue
 		}
 		b := w.play(size, reread)
@@ -269,9 +275,12 @@ func (w work) playRow(row []played, size, reread float64, b *bill) {
 		written := 0.0
 		switch fresh := held - w.front - segments; {
 		case w.due(r, size, held, fresh):
+			// The model reads the Context from the cache and writes the Recap.
+			recap := ratesAt(w.model.Rates, held)
+			b.dollars += (held*recap.CacheRead + recapTokens*recap.Output) / perMillion
 			segments += (fresh - tailTokens) * keptShare
-			if segments > size*mergePast {
-				segments = size * mergeTo
+			if segments > mergePast(size) {
+				segments = mergePast(size) * mergeTo
 			}
 			written = segments + tailTokens + reread
 			held = w.front + written

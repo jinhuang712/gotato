@@ -243,8 +243,8 @@ func TestSegmentsUnderTheirBudgetOrAloneAreNotMerged(t *testing.T) {
 	if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: total}); result.Merged || result.Reason != record.MergeReasonUnderBudget {
 		t.Errorf("at the budget: %+v", result)
 	}
-	if result := mustMerge(t, f.rec, mergeConfig{CeilingTokens: total * 2}); result.Merged || result.Reason != record.MergeReasonUnderBudget || result.BudgetTokens != total {
-		t.Errorf("under half the ceiling: %+v", result)
+	if result := mustMerge(t, f.rec, mergeConfig{CeilingTokens: total * 4}); result.Merged || result.Reason != record.MergeReasonUnderBudget || result.BudgetTokens != total {
+		t.Errorf("under a quarter of the ceiling: %+v", result)
 	}
 	if bytesOf(t, f.rec.Messages()) != before || len(f.rec.Events()) != events {
 		t.Error("a merge that did nothing changed the Record")
@@ -259,16 +259,17 @@ func TestSegmentsUnderTheirBudgetOrAloneAreNotMerged(t *testing.T) {
 	}
 }
 
-// The budget is half the ceiling, or a default with no ceiling.
-func TestTheSegmentsBudgetIsHalfTheCeilingOrADefault(t *testing.T) {
+// The budget is a quarter of the ceiling, 50K at most, or a default with no ceiling.
+func TestTheSegmentsBudgetIsAQuarterOfTheCeilingOrADefault(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		policy record.CompactPolicy
 		want   int
 	}{
 		{"no window, no ceiling", record.CompactPolicy{}, 32000},
-		{"a 200K window", record.CompactPolicy{WindowTokens: 200_000}, 90_000},
-		{"a ceiling", record.CompactPolicy{CeilingTokens: 60_000}, 30_000},
+		{"a 200K window", record.CompactPolicy{WindowTokens: 200_000}, 45_000},
+		{"a 1M window", record.CompactPolicy{WindowTokens: 1_000_000}, 50_000},
+		{"a ceiling", record.CompactPolicy{CeilingTokens: 60_000}, 15_000},
 		{"a negative ceiling is no ceiling", record.CompactPolicy{WindowTokens: 200_000, CeilingTokens: -1}, 32000},
 		{"a budget of its own", record.CompactPolicy{CeilingTokens: 60_000, SegmentBudgetTokens: 5000}, 5000},
 	} {
@@ -276,8 +277,8 @@ func TestTheSegmentsBudgetIsHalfTheCeilingOrADefault(t *testing.T) {
 			t.Errorf("%s: budget = %d, want %d", tc.name, got, tc.want)
 		}
 	}
-	if record.SegmentsBudget(0) != 32000 || record.SegmentsBudget(1000) != 500 {
-		t.Error("SegmentsBudget does not halve the ceiling, or lacks a default")
+	if record.SegmentsBudget(0) != 32000 || record.SegmentsBudget(1000) != 250 {
+		t.Error("SegmentsBudget is not a quarter of the ceiling, or lacks a default")
 	}
 }
 

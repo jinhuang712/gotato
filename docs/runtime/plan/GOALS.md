@@ -221,7 +221,7 @@ read per call   = Recap input tokens / Recap calls               tokens
 taken out       = tokens removed from the Context / compactions  tokens
 ```
 
-**Last value:** tokens on 2026-11-27, the same as on 2026-11-03, from the fake model's report: 279 Recap calls over 2,000 Turns, 277 for a Segment and 2 for a merge. A call reads 116,416 tokens on average (32.5M in all), which a provider reads from its cache, and writes 44 (12,276 in all). Each of the 277 compactions takes 70,874 tokens out of the Context on average (19.6M in all), so a later request is that much smaller until the Context grows back. The time and the cost are not measured.
+**Last value:** tokens on 2026-11-27, the same as on 2026-11-03, from the fake model's report: 279 Recap calls over 2,000 Turns, 277 for a Segment and 2 for a merge. A call reads 116,416 tokens on average (32.5M in all), which a provider reads from its cache, and writes 44 (12,276 in all). Each of the 277 compactions takes 70,874 tokens out of the Context on average (19.6M in all), so a later request is that much smaller until the Context grows back. These are from before a Segment left out its call lines. With `claude-haiku-5-5` on 2026-12-08, 18 Recaps took 8.8 seconds and $0.0025 each in the median.
 
 #### M4: Time to a first agent
 
@@ -421,7 +421,7 @@ A real model answers questions whose answers appeared only in Tool Results befor
 B12 = questions answered correctly after the compaction / 5        a share, set against the share before it
 ```
 
-**Last score:** not measured. No endpoint has run the check yet, and the model's Recap stays off by default until one has.
+**Last score:** not measured: no endpoint has run this check. Other questions, asked through the harness with the tools on, are in [F5.1.4: The Recap](../FEATURES.md#f514-the-recap).
 
 #### B13: What a user learns
 

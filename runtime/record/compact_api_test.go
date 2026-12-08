@@ -28,8 +28,9 @@ func TestCompactBuildsASegmentFromTheConversationAndOneLinePerCall(t *testing.T)
 	want := `[user]
 <segment n="1" from="2026-10-19T10:01:00Z" to="2026-10-19T10:41:00Z">
 Segment 1. The messages are word for word; reasoning,
-intermediate steps and tool results were left out. read_segment(1) returns
-the segment in full; read_result(ref) returns one tool result or message by its ref.
+intermediate steps, tool calls and their results were left out. read_result(ref) returns
+what a ref stands for: calls:1.1 lists tool calls, each with the ref of its result.
+read_segment(1) returns the segment in full; read_segment(find="text") searches all segments.
 </segment>
 Some charges in last night's batch failed. Why?
 <segment n="1">

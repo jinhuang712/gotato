@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -216,7 +218,7 @@ func (m merging) commit(result MergeResult, segments []core.Segment, count int, 
 	replaced := segments[:count]
 	tail := store.Tail()
 	before := slices.Concat(flatten(segments), tail)
-	merged := buildMerged(store.NextSegment(), replaced, recap, c.Location)
+	merged := buildMerged(store.NextSegment(), replaced, recap, c.Location, result.BudgetTokens/mergedWordsDivisor)
 	for i := range tail {
 		// The usage a reply reported was for a request that is no more.
 		tail[i].Usage = models.Usage{}
@@ -297,10 +299,16 @@ func flatten(segments []core.Segment) []models.Message {
 	return out
 }
 
-// buildMerged renders the merged Segment number for segments: its header, then
-// the Recap, in tags that carry the range it stands for. The Record freezes the
-// Messages when it closes the Segment, so every instance sends the same bytes.
-func buildMerged(number int, segments []core.Segment, recap string, loc *time.Location) core.Segment {
+// mergedWordsDivisor makes the user's Messages a merged Segment keeps at most a
+// quarter of the Segments' budget, so a merge always brings them under it.
+const mergedWordsDivisor = 4
+
+// buildMerged renders the merged Segment number for segments: its header, the
+// user's Messages with the refs of what is left out between them, the newest
+// within most tokens, then the Recap, in tags that carry the range it stands
+// for. The Record freezes the Messages when it closes the Segment, so every
+// instance sends the same bytes.
+func buildMerged(number int, segments []core.Segment, recap string, loc *time.Location, most int) core.Segment {
 	if loc == nil {
 		loc = time.UTC
 	}
@@ -324,13 +332,73 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	}
 	var out messageList
 	out.add(models.RoleUser, taggedPart(core.TagSegment, attrs,
-		fmt.Sprintf("Segments %s, merged. Only their recap is kept here; the conversation, reasoning, intermediate\nsteps and tool results were left out. read_segment(n) returns each of them in full, for n in %s.", label, label)))
+		fmt.Sprintf("Segments %s, merged. The user's messages are kept, the newest when they are many; the recap stands for\neverything else. read_segment(n) returns each of them in full, for n in %s; read_result(ref) returns\nwhat a ref stands for: a reply of yours, or a list of tool calls. read_segment(find=\"text\") searches them.", label, label)))
+	out.add(models.RoleUser, newestWords(mergedWords(segments), most)...)
 	out.add(models.RoleUser, taggedPart(core.TagRecap, [][2]string{{"n", label}}, text.EscapeTags(recap)))
 	for i := range out.messages {
 		out.messages[i].ID = models.MessageID(text.SegmentMessageID(number, i+1))
 	}
 	merged.Messages = out.messages
 	return merged
+}
+
+// mergedWords lists what a merge keeps of the Messages that render segments: the
+// user's Messages and a service's notices as they are, with the line of one that
+// was folded, and one line with the refs of the replies and the groups of tool
+// calls between two of them.
+func mergedWords(segments []core.Segment) []models.ContentPart {
+	var out []models.ContentPart
+	for _, segment := range segments {
+		for _, message := range segment.Messages {
+			if message.Role == models.RoleAssistant {
+				out = append(out, leftOut(segment.Number, message)...)
+			} else {
+				out = append(out, saidIn(message)...)
+			}
+		}
+	}
+	return out
+}
+
+// saidIn returns the Parts of a Segment's user Message that a merge keeps: the
+// user's words, a service's notices and the lines that hold a ref.
+func saidIn(message models.Message) []models.ContentPart {
+	var out []models.ContentPart
+	for _, part := range message.Parts {
+		tag, about := part.Metadata[core.MetaTag], part.Metadata[metaRef]
+		if tag == "" || tag == core.TagSystem || tag == core.TagSegment && about != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// leftOut is the line that stands for an assistant Message of the Segment
+// numbered number: the refs of its replies and its groups of tool calls.
+func leftOut(number int, message models.Message) []models.ContentPart {
+	var refs []string
+	for _, part := range message.Parts {
+		about := part.Metadata[metaRef]
+		if about != "" && part.Metadata[core.MetaTag] != core.TagSegment {
+			refs = append(refs, about)
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	last, _ := ref.Parse(refs[len(refs)-1])
+	return []models.ContentPart{withRef(taggedPart(core.TagSegment, numberAttr(number), "left out: "+strings.Join(refs, " ")), last)}
+}
+
+// newestWords returns the last of parts that fit in most tokens.
+func newestWords(parts []models.ContentPart, most int) []models.ContentPart {
+	left := most * bytesPerToken
+	from := len(parts)
+	for from > 0 && len(parts[from-1].Text) <= left {
+		from--
+		left -= len(parts[from].Text)
+	}
+	return parts[from:]
 }
 
 // absorbSegment adds segment to merged: its range, its times and the loaded

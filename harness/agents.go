@@ -82,12 +82,17 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 // takes the Session back when the Prompt says to which message. It returns
 // the Versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model string, p contract.Prompt) (versions string, err error) {
+	closed := h.takeClosed(id)
 	if p.Before != "" || p.After != "" {
 		given, err := h.goBack(ctx, id, model, p)
 		if err != nil {
 			return "", err
 		}
 		return h.noteConfigChange(ctx, id, given), nil
+	}
+	for _, segment := range closed {
+		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
+		_ = h.sendClosed(ctx, id, segment)
 	}
 	h.noteLostStop(ctx, id, f)
 	if f.forked {
@@ -173,7 +178,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Tools:          h.toolsFor(facts),
 		Extensions:     extensionsFor(facts),
 		ContextBuilder: h.cfg.ContextBuilder,
-		Compact:        record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: softCeiling}},
+		Compact:        record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: record.ModelRecap{Timeout: modelCallDeadline}},
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})

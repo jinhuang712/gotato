@@ -36,7 +36,7 @@ func TestToolCallLinesEscapeTheArgumentsTheyQuote(t *testing.T) {
 	}
 }
 
-func TestToolCallLinesCutArgumentsCollapseRepeatsAndCountPastTheCap(t *testing.T) {
+func TestToolCallLinesCutArgumentsCollapseRepeatsAndShowTheNewest(t *testing.T) {
 	f := newFixture(t)
 	f.user("r1", "go", 1)
 	f.calls("r1", "", 2, nil, `c1 db.q {"sql":"`+strings.Repeat("é", 300)+`"}`)
@@ -70,7 +70,7 @@ func TestToolCallLinesCutArgumentsCollapseRepeatsAndCountPastTheCap(t *testing.T
 		t.Errorf("failed call = %q", calls[2])
 	}
 
-	// Past 100 lines the rest is counted by tool name.
+	// With no Recap the newest 100 lines show, and the ref of their group stands for the rest.
 	g := newFixture(t)
 	g.user("r1", "go", 1)
 	for i := range 130 {
@@ -86,10 +86,10 @@ func TestToolCallLinesCutArgumentsCollapseRepeatsAndCountPastTheCap(t *testing.T
 	mustCompact(t, g.rec, record.Compactor{}, record.CompactConfig{})
 	segment := g.rec.Segments()[0]
 	shown := strings.Count(dump(segment.Messages), " → ok")
-	if shown != 100 || len(segment.ToolCalls) != 100 {
-		t.Fatalf("shown lines = %d, stored %d, want 100", shown, len(segment.ToolCalls))
+	if shown != 100 || len(segment.ToolCalls) != 130 {
+		t.Fatalf("shown lines = %d, stored %d, want 100 and 130", shown, len(segment.ToolCalls))
 	}
-	if !strings.Contains(dump(segment.Messages), "… 30 more calls: alpha.t ×15, beta.t ×15") {
-		t.Fatalf("the rest is not counted by tool name:\n%s", dump(segment.Messages)[len(dump(segment.Messages))-300:])
+	if text := dump(segment.Messages); !strings.Contains(text, "30 calls [calls:1.1]\n10:02 alpha.t {\"i\":30}") || !strings.Contains(text, `beta.t {"i":129}`) {
+		t.Fatalf("the Segment does not show the newest calls after the ref of the rest:\n%.900s", text)
 	}
 }

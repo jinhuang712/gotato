@@ -167,7 +167,8 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 }
 
 // watch follows every Session's Events: a Run started or ended, a title the
-// tool accepted, a Session created or deleted, and a title stored.
+// tool accepted, a Segment closed, a Session created or deleted, and a title
+// stored.
 func (h *Harness) watch() error {
 	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer))
 	if err != nil {
@@ -203,6 +204,8 @@ func (h *Harness) observe(event core.Event) {
 		delete(h.titles, id)
 		h.noteStop(e)
 		h.runEnded(id, e.RunID)
+	case core.SegmentClosed:
+		h.noteClosed(id, e.Segment)
 	case core.SessionCreated:
 		h.hub.send(contract.NoticeSessions)
 	case core.MetadataChanged:

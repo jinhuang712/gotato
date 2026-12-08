@@ -29,7 +29,7 @@ type Segment struct {
 	// Rendered is how many Messages render the Segment: len(Messages).
 	Rendered int `json:"rendered"`
 	// ToolCalls are the lines that stand for the Tool calls the Segment
-	// closed over, in order.
+	// closed over, in order, whether the Context shows them or not.
 	ToolCalls []ToolCallLine `json:"tool_calls,omitempty"`
 	// Recap is the text the Segment ends with, or empty when the Recap
 	// failed or none was asked for.
@@ -39,8 +39,8 @@ type Segment struct {
 	// Merged lists the Segments this one stands for, oldest first, when it
 	// is the merged Segment that opens the Context (see MergedSegment). It
 	// is empty for a Segment a compaction closed. The Messages that render
-	// a merged Segment hold its Recap alone; the originals stay readable by
-	// number, from what Merged records of each.
+	// a merged Segment hold the user's words and its Recap; the originals stay
+	// readable by number, from what Merged records of each.
 	Merged []MergedSegment `json:"merged,omitempty"`
 }
 

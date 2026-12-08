@@ -46,9 +46,27 @@ func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (models.Message, er
 			return m.ID == id && m.ToolResult == nil && (m.Role == models.RoleUser || m.Role == models.RoleAssistant)
 		})
 	case ref.KindResult:
-		return o.result(ctx, models.ToolCallID(r.ID))
+		return o.resultWithCall(ctx, models.ToolCallID(r.ID))
 	}
 	return models.Message{}, noOriginal{hint: o.listRefs()}
+}
+
+// resultWithCall is the result of call, with the call itself in its ToolCalls
+// when a Segment closed over it: the Context then shows neither.
+func (o recordOriginals) resultWithCall(ctx context.Context, id models.ToolCallID) (models.Message, error) {
+	result, err := o.result(ctx, id)
+	if err != nil {
+		return result, err
+	}
+	asked := func(call models.ToolCall) bool { return call.ID == id }
+	asks := func(m models.Message) bool { return slices.ContainsFunc(m.ToolCalls, asked) }
+	if _, shown := lastMatch(o.rec.Messages(), asks); shown {
+		return result, nil
+	}
+	if message, err := o.find(ctx, asks); err == nil {
+		result.ToolCalls = []models.ToolCall{message.ToolCalls[slices.IndexFunc(message.ToolCalls, asked)]}
+	}
+	return result, nil
 }
 
 func (o recordOriginals) result(ctx context.Context, call models.ToolCallID) (models.Message, error) {

@@ -158,8 +158,9 @@ func TestASizeHoldsWhatACompactionLeaves(t *testing.T) {
 		Tiers: []contract.RateTier{{AboveTokens: 100_000, Input: 0.5, CacheRead: 0.05, CacheWrite: 1, Output: 2.5}},
 	}}
 	w := workOn(read(longSession(4, func(int) int { return 20_000 })), haiku)
-	if best := w.balance(20_000); best < 2*(6000+tailTokens+20_000) {
-		t.Errorf("best = %.0f, less than twice what a compaction leaves", best)
+	best := w.balance(20_000)
+	if left := 6000 + mergePast(best) + tailTokens + 20_000; best <= left {
+		t.Errorf("best = %.0f, and a compaction leaves up to %.0f", best, left)
 	}
 }
 

@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 )
 
-func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
+func TestALongMessageIsFoldedBetweenItsStartAndItsEnd(t *testing.T) {
 	f := newFixture(t)
 	long := strings.Repeat("é", 6000) // 12000 bytes, 3000 tokens
 	f.user("r1", long, 1)
@@ -24,24 +24,34 @@ func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
 	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
 	messages := f.rec.Segments()[0].Messages
 	for _, m := range []models.Message{messages[0], messages[1]} {
-		var kept, note string
+		var kept []string
+		note, whole := "", long
 		for _, part := range m.Parts {
 			switch {
-			case part.Metadata[core.MetaTag] == core.TagSegment && strings.Contains(part.Text, "cut"):
+			case part.Metadata[core.MetaTag] == core.TagSegment && strings.Contains(part.Text, "folded"):
 				note = part.Text
 			case part.Metadata[core.MetaTag] == "":
-				kept += part.Text
+				kept = append(kept, part.Text)
 			}
 		}
-		if len(kept) != 8000 || !strings.HasPrefix(long, kept) || !utf8.ValidString(kept) {
-			t.Errorf("%s kept %d bytes", m.Role, len(kept))
+		if m.Role == models.RoleAssistant {
+			whole += " tail"
 		}
-		if !strings.Contains(note, "read_segment(1) returns the rest") || !strings.Contains(note, "was cut") {
+		// An eighth of the 1,000 tokens at each end, less a rune cut in half.
+		if len(kept) != 2 || !strings.HasPrefix(whole, kept[0]) || !strings.HasSuffix(whole, kept[1]) {
+			t.Fatalf("%s kept %q", m.Role, kept)
+		}
+		for _, end := range kept {
+			if len(end) < 499 || len(end) > 500 || !utf8.ValidString(end) {
+				t.Errorf("%s kept an end of %d bytes", m.Role, len(end))
+			}
+		}
+		if !strings.Contains(note, `read_result("msg:m0`) || !strings.Contains(note, "returns it whole") {
 			t.Errorf("%s note = %q", m.Role, note)
 		}
 	}
-	// A message within 2K tokens is word for word, with no line.
-	if text := dump(messages[2:]); !strings.Contains(text, "short question") || strings.Contains(text, "was cut") {
+	// A message within 1K tokens is word for word, with no line.
+	if text := dump(messages[2:]); !strings.Contains(text, "short question") || strings.Contains(text, "folded") {
 		t.Errorf("short messages = %s", text)
 	}
 	// The limit is a setting.
@@ -51,7 +61,7 @@ func TestALongMessageIsCutWithALineThatNamesReadSegment(t *testing.T) {
 	g.user("r2", "next", 3)
 	g.reply("r2", "ok", 4)
 	mustCompact(t, g.rec, record.Compactor{Builder: record.CodeSegments{SegmentSettings: record.SegmentSettings{MessageTokens: 10}}}, record.CompactConfig{})
-	if text := dump(g.rec.Segments()[0].Messages); !strings.Contains(text, strings.Repeat("x", 40)+"\n") || strings.Contains(text, strings.Repeat("x", 41)) {
+	if text := dump(g.rec.Segments()[0].Messages); strings.Count(text, strings.Repeat("x", 4)+"\n") != 2 || strings.Contains(text, strings.Repeat("x", 5)) {
 		t.Errorf("a limit of 10 tokens kept %s", text)
 	}
 }

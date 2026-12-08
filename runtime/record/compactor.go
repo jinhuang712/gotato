@@ -233,8 +233,11 @@ func isTag(tag string) bool {
 
 // checkRefs requires each ref the Segment's own parts carry to name something
 // the Segment closed: a user or assistant Message by its ID, a Tool call by
-// the ID of its call or of its result.
+// the ID of its call or of its result, a group of calls by its place.
 func checkRefs(built core.Segment, closed []models.Message) error {
+	if err := checkCallsRefs(built, len(callGroups(closed))); err != nil {
+		return err
+	}
 	messages, calls := map[string]bool{}, map[string]bool{}
 	for _, message := range closed {
 		if message.ToolResult != nil {
@@ -250,6 +253,18 @@ func checkRefs(built core.Segment, closed []models.Message) error {
 	for _, name := range append(msgRefs, resultRefs...) {
 		if !knownRef(name, messages, calls) {
 			return fmt.Errorf("%w: the Segment carries the ref %s, which names nothing it closed", ErrBadPart, name)
+		}
+	}
+	return nil
+}
+
+// checkCallsRefs requires each ref of a group of tool calls to name one of the
+// groups the Segment closed.
+func checkCallsRefs(built core.Segment, groups int) error {
+	for _, name := range callsRefs(built) {
+		parsed, _ := ref.Parse(name)
+		if number, group, ok := parsed.Group(); !ok || number != built.Number || group < 1 || group > groups {
+			return fmt.Errorf("%w: the Segment carries the ref %s, which names none of its tool calls", ErrBadPart, name)
 		}
 	}
 	return nil

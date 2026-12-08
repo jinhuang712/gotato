@@ -249,7 +249,7 @@ func TestAutoCompactViaCLI(t *testing.T) {
 	var outcome runOutcome
 	compacted := false
 	for i := 0; i < 8 && !compacted; i++ {
-		// A prompt past 2K tokens is cut in a Segment, so a compaction shrinks it.
+		// A prompt past 1K tokens is folded in a Segment, so a compaction shrinks it.
 		h.mustJSON(h.ok("run", "--session", id, "--json", strings.Repeat("word ", 4000)), &outcome)
 		compacted = outcome.Compacted
 	}

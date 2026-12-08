@@ -58,9 +58,9 @@ type CompactPolicy struct {
 	SoftCeilingTokens int
 	DropReasoning     bool
 	// SegmentBudgetTokens is the most the Segments together may hold, in
-	// estimated tokens, before the oldest are merged. 0 means half the lower
-	// of the ceiling and the soft ceiling in force, or
-	// defaultSegmentsBudgetTokens with neither (effectiveBudget).
+	// estimated tokens, before the oldest are merged. 0 means a quarter of the
+	// lower of the ceiling and the soft ceiling in force, 50K tokens at most,
+	// or defaultSegmentsBudgetTokens with neither (effectiveBudget).
 	SegmentBudgetTokens int
 	// Location is the time zone of the times a Segment, a merge's digest or
 	// Recap, a Recap ask and read_segment show. Nil means UTC.
@@ -68,8 +68,8 @@ type CompactPolicy struct {
 }
 
 // effectiveBudget is the Segments' budget in force: SegmentBudgetTokens when set,
-// else half the lower of the ceiling and the soft ceiling in force, else
-// defaultSegmentsBudgetTokens.
+// else a quarter of the lower of the ceiling and the soft ceiling in force, 50K
+// tokens at most, else defaultSegmentsBudgetTokens.
 func (p CompactPolicy) effectiveBudget() int {
 	if p.SegmentBudgetTokens > 0 {
 		return p.SegmentBudgetTokens
@@ -127,22 +127,27 @@ func (p CompactPolicy) location() *time.Location {
 }
 
 // segmentsBudget returns the most the Segments of a Context may hold, in
-// estimated tokens, under the ceiling in force: half of it, or
-// defaultSegmentsBudgetTokens when there is no ceiling (ceiling 0). When the
-// Segments pass it, the oldest are merged (a merge).
+// estimated tokens, under the ceiling in force: a quarter of it and at most
+// mostSegmentsBudgetTokens, or defaultSegmentsBudgetTokens when there is no
+// ceiling (ceiling 0). When the Segments pass it, the oldest are merged (a
+// merge).
 func segmentsBudget(ceiling int) int {
 	if ceiling > 0 {
-		return max(ceiling/segmentsCeilingDivisor, 1)
+		return min(max(ceiling/segmentsCeilingDivisor, 1), mostSegmentsBudgetTokens)
 	}
 	return defaultSegmentsBudgetTokens
 }
 
-// segmentsCeilingDivisor makes the Segments' budget half of the ceiling in
+// segmentsCeilingDivisor makes the Segments' budget a quarter of the ceiling in
 // force, so the rest of the ceiling is left for the tail and the Turn at hand.
-const segmentsCeilingDivisor = 2
+const segmentsCeilingDivisor = 4
+
+// mostSegmentsBudgetTokens is the most the default budget allows: every request
+// of a Session pays for its Segments, however large the model's window.
+const mostSegmentsBudgetTokens = 50000
 
 // defaultSegmentsBudgetTokens is the Segments' budget with no ceiling: the most
 // the Segments together may hold, in estimated tokens (bytes ÷ 4), when the
 // model has no known window and neither the Agent nor the Session sets a
-// ceiling. With a ceiling, the budget is half of it (segmentsBudget).
+// ceiling. With a ceiling, the budget is a part of it (segmentsBudget).
 const defaultSegmentsBudgetTokens = 32000

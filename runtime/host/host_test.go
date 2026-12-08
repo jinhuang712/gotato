@@ -231,7 +231,7 @@ func describe(requests []wiretest.Request) string {
 	return strings.Join(out, " ")
 }
 
-// prompt is a user Message of about 20 KB, past the 2K tokens a Segment keeps
+// prompt is a user Message of about 20 KB, past the 1K tokens a Segment keeps
 // of one, so a compaction makes the Context smaller.
 func prompt(word string) string { return word + " " + strings.Repeat(word+" ", 3000) }
 

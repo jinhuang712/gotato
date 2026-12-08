@@ -49,18 +49,18 @@ func TestARunPastTheSoftCeilingIsCompactedAtItsStartAndNotInItsMiddle(t *testing
 }
 
 // The Trigger is told the soft ceiling in force, and the Segments' budget is
-// half the lower of the two ceilings.
-func TestTheSegmentBudgetIsHalfTheLowerCeiling(t *testing.T) {
+// a quarter of the lower of the two ceilings.
+func TestTheSegmentBudgetIsAQuarterOfTheLowerCeiling(t *testing.T) {
 	for _, tc := range []struct {
 		name               string
 		policy             record.CompactPolicy
 		wantSoft, wantBudg int
 	}{
-		{"the ceiling alone", record.CompactPolicy{CeilingTokens: 100_000}, 0, 50_000},
-		{"a soft ceiling below it", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: 20_000}, 20_000, 10_000},
-		{"a soft ceiling above it", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: 300_000}, 300_000, 50_000},
-		{"a soft ceiling alone", record.CompactPolicy{SoftCeilingTokens: 20_000}, 20_000, 10_000},
-		{"a negative soft ceiling is off", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: -1}, 0, 50_000},
+		{"the ceiling alone", record.CompactPolicy{CeilingTokens: 100_000}, 0, 25_000},
+		{"a soft ceiling below it", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: 20_000}, 20_000, 5_000},
+		{"a soft ceiling above it", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: 300_000}, 300_000, 25_000},
+		{"a soft ceiling alone", record.CompactPolicy{SoftCeilingTokens: 20_000}, 20_000, 5_000},
+		{"a negative soft ceiling is off", record.CompactPolicy{CeilingTokens: 100_000, SoftCeilingTokens: -1}, 0, 25_000},
 	} {
 		var seen []record.TurnState
 		trigger := triggerFunc(func(state record.TurnState) (core.CompactionWhy, bool) {

@@ -1,0 +1,149 @@
+package record_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
+)
+
+// segmentTool is the read_segment tool of the fixture's Record.
+func (f *fixture) segmentTool(arguments string) (string, error) {
+	f.t.Helper()
+	return readResult(f.t, segmentToolOf(f.rec, f.store, 0), arguments)
+}
+
+// withRecap is a Compactor whose Recap a model writes, which closes the whole
+// conversation and merges nothing by itself.
+func withRecap() record.Compactor {
+	return record.Compactor{
+		SegmentBudgetTokens: 1 << 30, Cut: record.TailBudget{TailTokens: 1},
+		Recap: record.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(goodRecap))},
+	}
+}
+
+// With a Recap the Segment names the tool calls between two messages by one
+// ref. The ref lists them, each with the ref of its result, and that one
+// returns the call and its result.
+func TestWithARecapTheCallsOfAPlaceAreOneRef(t *testing.T) {
+	f := newFixture(t)
+	threeRuns(f)
+	mustCompact(t, f.rec, withRecap(), record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+	text := dump(f.rec.Segments()[0].Messages)
+	for _, want := range []string{"2 calls [calls:1.1]", "1 call [calls:1.2]", "3 of 412 failed.", "Retry O-1"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the Segment lacks %q:\n%s", want, text)
+		}
+	}
+	for _, left := range []string{"payments.get_batch", "result:c1", "ref msg:"} {
+		if strings.Contains(text, left) {
+			t.Errorf("the Segment shows %q:\n%s", left, text)
+		}
+	}
+	listed, err := f.read("calls:1.1", 0)
+	if err != nil || !strings.Contains(listed, "payments.get_batch {\"batch_id\":\"B-1\"} → ok [result:c1]\nlogs.query {\"order\":\"O-1\"} → error failed [result:c2]") {
+		t.Errorf("calls:1.1 = %q, %v", listed, err)
+	}
+	one, err := f.read("result:c1", 0)
+	if err != nil || !strings.Contains(one, "[call payments.get_batch] {\"batch_id\":\"B-1\"}\nTOOLRESULT-c1") {
+		t.Errorf("result:c1 = %q, %v", one, err)
+	}
+	if _, err := f.read("calls:1.9", 0); err == nil || !strings.Contains(err.Error(), "2 groups") {
+		t.Errorf("a group the Segment lacks: %v", err)
+	}
+}
+
+// A merge keeps the user's words and leaves the refs of the replies and the
+// calls, which still read; a later merge keeps them too.
+func TestAMergeKeepsTheUsersWordsAndTheRefs(t *testing.T) {
+	f := newFixture(t)
+	threeRuns(f)
+	mustCompact(t, f.rec, withRecap(), record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+	// The replies are what a merge leaves out, so they are what makes one due.
+	long := strings.Repeat("an answer ", 300)
+	f.user("r4", "one more question", 60)
+	f.reply("r4", long, 61)
+	mustCompact(t, f.rec, withRecap(), record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+	for round := range 2 {
+		if round == 1 {
+			f.user("r5", "the last question", 70)
+			f.reply("r5", long, 71)
+			mustCompact(t, f.rec, withRecap(), record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+		}
+		if result := mustMerge(t, f.rec, mergeConfig{BudgetTokens: 700}); !result.Merged {
+			t.Fatalf("round %d: %+v", round, result)
+		}
+		// The digest after the kept words quotes the start of them.
+		text, _, _ := strings.Cut(dump(f.rec.Segments()[0].Messages), "<recap")
+		for _, want := range []string{"Some charges in last night's batch failed. Why?", "Retry O-1", "left out: calls:1.1 msg:m05", "left out: calls:1.2 msg:m09"} {
+			if strings.Count(text, want) != 1 {
+				t.Errorf("round %d: the merged Segment holds %q %d times:\n%s", round, want, strings.Count(text, want), text)
+			}
+		}
+		if strings.Contains(text, "3 of 412 failed.") {
+			t.Errorf("round %d: the merged Segment kept a reply:\n%s", round, text)
+		}
+		if got, err := f.read("calls:1.1", 0); err != nil || !strings.Contains(got, "[result:c1]") {
+			t.Errorf("round %d: calls:1.1 = %q, %v", round, got, err)
+		}
+	}
+}
+
+// A search looks through every Segment, in any case, and names the ref of each
+// message and result that holds the text.
+func TestASearchNamesTheRefOfWhatItFinds(t *testing.T) {
+	f := newFixture(t)
+	f.user("r1", "the code is Birch-4471", 1)
+	f.calls("r1", "", 2, nil, `c1 demo.read {"path":"birch.txt"}`)
+	f.reply("r1", strings.Repeat("a line with birch\n", 9), 3)
+	f.user("r2", "next", 4)
+	f.reply("r2", "ok", 5)
+	mustCompact(t, f.rec, record.Compactor{}, record.CompactConfig{})
+	got, err := f.segmentTool(`{"find":"BIRCH"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"segment 1 [user] msg:m01: the code is Birch-4471", `segment 1 [call demo.read] result:c1: {"path":"birch.txt"}`, "segment 1 [assistant] more lines in msg:m04"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the search lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Count(got, "a line with birch") != 5 {
+		t.Errorf("one message gave %d lines, want 5:\n%s", strings.Count(got, "a line with birch"), got)
+	}
+	if got, err := f.segmentTool(`{"find":"toolresult-c1","segment":1}`); err != nil || !strings.Contains(got, "segment 1 [tool] result:c1: TOOLRESULT-c1") {
+		t.Errorf("a search of one Segment = %q, %v", got, err)
+	}
+	if got, err := f.segmentTool(`{"find":"no such text"}`); err != nil || !strings.Contains(got, "No line of the segments holds it.") {
+		t.Errorf("a search that finds nothing = %q, %v", got, err)
+	}
+	if _, err := f.segmentTool(`{"find":"birch","segment":7}`); err == nil {
+		t.Error("a search of a Segment that is not there did not fail")
+	}
+}
+
+// A model whose own output limit is above the default keeps it for the Recap,
+// since its reasoning counts in the limit.
+func TestARecapHasTheModelsOwnOutputLimit(t *testing.T) {
+	for own, want := range map[uint32]uint32{0: record.DefaultRecapMaxTokens, 64_000: 64_000} {
+		f := newFixture(t)
+		threeRuns(f)
+		fake := testkit.NewFakeModel(testkit.Text(goodRecap))
+		mustCompact(t, f.rec, record.Compactor{Recap: record.ModelRecap{Model: limited{fake, own}}}, record.CompactConfig{}, record.WithRecapContext(f.contextOf(nil)))
+		if sent, _ := fake.LastRequest(); sent.Sampling.MaxTokens != want {
+			t.Errorf("a model with the limit %d was sent %d, want %d", own, sent.Sampling.MaxTokens, want)
+		}
+	}
+}
+
+// limited is a model with an output limit of its own.
+type limited struct {
+	*testkit.FakeModel
+	output uint32
+}
+
+func (m limited) Config() models.ModelConfig {
+	return models.ModelConfig{Sampling: models.Sampling{MaxTokens: m.output}}
+}
