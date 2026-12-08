@@ -179,7 +179,7 @@ func (c *cli) sessionFork(args []string) int {
 	if err != nil {
 		return c.failErr(err)
 	}
-	child, err := rt.runner.Fork(ctx, positionals[0], *id)
+	child, err := rt.runner.Fork(ctx, host.ForkRequest{SessionID: positionals[0], NewID: *id})
 	if err != nil {
 		return c.failErr(err)
 	}

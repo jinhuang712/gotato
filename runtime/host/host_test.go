@@ -417,11 +417,11 @@ func TestForkKeepsTheParentsCacheKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := runner.Fork(ctx, parent.SessionID, "")
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	grandchild, err := runner.Fork(ctx, child.ID, "")
+	grandchild, err := runner.Fork(ctx, host.ForkRequest{SessionID: child.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

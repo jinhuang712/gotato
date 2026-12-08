@@ -22,6 +22,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: The test kit is no longer shipped, so a test that built `testkit.FakeModel` writes a `models.Model` of its own, or points a `wire.Client` at the fake provider `models/wiretest`, which was `internal/fakemodel`.
 - Changed: `examples/larkbot` left the repository, and the tag `v0.3.0` keeps it.
 - Added: `Runner.Rewind` takes a Session back to where it stood before an earlier user Message that started a Run, in the same Session and also past a compaction. It appends the new Event `session_rewound`, a Checkpoint: a Store that decides by itself which Entries are Checkpoints, and not by `Entry.IsCheckpoint`, must count it.
+- Breaking: `Runner.Fork` takes a `host.ForkRequest`: `Fork(ctx, host.ForkRequest{SessionID: id, NewID: newID})` was `Fork(ctx, id, newID)`.
+- Added: A fork starts from before an earlier user Message with `ForkRequest.Before`, takes metadata of its own with `Metadata`, and with `Clone` copies the history, so it outlives the Session it was made from and goes back to a Message of that history. `message_dropped` has the new whys `rewound` and `forked`.
 - Added: `Runner.SetMetadata` writes a Session's metadata outside a Run, under the Claim and the refusals of a Run with no prompt; before, metadata was set only at creation and with a Run.
 
 ### Context

@@ -62,7 +62,7 @@ func TestDrainCommitsRunsAndReleasesClaims(t *testing.T) {
 			if _, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: "created-" + kind}); err != nil {
 				t.Fatalf("a new Session while draining = %v", err)
 			}
-			if _, err := a.Fork(ctx, ids[0], "forked-"+kind); err != nil {
+			if _, err := a.Fork(ctx, host.ForkRequest{SessionID: ids[0], NewID: "forked-" + kind}); err != nil {
 				t.Fatalf("a fork while draining = %v", err)
 			}
 			other, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})

@@ -150,7 +150,7 @@ func TestAToolSwitchAndTheCacheKeyHaveOneWayEach(t *testing.T) {
 	if got := storedMetadata(t, store, created.ID)[metaToolKeyPrefix+"own"]; got != "inactive" {
 		t.Fatalf("SetToolActive wrote %q", got)
 	}
-	child, err := runner.Fork(ctx, created.ID, "")
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: created.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

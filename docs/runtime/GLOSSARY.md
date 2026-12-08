@@ -119,7 +119,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | **Builder** | The Part that renders the closed Messages as a Segment.<br>**In code:** `record.Builder`; the default is `CodeSegments` |
 | **Picker** | The Part that says how many of the oldest Segments a merge replaces.<br>**In code:** `record.Picker`; the default is `OldestToHalf` |
 | **SegmentStore** | What a compaction reads and writes: the Context's Segments, tail and loaded Tools, and two batches, one that closes a Segment and one that merges.<br>**In code:** `record.SegmentStore`; `*record.Record` is one. |
-| **Fork** | Starting a new Session from another Session's Record, as a branch at one point of its log. It writes the Store and activates nothing.<br>**Not:** clone<br>**In code:** `record.Fork`, `Runner.Fork` |
+| **Fork** | Starting a new Session from another Session's Record, as a branch at one point of its log. It writes the Store and activates nothing. A Fork reads the history in the parent's log, and a **clone** is a Fork that copies the log, so the two Sessions share nothing.<br>**Not:** branch (a Session that went back holds several, and stays one Session)<br>**In code:** `Runner.Fork` with a `host.ForkRequest`, whose `Clone` makes a clone; `record.Fork` |
 | **Rewind** | Taking a Session back to where it stood before an earlier user Message that started a Run, so its next Run goes on from there. It is the same Session, and what came after that point is left behind: it stays in the Record and reaches no model. A Fork makes a second Session instead.<br>**Not:** undo (nothing a Tool changed is changed back), rollback, fork<br>**In code:** `Runner.Rewind`, the `session_rewound` Entry (`core.SessionRewound`) |
 
 ## Watching and extending

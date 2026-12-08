@@ -7,7 +7,7 @@ A Session has to outlive its Instance, so Gotato keeps what happened in a Record
 - A load starts at the last Checkpoint, which holds the Facts at one point and lists the Segments the Context uses, so a long Session opens as fast as a new one.
 - A Session opened for a TaskSpec keeps that TaskSpec in its metadata, so every Instance rebuilds the Session the same.
 - A Rewind takes a Session back by appending a Checkpoint with its earlier state, and the history then skips what it left behind.
-- A Fork and a spilled result point into a log by position and epoch. They copy no body and never read another Record's future.
+- A Fork and a spilled result point into a log by position and epoch. They copy no body and never read another Record's future. A clone is the Fork that copies the log, so nothing in it points out of it.
 
 ## The Record in memory
 
@@ -82,7 +82,7 @@ A load starts at the new Checkpoint and needs no rule of its own. What reads the
 
 ## A Fork
 
-A Fork is a new Record that starts from a point in another Record's log, and it writes the Store only.
+A Fork is a new Record that starts from a point in another Record's log, and it writes the Store only. The point is the log's head, or the Entry before the Run that a user Message started, as for a Rewind.
 
 ```text
  parent "p"   1 ... 40 ... 58 (head when forked)
@@ -93,6 +93,18 @@ A Fork is a new Record that starts from a point in another Record's log, and it 
 ```
 
 A Segment keeps its number and names the parent as its Source, with the parent's epoch, so the original Messages are read from the parent's log. Nothing of the parent written after position 58 reaches the fork. A Tool call of the parent's Run that had no result yet is answered in the fork as not finished at the time of the fork, since the parent's writer may be alive and about to answer it.
+
+A clone copies the log up to that point instead, and every Entry keeps its number, so the pointers of the Segments and the spilled results hold in the copy as they are.
+
+```text
+ parent "p"   1 session_created ... 40 │ 41 run_started ...
+                                       ▲ before the Message that started Run 41
+ clone "c"    1 session_created   forked_from {p, 40}, its own epoch and creation time
+              2 ... 40            as in p, each naming Session c
+              41 ...              what the caller set, session_claimed, session_released   ← one Create
+```
+
+Of the copied Entries only `session_created` is published, because the others happened in the parent and telemetry counted them there. The clone's Claim takes the Epoch after the last one copied. A message that was queued and not committed at that point is dropped, with the why `forked`. A log with Entries removed, and one whose last Run has not ended, is not copied.
 
 ## A spilled result
 
@@ -106,7 +118,7 @@ A Tool Result over one page is stored whole as an Entry of its own, and the Mess
  read_result(ref, page) ─▶ Records.Log(after=11, limit=1) ─▶ the body, one page at a time
 ```
 
-The body is written before the Message, so a crash between the two leaves a Log entry nobody points to, and nothing else. It is a Log entry, so a load does not read it, and a Session with many large results loads as fast as one with none. A fork keeps the parent's Session and epoch in the pointer, so a parent that was deleted and created again reads as pruned and not as another body.
+The body is written before the Message, so a crash between the two leaves a Log entry nobody points to, and nothing else. It is a Log entry, so a load does not read it, and a Session with many large results loads as fast as one with none. A fork that is no clone keeps the parent's Session and epoch in the pointer, so a parent that was deleted and created again reads as pruned and not as another body.
 
 ## See also
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [the store is the only truth](../DESIGNS.md#1-the-store-is-the-only-truth), [no instance is special](../DESIGNS.md#8-no-instance-is-special) and [a Session has one writer at a time](../DESIGNS.md#11-a-session-has-one-writer-at-a-time), [F8: Store](../FEATURES.md#f8-store), [F2.7: Go back in a Session](../FEATURES.md#f27-go-back-in-a-session), [F3.3.4: A task Session keeps its spec](../FEATURES.md#f334-a-task-session-keeps-its-spec) and [F6.7: Large results](../FEATURES.md#f67-large-results), and decisions [002: The store is the truth](../plan/decisions/002-the-store-is-the-truth-and-memory-is-a-cache.md), [017: An append-only Record](../plan/decisions/017-the-record-is-an-append-only-log.md), [028: Facts and a log](../plan/decisions/028-every-step-is-written-as-facts-and-a-log.md), [030: Every Entry is an Event](../plan/decisions/030-every-entry-is-an-event.md), [040: Large results are spilled](../plan/decisions/040-a-large-tool-result-is-spilled-and-read-in-pages.md), [044: A job only narrows its Agent](../plan/decisions/044-an-agent-profile-and-a-task-spec-are-registered-inline-or-from-a-store.md), [050: A transport is an adapter](../plan/decisions/050-each-package-is-one-layer-named-for-its-job.md) and [054: Every Entry a rebuild reads is a fact](../plan/decisions/054-every-entry-a-rebuild-reads-is-a-fact.md).

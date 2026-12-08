@@ -218,7 +218,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A fork starts with it too.
-	fork, err := other.Fork(ctx, first.SessionID, "")
+	fork, err := other.Fork(ctx, host.ForkRequest{SessionID: first.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}

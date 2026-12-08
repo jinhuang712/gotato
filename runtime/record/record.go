@@ -59,6 +59,9 @@ type Record struct {
 
 	// parentSeq is the parent's head when this Record was forked from it.
 	parentSeq uint64
+	// copied are the Entries of another Record that a clone's log starts with,
+	// until its first write takes them.
+	copied []Entry
 	// head is the Seq of the last Entry the store holds, and last the number
 	// of the last Event numbered, stored or not. logging turns on once the
 	// Record is stored; from then on every change queues its Event in

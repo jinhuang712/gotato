@@ -17,13 +17,22 @@ import (
 // startWriting readies a Record that was never stored for its first write: it
 // turns the log on, so that the Record's state is its first Event
 // (session_created, a Checkpoint), and claims the Record for instance as a new
-// Session. The Record is busy until release.
+// Session. A clone has its log already, and the Claim goes after it. The Record
+// is busy until release.
 func (s *Record) startWriting(instance string) {
 	s.mu.Lock()
 	s.instance = instance
-	s.claim = Claim{}
+	cloned := len(s.copied) > 0
+	if cloned {
+		// The copied Claims are part of its log, so its own takes the next Epoch.
+		s.claim = Claim{Epoch: s.claim.Epoch}
+	} else {
+		s.claim = Claim{}
+	}
 	s.mu.Unlock()
-	s.startLog()
+	if !cloned {
+		s.startLog()
+	}
 	s.claimFor(instance, core.ClaimWhyNewSession)
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -178,6 +178,8 @@ Each message is written as queued before it can be committed, so the Record neve
 | `run_ended` | its Run was stopped or past its deadline, so no following Run starts |
 | `draining` | the instance drains, so no following Run starts here |
 | `writer_failed` | the Writer failed, so nothing more can be written |
+| `writer_gone` | its Writer died, and the Instance that took the Session over says so |
+| `forked` | it waited at the point a clone was made from, and the clone starts without it |
 
 ## Extensions at fixed stages
 

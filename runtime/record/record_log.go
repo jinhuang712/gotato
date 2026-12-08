@@ -52,27 +52,31 @@ func (s *Record) startLog() {
 
 // takePending returns the Entries of the pending Events, numbered from
 // head+1, the Events themselves, and the Header the store keeps once they are
-// written, and clears them. The Record's head moves only when stored confirms
-// the write.
+// written, and clears them. The log a clone copied goes first (copiedLog). The
+// Record's head moves only when stored confirms the write.
 func (s *Record) takePending() ([]Entry, []core.Event, Header, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.pending) == 0 {
 		return nil, nil, Header{}, nil
 	}
-	events := s.pending
-	entries := make([]Entry, len(events))
-	for i, event := range events {
+	entries, events, err := s.copiedLog()
+	if err != nil {
+		return nil, nil, Header{}, err
+	}
+	entries = slices.Grow(entries, len(s.pending))
+	for _, event := range s.pending {
 		entry, err := entryOf(event, s.instance)
 		if err != nil {
 			return nil, nil, Header{}, err
 		}
-		if entry.Seq != s.head+uint64(i)+1 {
-			return nil, nil, Header{}, models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: Event %d queued at position %d", entry.Seq, s.head+uint64(i)+1))
+		if at := s.head + uint64(len(entries)) + 1; entry.Seq != at {
+			return nil, nil, Header{}, models.ErrorOf(models.CodeInternalInvariant, fmt.Sprintf("record: Event %d queued at position %d", entry.Seq, at))
 		}
-		entries[i] = entry
+		entries = append(entries, entry)
 	}
-	s.pending = nil
+	events = append(events, s.pending...)
+	s.pending, s.copied = nil, nil
 	return entries, events, Header{Epoch: s.epoch, Info: s.infoLocked()}, nil
 }
 

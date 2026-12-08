@@ -1,0 +1,260 @@
+package host_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
+)
+
+// clone forks the rig's Session to before the user Message with a text, with
+// the history copied, and goes on in the new Session.
+func (r *rewindRig) clone(text string) {
+	r.t.Helper()
+	child, err := r.runner.Fork(context.Background(), host.ForkRequest{SessionID: r.id, Before: r.message(text), Clone: true})
+	if err != nil {
+		r.t.Fatalf("clone before %q: %v", text, err)
+	}
+	r.id = child.ID
+}
+
+// remove deletes a Session.
+func (r *rewindRig) remove(id string) {
+	r.t.Helper()
+	if err := r.runner.DeleteSession(context.Background(), id); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// Either kind of fork from before a Message sends the model what the Session
+// sent then, also when a compaction has closed the Message since, and leaves
+// the Session it was forked from as it is.
+func TestAForkFromBeforeAMessageSendsWhatWasSentThen(t *testing.T) {
+	for name, cloned := range map[string]bool{"by reference": false, "cloned": true} {
+		t.Run(name, func(t *testing.T) {
+			rig := newRewindRig(t, nil)
+			rig.say("one", "two", "three")
+			rig.compact()
+			rig.say("four", "five", "six")
+			rig.compact()
+			parent, five := rig.id, rig.message("five")
+			before := texts(viewOf(t, rig.st, parent).Messages())
+
+			child, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: parent, Before: five, Clone: cloned})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rig.id = child.ID
+			rig.say("five")
+
+			sent := rig.firstRequests("five")
+			if len(sent) != 2 || sent[0] != sent[1] {
+				t.Fatalf("the Session sent\n%s\nand the fork\n%s", sent[0], sent[len(sent)-1])
+			}
+			if got := texts(viewOf(t, rig.st, parent).Messages()); !equal(got, before) {
+				t.Errorf("the Session that was forked holds %q, want %q", got, before)
+			}
+		})
+	}
+}
+
+// A clone shares nothing with the Session it was made from: once that one is
+// deleted, it still reads back its Segments and its large results, and goes
+// back to a Message from before the clone.
+func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
+	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
+		return "a look" + strings.Repeat(" more", record.DefaultPageBytes), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig := newRewindRigWith(t, noWarm, look)
+	rig.say("one", "two")
+	rig.compact()
+	rig.say("three", "four")
+	parent := rig.id
+	rig.clone("four")
+	rig.remove(parent)
+
+	originals := record.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records)
+	messages, complete, err := originals.Segment(context.Background(), 1)
+	if err != nil || !complete || !slices.Equal(userTexts(messages), []string{"one", "two"}) {
+		t.Errorf("segment 1 reads back %q, complete %v, %v", userTexts(messages), complete, err)
+	}
+	for _, call := range []string{"call-one", "call-three"} {
+		message, err := originals.Ref(context.Background(), ref.Result(call))
+		if err != nil {
+			t.Errorf("read %s: %v", call, err)
+			continue
+		}
+		if got := models.TextOf(models.Message{Parts: message.ToolResult.Content}); !strings.HasPrefix(got, "a look more") {
+			t.Errorf("%s reads back %.20q", call, got)
+		}
+	}
+	rig.say("four again")
+	rig.back("two")
+	rig.say("two again")
+	if got := userTexts(viewOf(t, rig.st, rig.id).Messages()); !slices.Equal(got, []string{"one", "two again"}) {
+		t.Errorf("after going back the clone holds %q", got)
+	}
+}
+
+// A clone is a Session of its own from its first write: its Events name it, its
+// Record has an epoch of its own, it says where it was forked, and it keeps the
+// cache key, also when it is cloned in turn. Of the Events that were copied,
+// only its creation is published.
+func TestACloneIsASessionOfItsOwn(t *testing.T) {
+	rig := newRewindRig(t, nil)
+	rig.say("one", "two")
+	parent := rig.id
+	ctx := t.Context()
+	sub, err := rig.runner.SubscribeInstance(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sub.Close() }()
+	published := testkit.RecordSubscription(sub)
+	rig.clone("two")
+	child := rig.id
+
+	of := func(id string) (rec *record.Record, events []core.Event) {
+		events, err := rig.runner.Events(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return viewOf(t, rig.st, id), events
+	}
+	was, _ := of(parent)
+	is, events := of(child)
+	for i, event := range events {
+		if head := event.Head(); string(head.SessionID) != child || head.Number != uint64(i+1) {
+			t.Fatalf("Event %d (%s) names Session %q and number %d", i+1, event.Kind(), head.SessionID, head.Number)
+		}
+	}
+	info := is.Info()
+	if is.RecordEpoch() == was.RecordEpoch() || info.ParentID != parent || !info.CreatedAt.After(was.Info().CreatedAt) {
+		t.Errorf("the clone is %+v with the epoch %q, of %+v with %q", info, is.RecordEpoch(), was.Info(), was.RecordEpoch())
+	}
+	if _, busy := is.Holder(); busy {
+		t.Error("the clone is busy before its first Run")
+	}
+	rig.say("two again")
+	waitFor(t, func() bool { return slices.Contains(published.Kinds(), core.EventKindRunEnded) })
+	if n := count(published.Kinds(), core.EventKindSessionCreated); n != 1 {
+		t.Errorf("%d session_created Events were published, want 1", n)
+	}
+	if n := count(published.Kinds(), core.EventKindRunStarted); n != 1 {
+		t.Errorf("%d run_started Events were published, want the clone's own", n)
+	}
+	rig.clone("one")
+	rig.say("one again")
+	keys := map[string]bool{}
+	for _, request := range rig.model.Requests() {
+		keys[request.CacheKey] = true
+	}
+	if len(keys) != 1 {
+		t.Errorf("the requests had %d cache keys, want one", len(keys))
+	}
+}
+
+// A clone takes what the caller sets of its metadata, and the notices that
+// waited then, without those of the kinds the caller names.
+func TestACloneTakesTheMetadataAndTheNoticesGiven(t *testing.T) {
+	rig := newRewindRig(t, nil)
+	ctx := context.Background()
+	rig.say("one")
+	for _, kind := range []string{"news", "weather"} {
+		if _, err := rig.runner.Notice(ctx, host.NoticeRequest{SessionID: rig.id, Kind: kind, Text: kind + " then"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rig.say("two")
+	request := host.ForkRequest{SessionID: rig.id, NewID: "mine", Before: rig.message("two"), Clone: true,
+		DropNotices: []string{"weather"}, Metadata: map[string]string{"title": "a fork"}}
+	child, err := rig.runner.Fork(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig.id = child.ID
+	if waiting := rig.waiting(); child.ID != "mine" || child.Metadata["title"] != "a fork" || !slices.Equal(waiting, []string{"news then"}) {
+		t.Errorf("the clone is %+v with the notices %q", child, waiting)
+	}
+	if _, err := rig.runner.Fork(ctx, request); !errors.Is(err, host.ErrSessionExists) {
+		t.Errorf("a clone under a taken ID = %v", err)
+	}
+	request.NewID, request.Metadata = "", map[string]string{host.ReservedPrefix + "agent": "other"}
+	if _, err := rig.runner.Fork(ctx, request); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("a fork with a reserved key = %v", err)
+	}
+}
+
+// While a Run goes, a Session is cloned from before a Message and not as it
+// stands. A Message that started no Run is refused.
+func TestACloneWhileARunGoes(t *testing.T) {
+	st := memStore()
+	model := newStagedModel(false, "first reply", "second reply")
+	runner := messageRunner(t, st, "a", "", model)
+	ctx := context.Background()
+	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := startRun(t, runner, created.ID, "one")
+	waitCall(t, model, 0)
+	close(model.release[0])
+	settled(t, first)
+	second := startRun(t, runner, created.ID, "two")
+	waitCall(t, model, 1)
+
+	var two models.MessageID
+	for _, message := range viewOf(t, st, created.ID).Messages() {
+		if models.TextOf(message) == "two" {
+			two = message.ID
+		}
+	}
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, Clone: true}); !models.IsCode(err, models.CodeBusy) {
+		t.Errorf("a clone in the middle of a Run = %v, want busy", err)
+	}
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, Before: "no-such-message", Clone: true}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("a clone before no Message = %v, want invalid_argument", err)
+	}
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: created.ID, Before: two, Clone: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(texts(viewOf(t, st, child.ID).Messages())); !strings.Contains(got, "first reply") || strings.Contains(got, "two") {
+		t.Errorf("the clone holds %s", got)
+	}
+	close(model.release[1])
+	settled(t, second)
+}
+
+// prunedStore is a Store whose team removed the log entries of its Records.
+type prunedStore struct{ parts }
+
+func (s prunedStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
+	entries, err := s.parts.Log(ctx, id, after, limit)
+	return slices.DeleteFunc(entries, func(e record.Entry) bool { return e.Layer == record.LayerLog }), err
+}
+
+// A Session with Entries removed is forked by reference and not cloned, since
+// the copy would pass for the whole history.
+func TestASessionWithAPrunedLogIsNotCloned(t *testing.T) {
+	rig := newRewindRig(t, func(cfg *host.Config) { cfg.Store = asStore(prunedStore{partsOf(cfg.Store)}) })
+	rig.say("one", "two")
+	if _, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: rig.id}); err != nil {
+		t.Errorf("a fork of a pruned Session = %v", err)
+	}
+	if _, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: rig.id, Clone: true}); !models.IsCode(err, models.CodeInvalidState) {
+		t.Errorf("a clone of a pruned Session = %v, want invalid_state", err)
+	}
+}

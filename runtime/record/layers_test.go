@@ -36,6 +36,7 @@ var fileLayer = map[string]int{
 	// the Extensions
 	"extensions.go": layerExtensions,
 	// the Record
+	"clone.go":       layerRecord,
 	"committed.go":   layerRecord,
 	"recordepoch.go": layerRecord,
 	"document.go":    layerRecord,

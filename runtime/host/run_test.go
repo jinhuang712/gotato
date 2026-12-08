@@ -147,7 +147,7 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 	if err != nil || !compact.Replaced || compact.MessagesAfter != 8 || compact.Compaction.Segment != 1 {
 		t.Fatalf("compact = %+v err=%v", compact, err)
 	}
-	child, err := runner.Fork(ctx, result.SessionID, "")
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: result.SessionID})
 	if err != nil || child.ParentID != result.SessionID {
 		t.Fatalf("fork = %v err=%v", child, err)
 	}

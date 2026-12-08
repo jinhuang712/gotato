@@ -170,6 +170,17 @@ var (
 	// it stood before the user Message that started a Run, read from the
 	// Record's whole log, without the waiting notices of the kinds given.
 	Rewind any
+	// EntriesBefore is func([]record.Entry, models.MessageID)
+	// ([]record.Entry, error): the Entries of a Record's whole log from before
+	// the Run that a user Message started.
+	EntriesBefore any
+	// ViewRecord is func([]record.Entry) (*record.Record, error): a Record for
+	// reading, rebuilt from the Entries of its log.
+	ViewRecord any
+	// Clone is func([]record.Entry, string, []string) (*record.Record, error):
+	// a Record with the ID given, not stored yet, whose log starts with a copy
+	// of the Entries, without the waiting notices of the kinds given.
+	Clone any
 	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
 	ReportOf any

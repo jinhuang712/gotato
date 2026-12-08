@@ -68,7 +68,7 @@ func ExampleRunner_Fork() {
 	if err != nil {
 		panic(err)
 	}
-	child, err := runner.Fork(ctx, parent.SessionID, "") // an empty ID picks a new one
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.SessionID}) // an empty ID picks a new one
 	if err != nil {
 		panic(err)
 	}

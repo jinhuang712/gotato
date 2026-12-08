@@ -102,14 +102,14 @@ func TestForkAnswersAValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := runner.Fork(ctx, parent.ID, "child")
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "child"})
 	if err != nil || child.ID != "child" || child.ParentID != "parent" {
 		t.Fatalf("Fork = %+v, %v", child, err)
 	}
 	if got := storedMetadata(t, store, "child")[metaCacheKeyKey]; got != host.CacheKey("parent") {
 		t.Fatalf("the child's cache key = %q, want the parent's", got)
 	}
-	if _, err := runner.Fork(ctx, parent.ID, "child"); !errors.Is(err, host.ErrSessionExists) {
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "child"}); !errors.Is(err, host.ErrSessionExists) {
 		t.Fatalf("a Fork onto a taken ID = %v, want ErrSessionExists", err)
 	}
 }

@@ -65,6 +65,9 @@ var (
 var (
 	estimateTokens = hostlink.EstimateTokens.(func([]models.Message) int)
 	reportOf       = hostlink.ReportOf.(func(core.ContextInspection) record.Report)
+	entriesBefore  = hostlink.EntriesBefore.(func([]record.Entry, models.MessageID) ([]record.Entry, error))
+	viewRecord     = hostlink.ViewRecord.(func([]record.Entry) (*record.Record, error))
+	cloneRecord    = hostlink.Clone.(func([]record.Entry, string, []string) (*record.Record, error))
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, models.MessageID, []string) (core.SessionRewound, error))
 )
 

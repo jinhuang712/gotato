@@ -26,7 +26,7 @@ Features
 │   └── ✅ F1.9: Usage — tokens and cache reads, priced by you
 ├── ✅ F2: Sessions — one conversation that lasts across messages and days
 │   ├── ✅ F2.1: Create a Session — your own ID and a starting history
-│   ├── ✅ F2.2: Fork a Session — a new conversation from the same history
+│   ├── ✅ F2.2: Fork a Session — a new Session from the same history, as it stands or from before a message, sharing the history or with a copy of its own
 │   ├── ✅ F2.3: One Run at a time — a second is refused or waits
 │   ├── ✅ F2.4: Your own metadata — keys under gotato. are refused
 │   ├── ✅ F2.5: Delete a Session
@@ -362,7 +362,14 @@ You create a Session with your own ID or a generated one, your metadata and a st
 
 ### F2.2: Fork a Session
 
-A fork starts a new Session from another's history and records the parent and the position.
+A fork starts a new Session from another's history, as it stands now or as it stood before an earlier user message, and records the parent and the position. It comes in two kinds, which one setting tells apart (`ForkRequest.Clone`):
+
+| | A fork by reference, the default | A clone |
+|---|---|---|
+| For | short work beside a Session, such as another Agent's | a second conversation that a person keeps |
+| Holds | the Context; its large results and Segments are read from the parent's log | a copy of the whole log up to that point |
+| Once the parent is deleted | its large results and Segments read as removed | nothing changes |
+| Goes back to a message from before the fork | no | yes |
 
 - **Design:** [2 A request only grows at its end](DESIGNS.md#2-a-request-only-grows-at-its-end)
 - **How it works:** [specs/record.md](specs/record.md)
@@ -374,7 +381,10 @@ A fork starts a new Session from another's history and records the parent and th
 
 - A fork activates nothing, so the first request activates it on whichever instance receives it.
 - It keeps its parent's cache key, so its first Turn reads the parent's cached prefix.
-- It reads its parent's large results and Segments from the parent's log.
+- The parent stays as it is, and its Run in flight goes on. A clone of a Session as it stands is refused with `busy` while a Run goes; one from before a message is not.
+- The caller may set metadata of the new Session, and name the kinds of waiting notice a clone starts without.
+- A clone of a Session whose team deleted entries of its log is refused with `invalid_state`, since the copy would pass for the whole history.
+- The HTTP route forks by reference, and as the Session stands.
 
 ### F2.3: One Run at a time
 
@@ -449,7 +459,7 @@ A Session goes back to where it stood before an earlier user message, and its ne
 
 - What came after that point stays in the Record and reaches no model; a Segment closed later reads back without it. A Session can also go back to a message in a part it had left.
 - The history, the loaded tools and the waiting notices are those of that time. The metadata, the Agent, the usage and the count of Runs stay as they are now, and a notice that came later and was not sent is dropped.
-- Only a message that started a Run can be gone back to. Any other, and one that only a fork's parent holds, is refused with `invalid_argument`.
+- Only a message that started a Run can be gone back to. Any other, and one that only the parent of a fork by reference holds, is refused with `invalid_argument`.
 - What a tool changed outside the Session is not undone.
 - It is a call in Go (`Runner.Rewind`) with no HTTP route, and a draining instance refuses it.
 - A team that deleted the entries that held that point gets `invalid_state`.

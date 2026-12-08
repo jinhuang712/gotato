@@ -144,31 +144,6 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 	})
 }
 
-// Fork creates a new Session from an existing one, and returns its listing
-// columns. An explicit newID must be free: a fork never overwrites an existing
-// Session, and a taken ID is ErrSessionExists, as CreateSession reports it.
-func (r *Runner) Fork(ctx context.Context, sessionID, newID string) (record.Info, error) {
-	parent, err := store.View(ctx, r.store.Records, sessionID)
-	if err != nil {
-		return record.Info{}, storeFailureOf(ctx, err)
-	}
-	var options []record.Option
-	if newID != "" {
-		options = append(options, record.WithID(newID))
-	}
-	child := record.Fork(parent, options...)
-	// The child starts with its parent's history, so it keeps its parent's
-	// cache key and its first Turn reads the parent's cached prefix.
-	child.Set(metaCacheKey, sessionCacheKey(parent))
-	// The store's Create is the existence check, so two concurrent forks with
-	// the same explicit newID cannot both succeed.
-	childAgent, _ := child.Get(metaAgent)
-	if _, err := r.create(ctx, child, childAgent, store.WithIdle()); err != nil {
-		return record.Info{}, err
-	}
-	return child.Info(), nil
-}
-
 // AbortSession stops the Run in flight on a Session: everything in flight is
 // canceled through its context, and the Run settles as canceled with every
 // Turn it committed. It is the Stop of the messages a Run takes (Send).

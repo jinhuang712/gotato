@@ -46,7 +46,7 @@ func TestForkTreatsStoreErrorAsFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Fork(ctx, parent.ID, "child"); !errors.Is(err, getErr) {
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "child"}); !errors.Is(err, getErr) {
 		t.Fatalf("fork err = %v, want the store error", err)
 	}
 	if _, err := store.View(ctx, backing.Records, "child"); !errors.Is(err, record.ErrNotFound) {
@@ -66,7 +66,7 @@ func TestForkWithExplicitIDIsExclusive(t *testing.T) {
 	results := make(chan error, n)
 	for range n {
 		wg.Go(func() {
-			_, err := runner.Fork(ctx, parent.ID, "shared-fork")
+			_, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "shared-fork"})
 			results <- err
 		})
 	}
@@ -98,10 +98,10 @@ func TestForkWithATakenIDIsErrSessionExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Fork(ctx, parent.ID, "taken"); err != nil {
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "taken"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Fork(ctx, parent.ID, "taken"); !errors.Is(err, host.ErrSessionExists) {
+	if _, err := runner.Fork(ctx, host.ForkRequest{SessionID: parent.ID, NewID: "taken"}); !errors.Is(err, host.ErrSessionExists) {
 		t.Fatalf("second Fork = %v, want ErrSessionExists", err)
 	}
 	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: "taken"}); !errors.Is(err, host.ErrSessionExists) {
@@ -178,7 +178,7 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 	t.Run("Fork", func(t *testing.T) {
 		runner, store, id := newRunner(t)
 		store.fail("Log", true)
-		_, err := runner.Fork(ctx, id, "")
+		_, err := runner.Fork(ctx, host.ForkRequest{SessionID: id})
 		wantNotRunStoreFailure(t, "Fork with the read failing", err)
 	})
 	t.Run("Record", func(t *testing.T) {
@@ -450,7 +450,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the tool did not start")
 	}
-	child, err := b.Fork(ctx, s.ID, "")
+	child, err := b.Fork(ctx, host.ForkRequest{SessionID: s.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -36,11 +36,11 @@ func TestForkKeepsSpilledResultsReadable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := r.Fork(ctx, out.SessionID, "")
+	child, err := r.Fork(ctx, host.ForkRequest{SessionID: out.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	grandchild, err := r.Fork(ctx, child.ID, "")
+	grandchild, err := r.Fork(ctx, host.ForkRequest{SessionID: child.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
 	if _, err := runner.Compact(ctx, first.SessionID, record.CompactConfig{KeepMessages: 2}); err != nil {
 		t.Fatal(err)
 	}
-	child, err := runner.Fork(ctx, first.SessionID, "")
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: first.SessionID})
 	if err != nil {
 		t.Fatal(err)
 	}
