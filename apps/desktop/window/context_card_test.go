@@ -62,11 +62,7 @@ func (r *cardRig) shows(text string) bool { return slices.Contains(r.tt.Texts(),
 // box is where the card of the Context stands.
 func (r *cardRig) box() ui.Rect {
 	r.t.Helper()
-	box, ok := r.tt.Find("Context card")
-	if !ok {
-		r.t.Fatalf("no card of the Context: %q", r.tt.Texts())
-	}
-	return box
+	return r.cardBox("Context card")
 }
 
 // The card of the Context shows one figure when small, and the parts of the
@@ -122,7 +118,7 @@ func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
 	r.pick("Move over the composer")
-	want := []CardPref{{Name: cardContext, Place: placeComposer, Size: cardMedium}}
+	want := []CardPref{{Name: cardContext, Place: placeComposer, Size: cardMedium}, {Name: cardProgress, Place: placeComposer, Size: cardLarge}}
 	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}

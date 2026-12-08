@@ -120,7 +120,7 @@ func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 		piece.Text = d.Text[60:]
 		r.feed(piece)
 	}
-	r.tt.Advance(ended)
+	settle(r.tt)
 	f.shoot()
 	bottom := place(t, r.tt, "The composer no longer reads the Session directly.")
 	streamed := rows(r.tt, 0, bottom)
@@ -181,7 +181,9 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 	for _, e := range rest {
 		r.feed(e)
 	}
-	r.tt.Advance(ended)
+	// The card of the progress opens over the composer on a spring, which
+	// rests later than a fold.
+	settle(r.tt)
 	below := "The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192."
 	closed := place(t, r.tt, below)
 	clicked := place(t, r.tt, "Worked")

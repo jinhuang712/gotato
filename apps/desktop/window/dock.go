@@ -22,17 +22,15 @@ const (
 
 // dockBlocks builds what sits over the composer: a banner when something is
 // wrong, the way to connect a model while none is, a suggested size, the
-// cards that stand there, and the messages that wait. The small cards stand in
-// one line right over the composer. Each shows while it has something to
-// show, in the open conversation.
+// cards that stand there, and the messages that wait. Each shows while it has
+// something to show, in the open conversation.
 func (a *App) dockBlocks() {
 	a.banner()
 	a.connectLine()
 	a.dropped()
 	a.sizeHint()
-	a.cardsIn(placeComposer, cardMedium, cardLarge)
+	a.cardsIn(placeComposer)
 	a.queueBlock()
-	a.cardsIn(placeComposer, cardSmall)
 }
 
 // lineStartFailed is the line over the composer while the Daemon is gone

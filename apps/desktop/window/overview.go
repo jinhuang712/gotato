@@ -44,7 +44,7 @@ func (a *App) overview(cv *conversation) {
 				return
 			}
 			ledger := ui.NewMemoFunc(func() timeline.Ledger { return cv.state().Ledger() }, ledgerEqual)
-			a.cardsIn(placeSidebar, cardSizes...)
+			a.cardsIn(placeSidebar)
 			a.changedCard(cv, ledger)
 			a.listCard("Files", func() []string { return a.relative(cv, ledger.Get().Read) }, "%d read")
 			a.listCard("Skills", func() []string { return ledger.Get().Skills }, "%d loaded")

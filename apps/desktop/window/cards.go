@@ -65,10 +65,10 @@ type CardPref struct {
 	Size string `json:"size"`
 }
 
-// knownCards are the cards with a place and a size the window knows.
+// knownCards are the cards with a name, a place and a size the window knows.
 func knownCards(cards []CardPref) []CardPref {
 	return slices.DeleteFunc(cards, func(c CardPref) bool {
-		return !slices.Contains(cardPlaces, c.Place) || !slices.Contains(cardSizes, c.Size)
+		return !slices.Contains(cardNames, c.Name) || !slices.Contains(cardPlaces, c.Place) || !slices.Contains(cardSizes, c.Size)
 	})
 }
 
@@ -93,8 +93,8 @@ func (p Prefs) card(name string) CardPref {
 func (a *App) setCard(card CardPref) {
 	p := a.prefs.Peek()
 	before := p.card(card.Name)
-	p.Cards = slices.DeleteFunc(slices.Clone(p.Cards), func(c CardPref) bool { return c.Name == card.Name })
-	p.Cards = append(p.Cards, card)
+	p.Cards = p.layout()
+	p.Cards[slices.IndexFunc(p.Cards, named(card.Name))] = card
 	a.setPrefs(p)
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		a.overviewShown.Set(true)
@@ -104,18 +104,12 @@ func (a *App) setCard(card CardPref) {
 // cardEdge is the look of every card: a line around it and no ground.
 var cardEdge = s.Of(s.Radius(radiusControl), s.BorderWidth(1), s.BorderColor(colors.line2))
 
-// cardShape is the shape of a card of one size in one place. A small card
-// over the composer is one line, and in a line too long for its cards the
-// progress gives way, since the Agent's step is as long as it wrote it.
-func cardShape(card CardPref) s.Attr {
-	switch {
-	case card.Size != cardSmall:
-		return s.Of(cardEdge, s.Width(s.Fill), s.Padding(cardPadY, cardPadX))
-	case card.Place == placeComposer:
-		return s.Of(cardEdge, s.Height(controlHeight), s.Padding(0, smallPad), s.MinWidth(0), s.NoShrink(card.Name != cardProgress))
-	default:
-		return s.Of(cardEdge, s.Width(cardHalf), s.Height(cardLow), s.Padding(cardPadY, cardPadX))
+// cardPad is the room inside a card of one size in one place.
+func cardPad(card CardPref) s.Attr {
+	if card.Size == cardSmall && card.Place == placeComposer {
+		return s.Padding(0, smallPad)
 	}
+	return s.Padding(cardPadY, cardPadX)
 }
 
 // cardFace is what a card is made of: label names it to a screen reader,
@@ -127,18 +121,179 @@ type cardFace struct {
 	details func(open *ui.Signal[bool])
 }
 
-// cardButton builds a card: a click opens its details, and a right click the
-// menu of its size and its place.
-func (a *App) cardButton(card CardPref, face cardFace) {
-	open := ui.NewSignal(false)
-	b := ui.ButtonBase().Key("card-"+card.Name).Label(face.label).Style(cardShape(card), s.When(open, s.Background(a.look.fill)), ground)
-	b.Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(face.body)
+// face is what a card of the open conversation is made of.
+func (a *App) face(cv *conversation, card CardPref) cardFace {
+	if card.Name == cardProgress {
+		return a.progressCard(card)
+	}
+	return a.contextCard(cv, card)
+}
+
+// cardInside builds what a card of the open conversation shows, inside its
+// edge.
+func (a *App) cardInside(card CardPref) {
+	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
+		if cv := a.conv(); cv != nil {
+			a.face(cv, card).body()
+		}
 	})
+}
+
+// cardFades has what a card shows at one size fade into what it shows at the
+// next.
+var cardFades = s.Of(s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
+
+// lookOf is the card as its look has it: a medium or large card looks the
+// same in both places, so that nothing in it changes on the way.
+func lookOf(card CardPref) CardPref {
+	if card.Size != cardSmall {
+		card.Place = ""
+	}
+	return card
+}
+
+// cardsIn builds the cards of a place, each where it stands. The place is as
+// high as they are and the gap under them, and takes no room when it has none.
+func (a *App) cardsIn(place string) {
+	field := ui.Box().Key("cards-"+place).Style(s.NoShrink(true), s.Margin(0, 0, -overviewGap, 0))
+	a.lift.fields[place] = field
+	size := field.Size()
+	spots := ui.NewMemoFunc(func() []cardSpot {
+		room := size.Get().Width
+		if room == 0 {
+			room = columnWidth
+		}
+		return a.spots(place, a.arranged(), room)
+	}, slices.Equal)
+	a.growsTo(field, func() float32 { return heightOf(spots.Get()) })
+	field.Children(func() {
+		type standing struct{ conv, name string }
+		ui.For(func() []standing {
+			var out []standing
+			for _, spot := range spots.Get() {
+				out = append(out, standing{a.convID(), spot.card.Name})
+			}
+			return out
+		}, func(c standing) standing { return c }, func(c standing) { a.cardCell(c.name, spots) })
+	})
+}
+
+// heightOf is the height of a place: that of its cards, and the gap under
+// them.
+func heightOf(spots []cardSpot) float32 {
+	tall := float32(0)
+	for _, spot := range spots {
+		tall = max(tall, spot.box.Y+spot.box.H+overviewGap)
+	}
+	return tall
+}
+
+// growsTo gives a place its height, which moves as its cards do and jumps as
+// another conversation opens.
+func (a *App) growsTo(field ui.Element, tall func() float32) {
+	type grown struct {
+		conv string
+		read bool
+		tall float32
+	}
+	height := ui.NewAnimated(tall(), sizeMotion)
+	ui.Watch(func() grown {
+		cv := a.conv()
+		return grown{a.convID(), cv != nil && cv.read.Get(), tall()}
+	}, func(is, was grown) {
+		if is.conv != was.conv || !was.read {
+			height.Jump(is.tall)
+			return
+		}
+		if a.lift.name.Peek() != "" {
+			height.Animate(is.tall, cardMotion)
+			return
+		}
+		height.Set(is.tall)
+	})
+	field.Style(s.Height(height.Get))
+}
+
+// cardMatch tells a card from the others as it goes from one place to
+// another.
+type cardMatch struct{ conv, name string }
+
+// cardCell builds a card where it stands: a click opens its details, a right
+// click the menu of its size and its place, a drag takes it elsewhere, and its
+// corner resizes it. It has the window's ground, so that a card passes over
+// another and not through it.
+func (a *App) cardCell(name string, spots ui.Reader[[]cardSpot]) {
+	spot := lastSpot(name, spots)
+	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(a.look.canvas), s.Enter(s.Opacity(0)),
+		s.Dynamic(func() s.Attr {
+			at := spot.Get()
+			wide := s.Width(at.box.W)
+			if at.card.Size != cardSmall {
+				wide = s.Width(s.Fill)
+			}
+			return s.Of(s.Left(at.box.X), s.Top(at.box.Y), wide, s.Height(at.box.H))
+		}), s.Dynamic(a.cardMoves(name)))
+	a.lift.cells[name] = cell
+	cell.Children(func() {
+		// The toolkit draws a copy of what is dragged under the pointer, which
+		// is this box: it is clear while the window draws the card itself.
+		inside := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.When(func() bool { return a.lift.name.Get() == name }, s.Opacity(0)))
+		inside.OnDragging(func(on bool) {
+			if !on {
+				a.endDrag(name)
+			}
+		})
+		inside.DragFrom(func() any { return a.pickUp(name) }).Children(func() {
+			card := ui.NewMemo(func() CardPref { return spot.Get().card })
+			a.cardButton(card)
+			a.cardCorner(card)
+		})
+	})
+}
+
+// lastSpot follows the spot of a card, and keeps the last one as the card
+// leaves.
+func lastSpot(name string, spots ui.Reader[[]cardSpot]) ui.Reader[cardSpot] {
+	last, _ := spotOf(spots.Peek(), name)
+	return ui.NewMemo(func() cardSpot {
+		if at, ok := spotOf(spots.Get(), name); ok {
+			last = at
+		}
+		return last
+	})
+}
+
+// cardMoves is how a card moves: it flies from one place to the other, makes
+// room for a dragged one, and while it is dragged its spot, filled faintly,
+// fades in where it is.
+func (a *App) cardMoves(name string) func() s.Attr {
+	match := cardMatch{a.convID(), name}
+	flies := ui.Animate(&ui.Transition{Animation: sizeMotion, Position: true, Size: true, Match: match})
+	yields := ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Match: match})
+	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(a.look.fill), s.BorderColor(s.Transparent))
+	return func() s.Attr {
+		switch a.lift.name.Get() {
+		case "":
+			return flies
+		case name:
+			return stays
+		default:
+			return yields
+		}
+	}
+}
+
+// cardButton builds what a card shows and what opens from it.
+func (a *App) cardButton(card ui.Reader[CardPref]) {
+	open := ui.NewSignal(false)
+	now := card.Peek()
+	face := a.face(a.conv(), now)
+	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.label).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl), s.When(open, s.Background(a.look.fill)), ground)
+	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
-	b.PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, card) })
+	b.PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, card.Peek()) })
 	beside := ui.Placement{Side: ui.SideLeft, Align: s.Start, Offset: panelGap}
-	if card.Place == placeComposer {
+	if now.Place == placeComposer {
 		beside = ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: panelGap}
 	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
@@ -184,50 +339,5 @@ func (a *App) cardFigure(title, figure, of string, ink s.Color) {
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
 		ui.Text(figure).Style(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.TextColor(ink), s.SingleLine(true))
 		ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
-	})
-}
-
-// cardStands reports whether a card stands in a place in one of the sizes,
-// and has something to say: the progress says nothing while the Agent
-// reported no step.
-func (a *App) cardStands(name, place string, sizes []string) bool {
-	card := a.prefs.Get().card(name)
-	if a.conv() == nil || card.Place != place || !slices.Contains(sizes, card.Size) {
-		return false
-	}
-	return name != cardProgress || len(a.semantic().Steps) > 0
-}
-
-// cardsIn builds the cards that stand in a place in one of the sizes, while
-// there is one. A medium or large card takes a line of its own, and small ones
-// stand side by side.
-func (a *App) cardsIn(place string, sizes ...string) {
-	stands := func(name string) bool { return a.cardStands(name, place, sizes) }
-	ui.Show(func() bool { return slices.ContainsFunc(cardNames, stands) }, func() {
-		// The small cards over the composer keep to one line.
-		wraps := place == placeSidebar || !slices.Contains(sizes, cardSmall)
-		ui.Row().Style(s.Wrap(wraps), s.Gap(overviewGap), s.Align(s.Start), s.NoShrink(true)).Children(func() {
-			for _, name := range cardNames {
-				ui.Show(func() bool { return stands(name) }, func() { a.card(name) })
-			}
-		})
-	})
-}
-
-// card builds a card of the open conversation, and builds it anew as another
-// conversation opens or the person gives it another size.
-func (a *App) card(name string) {
-	type drawn struct {
-		cv   *conversation
-		card CardPref
-	}
-	ui.DynamicOn(func() drawn { return drawn{a.conv(), a.prefs.Get().card(name)} }, func(d drawn) {
-		switch {
-		case d.cv == nil:
-		case name == cardProgress:
-			a.progressCard(d.card)
-		default:
-			a.contextCard(d.cv, d.card)
-		}
 	})
 }

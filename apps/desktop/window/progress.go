@@ -87,15 +87,15 @@ func (a *App) progressNow() progressNow {
 // count is the steps done of all of them, "2 / 5".
 func (n progressNow) count() string { return fmt.Sprintf("%d / %d", n.done, n.of) }
 
-// progressCard builds the card of the Agent's progress: how many steps are
+// progressCard is the card of the Agent's progress: how many steps are
 // done, from the medium size on the step under way, and in the large one
 // every step. A click opens the steps with their whole text.
-func (a *App) progressCard(card CardPref) {
-	a.cardButton(card, cardFace{
+func (a *App) progressCard(card CardPref) cardFace {
+	return cardFace{
 		label:   "Progress card",
 		body:    func() { a.progressFace(card) },
 		details: func(*ui.Signal[bool]) { a.stepsWhole() },
-	})
+	}
 }
 
 // progressFace builds what the card of the progress shows at its size. Over

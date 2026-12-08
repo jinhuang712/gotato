@@ -8,14 +8,20 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// cardBox is where a card stands.
+// cardBox is where a card stands, its edge included.
 func (r *cardRig) cardBox(label string) ui.Rect {
 	r.t.Helper()
-	box, ok := r.tt.Find(label)
+	return edgeOf(r.t, r.tt, label)
+}
+
+// edgeOf is the edge of a card, which is a point around its button.
+func edgeOf(t *testing.T, tt *ui.Tester, label string) ui.Rect {
+	t.Helper()
+	box, ok := tt.Find(label)
 	if !ok {
-		r.t.Fatalf("no %s: %q", label, r.tt.Texts())
+		t.Fatalf("no %s: %q", label, tt.Texts())
 	}
-	return box
+	return ui.Rect{X: box.X - 1, Y: box.Y - 1, W: box.W + 2, H: box.H + 2}
 }
 
 // putBoth gives both cards a place and a size.
@@ -103,19 +109,17 @@ func TestALongStepGivesWay(t *testing.T) {
 	k.tt.Resize(snapWidth, snapHeight)
 	k.asks("A long task")
 	k.worksOn(strings.Repeat("a step with a lot to say ", 20))
-	width := k.app.convs["s1"].list.LayoutBounds().W
 	for _, name := range cardNames {
 		k.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	k.rest()
-	context, _ := k.tt.Find("Context card")
-	whole := context.W
-	progress, ok := k.tt.Find("Progress card")
-	if !ok || progress.X+progress.W > context.X+width || progress.H != controlHeight {
-		t.Errorf("the progress stands at %v beside %v in %v", progress, context, width)
+	context, progress := edgeOf(t, k.tt, "Context card"), edgeOf(t, k.tt, "Progress card")
+	whole, room := context.W, k.app.lift.fields[placeComposer].LayoutBounds()
+	if progress.X+progress.W != room.X+room.W || progress.H != controlHeight {
+		t.Errorf("the progress stands at %v beside %v in %v", progress, context, room)
 	}
 	k.worksOn("short")
-	if context, _ = k.tt.Find("Context card"); context.W != whole {
+	if context = edgeOf(t, k.tt, "Context card"); context.W != whole {
 		t.Errorf("the Context was %v wide beside a long step, and is %v beside a short one", whole, context.W)
 	}
 }

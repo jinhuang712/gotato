@@ -1,0 +1,214 @@
+package window
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// cardFar is a step of the pointer that starts a drag.
+const cardFar = 12
+
+// at is a point inside a card, from its corner.
+func (r *cardRig) at(label string, dx, dy float32) ui.Point {
+	r.t.Helper()
+	box := r.cardBox(label)
+	return ui.Point{X: box.X + dx, Y: box.Y + dy}
+}
+
+// hold presses a card and takes it to a point, where the pointer still holds
+// it.
+func (r *cardRig) hold(label string, to ui.Point) {
+	r.t.Helper()
+	from := r.at(label, cardPadX, cardPadY)
+	r.tt.MoveTo(from)
+	r.tt.Press(from, 0)
+	r.tt.MoveTo(ui.Point{X: from.X, Y: from.Y + cardFar})
+	settle(r.tt)
+	r.tt.MoveTo(to)
+	settle(r.tt)
+	// The place the card is over is laid out now.
+	r.tt.MoveTo(ui.Point{X: to.X, Y: to.Y + 1})
+	settle(r.tt)
+}
+
+// drop takes a card to a point and lets it go there.
+func (r *cardRig) drop(label string, to ui.Point) {
+	r.t.Helper()
+	r.hold(label, to)
+	r.tt.Release(to)
+	settle(r.tt)
+}
+
+// rests checks that no card is up and that the cards stand as want says.
+func (r *cardRig) rests(want ...CardPref) {
+	r.t.Helper()
+	if up := r.app.lift.name.Peek(); up != "" {
+		r.t.Errorf("the card %s is still up", up)
+	}
+	if got := r.app.prefs.Peek().layout(); !reflect.DeepEqual(got, want) {
+		r.t.Errorf("the cards stand as %v, want %v", got, want)
+	}
+}
+
+// overTalk is a point over the conversation.
+var overTalk = ui.Point{X: 600, Y: 300}
+
+// A dragged card takes the place it is dropped in, among the cards there, and
+// the window keeps it.
+func TestDragACard(t *testing.T) {
+	r := newCardRig(t)
+	r.putBoth(placeSidebar, cardMedium)
+	r.drop("Progress card", r.at("Context card", cardPadX, 0))
+	r.rests(CardPref{cardProgress, placeSidebar, cardMedium}, CardPref{cardContext, placeSidebar, cardMedium})
+	r.drop("Context card", overTalk)
+	want := []CardPref{{cardContext, placeComposer, cardMedium}, {cardProgress, placeSidebar, cardMedium}}
+	r.rests(want...)
+	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
+		t.Errorf("kept %v, want %v", got, want)
+	}
+}
+
+// A card is dragged by the list in it too, with more steps than it shows.
+func TestDragACardByItsList(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
+	k.asks("A long task")
+	k.reports(stepsShown+2, 1)
+	k.app.overviewShown.Set(true)
+	k.rest()
+	r := &cardRig{t, k.app, k.tt}
+	from := r.at("Progress card", cardPadX, cardHead+2*stepRow)
+	to := ui.Point{X: snapWidth + overviewWidth/2, Y: overTalk.Y}
+	k.tt.Press(from, 0)
+	for _, at := range []ui.Point{{X: from.X + cardFar, Y: from.Y}, to, {X: to.X, Y: to.Y + 1}} {
+		k.tt.MoveTo(at)
+		k.rest()
+	}
+	k.tt.Release(to)
+	k.rest()
+	if got := k.app.prefs.Peek().card(cardProgress).Place; got != placeSidebar {
+		t.Errorf("the card stands in %s", got)
+	}
+}
+
+// A card is dropped at once where the person asked for less motion.
+func TestDragWithLessMotion(t *testing.T) {
+	r := newCardRig(t)
+	r.putBoth(placeSidebar, cardMedium)
+	r.tt.SetReduceMotion(true)
+	r.drop("Context card", overTalk)
+	r.rests(CardPref{cardContext, placeComposer, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
+}
+
+// A drag that Escape ends, or that is let go before the window drew a frame
+// of it, leaves every card where it stood, and in view.
+func TestADragThatEndsEarly(t *testing.T) {
+	for name, drag := range map[string]func(*cardRig){
+		"Escape": func(r *cardRig) {
+			r.hold("Context card", overTalk)
+			r.tt.Key(0, ui.KeyEscape)
+			r.tt.Release(overTalk)
+		},
+		"a flick": func(r *cardRig) {
+			from := r.at("Context card", cardPadX, cardPadY)
+			r.tt.Drag(from, ui.Point{X: from.X, Y: from.Y + cardFar})
+		},
+		"out of the window": func(r *cardRig) {
+			r.hold("Context card", overTalk)
+			out := ui.Point{X: overTalk.X, Y: -cardFar}
+			r.tt.MoveTo(out)
+			r.tt.Release(out)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newCardRig(t)
+			r.putBoth(placeSidebar, cardMedium)
+			drag(r)
+			settle(r.tt)
+			r.rests(CardPref{cardContext, placeSidebar, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
+		})
+	}
+}
+
+// A card near the window's right edge opens a sidebar that does not show,
+// which stays open when the card is dropped there and closes when it is not.
+func TestADragOpensTheSidebar(t *testing.T) {
+	edge := ui.Point{X: snapWidth + overviewWidth - cardFar, Y: overTalk.Y}
+	for name, c := range map[string]struct {
+		end   func(*cardRig)
+		shown bool
+	}{
+		"dropped there": {func(r *cardRig) { r.tt.Release(edge) }, true},
+		"less motion":   {func(r *cardRig) { r.tt.SetReduceMotion(true); r.tt.Release(edge) }, true},
+		"Escape":        {func(r *cardRig) { r.tt.Key(0, ui.KeyEscape); r.tt.Release(edge) }, false},
+		"dropped back":  {func(r *cardRig) { r.tt.MoveTo(overTalk); settle(r.tt); r.tt.Release(overTalk) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newCardRig(t)
+			r.putBoth(placeComposer, cardMedium)
+			r.app.overviewShown.Set(false)
+			settle(r.tt)
+			r.hold("Context card", edge)
+			if !r.app.overviewShown.Peek() {
+				t.Fatal("the sidebar did not open")
+			}
+			c.end(r)
+			settle(r.tt)
+			if got := r.app.overviewShown.Peek(); got != c.shown {
+				t.Errorf("the sidebar shows: %v, want %v", got, c.shown)
+			}
+			if got := r.app.prefs.Peek().card(cardContext).Place == placeSidebar; got != c.shown {
+				t.Errorf("the card stands in the sidebar: %v, want %v", got, c.shown)
+			}
+			if up := r.app.lift.name.Peek(); up != "" {
+				t.Errorf("the card %s is still up", up)
+			}
+		})
+	}
+}
+
+// A conversation that is left while a card is up takes the card down.
+func TestADragAcrossConversations(t *testing.T) {
+	r := newCardRig(t)
+	r.putBoth(placeSidebar, cardMedium)
+	r.hold("Context card", overTalk)
+	r.app.startNew()
+	settle(r.tt)
+	r.tt.MoveTo(ui.Point{X: overTalk.X + cardFar, Y: overTalk.Y})
+	settle(r.tt)
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Release(overTalk)
+	settle(r.tt)
+	r.rests(CardPref{cardContext, placeSidebar, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
+}
+
+// The corner of a card gives it the size whose corner is nearest to the
+// pointer, in both places, and opens no details.
+func TestResizeACard(t *testing.T) {
+	for _, place := range cardPlaces {
+		r := newCardRig(t)
+		r.putBoth(place, cardLarge)
+		for _, size := range []string{cardSmall, cardMedium, cardLarge} {
+			card := r.app.lift.cells[cardContext].LayoutBounds()
+			from := ui.Point{X: card.X + card.W - cornerSize/2, Y: card.Y + card.H - cornerSize/2}
+			if place == placeComposer {
+				from.Y = card.Y + cornerSize/2
+			}
+			cards := r.app.prefs.Peek().layout()
+			cards[0].Size = size
+			to := r.app.cornerAt(cards, cards[0])
+			r.tt.Press(from, 0)
+			r.tt.MoveTo(to)
+			r.tt.Release(to)
+			settle(r.tt)
+			if got := r.app.prefs.Peek().card(cardContext); got != cards[0] {
+				t.Errorf("the card is %v, want %v", got, cards[0])
+			}
+			if r.shows("Open Context") {
+				t.Error("the details opened")
+			}
+		}
+	}
+}

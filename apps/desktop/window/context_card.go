@@ -51,20 +51,20 @@ func (n contextNow) figure() (figure, of string) {
 	return shareText(float64(n.share())), "/ " + thousands(n.window)
 }
 
-// contextCard builds the card of the model's Context: how full it is, from
+// contextCard is the card of the model's Context: how full it is, from
 // the medium size on a bar of what the last request held, and in the large
 // one each part with its tokens.
-func (a *App) contextCard(cv *conversation, card CardPref) {
-	ctx := contextOf(cv)
-	a.cardButton(card, cardFace{
+func (a *App) contextCard(cv *conversation, card CardPref) cardFace {
+	return cardFace{
 		label: "Context card",
 		body: func() {
+			ctx := contextOf(cv)
 			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.windowTokens()} }, func(now contextNow) {
 				a.contextFace(card, now)
 			})
 		},
 		details: func(open *ui.Signal[bool]) { a.contextDetails(cv, open) },
-	})
+	}
 }
 
 // contextFace builds what the card of the Context shows at its size.
@@ -87,16 +87,21 @@ func (a *App) contextFace(card CardPref, now contextNow) {
 	}
 }
 
-// partsGrid builds the parts the request holds in two columns, each with its
-// mark, its name and its tokens.
-func (a *App) partsGrid(ctx timeline.Context) {
-	tokens := partTokens(ctx)
+// heldParts are the parts a request holds something of.
+func heldParts(ctx timeline.Context) []int {
 	var held []int
-	for i, n := range tokens {
+	for i, n := range partTokens(ctx) {
 		if n > 0 {
 			held = append(held, i)
 		}
 	}
+	return held
+}
+
+// partsGrid builds the parts the request holds in two columns, each with its
+// mark, its name and its tokens.
+func (a *App) partsGrid(ctx timeline.Context) {
+	tokens, held := partTokens(ctx), heldParts(ctx)
 	if len(held) == 0 {
 		return
 	}

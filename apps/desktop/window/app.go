@@ -94,6 +94,9 @@ type App struct {
 	sidebarHidden *ui.Signal[bool]
 	overviewShown *ui.Signal[bool]
 
+	// root is the whole window, and lift the card the person drags over it.
+	root ui.Element
+	lift lifting
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
 	// greetings gives the line each new conversation opens with, and started
@@ -192,7 +195,7 @@ func New(cfg Config) *App {
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false), ringOpen: ui.NewSignal(false),
 		tasks: ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
+		lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
 	}
 }
 
@@ -206,7 +209,10 @@ func (a *App) View() {
 	a.followTheme()
 	a.followSizes()
 	bar := ui.Current().TitleBar()
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
+	a.root = window
+	a.lifts()
+	window.Children(func() {
 		a.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
 			a.header(bar)
@@ -235,6 +241,9 @@ func (a *App) View() {
 		}
 	})
 }
+
+// windowWidth is how wide the window is.
+func (a *App) windowWidth() float32 { return a.root.LayoutBounds().W }
 
 // pane says what shows under the header. A binding that calls it follows
 // the choice.
