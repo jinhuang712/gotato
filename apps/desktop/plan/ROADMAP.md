@@ -152,7 +152,7 @@ What no offscreen test shows, proven in one sitting with the screen unlocked: th
 
 A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link or a path opens.
 
-**Delivers** (13):
+**Delivers** (14):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit): Edit and Rewind under a message are built since 2026-12-08, as the maintainer picked them on a sheet; how the branch that was left is shown is open.
@@ -162,6 +162,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
 - [I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)
+- [How a reply shows what it refers to](TODO.md#p2discussion-how-a-reply-shows-what-it-refers-to)
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
 - [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
 - [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move)

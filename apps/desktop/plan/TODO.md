@@ -24,6 +24,16 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: settle the stops, which the two share; candidates then come side by side on one sheet.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations).
 
+### [P2][DISCUSSION] How a reply shows what it refers to
+
+- **Raised (2026-12-08)**: the maintainer named this an advanced feature of its own, apart from the marks of files in the composer.
+- **Today**: a web address in a reply opens on a click, and a path is plain text. A file the person handed over stands in a reply as the model writes it, `[Image #1]`, at times with the path a pasted image is kept under, which says nothing to the person.
+- **Open, what a reply can refer to**: a file the person handed over, a file of the folder and a line in it, a file the Agent made, a web page it read, and an earlier message or Tool Result.
+- **Open, who marks a reference**: the model, in a form the instruction gives it, or the window, which recognizes what the model writes by itself.
+- **Open, the look**: a name in the sentence, a list of sources under the reply, or the picture or file itself in the reply; and what a click does, which is also open for a path alone ([I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)).
+- **Next**: settle what a reply can refer to first; the looks then come side by side on one sheet.
+- **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies).
+
 ### [P2][DISCUSSION] How scrolling and folding move
 
 - **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
