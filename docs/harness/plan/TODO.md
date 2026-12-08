@@ -108,13 +108,15 @@ Each waits for a measurement or for the checkpoint that takes it.
 ### [P2][DISCUSSION] How a person undoes what the Agent changed
 
 - **Today**: nothing is undone. The Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before ([F3.4: Shell](../features/F3-tools.md#f34-shell)). Going back to an earlier message changes the conversation and no file ([F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)).
-- **Decided (2026-12-08, the maintainer)**: a way back is built after the MVP and before the release of the window's 0.1 ([F2.11: Undo what the Agent changed](../features/F2-sessions-and-workspaces.md#f211-undo-what-the-agent-changed)).
+- **Put off (2026-12-08, the maintainer)**: it is not built for now, and the release of the window's 0.1 does not wait for it ([F2.11: Undo what the Agent changed](../features/F2-sessions-and-workspaces.md#f211-undo-what-the-agent-changed)).
 - **Read (2026-12-08), whether it needs a sandbox**: opencode's does not. For a project in Git, it takes a snapshot of each step into a Git repository of its own, leaves out an untracked file past 2 MB, and puts back files of the project alone. Without a sandbox a way back covers the folder and no more; a sandbox would stop a write outside it before it happens ([What bounds the shell tool](#p2discussion-what-bounds-the-shell-tool)).
-- **Open, what is kept**: the earlier content of each file a tool changed, or a snapshot of the folder. A command changes files nobody declared, and a folder may hold more than is worth copying.
+- **Read (2026-12-08), the others**: Claude Code keeps the files its edit tools change and none that only a command changed, by its documentation; Gemini CLI takes a snapshot into a Git repository of its own before its two file tools, and is off by default, by its documentation; the Codex CLI removed its undo, by its source.
+- **Measured (2026-12-08)**: one run on a Mac, a folder of 11,098 files and 1.6 GB. A clone of the folder, which shares its blocks with the original on APFS, took 1.3 s and 4 MB. A first snapshot into a Git repository of its own took 29.7 s and 1.5 GB, and a second, with nothing changed, 0.04 s. In 6 runs of the task `sort-downloads` the model moved the files with a command and never called `write`, so keeping only what `write` and `edit` change would undo nothing there.
+- **Open, what is kept**: a clone of the whole folder, the files that `write` and `edit` change, or snapshots in a Git repository. The clone was proposed and not chosen. A file deleted from the folder frees no disk while a clone holds it, and Linux and Windows need another way where their file system has no clones.
 - **Open, what is taken back**: a whole Run, one step of it or one file, and whether the conversation goes back with the files.
 - **Open, where it is kept and for how long**: a Session's Scratchpad goes with the Session, and nothing bounds its size ([What the Scratchpad leaves open](#p2discussion-what-the-scratchpad-leaves-open)).
 - **Open, what cannot be undone**: a command that reached outside the folder or the machine, which the person is to be told.
-- **Next**: read how the agent tools beside the harness do each of these, from fresh clones, and put the choices to the maintainer on one sheet.
+- **Next**: the maintainer takes it up again and chooses what is kept.
 - **Waits for**: [CP18: A way back](ROADMAP.md#cp18-a-way-back).
 
 ### [P2][DISCUSSION] What shape the extension host takes

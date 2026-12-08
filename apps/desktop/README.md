@@ -8,6 +8,8 @@ Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness insi
 
 > [!NOTE]
 > A first cut of the app lives in this module, and nothing is released yet. It has run with a real model in a window on screen on macOS; its tests run offscreen on macOS and on Linux, and it has not run on Windows. [FEATURES.md](FEATURES.md) names what each part still lacks.
+>
+> The Agent changes files and runs commands without asking first, and the app cannot undo what it did. Keep a folder that matters in Git, or keep a copy of it.
 
 ---
 

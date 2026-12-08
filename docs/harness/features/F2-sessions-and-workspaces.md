@@ -164,7 +164,7 @@ A person goes back to a message they sent earlier, changes its text and sends it
 
 ## F2.11: Undo what the Agent changed
 
-A person takes back what the Agent did to the files of a folder, such as a sorting that went wrong, and has them as they were. The maintainer placed it on 2026-12-08, after the MVP and before the release of the window's 0.1: no dialog asks before a tool call, so a person needs a way back, and a person whose folder is in no Git repository has none today. Not built and not designed: the Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before. [How a person undoes what the Agent changed](../plan/TODO.md#p2discussion-how-a-person-undoes-what-the-agent-changed) holds what is open.
+A person takes back what the Agent did to the files of a folder, such as a sorting that went wrong, and has them as they were. No dialog asks before a tool call, so a person needs a way back, and a person whose folder is in no Git repository has none today. The maintainer put it off on 2026-12-08, and the release of the window's 0.1 does not wait for it. Not built and not designed: the Record names the files a `write`, an `edit` or a command changed, and keeps nothing of what a file held before. [How a person undoes what the Agent changed](../plan/TODO.md#p2discussion-how-a-person-undoes-what-the-agent-changed) holds what is open.
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 - **Design**:

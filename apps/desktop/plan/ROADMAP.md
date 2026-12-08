@@ -37,7 +37,7 @@ Roadmap
     └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
 ```
 
-Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, [CP13: Judgement and release of 0.1](#cp13-judgement-and-release-of-01) its CP17: The web, met on 2026-12-08, and its CP18: A way back, since a day of work holds a thing looked up and a change taken back, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
+Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, [CP13: Judgement and release of 0.1](#cp13-judgement-and-release-of-01) its CP17: The web, met on 2026-12-08, since a day of work holds a thing looked up, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
 
 ---
 
@@ -80,7 +80,7 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
 - ✅ `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md) and with the window's code since 2026-12-07. It names the 7 pages of Settings with the 6 that are built, and marks as a first cut 4 screens and 4 components it had marked as not built.
-- ✅ The scenarios that make up a day of work, 25 in three groups, which the maintainer confirmed on 2026-12-08 as the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
+- ✅ The scenarios that make up a day of work, 24 in three groups, which the maintainer confirmed on 2026-12-08 as the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 **Exit criteria** (2):
 
