@@ -96,8 +96,10 @@ type App struct {
 
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
-	// greetings gives the line each new conversation opens with.
+	// greetings gives the line each new conversation opens with, and started
+	// counts the times the person asked for one.
 	greetings deck
+	started   *ui.Signal[int]
 	// draft is the text in the composer, and workspace the directory a new
 	// conversation works in.
 	draft     *ui.Signal[string]
@@ -176,7 +178,7 @@ func New(cfg Config) *App {
 	ctx, stop := context.WithCancel(context.Background())
 	return &App{
 		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{},
-		loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem),
+		started: ui.NewSignal(0), loaded: ui.NewSignal(false), problem: ui.NewSignal(cfg.Problem),
 		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil), selected: ui.NewSignal(""),
 		catalog: ui.NewSignalFunc(contract.Catalog{}, nil), status: ui.NewSignalFunc(contract.Status{}, nil),
 		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
@@ -361,7 +363,7 @@ var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetin
 func (a *App) start() {
 	ui.Box().Style(s.Grow(1))
 	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
-		ui.Text(a.greetings.draw()).Style(greetingStyle, s.SingleLine(true))
+		ui.DynamicOn(a.started.Get, func(int) { a.typed(a.greetings.draw()) })
 	})
 }
 

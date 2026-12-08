@@ -3,6 +3,7 @@ package window
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -60,10 +61,46 @@ func TestANewConversationOpensWithAnotherGreeting(t *testing.T) {
 	if got := greeting(); got != first {
 		t.Errorf("the greeting went from %q to %q", first, got)
 	}
+	k.app.startNew()
+	second := greeting()
 	k.app.open("s1")
 	k.rest()
 	k.app.startNew()
-	if got := greeting(); got == first {
-		t.Errorf("the next conversation opens with %q again", got)
+	if third := greeting(); second == first || third == second || third == first {
+		t.Errorf("three new conversations open with %q, %q and %q", first, second, third)
+	}
+}
+
+// A greeting is typed letter by letter, and no letter moves as the next ones
+// come.
+func TestAGreetingIsTyped(t *testing.T) {
+	k := newTalk(t)
+	k.rest()
+	k.app.greetings.left = []int{0}
+	k.app.startNew()
+	k.tt.Frame()
+	line := greetings[0]
+	whole, ok := k.tt.Find(line)
+	if !ok {
+		t.Fatalf("no %q: %q", line, k.tt.Texts())
+	}
+	var want, got []string
+	for n := 1; n < len(line); n++ {
+		want = append(want, line[:n])
+	}
+	for range int((foldTime + time.Duration(len(line)+1)*letterTime) / frameStep) {
+		k.tt.Frame()
+		for _, part := range slices.Backward(want) {
+			if box, ok := k.tt.Find(part); ok {
+				if box.X != whole.X {
+					t.Fatalf("%q starts at %v, not at %v", part, box.X, whole.X)
+				}
+				got = append(got, part)
+				break
+			}
+		}
+	}
+	if got = slices.Compact(got); !slices.Equal(got, want) {
+		t.Errorf("the greeting came as %q", got)
 	}
 }

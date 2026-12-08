@@ -1,6 +1,12 @@
 package window
 
-import "math/rand/v2"
+import (
+	"math/rand/v2"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 // greetings are the lines a new conversation opens with, one at a time. Each
 // is true for anyone, at any hour and for any task, and fits the narrowest
@@ -121,3 +127,39 @@ func (d *deck) draw() string {
 	d.left = d.left[1:]
 	return greetings[next]
 }
+
+// typed builds a greeting that is typed letter by letter, with a caret that
+// fades once the line is whole. Each letter comes at its place in the whole
+// line, so the line does not move as it grows. It waits while Settings shows
+// in its place, and a desktop that asks for less motion shows it whole at
+// once.
+func (a *App) typed(line string) {
+	letters := []rune(line)
+	count := ui.NewAnimated(0, ui.Animation{Duration: time.Duration(len(letters)) * letterTime, Ease: ui.Linear, Delay: foldTime})
+	ui.Watch(func() bool { return a.pane() == paneBody }, func(shows, _ bool) {
+		if shows {
+			count.Set(float32(len(letters)))
+		}
+	})
+	caret := ui.AnimateTo(func() float32 {
+		if count.Settled() {
+			return 0
+		}
+		return 1
+	}, fadeMotion)
+	shaped := ui.ShapeText(line, greetingStyle, 0)
+	ui.Row().Label(line).Style(s.NoShrink(true), s.Width(shaped.Width), s.Height(shaped.Height)).Children(func() {
+		ui.Text(func() string { return string(letters[:int(count.Get())]) }).Style(greetingStyle, s.SingleLine(true), s.NoShrink(true))
+		ui.Box().Key("caret").Style(s.NoShrink(true), s.Width(caretWidth), s.Height(greetingSize), s.Margin(0, 0, 0, caretGap), s.Radius(caretWidth/2), s.Background(a.look.text), s.Opacity(caret.Get))
+	})
+}
+
+// letterTime is the time between two letters of a greeting. It starts once
+// the composer is at its place.
+const letterTime = 40 * time.Millisecond
+
+// The caret of a greeting, in points.
+const (
+	caretWidth = 2
+	caretGap   = 3
+)

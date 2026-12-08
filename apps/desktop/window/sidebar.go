@@ -386,6 +386,7 @@ func (a *App) short(path string) string {
 // startNew opens an empty conversation: its Session is created with its
 // first message.
 func (a *App) startNew() {
+	a.started.Update(func(n int) int { return n + 1 })
 	a.selected.Set("")
 	a.settingsShown.Set(false)
 	a.pickedModel.Set("")
