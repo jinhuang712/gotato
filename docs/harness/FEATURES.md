@@ -16,7 +16,7 @@ Features
 │   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   ├── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
-│   ├── ✅ F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction; the branch that was left is kept and not shown
+│   ├── ✅ F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction, and on from the end of a branch that was left
 │   ├── ⬜ F2.11: Undo what the Agent changed — the files of a folder as they were before a Run; not designed
 │   ├── ✅ F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
 │   └── ✅ F2.13: Files handed over with a message — each named by a mark in the text, such as `[Image #1]`, and opened by the model from its path

@@ -60,7 +60,7 @@ type State struct {
 func New() *State {
 	return &State{
 		ids:     map[string]bool{},
-		past:    branches{made: map[*Item]uint64{}},
+		past:    branches{made: map[*Item]uint64{}, parent: map[*Item]*Item{}, sent: map[*Item][]*Item{}},
 		replies: map[models.MessageID]*reply{},
 		tools:   map[models.ToolCallID]*Item{},
 		reports: map[models.ToolCallID][]byte{},

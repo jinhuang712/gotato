@@ -51,7 +51,7 @@ A rebuild of a Session reads these 21 kinds. The table says when each is publish
 | `tool_unloaded` | a tool's definition is unloaded | the definition is gone; a later call of the tool is answered by a fixed text |
 | `segment_closed` | history is closed into a Segment | the Segment, in place of the Messages it closes |
 | `compaction_ended` | a compaction finishes; a load can start here | nothing of its own |
-| `session_rewound` | the Session goes back to before an earlier message; a load can start here | the Messages, the Segments and the loaded tools of that time, and none that came after; when a tool was called since, the notice `session_rewound` |
+| `session_rewound` | the Session goes back to before an earlier message, or to the end of a part it left; a load can start here | the Messages, the Segments and the loaded tools of that time, and none that came after; when a tool was called since, the notice `session_rewound` |
 
 ## Stored Events that are log entries
 
@@ -124,7 +124,7 @@ The `continue` notice says where the reply stopped, since a model told only that
 
 A Daemon that stops between a Run's end and the notice, as one does whose own end stopped the Run, leaves the notice to the next Daemon. The Record says whether it is owed: the last Run ended as canceled, and no such notice waits for the next Run. The notice has two limits. The next Daemon reads the Record from its last Checkpoint, so it does not see a stopped Run that a compaction followed before the first Daemon stopped. And a prompt sent the moment a Run is stopped may reach the model first; the notice then goes in before the next model call of that Run, or of the Run after it.
 
-A Session that goes back keeps the notices that waited at that point, and drops those that came later: a Run that was left behind and had been stopped is told to no model. The notices of a change of model, of a rule file and of a skill are written anew, by what the last Messages the Context then holds were written with.
+A Session that goes back keeps the notices that waited at that point, and drops those that came later: a Run that was left behind and had been stopped is told to no model, unless the conversation goes on from that Run. The notices of a change of model, of a rule file and of a skill are written anew, by what the last Messages the Context then holds were written with.
 
 Each rule file and each skill that changed has a notice of its own. A Session keeps a short hash of each rule file and skill of its last Run in its metadata, under `versions`, so a change is told once, also by another Daemon. A skill the model has not loaded is not told, nor one whose text a compaction took out, since the model loads it before it follows it. A change of effort is told to no model: it changes how the provider runs the model, and nothing the model has to know.
 

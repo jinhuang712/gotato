@@ -79,6 +79,24 @@ func TestAPromptGoesBackToAnEarlierMessage(t *testing.T) {
 	}
 }
 
+// A prompt goes on from the end of a part that was left behind. The model
+// reads that part, and is told when a tool changed something since.
+func TestAPromptGoesOnFromAPartLeftBehind(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "touch", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.ToolCalls(call), testkit.Text("three"))
+	r := newRig(t, model, func(cfg *testConfig) { cfg.Tools = []models.Tool{testkit.NewFakeTool("touch", "touched")} })
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
+	r.completes(s.ID, contract.Prompt{Text: "another", Before: r.messageID(s.ID, "second")}, 3)
+	holds(t, model, "first", "another")
+
+	r.completes(s.ID, contract.Prompt{Text: "go on", After: r.messageID(s.ID, "second")}, 4)
+	holds(t, model, "first", "second", "go on", "notice session_rewound")
+	r.completes(s.ID, contract.Prompt{Text: "and here", After: r.messageID(s.ID, "another")}, 5)
+	holds(t, model, "first", "another", "and here")
+}
+
 // A message the person stopped at once, changed and sent again leaves nothing
 // of the first try: no message, and no notice of its stopped Run.
 func TestAMessageStoppedAndSentAgainLeavesNoTrace(t *testing.T) {

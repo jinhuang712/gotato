@@ -13,7 +13,7 @@ import (
 )
 
 // goBack takes the Session back to before the message that p takes the place
-// of, and writes the notices of the Run about to start on model: another model
+// of, or to the end of the part that p goes on with, and writes the notices of the Run about to start on model: another model
 // wrote the replies above it, and what the tools changed since stays changed.
 // It returns the encoded Versions the Messages above were written with
 // (writtenAbove). The caller holds the Session's reservation.
@@ -22,7 +22,7 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 		return "", err
 	}
 	rewound, err := h.runner.Rewind(ctx, host.RewindRequest{
-		SessionID: id, Before: models.MessageID(p.Before),
+		SessionID: id, Before: models.MessageID(p.Before), After: models.MessageID(p.After),
 		DropNotices: staleNotices,
 	})
 	if err != nil {
@@ -32,7 +32,9 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 	if err != nil {
 		return "", err
 	}
-	h.retitle(id, models.TextOf(sentAs(events, rewound.Before).Message), p.Text)
+	if rewound.Before != "" {
+		h.retitle(id, models.TextOf(sentAs(events, rewound.Before).Message), p.Text)
+	}
 	wrote, given := writtenAbove(rewound.Messages, events)
 	if letter, changed := postoffice.ModelChanged(id, wrote, model); changed {
 		if err := h.office.Send(ctx, letter); err != nil {

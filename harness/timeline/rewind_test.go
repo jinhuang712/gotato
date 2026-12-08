@@ -43,10 +43,18 @@ func (k *talk) back(prompt string) {
 	k.events = append(k.events, core.SessionRewound{Header: k.q.stored(), Before: models.MessageID("u-" + prompt), Kept: k.before[prompt]})
 }
 
+// on goes back to the end of the Run of a prompt.
+func (k *talk) on(prompt string, end uint64) {
+	k.events = append(k.events, core.SessionRewound{Header: k.q.stored(), After: models.MessageID("u-" + prompt), Kept: end})
+}
+
 // prompts are the texts of the person's messages a State shows.
-func prompts(s *timeline.State) []string {
+func prompts(s *timeline.State) []string { return asked(s.Items()) }
+
+// asked are the texts of the person's messages among items.
+func asked(items []*timeline.Item) []string {
 	var out []string
-	for _, item := range s.Items() {
+	for _, item := range items {
 		if item.Kind == timeline.ItemUser {
 			out = append(out, item.Text)
 		}
@@ -134,4 +142,50 @@ func TestAMessageSaysWhetherItStartedItsRun(t *testing.T) {
 	if len(want) > 0 {
 		t.Errorf("the State does not show %v", want)
 	}
+}
+
+// A State knows the messages sent in one another's place, and shows the
+// conversation as it last stood with one of them, with the Agent's steps of
+// then. A part that was left can be gone on with.
+func TestAStateShowsThePartsThatWereLeft(t *testing.T) {
+	k := &talk{t: t, q: newSeq(), before: map[string]uint64{}}
+	k.run("a")
+	k.run("b")
+	k.run("c")
+	left := k.q.number
+	k.back("b")
+	k.run("d")
+	check := func(when string, s *timeline.State, id string, want []string, last models.MessageID) {
+		t.Helper()
+		branch, other := s.BranchOf(models.MessageID("u-" + id))
+		if got := asked(branch.Items); other != (want != nil) || !slices.Equal(got, want) || branch.Last != last {
+			t.Errorf("%s: the branch of %s shows %q and ends with %q, want %q and %q", when, id, got, branch.Last, want, last)
+		}
+		if other && len(branch.Items) != 3*len(want) {
+			t.Errorf("%s: the branch of %s has %d items", when, id, len(branch.Items))
+		}
+		if other && "u-"+branch.Semantic.Status != string(last) {
+			t.Errorf("%s: the branch of %s has the status %q", when, id, branch.Semantic.Status)
+		}
+	}
+	s := fold(k.events)
+	check("once", s, "b", []string{"a", "b", "c"}, "u-c")
+	check("once", s, "d", nil, "")
+	check("once", s, "a", nil, "")
+	check("once", s, "none", nil, "")
+	if got := asked(s.Versions(s.Items()[3])); !slices.Equal(got, []string{"b", "d"}) {
+		t.Errorf("the versions of d are %q", got)
+	}
+	if got := asked(s.Versions(s.Items()[0])); !slices.Equal(got, []string{"a"}) {
+		t.Errorf("the versions of a are %q", got)
+	}
+
+	k.on("c", left)
+	k.run("e")
+	s = fold(k.events)
+	if got := prompts(s); !slices.Equal(got, []string{"a", "b", "c", "e"}) {
+		t.Errorf("on from c the State shows %q", got)
+	}
+	check("on from c", s, "d", []string{"a", "d"}, "u-d")
+	check("on from c", s, "b", nil, "")
 }

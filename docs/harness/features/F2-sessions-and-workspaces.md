@@ -155,9 +155,10 @@ Parent Agents delegate parallel or isolated subtasks to sub-agents (`spawn_agent
 
 A person goes back to a message they sent earlier, changes its text and sends it again, and the conversation goes on from there. It stays the same Session: one Session can hold several branches, and a fork, which makes a second Session with the same history, is another thing ([F2.12: Fork a conversation](#f212-fork-a-conversation)). A prompt names the message it takes the place of, and nothing changes until it is sent. The runtime takes the Session back ([F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session)), so the model is sent what it was sent then, also when a compaction has closed that message since. Played with a real model on 2026-12-08: after a compaction and a further Run, the model knew what came before the message, knew nothing of what came after it, and found the file as the later Run had left it.
 
-- The branch that was left stays in the Record, and what it cost still counts. No Client shows it or goes back to it yet.
+- The branch that was left stays in the Record, and what it cost still counts. `harness/timeline` gives a Client the messages that were sent in one another's place, and the conversation as it last stood with one of them.
+- A prompt can go on from the end of such a branch. Played with a real model on 2026-12-08: in each of two branches it knew the code word it was told there and not the other, and read from a file the word the later branch had written.
 - A title that is still the first line of the first message follows that message when it is replaced. One the person gave or the Agent reported stays.
-- Only a message that started a Run can be gone back to, not one that a Run took while it went, and not while a Run goes.
+- Only a message that started a Run can be gone back to or gone on from, not one that a Run took while it went, and not while a Run goes.
 - When a tool was called after that point, the model is told that the conversation went back and that what the tools changed did not ([events and notices](../specs/events-and-notices.md)). A message stopped at once, changed and sent again leaves nothing of the first try in the Context.
 - The files the Agent changed after that message stay as they are: going back changes the conversation, and it undoes no command. What takes a change of files back is [F2.11: Undo what the Agent changed](#f211-undo-what-the-agent-changed).
 

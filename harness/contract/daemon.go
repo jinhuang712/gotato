@@ -185,6 +185,10 @@ type Prompt struct {
 	// place. What came after it stays in the Record, and the files stay as
 	// they are. It is refused while a Run goes.
 	Before string `json:"before,omitempty"`
+	// After is such a message too, set in place of Before: the Session first
+	// goes back to where it stood once the Run that message started had ended,
+	// so the prompt goes on from the end of a part that was left behind.
+	After string `json:"after,omitempty"`
 	// Attachments are the files Text names.
 	Attachments []Attachment `json:"attachments,omitempty"`
 }

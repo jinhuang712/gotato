@@ -48,8 +48,11 @@ func (s *State) messageCommitted(e core.MessageCommitted) bool {
 		return true
 	}
 	text, files := contract.SplitAttachments(models.TextOf(e.Message))
-	s.add(&Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Message: e.Message.ID, StartsRun: starts},
-		"user:"+keyOf(string(e.Message.ID), e.Number))
+	item := &Item{Kind: ItemUser, At: e.Time, Source: string(e.Source), Text: text, Files: files, Message: e.Message.ID, StartsRun: starts}
+	if starts {
+		s.past.starts(item, s.items)
+	}
+	s.add(item, "user:"+keyOf(string(e.Message.ID), e.Number))
 	return true
 }
 
