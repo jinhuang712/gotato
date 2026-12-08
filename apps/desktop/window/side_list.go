@@ -31,7 +31,7 @@ func (a *App) conversations() {
 func (a *App) sideLines(today *ui.Signal[int]) []sideItem {
 	today.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded)}
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), spaces: a.spaces.list.Get().Workspaces}
 	if l.show != showAll {
 		l.keep = a.selected.Get()
 	}

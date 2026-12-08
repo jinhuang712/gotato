@@ -34,6 +34,8 @@ func (a *App) sideHead(it sideItem) {
 	switch it.kind {
 	case itemFolder:
 		a.folderHead(it, top)
+	case itemWorkspace:
+		a.spaceHead(it, top)
 	default:
 		a.dayHead(it, top)
 	}

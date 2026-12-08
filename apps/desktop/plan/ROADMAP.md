@@ -218,9 +218,10 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 A person keeps many conversations, starts a small one in one step, finds an old one, and works in the folder they choose.
 
-**Delivers** (7):
+**Delivers** (8):
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
+- ✅ [F2.15: Workspaces in the window](../features/F2-sessions-and-workspaces.md#f215-workspaces-in-the-window), since 2026-12-09; offscreen alone.
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - ✅ A conversation leaves the window's memory once it neither shows nor runs, since 2026-12-08.
 - [How the left sidebar shows the folders](TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders)

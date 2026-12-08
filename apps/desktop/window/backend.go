@@ -58,6 +58,13 @@ type Backend interface {
 	Withdraw(ctx context.Context, session, message string) (contract.Withdrawn, error)
 	// Abort stops the Run in flight.
 	Abort(ctx context.Context, session string) error
+	// Workspaces lists the named Workspaces, NewWorkspace makes one,
+	// ChangeWorkspace changes the parts of one that the change gives, and
+	// RemoveWorkspace ends one.
+	Workspaces(ctx context.Context) (contract.WorkspaceList, error)
+	NewWorkspace(ctx context.Context, w contract.NewWorkspace) (contract.WorkspaceInfo, error)
+	ChangeWorkspace(ctx context.Context, id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error)
+	RemoveWorkspace(ctx context.Context, id string) error
 	// Compact compacts a conversation's history now.
 	Compact(ctx context.Context, session string) error
 	// Tasks lists the background tasks, newest first.

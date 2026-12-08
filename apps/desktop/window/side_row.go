@@ -43,7 +43,7 @@ func rowInset(it sideItem) float32 {
 // between them.
 func (a *App) sideRow(it sideItem, tick *ui.Signal[int]) {
 	switch it.kind {
-	case itemFolder, itemDay:
+	case itemFolder, itemWorkspace, itemDay:
 		a.sideHead(it)
 	case itemMore:
 		a.moreRow(it)

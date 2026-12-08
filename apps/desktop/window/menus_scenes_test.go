@@ -78,6 +78,9 @@ func menuScenes() []menuScene {
 			r.app.cfg.Reveal = func(string) {}
 			return rightClicked(t, r.tt, "alpha")
 		}, []string{"New conversation here N", "Reveal in Finder F", "Copy path C"}},
+		{"workspace", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, spaceSide(t).tt, "Taxes")
+		}, []string{"New conversation here N", "Open O", "Rename R", "Delete D"}},
 		{"person", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, sampledRig(t).tt, "Split chat.go so the window only draws. Keep the tests green.")
 		}, []string{"Copy C"}},

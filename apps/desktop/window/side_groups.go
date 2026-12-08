@@ -59,6 +59,9 @@ const (
 	itemRow itemKind = iota
 	// itemFolder heads the conversations of one folder, and folds them.
 	itemFolder
+	// itemWorkspace heads the conversations of one named Workspace, and
+	// folds them.
+	itemWorkspace
 	// itemDay heads the conversations of one day or more, and does not fold.
 	itemDay
 	// itemMore is the line that says how many conversations the filter hides.
@@ -81,6 +84,8 @@ type sideItem struct {
 	// a day's, and near the name of the folder's parent when another folder
 	// has the same name.
 	path, name, near string
+	// space is the ID of the named Workspace an itemWorkspace heads.
+	space string
 	// folded, count and live describe a folded itemFolder: it holds count
 	// conversations, and live says one of them runs. count is the number of
 	// the hidden for an itemMore.
@@ -101,6 +106,8 @@ type listing struct {
 	home string
 	// folded holds the folders whose group is folded.
 	folded map[string]bool
+	// spaces are the named Workspaces, whose groups come before the folders'.
+	spaces []contract.WorkspaceInfo
 }
 
 // arrange makes the lines of the sidebar's list of the Sessions: those the
@@ -205,8 +212,41 @@ type folderGroup struct {
 
 // byFolder makes one group of the Sessions of each folder. The groups follow
 // the sort: the latest activity in them, the newest conversation in them, or
-// the folder's name.
+// the folder's name. The groups of named Workspaces come first, and a
+// Workspace with no conversation after them, which the filter hides.
 func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
+	var named, plain []*folderGroup
+	for _, g := range l.collect(list) {
+		if _, ok := l.spaceAt(g.dir); ok {
+			named = append(named, g)
+		} else {
+			plain = append(plain, g)
+		}
+	}
+	names := folderNames(plain, l.home)
+	for _, g := range named {
+		w, _ := l.spaceAt(g.dir)
+		names[g.dir] = folderName{name: w.Name}
+	}
+	l.sortGroups(named, names)
+	l.sortGroups(plain, names)
+	var items []sideItem
+	for _, g := range named {
+		items = append(items, l.groupLines(g, itemWorkspace, names[g.dir])...)
+	}
+	for _, g := range l.emptySpaces(named) {
+		w, _ := l.spaceAt(g.dir)
+		items = append(items, l.groupLines(g, itemWorkspace, folderName{name: w.Name})...)
+	}
+	for _, g := range plain {
+		items = append(items, l.groupLines(g, itemFolder, names[g.dir])...)
+	}
+	return items
+}
+
+// collect makes the groups of the Sessions by the folder each works in, in
+// the order of the first of each.
+func (l listing) collect(list []contract.SessionInfo) []*folderGroup {
 	var groups []*folderGroup
 	at := map[string]*folderGroup{}
 	for _, s := range list {
@@ -221,7 +261,11 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 		g.active = latest(g.active, s.UpdatedAt)
 		g.newest = latest(g.newest, createdOf(s))
 	}
-	names := folderNames(groups, l.home)
+	return groups
+}
+
+// sortGroups orders groups as the sort says, naming each by names.
+func (l listing) sortGroups(groups []*folderGroup, names map[string]folderName) {
 	slices.SortStableFunc(groups, func(a, b *folderGroup) int {
 		switch l.sort {
 		case sortCreated:
@@ -231,11 +275,35 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 		}
 		return b.active.Compare(a.active)
 	})
-	var items []sideItem
-	for _, g := range groups {
-		items = append(items, l.folderLines(g, names[g.dir])...)
+}
+
+// spaceAt finds the named Workspace whose directory is dir.
+func (l listing) spaceAt(dir string) (contract.WorkspaceInfo, bool) {
+	i := slices.IndexFunc(l.spaces, func(w contract.WorkspaceInfo) bool { return w.Dir == dir })
+	if i < 0 {
+		return contract.WorkspaceInfo{}, false
 	}
-	return items
+	return l.spaces[i], true
+}
+
+// emptySpaces are the groups of the named Workspaces with no conversation in
+// the groups given, by name. The filter shows none.
+func (l listing) emptySpaces(have []*folderGroup) []*folderGroup {
+	if l.show != showAll {
+		return nil
+	}
+	var out []*folderGroup
+	for _, w := range l.spaces {
+		if !slices.ContainsFunc(have, func(g *folderGroup) bool { return g.dir == w.Dir }) {
+			out = append(out, &folderGroup{dir: w.Dir})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *folderGroup) int {
+		x, _ := l.spaceAt(a.dir)
+		y, _ := l.spaceAt(b.dir)
+		return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
+	})
+	return out
 }
 
 // latest is the later of two times.
@@ -246,10 +314,13 @@ func latest(a, b time.Time) time.Time {
 	return a
 }
 
-// folderLines are the lines of one group: its header, and its rows unless
-// the group is folded.
-func (l listing) folderLines(g *folderGroup, n folderName) []sideItem {
-	head := sideItem{kind: itemFolder, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near, count: len(g.rows)}
+// groupLines are the lines of one group, whose header is of the kind given:
+// the header, and the rows unless the group is folded.
+func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideItem {
+	head := sideItem{kind: kind, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near, count: len(g.rows)}
+	if w, ok := l.spaceAt(g.dir); ok && kind == itemWorkspace {
+		head.key, head.space = "workspace:"+g.dir, w.ID
+	}
 	if l.folded[g.dir] {
 		head.folded = true
 		head.live = slices.ContainsFunc(g.rows, func(s contract.SessionInfo) bool { return s.Running })
@@ -298,9 +369,18 @@ func folderBase(dir, home string) string {
 func (l listing) twoLines(list []contract.SessionInfo) []sideItem {
 	items := make([]sideItem, 0, len(list))
 	for _, s := range list {
-		items = append(items, sideItem{kind: itemRow, key: s.ID, row: s, sub: folderBase(folderOf(s, l.home), l.home)})
+		items = append(items, sideItem{kind: itemRow, key: s.ID, row: s, sub: l.placeOf(s)})
 	}
 	return items
+}
+
+// placeOf is the words a row that takes two lines puts under its title: the
+// name of its named Workspace, or of its folder.
+func (l listing) placeOf(s contract.SessionInfo) string {
+	if w, ok := l.spaceAt(s.Workspace); ok {
+		return w.Name
+	}
+	return folderBase(folderOf(s, l.home), l.home)
 }
 
 // toggled is folded with dir in it when it was not, and without it when it

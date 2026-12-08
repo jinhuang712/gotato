@@ -135,6 +135,7 @@ func (a *App) focusComposer() {
 // open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
 	a.settingsShown.Set(false)
+	a.closeWorkspace()
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
 	a.focusComposer()

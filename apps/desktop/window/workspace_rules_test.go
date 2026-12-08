@@ -1,0 +1,248 @@
+package window
+
+import (
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// typeRules replaces the text of the rules with text, as a person does who
+// clicks in the field, selects it all and types.
+func (r *rig) typeRules(text string) {
+	r.t.Helper()
+	b := r.rulesArea().Bounds
+	r.tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	r.tt.Key(ui.Cmd, ui.KeyA)
+	r.tt.Type(text)
+}
+
+// wantRules fails the test when the rules field holds another text.
+func (r *rig) wantRules(what, want string) {
+	r.t.Helper()
+	if got := r.rulesArea().Value; got != want {
+		r.t.Errorf("%s: the rules field holds %q, want %q", what, got, want)
+	}
+}
+
+// wantSent waits until the fake Daemon was sent n changes.
+func (r *rig) wantSent(n int) []spaceChange {
+	r.t.Helper()
+	r.pump("the change goes", func() bool { return len(r.daemon.spaces.sent()) >= n })
+	got := r.daemon.spaces.sent()
+	if len(got) != n {
+		r.t.Fatalf("the Daemon was sent %d changes, want %d: %+v", len(got), n, got)
+	}
+	return got
+}
+
+// The rules show the text of the file, and are saved 800 ms after the last
+// key, starting from the text the file held.
+func TestRulesAreSavedAfterAPause(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.wantRules("opened", taxesSpace().Rules)
+	r.typeRules("Be brief.")
+	r.tt.Advance(rulesPause - 100*time.Millisecond)
+	if got := r.daemon.spaces.sent(); len(got) != 0 {
+		t.Fatalf("a change went before the pause ended: %+v", got)
+	}
+	r.tt.Type(" Ask first.")
+	r.tt.Advance(rulesPause - 100*time.Millisecond)
+	if got := r.daemon.spaces.sent(); len(got) != 0 {
+		t.Fatalf("a key did not restart the pause: %+v", got)
+	}
+	r.tt.Advance(200 * time.Millisecond)
+	got := r.wantSent(1)
+	want := &struct{ from, text string }{taxesSpace().Rules, "Be brief. Ask first."}
+	if c := got[0].change.Rules; c == nil || c.From != want.from || c.Text != want.text || got[0].change.Name != nil || got[0].change.Folders != nil {
+		t.Errorf("the change is %+v, want rules from %q to %q", got[0].change, want.from, want.text)
+	}
+	if r.daemon.spaces.rulesOf("taxes") != want.text {
+		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	}
+}
+
+// Leaving the field saves at once, and so does closing the view.
+func TestRulesAreSavedAsTheFieldIsLeftAndTheViewCloses(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.typeRules("Be brief.")
+	if err := r.tt.Focus("Delete Workspace"); err != nil {
+		t.Fatal(err)
+	}
+	got := r.wantSent(1)
+	if c := got[0].change.Rules; c == nil || c.Text != "Be brief." {
+		t.Fatalf("leaving the field sent %+v", got[0].change)
+	}
+	r.until("the file is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "Be brief." })
+	r.typeRules("Be brief and kind.")
+	r.tt.Key(0, ui.KeyEscape)
+	got = r.wantSent(2)
+	if c := got[1].change.Rules; c == nil || c.From != "Be brief." || c.Text != "Be brief and kind." {
+		t.Fatalf("closing the view sent %+v", got[1].change)
+	}
+	if r.app.showsWorkspace() {
+		t.Error("the view stayed open")
+	}
+}
+
+// One save goes at a time: text typed while a save is on its way goes in the
+// next one, which starts from the text the first one saved.
+func TestTwoSavesInARowStartFromTheLastSavedText(t *testing.T) {
+	r := spaceView(t, "taxes")
+	gate := make(chan struct{})
+	r.daemon.spaces.set(func(f *fakeSpaces) { f.gate = gate })
+	r.typeRules("One.")
+	r.tt.Advance(rulesPause)
+	r.wantSent(1)
+	r.tt.Type(" Two.")
+	r.tt.Advance(rulesPause)
+	r.tt.Advance(rulesPause)
+	if got := r.daemon.spaces.sent(); len(got) != 1 {
+		t.Fatalf("a second save went while the first was on its way: %+v", got)
+	}
+	close(gate)
+	got := r.wantSent(2)
+	first, second := got[0].change.Rules, got[1].change.Rules
+	if first.From != taxesSpace().Rules || first.Text != "One." || second.From != "One." || second.Text != "One. Two." {
+		t.Errorf("the saves are %+v and %+v", first, second)
+	}
+	r.until("the file is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "One. Two." })
+	r.wantRules("after both", "One. Two.")
+}
+
+// A change of the file the field did not start from is a conflict: nothing
+// is overwritten, the text stays, and the person says which text stands.
+func TestAConflictOverwritesNothingUntilTheAnswer(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.typeRules("Mine.")
+	r.tt.Advance(rulesPause)
+	r.wantSent(1)
+	r.until("the conflict shows", func() bool { return r.shows("The rules were changed meanwhile.") })
+	for _, want := range []string{"Use the new text", "Keep mine"} {
+		if !r.shows(want) {
+			t.Errorf("the conflict shows %q, want %q", r.tt.Texts(), want)
+		}
+	}
+	r.wantRules("with the conflict", "Mine.")
+	if r.daemon.spaces.rulesOf("taxes") != "The Agent wrote this." {
+		t.Fatalf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	}
+	r.tt.Type(" More.")
+	r.tt.Advance(2 * rulesPause)
+	r.wantSent(1)
+
+	if err := r.tt.Click("Keep mine"); err != nil {
+		t.Fatal(err)
+	}
+	got := r.wantSent(2)
+	if c := got[1].change.Rules; c.From != "The Agent wrote this." || c.Text != "Mine. More." {
+		t.Errorf("Keep mine sent %+v", c)
+	}
+	r.until("the conflict ends", func() bool { return !r.shows("The rules were changed meanwhile.") })
+	if r.daemon.spaces.rulesOf("taxes") != "Mine. More." {
+		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	}
+	r.wantRules("after Keep mine", "Mine. More.")
+}
+
+// Use the new text drops the person's text for the file's, and sends nothing.
+func TestUseTheNewTextTakesTheFilesText(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.typeRules("Mine.")
+	r.tt.Advance(rulesPause)
+	r.wantSent(1)
+	r.until("the conflict shows", func() bool { return r.shows("The rules were changed meanwhile.") })
+	if err := r.tt.Click("Use the new text"); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the field follows the file", func() bool { return r.rulesArea().Value == "The Agent wrote this." })
+	r.until("the conflict ends", func() bool { return !r.shows("The rules were changed meanwhile.") })
+	r.tt.Advance(2 * rulesPause)
+	r.wantSent(1)
+}
+
+// What the person typed is never lost while the window lives: leaving the view
+// in the middle of a conflict keeps the text and the conflict, and the view
+// shows both as it opens again.
+func TestALeftConflictKeepsTheTypedText(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.typeRules("Mine.")
+	r.tt.Key(0, ui.KeyEscape)
+	r.wantSent(1)
+	r.pump("the conflict is known", func() bool { return r.app.spaces.rules["taxes"].conflict.Peek() })
+	r.app.openWorkspace("taxes")
+	r.until("the view shows", func() bool { return r.shows("Rules") })
+	r.wantRules("reopened", "Mine.")
+	if !r.shows("The rules were changed meanwhile.") {
+		t.Errorf("the conflict does not show: %q", r.tt.Texts())
+	}
+	// A list read again does not take the text either.
+	reads := r.daemon.spaces.readCount()
+	r.app.reloadWorkspaces()
+	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
+	settle(r.tt)
+	r.wantRules("after the list", "Mine.")
+}
+
+// A change of the file by the Agent shows in the field when the person typed
+// nothing that is not saved, and is left out of it when they did.
+func TestTheAgentsChangeOfTheRules(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.app.reloadWorkspaces()
+	r.until("the field takes it", func() bool { return r.rulesArea().Value == "The Agent wrote this." })
+
+	r.typeRules("Typed, not saved.")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote that.")
+	r.app.reloadWorkspaces()
+	reads := r.daemon.spaces.readCount()
+	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
+	settle(r.tt)
+	r.wantRules("with unsaved text", "Typed, not saved.")
+	if got := r.daemon.spaces.sent(); len(got) != 0 {
+		t.Errorf("a change went: %+v", got)
+	}
+}
+
+// A save the Daemon refuses says why under the field and keeps the text.
+func TestARefusedSaveKeepsTheText(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.daemon.spaces.set(func(f *fakeSpaces) { f.refuse = "the file cannot be written" })
+	r.typeRules("Mine.")
+	r.tt.Advance(rulesPause)
+	r.until("the reason shows", func() bool { return r.shows("The rules were not saved: The file cannot be written") })
+	r.wantRules("after the refusal", "Mine.")
+	if r.shows("The rules were changed meanwhile.") {
+		t.Error("a refusal shows as a conflict")
+	}
+	// The next key tries again, and the save that goes through clears the line.
+	r.daemon.spaces.set(func(f *fakeSpaces) { f.refuse = "" })
+	r.tt.Type(" Again.")
+	r.tt.Advance(rulesPause)
+	r.until("the line goes", func() bool { return !r.shows("The rules were not saved") })
+	if r.daemon.spaces.rulesOf("taxes") != "Mine. Again." {
+		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	}
+}
+
+// The rules field is at least 5 lines high, and grows with its text.
+func TestTheRulesFieldGrowsWithItsText(t *testing.T) {
+	r := spaceView(t, "boat")
+	empty := r.rulesArea().Bounds.H
+	line := float32(sizeUI * lineHeight)
+	if empty < 5*line {
+		t.Errorf("the empty field is %.0f high, want at least 5 lines of %.0f", empty, line)
+	}
+	text := ""
+	for range 12 {
+		text += "A line of the rules.\n"
+	}
+	r.typeRules(text)
+	settle(r.tt)
+	if grown := r.rulesArea().Bounds.H; grown < empty+5*line {
+		t.Errorf("the field with 12 lines is %.0f high, the empty one %.0f", grown, empty)
+	}
+}

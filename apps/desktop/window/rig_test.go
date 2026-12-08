@@ -60,15 +60,20 @@ type fakeDaemon struct {
 	held chan Watcher
 	// handed counts the Events the window's Watcher has taken.
 	handed atomic.Int64
+	// spaces is the named Workspaces the fake keeps.
+	spaces fakeSpaces
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
 	return contract.Status{PID: 4127}, nil
 }
 
-func (d *fakeDaemon) Catalog(context.Context, string) (contract.Catalog, error) {
+func (d *fakeDaemon) Catalog(_ context.Context, dir string) (contract.Catalog, error) {
+	d.spaces.mu.Lock()
+	skills := slices.Clone(d.spaces.skills[dir])
+	d.spaces.mu.Unlock()
 	return contract.Catalog{
-		KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high",
+		KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high", Skills: skills,
 		Models: []contract.ModelInfo{{ID: "model-a", WindowTokens: 1000, Efforts: []string{"low", "high"}}, {ID: "model-b"}},
 	}, nil
 }
@@ -222,14 +227,24 @@ func newRig(t *testing.T) *rig {
 // lists the Sessions given, and waits for the list.
 func newRigListing(t *testing.T, listed []contract.SessionInfo) *rig {
 	t.Helper()
+	return newRigSpaces(t, listed, nil)
+}
+
+// newRigSpaces starts an App on a fake Daemon that has a key set, lists the
+// Sessions and the named Workspaces given, and waits for both lists.
+func newRigSpaces(t *testing.T, listed []contract.SessionInfo, spaces []contract.WorkspaceInfo) *rig {
+	t.Helper()
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
+	r.daemon.spaces.list = spaces
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
 	// The list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
-	r.until("the catalog and the list load", func() bool { return r.app.loaded.Peek() && r.app.sessions.Peek() != nil })
+	r.until("the catalog and the lists load", func() bool {
+		return r.app.loaded.Peek() && r.app.sessions.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
+	})
 	return r
 }
 

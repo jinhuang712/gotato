@@ -27,7 +27,7 @@ Now & Next
 │   ├── now: the rest of CP5: Tools; CP1: Documents that serve the goal waits for the maintainer's reading
 │   └── next: CP16: PDF and office files; CP15: Upgrades and idle Sessions and CP17: The web, the first after the MVP, are met since 2026-12-08
 ├── Gotato Desktop (apps/desktop/plan/ROADMAP.md)
-│   ├── now: CP9: Sessions and folders, with the view of a named Workspace; CP2: Documents that serve the goal waits for the maintainer's reading
+│   ├── now: CP9: Sessions and folders, its conversations as cards; CP2: Documents that serve the goal waits for the maintainer's reading
 │   └── next: the other areas in their order; CP4: The window on a lit screen comes right before CP13: Judgement and release of 0.1
 └── Gotato Runtime and the model layer (docs/runtime/plan/ROADMAP.md)
     ├── now: CP5: Documents that serve the goal

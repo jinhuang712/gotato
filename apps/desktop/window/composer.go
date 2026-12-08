@@ -60,10 +60,7 @@ func (a *App) folderPicker() {
 	box.Children(func() {
 		ui.Show(func() bool { return a.conv() == nil }, func() {
 			ui.Row().Children(func() {
-				a.textButtonOf("workspace", a.folder, iconFolder, nil).
-					Style(s.TextColor(a.look.muted), s.FontSize(sizeCaption)).
-					Tooltip("The folder this conversation works in").
-					OnClick(a.pickWorkspace)
+				a.placeButton()
 			})
 		})
 	})
@@ -72,8 +69,9 @@ func (a *App) folderPicker() {
 // focusAfterPanels gives the focus back to the composer as a panel of the
 // composer closes, however it closed: a pick, a click outside or Escape.
 func (a *App) focusAfterPanels() {
-	ui.Watch(func() bool { return a.modelOpen.Get() || a.sendOpen.Get() }, func(open, was bool) {
-		if was && !open {
+	ui.Watch(func() bool { return a.modelOpen.Get() || a.sendOpen.Get() || a.spaces.pickOpen.Get() }, func(open, was bool) {
+		// A pick that opens the Workspace view leaves the focus to its field.
+		if was && !open && !a.showsWorkspace() {
 			a.focusComposer()
 		}
 	})

@@ -7,6 +7,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The folders the Settings view points at, under the Daemon's data folder.
@@ -84,19 +86,27 @@ func (a *App) skillsPage() {
 					a.value("None. Add <name>/SKILL.md under .gotato/skills in the folder, or under " + a.short(filepath.Join(a.globalDir(), "skills")))
 				})
 			}
-			for _, s := range skills {
-				a.settingRow(s.Path, s.Name, func() {
-					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-						a.value(s.Description)
-						ui.Row().Style(style.Gap(gapLoose)).Children(func() {
-							a.label(title(s.Layer)).Style(style.NoShrink(true))
-							a.pathValue(s.Path).Style(style.TextColor(a.look.muted))
-						})
-					})
-				}, a.fileActions(s.Path)...)
+			for _, sk := range skills {
+				a.skillRow(sk, title(sk.Layer), sk.Path)
 			}
 		})
 	})
+}
+
+// skillRow builds one skill: its name, its description, from, which names
+// where it comes from, and path, where the row shows one.
+func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
+	a.settingRow(sk.Path, sk.Name, func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			a.value(sk.Description)
+			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+				a.label(from).Style(style.NoShrink(true))
+				if path != "" {
+					a.pathValue(path).Style(style.TextColor(a.look.muted))
+				}
+			})
+		})
+	}, a.fileActions(sk.Path)...)
 }
 
 // daemonPage says how the Daemon stands and where it keeps its files. It is

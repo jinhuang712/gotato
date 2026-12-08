@@ -309,6 +309,7 @@ func (a *App) startNew() {
 	a.started.Update(func(n int) int { return n + 1 })
 	a.selected.Set("")
 	a.settingsShown.Set(false)
+	a.closeWorkspace()
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
 	a.focusComposer()

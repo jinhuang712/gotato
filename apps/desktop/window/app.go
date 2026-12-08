@@ -141,6 +141,9 @@ type App struct {
 	// contextShown says the Context view shows in place of the
 	// conversation.
 	contextShown *ui.Signal[bool]
+	// spaces is what the window knows of the named Workspaces, and the view
+	// that shows one in the conversation's place.
+	spaces spaceState
 	// models is the state of the Models page of Settings.
 	models modelsView
 	// sizes is past which size conversations are compacted.
@@ -177,6 +180,8 @@ const (
 	paneSettings
 	// paneContext is the Context view.
 	paneContext
+	// paneWorkspace is the view of a named Workspace.
+	paneWorkspace
 )
 
 // New returns an App with nothing loaded yet.
@@ -207,7 +212,7 @@ func New(cfg Config) *App {
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false),
 		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
+		spaces: newSpaceState(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
 	}
 }
 
@@ -232,11 +237,13 @@ func (a *App) View() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
 			a.header(bar)
 			a.contextKeys()
+			a.workspaceKeys()
 			a.body()
 			ui.Show(a.settingsShown, a.settings)
 			ui.Show(a.showsContext, func() {
 				ui.DynamicOn(a.convID, func(id string) { a.contextView(a.convs[id]) })
 			})
+			ui.Show(a.showsWorkspace, a.workspaceView)
 		})
 		ui.Show(func() bool { return a.overviewShown.Get() && a.pane() == paneBody }, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
@@ -246,11 +253,13 @@ func (a *App) View() {
 		a.stayHere()
 		a.letGo(before)
 	})
-	ui.Watch(a.settingsShown.Get, func(shown, was bool) {
+	ui.Watch(a.settingsShown.Get, func(shown, _ bool) {
 		if !shown {
 			a.models.forget()
 		}
-		if was && !shown {
+	})
+	ui.Watch(a.pane, func(now, was pane) {
+		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.
 			a.focusComposer()
 		}
@@ -266,6 +275,8 @@ func (a *App) pane() pane {
 	switch {
 	case a.settingsShown.Get():
 		return paneSettings
+	case a.showsWorkspace():
+		return paneWorkspace
 	case a.showsContext():
 		return paneContext
 	}
@@ -331,17 +342,43 @@ func (a *App) headerTitle() {
 func (a *App) headerFolder() {
 	b := ui.ButtonBase().Key("folder").Tooltip("The folder this conversation works in")
 	b.Style(s.FontSize(sizeFolder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Hover(s.TextColor(a.look.text2)))
-	b.Children(func() { ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0)) })
+	b.Children(func() {
+		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {
+			ui.Show(a.inSpace, func() {
+				ui.Icon(iconWorkspace).Style(s.Width(headerIcon), s.Height(headerIcon), s.NoShrink(true))
+			})
+			ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0))
+		})
+	})
 	b.OnClick(func() {
+		dir := a.workspaceOf(a.conv())
+		if w, ok := a.spaceByDir(dir); ok {
+			a.openWorkspace(w.ID)
+			return
+		}
 		// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
 		if a.cfg.Reveal != nil {
-			a.cfg.Reveal(a.workspaceOf(a.conv()))
+			a.cfg.Reveal(dir)
 		}
 	})
 }
 
-// folder writes the folder of the open conversation, or of a new one.
-func (a *App) folder() string { return brief(a.short(a.workspaceOf(a.conv()))) }
+// folder writes the folder of the open conversation, or of a new one: the
+// name of its Workspace, when it works in one.
+func (a *App) folder() string {
+	dir := a.workspaceOf(a.conv())
+	if w, ok := a.spaceByDir(dir); ok {
+		return w.Name
+	}
+	return brief(a.short(dir))
+}
+
+// headerIcon is the size of the Workspace's icon in the line under the title,
+// and headerIconGap the room between it and the name.
+const (
+	headerIcon    = 12
+	headerIconGap = 4
+)
 
 // headerPad is the room at each end of the header, and titleLine the height of
 // its two lines as a multiple of their text.
@@ -356,6 +393,9 @@ const (
 func (a *App) title() string {
 	if a.settingsShown.Get() {
 		return "Settings"
+	}
+	if a.showsWorkspace() {
+		return "Workspace"
 	}
 	if a.showsContext() {
 		return "Context"
@@ -466,7 +506,7 @@ func (a *App) stoppable() bool {
 // unpaneled says the conversation shows with no panel open that Escape
 // closes first.
 func (a *App) unpaneled() bool {
-	return a.pane() == paneBody && !a.modelOpen.Get() && !a.sendOpen.Get()
+	return a.pane() == paneBody && !a.modelOpen.Get() && !a.sendOpen.Get() && !a.spaces.pickOpen.Get()
 }
 
 // greetingSize is the size of the line a new conversation opens with.
@@ -486,6 +526,7 @@ func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }
 func (a *App) ToggleSettings() {
 	a.settingsShown.Set(!a.settingsShown.Peek())
 	if a.settingsShown.Peek() {
+		a.closeWorkspace()
 		a.reload()
 	}
 }

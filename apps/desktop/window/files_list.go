@@ -51,9 +51,17 @@ func (a *App) fileLines(c changeCount) {
 }
 
 // folderOf writes the folder of a file of the open conversation: from the
-// name of the conversation's own folder on, or whole outside it.
+// name of the conversation's own folder on, or, in a Workspace, from the name
+// of the bound folder that holds it, or whole outside them.
 func (a *App) folderOf(path string) string {
 	root, dir := a.workspaceOf(a.conv()), filepath.Dir(path)
+	if w, ok := a.spaceByDir(root); ok {
+		// A Workspace's own directory is no folder the person knows, so a file
+		// is written from the bound folder that holds it.
+		if folder, in := a.folderIn(w, dir); in {
+			root = folder
+		}
+	}
 	rest, err := filepath.Rel(root, dir)
 	if err != nil || root == a.cfg.Home || !filepath.IsLocal(rest) {
 		return a.short(dir)

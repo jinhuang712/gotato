@@ -1,0 +1,85 @@
+package window
+
+import (
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// The sizes of a named Workspace's header, in points: the room right of its
+// name, and the room before the count at its end.
+const (
+	spaceNamePad = 4
+	spaceEndPad  = rowPad
+)
+
+// spaceHead builds the header of a named Workspace's group: its icon and its
+// name, which open its view, a small chevron that folds and unfolds the group,
+// and over the end a plus that starts a conversation in it. The chevron shows
+// while the pointer or the keyboard is on the header, and always while the
+// group is folded. The header whose view shows has the ground of the open
+// conversation's row.
+func (a *App) spaceHead(it sideItem, top float32) {
+	open := func() bool { return a.showsWorkspace() && a.spaces.target.Get().id == it.space }
+	ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
+		style.When(open, style.Background(a.look.fill2))).Children(func() {
+		a.spaceLink(it)
+		a.spaceChevron(it)
+		ui.Spacer()
+		if it.folded {
+			ui.Row().Style(style.Padding(0, spaceEndPad, 0, 0), style.TextColor(a.look.muted)).Children(func() { a.foldedEnd(it) })
+		}
+		a.newHere(it.path)
+	})
+}
+
+// spaceLink builds the icon and the name of a Workspace's header, which open
+// its view.
+func (a *App) spaceLink(it sideItem) {
+	link := ui.ButtonBase().Key("open").Style(style.Height(style.Fill), style.MinWidth(0), style.Padding(0, spaceNamePad, 0, rowPad), style.Radius(radiusControl),
+		style.TextColor(a.look.muted), ground)
+	link.Children(func() {
+		ui.Row().Style(style.Gap(headGap)).Children(func() {
+			ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+			a.headName(it.name)
+		})
+	})
+	link.OnClick(func() { a.openWorkspace(it.space) })
+	a.spaceMenu(link, it)
+}
+
+// spaceChevron builds the button that folds the group of a Workspace or
+// unfolds it.
+func (a *App) spaceChevron(it sideItem) {
+	shown := style.Of(style.Opacity(0), style.GroupHover(style.Opacity(1)), style.GroupFocusWithin(style.Opacity(1)))
+	svg, label := iconDown, "Fold"
+	if it.folded {
+		shown = style.Of(style.Opacity(1))
+		svg, label = iconRight, "Unfold"
+	}
+	ui.ButtonBase().Key("fold").Label(label).Tooltip(label).
+		Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center),
+			style.TextColor(a.look.muted), ground, shown).
+		Children(func() { ui.Icon(svg).Style(style.Width(chevronSize), style.Height(chevronSize)) }).
+		OnClick(func() { a.toggleFold(it.path) })
+}
+
+// spaceMenu gives a Workspace's header its menu: start a conversation in it,
+// open its view, and open the view with the name in its field, or with the
+// second step of Delete.
+func (a *App) spaceMenu(head ui.Element, it sideItem) {
+	a.contextMenu(head, func(m *letterMenu) {
+		m.Item("New conversation here", ui.KeyN).OnClick(func() { a.startNewIn(it.path) })
+		m.Item("Open", ui.KeyO).OnClick(func() { a.openWorkspace(it.space) })
+		m.Item("Rename", ui.KeyR).OnClick(func() {
+			a.openWorkspace(it.space)
+			if w, ok := a.spaceByID(it.space); ok {
+				a.startSpaceRename(w)
+			}
+		})
+		m.Separator()
+		m.Item("Delete", ui.KeyD).OnClick(func() {
+			a.openWorkspace(it.space)
+			a.spaces.edit.confirm.Set(true)
+		})
+	})
+}

@@ -51,6 +51,7 @@ func (a *App) reload() {
 		})
 	}()
 	a.reloadSessions()
+	a.reloadWorkspaces()
 	a.reloadTasks()
 }
 
@@ -111,6 +112,9 @@ func (a *App) noticed(n contract.Notice) {
 	switch n.Kind {
 	case contract.NoticeSessions:
 		a.reloadSessions()
+		a.reloadWorkspaces()
+	case contract.NoticeWorkspaces:
+		a.reloadWorkspaces()
 	case contract.NoticeCatalog:
 		a.reload()
 	case contract.NoticeTasks:

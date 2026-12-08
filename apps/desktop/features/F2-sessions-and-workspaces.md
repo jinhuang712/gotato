@@ -3,7 +3,8 @@
 ```text
 F2: Sessions and Workspaces
 ├── F2.2: Session list — conversations by folder or by date, with live lifecycle & activity indicators
-└── F2.7: A quick Session for a small job — started in one step
+├── F2.7: A quick Session for a small job — started in one step
+└── F2.15: Workspaces in the window — a named Workspace in the sidebar, and a view that manages it
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers conversation navigation in the window ([UI/UX spec](../specs/UIUX.md)). What the Daemon does with a Session is the harness's, in [F2: Sessions and Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md).
@@ -31,3 +32,13 @@ The person opens a lightweight launcher (`⌘K`, `S5` in `UIUX.md`) to start an 
 **Stories** (1):
 
 - The person hands a side question to a fresh Agent without polluting their main conversation's Context.
+
+---
+
+## F2.15: Workspaces in the window
+
+A named Workspace binds the folders of a piece of work and gives its conversations rules and skills ([F2.14: Named Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f214-named-workspaces)). It heads its conversations in the left sidebar, over the plain folders. A click on its name opens the view that manages it: the name, the folders, the rules as a field that saves by itself, and the skills. The Agent changes the same settings when the person asks, and the view follows. When both change the rules at once, the person chooses which text stays. A new conversation picks its Workspace or folder under the composer, which is also where a Workspace is made. The window says nothing of the files the settings are kept in.
+
+**Stories** (1):
+
+- The person makes a Workspace for their taxes out of two folders, writes three rules, and starts every conversation about it there.

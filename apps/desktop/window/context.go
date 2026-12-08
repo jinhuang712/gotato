@@ -39,6 +39,7 @@ func (a *App) ToggleContext() {
 	a.contextShown.Set(shown)
 	if shown {
 		a.settingsShown.Set(false)
+		a.closeWorkspace()
 	}
 }
 
