@@ -1,0 +1,180 @@
+package window
+
+import (
+	"fmt"
+	"image/color"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// usedView is the usage conversation with the sidebar open, in which the window
+// can open a path and show one in Finder, and the paths it was asked to.
+type usedView struct {
+	*cardRig
+	opened, revealed []string
+}
+
+// usedRig is the usage conversation with the card of the given name large in the
+// sidebar.
+func usedRig(t *testing.T, card string) *usedView {
+	t.Helper()
+	r := &usedView{cardRig: usageRig(t)}
+	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
+	r.app.cfg.Reveal = func(path string) { r.revealed = append(r.revealed, path) }
+	r.putCard(card, placeSidebar, cardLarge)
+	return r
+}
+
+// groundOf is the color of a row at its left edge, where nothing but the ground
+// of the row is drawn.
+func (r *usedView) groundOf(label string) color.Color {
+	box := r.mustFind(label)
+	return r.tt.Image().At(int(box.X)+2, int(box.Y+box.H/2))
+}
+
+// inView reports whether a row of a list, which builds a few rows more than it
+// shows, is among the first rows that are in view, counted from the row that
+// starts the list.
+func (r *cardRig) inView(first, row string, rows int) bool {
+	top, box := r.mustFind(first), r.mustFind(row)
+	return box.Y+box.H <= top.Y+float32(rows)*fileRow+1
+}
+
+// A click on the card opens the kinds in words and the items, 8 in view, where
+// the large card has 6.
+func TestUsedCardDetails(t *testing.T) {
+	for _, c := range []struct {
+		name, label, words, first, last, hidden string
+	}{
+		{cardFiles, "Files card", "Documents 3, Spreadsheets 2, Images 1, Code 2, Other 6", "shot.png, images", "report.pdf, documents", "e.bin, other"},
+		{cardExtensions, "Extensions card", "Skills 4", "notes, skills", "spreadsheet, skills", ""},
+		{cardSources, "Sources card", "Web pages 3, Searches 5", "Old files, web pages", "invoice header rules, searches", ""},
+	} {
+		r := usageRig(t)
+		if err := r.tt.Click(c.label); err != nil {
+			t.Fatalf("%v: %q", err, r.tt.Texts())
+		}
+		settle(r.tt)
+		if !r.shows(c.words) || !r.inView(c.first, c.last, filesTall) || (c.hidden != "" && r.inView(c.first, c.hidden, filesTall)) {
+			t.Errorf("%s: the details show %q, want %q, and %q in view and %q not", c.name, r.tt.Texts(), c.words, c.last, c.hidden)
+		}
+	}
+	r := usedRig(t, cardFiles)
+	if !r.inView("shot.png, images", "main.go, code", filesShown) || r.inView("shot.png, images", "budget.xlsx, spreadsheets", filesShown) {
+		t.Error("the large card does not show 6 files")
+	}
+}
+
+// A click on the cost or the cache opens the large card and, under a hairline,
+// Open Context, which leaves for the Context view.
+func TestCostAndCacheDetails(t *testing.T) {
+	for _, c := range []struct{ label, says string }{{"Cost card", "Web"}, {"Cache card", "Last miss"}} {
+		for _, place := range cardPlaces {
+			r := usageRig(t)
+			r.putCard(cardCost, place, cardSmall)
+			r.putCard(cardCache, place, cardSmall)
+			if r.shows(c.says) {
+				t.Fatalf("%s shows %q small: %q", c.label, c.says, r.tt.Texts())
+			}
+			if err := r.tt.Click(c.label); err != nil {
+				t.Fatalf("%v: %q", err, r.tt.Texts())
+			}
+			settle(r.tt)
+			if !r.shows(c.says) || !r.shows("Open Context") || r.shows("Compact now") {
+				t.Errorf("%s, %s: the details show %q", c.label, place, r.tt.Texts())
+			}
+			if err := r.tt.Click("Open Context"); err != nil {
+				t.Fatal(err)
+			}
+			settle(r.tt)
+			if !r.app.showsContext() {
+				t.Errorf("%s, %s: Open Context did not open the Context view", c.label, place)
+			}
+		}
+	}
+}
+
+// five kinds of file, each with a count of two digits, are in a conversation that
+// reads them.
+func fiveKinds() []string {
+	var reads []string
+	for ending, n := range map[string]int{"txt": 10, "csv": 11, "png": 11, "go": 13, "bin": 14} {
+		for i := range n {
+			reads = append(reads, fmt.Sprintf("/Users/sam/dev/gotato/data/f%d.%s", i, ending))
+		}
+	}
+	slices.Sort(reads)
+	return reads
+}
+
+// A small card with more kinds than it has room for shows the three largest,
+// and the larger sizes the rest. The icons of the kinds it shows fit inside it.
+func TestFiveKindsOfTwoDigitsFitTheSmallCard(t *testing.T) {
+	a, _ := usageAppOf(t, fiveKinds())
+	r := rigOf(t, a)
+	card, texts := r.cardBox("Files card"), r.cardTexts("Files card")
+	for _, want := range []string{"60", "12", "13", "14"} {
+		if !slices.Contains(texts, want) {
+			t.Errorf("the small card shows %q, want %q", texts, want)
+		}
+	}
+	for _, unwanted := range []string{"10", "11"} {
+		if slices.Contains(texts, unwanted) {
+			t.Errorf("the small card shows the count %s of a small kind: %q", unwanted, texts)
+		}
+	}
+	last := r.mustFind("14")
+	if right := card.X + card.W - 1 - cardPadX; last.X+last.W > right {
+		t.Errorf("the last count ends at %v, past the card's inside at %v", last.X+last.W, right)
+	}
+	r.putCard(cardFiles, placeSidebar, cardMedium)
+	if got := strings.Join(r.cardTexts("Files card"), " "); !strings.Contains(got, "Documents") || !strings.Contains(got, "Spreadsheets") {
+		t.Errorf("the medium card shows %q, want every kind", got)
+	}
+}
+
+// smallFits keeps every kind where they fit, and the three largest, in their
+// order, where they do not.
+func TestSmallFits(t *testing.T) {
+	kinds := func(counts ...int) []tally {
+		var out []tally
+		for i, n := range counts {
+			out = append(out, tally{word: fmt.Sprint("kind", i), n: n})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		counts []int
+		total  int
+		want   []int
+	}{
+		{[]int{3, 2, 1}, 6, []int{3, 2, 1}},
+		{[]int{9, 8, 7, 6}, 30, []int{9, 8, 7, 6}},
+		{[]int{10, 11, 12, 13, 14}, 60, []int{12, 13, 14}},
+		{[]int{14, 11, 13, 10, 12}, 60, []int{14, 13, 12}},
+		{[]int{9, 8, 7, 6, 5}, 35, []int{9, 8, 7}},
+	} {
+		var got []int
+		fit, _, _ := smallFits(kinds(c.counts...), c.total)
+		for _, t := range fit {
+			got = append(got, t.n)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("smallFits(%v) = %v, want %v", c.counts, got, c.want)
+		}
+	}
+}
+
+// The wide cards stand over the composer in a line of one: the title and the
+// icons with counts of every kind.
+func TestTheLineOfAUsedCardHoldsEveryKind(t *testing.T) {
+	r := usageRig(t)
+	r.putCard(cardFiles, placeComposer, cardSmall)
+	texts := r.cardTexts("Files card")
+	for _, want := range []string{"Files", "3", "2", "1", "6"} {
+		if !slices.Contains(texts, want) {
+			t.Errorf("the line says %q, want %q", texts, want)
+		}
+	}
+}

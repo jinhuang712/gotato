@@ -250,7 +250,7 @@ A person sees in plain words what the model sees and what it costs, and a develo
 - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
 - [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress), with MCP servers and sub-agents once the harness has them.
 - ✅ What a compaction kept, the cost of its own request, and the count of the changed files a command does not name, since 2026-12-08.
-- ✅ The cards of the Context, of the progress, of the changed files and of the background tasks, in the right sidebar or over the composer, dragged and resized with the pointer, since 2026-12-09; offscreen alone.
+- ✅ The 9 cards (the Context, the progress, the changed files, the background tasks, the cost, the cache, the files, the extensions and the sources), in the right sidebar or over the composer, dragged and resized with the pointer, since 2026-12-09; offscreen alone.
 - [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 

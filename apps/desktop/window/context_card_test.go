@@ -118,7 +118,8 @@ func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
 	r.pick("Move over the composer")
-	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge}}
+	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
+		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardFiles, placeSidebar, cardSmall}, {cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}}
 	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}
@@ -139,8 +140,9 @@ func TestContextCardMenu(t *testing.T) {
 	}
 }
 
-// A click on the card opens its details, with the cache rate and the cost,
-// and Open Context there leaves for the Context view.
+// A click on the card opens its details, which say nothing of the cache and
+// the cost, since their cards do, and Open Context there leaves for the
+// Context view.
 func TestContextCardDetails(t *testing.T) {
 	for _, place := range cardPlaces {
 		r := newCardRig(t)
@@ -150,9 +152,12 @@ func TestContextCardDetails(t *testing.T) {
 		}
 		settle(r.tt)
 		all := strings.Join(r.tt.Texts(), "\n")
-		for _, want := range []string{"Tool results", "of the input read from the cache", " so far"} {
-			if !strings.Contains(all, want) {
-				t.Errorf("%s: the details do not say %q: %q", place, want, r.tt.Texts())
+		if !strings.Contains(all, "Tool results") {
+			t.Errorf("%s: the details do not say the parts: %q", place, r.tt.Texts())
+		}
+		for _, unwanted := range []string{"of the input read from the cache", " so far"} {
+			if strings.Contains(all, unwanted) {
+				t.Errorf("%s: the details say %q: %q", place, unwanted, r.tt.Texts())
 			}
 		}
 		if err := r.tt.Click("Open Context"); err != nil {

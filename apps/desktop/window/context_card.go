@@ -165,34 +165,32 @@ func (a *App) partCell(i, tokens int) {
 	})
 }
 
-// contextDetails builds what a click on the card of the Context opens: the tokens of the window, each part of the request with its
-// share, the cache rate, the cost so far when the model has rates, and what
-// can be done about them. Clearing open closes it.
+// contextDetails builds what a click on the card of the Context opens: the
+// tokens of the window, each part of the request with its share, and what can
+// be done about them. The cache and the cost have cards of their own. Clearing
+// open closes it.
 func (a *App) contextDetails(cv *conversation, open *ui.Signal[bool]) {
-	ctx, requests := contextOf(cv), requestsOf(cv)
+	ctx := contextOf(cv)
 	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() {
 		ui.Text(func() string { return a.contextLine(ctx.Get()) }).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
 		ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, detailsBar) })
-		ui.Column().Style(s.Gap(lineGap), s.Margin(gapTight, 0, 0, 0)).Children(func() {
-			a.factLabel(func() string { return cacheLine(timeline.Sum(requests.Get())) })
-			a.factLabel(func() string {
-				if cost, ok := a.spent(requests.Get()); ok {
-					return money(cost) + " so far"
-				}
-				return ""
-			})
-		})
 	})
-	ui.Box().Style(s.Height(1), s.Margin(0, 0, panelPad, 0), s.Background(a.look.line))
-	a.menuRow("details-open", "Open Context", nil).OnClick(func() {
-		open.Set(false)
-		a.ToggleContext()
-	})
+	a.contextLink(open)
 	ui.Show(func() bool { return !cv.state().Run().Running }, func() {
 		a.menuRow("details-compact", "Compact now", nil).OnClick(func() {
 			open.Set(false)
 			a.compact(cv)
 		})
+	})
+}
+
+// contextLink builds what ends the details of a card that speaks of the model's
+// Context: a hairline, and the way to the Context view.
+func (a *App) contextLink(open *ui.Signal[bool]) {
+	ui.Box().Style(s.Height(1), s.Margin(0, 0, panelPad, 0), s.Background(a.look.line))
+	a.menuRow("details-open", "Open Context", nil).OnClick(func() {
+		open.Set(false)
+		a.ToggleContext()
 	})
 }
 

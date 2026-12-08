@@ -100,7 +100,9 @@ const stepLeast = 120
 
 // speaks reports whether a card has something to say of the open
 // conversation: the progress once the Agent reported a step, the changed files
-// once there is one, and the tasks once the Daemon lists one.
+// once there is one, the tasks once the Daemon lists one, the cost once it is
+// known, the cache once a request used it, and the files, extensions and
+// sources once the conversation used one.
 func (a *App) speaks(name string) bool {
 	switch {
 	case a.conv() == nil:
@@ -111,6 +113,8 @@ func (a *App) speaks(name string) bool {
 		return a.changes.Get().sum.total().files > 0
 	case name == cardTasks:
 		return len(a.tasksHere.Get()) > 0
+	case slices.Contains(usageCards, name):
+		return a.usage.holds(name)
 	default:
 		return true
 	}
@@ -138,6 +142,12 @@ func (a *App) cardBody(c CardPref, wide float32) float32 {
 		return a.filesBody(c, wide)
 	case cardTasks:
 		return a.tasksBody(c, wide)
+	case cardCost:
+		return a.costBody(c, wide)
+	case cardCache:
+		return a.cacheBody(c, wide)
+	case cardFiles, cardExtensions, cardSources:
+		return a.listedBody(c, wide)
 	default:
 		return a.contextBody(c)
 	}
@@ -152,6 +162,12 @@ func (a *App) lineWidth(name string) float32 {
 		return a.filesLine()
 	case cardTasks:
 		return a.tasksLine()
+	case cardCost:
+		return a.costWidth()
+	case cardCache:
+		return a.cacheWidth()
+	case cardFiles, cardExtensions, cardSources:
+		return a.listedWidth(name)
 	default:
 		return a.contextWidth()
 	}

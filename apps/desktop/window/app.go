@@ -102,6 +102,8 @@ type App struct {
 	// tasksHere are the background tasks of the open conversation, in the order
 	// a card lists them.
 	tasksHere *ui.Memo[[]contract.TaskInfo]
+	// usage is what the open conversation cost and used.
+	usage usage
 	// onRow is the key of the row of a card under the pointer, whose card is not
 	// filled around it, and "" when the pointer is on none.
 	onRow *ui.Signal[string]
@@ -220,6 +222,7 @@ func (a *App) View() {
 	a.root = window
 	a.followChanges()
 	a.followTasks()
+	a.followUsage()
 	a.lifts()
 	window.Children(func() {
 		a.sidePane(bar)

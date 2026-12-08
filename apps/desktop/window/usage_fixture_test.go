@@ -1,0 +1,208 @@
+package window
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// usageReads are the files the usage conversation reads: six that no kind
+// names, three documents, two sheets and two files of code, so that each kind
+// of file has a count of its own. usageViews are the images it looks at.
+var (
+	usageReads = []string{
+		"/Users/sam/dev/gotato/data/archive.zip", "/Users/sam/dev/gotato/data/a.bin", "/Users/sam/dev/gotato/data/b.bin",
+		"/Users/sam/dev/gotato/data/c.bin", "/Users/sam/dev/gotato/data/d.bin", "/Users/sam/dev/gotato/data/e.bin",
+		"/Users/sam/dev/gotato/docs/report.pdf", "/Users/sam/dev/gotato/data/budget.xlsx", "/Users/sam/dev/gotato/cmd/main.go",
+		"/Users/sam/notes/ideas.md", "/Users/sam/dev/gotato/docs/notes/plan.txt", "/Users/sam/dev/gotato/data/costs.csv",
+		"/Users/sam/dev/gotato/apps/desktop/window/cards.go",
+	}
+	usageViews = []string{"/Users/sam/dev/gotato/docs/shot.png"}
+)
+
+// usageSkills are the skills it loads, and usageSearches the searches it makes,
+// each with a count of its own.
+var (
+	usageSkills   = []string{"spreadsheet", "invoice-check", "docs", "notes"}
+	usageSearches = []string{"invoice header rules", "e-invoice numbering", "vat rates", "invoice archive", "tax codes"}
+)
+
+// usagePages are the pages it fetches, with the titles they state.
+var usagePages = [][2]string{{"https://tax.example.com/invoice-rules", "Invoice rules"}, {"https://help.example.com/faq", ""}, {"ftp://files.example.com/old", "Old files"}}
+
+// usageTurn is what one request of the usage conversation used of the cache.
+type usageTurn struct {
+	read, write, fresh uint64
+}
+
+// usageTurns are the requests of the usage conversation: the cache fills, one
+// request misses it, and it fills again.
+var usageTurns = []usageTurn{
+	{0, 9000, 300}, {9000, 3000, 200}, {12000, 3000, 250}, {15000, 400, 300}, {800, 15000, 350},
+	{15800, 1100, 200}, {16900, 1400, 400}, {18300, 900, 300},
+}
+
+// usageTool is a tool whose result carries the facts that meta reads from the
+// arguments of the call.
+func usageTool(id string, meta func(args map[string]any) map[string]string) models.Tool {
+	tool := testkit.NewFakeTool(id, "ok")
+	tool.Handler = func(_ context.Context, use models.ToolUse) (models.ToolResult, error) {
+		var args map[string]any
+		_ = json.Unmarshal(use.Arguments, &args)
+		result := tool.Result.Clone()
+		result.Metadata = meta(args)
+		return result, nil
+	}
+	return tool
+}
+
+// usageTools are the tools the usage conversation calls.
+func usageTools() []models.Tool {
+	path := func(args map[string]any) map[string]string {
+		p, _ := args["path"].(string)
+		return map[string]string{contract.MetaPath: p}
+	}
+	return []models.Tool{
+		testkit.NewFakeTool(contract.ToolUpdateSession, "Noted."),
+		usageTool(contract.ToolEdit, func(args map[string]any) map[string]string {
+			p, _ := args["path"].(string)
+			return map[string]string{contract.MetaPath: p, contract.MetaAdded: "42", contract.MetaRemoved: "118"}
+		}),
+		usageTool(contract.ToolRead, path), usageTool(contract.ToolView, path),
+		usageTool(contract.ToolLoadSkill, func(args map[string]any) map[string]string {
+			name, _ := args["name"].(string)
+			return map[string]string{contract.MetaSkill: name}
+		}),
+		usageTool(contract.ToolWebFetch, func(args map[string]any) map[string]string {
+			for _, page := range usagePages {
+				if args["url"] == page[0] && page[1] != "" {
+					return map[string]string{contract.MetaTitle: page[1]}
+				}
+			}
+			return nil
+		}),
+		usageTool(contract.ToolWebSearch, func(map[string]any) map[string]string { return nil }),
+	}
+}
+
+// usageScripts are the model's requests: the first reads, views, loads and
+// fetches everything, and each one after it uses the cache as usageTurns say.
+func usageScripts(t *testing.T, reads []string) []testkit.Script {
+	t.Helper()
+	steps := contract.SessionUpdate{Title: "Check the invoices", Steps: []contract.Step{
+		{Label: "Read the invoices", State: contract.StepDone}, {Label: "Check the rules", State: contract.StepInProgress}, {Label: "Write the report", State: contract.StepPending}}}
+	calls := []models.ToolCall{
+		call(t, "u1", contract.ToolUpdateSession, steps),
+		call(t, "e1", contract.ToolEdit, contract.EditArgs{Path: "/Users/sam/dev/gotato/apps/desktop/window/chat.go"}),
+	}
+	for i, path := range reads {
+		calls = append(calls, call(t, fmt.Sprint("r", i), contract.ToolRead, contract.ReadArgs{Path: path}))
+	}
+	for i, path := range usageViews {
+		calls = append(calls, call(t, "v"+string(rune('a'+i)), contract.ToolView, contract.ViewArgs{Path: path}))
+	}
+	for i, name := range usageSkills {
+		calls = append(calls, call(t, "s"+string(rune('a'+i)), contract.ToolLoadSkill, contract.LoadSkillArgs{Name: name}))
+	}
+	for i, words := range usageSearches {
+		calls = append(calls, call(t, "q"+string(rune('a'+i)), contract.ToolWebSearch, contract.WebSearchArgs{Query: words}))
+	}
+	for i, page := range usagePages {
+		calls = append(calls, call(t, "p"+string(rune('a'+i)), contract.ToolWebFetch, contract.WebFetchArgs{URL: page[0]}))
+	}
+	var scripts []testkit.Script
+	for i, turn := range usageTurns {
+		script := testkit.Text("Done.")
+		if i == 0 {
+			script = testkit.ToolCalls(calls...)
+		}
+		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Model: pricedModel, Usage: models.Usage{
+			InputTokens: turn.read + turn.write + turn.fresh, CacheReadTokens: turn.read, CacheWriteTokens: turn.write, OutputTokens: 200}}
+		last := len(script) - 1
+		scripts = append(scripts, append(append(testkit.Script{}, script[:last]...), usage, script[last]))
+	}
+	return scripts
+}
+
+// usageEvents runs the usage conversation on a real Session with a fake model:
+// one request to each prompt but the first, which takes two.
+func usageEvents(t *testing.T, reads []string) []core.Event {
+	t.Helper()
+	ctx := context.Background()
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(usageScripts(t, reads)...)), core.WithTools(usageTools()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := testkit.RecordEvents(session)
+	for range len(usageTurns) - 1 {
+		if _, err := session.Prompt(ctx, models.UserMessage("Go on.")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return recorder.Events()
+}
+
+// usageApp is the sample App with the usage conversation open: its model has
+// rates and keeps its cache an hour. The clock stands 18 minutes after the last
+// request, which leaves 42 minutes.
+func usageApp(t *testing.T) (*App, *conversation) { return usageAppOf(t, usageReads) }
+
+// usageAppOf is usageApp where the conversation reads the given files.
+func usageAppOf(t *testing.T, reads []string) (*App, *conversation) {
+	t.Helper()
+	return usageAppWith(t, usageEvents(t, reads))
+}
+
+// usageAppWith is usageApp where the conversation holds the given Events.
+func usageAppWith(t *testing.T, events []core.Event) (*App, *conversation) {
+	t.Helper()
+	a := sampleApp()
+	setCatalogModels(a, func(models []contract.ModelInfo) []contract.ModelInfo {
+		for i := range models {
+			if models[i].ID == "anthropic/"+pricedModel {
+				models[i].Rates, models[i].WindowTokens, models[i].CacheMinutes = &sonnetRates, 200_000, 60
+			}
+		}
+		return models
+	})
+	cv := newConversation("s1", func() {})
+	state := cv.live.Peek()
+	for _, e := range events {
+		state.Apply(e)
+	}
+	cv.live.Notify()
+	a.convs["s1"] = cv
+	a.selected.Set("s1")
+	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
+	requests := state.Requests()
+	last := requests[len(requests)-1].StartedAt
+	a.cfg.Now = func() time.Time { return last.Add(18 * time.Minute) }
+	return a, cv
+}
+
+// usageStaged is the usage conversation but for its last request, and the Events
+// of that request, which the test applies when it likes.
+func usageStaged(t *testing.T) (*App, *conversation, []core.Event) {
+	t.Helper()
+	events := usageEvents(t, usageReads)
+	split := 0
+	for i, e := range events {
+		if _, ok := e.(core.RunStarted); ok {
+			split = i
+		}
+	}
+	a, cv := usageAppWith(t, events[:split])
+	return a, cv, slices.Clone(events[split:])
+}

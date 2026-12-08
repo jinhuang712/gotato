@@ -50,8 +50,8 @@ func TestUsedFiles(t *testing.T) {
 		t.Errorf("kinds = %+v, want %+v", got.Kinds, want)
 	}
 	want := []usedItem{
-		{"README", "/w/README", "Other"}, {"d.png", "/w/d.png", "Images"}, {"c.go", "/w/c.go", "Code"},
-		{"b.pdf", "/w/b.pdf", "Documents"}, {"a.go", "/w/a.go", "Code"},
+		{"README", "/w/README", "Other", ""}, {"d.png", "/w/d.png", "Images", ""}, {"c.go", "/w/c.go", "Code", ""},
+		{"b.pdf", "/w/b.pdf", "Documents", ""}, {"a.go", "/w/a.go", "Code", ""},
 	}
 	if !slices.Equal(got.Items, want) {
 		t.Errorf("items = %+v, want %+v", got.Items, want)
@@ -86,10 +86,10 @@ func TestUsedSources(t *testing.T) {
 		t.Errorf("kinds = %+v, want %+v", got.Kinds, want)
 	}
 	want := []usedItem{
-		{"rust traits", "Search", "Searches"},
-		{"example.test:8080/a", "example.test:8080", "Web pages"},
-		{"Tutorial: Get started", "go.dev", "Web pages"},
-		{"go generics", "Search", "Searches"},
+		{"rust traits", "Search", "Searches", ""},
+		{"example.test:8080/a", "example.test:8080", "Web pages", "http://example.test:8080/a"},
+		{"Tutorial: Get started", "go.dev", "Web pages", "https://go.dev/doc/tutorial?x=1"},
+		{"go generics", "Search", "Searches", ""},
 	}
 	if !slices.Equal(got.Items, want) {
 		t.Errorf("items = %+v, want %+v", got.Items, want)

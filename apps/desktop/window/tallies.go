@@ -106,6 +106,12 @@ func (a *App) lineFace(title string, tallies []tally) {
 // as one figure, and under it the tallies.
 func (a *App) smallFace(title string, total int, tallies []tally) {
 	gap, apart := smallGaps(total, len(tallies))
+	a.smallFaceWith(title, total, tallies, gap, apart)
+}
+
+// smallFaceWith builds a small card of the sidebar as smallFace does, with the
+// room between its icons and counts that the caller chose.
+func (a *App) smallFaceWith(title string, total int, tallies []tally, gap, apart float32) {
 	a.cardFigure(title, fmt.Sprint(total), "", a.look.text)
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { a.tallyLine(tallies, kindSmall, gap) })
 }

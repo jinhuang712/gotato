@@ -42,10 +42,10 @@ func (r *cardRig) drop(label string, to ui.Point) {
 	settle(r.tt)
 }
 
-// dragged are the cards these tests drag: all but the changed files and the
-// tasks, which stand after them.
+// dragged are the cards these tests drag: the Context and the progress, and not
+// the cards that stand after them.
 func dragged(cards []CardPref) []CardPref {
-	return slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Name == cardChanged || c.Name == cardTasks })
+	return slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Name != cardContext && c.Name != cardProgress })
 }
 
 // rests checks that no card is up and that the dragged ones stand as want

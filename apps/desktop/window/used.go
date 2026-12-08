@@ -17,9 +17,10 @@ type usedKind struct {
 }
 
 // usedItem is one thing a conversation used: Title is the line the card
-// shows, Detail the line under it, and Kind the name of its kind.
+// shows, Detail the line under it, and Kind the name of its kind. Address is
+// the address of a web page, and empty for what is not one.
 type usedItem struct {
-	Title, Detail, Kind string
+	Title, Detail, Kind, Address string
 }
 
 // usedCard is what the Files, Extensions and Sources cards show: the count of
@@ -117,7 +118,7 @@ func usedSources(l timeline.Ledger) usedCard {
 	for i, src := range l.Sources {
 		item := usedItem{Title: src.Words, Detail: "Search", Kind: sourceSearches}
 		if src.Address != "" {
-			item = usedItem{Title: cmp.Or(src.Title, withoutScheme(src.Address)), Detail: hostOf(src.Address), Kind: sourcePages}
+			item = usedItem{Title: cmp.Or(src.Title, withoutScheme(src.Address)), Detail: hostOf(src.Address), Kind: sourcePages, Address: src.Address}
 		}
 		items[len(items)-1-i] = item
 	}
