@@ -1,6 +1,7 @@
 package softceiling
 
 import (
+	"cmp"
 	"math"
 	"time"
 
@@ -262,19 +263,7 @@ const perMillion = 1e6
 // ratesAt is the rates of a request of prompt tokens. A provider that states no
 // price for a cache sells what it reads and writes there as input.
 func ratesAt(rates contract.Rates, prompt float64) contract.Rates {
-	above := 0
-	out := rates
-	for _, t := range rates.Tiers {
-		if prompt > float64(t.AboveTokens) && t.AboveTokens >= above {
-			above = t.AboveTokens
-			out = contract.Rates{Input: t.Input, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Output: t.Output}
-		}
-	}
-	if out.CacheRead == 0 {
-		out.CacheRead = out.Input
-	}
-	if out.CacheWrite == 0 {
-		out.CacheWrite = out.Input
-	}
+	out := rates.At(uint64(prompt))
+	out.CacheRead, out.CacheWrite = cmp.Or(out.CacheRead, out.Input), cmp.Or(out.CacheWrite, out.Input)
 	return out
 }

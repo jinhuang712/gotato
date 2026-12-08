@@ -165,7 +165,7 @@ const perMillion = 1e6
 // falls in. The input sent fresh is the input less what was read from or
 // written to the cache.
 func Cost(u models.Usage, rates contract.Rates) float64 {
-	rates = TierOf(rates, u.InputTokens)
+	rates = rates.At(u.InputTokens)
 	cached := u.CacheReadTokens + u.CacheWriteTokens
 	fresh := uint64(0)
 	if u.InputTokens > cached {
@@ -173,17 +173,4 @@ func Cost(u models.Usage, rates contract.Rates) float64 {
 	}
 	return (float64(fresh)*rates.Input + float64(u.CacheReadTokens)*rates.CacheRead +
 		float64(u.CacheWriteTokens)*rates.CacheWrite + float64(u.OutputTokens)*rates.Output) / perMillion
-}
-
-// TierOf is the rates of a request whose prompt holds prompt tokens: those
-// of the largest tier the prompt is larger than, else the base rates.
-func TierOf(rates contract.Rates, prompt uint64) contract.Rates {
-	out, above := rates, 0
-	for _, t := range rates.Tiers {
-		if prompt > uint64(max(t.AboveTokens, 0)) && t.AboveTokens >= above {
-			above = t.AboveTokens
-			out = contract.Rates{Input: t.Input, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Output: t.Output}
-		}
-	}
-	return out
 }

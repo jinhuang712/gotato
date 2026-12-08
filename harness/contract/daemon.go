@@ -429,6 +429,19 @@ type Rates struct {
 	Tiers      []RateTier `json:"tiers,omitempty"`
 }
 
+// At is the rates of a request whose prompt holds prompt tokens: those of the
+// largest tier the prompt is larger than, else the base rates.
+func (r Rates) At(prompt uint64) Rates {
+	out, above := r, 0
+	for _, t := range r.Tiers {
+		if prompt > uint64(max(t.AboveTokens, 0)) && t.AboveTokens >= above {
+			above = t.AboveTokens
+			out = Rates{Input: t.Input, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Output: t.Output}
+		}
+	}
+	return out
+}
+
 // RateTier is the prices of a request whose prompt is larger than
 // AboveTokens.
 type RateTier struct {
