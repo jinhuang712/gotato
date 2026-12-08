@@ -328,7 +328,7 @@ The Context's budgets count at the provider's rate, and a long Session stays lea
 
 - [I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)
 - ✅ A soft ceiling of 400K tokens for a model priced alike at every size, and an idle Session kept warm as long as its prompt cache ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling), [F5.5.3: When idle](../FEATURES.md#f553-when-idle)). What the model still knows after such a compaction is not measured on a real model.
-- [A soft ceiling worked out from cost and use](TODO.md#p2discussion-a-soft-ceiling-worked-out-from-cost-and-use)
+- [A soft ceiling worked out from cost and use](TODO.md#p2discussion-a-soft-ceiling-worked-out-from-cost-and-use), suggested to the person, proposed for after the release of 0.1.
 - [How compaction improves in the long term](TODO.md#p2discussion-how-compaction-improves-in-the-long-term)
 
 **Exit criteria:**

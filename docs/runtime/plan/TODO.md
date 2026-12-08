@@ -6,7 +6,12 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ### [P2][DISCUSSION] A soft ceiling worked out from cost and use
 
-- description: A model priced alike at every size has a soft ceiling of 400K tokens since 2026-12-08 ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). The maintainer wants a value worked out from how Sessions are used, which takes the place of the 400K only when its confidence is high enough. The formula as discussed is `front + kept + E + E/α`: what every request starts with, the tail a compaction keeps, the tokens `E` that the Context grows back because the model reads again what was closed, and the share `α` of the work that may go into that. `E` is the number missing: one compaction says little, from −12K to 119K tokens, so it takes about 50 to 100 compactions to know it within 10K, and it comes from the evaluation or from many Sessions, never from the Session at hand. Open: the measure of `E` in the evaluation, the `α` the maintainer picks, and what confidence is enough.
+- description: A model priced alike at every size has a soft ceiling of 400K tokens since 2026-12-08 ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). The maintainer chose that day what follows it, a feature of the harness and the window, proposed for after the release of 0.1 and not built:
+  - It finds the soft ceiling at which the person's own work would have cost least, by playing their recorded requests again at each size, with the model's prices and with what a compaction makes the model read again. No coefficient is asked of anyone.
+  - Once the 95% range of that size is within 25% of it, a small hint suggests it, rounded up to a multiple of 50K, with what it saves and how many more compactions it brings. The person takes it, and it is written as `soft_ceiling_tokens` in `models.json`, or leaves it.
+  - A switch in Settings turns it off; it is on by default.
+
+  What is missing is Gotato's own measure of what is read again: the tokens of tool results whose files the model had seen before, in the 20 requests after a compaction, beyond the usual. In another agent tool's 87 compactions on this repository it was 21K, known to within 13K, since half of them came from one Session; that puts the least cost on Claude Opus 5.5 at 190K, from 135K to 255K. About 20 compactions from different Sessions would bring it within 25%. Missing the size by 25% costs at most 3.5%. The closed formula was tried and does not do, since what a compaction leaves depends on the limit itself.
 - created: 2026-12-01
 - status: open
 - found: in the review of 2026-12-01
