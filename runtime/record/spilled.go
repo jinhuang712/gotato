@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 
@@ -174,14 +175,22 @@ func (s *Record) findInSource(ctx context.Context, log EntryLog, source core.Seg
 }
 
 // findSpilled searches the log of Record id for the latest spilled result of
-// call, among the Entries up to maxSeq (all of them when it is 0).
+// call, among the Entries up to maxSeq (all of them when it is 0) that no
+// rewind had left behind by then.
 func findSpilled(ctx context.Context, log EntryLog, id string, call models.ToolCallID, maxSeq uint64) (spilled models.SpilledResult, ok bool, err error) {
 	entries, err := log.Log(ctx, id, 0, 0)
 	if err != nil {
 		return models.SpilledResult{}, false, err
 	}
-	for _, entry := range slices.Backward(entries) {
-		if entry.Kind != core.EventKindToolResultSpilled || (maxSeq > 0 && entry.Seq > maxSeq) {
+	if maxSeq == 0 {
+		maxSeq = math.MaxUint64
+	}
+	history, err := historyAt(entries, id, maxSeq)
+	if err != nil {
+		return models.SpilledResult{}, false, err
+	}
+	for _, entry := range slices.Backward(history) {
+		if entry.Kind != core.EventKindToolResultSpilled {
 			continue
 		}
 		event, err := entry.Event(models.SessionID(id))

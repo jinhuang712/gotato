@@ -230,6 +230,8 @@ func (s *Record) foldCheckpoint(event core.Event) bool {
 			s.claim = Claim{Instance: e.Instance, Epoch: e.Epoch}
 			s.busy = true
 		}
+	case core.SessionRewound:
+		s.foldRewound(e)
 	default:
 		return false
 	}

@@ -12,7 +12,8 @@ import (
 // committedMessages reads back the Messages that Entries from to to (both
 // included) of Record id committed, in order, as they were: this is how a
 // Segment's originals are read once the Context holds only its rendering. A
-// Message the log holds twice is returned once.
+// Message the log holds twice is returned once, and one that a rewind left
+// behind is not returned.
 //
 // complete is false when the range cannot be read in full: from is 0 (the
 // Segment did not record where its Messages are), the Record is gone, or the
@@ -37,13 +38,15 @@ func committedMessages(ctx context.Context, log EntryLog, id string, from, to ui
 	return messages, complete, nil
 }
 
-// committedIn returns the Messages that entries up to to committed, each once.
+// committedIn returns the Messages that entries up to to committed, each once,
+// without those that a rewind had left behind by then.
 func committedIn(entries []Entry, id string, to uint64) (messages []models.Message, err error) {
+	history, err := historyAt(entries, id, to)
+	if err != nil {
+		return nil, err
+	}
 	seen := map[models.MessageID]bool{}
-	for _, entry := range entries {
-		if entry.Seq > to {
-			break
-		}
+	for _, entry := range history {
 		event, err := entry.Event(models.SessionID(id))
 		if err != nil {
 			return nil, err

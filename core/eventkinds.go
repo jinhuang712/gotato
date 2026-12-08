@@ -35,6 +35,7 @@ const (
 	EventKindSessionClaimed      EventKind = "session_claimed"
 	EventKindSessionReleased     EventKind = "session_released"
 	EventKindSessionCreated      EventKind = "session_created"
+	EventKindSessionRewound      EventKind = "session_rewound"
 	EventKindMetadataChanged     EventKind = "metadata_changed"
 	EventKindCompactionStarted   EventKind = "compaction_started"
 	EventKindCompactionEnded     EventKind = "compaction_ended"
@@ -418,6 +419,18 @@ func (e CompactionStarted) MarshalJSON() ([]byte, error) {
 }
 
 // Kind implements Event.
+func (SessionRewound) Kind() EventKind { return EventKindSessionRewound }
+
+// Class implements Event.
+func (SessionRewound) Class() EventClass { return EventClassStored }
+
+// MarshalJSON writes the Event as one flat object whose kind names its type.
+func (e SessionRewound) MarshalJSON() ([]byte, error) {
+	type plain SessionRewound
+	return marshalKind(EventKindSessionRewound, plain(e))
+}
+
+// Kind implements Event.
 func (CompactionEnded) Kind() EventKind { return EventKindCompactionEnded }
 
 // Class implements Event.
@@ -523,6 +536,7 @@ var eventDecoders = map[EventKind]func([]byte) (Event, error){
 	EventKindMetadataChanged:     decodeAs[MetadataChanged],
 	EventKindCompactionStarted:   decodeAs[CompactionStarted],
 	EventKindCompactionEnded:     decodeAs[CompactionEnded],
+	EventKindSessionRewound:      decodeAs[SessionRewound],
 	EventKindCompactionFailed:    decodeAs[CompactionFailed],
 	EventKindSegmentClosed:       decodeAs[SegmentClosed],
 	EventKindSessionUnloaded:     decodeAs[SessionUnloaded],

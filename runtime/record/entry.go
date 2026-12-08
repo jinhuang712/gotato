@@ -32,6 +32,7 @@ var storedLayers = map[core.EventKind]Layer{
 	// facts: the Messages and the Context
 	core.EventKindSessionCreated:      LayerFact,
 	core.EventKindCompactionEnded:     LayerFact,
+	core.EventKindSessionRewound:      LayerFact,
 	core.EventKindSegmentClosed:       LayerFact,
 	core.EventKindMessageCommitted:    LayerFact,
 	core.EventKindNoticeCommitted:     LayerFact,
@@ -91,11 +92,11 @@ type Entry struct {
 
 // IsCheckpoint reports whether the Entry holds the whole state of the
 // Session's facts at one point, so that it stands in for every Entry before
-// it: session_created, which starts every Record, and compaction_ended. A load
-// starts at the last one.
+// it: session_created, which starts every Record, compaction_ended and
+// session_rewound. A load starts at the last one.
 func (e Entry) IsCheckpoint() bool {
 	switch e.Kind {
-	case core.EventKindSessionCreated, core.EventKindCompactionEnded:
+	case core.EventKindSessionCreated, core.EventKindCompactionEnded, core.EventKindSessionRewound:
 		return true
 	}
 	return false

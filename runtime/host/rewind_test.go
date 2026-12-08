@@ -1,0 +1,319 @@
+package host_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/core/ref"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
+)
+
+// rewindRig is one Session of an Agent that calls a tool once for each prompt
+// and then answers it.
+type rewindRig struct {
+	t      *testing.T
+	runner *host.Runner
+	st     store.Store
+	model  *testkit.FuncModel
+	id     string
+}
+
+func newRewindRig(t *testing.T, mutate func(*host.Config)) *rewindRig {
+	t.Helper()
+	return newRewindRigWith(t, mutate, testkit.NewFakeTool("look", "a result"))
+}
+
+func newRewindRigWith(t *testing.T, mutate func(*host.Config), look models.Tool) *rewindRig {
+	t.Helper()
+	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
+		last := request.Messages[len(request.Messages)-1]
+		if last.Role == models.RoleToolResult {
+			return testkit.Text("answered"), nil
+		}
+		return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID("call-" + models.TextOf(last)), ToolID: "look", Arguments: []byte(`{}`)}), nil
+	})
+	rig := &rewindRig{t: t, model: model}
+	rig.runner, rig.st = newRunnerWith(t, mutate, profile.AgentProfile{Name: "looker", Model: model, Tools: []models.Tool{look}})
+	return rig
+}
+
+// say runs each prompt in turn.
+func (r *rewindRig) say(prompts ...string) {
+	r.t.Helper()
+	for _, prompt := range prompts {
+		r.id = runOn(r.t, r.runner, r.id, prompt).SessionID
+	}
+}
+
+// compact closes everything but the last tool result and reply.
+func (r *rewindRig) compact() {
+	r.t.Helper()
+	if result, err := r.runner.Compact(context.Background(), r.id, record.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
+		r.t.Fatalf("compact = %+v, %v", result, err)
+	}
+}
+
+// message is the ID of the last user Message with a text, in the whole log.
+func (r *rewindRig) message(text string) models.MessageID {
+	r.t.Helper()
+	events, err := r.runner.Events(context.Background(), r.id)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	for _, event := range slices.Backward(events) {
+		if e, ok := event.(core.MessageCommitted); ok && models.TextOf(e.Message) == text {
+			return e.Message.ID
+		}
+	}
+	r.t.Fatalf("no message %q", text)
+	return ""
+}
+
+// back goes back to before the user Message with a text.
+func (r *rewindRig) back(text string) {
+	r.t.Helper()
+	if err := r.runner.Rewind(context.Background(), r.id, r.message(text)); err != nil {
+		r.t.Fatalf("rewind to %q: %v", text, err)
+	}
+}
+
+// firstRequests are the Messages of the first request of each Run whose
+// prompt was text, without the ID of the prompt itself, which is new each time.
+func (r *rewindRig) firstRequests(text string) []string {
+	r.t.Helper()
+	var out []string
+	for _, request := range r.model.Requests() {
+		last := len(request.Messages) - 1
+		if request.Messages[last].Role != models.RoleUser || models.TextOf(request.Messages[last]) != text {
+			continue
+		}
+		request.Messages[last].ID = ""
+		data, err := json.Marshal(request.Messages)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		out = append(out, string(data))
+	}
+	return out
+}
+
+// userTexts are the texts of the user Messages among messages.
+func userTexts(messages []models.Message) []string {
+	var out []string
+	for _, message := range messages {
+		if message.Role == models.RoleUser {
+			out = append(out, models.TextOf(message))
+		}
+	}
+	return out
+}
+
+// Going back before a Message sends the model what it was sent then, also when
+// compactions have closed the Message since, from the copy in memory and from
+// the store alike. The Session keeps its ID, its usage and its count of Runs.
+func TestRewindSendsWhatTheModelWasSentThen(t *testing.T) {
+	for name, mutate := range map[string]func(*host.Config){"warm": nil, "loaded": noWarm} {
+		t.Run(name, func(t *testing.T) {
+			rig := newRewindRig(t, mutate)
+			rig.say("one", "two", "three")
+			rig.compact()
+			rig.say("four", "five", "six")
+			rig.compact()
+			rig.say("seven")
+			usage := viewOf(t, rig.st, rig.id).Usage()
+
+			rig.back("five")
+			rig.say("five")
+
+			sent := rig.firstRequests("five")
+			if len(sent) != 2 || sent[0] != sent[1] {
+				t.Fatalf("the model was sent\n%s\nand after going back\n%s", sent[0], sent[len(sent)-1])
+			}
+			rec := viewOf(t, rig.st, rig.id)
+			if runs := rec.Info().Runs; runs != 8 {
+				t.Errorf("the Session counts %d Runs, want all 8", runs)
+			}
+			if got := rec.Usage(); got.TotalTokens < usage.TotalTokens {
+				t.Errorf("usage = %+v, less than the %+v paid before", got, usage)
+			}
+			loaded, err := store.Open(context.Background(), rig.st.Records, rig.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := texts(loaded.Messages()), texts(rec.Messages()); !equal(got, want) {
+				t.Errorf("a load from the last Checkpoint reads %q, the whole log %q", got, want)
+			}
+		})
+	}
+}
+
+// A Segment closed after going back reads back the history that led to it, and
+// none of what was left behind, also when the Session went back into a part it
+// had left behind before.
+func TestASegmentReadsBackNothingThatWasLeftBehind(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		play func(*rewindRig)
+		want []string
+	}{
+		{"once", func(r *rewindRig) {
+			r.say("one", "two", "three")
+			r.back("two")
+			r.say("two again", "last")
+		}, []string{"one", "two again", "last"}},
+		{"twice", func(r *rewindRig) {
+			r.say("one", "two", "three")
+			r.back("three")
+			r.say("three again")
+			r.back("two")
+			r.say("two again", "last")
+		}, []string{"one", "two again", "last"}},
+		{"into a part left behind", func(r *rewindRig) {
+			r.say("one", "two", "three")
+			r.back("two")
+			r.say("two again")
+			r.back("three")
+			r.say("three again", "last")
+		}, []string{"one", "two", "three again", "last"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newRewindRig(t, nil)
+			tc.play(rig)
+			rig.compact()
+			rec := viewOf(t, rig.st, rig.id)
+			messages, complete, err := record.OriginalsOf(rec, rig.st.Records).Segment(context.Background(), 1)
+			if err != nil || !complete {
+				t.Fatalf("read segment 1: complete %v, %v", complete, err)
+			}
+			if got := userTexts(messages); !slices.Equal(got, tc.want) {
+				t.Errorf("segment 1 reads back %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// A large result read back by its ref is the one of the history as it stands,
+// and not a later one of a part left behind whose call had the same ID.
+func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
+	calls := 0
+	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
+		calls++
+		return fmt.Sprintf("look %d%s", calls, strings.Repeat(" more", record.DefaultPageBytes)), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig := newRewindRigWith(t, nil, look)
+	rig.say("one", "two", "three")
+	three := rig.message("three")
+	rig.back("two")
+	rig.say("two")
+	if err := rig.runner.Rewind(context.Background(), rig.id, three); err != nil {
+		t.Fatal(err)
+	}
+	rig.say("three again")
+	rig.compact()
+	message, err := record.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records).Ref(context.Background(), ref.Result("call-two"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := models.TextOf(models.Message{Parts: message.ToolResult.Content}); !strings.HasPrefix(got, "look 2 ") {
+		t.Errorf("the result of call-two starts with %.10q, want the second look", got)
+	}
+}
+
+// A notice that waited for the Run left behind waits again, and one queued
+// since, which no Run took, is dropped.
+func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
+	rig := newRewindRig(t, nil)
+	ctx := context.Background()
+	notice := func(text string) {
+		t.Helper()
+		if _, err := rig.runner.Notice(ctx, host.NoticeRequest{SessionID: rig.id, Kind: "news", Text: text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rig.say("one")
+	notice("known then")
+	rig.say("two")
+	notice("queued since")
+
+	rig.back("two")
+	var waiting []string
+	for _, pending := range viewOf(t, rig.st, rig.id).PendingNotices() {
+		waiting = append(waiting, pending.Text)
+	}
+	if !slices.Equal(waiting, []string{"known then"}) {
+		t.Fatalf("notices waiting = %q, want the one of that time", waiting)
+	}
+	events, err := rig.runner.Events(ctx, rig.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropped := 0
+	for _, event := range events {
+		if e, ok := event.(core.MessageDropped); ok && e.Why == "rewound" {
+			dropped++
+		}
+	}
+	if dropped != 1 {
+		t.Errorf("%d notices say they were dropped, want 1", dropped)
+	}
+	rig.say("two again")
+	told := strings.Join(texts(viewOf(t, rig.st, rig.id).Messages()), "\n")
+	if strings.Count(told, "known then") != 1 || strings.Contains(told, "queued since") {
+		t.Errorf("the model was told\n%s", told)
+	}
+}
+
+// Only a Message that started a Run can be gone back to, and a refusal changes
+// nothing.
+func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
+	st := memStore()
+	model := newStagedModel(false, "first reply", "second reply")
+	runner := messageRunner(t, st, "a", "", model)
+	created, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.ID
+	done := startRun(t, runner, id, "prompt")
+	waitCall(t, model, 0)
+	sent, err := runner.Send(context.Background(), host.MessageRequest{SessionID: id, Text: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(model.release[0])
+	waitCall(t, model, 1)
+	close(model.release[1])
+	settled(t, done)
+
+	before := viewOf(t, st, id)
+	for _, message := range []models.MessageID{models.MessageID(sent.MessageID), "no-such-message", ""} {
+		if err := runner.Rewind(context.Background(), id, message); !models.IsCode(err, models.CodeInvalidArgument) {
+			t.Errorf("rewind to %q = %v, want invalid_argument", message, err)
+		}
+	}
+	if got, want := texts(viewOf(t, st, id).Messages()), texts(before.Messages()); !equal(got, want) {
+		t.Errorf("the history after the refusals = %q, want %q", got, want)
+	}
+	if slices.Contains(storedKinds(t, st, id), core.EventKindSessionRewound) {
+		t.Error("a refused call wrote a session_rewound Event")
+	}
+	if err := runner.Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Rewind(context.Background(), id, "x"); !models.IsCode(err, host.CodeDraining) {
+		t.Errorf("rewind on a draining Runner = %v", err)
+	}
+}

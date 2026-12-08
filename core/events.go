@@ -596,6 +596,40 @@ type CompactionEnded struct {
 	Notices []PendingNotice `json:"notices,omitempty"`
 }
 
+// SessionRewound is published when a Session goes back to where it stood
+// before an earlier user Message (host.Runner.Rewind). It is a Checkpoint: it
+// holds the Segments by number and the Messages the Context held then, so a
+// load that starts here needs nothing before it.
+//
+// The Events numbered after Kept, up to this one, are left behind: they stay
+// in the Record, and the history goes from Kept to this Event.
+type SessionRewound struct {
+	Header
+	Instance string `json:"instance,omitempty"`
+	Epoch    uint64 `json:"epoch,omitempty"`
+	// Before is the user Message the Session went back to. It is left behind
+	// too, with the Run it started.
+	Before models.MessageID `json:"before"`
+	// Kept is the number of the last Event that is still part of the history.
+	Kept uint64 `json:"kept"`
+	// Messages, Segments, Tail, LoadedTools, Notices and LastRunEnd are as
+	// they were at Kept: the Messages the model is sent, after the Segments;
+	// where they were committed; the Tools the model had loaded; the notices
+	// that waited for the Run left behind; and when the Run before it ended.
+	Messages    []models.Message  `json:"messages,omitempty"`
+	Segments    []int             `json:"segments,omitempty"`
+	Tail        []MessagePosition `json:"tail,omitempty"`
+	LoadedTools []string          `json:"loaded_tools,omitempty"`
+	Notices     []PendingNotice   `json:"notices,omitempty"`
+	LastRunEnd  time.Time         `json:"last_run_end,omitzero"`
+	// Metadata, History, Runs and Usage are as they are now, with what was
+	// left behind counted: it happened, and it was paid for.
+	Metadata map[string]string `json:"metadata,omitempty"`
+	History  []Compaction      `json:"history,omitempty"`
+	Runs     int               `json:"runs,omitempty"`
+	Usage    models.Usage      `json:"usage,omitzero"`
+}
+
 // SegmentClosed is published when a compaction closes a Segment. It is written
 // once, before the Checkpoint (CompactionEnded) that lists its number, and
 // holds the Messages that render the Segment, which are never rewritten. The
