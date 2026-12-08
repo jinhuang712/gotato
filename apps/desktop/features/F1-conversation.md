@@ -195,6 +195,8 @@ A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queu
 
 During an active Run, `ProgressView` sits inside the main conversation window above the composer. It renders Agent-reported semantic steps (`pending`, `in_progress`, `done`, `blocked` from `update_session`) paired with code-computed step percentages, live objective `Activity` (e.g., `waiting_model`, `running_tool`, `compacting`, `waiting_subagents`), elapsed duration, and tool-call count. A step shows the state the Agent last reported, and a report counts once `update_session` accepted it. Keeping the list true and clearing it are the Agent's own job: the window changes no step, and neither folds nor removes the list, when a Run settles or fails. The person folds it, and the Agent clears it by reporting an empty list.
 
+A long list takes no more room than 6 steps: it scrolls, the step under way stands in the middle and the list glides on with it, and it fades toward an end with more. The maintainer picked this on a sheet on 2026-12-08 over folding what is done and what is far ahead into a line each.
+
 - **Design**:
   - [5. Code tracks facts, the Agent reports intent](../../../docs/harness/DESIGNS.md#5-code-tracks-facts-the-agent-reports-intent)
 - **Specs**:

@@ -166,13 +166,53 @@ func (a *App) progress() {
 			}
 			a.fold(folding{key: "progress", open: open}, a.progressHead, func() {
 				ui.Column().Style(s.Padding(0, blockPad, blockFoot, blockPad)).Children(func() {
-					ui.For(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep) {
-						a.step(n.step)
-					})
+					a.steps()
 				})
 			})
 		})
 	})
+}
+
+// stepsShown is the most steps the progress shows at once.
+const stepsShown = 6
+
+// steps builds the steps of the progress. More than stepsShown scroll, and
+// fade toward an end with more. The one under way stands in the middle, and
+// the steps glide on as the Agent does.
+func (a *App) steps() {
+	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { a.step(n.step) }).RowHeight(stepRow)
+	list.RowStyle(s.Width(s.Fill))
+	list.Style(s.Height(func() float32 { return float32(min(len(a.semantic().Steps), stepsShown)) * stepRow }))
+	place := ui.NewScrollState()
+	list.TrackScroll(place)
+	fadeMore(list.Element, place, stepRow)
+	type reported struct{ now, of int }
+	ui.Watch(func() reported {
+		steps := a.semantic().Steps
+		return reported{stepNow(steps), len(steps)}
+	}, func(is, was reported) {
+		if was.of == 0 {
+			list.ScrollTo(is.now, s.Center)
+			return
+		}
+		list.ScrollTo(is.now, s.Center, foldMotion)
+	})
+}
+
+// stepNow is the place of the step under way, or else of the first one that
+// is not done, or of the last.
+func stepNow(steps []timeline.Step) int {
+	for i, st := range steps {
+		if st.State == timeline.StepState(contract.StepInProgress) {
+			return i
+		}
+	}
+	for i, st := range steps {
+		if st.State != timeline.StepState(contract.StepDone) {
+			return i
+		}
+	}
+	return max(0, len(steps)-1)
 }
 
 // numberedSteps is the steps of the open conversation, each with its place.
