@@ -39,12 +39,16 @@ func build(workspace string, sc *scan) *Snapshot {
 			snap.Problems = append(snap.Problems, err.Error())
 			continue
 		}
+		// A rule file of nothing but white space adds no block to the instruction of a named Workspace.
+		if sc.named != nil && strings.TrimSpace(rule.text) == "" {
+			continue
+		}
 		rules = append(rules, rule)
 		snap.Rules = append(snap.Rules, rule.Rule)
 		snap.RuleVersions[rule.Path] = versionOf(rule.text)
 	}
 	snap.addSkills(sc.skills)
-	snap.Instruction, snap.Blocks = render(workspace, rules, snap.Folders, snap.Skills)
+	snap.Instruction, snap.Blocks = render(workspace, sc.named, rules, snap.Folders, snap.Skills)
 	encoded, _ := json.Marshal([]any{snap.Instruction, snap.Blocks})
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
@@ -92,8 +96,9 @@ func readRule(f found) (ruleText, error) {
 	return rule, nil
 }
 
-// addSkills reads the skills, skips those with no description, lets a
-// Workspace skill win over a Global one of the same name, and sorts them.
+// addSkills reads the skills, skips those with no description, lets the skill
+// of a later layer win over one of the same name, a bound folder's over the
+// Workspace's over a Global one, and sorts them.
 func (s *Snapshot) addSkills(files []found) {
 	byName := map[string]Skill{}
 	for _, f := range files {

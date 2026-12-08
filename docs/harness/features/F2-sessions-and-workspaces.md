@@ -228,15 +228,18 @@ Played with `claude-haiku-5-5` on 2026-12-08: in 3 of 3 runs the model opened tw
 
 ## F2.14: Named Workspaces
 
-A person makes a Workspace, names it, binds the folders of the work to it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation belongs to the Workspace and to no one folder of it: it is started in none, works in all of them, and carries what the Workspace was given. Its settings are plain files, as the rest of the configuration is, so the Agent reads and changes them with the tools it has, and the person in the window. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder, as today ([F2.1: Workspaces](#f21-workspaces)). The maintainer chose this on 2026-12-09, with the folder built first.
+A person makes a Workspace, names it, binds the folders of the work to it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation belongs to the Workspace and to no one folder of it: it is started in none, works in all of them, and carries what the Workspace was given. Its settings are plain files, as the rest of the configuration is, so the Agent reads and changes them with the tools it has, and the person in the window. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder ([F2.1: Workspaces](#f21-workspaces)).
 
-Not designed yet:
+- **Where it is**: a folder of its own under `~/.config/gotato/workspaces`, with `workspace.json` (its name and folders), `AGENTS.md` and `.gotato/skills`. A rename leaves the folder's name as it is.
+- **What a conversation carries**: the Global rules, the Workspace's, then those of each bound folder; of two skills of one name, the bound folder's, then the Workspace's.
+- **Where it works**: the instruction names the bound folders, and says which is not there now, such as one on a disk that is not plugged in. With none bound, a file for the person goes into their home folder. The files a command changed are found in every bound folder.
+- **Who changes it**: the person through a Client, and the Agent in the files when the person asks. A change of the rules by the person is refused when the Agent changed them meanwhile, so neither writes over the other.
+- **Removing it** deletes no file, and its conversations go on without the bound folders.
 
-- What the folder is called, since the documents and the code call the folder itself a Workspace.
-- Where a command starts and what a relative path means, since `bash` starts in the one folder of its conversation today.
-- The files a command changed, which are found by a walk of that one folder today ([F3.4: Shell](F3-tools.md#f34-shell)).
-- Which counts when the Workspace and a folder bound to it differ: the order of their rules, and which of two skills of one name is used.
-- Where its files are kept, what a person sees of a change the Agent made to them, and what it means for a Session on a server.
+Plugins come with the extensions, and what a person sees of a change the Agent made to the settings is the window's. Tried on 2026-12-09 with `claude-haiku-5-5` in one conversation of 4 messages: it moved a file between two bound folders that the person named in plain words, wrote a new one into them, bound a third when asked and read from it at the next message, and left no file beside the settings.
+
+- **Why**:
+  - [019: A named Workspace is a small folder that names others](../plan/decisions/019-a-named-workspace-is-a-small-folder-that-names-others.md)
 
 **Stories** (1):
 

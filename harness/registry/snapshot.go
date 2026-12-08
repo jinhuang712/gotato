@@ -15,7 +15,8 @@ const (
 	LayerGlobal Layer = "global"
 	// LayerWorkspace is the Session's workspace.
 	LayerWorkspace Layer = "workspace"
-	// LayerFolder is a subdirectory of the workspace.
+	// LayerFolder is a subdirectory of the workspace, or a folder a named
+	// Workspace binds.
 	LayerFolder Layer = "folder"
 )
 
@@ -54,7 +55,8 @@ type Snapshot struct {
 	Blocks      []core.ContextBlock
 	// Rules are the rule files in the instruction, Global first.
 	Rules []Rule
-	// Folders are the paths of Folder rule files, relative to the workspace.
+	// Folders are the paths of Folder rule files: relative to the workspace,
+	// and absolute for those below a folder a named Workspace binds.
 	Folders []string
 	// Skills are the skills listed in the instruction, sorted by name.
 	Skills []Skill

@@ -36,8 +36,12 @@ const rulesSection = `<rules>
 // rule file, the Folder list and the skill list, which the core puts after it,
 // so the size of each reads apart in the Context's parts. The same inputs give
 // the same bytes, so the provider's prompt cache holds across Runs.
-func render(workspace string, rules []ruleText, folders []string, skills []Skill) (string, []core.ContextBlock) {
-	instruction := strings.Join([]string{preamble, toolsSection, rulesSection, "<workspace>\n" + workspace + "\n</workspace>"}, "\n\n")
+func render(workspace string, named *Named, rules []ruleText, folders []string, skills []Skill) (string, []core.ContextBlock) {
+	section := "<workspace>\n" + workspace + "\n</workspace>"
+	if named != nil {
+		section = workspaceSection(workspace, named)
+	}
+	instruction := strings.Join([]string{preamble, toolsSection, rulesSection, section}, "\n\n")
 	var blocks []core.ContextBlock
 	for _, rule := range rules {
 		blocks = append(blocks, core.ContextBlock{Tag: "instructions", Attrs: map[string]string{"layer": string(rule.Layer), "path": rule.Path}, Text: rule.text})

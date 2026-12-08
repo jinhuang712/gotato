@@ -83,7 +83,8 @@ const (
 )
 
 // run runs one command until it exits, its timeout passes or ctx ends. Its
-// result names the files of the Workspace the command changed. When ctx ends
+// result names the files the command changed in the workspace and in the
+// folders a named Workspace binds. When ctx ends
 // it returns at once, with what the command printed so far and ctx's error.
 func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, args contract.BashArgs, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	scratch, err := s.MakeScratchpad(session)
@@ -94,7 +95,7 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 	cmd := s.command(ws, scratch, args.Command)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = pipeGrace
-	before := takeSnapshot(ws, s.trackLimit)
+	tracking := s.startTracking(ws)
 	if err := cmd.Start(); err != nil {
 		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
@@ -103,11 +104,11 @@ func (s *Sandbox) run(ctx context.Context, session models.SessionID, ws string, 
 	stopped := s.waitCommand(ctx, cmd, timeout)
 	stopProgress()
 	if stopped == stopCanceled {
-		// [LIMITATION] the changed files are left out: the command may still be ending, and a walk of a large Workspace would not fit in the runtime's grace.
+		// [LIMITATION] the changed files are left out: the command may still be ending, and a walk of a large folder would not fit in the runtime's grace.
 		return printedSoFar(out), ctx.Err()
 	}
 	meta := map[string]string{}
-	s.trackChanges(meta, ws, before)
+	tracking.report(meta)
 	if stopped == stopTimeout {
 		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(timeout/time.Second), out.text()), meta), nil
 	}

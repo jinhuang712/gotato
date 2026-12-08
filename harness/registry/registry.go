@@ -2,7 +2,8 @@
 // every request carries and the skills the model loads when it needs one)
 // into an immutable Snapshot per workspace. A Run pins one Snapshot from its
 // start to its end, so its instruction never changes under it and the
-// provider's prompt cache holds. A change on disk counts at the next Pin: the
+// provider's prompt cache holds. A named Workspace is a workspace whose
+// Snapshot also carries the rules and skills of the folders it binds. A change on disk counts at the next Pin: the
 // Registry compares the files then, with no reload command and no watcher.
 package registry
 
@@ -19,11 +20,15 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// Config says where the Global layer lives.
+// Config says where the Global layer lives, and which workspaces are named.
 type Config struct {
 	// GlobalDir holds the Global AGENTS.md and skills/. Empty means no Global
 	// layer.
 	GlobalDir string
+	// Named gives the named Workspace whose directory a workspace path is, and
+	// false for a plain folder. It is asked at each Pin, so a change of what a
+	// Workspace binds counts at the next Run. Nil means no workspace is named.
+	Named func(workspace string) (Named, bool)
 }
 
 // Registry hands out the Snapshot of each workspace and remembers which
@@ -133,7 +138,7 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	entry := r.entry(abs)
 	entry.build.Lock()
 	defer entry.build.Unlock()
-	sc := scanAll(r.cfg.GlobalDir, abs)
+	sc := scanAll(r.cfg.GlobalDir, abs, r.named(abs))
 	if cur := entry.current.Load(); cur != nil && cur.stamp == sc.stamp() {
 		return cur, nil
 	}

@@ -84,8 +84,8 @@ A rule file holds instructions carried in the system prefix for matching request
 The configuration has 3 layers:
 
 - **Global**: applies to every folder.
-- **Workspace**: applies to one folder of work, such as a project or a folder of documents.
-- **Folder**: applies to a specific subdirectory within a Workspace.
+- **Workspace**: applies to one folder of work, such as a project or a folder of documents, or to a named Workspace of several.
+- **Folder**: applies to a specific subdirectory within a Workspace, or to a folder that a named Workspace binds, whose rules and skills its conversations carry ([F2.14: Named Workspaces](F2-sessions-and-workspaces.md#f214-named-workspaces)).
 
 Rules add up, Global first and Workspace after; a Workspace skill replaces a Global skill of the same name; and a Folder's `AGENTS.md` is listed in the instruction for the model to read before it works there. On a desk, the person's files are in `~/.config/gotato`, and what the Daemon and its Clients write is in `~/.gotato` ([decision 014](../plan/decisions/014-the-configuration-adds-up-by-layer-and-is-compared-when-a-run-is-admitted.md)).
 

@@ -39,6 +39,10 @@ type scan struct {
 	skills   []found
 	folders  []string
 	problems []string
+	// named is the Workspace the scan is of, nil for a plain folder.
+	named *Named
+	// full says the list of Folder rule files reached its bound.
+	full bool
 }
 
 // stamp is a fingerprint of the scan: each file's path, size and
@@ -54,11 +58,12 @@ func (s *scan) stamp() string {
 	b.WriteString(strings.Join(s.folders, "\n"))
 	b.WriteString("\n\x00")
 	b.WriteString(strings.Join(s.problems, "\n"))
+	b.WriteString("\x00" + s.named.fingerprint())
 	return b.String()
 }
 
-func scanAll(globalDir, workspace string) *scan {
-	s := &scan{}
+func scanAll(globalDir, workspace string, named *Named) *scan {
+	s := &scan{named: named}
 	if globalDir != "" {
 		s.addFile(LayerGlobal, filepath.Join(globalDir, rulesFile), "")
 	}
@@ -69,7 +74,10 @@ func scanAll(globalDir, workspace string) *scan {
 		s.addSkills(LayerGlobal, filepath.Join(globalDir, "skills"))
 	}
 	s.addSkills(LayerWorkspace, filepath.Join(workspace, ".gotato", "skills"))
-	s.addFolders(workspace)
+	s.addFolders(workspace, "")
+	if named != nil {
+		s.addBound(named)
+	}
 	return s
 }
 
@@ -115,21 +123,26 @@ func (s *scan) addSkills(layer Layer, dir string) {
 	}
 }
 
-// addFolders lists the AGENTS.md files below the workspace, in lexical order,
-// at most maxFolderDepth directories deep and at most maxFolders of them.
-func (s *scan) addFolders(workspace string) {
-	_ = filepath.WalkDir(workspace, func(path string, entry fs.DirEntry, err error) error {
+// addFolders lists the AGENTS.md files below root, in lexical order, at most
+// maxFolderDepth directories deep. All the roots of a scan share one bound of
+// maxFolders. A file is listed by its path relative to root, or when base is
+// not empty by its absolute path below base.
+func (s *scan) addFolders(root, base string) {
+	if s.full {
+		return
+	}
+	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		// [DATA-LOSS] a directory that cannot be read is named and the walk goes on.
 		if err != nil {
 			s.problems = append(s.problems, fmt.Sprintf("%s: %v", path, err))
 			return nil
 		}
-		rel, _ := filepath.Rel(workspace, path)
+		rel, _ := filepath.Rel(root, path)
 		rel = filepath.ToSlash(rel)
 		if entry.IsDir() {
 			return enterDir(rel, entry.Name())
 		}
-		return s.addFolder(workspace, rel, entry.Name())
+		return s.addFolder(root, base, rel, entry.Name())
 	})
 }
 
@@ -149,14 +162,18 @@ func enterDir(rel, name string) error {
 }
 
 // addFolder lists one file when it is a Folder rule file.
-func (s *scan) addFolder(workspace, rel, name string) error {
+func (s *scan) addFolder(root, base, rel, name string) error {
 	if name != rulesFile || depthOf(rel) == 1 {
 		return nil
 	}
 	// [LIVENESS] a huge tree lists a bounded number of folders.
 	if len(s.folders) == maxFolders {
-		s.problems = append(s.problems, fmt.Sprintf("%s: more than %d folder rule files, only the first %d are listed", workspace, maxFolders, maxFolders))
+		s.problems = append(s.problems, fmt.Sprintf("%s: more than %d folder rule files, only the first %d are listed", root, maxFolders, maxFolders))
+		s.full = true
 		return fs.SkipAll
+	}
+	if base != "" {
+		rel = filepath.Join(base, filepath.FromSlash(rel))
 	}
 	s.folders = append(s.folders, rel)
 	return nil

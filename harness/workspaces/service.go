@@ -1,0 +1,45 @@
+package workspaces
+
+import (
+	"slices"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// List answers GET RouteWorkspaces: every Workspace by name, with what could
+// not be read of it. A Store with no configuration directory has none.
+func (s *Store) List() contract.WorkspaceList {
+	found, problems := s.Scan()
+	list := contract.WorkspaceList{Workspaces: make([]contract.WorkspaceInfo, len(found)), Problems: problems}
+	for i, w := range found {
+		list.Workspaces[i] = infoOf(w)
+	}
+	return list
+}
+
+// info is the Workspace of an ID as the routes answer it.
+func (s *Store) info(id string) (contract.WorkspaceInfo, error) {
+	w, err := s.Get(id)
+	if err != nil {
+		return contract.WorkspaceInfo{}, err
+	}
+	return infoOf(w), nil
+}
+
+// infoOf is w as the routes answer it, with the text of its rules.
+func infoOf(w Workspace) contract.WorkspaceInfo {
+	info := contract.WorkspaceInfo{
+		ID: w.ID, Name: w.Name, Dir: w.Dir,
+		Folders:  make([]contract.WorkspaceFolder, len(w.Folders)),
+		Problems: w.Problems,
+	}
+	for i, f := range w.Folders {
+		info.Folders[i] = contract.WorkspaceFolder{Path: f.Path, Missing: f.Missing}
+	}
+	rules, err := readRules(w.Dir)
+	info.Rules = rules
+	if err != nil {
+		info.Problems = append(slices.Clip(info.Problems), err.Error())
+	}
+	return info
+}

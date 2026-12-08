@@ -22,3 +22,4 @@ Architecture decisions of the harness. The numbers are shared with the decisions
 | [016](016-each-product-has-its-own-documents.md) | 2026-12-02 | Each product has its own documents |
 | [017](017-edit-takes-one-replacement-as-two-strings.md) | 2026-12-03 | `edit` takes one replacement as two strings |
 | [018](018-a-change-is-measured-against-its-base-and-every-run-is-kept.md) | 2026-12-03 | A change is measured against its base, and every run is kept |
+| [019](019-a-named-workspace-is-a-small-folder-that-names-others.md) | 2026-12-09 | A named Workspace is a small folder that names others |

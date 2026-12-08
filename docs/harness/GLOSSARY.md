@@ -34,7 +34,7 @@ The harness has 18 terms of its own:
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
 - **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`). In code it is `timeline.Activity`, in `harness/timeline`.
 - **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed by code; a step shows the state the Agent last reported.
-- **Workspace / Folder**: The folder a conversation works in, such as a project or a folder of documents, and a folder within it; each is a scope of the configuration layers (Global, Workspace, Folder). On a desk a Workspace is a local folder.
+- **Workspace / Folder**: A Workspace is where a conversation works: one plain folder, such as a project or a folder of documents, or a **named Workspace**, which binds several. A Folder is one within it, or one that a named Workspace binds. Each is a scope of the configuration layers (Global, Workspace, Folder). On a desk the folders are local.
 - **Stop**: End the whole Run.
   - Gotato's runtime name for it is Abort.
   - Not: cancel · kill.

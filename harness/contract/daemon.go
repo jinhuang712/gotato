@@ -69,6 +69,15 @@ const (
 	// have served the person better, from their stored Sessions. It answers POST
 	// (SetSoftCeiling) with 204 once the size is written to ModelsFile.
 	RouteSoftCeilings = "/daemon/v1/models/soft-ceilings"
+	// RouteWorkspaces answers GET with a WorkspaceList of the named
+	// Workspaces, problems included, and POST (NewWorkspace) with the
+	// WorkspaceInfo of the one it made. A Daemon with no configuration
+	// directory has none, and refuses POST.
+	RouteWorkspaces = "/daemon/v1/workspaces"
+	// RouteWorkspace answers POST (ChangeWorkspace) with the WorkspaceInfo of
+	// the Workspace {id} once it is changed, and DELETE with 204 once it is
+	// removed: its directory is then a plain folder, and its Sessions go on.
+	RouteWorkspace = "/daemon/v1/workspaces/{id}"
 )
 
 // The routes of the runtime's HTTP contract that the Daemon serves, because
@@ -102,6 +111,9 @@ const (
 	NoticeTasks = "tasks"
 	// NoticeCatalog says the configuration a new Run would use changed.
 	NoticeCatalog = "catalog"
+	// NoticeWorkspaces says the list of named Workspaces, or one of them,
+	// changed through the Daemon.
+	NoticeWorkspaces = "workspaces"
 )
 
 // WhyMoved is the why of the reconnect frame that ends a Session's stream
@@ -165,7 +177,8 @@ type SessionList struct {
 
 // NewSession is the body of POST RouteSessions.
 type NewSession struct {
-	// Workspace is the directory the Session's tools work in. Empty is the
+	// Workspace is the directory the Session's tools work in: a folder, or the
+	// Dir of a named Workspace (WorkspaceInfo). Empty is the
 	// person's home directory.
 	Workspace string `json:"workspace,omitempty"`
 	// Parent is the Session this one was spawned by, if any.

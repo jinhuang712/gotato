@@ -1,6 +1,6 @@
 // Package local assembles the harness's services into the one a desk runs:
-// the Shared Sandbox, the tools of the web, the Service Registry and the
-// protocol tools behind one Harness, all in one process. The Daemon and the headless command start
+// the Shared Sandbox, the tools of the web, the Service Registry, the named
+// Workspaces and the protocol tools behind one Harness, all in one process. The Daemon and the headless command start
 // here, so both run the same Agent with the same tools.
 package local
 
@@ -23,6 +23,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/harness/web"
+	"github.com/jinhuang712/gotato/harness/workspaces"
 )
 
 // scratchDir is the directory under the data directory that holds the
@@ -71,11 +72,13 @@ func New(cfg Config) (*Local, error) {
 		return nil, err
 	}
 	l := &Local{temp: temp}
+	named := workspaces.New(workspaces.Config{GlobalDir: cfg.GlobalDir})
 	// The tools ask the Harness for a Session's workspace on every call, and
 	// the Harness is built after them.
 	l.sandbox, err = sandbox.New(sandbox.Config{
 		ScratchDir: scratch,
 		Workspace:  func(session models.SessionID) (string, error) { return l.Workspace(session) },
+		Folders:    foldersWith(named),
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the sandbox: %w", err), l.removeTemp())
@@ -85,7 +88,7 @@ func New(cfg Config) (*Local, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
-	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir})
+	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named)})
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
 	tools := slices.Concat(l.sandbox.Tools(), outside.Tools(), []models.Tool{protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held)})
@@ -99,8 +102,9 @@ func New(cfg Config) (*Local, error) {
 		Versions:   versionsWith(reg),
 		Describe:   describeWith(reg, outside),
 		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
-		Tasks:  taskSource{l.sandbox},
-		Forget: l.forget,
+		Tasks:      taskSource{l.sandbox},
+		Workspaces: named,
+		Forget:     l.forget,
 	})
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())

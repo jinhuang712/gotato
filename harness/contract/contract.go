@@ -63,16 +63,17 @@ const (
 	MetaTitle = "title"
 	// MetaSkill is the name of the skill a call loaded.
 	MetaSkill = "skill"
-	// MetaChanged is the files of the Workspace a command created, changed or
-	// deleted, as a JSON array of ChangedFile.
+	// MetaChanged is the files a command created, changed or deleted in the
+	// workspace and its bound folders, as a JSON array of ChangedFile.
 	MetaChanged = "changed"
 	// MetaChangedMore is how many files the command changed beyond those
 	// MetaChanged lists, in decimal.
 	MetaChangedMore = "changed_more"
 )
 
-// ChangedFile is one file of the Workspace a command changed: its absolute
-// path, and whether the command created or deleted it. A command's change
+// ChangedFile is one file a command changed in the workspace, or in a folder a
+// named Workspace binds: its absolute path, and whether the command created
+// or deleted it. A command's change
 // has no line counts, since the file's earlier content was not kept.
 type ChangedFile struct {
 	Path    string `json:"path"`
@@ -84,7 +85,9 @@ type ChangedFile struct {
 const (
 	// SessionTitle is the title the sidebar shows.
 	SessionTitle = "title"
-	// SessionWorkspace is the directory the Session's tools work in.
+	// SessionWorkspace is the directory the Session's tools work in. A named
+	// Workspace is such a directory: its folders are bound in its
+	// workspace.json.
 	SessionWorkspace = "workspace"
 	// SessionParent is the ID of the Session that spawned this one.
 	SessionParent = "parent"

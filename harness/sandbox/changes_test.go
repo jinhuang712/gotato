@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // changedOf decodes the files a command's result says it changed.
@@ -75,5 +76,97 @@ func TestBashTracksNoWorkspacePastTheLimit(t *testing.T) {
 	}
 	if r.Metadata[contract.MetaExitCode] != "0" {
 		t.Errorf("metadata = %v", r.Metadata)
+	}
+}
+
+// bound is a Sandbox whose workspace binds folders, which the test may change
+// between commands.
+type bound struct {
+	*Sandbox
+	ws      string
+	folders []string
+}
+
+func newBound(t *testing.T, folders ...string) *bound {
+	t.Helper()
+	b := &bound{ws: t.TempDir(), folders: folders}
+	s, err := New(Config{
+		Workspace:  func(models.SessionID) (string, error) { return b.ws, nil },
+		ScratchDir: filepath.Join(t.TempDir(), "scratch"),
+		Folders:    func(string) []string { return b.folders },
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
+	b.Sandbox = s
+	return b
+}
+
+// changed runs a command and returns the paths it names, in order.
+func (b *bound) changed(t *testing.T, command string) []string {
+	t.Helper()
+	r := call(t, b.Sandbox, contract.ToolBash, contract.BashArgs{Command: command})
+	var paths []string
+	for _, f := range changedOf(t, r.Metadata) {
+		paths = append(paths, f.Path)
+	}
+	return paths
+}
+
+// A command in a Workspace of two folders names the files it changed in the
+// Workspace's directory and in each folder, in the order of their paths; a
+// folder bound after one command counts at the next.
+func TestBashNamesTheFilesItChangedInTheBoundFolders(t *testing.T) {
+	one, two := t.TempDir(), t.TempDir()
+	b := newBound(t, one)
+	got := b.changed(t, "echo a > '"+b.ws+"/own'; echo b > '"+one+"/new'; echo c > '"+two+"/untracked'")
+	want := []string{filepath.Join(b.ws, "own"), filepath.Join(one, "new")}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("changed = %v, want %v", got, want)
+	}
+	b.folders = []string{one, two}
+	got = b.changed(t, "echo d > '"+two+"/next'; rm '"+one+"/new'")
+	want = []string{filepath.Join(one, "new"), filepath.Join(two, "next")}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("after binding the second folder changed = %v, want %v", got, want)
+	}
+}
+
+// A folder inside the Workspace's directory or inside another bound folder,
+// and a folder named twice, are walked once, so a file is named once.
+func TestBashWalksAFolderOnce(t *testing.T) {
+	outer := t.TempDir()
+	inner := filepath.Join(outer, "inner")
+	writeFile(t, filepath.Join(inner, "keep"), "x")
+	b := newBound(t, inner, outer, outer)
+	if roots := b.trackRoots(b.ws); !slices.Equal(roots, []string{b.ws, outer}) {
+		t.Errorf("roots = %v, want the Workspace and the outer folder", roots)
+	}
+	if got := b.changed(t, "echo y > '"+inner+"/keep'"); !slices.Equal(got, []string{filepath.Join(inner, "keep")}) {
+		t.Errorf("changed = %v, want the file once", got)
+	}
+}
+
+// Each folder has a limit of its own: one past it is not tracked, and the
+// others still are.
+func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
+	huge, small := t.TempDir(), t.TempDir()
+	for _, name := range []string{"a", "b", "c"} {
+		writeFile(t, filepath.Join(huge, name), "x")
+	}
+	b := newBound(t, huge, small)
+	b.trackLimit = 2
+	got := b.changed(t, "rm '"+huge+"/a'; echo y > '"+small+"/new'; echo z > '"+b.ws+"/own'")
+	want := []string{filepath.Join(b.ws, "own"), filepath.Join(small, "new")}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("changed = %v, want %v, with nothing of the huge folder", got, want)
 	}
 }

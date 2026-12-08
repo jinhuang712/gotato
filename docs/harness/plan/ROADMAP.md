@@ -28,7 +28,7 @@ Roadmap
 │   └── ✅ CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output
 ├── After the MVP — what the agent tools beside it do not do
 │   ├── ✅ CP15: Upgrades and idle Sessions — an upgrade in the middle of a Run; an idle Session leaves memory
-│   ├── 🟨 CP19: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
+│   ├── ✅ CP19: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
 │   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
 ├── After the MVP — what most of them do
 │   ├── ✅ CP17: The web — a search and a page read, with no setup, and a search service of one's own
@@ -265,7 +265,7 @@ A conversation survives an upgrade, and leaves memory when it is idle.
 
 ## CP19: Named Workspaces
 
-**Status**: 🟨, begun on 2026-12-09, when the maintainer moved it up from the mid and long term
+**Status**: ✅ 2026-12-09, the day the maintainer moved it up from the mid and long term; its view in the window is part of the window's own roadmap
 
 A person's work is often in more than one folder, and its rules and skills belong to the work.
 
@@ -275,7 +275,7 @@ A person's work is often in more than one folder, and its rules and skills belon
 
 **Exit criteria** (1):
 
-- `Tier 0` tests, written first and seen to fail, pass: a conversation of a Workspace with two folders works in both and carries its rules and skills, and a conversation outside it does not.
+- `Tier 0` tests, written first and seen to fail, pass: a conversation of a Workspace with two folders works in both and carries its rules and skills, and a conversation outside it does not: ✅ 2026-12-09, `harness/local/workspaces_test.go`, and `TestLiveWorkspace` with a real model.
 
 **Measure**: `Tier 0`.
 

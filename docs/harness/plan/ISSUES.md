@@ -99,7 +99,7 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - type: task
 - why: Since 2026-12-04 a command's result names the files of the Workspace it changed, from the size and the modification time of each file before and after it. The list shows its 3 gaps, which [F3.4: Shell](../features/F3-tools.md#f34-shell) names as limits: each waits until a file's earlier content is kept and a command's writes are seen apart from another's. What the window leaves out of a command's changes is the window's, in [apps/desktop/plan/ISSUES.md](../../../apps/desktop/plan/ISSUES.md).
   - A command's change counts no lines, since a file's earlier content is not kept.
-  - A background task's changes are not tracked, nor those of a Workspace of more than 100,000 files.
+  - A background task's changes are not tracked, nor those of a folder of more than 100,000 files.
   - Two commands that run at once in one Workspace each name the other's changes as their own.
 - found: when the changed files of a command were built, 2026-12-04
 - touches:

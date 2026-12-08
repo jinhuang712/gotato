@@ -63,6 +63,8 @@ type Config struct {
 	DescribeFile func(path string) string
 	// Tasks are the background tasks. Nil is none.
 	Tasks TaskSource
+	// Workspaces are the named Workspaces. Nil is none, and none can be made.
+	Workspaces Workspaces
 	// Forget is called once a Session is deleted, so that the services drop
 	// what they keep for it. Nil does nothing.
 	Forget func(session models.SessionID)

@@ -46,13 +46,18 @@ const (
 
 // Config of a Sandbox.
 type Config struct {
-	// Workspace returns the directory a Session's tools work in. It is asked
-	// on every call.
+	// Workspace returns the directory a Session's tools work in: a folder, or
+	// the directory of a named Workspace, whose bound folders are Folders. It
+	// is asked on every call.
 	Workspace func(session models.SessionID) (string, error)
 	// ScratchDir holds the Scratchpad of each Session, a folder named for the
 	// Session: the log of a background task, the whole of a cut output, and the
 	// files the Agent keeps there.
 	ScratchDir string
+	// Folders returns the folders, besides the workspace, whose changes a
+	// command names: the folders a named Workspace binds. It is asked at each
+	// command. Nil means none.
+	Folders func(workspace string) []string
 }
 
 // Sandbox serves the environment tools to every Session of a Daemon.
@@ -65,7 +70,7 @@ type Sandbox struct {
 	// system is the operating system the tools run on, as runtime.GOOS
 	// names it.
 	system string
-	// trackLimit is the most files of a Workspace whose changes a command
+	// trackLimit is the most files of one folder whose changes a command
 	// tracks.
 	trackLimit int
 
