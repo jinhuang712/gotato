@@ -171,11 +171,11 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 	if !running(t, second.client, session.ID) {
 		t.Error("the list of the other Daemon shows the conversation as idle")
 	}
-	// The reply starts once the stream reads it where it is written.
 	eventually(t, "the stream to move", func() bool { watched.mu.Lock(); defer watched.mu.Unlock(); return len(watched.states) > 1 })
-	older.say("one ")
-	older.say("two")
-	eventually(t, "the reply as it is written", func() bool { return watched.text() == "one two" })
+	// A stream skips the pieces written while it still reads what is stored, so the reply goes on until one arrives.
+	eventually(t, "the reply as it is written", func() bool { older.say("more "); return watched.text() != "" })
+	older.say("last")
+	eventually(t, "the next piece", func() bool { return strings.HasSuffix(watched.text(), "more last") })
 	sent, err := second.client.Send(ctx, session.ID, contract.Message{Kind: contract.MessageSteer, Text: "also this"})
 	if err != nil || !sent.Queued {
 		t.Errorf("a message through the other Daemon: %+v, %v, want it queued in the Run", sent, err)

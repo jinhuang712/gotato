@@ -89,13 +89,22 @@ func (h *Harness) remember(id string, f facts) facts {
 	return f
 }
 
+// cached returns a copy of the facts the cache holds of a Session.
+// [CONCURRENCY] the copy is taken under mu, since a launch writes the facts while a tool of its Run reads them.
+func (h *Harness) cached(id string) (f facts, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	held, ok := h.sessions[id]
+	if !ok {
+		return facts{}, false
+	}
+	return *held, true
+}
+
 // facts returns the facts of a Session, from the cache or the store.
 func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
-	h.mu.Lock()
-	cached, ok := h.sessions[id]
-	h.mu.Unlock()
-	if ok {
-		return *cached, nil
+	if f, ok := h.cached(id); ok {
+		return f, nil
 	}
 	doc, err := h.runner.Record(ctx, id)
 	if err != nil {

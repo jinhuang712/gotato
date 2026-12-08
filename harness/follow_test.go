@@ -185,3 +185,23 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 		}
 	}
 }
+
+// A tool of a Run reads the facts of its Session while the launch writes what
+// the Run changed. The race detector fails the test when the two are not kept
+// apart.
+func TestFactsAreReadWhileARunIsAdmitted(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	id := r.create(t.TempDir()).ID
+	var admitting sync.WaitGroup
+	admitting.Go(func() {
+		for range 100 {
+			r.h.admitted(id, "a/model", "", nil)
+		}
+	})
+	for range 100 {
+		if _, err := r.h.facts(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admitting.Wait()
+}
