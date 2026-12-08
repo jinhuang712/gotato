@@ -58,6 +58,8 @@ type fakeDaemon struct {
 	// held, when a test sets it, is given the Watcher of each conversation,
 	// and the test calls it in the Daemon's place.
 	held chan Watcher
+	// gone, when a test sets it, is the error every follow ends with at once.
+	gone error
 	// handed counts the Events the window's Watcher has taken.
 	handed atomic.Int64
 	// spaces is the named Workspaces the fake keeps.
@@ -161,6 +163,13 @@ func (d *fakeDaemon) StopTask(_ context.Context, id string) error {
 }
 
 func (d *fakeDaemon) Watch(ctx context.Context, id string, w Watcher) error {
+	d.mu.Lock()
+	gone := d.gone
+	d.mu.Unlock()
+	if gone != nil {
+		w.Link(false)
+		return gone
+	}
 	if d.held != nil {
 		d.held <- w
 		<-ctx.Done()

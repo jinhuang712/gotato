@@ -1,0 +1,209 @@
+package window
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// The values of how much a card of the sidebar says, in Prefs.SideSize.
+// sizeUsual is the one of a person who chose none.
+const (
+	sizeFull    = "full"
+	sizeCompact = "compact"
+	sizeMinimal = "minimal"
+	sizeUsual   = sizeCompact
+)
+
+// sideSizes are the sizes of the sidebar's cards, in the order the panel offers
+// them.
+var sideSizes = []choice{{sizeFull, "Full"}, {sizeCompact, "Compact"}, {sizeMinimal, "Minimal"}}
+
+// cardState is what a conversation's card says of it.
+type cardState int
+
+const (
+	// cardIdle is a conversation with nothing new to say.
+	cardIdle cardState = iota
+	// cardRunning is one with a Run in flight.
+	cardRunning
+	// cardDone and cardFailed are how a Run ended whose result the person has
+	// not looked at.
+	cardDone
+	cardFailed
+)
+
+// cardWords are the states in words, for a person who does not see the color.
+var cardWords = map[cardState]string{cardRunning: "Running", cardDone: "Done", cardFailed: "Failed"}
+
+// stateOf is the state of a Session's card, given p, the Prefs that say which
+// results the person looked at. A Run the person stopped is nothing new.
+func stateOf(s contract.SessionInfo, p Prefs, now time.Time) cardState {
+	switch {
+	case s.Running:
+		return cardRunning
+	case s.Last == nil || p.looked(s.ID, s.Last.EndedAt, now):
+		return cardIdle
+	}
+	switch core.RunStatus(s.Last.Status) {
+	case core.RunStatusCompleted:
+		return cardDone
+	case core.RunStatusFailed, core.RunStatusDeadlineExceeded:
+		return cardFailed
+	}
+	return cardIdle
+}
+
+// lineKind is how a line under a card's title looks.
+type lineKind int
+
+const (
+	// lineNone is no line.
+	lineNone lineKind = iota
+	// linePlace names the folder or the Workspace, small and muted.
+	linePlace
+	// lineState is in the color of the card's state.
+	lineState
+	// lineQuiet is one muted line, and lineText up to two lines of text.
+	lineQuiet
+	lineText
+)
+
+// cardLine is one line under a card's title, and what stands at its end.
+type cardLine struct {
+	kind      lineKind
+	text, end string
+}
+
+// cardLinesMost is the most lines a card has under its title.
+const cardLinesMost = 4
+
+// cardFacts is what one card shows. It holds only values that can be compared,
+// so that a card is drawn again only as what it shows changes.
+type cardFacts struct {
+	state cardState
+	title string
+	// since is the time the card's age is counted from, and zero for a card
+	// that shows none.
+	since time.Time
+	lines [cardLinesMost]cardLine
+}
+
+// cardSource is what a card is made from: its Session, the state of it, what
+// its Run does, which the card of a running one alone reads, and the name of
+// the place it works in, or "".
+type cardSource struct {
+	session contract.SessionInfo
+	state   cardState
+	live    liveFacts
+	place   string
+}
+
+// facts are what the card shows at a size.
+func (c cardSource) facts(size string) cardFacts {
+	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt}
+	if c.state == cardRunning {
+		f.since = c.live.since
+	}
+	lines := f.lines[:0]
+	for _, line := range c.lines(size) {
+		if line.text != "" {
+			lines = append(lines, line)
+		}
+	}
+	return f
+}
+
+// lines are the lines under the card's title at a size. One with no text is
+// left out of the card.
+func (c cardSource) lines(size string) []cardLine {
+	place := cardLine{kind: linePlace, text: c.place}
+	switch size {
+	case sizeFull:
+		word := cardLine{kind: lineState, text: cardWords[c.state]}
+		switch c.state {
+		case cardRunning:
+			word.text = c.live.doing
+			return []cardLine{place, word, {kind: lineQuiet, text: c.live.step()}, {kind: lineText, text: c.live.text}}
+		case cardIdle:
+			return []cardLine{place, {kind: lineQuiet, text: c.result()}}
+		}
+		return []cardLine{place, word, {kind: lineText, text: c.result()}}
+	case sizeCompact:
+		switch c.state {
+		case cardRunning:
+			return []cardLine{place, {kind: lineState, text: c.live.doing, end: c.live.count()}}
+		case cardIdle:
+			return []cardLine{place}
+		}
+		return []cardLine{place, {kind: lineText, text: c.result()}}
+	}
+	return nil
+}
+
+// result is what the last Run came to: why it failed while that is new, else
+// what the model wrote last.
+func (c cardSource) result() string {
+	switch last := c.session.Last; {
+	case last == nil:
+		return ""
+	case c.state == cardFailed:
+		return failureText(*last)
+	default:
+		return oneLine(last.Reply)
+	}
+}
+
+// failures are the words for why a Run failed, by the code of its error.
+var failures = map[string]string{
+	contract.CauseInterrupted:               "Interrupted.",
+	string(models.CodeModelFailure):         "The model could not answer.",
+	string(models.CodeModelProtocolFailure): "The model could not answer.",
+	string(models.CodeContextOverflow):      "The conversation is too long for the model.",
+	string(models.CodeLimitExceeded):        "Stopped at its limit.",
+	string(models.CodeStoreFailure):         "The conversation could not be saved.",
+}
+
+// failureText says why a Run failed in the person's words, and never by its
+// code.
+func failureText(run contract.LastRun) string {
+	if core.RunStatus(run.Status) == core.RunStatusDeadlineExceeded {
+		return "Ran out of time."
+	}
+	return orDefault(failures[run.Error], "Something went wrong.")
+}
+
+// cardTextMost is how much of a text a card reads, in bytes: more than its two
+// lines hold.
+const cardTextMost = 600
+
+// oneLine is the start of a text of the model as a card writes it: without the
+// marks of its Markdown, and with one space for any white space.
+func oneLine(md string) string {
+	if len(md) > cardTextMost {
+		md = strings.ToValidUTF8(md[:cardTextMost], "")
+	}
+	return strings.Join(strings.Fields(plainText(md)), " ")
+}
+
+// count is the steps done of all of them in a few characters, and "" without
+// steps.
+func (l liveFacts) count() string {
+	if l.progress.of == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d/%d", l.progress.done, l.progress.of)
+}
+
+// step is the steps done and the one under way, and "" without steps.
+func (l liveFacts) step() string {
+	if l.progress.of == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of %d · %s", l.progress.done, l.progress.of, l.progress.step.Label)
+}

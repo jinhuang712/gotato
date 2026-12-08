@@ -135,14 +135,14 @@ func TestSideRowsOfTwoLines(t *testing.T) {
 	}
 	l.group = groupNone
 	for _, it := range arrange(list, l) {
-		if rowHeightOf(it) != rowTall || rowInset(it) != 0 {
-			t.Errorf("the row %s is %v high, moved in by %v", it.key, rowHeightOf(it), rowInset(it))
+		if it.sub == "" {
+			t.Errorf("the row %s names no folder", it.key)
 		}
 	}
 	l.group = groupFolder
 	for _, it := range arrange(list, l) {
-		if it.kind == itemRow && (rowHeightOf(it) != rowHeight || rowInset(it) != rowIndent) {
-			t.Errorf("the row %s of a folder is %v high, moved in by %v", it.key, rowHeightOf(it), rowInset(it))
+		if it.sub != "" {
+			t.Errorf("the row %s names %q under the header of its folder", it.key, it.sub)
 		}
 	}
 }

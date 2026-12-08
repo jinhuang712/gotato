@@ -15,8 +15,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// conversation is one Session the person opened: the state its Events fold
-// into, and what the person did to its view. The window follows its Events
+// conversation is one Session the person opened or that runs: the state its
+// Events fold into, and what the person did to its view. The window follows its Events
 // while it shows or runs, and lets its state go after. Its fields are read
 // and written on the UI thread.
 type conversation struct {
@@ -152,19 +152,6 @@ func (a *App) open(id string) {
 	a.selected.Set(id)
 }
 
-// letGo ends the follow of a conversation that neither shows nor runs, and
-// drops its history, which the Daemon keeps. What the person did to its view
-// stays, so it comes back as it was left.
-func (a *App) letGo(id string) {
-	cv := a.convs[id]
-	if cv == nil || cv.feed == nil || !cv.read.Peek() || a.selected.Peek() == id || cv.live.Peek().Run().Running {
-		return
-	}
-	cv.stop()
-	cv.feed, cv.list, cv.theme, cv.stands.list = nil, nil, nil, nil
-	cv.live.Set(timeline.New())
-}
-
 // follow starts to read the conversation's Events, until its stop is called.
 // They reach the UI thread in batches, so that a burst of deltas redraws
 // once, and the history in one batch, so that a long conversation opens whole.
@@ -203,10 +190,7 @@ func (a *App) follow(cv *conversation) {
 			},
 		})
 		if err != nil && ctx.Err() == nil {
-			post(func() {
-				cv.down.Set(true)
-				cv.problem.Set(err.Error())
-			})
+			post(func() { a.unfollowed(cv, err) })
 		}
 	}()
 }

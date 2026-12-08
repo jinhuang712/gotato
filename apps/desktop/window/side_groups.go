@@ -10,7 +10,7 @@ import (
 )
 
 // choice is one value of a setting of the sidebar's view, and the word the
-// panel writes for it. The first of each list is the default.
+// panel writes for it.
 type choice struct{ value, label string }
 
 // The values of the sidebar's view, in the order the panel offers them.
@@ -76,10 +76,9 @@ type sideItem struct {
 	key  string
 	// row is the conversation of an itemRow.
 	row contract.SessionInfo
-	// sub is the folder's name under the title of a row that takes two lines,
-	// and nested says the row stands under the header of its folder.
-	sub    string
-	nested bool
+	// sub is the name of its folder or Workspace, for a row that does not stand
+	// under the header of it.
+	sub string
 	// path is the folder of an itemFolder, name the words of its header or of
 	// a day's, and near the name of the folder's parent when another folder
 	// has the same name.
@@ -328,7 +327,7 @@ func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideI
 	}
 	lines := []sideItem{head}
 	for _, s := range g.rows {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s, nested: true})
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, row: s})
 	}
 	return lines
 }

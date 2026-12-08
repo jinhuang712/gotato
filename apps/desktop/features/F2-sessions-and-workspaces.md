@@ -2,7 +2,7 @@
 
 ```text
 F2: Sessions and Workspaces
-├── F2.2: Session list — conversations by folder or by date, with live lifecycle & activity indicators
+├── F2.2: Session list — conversations by folder or by date, each a card that says what it does
 ├── F2.7: A quick Session for a small job — started in one step
 └── F2.15: Workspaces in the window — a named Workspace in the sidebar, and a view that manages it
 ```
@@ -13,7 +13,7 @@ A Session is one conversation running inside the Harness Daemon. This group cove
 
 ## F2.2: Session list
 
-The left sidebar lists the conversations, grouped by the folder they work in, and shows each Session's title (refined by Agent semantic `Title`), relative timestamp (`now`, `12m`, `2h`), and live objective indicator (`●` running). Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. A panel groups them by date or not at all instead, sorts them, and hides those that do not run or are older than 7 or 30 days. What is open is in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
+The left sidebar lists the conversations, grouped by the folder they work in, each as a card with its title and age. The card of a running conversation says what it does now and how many of its steps are done, also when the person never opened it. One that finished or failed says what it came to, in a color of its own, until the person looks at it or 7 days passed; there is nothing to mark as done. The cards have three sizes. Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. A panel groups them by date or not at all instead, sorts them, and hides those that do not run or are older than 7 or 30 days. What is open is in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
 
 **Stories** (1):
 

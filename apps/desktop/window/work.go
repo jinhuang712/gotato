@@ -115,9 +115,9 @@ func (a *App) working(cv *conversation) {
 	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
 		ink := func() style.Color { return a.look.text2 }
 		ui.Show(func() bool { return run().Activity == timeline.ActivityCompacting }, func() {
-			a.liveWord("Compacting", sizeUI, ink)
+			a.liveWord(wordCompacting, sizeUI, ink)
 		}, func() {
-			a.liveWord("Working", sizeUI, ink)
+			a.liveWord(wordWorking, sizeUI, ink)
 		})
 		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
 			ui.Text(a.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))

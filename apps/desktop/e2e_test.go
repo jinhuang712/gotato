@@ -159,7 +159,7 @@ func openWindow(t *testing.T, c *client.Client, d desk) *view {
 	t.Helper()
 	v := &view{t: t, posts: make(chan func(), 1024)}
 	v.app = window.New(window.Config{
-		Backend: window.NewRemote(c), Post: func(fn func()) { v.posts <- fn }, Home: d.data, Workspace: d.workspace,
+		Backend: window.NewRemote(c), Post: func(fn func()) { v.posts <- fn }, Home: d.data, Workspace: d.workspace, PrefsPath: filepath.Join(d.data, "window.json"),
 	})
 	v.tt = ui.NewTester(v.app.View, e2eWidth, e2eHeight)
 	v.app.Start()

@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // conversations builds the list of conversations as the view arranges it:
@@ -18,10 +20,22 @@ func (a *App) conversations() {
 	tick, today := ui.NewSignal(0), ui.NewSignal(civilDay(a.cfg.Now()))
 	a.followClock(tick, today)
 	a.unfoldOpen()
-	items := ui.NewMemoFunc(func() []sideItem { return a.sideLines(today) }, slices.Equal[[]sideItem])
+	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(today)) }, slices.Equal[[]sideItem])
 	ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
 		a.sideRow(it, tick)
 	}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(1))
+}
+
+// placed is the lines with each conversation named by its ID alone, so that its
+// card stays made, and follows what it shows by itself, as its Session changes
+// in the list.
+func placed(items []sideItem) []sideItem {
+	for i, it := range items {
+		if it.kind == itemRow {
+			items[i].row, items[i].first = contract.SessionInfo{ID: it.row.ID}, false
+		}
+	}
+	return items
 }
 
 // sideLines is the lines of the list as the view and the clock say. A binding
@@ -43,12 +57,18 @@ func (a *App) sideLines(today *ui.Signal[int]) []sideItem {
 // nothing while no row shows an age and the view counts none.
 func (a *App) followClock(tick, today *ui.Signal[int]) {
 	c := ui.Current()
+	starts := ui.NewMemoFunc(a.runStarts, slices.Equal[[]time.Time])
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
 	ui.Watch(func() time.Time {
 		tick.Get()
 		now := a.cfg.Now()
 		wait, ok := nextChange(a.sessions.Get(), now, a.prefs.Get())
+		for _, at := range starts.Get() {
+			if next, soon := nextMinute(at, now); soon && (!ok || next < wait) {
+				wait, ok = next, true
+			}
+		}
 		if !ok {
 			return time.Time{}
 		}

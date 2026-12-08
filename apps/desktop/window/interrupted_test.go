@@ -55,7 +55,7 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 	if tool == nil || tool.State != timeline.ToolFailed {
 		t.Fatalf("the call's line is %+v, want a failed call", tool)
 	}
-	for _, want := range []string{"Ran", "sleep 60", "Failed: interrupted"} {
+	for _, want := range []string{"Ran", "sleep 60", "Interrupted."} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}
@@ -89,7 +89,7 @@ func TestAFailedRunShowsWhatTheProviderAnswered(t *testing.T) {
 	} {
 		r.feed(e)
 	}
-	r.until("the failed Run shows", func() bool { return r.shows("Failed: model_failure") })
+	r.until("the failed Run shows", func() bool { return r.shows("The model could not answer.") })
 	if !r.shows(answer) {
 		t.Errorf("the window does not show the provider's answer %q: %q", answer, r.tt.Texts())
 	}

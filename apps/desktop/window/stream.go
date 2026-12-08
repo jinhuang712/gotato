@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/syntax"
 	"github.com/jinhuang712/gotato/core"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -319,19 +320,14 @@ func (a *App) rule(text string) (caption ui.Element) {
 }
 
 // runEnd builds what is said when a Run did not complete: a quiet line for
-// a Run the person stopped, and a red block for one that failed.
+// a Run the person stopped, and a red block that says why one failed, with
+// what the provider answered.
 func (a *App) runEnd(it *timeline.Item) {
 	if it.Status == core.RunStatusCanceled {
 		a.rule("Stopped")
 		return
 	}
-	text := "Failed"
-	if it.Status == core.RunStatusDeadlineExceeded {
-		text = "Ran out of time"
-	}
-	if it.Cause != "" {
-		text += ": " + string(it.Cause)
-	}
+	text := failureText(contract.LastRun{Status: string(it.Status), Error: string(it.Cause)})
 	if it.Error != "" {
 		text += "\n" + it.Error
 	}

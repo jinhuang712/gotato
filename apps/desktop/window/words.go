@@ -68,6 +68,12 @@ func (a *App) modelInfo(id string) (contract.ModelInfo, bool) {
 	return contract.ModelInfo{}, false
 }
 
+// The words of the live line.
+const (
+	wordWorking    = "Working"
+	wordCompacting = "Compacting"
+)
+
 // sendWays are the ways to send a message while a Run goes, with the keys
 // of each.
 var sendWays = []struct{ kind, label, keys string }{

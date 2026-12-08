@@ -75,8 +75,10 @@ type progressNow struct {
 }
 
 // progressNow reads the progress of the open conversation.
-func (a *App) progressNow() progressNow {
-	sem := a.semantic()
+func (a *App) progressNow() progressNow { return progressOf(a.semantic()) }
+
+// progressOf is the progress in what an Agent reported.
+func progressOf(sem timeline.Semantic) progressNow {
 	now := progressNow{done: sem.Done(), of: len(sem.Steps)}
 	if now.of > 0 {
 		now.step = sem.Steps[stepNow(sem.Steps)]

@@ -19,6 +19,7 @@ func (a *App) Start() {
 	if a.cfg.Backend == nil {
 		return
 	}
+	a.trackSeen()
 	a.reload()
 	go a.listen()
 }

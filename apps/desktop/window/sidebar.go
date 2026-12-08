@@ -16,27 +16,20 @@ import (
 const (
 	// sidePad is the room around the sidebar's rows.
 	sidePad = 8
-	// rowHeight is the height of one conversation's row, and rowPad the room
-	// left and right of its title.
+	// rowHeight is the height of an action's row, and rowPad the room left and
+	// right in every row.
 	rowHeight = 30
 	rowPad    = 10
-	// dotSize is the size of the mark of a running conversation, and sideGap
+	// dotSize is the size of the mark of a folded group with a Run, and sideGap
 	// the room between New conversation and the view button.
 	dotSize = 6
 	sideGap = 2
 )
 
-// The grounds of the sidebar's rows. rowOpen is the row of the open
-// conversation: filled, and one step stronger while it presses. rowShut is
-// any other row, filled under the pointer. sideOn is an action of the
-// sidebar whose view shows: filled, wherever the pointer is.
-var (
-	rowOpen = style.Of(style.Background(colors.fill2), style.Hover(style.Background(colors.fill2)),
-		style.Pressed(style.Background(colors.line2)), style.TextColor(colors.text))
-	rowShut = style.Of(ground, style.TextColor(colors.text2))
-	sideOn  = style.Of(style.Background(colors.fill2), style.Hover(style.Background(colors.fill2)),
-		style.Pressed(style.Background(colors.fill2)), style.TextColor(colors.text))
-)
+// sideOn is an action of the sidebar whose view shows: filled, wherever the
+// pointer is.
+var sideOn = style.Of(style.Background(colors.fill2), style.Hover(style.Background(colors.fill2)),
+	style.Pressed(style.Background(colors.fill2)), style.TextColor(colors.text))
 
 // sidebar builds the left pane: New conversation, the list of conversations,
 // and at its foot Settings. It holds conversations only.
@@ -194,7 +187,7 @@ func (a *App) keepRename(text string) {
 	}()
 }
 
-// liveDot builds the mark of a running conversation: a dot that pulses as
+// liveDot builds the mark of a folded group with a Run: a dot that pulses as
 // the live line of a Run does, painting itself so that it builds nothing.
 func (a *App) liveDot() {
 	ink := a.look.text2
@@ -276,6 +269,13 @@ func age(d time.Duration) string {
 	}
 }
 
+// nextMinute is how long until the age counted from at changes, and false for
+// one past an hour, which no timer follows.
+func nextMinute(at, now time.Time) (time.Duration, bool) {
+	d := now.Sub(at)
+	return (d/time.Minute+1)*time.Minute - d, d < time.Hour
+}
+
 // nextAge is how long until the next age of a row under an hour changes,
 // and false when no row shows one: an age in hours waits for the list to
 // change.
@@ -283,12 +283,7 @@ func nextAge(sessions []contract.SessionInfo, now time.Time) (time.Duration, boo
 	var wait time.Duration
 	found := false
 	for _, s := range sessions {
-		d := now.Sub(s.UpdatedAt)
-		if s.Running || d >= time.Hour {
-			continue
-		}
-		next := (d/time.Minute+1)*time.Minute - d
-		if !found || next < wait {
+		if next, ok := nextMinute(s.UpdatedAt, now); ok && !s.Running && (!found || next < wait) {
 			wait, found = next, true
 		}
 	}

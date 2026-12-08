@@ -20,25 +20,28 @@ const (
 // iconView is the icon of the view button: three lines that shrink.
 var iconView = icon(`<path d="M3 4.75h10M5 8h6M7 11.25h2"/>`)
 
-// viewSetting is one of the three choices of the view panel: its title, the
-// values it offers, and where Prefs keeps it.
+// viewSetting is one of the choices of the view panel: its title, the
+// values it offers, the one of a person who chose none, and where Prefs keeps
+// it.
 type viewSetting struct {
 	title   string
 	choices []choice
+	usual   string
 	field   func(p *Prefs) *string
 }
 
 var (
-	viewGroup = viewSetting{"Group by", groupings, func(p *Prefs) *string { return &p.SideGroup }}
-	viewSort  = viewSetting{"Sort by", sortings, func(p *Prefs) *string { return &p.SideSort }}
-	viewShow  = viewSetting{"Show", showings, func(p *Prefs) *string { return &p.SideShow }}
+	viewGroup = viewSetting{"Group by", groupings, groupFolder, func(p *Prefs) *string { return &p.SideGroup }}
+	viewSort  = viewSetting{"Sort by", sortings, sortRecent, func(p *Prefs) *string { return &p.SideSort }}
+	viewShow  = viewSetting{"Show", showings, showAll, func(p *Prefs) *string { return &p.SideShow }}
+	viewSize  = viewSetting{"Size", sideSizes, sizeUsual, func(p *Prefs) *string { return &p.SideSize }}
 	// viewSettings are the choices in the order the panel shows them.
-	viewSettings = []viewSetting{viewGroup, viewSort, viewShow}
+	viewSettings = []viewSetting{viewGroup, viewSort, viewShow, viewSize}
 )
 
-// value is what p chooses for the setting: its first value when p chooses none.
+// value is what p chooses for the setting: its usual value when p chooses none.
 func (v viewSetting) value(p Prefs) string {
-	return known(v.choices, *v.field(&p), v.choices[0].value)
+	return known(v.choices, *v.field(&p), v.usual)
 }
 
 // chooseView keeps one choice of the view, which the list follows at once.

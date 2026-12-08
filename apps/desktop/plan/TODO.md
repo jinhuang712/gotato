@@ -13,10 +13,9 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] How the left sidebar shows the folders
 
-- **Today**: a conversation works in the folder picked for it before its first message, which scopes its rules and skills; the left sidebar groups the conversations by that folder or by their named Workspace, which has a view of its own, and a panel groups, sorts and filters them.
+- **Today**: a conversation works in the folder picked for it before its first message, which scopes its rules and skills; the left sidebar groups the conversations by that folder or by their named Workspace, which has a view of its own, and a panel groups, sorts and filters them. Each is a card with its state, after those of Calm.
 - **Decided (2026-12-09, the maintainer)**: a person works in a folder, and a conversation belongs to the folder it works in, with nothing to set up. A Workspace with a name stands beside it, as an entry of the left sidebar, and a click on it opens the view that manages it ([F2.14: Named Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f214-named-workspaces)).
-- **Open**: pinned entries, an order of one's own by drag, and whether the view of a Workspace says what the Agent changed in its settings.
-- **Next**: the conversations as cards with their state, after those of Calm.
+- **Open**: the default size of the cards, Compact until the maintainer picks one; whether a folded group says that a result in it is new; pinned entries, an order of one's own by drag, and whether the view of a Workspace says what the Agent changed in its settings.
 - **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
 
 ### [P2][DISCUSSION] What a global search finds

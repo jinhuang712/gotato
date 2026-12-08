@@ -1,0 +1,196 @@
+package window
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// invoiceEvents are the Events of the design sheet's Run, which started 2
+// minutes before fixedNow: it wrote a text, reported 3 steps of 5 done, read a
+// file and answered.
+func invoiceEvents(t *testing.T) []core.Event {
+	t.Helper()
+	steps := contract.SessionUpdate{Steps: []contract.Step{
+		{Label: "找出发票", State: contract.StepDone}, {Label: "按月分开", State: contract.StepDone}, {Label: "改名字", State: contract.StepDone},
+		{Label: "核对金额和日期", State: contract.StepInProgress}, {Label: "做一张表", State: contract.StepPending}}}
+	said := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "五月的发票分好了，\n正在核对**金额**。"}
+	model := testkit.NewFakeModel(
+		append(testkit.Script{said}, testkit.ToolCalls(call(t, "c1", contract.ToolUpdateSession, steps))...),
+		testkit.ToolCalls(call(t, "c2", contract.ToolRead, contract.ReadArgs{Path: "/Users/sam/发票/2026-05.pdf"})),
+		testkit.Text("全部核对好了。"))
+	ctx := context.Background()
+	session, err := core.NewSession(ctx, core.WithModel(model), core.WithTools(sampleTools()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := testkit.RecordEvents(session)
+	if _, err := session.Prompt(ctx, models.UserMessage("整理发票")); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	events := recorder.Events()
+	for i, e := range events {
+		if started, ok := e.(core.RunStarted); ok {
+			started.Time = fixedNow.Add(-2 * time.Minute)
+			events[i] = started
+		}
+	}
+	return events
+}
+
+// readingAt is the place right after the Event that starts the read.
+func readingAt(events []core.Event) int {
+	return 1 + slices.IndexFunc(events, func(e core.Event) bool {
+		started, ok := e.(core.ToolStarted)
+		return ok && started.ToolID == contract.ToolRead
+	})
+}
+
+// runningList lists the Session "s1", running or not.
+func runningList(running bool) []contract.SessionInfo {
+	return []contract.SessionInfo{{ID: "s1", Title: "整理发票", UpdatedAt: fixedNow.Add(-time.Minute), Running: running}}
+}
+
+// unopened is a rig whose list says "s1" runs, which the person never opened,
+// with the Watcher the window follows it with.
+func unopened(t *testing.T) (*rig, Watcher) {
+	t.Helper()
+	r, _ := sideRig(t)
+	r.daemon.held = make(chan Watcher, 4)
+	r.app.sessions.Set(runningList(true))
+	r.tt.Frame()
+	return r, <-r.daemon.held
+}
+
+// The card of a conversation the person never opened says what its Run does,
+// opening it shows the conversation at once and at its end, and it is let go
+// once the list says the Run is over.
+func TestARunningConversationIsFollowedUnopened(t *testing.T) {
+	r, w := unopened(t)
+	events := invoiceEvents(t)
+	at := readingAt(events)
+	for _, e := range events[:at] {
+		w.Apply(e)
+	}
+	w.CaughtUp()
+	cv := r.app.convs["s1"]
+	r.applied(cv)
+	for _, want := range []string{"Reading 2026-05.pdf", "3/5", "2m"} {
+		if !r.tt.HasExactText(want) {
+			t.Errorf("the card does not say %q: %q", want, r.tt.Texts())
+		}
+	}
+	r.app.open("s1")
+	r.tt.Frame()
+	if !r.shows("五月的发票分好了") || !cv.read.Peek() || r.app.convs["s1"] != cv {
+		t.Errorf("the conversation does not show as it opens: %q", r.tt.Texts())
+	}
+	settle(r.tt)
+	if !cv.list.AtEnd() || cv.version.Peek() != "" {
+		t.Error("the conversation did not open at its end")
+	}
+	if len(r.daemon.held) != 0 {
+		t.Error("opening the conversation followed it a second time")
+	}
+	r.app.startNew()
+	settle(r.tt)
+	for _, e := range events[at:] {
+		w.Apply(e)
+	}
+	r.applied(cv)
+	if cv.feed == nil || !r.shows("Working") {
+		t.Errorf("the card lost its facts before the list said the Run is over: %q", r.tt.Texts())
+	}
+	r.app.sessions.Set(runningList(false))
+	r.applied(cv)
+	if cv.feed != nil || len(cv.live.Peek().Items()) != 0 {
+		t.Error("the conversation is still followed after its Run ended")
+	}
+}
+
+// A conversation listed as running whose history ends before its Run starts
+// is not let go.
+func TestAFollowWaitsForTheRunToStart(t *testing.T) {
+	r, w := unopened(t)
+	w.CaughtUp()
+	cv := r.app.convs["s1"]
+	r.applied(cv)
+	if cv.feed == nil {
+		t.Error("the conversation was let go before its Run started")
+	}
+}
+
+// A follow that fails leaves the card with its title and its mark, says no
+// problem, also not once the conversation opens, and is made again then.
+func TestAFailedFollowSaysNothing(t *testing.T) {
+	r, _ := sideRig(t)
+	ends := func(err error) {
+		r.daemon.mu.Lock()
+		defer r.daemon.mu.Unlock()
+		r.daemon.gone = err
+	}
+	ends(errors.New("no such Session"))
+	r.app.sessions.Set(runningList(true))
+	cv := r.app.convs["s1"]
+	r.until("the follow ends", func() bool { return cv.feed == nil })
+	if !r.shows("整理发票") || !r.shows("Running") || r.shows("Working") || r.shows("no such") {
+		t.Errorf("the window shows %q", r.tt.Texts())
+	}
+	ends(nil)
+	r.app.open("s1")
+	r.until("the conversation is read", func() bool { return cv.read.Peek() && cv.feed != nil })
+	if r.shows("no such") || cv.down.Peek() || cv.problem.Peek() != "" {
+		t.Errorf("the open conversation shows %q", r.tt.Texts())
+	}
+}
+
+// The text of a reply that streams makes nothing of the sidebar anew: a card
+// shows only what is written to its end.
+func TestACardIgnoresAStreamingText(t *testing.T) {
+	r, w := unopened(t)
+	p := r.app.prefs.Peek()
+	p.SideSize = sizeFull
+	r.app.setPrefs(p)
+	events := invoiceEvents(t)
+	last := len(events)
+	for i, e := range events {
+		if _, ok := e.(core.ReplyStarted); ok {
+			last = i
+		}
+	}
+	for _, e := range events[:last+1] {
+		w.Apply(e)
+	}
+	w.CaughtUp()
+	cv := r.app.convs["s1"]
+	started, ok := events[last].(core.ReplyStarted)
+	if !ok {
+		t.Fatal("no reply starts")
+	}
+	delta := func() {
+		w.Apply(core.TextDelta{Header: core.NewHeader("s1", started.RunID, 0), MessageID: started.MessageID, Text: "word "})
+		r.applied(cv)
+	}
+	delta()
+	if !r.shows("五月的发票分好了， 正在核对金额。") || !r.shows("3 of 5 · 核对金额和日期") {
+		t.Fatalf("the card shows %q", r.tt.Texts())
+	}
+	before := r.tt.Stats().Made
+	for range 20 {
+		delta()
+	}
+	if made := r.tt.Stats().Made - before; made != 0 {
+		t.Errorf("20 deltas made %d elements", made)
+	}
+}

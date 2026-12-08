@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 )
 
 // Prefs are how the person likes the window to look and what it suggests. They
@@ -27,13 +28,20 @@ type Prefs struct {
 	// Cards are the cards the person moved or gave another size.
 	Cards []CardPref `json:"cards,omitempty"`
 	// SideGroup, SideSort and SideShow are how the sidebar groups, orders
-	// and filters the conversations: a value of groupings, sortings and
-	// showings. One that is empty or unknown is the first of its list.
+	// and filters the conversations, and SideSize how much a card says: a value
+	// of groupings, sortings, showings and sideSizes. One that is empty or
+	// unknown is the usual one of its viewSetting.
 	SideGroup string `json:"side_group"`
 	SideSort  string `json:"side_sort"`
 	SideShow  string `json:"side_show"`
+	SideSize  string `json:"side_size"`
 	// Folded are the folders whose group the sidebar shows folded.
 	Folded []string `json:"folded,omitempty"`
+	// SeenSince is when the window first kept track of the results the person
+	// looked at, and Seen when each of them ended, by Session. The map is
+	// replaced and never changed.
+	SeenSince time.Time            `json:"seen_since,omitzero"`
+	Seen      map[string]time.Time `json:"seen,omitempty"`
 }
 
 // The values of Prefs.Theme and Prefs.TextSize, in the order the Appearance
@@ -67,41 +75,43 @@ func loadPrefs(path string) Prefs {
 	if err != nil {
 		return p
 	}
-	var read struct {
-		Theme    string `json:"theme"`
-		TextSize string `json:"text_size"`
-		// WrapCode and SuggestSize are nil in a file that does not name them.
-		WrapCode     *bool      `json:"wrap_code"`
-		SuggestSize  *bool      `json:"suggest_size"`
-		SizesPutAway []string   `json:"sizes_put_away"`
-		Cards        []CardPref `json:"cards"`
-		SideGroup    string     `json:"side_group"`
-		SideSort     string     `json:"side_sort"`
-		SideShow     string     `json:"side_show"`
-		Folded       []string   `json:"folded"`
-	}
+	var read keptPrefs
 	// [FAILURE-CLASS] a broken file is the defaults, never an error on screen.
 	if err := json.Unmarshal(data, &read); err != nil {
 		return p
 	}
-	if slices.Contains(themes, read.Theme) {
-		p.Theme = read.Theme
+	return read.known(p)
+}
+
+// keptPrefs is Prefs as a file holds them.
+type keptPrefs struct {
+	Prefs
+	// WrapCode and SuggestSize are nil in a file that does not name them.
+	WrapCode    *bool `json:"wrap_code"`
+	SuggestSize *bool `json:"suggest_size"`
+}
+
+// known is what the file holds, with the value of usual for each one that the
+// file does not name or the window does not know.
+func (k keptPrefs) known(usual Prefs) Prefs {
+	p := k.Prefs
+	if !slices.Contains(themes, p.Theme) {
+		p.Theme = usual.Theme
 	}
-	if slices.Contains(textSizes, read.TextSize) {
-		p.TextSize = read.TextSize
+	if !slices.Contains(textSizes, p.TextSize) {
+		p.TextSize = usual.TextSize
 	}
-	if read.WrapCode != nil {
-		p.WrapCode = *read.WrapCode
+	p.WrapCode, p.SuggestSize = usual.WrapCode, usual.SuggestSize
+	if k.WrapCode != nil {
+		p.WrapCode = *k.WrapCode
 	}
-	if read.SuggestSize != nil {
-		p.SuggestSize = *read.SuggestSize
+	if k.SuggestSize != nil {
+		p.SuggestSize = *k.SuggestSize
 	}
-	p.SizesPutAway = read.SizesPutAway
-	p.Cards = knownCards(read.Cards)
-	p.SideGroup = known(groupings, read.SideGroup, "")
-	p.SideSort = known(sortings, read.SideSort, "")
-	p.SideShow = known(showings, read.SideShow, "")
-	p.Folded = read.Folded
+	p.Cards = knownCards(p.Cards)
+	for _, v := range viewSettings {
+		*v.field(&p) = known(v.choices, *v.field(&p), "")
+	}
 	return p
 }
 

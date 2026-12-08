@@ -27,7 +27,7 @@ Features
 │   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
 │   └── ⬜ F1.10: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
-│   ├── ✅ F2.2: Session list — conversations grouped by folder, by date or not at all, sorted and filtered, with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
+│   ├── ✅ F2.2: Session list — conversations grouped by folder, by date or not at all, sorted and filtered, each a card in three sizes that says what it does, or what it came to until the person looks; rename and delete from a row's menu, and a title the person gave is kept
 │   ├── ⬜ F2.7: A quick Session for a small job — started in one step
 │   └── 🚧 F2.15: Workspaces in the window — a named Workspace in the sidebar, and a view of its name, folders, rules and skills; offscreen-tested only
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
