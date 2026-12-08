@@ -107,12 +107,13 @@ func (a *App) handedStrip() {
 
 // tile builds one file of the composer, with the button that takes it out.
 // It shows its number while there are several, to tell which chip is which.
+// A pointer that moves on it lights its chip; one at rest, under which the tile
+// slid, points at nothing.
 func (a *App) tile(f handed, several func() bool) {
 	ui.Box().Key("tile-"+f.Label).Group().Style(s.NoShrink(true), tileMotion).
+		OnPointerMove(func(_, _ float32) { a.handing.lit.Set(f.Label) }).
 		OnHover(func(in bool) {
-			if in {
-				a.handing.lit.Set(f.Label)
-			} else if a.handing.lit.Peek() == f.Label {
+			if !in && a.handing.lit.Peek() == f.Label {
 				a.handing.lit.Set("")
 			}
 		}).Children(func() {

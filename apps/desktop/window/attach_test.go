@@ -220,6 +220,38 @@ func TestRemovingAFileTakesItsChipOut(t *testing.T) {
 	r.wantDraft("see now or later")
 }
 
+// The pointer on a file lights its chip. A file that slides under a pointer at
+// rest, as the one before it is removed, lights nothing until the pointer moves.
+func TestOnlyAMovedPointerLightsAChip(t *testing.T) {
+	r := newRig(t)
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.pasteImage(pngOf(t, 4, 4, rust))
+	settle(r.tt)
+	wantLit := func(when, want string) {
+		t.Helper()
+		r.tt.Frame()
+		if got := r.app.handing.lit.Peek(); got != want {
+			t.Errorf("%s, %q is lit, want %q", when, got, want)
+		}
+	}
+	button, shown := r.tt.AccessNamed("Remove Image 1")
+	if !shown {
+		t.Fatal("the file has no button")
+	}
+	at := ui.Point{X: button.Bounds.X + button.Bounds.W/2, Y: button.Bounds.Y + button.Bounds.H/2}
+	r.tt.MoveTo(at)
+	wantLit("with the pointer on the first file", "Image #1")
+	if err := r.tt.Click("Remove Image 1"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	wantLit("with the second file slid under the pointer", "")
+	r.tt.MoveTo(ui.Point{X: at.X - 2, Y: at.Y})
+	wantLit("once the pointer moved", "Image #2")
+	r.tt.MoveTo(ui.Point{X: rigWidth / 2, Y: rigHeight / 4})
+	wantLit("with the pointer away", "")
+}
+
 // Files dropped anywhere on the conversation are handed over, and the
 // composer says so while they are over the window.
 func TestDroppedFilesAreHandedOver(t *testing.T) {
