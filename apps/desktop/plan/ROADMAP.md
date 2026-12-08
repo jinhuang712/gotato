@@ -256,7 +256,7 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 **Exit criteria** (1):
 
-- The Overview and the context ring match the inspection, the resource ledger and the usage that the harness reports for a test Session.
+- The Overview and the details of its cards match the inspection, the resource ledger and the usage that the harness reports for a test Session.
 
 **Measure**: the offscreen tests.
 

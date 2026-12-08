@@ -4,7 +4,7 @@
 F1: Conversation
 ├── F1.1: Streaming replies — Markdown and code as they arrive
 ├── F1.2: Selection and copy — any text in the conversation
-├── F1.3: Composer — floating card with attachments, inline model/effort, context ring
+├── F1.3: Composer — floating card with attachments, inline model/effort
 │   ├── F1.3.1: Input methods — Chinese and other composed input
 │   ├── F1.3.2: Several lines — a message longer than one line
 │   └── F1.3.3: Paste an image or a file — sent with the message
@@ -56,7 +56,7 @@ The person selects any text in the conversation with the pointer and copies it. 
 
 ## F1.3: Composer
 
-The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds the button that attaches files (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), the clickable `ContextRing` occupancy indicator, and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
+The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds the button that attaches files (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)).
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)

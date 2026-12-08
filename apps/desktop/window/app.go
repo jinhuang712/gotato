@@ -137,9 +137,8 @@ type App struct {
 	// prefs are how the person likes the window to look.
 	prefs *ui.Signal[Prefs]
 	// contextShown says the Context view shows in place of the
-	// conversation, and ringOpen that the context ring's panel shows.
+	// conversation.
 	contextShown *ui.Signal[bool]
-	ringOpen     *ui.Signal[bool]
 	// models is the state of the Models page of Settings.
 	models modelsView
 	// sizes is past which size conversations are compacted.
@@ -201,8 +200,8 @@ func New(cfg Config) *App {
 		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
-		contextShown: ui.NewSignal(false), ringOpen: ui.NewSignal(false),
-		tasks: ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
+		contextShown: ui.NewSignal(false),
+		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
 		lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
 	}
 }

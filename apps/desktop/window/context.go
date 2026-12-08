@@ -37,7 +37,6 @@ func (a *App) ToggleContext() {
 	showing := a.contextShown.Peek() && a.convs[a.selected.Peek()] != nil
 	shown := !showing
 	a.contextShown.Set(shown)
-	a.ringOpen.Set(false)
 	if shown {
 		a.settingsShown.Set(false)
 	}

@@ -23,8 +23,10 @@ const (
 	cardMark    = 5
 	// sizeCardPart is the text of a part.
 	sizeCardPart = 11.5
-	// detailsWidth is the width of a card's details and of the ring's panel.
+	// detailsWidth is the width of a card's details, and detailsBar the height
+	// of the bar of the parts in those of the Context.
 	detailsWidth = 280
+	detailsBar   = 6
 )
 
 // contextNow is what the card of the Context shows: what the last request
@@ -40,6 +42,25 @@ func (n contextNow) share() float32 {
 		return 0
 	}
 	return min(1, float32(n.ctx.TotalTokens)/float32(n.window))
+}
+
+// The shares of the context window at which the card warns.
+const (
+	contextWarn = 0.75
+	contextFull = 0.9
+)
+
+// fullInk is the color of how full the context is: calm, amber when it is
+// nearly full and red when it is about to be compacted.
+func (a *App) fullInk(used float32, calm s.Color) s.Color {
+	switch {
+	case used >= contextFull:
+		return a.look.bad
+	case used >= contextWarn:
+		return a.look.warn
+	default:
+		return calm
+	}
 }
 
 // figure is how full the window is and what of, "12%" and "/ 400k", or the
@@ -144,15 +165,14 @@ func (a *App) partCell(i, tokens int) {
 	})
 }
 
-// contextDetails builds what a click on the card of the Context or on the
-// ring opens: the tokens of the window, each part of the request with its
+// contextDetails builds what a click on the card of the Context opens: the tokens of the window, each part of the request with its
 // share, the cache rate, the cost so far when the model has rates, and what
 // can be done about them. Clearing open closes it.
 func (a *App) contextDetails(cv *conversation, open *ui.Signal[bool]) {
 	ctx, requests := contextOf(cv), requestsOf(cv)
 	ui.Column().Style(s.Padding(menuPad/2, menuPad, menuPad, menuPad)).Children(func() {
 		ui.Text(func() string { return a.contextLine(ctx.Get()) }).Style(s.FontSize(sizeUI), s.FontFeatures("tnum"), s.SingleLine(true))
-		ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, ringBar) })
+		ui.DynamicOn(ctx.Get, func(c timeline.Context) { a.partsList(c, detailsBar) })
 		ui.Column().Style(s.Gap(lineGap), s.Margin(gapTight, 0, 0, 0)).Children(func() {
 			a.factLabel(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 			a.factLabel(func() string {

@@ -121,6 +121,12 @@ func (a *App) spent(turns []timeline.TurnUsage) (float64, bool) {
 	return total, known
 }
 
+// percent turns a share into a percentage, and half is half of one.
+const (
+	percent = 100
+	half    = 0.5
+)
+
 // shareText writes a share between 0 and 1 as a percentage, and one above
 // nothing but under 1% as "<1%", so a share in use never reads as none.
 func shareText(v float64) string {

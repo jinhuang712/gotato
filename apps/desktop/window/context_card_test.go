@@ -112,8 +112,8 @@ func TestContextCardMeasures(t *testing.T) {
 }
 
 // The card's menu gives it another size and place, which are kept. Over the
-// composer a medium card is one line and has no medium size, and it takes the
-// ring's place; it opens the sidebar as it goes back there.
+// composer a medium card is one line and has no medium size; it opens the
+// sidebar as it goes back there.
 func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
@@ -121,9 +121,6 @@ func TestContextCardMenu(t *testing.T) {
 	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge}}
 	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
-	}
-	if r.ringShows() {
-		t.Error("the ring shows beside the card that says the same")
 	}
 	if err := r.tt.RightClick("Context card"); err != nil {
 		t.Fatal(err)
@@ -140,14 +137,7 @@ func TestContextCardMenu(t *testing.T) {
 	if !r.app.overviewShown.Peek() {
 		t.Error("the card went to a sidebar that does not show")
 	}
-	if !r.ringShows() {
-		t.Error("the ring did not come back")
-	}
 }
-
-// ringShows reports whether the ring is drawn: its share stands in a text of
-// its own, where a medium card writes the window beside it.
-func (r *cardRig) ringShows() bool { return r.shows("25%") }
 
 // A click on the card opens its details, with the cache rate and the cost,
 // and Open Context there leaves for the Context view.

@@ -135,7 +135,7 @@ func TestCommandDownJumpsToTheEnd(t *testing.T) {
 }
 
 // Tab moves from the composer through its controls in the order they show:
-// the model, the context ring, then Stop and the ways to send.
+// the model, then Stop and the ways to send.
 func TestTabMovesThroughTheComposer(t *testing.T) {
 	r := newRig(t)
 	r.running()
@@ -144,10 +144,10 @@ func TestTabMovesThroughTheComposer(t *testing.T) {
 	if !r.typing() {
 		t.Fatal("the composer does not hold the focus")
 	}
-	for i, want := range []string{"model-a", "", "Stop", "Ways to send", "Send at the next step"} {
+	for i, want := range []string{"model-a", "Stop", "Ways to send", "Send at the next step"} {
 		r.tt.Key(0, ui.KeyTab)
 		r.tt.Frame()
-		if want != "" && !r.tt.Focused(want) {
+		if !r.tt.Focused(want) {
 			t.Fatalf("Tab %d did not reach %q", i+1, want)
 		}
 	}

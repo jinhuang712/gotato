@@ -143,29 +143,11 @@ func (a *App) composerCard() {
 			}
 			a.modelButton()
 			a.planLabel()
-			// The card of the Context over the composer says what the ring does.
-			ui.Show(func() bool { return a.conv() != nil && a.prefs.Get().card(cardContext).Place != placeComposer }, func() {
-				a.contextRing(func() float32 { return a.contextShare(a.conv()) })
-			})
 			ui.Spacer()
 			a.runControls()
 		})
 		a.dropHint()
 	})
-}
-
-// contextShare is the share of the model's context window the last request
-// filled. A binding that calls it follows the conversation's Events and the
-// model.
-func (a *App) contextShare(cv *conversation) float32 {
-	if cv == nil {
-		return 0
-	}
-	window := a.windowTokens()
-	if window == 0 {
-		return 0
-	}
-	return min(1, float32(cv.state().Context().TotalTokens)/float32(window))
 }
 
 // windowTokens is the size of the context window of the model in use, or 0
