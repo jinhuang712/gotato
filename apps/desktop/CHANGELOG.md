@@ -54,6 +54,8 @@ The Settings view shows what was read, and opens a rule, a skill, the key file o
 
 Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap, which they do unless it is turned off. The choices are kept across launches. A Shortcuts page lists every key.
 
+Settings has a Compaction page: past which size the conversations of each model are compacted. Once your conversations have been compacted often enough, the window suggests the size at which they would have cost you least, in a small hint over the composer and on that page, with what it saves and how many more compactions it brings. One click takes it, another gives the default back, and a switch turns the suggestions off.
+
 ---
 
 ### Inspection

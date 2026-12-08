@@ -4,19 +4,6 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 
 ## Open discussions
 
-### [P2][DISCUSSION] A soft ceiling worked out from cost and use
-
-- description: A model priced alike at every size has a soft ceiling of 400K tokens since 2026-12-08 ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling)). The maintainer chose that day what follows it, a feature of the harness and the window, proposed for after the release of 0.1 and not built:
-  - It finds the soft ceiling at which the person's own work would have cost least, by playing their recorded requests again at each size, with the model's prices and with what a compaction makes the model read again. No coefficient is asked of anyone.
-  - Once the 95% range of that size is within 25% of it, a small hint suggests it, rounded up to a multiple of 50K, with what it saves and how many more compactions it brings. The person takes it, and it is written as `soft_ceiling_tokens` in `models.json`, or leaves it.
-  - A switch in Settings turns it off; it is on by default.
-
-  What is missing is Gotato's own measure of what is read again: the tokens of tool results whose files the model had seen before, in the 20 requests after a compaction, beyond the usual. In another agent tool's 87 compactions on this repository it was 21K, known to within 13K, since half of them came from one Session; that puts the least cost on Claude Opus 5.5 at 190K, from 135K to 255K. About 20 compactions from different Sessions would bring it within 25%. Missing the size by 25% costs at most 3.5%. The closed formula was tried and does not do, since what a compaction leaves depends on the limit itself.
-- created: 2026-12-01
-- status: open
-- found: in the review of 2026-12-01
-- related: [F5: Compaction](../FEATURES.md#f5-compaction)
-
 ### [P2][DISCUSSION] How compaction improves in the long term
 
 - description: On 2026-12-01 the maintainer asked to discuss the compaction of today again, beside its two limits: it closes old Messages into Segments behind a Checkpoint ([F5.1: Close a Segment](../FEATURES.md#f51-close-a-segment)). The limits were taken up and this part was not. Three open items bear on it: whether a model writes the Recap, and what makes the Context grow, both in the harness's [TODO.md](../../harness/plan/TODO.md), and the budgets of the Segments ([I9](ISSUES.md#i9-the-budgets-of-the-segments-count-4-bytes-a-token-which-reads-a-claude-models-segments-small)). How much a Context grows back after a compaction would measure any change to it. Next: the maintainer says what is to improve.

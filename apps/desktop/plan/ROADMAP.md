@@ -266,11 +266,12 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 A person changes what the agent may use without editing a file by hand. The MCP page follows the harness's CP9: MCP servers.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP page.
 - The web search in Settings: a key for a search service, and the search turned off, which are two files today.
 - Rules and skills read and changed in the window, with the folder on disk still one click away.
+- ✅ The Compaction page and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
 
 **Exit criteria** (1):
 

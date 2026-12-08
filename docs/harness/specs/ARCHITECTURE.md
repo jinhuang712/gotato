@@ -8,7 +8,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 
 | Where | What it is | In code | State |
 |---|---|---|---|
-| The service | Sessions and their Runs, the registry, the sandbox, the tools and the routes, with no window | `harness`, `harness/contract`, `harness/protocol`, `harness/postoffice`, `harness/registry`, `harness/sandbox`, `harness/web` | a first cut is built |
+| The service | Sessions and their Runs, the registry, the sandbox, the tools and the routes, with no window | `harness`, `harness/contract`, `harness/protocol`, `harness/postoffice`, `harness/registry`, `harness/sandbox`, `harness/web`, `harness/softceiling` | a first cut is built |
 | On a desk | One Daemon for one person: a per-PID Unix socket, a Client that finds or starts it, leases and the end with the last one, and the person's keys and choices in files | `harness/local`, `harness/daemon`, `harness/accounts` | a first cut is built |
 | On a server | The same service behind HTTPS | none yet | planned, [F7.3: The harness on a server](../features/F7-remote-and-extensions.md#f73-the-harness-on-a-server) |
 
@@ -49,6 +49,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/protocol` | The protocol tools `update_session` and `load_skill` |
 | `harness/postoffice` | The notices a model is sent: the table of every kind with what triggers it, the text of each kind the harness writes, and the Office that hands one to the runtime as written |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
+| `harness/softceiling` | The size to compact at that would have cost the person least, worked out from the Events of their Sessions: what a compaction makes the model read again, and a replay of the requests at each size ([F4.7](../features/F4-configuration.md#f47-a-suggested-size-to-compact-at)) |
 
 The MCP Pool and the multi-agent tools of the Orchestration Service are not built yet; the sections below describe them as designed.
 

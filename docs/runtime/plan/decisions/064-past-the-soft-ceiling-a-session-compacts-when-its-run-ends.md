@@ -17,8 +17,8 @@ Some models charge a higher rate for the whole request once its prompt passes a 
 - At the start of the next Run only: the person who sends the next message waits for the compaction, when the end of the Run before had nobody waiting.
 - A Trigger in the harness alone: a second place would decide when to compact, and another host would lack it.
 - The same number of tokens, or share of the window, for every model: it follows no model's prices.
-- The size at which a Session costs least as the default: it moves from about 140K to 350K tokens with how much the model reads again after a compaction, which is not known for Gotato, and a limit set too low costs far more than one set too high.
+- The size at which a Session costs least as the default: it moves from about 140K to 350K tokens with how much the model reads again after a compaction, which differs from one person's work to another's, and a limit set too low costs far more than one set too high.
 - Compaction mid-Run past the soft ceiling: it would cut work short for a cost, which a limit never does (decision 038).
 
 ## Consequences
-A Session on a tiered model starts its Runs below the tier, and only a Run that grows past it pays the higher rate, until it ends. A Session nobody prompts again has still paid for its compaction, a Recap when one is on. The Segments merge sooner, at half the soft ceiling, and each merge rewrites the start of the Context once. A host that keeps no warm copy, or turns the idle compaction off, compacts at the next Run's start. No value is suggested yet.
+A Session on a tiered model starts its Runs below the tier, and only a Run that grows past it pays the higher rate, until it ends. A Session nobody prompts again has still paid for its compaction, a Recap when one is on. The Segments merge sooner, at half the soft ceiling, and each merge rewrites the start of the Context once. A host that keeps no warm copy, or turns the idle compaction off, compacts at the next Run's start.
