@@ -2,8 +2,8 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"slices"
-	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -125,7 +125,7 @@ func (a *App) sizeHint() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.Text(sizeQuestion(a.modelName(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
-					ui.Text("On your past conversations: "+sizeReason(*size.Suggested)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
+					ui.Row().Style(s.Gap(figureGap)).Children(func() { a.sizeFigures(*size.Suggested) })
 					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
 						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
 					})
@@ -149,18 +149,39 @@ func (a *App) putSizeAway(model string) {
 
 // sizeQuestion asks for the size suggested in place of the one in force.
 func sizeQuestion(name string, size contract.SoftCeiling) string {
-	question := fmt.Sprintf("Compact %s conversations at %s", name, thousands(size.Suggested.Tokens))
+	question := fmt.Sprintf("Compact %s at %s", name, thousands(size.Suggested.Tokens))
 	if size.Tokens > 0 {
 		question += " instead of " + thousands(size.Tokens)
 	}
 	return question + "?"
 }
 
-// sizeReason says in percent what the size would have changed in the person's
-// past conversations.
-func sizeReason(c contract.SuggestedCeiling) string {
-	reason := fmt.Sprintf("cost %+.0f%%, time %+.0f%%, compactions %+.0f%%", -c.CostLess*percent, c.TimeMore*percent, c.CompactionsMore*percent)
-	return strings.ReplaceAll(reason, "-", "\u2212")
+// figureGap is the room between two figures of a suggested size.
+const figureGap = 14
+
+// sizeFigures builds what the size would have changed in the person's past
+// conversations, each a label and its figure. The saving is green.
+func (a *App) sizeFigures(c contract.SuggestedCeiling) {
+	figure := func(label string, share float64, ink s.Color) {
+		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
+			ui.Text(label).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true))
+			ui.Text(changeOf(share)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
+		})
+	}
+	figure("Cost", -c.CostLess, a.look.ok)
+	figure("Time", c.TimeMore, a.look.text)
+	figure("Compactions", c.CompactionsMore, a.look.text)
+}
+
+// changeOf writes a change by a share in whole percent, such as "+3%".
+func changeOf(share float64) string {
+	switch p := math.Round(share * percent); {
+	case p < 0:
+		return fmt.Sprintf("\u2212%.0f%%", -p)
+	case p > 0:
+		return fmt.Sprintf("+%.0f%%", p)
+	}
+	return "0%"
 }
 
 // compactionPage builds the page of the sizes: the switch of the suggestions,
@@ -212,7 +233,10 @@ func (a *App) sizeRow(size contract.SoftCeiling) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			a.value(sizeInForce(size)).Style(s.FontFeatures("tnum"))
 			if c := size.Suggested; c != nil {
-				ui.Text("At "+thousands(c.Tokens)+": "+sizeReason(*c)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
+				ui.Row().Style(s.Gap(figureGap)).Children(func() {
+					ui.Text("At "+thousands(c.Tokens)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true))
+					a.sizeFigures(*c)
+				})
 			}
 		})
 	}, actions...)

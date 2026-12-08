@@ -22,8 +22,8 @@ func suggestedFor(model string) contract.SoftCeilings {
 }
 
 const (
-	askedSize  = "Compact model-a conversations at 300k instead of 400k?"
-	reasonSize = "On your past conversations: cost \u22126%, time +3%, compactions +32%"
+	askedSize  = "Compact model-a at 300k instead of 400k?"
+	reasonSize = "Cost\n\u22126%\nTime\n+3%\nCompactions\n+32%"
 )
 
 // endRun ends the Run of the open conversation.
@@ -144,11 +144,12 @@ func TestTheCompactionPageChangesASize(t *testing.T) {
 	}
 }
 
-// A larger size may be suggested too, which compacts less.
-func TestASuggestedSizeMayCompactLess(t *testing.T) {
-	if got := sizeReason(contract.SuggestedCeiling{CostLess: 0.1, TimeMore: -0.02, CompactionsMore: -0.5}); got !=
-		"cost \u221210%, time \u22122%, compactions \u221250%" {
-		t.Errorf("reason = %q", got)
+// A change has its sign, and one that rounds to nothing has none.
+func TestAChangeIsWrittenWithItsSign(t *testing.T) {
+	for share, want := range map[float64]string{0.32: "+32%", -0.062: "\u22126%", 0.004: "0%", -0.004: "0%"} {
+		if got := changeOf(share); got != want {
+			t.Errorf("%v = %q, want %q", share, got, want)
+		}
 	}
 }
 
