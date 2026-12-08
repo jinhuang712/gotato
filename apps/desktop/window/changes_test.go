@@ -99,6 +99,10 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 	a := changedApp(t)
 	tt := ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)
 	settle(tt)
+	if err := tt.Click("Worked"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
 	for _, want := range []string{
 		"Ran", "gofmt -w core", "137 changed",
 		"Changed files", "core/file001.go", "core/file006.go", "131 more",

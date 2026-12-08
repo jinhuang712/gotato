@@ -18,7 +18,7 @@ The maintainer picked the structure of the second look with the color and the ty
 - The reading column is 660 points at most, with the conversation's text at 15 points and a line height of 1.66. A narrow column makes a long reply easy to read and leaves quiet room on both sides of a wide window.
 - The color is neutral: one ink at an opacity for every gray, with no warm tint and no accent hue.
 - The type is the system's sans, for replies as for controls. A neutral ink and the system's type keep the window native and calm.
-- The work between two messages folds to one line once a reply follows it. What the person asked and what the model answered then sit next to each other, and every step stays one click away.
+- The work between two messages folds to one line once a reply follows it, with a hairline between the line and the reply since 2026-12-08. What the person asked and what the model answered then sit next to each other, and every step stays one click away.
 
 ---
 

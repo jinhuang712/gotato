@@ -35,9 +35,13 @@ type conversation struct {
 	// list was scrolled to, which the list of a later view starts at, and
 	// atEnd says the list showed its end when it was last seen: such a
 	// conversation opens at its end again, whatever came since.
-	list  *ui.ListElement[streamRow, string]
+	list  *ui.ListElement[string, string]
 	place *ui.ScrollState
 	atEnd bool
+	// stands moves the list by itself.
+	stands *standing
+	// found is the row the find field went to.
+	found *ui.Signal[foundRow]
 	// theme is the look of the replies' Markdown, once the view made it.
 	theme *markdown.Theme
 	// open holds the items the person unfolded, by their ID, and held those
@@ -75,7 +79,7 @@ type feed struct {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true,
+		id: id, stop: stop, live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), open: ui.NewSet[string](), place: ui.NewScrollState(), atEnd: true, stands: newStanding(), found: ui.NewSignal(foundRow{}),
 		held: map[string]bool{}, folded: ui.NewSignal(false), down: ui.NewSignal(false), problem: ui.NewSignal(""),
 	}
 }
@@ -100,11 +104,9 @@ func (cv *conversation) holdPlace() {
 	}
 }
 
-// scrollToEnd shows the end of the conversation.
+// scrollToEnd shows the end of the conversation, and follows it from then on.
 func (cv *conversation) scrollToEnd() {
-	if cv.list != nil {
-		cv.list.ScrollToEnd()
-	}
+	cv.stands.followEnd()
 }
 
 // conv returns the open conversation, or nil for a new one with no Session
@@ -157,7 +159,7 @@ func (a *App) letGo(id string) {
 		return
 	}
 	cv.stop()
-	cv.feed, cv.list, cv.theme = nil, nil, nil
+	cv.feed, cv.list, cv.theme, cv.stands.list = nil, nil, nil, nil
 	cv.live.Set(timeline.New())
 }
 
@@ -277,12 +279,17 @@ func (a *App) submit(kind, text string) {
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort(), Attachments: files}
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
+		cv.stands.sending = true
 		go a.promptBack(cv, prompt, back)
 		return
 	}
 	if cv != nil && cv.state().Run().Running {
+		cv.scrollToEnd()
 		a.queueNext(cv, contract.Message{Kind: kind, Text: text, Attachments: files})
 		return
+	}
+	if cv != nil {
+		cv.stands.sending = true
 	}
 	go a.prompt(cv, a.workspace.Peek(), prompt)
 }
@@ -360,8 +367,8 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 		if a.selected.Peek() == id && a.draft.Peek() == "" {
 			a.draft.Set(a.adopt(text, files))
 		}
+		cv.stands.sending = false
 	}
-	cv.scrollToEnd()
 }
 
 // abort stops the Run in flight of the open conversation. One stop of a Run

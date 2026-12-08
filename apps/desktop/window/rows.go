@@ -1,0 +1,194 @@
+package window
+
+import (
+	"slices"
+	"time"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// streamRow is one row of the stream: something the person or the model
+// said, or a run of work.
+type streamRow struct {
+	// item is what was said. Nil for a run of work.
+	item *timeline.Item
+	// work is the lines of a run of work, in order: tool calls, reasoning,
+	// and what the model said on the way. It is empty while a Run has
+	// started and done nothing yet.
+	work []*timeline.Item
+	// until is when the work ended, and zero for work that goes on.
+	until time.Time
+	// live says the work is going on.
+	live bool
+	// parted says a line parts the work from the reply under it.
+	parted bool
+}
+
+// workingKey names the row of a Run that has started and done nothing yet.
+const workingKey = "working"
+
+// key names a row for the list.
+func (r streamRow) key() string {
+	switch {
+	case r.item != nil:
+		return r.item.ID
+	case len(r.work) > 0:
+		return "work-" + r.work[0].ID
+	default:
+		return workingKey
+	}
+}
+
+// asks reports whether a row is a message of the person.
+func (r streamRow) asks() bool { return r.item != nil && r.item.Kind == timeline.ItemUser }
+
+// folds reports whether a run of work folds to the line that says how long
+// it took. A thought alone is such a line already.
+func (r streamRow) folds() bool {
+	return r.item == nil && (r.live || len(r.work) != 1 || r.work[0].Kind != timeline.ItemThinking)
+}
+
+// streamRows groups a conversation's items into rows, so that what a Run
+// leaves is one run of work and the final reply under it. Between two
+// messages, every tool call, every thought and all the model said on the way
+// is that work.
+func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
+	var rows []streamRow
+	for len(items) > 0 {
+		n := slices.IndexFunc(items, stands)
+		if n < 0 {
+			rows = append(rows, lastRows(items, run)...)
+			break
+		}
+		rows = append(rows, rowsBefore(items[:n], items[n])...)
+		rows = append(rows, streamRow{item: items[n]})
+		items = items[n+1:]
+	}
+	for i := range rows[:max(0, len(rows)-1)] {
+		next := rows[i+1].item
+		rows[i].parted = rows[i].item == nil && next != nil && isText(next)
+	}
+	if run.Running && waits(rows) {
+		rows = append(rows, streamRow{live: true})
+	}
+	return rows
+}
+
+// stands reports whether an item is always a row of its own: a message of the
+// person, an answer, and the end of a Run that did not complete.
+func stands(it *timeline.Item) bool {
+	return it.Kind == timeline.ItemUser || it.Kind == timeline.ItemRunEnd || (it.Kind == timeline.ItemReply && it.Phase == models.TextPhaseAnswer)
+}
+
+// lastRows are the rows of the items after the last one that stands. While
+// the Run goes, what the model said last stands under the work before it,
+// and the work since goes on under that: whether the model goes on working
+// after a text is known only later, and work folded once never opens again
+// by itself.
+func lastRows(items []*timeline.Item, run timeline.Run) []streamRow {
+	if !run.Running {
+		return endedRows(items, lastAt(items))
+	}
+	said := lastFunc(items, func(it *timeline.Item) bool { return it.Kind == timeline.ItemReply && !it.Labeled })
+	var rows []streamRow
+	if said >= 0 {
+		rows = append(settled(items[:said], items[said].At), streamRow{item: items[said]})
+	}
+	if rest := items[said+1:]; len(rest) > 0 {
+		rows = append(rows, streamRow{work: rest, live: true})
+	}
+	return rows
+}
+
+// rowsBefore are the rows of the items before next, which stands.
+func rowsBefore(items []*timeline.Item, next *timeline.Item) []streamRow {
+	switch {
+	case next.Kind == timeline.ItemReply:
+		return settled(items, next.At)
+	case next.Kind == timeline.ItemRunEnd:
+		return endedRows(items, next.At)
+	case next.StartsRun:
+		return endedRows(items, lastAt(items))
+	}
+	// A message taken in the middle of a Run: the model goes on working, and
+	// of what it said only a reply that the message cut off stands.
+	if said := lastFunc(items, isText); said >= 0 && items[said].Phase != "" {
+		work, after := trailing(items)
+		return append(settled(work, lastAt(work)), each(after)...)
+	}
+	return endedRows(items, lastAt(items))
+}
+
+// endedRows are the rows of a Run that ended with no answer: what the model
+// said last stands as its reply, under all of the work.
+func endedRows(items []*timeline.Item, until time.Time) []streamRow {
+	work, after := trailing(items)
+	said := lastFunc(work, isText)
+	if said < 0 {
+		return append(settled(work, until), each(after)...)
+	}
+	rest := slices.Concat(work[:said], work[said+1:])
+	return slices.Concat(settled(rest, until), each(work[said:said+1]), each(after))
+}
+
+// settled is work that is over, as one row. Notices and compactions with no
+// work among them are rows of their own.
+func settled(items []*timeline.Item, until time.Time) []streamRow {
+	if !slices.ContainsFunc(items, isWork) {
+		return each(items)
+	}
+	return []streamRow{{work: items, until: until}}
+}
+
+// trailing parts the notices and the compactions at the end of items, which
+// tell of what came before them, from the rest.
+func trailing(items []*timeline.Item) (work, after []*timeline.Item) {
+	n := lastFunc(items, isWork) + 1
+	return items[:n], items[n:]
+}
+
+// each makes every item a row of its own.
+func each(items []*timeline.Item) []streamRow {
+	rows := make([]streamRow, len(items))
+	for i, it := range items {
+		rows[i].item = it
+	}
+	return rows
+}
+
+// isText reports whether an item is something the model said.
+func isText(it *timeline.Item) bool { return it.Kind == timeline.ItemReply }
+
+// isWork reports whether an item is something the model did or said.
+func isWork(it *timeline.Item) bool {
+	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking || it.Kind == timeline.ItemReply
+}
+
+// lastFunc is the index of the last item that is, or -1.
+func lastFunc(items []*timeline.Item, is func(*timeline.Item) bool) int {
+	for i, it := range slices.Backward(items) {
+		if is(it) {
+			return i
+		}
+	}
+	return -1
+}
+
+// lastAt is the time of the last item, or zero for none.
+func lastAt(items []*timeline.Item) time.Time {
+	if len(items) == 0 {
+		return time.Time{}
+	}
+	return items[len(items)-1].At
+}
+
+// waits reports whether a Run that goes shows nothing of it at the end of
+// the rows: no live work, and no reply being written.
+func waits(rows []streamRow) bool {
+	if len(rows) == 0 {
+		return true
+	}
+	last := rows[len(rows)-1]
+	return !last.live && (last.item == nil || !last.item.Streaming)
+}

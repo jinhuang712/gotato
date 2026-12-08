@@ -107,7 +107,16 @@ Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 
 
 ## F1.4: Long conversations
 
-A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). It shows once its history was read, whole and at its end, instead of filling in. While a reply streams, the view follows its end. Scrolling up pauses auto-follow immediately, and returning to the bottom (or sending a prompt) resumes it. A conversation left scrolled up is where it was left when the person comes back to it, with the work they had unfolded, though the window lets its history go once it neither shows nor runs. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
+A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). It shows once its history was read, whole and at its end, instead of filling in. A conversation left scrolled up is where it was left when the person comes back to it, with the work they had unfolded, though the window lets its history go once it neither shows nor runs. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
+
+The maintainer described on 2026-12-08 how a conversation is read, from the top of the screen:
+
+1. A message that is sent glides to the top of the view, with room under it for what comes.
+2. The work shows under it, and the view follows the work once it outgrows the room.
+3. When the model speaks, the work folds to one line, the message is at the top again, and the text is written under it. A text longer than the view runs on below it, with the pill "Jump to latest".
+4. When the model works on after a text, the view goes on with the work.
+
+Once the person scrolls, nothing moves until they come back to the end or to the message at the top, or send another one. A message that arrives while they read elsewhere, such as a queued one, leaves them there.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
@@ -121,6 +130,13 @@ A conversation of 1,000 messages or more scrolls without stutter, because the wi
 ## F1.5: Tool calls
 
 Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, and the lines a change added and removed, a command's exit code, the files a command changed, or the elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
+
+What a Run leaves is one line, `Worked for 41s`, a hairline, and the final reply, as the maintainer asked on 2026-12-08. The line unfolds every tool call, every thought and all the model said on the way. 4 cases have a rule of their own:
+
+- **While the Run goes**, most models do not say whether a text is the answer, which is known only once a tool call follows or the Run ends. So each text stands as it is written, with the work before it folded. When the model works on, the text stays with the new work under it, and both fold once the model speaks again. A text its provider labels as a note stays among the work and folds nothing.
+- **A Run that ended with no answer**, by a Stop or a failure, keeps the last thing the model said as its reply, under all of the work.
+- **A message taken in the middle of a Run** folds the work before it. A reply that the message cut off stands.
+- **A thought alone** before the reply keeps its own line, `Thought for 4s`.
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../../../docs/harness/PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 

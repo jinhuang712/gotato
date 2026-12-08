@@ -23,91 +23,22 @@ const (
 	pulseLow   = 0.45
 )
 
-// streamRow is one row of the stream: something the person or the model
-// said, or a run of work between two of them.
-type streamRow struct {
-	// item is what was said. Nil for a run of work.
-	item *timeline.Item
-	// work is the tool calls and the reasoning of a run of work, in order.
-	// It is empty while a Run has started and done nothing yet.
-	work []*timeline.Item
-	// until is when the work ended: the time of what followed it. It is
-	// zero for work nothing followed.
-	until time.Time
-	// live says the work is going on.
-	live bool
-}
-
-// key names a row for the list.
-func (r streamRow) key() string {
-	switch {
-	case r.item != nil:
-		return r.item.ID
-	case len(r.work) > 0:
-		return "work-" + r.work[0].ID
-	default:
-		return "working"
-	}
-}
-
-// streamRows groups a conversation's items into rows: each tool call and
-// each piece of reasoning joins the run of work it belongs to. While a Run
-// goes and the model is not writing, the last row is the live work.
-func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
-	running := run.Running
-	var rows []streamRow
-	for i := 0; i < len(items); {
-		if !quiet(items[i]) {
-			rows = append(rows, streamRow{item: items[i]})
-			i++
-			continue
-		}
-		j := i
-		for j < len(items) && quiet(items[j]) {
-			j++
-		}
-		row := streamRow{work: items[i:j], live: running && j == len(items)}
-		if j < len(items) {
-			row.until = items[j].At
-		}
-		rows = append(rows, row)
-		i = j
-	}
-	if running && waits(rows) {
-		rows = append(rows, streamRow{live: true})
-	}
-	return rows
-}
-
-// waits reports whether a Run that goes shows nothing of it at the end of
-// the rows: no live work, and no reply being written.
-func waits(rows []streamRow) bool {
-	if len(rows) == 0 {
-		return true
-	}
-	last := rows[len(rows)-1]
-	return !last.live && (last.item == nil || !last.item.Streaming)
-}
-
-// quiet reports whether an item is a line of work: a tool call or the
-// model's reasoning.
-func quiet(it *timeline.Item) bool {
-	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking
-}
-
 // work builds the run of work of the row key, which row reads as it is now.
 // While it goes, every line shows and a line under them says the Run goes
 // on. Once it is over it folds to one line that says how long it took, and a
-// click unfolds its lines; work of one line shows as that line. The lines
-// fold away as the work ends, rather than vanish.
+// click unfolds its lines; a thought alone shows as its own line. The lines
+// fold away as the work ends, rather than vanish. A hairline parts the work
+// from the reply under it.
 func (a *App) work(cv *conversation, key string, row func() streamRow) {
-	ui.Show(func() bool {
-		r := row()
-		return len(r.work) == 1 && !r.live
-	}, func() {
-		a.item(cv, ui.Untrack(row).work[0])
-	}, func() {
+	ui.Show(func() bool { return row().folds() }, func() {
 		a.workFold(cv, key, row)
+	}, func() {
+		if lines := ui.Untrack(row).work; len(lines) > 0 {
+			a.item(cv, lines[0])
+		}
+	})
+	ui.Show(func() bool { return row().parted }, func() {
+		ui.Box().Key("parted").Style(style.Height(1), style.Margin(workGap*2, 0, 0, 0), style.Background(a.look.line))
 	})
 }
 
@@ -121,11 +52,21 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
-				a.item(cv, it)
+				a.workItem(cv, it)
 			})
 		})
 	})
 	ui.Show(func() bool { return showsWorking(row()) }, func() { a.working(cv) })
+}
+
+// workItem builds one line of work. What the model said on the way stands
+// among the lines with no bar of its own.
+func (a *App) workItem(cv *conversation, it *timeline.Item) {
+	if !isText(it) {
+		a.item(cv, it)
+		return
+	}
+	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(cv, it) })
 }
 
 // showsWorking reports whether the line that says the Run goes on shows

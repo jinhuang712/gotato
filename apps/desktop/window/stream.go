@@ -28,9 +28,9 @@ const (
 )
 
 // stream builds the conversation from the top down, in the reading column,
-// drawn only where it is in view: what the person and the model said, and
-// between them the work, which folds to one line once it is over. It follows
-// its end while a reply streams, until the person scrolls up.
+// drawn only where it is in view: what the person said, the work, which folds
+// to one line once it is over, and the final reply under it. Where it stands
+// by itself is its standing's to say.
 func (a *App) stream(cv *conversation) {
 	cv.theme = a.markdownTheme()
 	index := ui.NewMemoFunc(func() streamIndex {
@@ -51,15 +51,23 @@ func (a *App) stream(cv *conversation) {
 		return math.MaxInt
 	})
 	view := streamView{cv: cv, index: index, mark: mark, left: left}
-	cv.list = ui.List(func() []streamRow { return index.Get().stable }, streamRow.key, func(r streamRow, row ui.ListRow) {
-		a.streamRow(view, r, row)
+	var height ui.Reader[ui.Size]
+	cv.list = ui.List(func() []string { return index.Get().messages }, func(key string) string { return key }, func(key string, _ ui.ListRow) {
+		a.exchange(view, key, func() float32 {
+			if cv.stands.top.Get() != key {
+				return 0
+			}
+			return height.Get().Height - 2*streamPad
+		})
 	}).FollowEnd().FollowAnimation(ui.Smooth)
+	height = cv.list.Size()
 	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
 	cv.list.RowStyle(s.Width(s.Fill))
 	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0))
 	a.keepPlace(cv)
+	a.stand(cv, index)
 	fadeEdges(cv.list.Element)
-	a.findFollow(cv, hits)
+	a.findFollow(cv, index, hits)
 	a.jumpToEnd(cv)
 	a.findBar(hits)
 }
@@ -85,83 +93,6 @@ func (a *App) keepPlace(cv *conversation) {
 	})
 }
 
-// streamView is what the rows of one conversation's stream share: where each
-// row is, the row the find field marks, and the first row the next message
-// leaves behind.
-type streamView struct {
-	cv    *conversation
-	index *ui.Memo[streamIndex]
-	mark  *ui.Memo[string]
-	left  *ui.Memo[int]
-}
-
-// over is the room over the row at: none over the first, and none under a
-// row whose bar parts the two.
-func (v streamView) over(at int) float32 {
-	rows := v.index.Get().rows
-	if at <= 0 || (at <= len(rows) && rows[at-1].hasBar()) {
-		return 0
-	}
-	return streamGap
-}
-
-// streamRow builds one row of the stream in the reading column: an item, or
-// a run of work, under the room that parts it from the row over it. The
-// row of the current match of the find field is marked, and the rows the
-// next message leaves behind are faint.
-func (a *App) streamRow(v streamView, r streamRow, row ui.ListRow) {
-	key := r.key()
-	over := ui.NewMemo(func() float32 { return v.over(row.Index()) })
-	ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr { return s.Padding(over.Get(), dockPad, 0, dockPad) })).Children(func() {
-		col := ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth),
-			s.When(func() bool { return v.mark.Get() == key }, findMarkStyle),
-			s.When(func() bool { return row.Index() >= v.left.Get() }, s.Opacity(alphaLeft)))
-		col.Children(func() {
-			if r.item != nil {
-				a.item(v.cv, r.item)
-				return
-			}
-			a.work(v.cv, key, func() streamRow { return v.index.Get().row(key) })
-		})
-	})
-}
-
-// streamIndex is the rows of the stream, the same rows as the list keeps
-// them, and where each key is among them.
-type streamIndex struct {
-	rows   []streamRow
-	stable []streamRow
-	at     map[string]int
-}
-
-// indexRows indexes rows. A row the list keeps holds only what names it: an
-// item, which changes in place, or the first line of a run of work, so that
-// a row stays made while what it shows changes, and reads the rest in its
-// bindings.
-func indexRows(rows []streamRow) streamIndex {
-	ix := streamIndex{rows: rows, stable: make([]streamRow, len(rows)), at: make(map[string]int, len(rows))}
-	for i, r := range rows {
-		switch {
-		case r.item != nil:
-			ix.stable[i] = streamRow{item: r.item}
-		case len(r.work) > 0:
-			ix.stable[i] = streamRow{work: r.work[:1]}
-		default:
-			ix.stable[i] = streamRow{live: true}
-		}
-		ix.at[r.key()] = i
-	}
-	return ix
-}
-
-// row is the row of a key, or no row once it went.
-func (ix streamIndex) row(key string) streamRow {
-	if i, ok := ix.at[key]; ok {
-		return ix.rows[i]
-	}
-	return streamRow{}
-}
-
 // shownAsItComes shows a reply's text the moment it arrives, with no pace
 // and no fade that would lag behind the stream.
 var shownAsItComes = markdown.Reveal{Unit: markdown.AtOnce, Fade: -1}
@@ -174,7 +105,8 @@ const edgeFade = 16
 // edges, so that nothing is cut by a hard line, and fits the fade to the
 // list's height as it changes.
 func fadeEdges(list ui.Element) {
-	ui.Watch(func() float32 { return list.Size().Get().Height }, func(h, _ float32) {
+	size := list.Size()
+	ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) {
 		if h <= 2*edgeFade {
 			list.Mask()
 			return
@@ -199,7 +131,7 @@ func (a *App) jumpToEnd(cv *conversation) {
 		ui.Show(func() bool {
 			atEnd := cv.list.AtEnd()
 			first, last := cv.list.Visible()
-			return last >= first && !atEnd
+			return last >= first && !atEnd && !cv.stands.moves()
 		}, func() {
 			pill := ui.ButtonBase().Key("jump").Label("Jump to latest").Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
 			a.floating(pill, controlHeight/2)

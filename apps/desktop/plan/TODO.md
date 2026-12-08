@@ -19,9 +19,11 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 ### [P2][DISCUSSION] How a person moves through a long conversation
 
 - **Today**: a pill, "Jump to latest", goes back to the end, and nothing jumps upward or maps the conversation.
-- **Open, a jump upward**: where one press lands (the start of the reply in view, the person's message before it, or the top), whether a second press goes one stop further, where the button sits beside the pill, and which key does the same.
-- **Open, a faint outline on the left**: what an entry is (each message of the person, each Run, each heading of a reply), how faint it is and when it shows, what a click does, and how it sits beside the left sidebar.
-- **Next**: settle the stops, which the two share; candidates then come side by side on one sheet.
+- **Asked for (2026-12-08, the maintainer)**: an outline on the left of the conversation, with two buttons under it, up to the previous message and down to the next. Each press puts the message at the top of the view, and two quick presses of the second go to the newest.
+- **Open, the stops**: whether a message means the person's own alone.
+- **Open, the double press**: a person who presses quickly to go down two messages would land at the newest. The proposal is one message a press, with the pill for the end.
+- **Open, the look**: how faint the outline is, when it shows, and how it sits beside the left sidebar.
+- **Next**: the looks come side by side on one sheet.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations).
 
 ### [P2][DISCUSSION] How a quick Session for a small job starts
@@ -82,7 +84,8 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] How scrolling and folding move
 
-- **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
+- **Today**: since 2026-12-08 a sent message glides to the top of the view and the work folds under it when the model speaks ([F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)), seen frame by frame offscreen alone.
+- **Open**: what is wrong with the scrolling on a lit screen (its speed, its inertia, a jump when a fold opens above the view), and how each fold should move.
 - **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
 - **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
 

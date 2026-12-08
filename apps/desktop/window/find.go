@@ -83,7 +83,7 @@ func findHits(rows []streamRow, query string) []findHit {
 		items, fold := r.work, ""
 		if r.item != nil {
 			items = []*timeline.Item{r.item}
-		} else if len(r.work) > 1 || r.live {
+		} else if r.folds() {
 			fold = r.key()
 		}
 		for _, it := range items {
@@ -135,7 +135,7 @@ func markedRow(ix streamIndex, hits []findHit, at int) string {
 // opens the fold that holds it and scrolls to its row. A conversation that
 // opens while the field is open stays where it opens, unless a move waits
 // that no view has shown yet.
-func (a *App) findFollow(cv *conversation, hits *ui.Memo[[]findHit]) {
+func (a *App) findFollow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.Memo[[]findHit]) {
 	ui.Watch(a.find.moves.Get, func(moves, _ int) {
 		if moves == a.find.shown {
 			return
@@ -148,8 +148,20 @@ func (a *App) findFollow(cv *conversation, hits *ui.Memo[[]findHit]) {
 		if hit.fold != "" {
 			cv.open.Add(hit.fold)
 		}
-		cv.list.ScrollTo(hit.row, s.Center)
+		// The row's exchange is brought into view first, as only what is in
+		// view is made; the row then brings itself.
+		ix := index.Peek()
+		key := ix.rows[hit.row].key()
+		cv.list.ScrollTo(ix.in[hit.row], 0)
+		cv.found.Set(foundRow{key: key, move: moves})
 	})
+}
+
+// foundRow is the row of the match the find field went to, and the move that
+// went there.
+type foundRow struct {
+	key  string
+	move int
 }
 
 // findMarkStyle gives the row of the current match the ground of a selected

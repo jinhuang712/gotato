@@ -42,6 +42,11 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 		r.feed(e)
 	}
 	cv := r.app.convs["s1"]
+	r.until("the work folds", func() bool { return r.shows("Worked") })
+	if err := r.tt.Click("Worked"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Advance(ended)
 	r.until("the interrupted call shows", func() bool { return slices.Contains(r.tt.Texts(), "interrupted") })
 	if cv.live.Peek().Run().Running || cv.live.Peek().Run().Activity != timeline.ActivityIdle {
 		t.Fatalf("the Run still shows as running: %+v", cv.live.Peek().Run())
@@ -55,6 +60,7 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}
 	}
+	r.app.focusComposer()
 	r.say("what happened?", 0)
 	r.until("the message starts a Run", func() bool {
 		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1
