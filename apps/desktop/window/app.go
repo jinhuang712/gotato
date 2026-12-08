@@ -389,7 +389,7 @@ const (
 // window: heavy, and set tight.
 const (
 	greetingWeight   = 600
-	greetingTracking = -0.6
+	greetingTracking = -0.45
 )
 
 // shortcuts takes the keys that act on the conversation: Command+Down
@@ -423,7 +423,7 @@ func (a *App) unpaneled() bool {
 }
 
 // greetingSize is the size of the line a new conversation opens with.
-const greetingSize = 28
+const greetingSize = 22
 
 // NewConversation opens an empty conversation. It is what the menu's New
 // Conversation does.
