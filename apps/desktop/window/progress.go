@@ -98,6 +98,22 @@ func (a *App) progressCard(card CardPref) cardFace {
 	}
 }
 
+// progressBody is the height of what a medium or large card of the progress
+// shows under its title.
+func (a *App) progressBody(c CardPref) float32 {
+	steps := 1
+	if c.Size == cardLarge {
+		steps = min(len(a.semantic().Steps), stepsShown)
+	}
+	return stepsOver + float32(steps)*stepRow
+}
+
+// progressLine is the width of what the small card over the composer says.
+func (a *App) progressLine() float32 {
+	now := a.progressNow()
+	return iconSize + gapLoose + textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
+}
+
 // progressFace builds what the card of the progress shows at its size. Over
 // the composer the small one says the step under way in place of its name.
 func (a *App) progressFace(card CardPref) {

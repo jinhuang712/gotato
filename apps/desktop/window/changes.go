@@ -1,10 +1,9 @@
 package window
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -93,19 +92,18 @@ func (c changeSum) total() changeCount {
 	return all
 }
 
-// word says one kind of change, "2 new".
-func (c changeSum) word(kind int) string {
-	return fmt.Sprint(c.kinds[kind].files, " ", kindWords[kind])
+// tallies counts each kind of change that a file had, in the color inks gives
+// it.
+func (c changeSum) tallies(inks [kindCount]s.Color) []tally {
+	var out []tally
+	for _, kind := range c.held() {
+		out = append(out, tally{kindIcons[kind], inks[kind], c.kinds[kind].files, kindWords[kind]})
+	}
+	return out
 }
 
 // words says every kind of change, "2 new, 1 deleted".
-func (c changeSum) words() string {
-	var out []string
-	for _, kind := range c.held() {
-		out = append(out, c.word(kind))
-	}
-	return strings.Join(out, ", ")
-}
+func (c changeSum) words() string { return wordsOf(c.tallies([kindCount]s.Color{})) }
 
 // changes are the files a conversation changed, and their numbers.
 type changes struct {
@@ -126,7 +124,7 @@ func changesOf(l timeline.Ledger) changes {
 // followChanges keeps what the open conversation changed, so that the cards
 // read it again as a file changes and not on every Event.
 func (a *App) followChanges() {
-	a.onFile = ui.NewSignal("")
+	a.onRow = ui.NewSignal("")
 	a.changes = ui.NewMemoFunc(func() changes {
 		cv := a.conv()
 		if cv == nil {

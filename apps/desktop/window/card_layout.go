@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"slices"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -100,8 +99,8 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 const stepLeast = 120
 
 // speaks reports whether a card has something to say of the open
-// conversation: the progress once the Agent reported a step, and the changed
-// files once there is one.
+// conversation: the progress once the Agent reported a step, the changed files
+// once there is one, and the tasks once the Daemon lists one.
 func (a *App) speaks(name string) bool {
 	switch {
 	case a.conv() == nil:
@@ -110,6 +109,8 @@ func (a *App) speaks(name string) bool {
 		return len(a.semantic().Steps) > 0
 	case name == cardChanged:
 		return a.changes.Get().sum.total().files > 0
+	case name == cardTasks:
+		return len(a.tasksHere.Get()) > 0
 	default:
 		return true
 	}
@@ -130,44 +131,29 @@ func (a *App) cardSize(c CardPref, room float32) ui.Size {
 // cardBody is the height of what a medium or large card of the given width
 // shows under its title.
 func (a *App) cardBody(c CardPref, wide float32) float32 {
-	large := c.Size == cardLarge
 	switch c.Name {
 	case cardProgress:
-		steps := 1
-		if large {
-			steps = min(len(a.semantic().Steps), stepsShown)
-		}
-		return stepsOver + float32(steps)*stepRow
+		return a.progressBody(c)
 	case cardChanged:
-		now := a.changes.Get()
-		rows := float32(len(now.sum.held())) * kindRow
-		if large {
-			rows = filesHeight(len(now.files), fileColumns(wide-2-2*cardPadX), filesShown)
-		}
-		return filesOver + rows - filesTrim
+		return a.filesBody(c, wide)
+	case cardTasks:
+		return a.tasksBody(c, wide)
 	default:
-		body := float32(cardBarOver + cardBar)
-		if held := len(heldParts(a.conv().state().Context())); large && held > 0 {
-			body += cardBarUnder + float32((held+1)/2)*cardPart
-		}
-		return body
+		return a.contextBody(c)
 	}
 }
 
 // lineWidth is the width of what a small card over the composer says.
 func (a *App) lineWidth(name string) float32 {
-	wide := func(text string, size float32) float32 {
-		return float32(int(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width) + 1)
-	}
 	switch name {
 	case cardProgress:
-		now := a.progressNow()
-		return iconSize + gapLoose + wide(now.step.Label, sizeUI) + gapLoose + wide(now.count(), sizeCaption)
+		return a.progressLine()
 	case cardChanged:
-		return filesLineWidth(a.changes.Get().sum, func(text string) float32 { return wide(text, sizeCaption) })
+		return a.filesLine()
+	case cardTasks:
+		return a.tasksLine()
 	default:
-		figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
-		return wide("Context", sizeCaption) + gapLoose + wide(figure+" "+of, sizeCaption)
+		return a.contextWidth()
 	}
 }
 

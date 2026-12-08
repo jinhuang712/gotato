@@ -51,6 +51,22 @@ func (n contextNow) figure() (figure, of string) {
 	return shareText(float64(n.share())), "/ " + thousands(n.window)
 }
 
+// contextBody is the height of what a medium or large card of the Context
+// shows under its title.
+func (a *App) contextBody(c CardPref) float32 {
+	body := float32(cardBarOver + cardBar)
+	if held := len(heldParts(a.conv().state().Context())); c.Size == cardLarge && held > 0 {
+		body += cardBarUnder + float32((held+1)/2)*cardPart
+	}
+	return body
+}
+
+// contextWidth is the width of what the small card over the composer says.
+func (a *App) contextWidth() float32 {
+	figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
+	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
+}
+
 // contextCard is the card of the model's Context: how full it is, from
 // the medium size on a bar of what the last request held, and in the large
 // one each part with its tokens.

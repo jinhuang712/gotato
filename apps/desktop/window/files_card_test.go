@@ -197,7 +197,7 @@ func TestThePointerOnAChangedFile(t *testing.T) {
 		{func() { over("match.py, new"); r.putFiles(placeSidebar, cardSmall) }, ""},
 	} {
 		c.act()
-		if got := r.app.onFile.Peek(); got != c.want {
+		if got := r.app.onRow.Peek(); got != c.want {
 			t.Errorf("the pointer is on %q, want %q", got, c.want)
 		}
 	}

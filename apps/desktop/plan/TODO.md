@@ -30,10 +30,13 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 ### [P2][DISCUSSION] What the right sidebar and a status bar show
 
 - **Decided (2026-12-09, the maintainer)**: the pane is made of cards, which are a selling point of the app. A card has a hairline around it and no line parts the pane from the conversation. It can be dragged, opens its details on a click, and stands in the pane in three sizes, or over the composer as one line or open. The look is simple and professional, never playful. Each card is designed on its own, one after another.
-- **Today**: the Context, the progress and the changed files have their cards, dragged with the pointer, resized by their corner, and moved and sized from their menus; no person has dragged one on a lit screen. The files read, the skills and the background tasks are the lists of before in a card's edge, and the window has no status bar.
-- **Open, the cards**: the designs of Background tasks, Cost, and Files with Skills, in this order.
-- **Open, the status bar**: whether the window needs one, now that a small card over the composer shows the same.
-- **Next**: the card of the background tasks comes on a sheet, in every size and both places, and the maintainer picks its look.
+- **Today**: the Context, the progress, the changed files and the background tasks have their cards, dragged with the pointer, resized by their corner, and moved and sized from their menus; no person has dragged one on a lit screen. The files read and the skills are the lists of before in a card's edge, and the window has no status bar.
+- **Picked (2026-12-09, the maintainer), in the order they are built**:
+  - Cost: the total; the medium card splits it into output, input and cached; the large one adds what it was spent on (the conversation, images, files, commands, the web, compaction), with shares, one to a line in the pane and as a grid over the composer.
+  - Cache: the share of the input read from the cache, and in every size how long the cache still lasts; the medium card splits the input into read, written and not cached; the large one adds smooth curves of the three for the latest requests, the misses, why the last one happened and what the cache saved, over the composer as three equal columns with their rows in line.
+  - Files (read), Extensions (the skills, and the plugins once there are any) and Sources (the web pages and the searches), each what the conversation used: the medium card counts by kind, and the large one lists them.
+- **No status bar (2026-12-09, the maintainer)**: the cards show what one would. The folder of a conversation moves from under the composer to the header, by its title.
+- **Next**: the cards are built as picked, and the folder under the title, where a click shows it in Finder; a new conversation keeps its picker under the composer.
 - **For**: [CP10: Inspection](ROADMAP.md#cp10-inspection), [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress).
 
 ### [P2][DISCUSSION] What references and quotes cover, and how they look

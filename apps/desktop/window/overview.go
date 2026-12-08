@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -21,13 +19,8 @@ const (
 	overviewGap = 8
 	// cardRow is the height of one line of a card.
 	cardRow = 22
-	// taskRow is the height of a background task's line, which holds a
-	// button.
-	taskRow = controlHeight
 	// lineGap is the room between two lines of facts in a card.
 	lineGap = 3
-	// stateWidth is the widest the state of a background task gets.
-	stateWidth = 110
 	// listMax is the most lines a card lists before it says how many
 	// more there are.
 	listMax = 6
@@ -47,15 +40,14 @@ func (a *App) overview(cv *conversation) {
 			a.cardsIn(placeSidebar)
 			a.listCard("Files", func() []string { return a.relative(cv, ledger.Get().Read) }, "%d read")
 			a.listCard("Skills", func() []string { return ledger.Get().Skills }, "%d loaded")
-			a.tasksCard(ledger)
 		})
 	})
 }
 
-// ledgerEqual reports whether two ledgers hold the same files, tasks and
-// skills.
+// ledgerEqual reports whether two ledgers hold the same files read and skills,
+// which the lists of the pane show.
 func ledgerEqual(x, y timeline.Ledger) bool {
-	return slices.Equal(x.Changed, y.Changed) && x.ChangedMore == y.ChangedMore && slices.Equal(x.Read, y.Read) && slices.Equal(x.Tasks, y.Tasks) && slices.Equal(x.Skills, y.Skills)
+	return slices.Equal(x.Read, y.Read) && slices.Equal(x.Skills, y.Skills)
 }
 
 // section builds one section of a page: a title and its lines under it. It
@@ -146,110 +138,4 @@ func (a *App) pathMenu(row ui.Element, path string) {
 			m.Item("Reveal in Finder").OnClick(func() { a.cfg.Reveal(path) })
 		}
 	})
-}
-
-// tasksCard builds the card of the background tasks the conversation
-// started, once it started one: each command, how long it has run or how it
-// ended, and Stop on one that runs.
-func (a *App) tasksCard(ledger ui.Reader[timeline.Ledger]) {
-	refs := func() []timeline.TaskRef { return ledger.Get().Tasks }
-	ui.Show(func() bool { return len(refs()) > 0 }, func() {
-		a.cardOf("Background tasks", func() string { return fmt.Sprintf("%d", len(refs())) }, func() {
-			ui.For(func() []timeline.TaskRef { return firstLines(refs()) }, func(ref timeline.TaskRef) string { return ref.ID }, a.taskLine)
-			a.moreLine(func() int { return len(refs()) })
-		})
-	})
-}
-
-// taskLine builds the row of one background task: its command, and how it
-// stands once the Daemon listed it. The state is made anew as the Daemon's
-// list changes what it says of the task.
-func (a *App) taskLine(ref timeline.TaskRef) {
-	ui.Row().Key("task-"+ref.ID).Style(s.Height(taskRow), s.Gap(gapLoose)).Children(func() {
-		a.pathLine(ref.Command)
-		ui.DynamicOn(func() contract.TaskInfo {
-			info, _ := a.task(ref.ID)
-			return info
-		}, func(info contract.TaskInfo) {
-			// A task the Daemon did not list has no ID.
-			if info.ID != "" {
-				a.taskState(info)
-			}
-		})
-	})
-}
-
-// taskState builds how a task stands: how long it has run and Stop, or how
-// it ended.
-func (a *App) taskState(info contract.TaskInfo) {
-	if !info.Running {
-		text, color := "Done", a.look.muted
-		if info.ExitCode != 0 {
-			text, color = fmt.Sprintf("Failed with code %d", info.ExitCode), a.look.bad
-		}
-		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(color), s.SingleLine(true), s.MaxWidth(stateWidth))
-		return
-	}
-	now := a.everySecond()
-	ui.Text(func() string { return seconds(now.Get().Sub(info.StartedAt)) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-	a.textButton("stop-"+info.ID, "Stop", nil, nil).Style(s.Height(cardRow)).OnClick(func() {
-		a.stopTask(info.ID)
-	})
-}
-
-// everySecond is the window's clock, set once a second for as long as the
-// component calling it lasts: a running task's time counts on by it.
-func (a *App) everySecond() ui.Reader[time.Time] {
-	c := ui.Current()
-	now := ui.NewSignal(a.cfg.Now())
-	var cancel func()
-	var tick func()
-	tick = func() {
-		now.Set(a.cfg.Now())
-		cancel = c.After(time.Second, tick)
-	}
-	cancel = c.After(time.Second, tick)
-	ui.OnCleanup(func() { cancel() })
-	return now
-}
-
-// task finds a background task the Daemon listed. A binding that calls it
-// follows the list.
-func (a *App) task(id string) (contract.TaskInfo, bool) {
-	for _, t := range a.tasks.Get() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return contract.TaskInfo{}, false
-}
-
-// reloadTasks asks the Daemon for its background tasks.
-func (a *App) reloadTasks() {
-	if a.cfg.Backend == nil {
-		return
-	}
-	go func() {
-		tasks, err := a.cfg.Backend.Tasks(a.ctx)
-		if err != nil {
-			return
-		}
-		a.cfg.Post(func() { a.tasks.Set(tasks) })
-	}()
-}
-
-// stopTask stops a background task and reads the tasks again.
-func (a *App) stopTask(id string) {
-	if a.cfg.Backend == nil {
-		return
-	}
-	go func() {
-		err := a.cfg.Backend.StopTask(a.ctx, id)
-		a.cfg.Post(func() {
-			if err != nil {
-				a.problem.Set(err.Error())
-			}
-			a.reloadTasks()
-		})
-	}()
 }

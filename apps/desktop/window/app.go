@@ -99,9 +99,12 @@ type App struct {
 	lift lifting
 	// changes is what the open conversation changed.
 	changes *ui.Memo[changes]
-	// onFile is the changed file under the pointer, whose card is not filled
-	// around it.
-	onFile *ui.Signal[string]
+	// tasksHere are the background tasks of the open conversation, in the order
+	// a card lists them.
+	tasksHere *ui.Memo[[]contract.TaskInfo]
+	// onRow is the key of the row of a card under the pointer, whose card is not
+	// filled around it, and "" when the pointer is on none.
+	onRow *ui.Signal[string]
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
 	// greetings gives the line each new conversation opens with, and started
@@ -217,6 +220,7 @@ func (a *App) View() {
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
 	a.root = window
 	a.followChanges()
+	a.followTasks()
 	a.lifts()
 	window.Children(func() {
 		a.sidePane(bar)

@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -14,22 +12,8 @@ const (
 	// filesTrim what the last line has to spare over the card's foot.
 	filesOver = 6
 	filesTrim = 2
-	// kindRow is the height of the line of one kind of change, kindGap the
-	// room between its icon and its count, and kindApart between two kinds in
-	// one line.
-	kindRow   = 20
-	kindGap   = 6
-	kindApart = 10
-	// kindSmall is the size of the icon of a kind in a small card of the
-	// sidebar, smallGap and smallApart the room around it, and tightGap and
-	// tightApart the same for more than tightOver files, whose counts are
-	// longer.
-	kindSmall  = 12
-	smallGap   = 3
-	smallApart = 9
-	tightOver  = 99
-	tightGap   = 2
-	tightApart = 6
+	// kindRow is the height of the line of one kind of change.
+	kindRow = 20
 	// totalApart is the room between a count of files and one of lines, and
 	// linesApart between the lines added and those removed.
 	totalApart = 16
@@ -49,14 +33,18 @@ var kindIcons = [kindCount]*ui.SVG{
 	icon(kindFrame + `<path d="M5.6 8h4.8"/>`),
 }
 
-// stressed sets a total apart from what it counts.
-var stressed = s.FontWeight(s.Weight(weightMedium))
+// kindInks are the colors of the kinds of change.
+func (a *App) kindInks() [kindCount]s.Color {
+	return [kindCount]s.Color{a.look.ok, a.look.text2, a.look.bad}
+}
 
 // kindMark builds the icon of a kind of change.
 func (a *App) kindMark(kind int, size float32) {
-	ink := [kindCount]s.Color{a.look.ok, a.look.text2, a.look.bad}[kind]
-	ui.Icon(kindIcons[kind]).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))
+	a.mark(kindIcons[kind], a.kindInks()[kind], size)
 }
+
+// kindTallies are the kinds of change that a file had, as the card counts them.
+func (a *App) kindTallies(now changeSum) []tally { return now.tallies(a.kindInks()) }
 
 // filesCard is the card of the files the conversation changed: how many of
 // each kind, from the medium size on with the lines added and removed, and in
@@ -78,84 +66,54 @@ func (a *App) filesCard(card CardPref) cardFace {
 // filesFace builds what the small and the medium card of the changed files
 // show.
 func (a *App) filesFace(card CardPref, now changeSum) {
+	tallies := a.kindTallies(now)
 	switch {
 	case card.Size == cardMedium:
-		a.kindsTable(now)
+		a.kindsTable(now, tallies)
 	case card.Place == placeComposer:
-		ui.Row().Style(s.Height(s.Fill), s.Gap(kindApart)).Children(func() {
-			a.figures(filesTitle, a.look.text2)
-			a.kindsLine(now, iconSize, kindGap)
-		})
+		a.lineFace(filesTitle, tallies)
 	default:
-		files := now.total().files
-		gap, apart := float32(smallGap), float32(smallApart)
-		if files > tightOver {
-			gap, apart = tightGap, tightApart
-		}
-		a.cardFigure(filesTitle, fmt.Sprint(files), "", a.look.text)
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { a.kindsLine(now, kindSmall, gap) })
+		a.smallFace(filesTitle, now.total().files, tallies)
 	}
 }
 
-// filesLineWidth is the width of what the small card over the composer says,
-// with wide the width of a text in it.
-func filesLineWidth(now changeSum, wide func(string) float32) float32 {
-	all := wide(filesTitle)
-	for _, kind := range now.held() {
-		all += kindApart + iconSize + kindGap + wide(fmt.Sprint(now.kinds[kind].files))
+// filesBody is the height of what a medium or large card of the changed files
+// of the given width shows under its title.
+func (a *App) filesBody(c CardPref, wide float32) float32 {
+	now := a.changes.Get()
+	rows := float32(len(now.sum.held())) * kindRow
+	if c.Size == cardLarge {
+		rows = filesHeight(len(now.files), fileColumns(wide-2-2*cardPadX), filesShown)
 	}
-	return all
+	return filesOver + rows - filesTrim
 }
 
-// figures builds one word or number of the card.
-func (a *App) figures(text string, ink s.Color) ui.Element {
-	return ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
-}
-
-// kindsLine builds the kinds of change side by side.
-func (a *App) kindsLine(now changeSum, size, gap float32) {
-	for _, kind := range now.held() {
-		a.kindCell(now, kind, size, gap)
-	}
-}
-
-// kindCell builds one kind of change as its icon and how many files. The
-// pointer on it says the kind in a word.
-func (a *App) kindCell(now changeSum, kind int, size, gap float32) {
-	ui.Row().Tooltip(now.word(kind)).Style(s.Gap(gap), s.NoShrink(true)).Children(func() {
-		a.kindMark(kind, size)
-		a.figures(fmt.Sprint(now.kinds[kind].files), a.look.text)
-	})
+// filesLine is the width of what the small card over the composer says.
+func (a *App) filesLine() float32 {
+	return tallyWidth(filesTitle, a.kindTallies(a.changes.Get().sum), func(text string) float32 { return textWidth(text, sizeCaption) })
 }
 
 // kindsTable builds the medium card: the total, and under it a line for each
 // kind of change. A column of numbers is as wide as its widest one.
-func (a *App) kindsTable(now changeSum) {
-	column := func(apart float32, first func(), each func(kind int)) ui.Element {
+func (a *App) kindsTable(now changeSum, tallies []tally) {
+	held := now.held()
+	column := func(apart float32, first func(), each func(at int)) ui.Element {
 		return ui.Column().Style(s.Margin(0, 0, 0, apart), s.Align(s.End), s.NoShrink(true)).Children(func() {
 			ui.Row().Style(s.Height(cardHead), s.Margin(0, 0, filesOver, 0), s.NoShrink(true)).Children(first)
-			for _, kind := range now.held() {
-				ui.Row().Style(s.Height(kindRow), s.NoShrink(true)).Children(func() { each(kind) })
+			for at := range held {
+				ui.Row().Style(s.Height(kindRow), s.NoShrink(true)).Children(func() { each(at) })
 			}
 		})
 	}
 	all := now.total()
 	ui.Row().Style(s.Align(s.Start)).Children(func() {
-		column(0, func() { a.filesCounted(all.files) }, func(kind int) { a.kindCell(now, kind, iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
+		column(0, func() { a.counted(filesTitle, all.files) }, func(at int) { a.tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
-			column(totalApart, func() { a.figures(all.up(), a.look.ok).Style(stressed) }, func(kind int) { a.figures(now.kinds[kind].up(), a.look.muted) })
+			column(totalApart, func() { a.figures(all.up(), a.look.ok).Style(stressed) }, func(at int) { a.figures(now.kinds[held[at]].up(), a.look.muted) })
 		}
 		if all.removed > 0 {
-			column(linesApart, func() { a.figures(all.down(), a.look.bad).Style(stressed) }, func(kind int) { a.figures(now.kinds[kind].down(), a.look.muted) })
+			column(linesApart, func() { a.figures(all.down(), a.look.bad).Style(stressed) }, func(at int) { a.figures(now.kinds[held[at]].down(), a.look.muted) })
 		}
-	})
-}
-
-// filesCounted builds the name of the card and how many files it counts.
-func (a *App) filesCounted(files int) {
-	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		a.figures(filesTitle, a.look.text2)
-		a.figures(fmt.Sprint(files), a.look.text).Style(stressed)
 	})
 }
 
@@ -163,7 +121,7 @@ func (a *App) filesCounted(files int) {
 func (a *App) filesWhole() {
 	ui.DynamicOn(func() changeCount { return a.changes.Get().sum.total() }, func(all changeCount) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() {
-			a.filesCounted(all.files)
+			a.counted(filesTitle, all.files)
 			ui.Spacer()
 			a.figures(all.up(), a.look.ok).Style(stressed)
 			if all.removed > 0 {
@@ -171,20 +129,7 @@ func (a *App) filesWhole() {
 			}
 		})
 	})
-	box := ui.Column().Style(s.Margin(filesOver, 0, 0, 0), s.NoShrink(true))
-	size := box.Size()
-	columns := ui.NewMemo(func() int {
-		if wide := size.Get().Width; wide > 0 {
-			return fileColumns(wide)
-		}
-		// Not laid out yet: the sidebar has room for one, and the composer for
-		// two.
-		if a.prefs.Get().card(cardChanged).Place == placeComposer {
-			return maxColumns
-		}
-		return 1
-	})
-	box.Children(func() { a.filesList(columns.Get, filesShown) })
+	a.rowsBox(cardChanged, func(columns func() int) { a.filesList(columns, filesShown) })
 }
 
 // filesDetails builds what a click on the card opens: the kinds of change in

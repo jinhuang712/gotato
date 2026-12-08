@@ -35,7 +35,7 @@ Features
     ├── 🚧 F5.1: What a request holds — the context ring with its details, the 5 parts in the card of the Context and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
     ├── 🚧 F5.2: Compactions — a line in the conversation, which unfolds what the model is sent in place of what was closed, and a list in the Context view, each with its tokens before and after; offscreen-tested only
     ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total, the request that wrote a Recap among them; a compaction that failed after its model call is not counted
-    └── 🚧 F5.4: Session overview and progress — Overview is made of cards: the context, the progress and the changed files, in three sizes there or as one line or open over the composer, then files, skills and background tasks with Stop; only the first three can be dragged and resized, which is offscreen-tested only; no MCP servers and no sub-agents
+    └── 🚧 F5.4: Session overview and progress — Overview is made of cards: the context, the progress, the changed files and the background tasks with Stop, in three sizes there or as one line or open over the composer, then files and skills; only the first four can be dragged and resized, which is offscreen-tested only; no MCP servers and no sub-agents
 ```
 
 ---

@@ -112,20 +112,22 @@ func thousands(n int) string {
 	}
 }
 
-// secondsPerMinute splits a duration into minutes and seconds.
-const secondsPerMinute = 60
+// timeBase splits a duration into hours, minutes and seconds.
+const timeBase = 60
 
-// seconds writes a duration as the person reads it: 4s, 12s, 2m 05s. Under
-// a second it writes nothing, because a time that short tells the person
-// nothing.
+// seconds writes a duration as the person reads it: 4s, 12s, 2m 05s, 3h 05m.
+// Under a second it writes nothing, because a time that short tells the
+// person nothing.
 func seconds(d time.Duration) string {
 	switch {
 	case d < time.Second:
 		return ""
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%timeBase)
 	default:
-		return fmt.Sprintf("%dm %02ds", int(d.Minutes()), int(d.Seconds())%secondsPerMinute)
+		return fmt.Sprintf("%dh %02dm", int(d.Hours()), int(d.Minutes())%timeBase)
 	}
 }
 

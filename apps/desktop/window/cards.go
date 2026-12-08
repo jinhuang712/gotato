@@ -34,16 +34,17 @@ var (
 // sizeNames are the sizes in the words of a card's menu.
 var sizeNames = map[string]string{cardSmall: "Small", cardMedium: "Medium", cardLarge: "Large"}
 
-// The cards: the model's Context, the Agent's progress, and the files the
-// conversation changed.
+// The cards: the model's Context, the Agent's progress, the files the
+// conversation changed, and its background tasks.
 const (
 	cardContext  = "context"
 	cardProgress = "progress"
 	cardChanged  = "changed"
+	cardTasks    = "tasks"
 )
 
 // cardNames are the cards, in the order they stand in.
-var cardNames = []string{cardContext, cardProgress, cardChanged}
+var cardNames = []string{cardContext, cardProgress, cardChanged, cardTasks}
 
 // The measures of a card, in points.
 const (
@@ -151,6 +152,8 @@ func (a *App) face(cv *conversation, card CardPref) cardFace {
 		return a.progressCard(card)
 	case cardChanged:
 		return a.filesCard(card)
+	case cardTasks:
+		return a.tasksCard(card)
 	default:
 		return a.contextCard(cv, card)
 	}
@@ -316,7 +319,7 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 	now := card.Peek()
 	face := a.face(a.conv(), now)
 	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.label).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl), s.When(open, s.Background(a.look.fill)),
-		s.When(func() bool { return a.onFile.Get() == "" }, ground))
+		s.When(func() bool { return a.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
 	b.PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, card.Peek()) })
