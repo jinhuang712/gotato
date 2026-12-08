@@ -11,13 +11,13 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).
 - **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders); it blocks [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job).
 
-### [P2][DISCUSSION] What a Workspace is, and how the left sidebar shows it
+### [P2][DISCUSSION] How the left sidebar shows the folders
 
-- **Today**: a Workspace is the folder a conversation works in, picked once before the first message, and it scopes the rules, the skills and what the tools may write; the left sidebar is a flat list of conversations, newest first, and shows no Workspace.
-- **Open, the Workspace**: whether it is a thing a person names and returns to or only a folder, what belongs to it (conversations, settings, a model of its own), and what it means once a Session runs on a server, where a local path names nothing.
-- **Open, the sidebar**: what it takes from the left sidebar of Calm, a terminal app, which by its file names has cards, groups with headers, pinned entries, reordering by drag, ages and a peek; groups would reopen Workspaces as a tree and states a person sets by hand.
-- **Next**: settle what a Workspace is first; then study Calm's sidebar (`Calm/Sessions/SidebarView*.swift` and its `specs/UIUX.md`), and the maintainer picks what carries over, one point at a time.
-- **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders), [F2.1: Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f21-workspaces), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
+- **Today**: a conversation works in the folder picked for it before its first message, which scopes its rules and skills; the left sidebar is a flat list of conversations, newest first, and shows no folder.
+- **Decided (2026-12-09, the maintainer)**: a person works in a folder, and a conversation belongs to the folder it works in, with nothing to set up. A Workspace with a name comes later and beside it ([F2.14: Named Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f214-named-workspaces)).
+- **Open**: how the list shows which folder a conversation belongs to, then pinned entries, an order of one's own, and what else carries over from the left sidebar of Calm, a terminal app.
+- **Next**: the maintainer picks how the folders show, then the rest, one point at a time.
+- **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
 
 ### [P2][DISCUSSION] What a global search finds
 

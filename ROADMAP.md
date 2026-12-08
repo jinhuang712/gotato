@@ -47,7 +47,7 @@ Gotato Monorepo
 │   ├── to the MVP: 🟨 CP1: Documents · ✅ CP2: Light evaluation · ✅ CP3: Heavy evaluation · ✅ CP4: Models and configuration
 │   ├── to the MVP: ✅ CP14: Events and notices · 🟨 CP5: Tools · ✅ CP6: Sessions and the Daemon · ✅ CP12: The headless command
 │   ├── after it: ✅ CP15: Upgrades and idle Sessions · ✅ CP17: The web · ⬜ CP16: PDF and office files · CP9: MCP servers
-│   └── mid and long term: 🟨 CP7: Platforms · ⬜ CP18: A way back · CP8: Servers and remote Sessions · CP10: Extensions · CP11: Many agents · CP13: Full evaluation
+│   └── mid and long term: 🟨 CP7: Platforms · ⬜ CP18: A way back · CP8: Servers and remote Sessions · CP19: Named Workspaces · CP10: Extensions · CP11: Many agents · CP13: Full evaluation
 └── Gotato Desktop (apps/desktop/)
     ├── ✅ CP1: A proof of concept, 2026-11-30
     ├── before the harness's MVP: 🟨 CP2: Documents · ✅ CP3: Checks and measures of the window
