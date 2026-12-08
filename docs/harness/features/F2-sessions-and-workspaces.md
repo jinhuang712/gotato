@@ -228,7 +228,7 @@ Played with `claude-haiku-5-5` on 2026-12-08: in 3 of 3 runs the model opened tw
 
 ## F2.14: Named Workspaces
 
-A person makes a Workspace, names it, binds the folders of the work to it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation belongs to the Workspace and to no one folder of it: it is started in none, works in all of them, and carries what the Workspace was given. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder, as today ([F2.1: Workspaces](#f21-workspaces)). The maintainer chose this on 2026-12-09, with the folder built first.
+A person makes a Workspace, names it, binds the folders of the work to it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation belongs to the Workspace and to no one folder of it: it is started in none, works in all of them, and carries what the Workspace was given. Its settings are plain files, as the rest of the configuration is, so the Agent reads and changes them with the tools it has, and the person in the window. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder, as today ([F2.1: Workspaces](#f21-workspaces)). The maintainer chose this on 2026-12-09, with the folder built first.
 
 Not designed yet:
 
@@ -236,7 +236,7 @@ Not designed yet:
 - Where a command starts and what a relative path means, since `bash` starts in the one folder of its conversation today.
 - The files a command changed, which are found by a walk of that one folder today ([F3.4: Shell](F3-tools.md#f34-shell)).
 - Which counts when the Workspace and a folder bound to it differ: the order of their rules, and which of two skills of one name is used.
-- Where its files are kept, and what it means for a Session on a server.
+- Where its files are kept, what a person sees of a change the Agent made to them, and what it means for a Session on a server.
 
 **Stories** (1):
 
