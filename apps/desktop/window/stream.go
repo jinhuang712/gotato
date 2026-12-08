@@ -69,6 +69,7 @@ func (a *App) stream(cv *conversation) {
 	fadeEdges(cv.list.Element)
 	a.findFollow(cv, index, hits)
 	a.jumpToEnd(cv)
+	a.outline(cv, index, height)
 	a.findBar(hits)
 }
 
@@ -133,7 +134,7 @@ func (a *App) jumpToEnd(cv *conversation) {
 			first, last := cv.list.Visible()
 			// The bar under the last reply shows nothing until the pointer is there.
 			below := cv.place.MaxY() - cv.place.Y()
-			return last >= first && !atEnd && below > barGap+barHeight && !cv.stands.moves()
+			return last >= first && !atEnd && below > barGap+barHeight && !cv.stands.on.Get()
 		}, func() {
 			pill := ui.ButtonBase().Key("jump").Label("Jump to latest").Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
 			a.floating(pill, controlHeight/2)

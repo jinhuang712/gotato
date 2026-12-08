@@ -17,20 +17,16 @@ import (
 // or send a message.
 type standing struct {
 	list *ui.ListElement[string, string]
-	// scroll is how far the stream is scrolled.
-	scroll *ui.ScrollState
 	// running says a Run goes.
 	running func() bool
-	// soon runs fn once the rows that changed are laid out, and folded once
-	// work that starts to fold is folded.
-	soon, folded func(fn func())
+	// folded runs fn once work that starts to fold is folded.
+	folded func(fn func())
 
-	// top is the message at the top, which has the room, and el is what its
-	// exchange is drawn in while it is made.
-	top *ui.Signal[string]
-	el  ui.Element
-	// coming says a message arrived and is about to glide there.
-	coming *ui.Signal[bool]
+	// top is the message that has the room, and made is what each exchange
+	// that is made is drawn in.
+	top  *ui.Signal[string]
+	made map[string]ui.Element
+	glide
 	// sending says the person sent a message that has not arrived: it goes to
 	// the top wherever they scrolled.
 	sending bool
@@ -48,7 +44,9 @@ type standing struct {
 var atOnce = ui.Animation{Duration: time.Nanosecond}
 
 // newStanding returns the standing of a conversation not yet read.
-func newStanding() *standing { return &standing{top: ui.NewSignal(""), coming: ui.NewSignal(false)} }
+func newStanding() *standing {
+	return &standing{top: ui.NewSignal(""), made: map[string]ui.Element{}, on: ui.NewSignal(false)}
+}
 
 // changed moves the stream as its rows change, before they are laid out.
 func (p *standing) changed(ix streamIndex, read bool) {
@@ -58,12 +56,7 @@ func (p *standing) changed(ix streamIndex, read bool) {
 	switch {
 	case came && (stood || p.sending):
 		p.sending = false
-		p.list.HoldPlace()
-		p.coming.Set(true)
-		p.soon(func() {
-			p.toTop(ui.Smooth)
-			p.coming.Set(false)
-		})
+		p.glideTo(p.newest)
 	case !stood:
 	case p.text != "" && p.text != was:
 		// Following its end while the work folds away brings the message
@@ -75,7 +68,7 @@ func (p *standing) changed(ix streamIndex, read bool) {
 		p.folded(func() {
 			p.list.FollowAnimation(ui.Smooth)
 			if p.text == text && p.follows() {
-				p.toTop()
+				p.toTop(p.top.Peek())
 			}
 		})
 	case !p.atTop():
@@ -104,24 +97,64 @@ func (p *standing) arrived(ix streamIndex, read bool) bool {
 // follows reports whether the stream moves by itself: it shows its end, or
 // the message at the top, or is on its way there.
 func (p *standing) follows() bool {
-	return ui.Untrack(p.list.AtEnd) || ui.Untrack(p.scroll.Scrolling) || p.atTop()
+	if p.on.Peek() {
+		return p.to == p.top.Peek()
+	}
+	return ui.Untrack(p.list.AtEnd) || p.atTop()
 }
 
-// moves reports whether the stream is on its way to a message that arrived.
-func (p *standing) moves() bool { return p.coming.Get() || p.scroll.Scrolling() }
+// goTo glides to the message of an exchange, as the person asked. The newest
+// message gets the room, so that it can stand at the top as any other.
+func (p *standing) goTo(in int) {
+	if in >= len(p.index.messages) || !p.list.Valid() {
+		return
+	}
+	p.top.Set(p.index.newest())
+	p.glideTo(p.index.messages[in])
+}
+
+// reached is the exchange the stream is on its way to, or -1.
+func (p *standing) reached() int {
+	if in, ok := p.index.of(p.to); ok && p.on.Get() {
+		return in
+	}
+	return -1
+}
+
+// inView is the exchange the top of the view is in, and whether its first row
+// stands there.
+func (p *standing) inView() (in int, stands bool) {
+	first, last := p.list.Visible()
+	in = first
+	for i := first; i < last && i < len(p.index.messages); i++ {
+		y, ok := p.under(p.index.messages[i])
+		if !ok || y >= 1 {
+			break
+		}
+		in, stands = i, y > -1
+	}
+	return in, stands
+}
 
 // atTop reports whether the message is at the top of the view.
 func (p *standing) atTop() bool {
-	if !p.el.Valid() || !p.list.Valid() {
-		return false
-	}
-	return math.Abs(float64(p.el.LayoutBounds().Y-p.list.LayoutBounds().Y-streamPad)) < 1
+	y, ok := p.under(p.top.Peek())
+	return ok && math.Abs(float64(y)) < 1
 }
 
-// toTop puts the message at the top of the view.
-func (p *standing) toTop(a ...ui.Animation) {
-	if at, ok := p.index.of(p.top.Peek()); ok && p.list.Valid() {
-		p.list.ScrollTo(at, s.Start, a...)
+// under is how far a message is under the top of the view, where it is made.
+func (p *standing) under(key string) (y float32, ok bool) {
+	el := p.made[key]
+	if !el.Valid() || !p.list.Valid() {
+		return 0, false
+	}
+	return el.LayoutBounds().Y - p.list.LayoutBounds().Y - streamPad, true
+}
+
+// toTop puts a message at the top of the view at once.
+func (p *standing) toTop(key string) {
+	if at, ok := p.index.of(key); ok && p.list.Valid() {
+		p.list.ScrollTo(at, s.Start)
 	}
 }
 
@@ -149,9 +182,11 @@ func lastText(rows []streamRow) string {
 // stand lets the conversation's standing move the list as its rows change.
 func (a *App) stand(cv *conversation, index *ui.Memo[streamIndex]) {
 	c, p := ui.Current(), cv.stands
-	p.list, p.scroll = cv.list, cv.place
+	p.list = cv.list
+	p.on.Set(false)
+	p.way = ui.NewAnimated(0, ui.Animation{Duration: glideTime, Ease: ui.EaseOut})
+	ui.Watch(p.way.Get, func(left, _ float32) { p.moveOn(left) })
 	p.running = func() bool { return cv.live.Peek().Run().Running }
-	p.soon = func(fn func()) { c.After(0, fn) }
 	p.folded = func(fn func()) { c.After(foldTime, fn) }
 	ui.Effect(func() {
 		ix, read := index.Get(), cv.read.Get()

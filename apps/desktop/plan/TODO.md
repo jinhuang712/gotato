@@ -16,16 +16,6 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: the maintainer picks the open points one at a time, each on a sheet that varies only that point, and the dimensions of `S1` and `S2` are then locked in the spec.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation).
 
-### [P2][DISCUSSION] How a person moves through a long conversation
-
-- **Today**: a pill, "Jump to latest", goes back to the end, and nothing jumps upward or maps the conversation.
-- **Asked for (2026-12-08, the maintainer)**: an outline on the left of the conversation, with two buttons under it, up to the previous message and down to the next. Each press puts the message at the top of the view, and two quick presses of the second go to the newest.
-- **Open, the stops**: whether a message means the person's own alone.
-- **Open, the double press**: a person who presses quickly to go down two messages would land at the newest. The proposal is one message a press, with the pill for the end.
-- **Open, the look**: how faint the outline is, when it shows, and how it sits beside the left sidebar.
-- **Next**: the looks come side by side on one sheet.
-- **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations).
-
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
 - **Open**: whether it launches by shortcut or button alone, what snippet it inherits from the current view, and whether it promotes into a normal conversation; [UIUX.md](../specs/UIUX.md) drafts it as a `⌘K` launcher (`S5`).

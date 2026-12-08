@@ -18,6 +18,8 @@ While the model writes a tool call, the conversation says `Working`, and a thoug
 
 A message you send glides to the top of the conversation, with room under it for what comes. The view follows the work once it outgrows that room. When the model speaks, the work folds, your message is at the top again and the text is written under it; a text longer than the view runs on below it, so that you read it from its start. Once you scroll, nothing moves until you come back or send a message. Before, the view followed the end of a reply, and at times stopped following after a send.
 
+An outline stands at the left of a conversation with two messages or more: a short line for each message you sent, the one you are at darker and longer. The pointer on the lines opens the list of the messages, and a click goes to one. Two buttons under the lines go to the message before and to the next, one message a press, and put it at the top of the view. A window too narrow for the outline shows none.
+
 Motion answers what the person does: a fold opens and closes over a fifth of a second, a panel comes out of its button, the sidebar slides, and the composer glides from the middle of a new conversation to the foot. A reply's words show the moment they arrive. Text fades at the upper and lower edge of the conversation instead of being cut. Every button has a pressed state, the composer keeps the focus after a send, and Command+Down jumps to the end.
 
 Under a reply that was cut off, by a Stop, an interrupt or a failure of the stream, the conversation shows the line the model is told after it: that the reply stops there, and why.

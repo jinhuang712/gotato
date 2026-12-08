@@ -40,9 +40,10 @@ func (v streamView) under(key string) float32 {
 // one that stands at the top of the view is at least as tall as the view.
 func (a *App) exchange(v streamView, key string, tall func() float32) {
 	col := ui.Column().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr { return s.Of(s.MinHeight(tall()), s.Padding(0, 0, v.under(key), 0)) }))
-	ui.Watch(func() bool { return v.cv.stands.top.Get() == key }, func(top, _ bool) {
-		if top {
-			v.cv.stands.el = col
+	v.cv.stands.made[key] = col
+	ui.OnCleanup(func() {
+		if v.cv.stands.made[key] == col {
+			delete(v.cv.stands.made, key)
 		}
 	})
 	col.Children(func() {

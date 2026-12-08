@@ -118,6 +118,14 @@ The maintainer described on 2026-12-08 how a conversation is read, from the top 
 
 Once the person scrolls, nothing moves until they come back to the end or to the message at the top, or send another one. A message that arrives while they read elsewhere, such as a queued one, leaves them there.
 
+An outline at the left of the column maps the conversation once the person sent two messages. The maintainer picked its look and its size on sheets on 2026-12-08: small short lines, quiet beside the text.
+
+- **The lines**: one for each message of the person, the one in view darker and longer. They never crowd: a long conversation shows those around the message in view, which fade toward an end with more.
+- **The list**: the pointer on the lines, or the keyboard, opens a list of all the messages beside them. A click in the list, or on a line, goes to the message. The first message is reached here.
+- **The two buttons** under the lines go to the message before and to the next, one message a press, and quick presses add up. Within a long reply, up goes to the message it answers first.
+
+Each way puts the message at the top of the view, and work that goes on does not take the person away from it. Where the margin beside the column is too narrow, as with both side panes open in a window of the default size, the outline and its buttons are not shown.
+
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
 

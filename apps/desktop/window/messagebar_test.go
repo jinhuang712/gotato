@@ -81,6 +81,12 @@ func (r *rig) button(text, label string) (ui.AccessInfo, bool) {
 // its bar.
 func (r *rig) act(text, label string) {
 	r.t.Helper()
+	// The last message glides to the top, and one over it is out of view.
+	r.tt.Advance(ended)
+	if at, ok := r.tt.Find(text); ok && at.Y < headerHeight+streamPad {
+		r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, at.Y-headerHeight-streamPad)
+		r.tt.Frame()
+	}
 	if err := r.tt.Hover(text); err != nil {
 		r.t.Fatal(err)
 	}

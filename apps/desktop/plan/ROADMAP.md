@@ -136,7 +136,7 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
 - A conversation read from the top of the screen, as the maintainer described it on 2026-12-08, in three steps in their order: what a reply's text is, commentary or the answer, told by the model layer and the runtime (✅ 2026-12-08); what the Agent does now, worked out in the harness and not in the window (✅ 2026-12-08); and the scrolling built on both (✅ 2026-12-08, offscreen and with a real model; a person is yet to see it move on a lit screen).
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
-- [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
+- ✅ An outline of the person's messages at the left of the conversation, with a button to the message before and one to the next, since 2026-12-08, as the maintainer picked it on sheets; offscreen alone.
 
 **Exit criteria** (2):
 

@@ -22,9 +22,15 @@ const (
 // iconButton builds a square button that holds one icon. label names it for
 // a screen reader and for its tooltip.
 func (a *App) iconButton(key string, svg *ui.SVG, label string) ui.Element {
+	return a.iconButtonOf(key, svg, label, controlHeight, iconSize)
+}
+
+// iconButtonOf builds an iconButton of another height, with an icon of
+// another size.
+func (a *App) iconButtonOf(key string, svg *ui.SVG, label string, height, icon float32) ui.Element {
 	return ui.ButtonBase().Key(key).Label(label).Tooltip(label).
-		Style(s.Width(controlHeight), s.Height(controlHeight), s.Radius(radiusControl), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text2), ground).
-		Children(func() { ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize)) })
+		Style(s.Width(controlHeight), s.Height(height), s.Radius(radiusControl), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text2), ground).
+		Children(func() { ui.Icon(svg).Style(s.Width(icon), s.Height(icon)) })
 }
 
 // textButton builds a button with no ground until the pointer is on it: a
