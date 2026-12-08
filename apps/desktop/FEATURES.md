@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 26 of the tree's 27 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. On a lit screen the time between two frames is measured, and nothing else a person sees there is checked. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 26 of the tree's 28 entries is built and checked with fake models and offscreen tests. A live smoke test and a run of the real window, driven by a script while the screen was locked, worked small tasks with one real model on the Anthropic wire. On a lit screen the time between two frames is measured, and nothing else a person sees there is checked. The features of the harness under the window are in [docs/harness/FEATURES.md](../../docs/harness/FEATURES.md).
 
 ---
 
@@ -24,7 +24,8 @@ Features
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message cannot be edited or taken back
 │   ├── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
 │   ├── 🚧 F1.8: Go back and edit — Edit and Rewind under an earlier message, in the same conversation; the branch that was left is not shown; offscreen-tested only
-│   └── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
+│   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
+│   └── ⬜ F1.10: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 ├── 🚧 F2: Sessions and Workspaces — conversations kept and memory governed automatically
 │   ├── ✅ F2.2: Session list — conversation-only sidebar list with a mark on a running one; rename and delete from a row's menu, and a title the person gave is kept
 │   └── ⬜ F2.7: A quick Session for a small job — started in one step

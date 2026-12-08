@@ -6,7 +6,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 
 ## Now & Next
 
-- **Order (2026-12-07):** Gotato Desktop is how a person, a developer or not, hands everyday work to an agent: a bug to find, an issue to read, a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
+- **Order (2026-12-07):** Gotato Desktop is how a person, a developer or not, hands everyday work to an agent: a bug to find, an issue to read, a folder to sort, a document to read, a report to write, a script to run. Until the harness reaches its MVP ([docs/harness/plan/ROADMAP.md](../../../docs/harness/plan/ROADMAP.md)), the window takes three checkpoints alone, which prove the window as it is: documents that say so, its checks and measures, and one sitting at a lit screen. Its areas follow after the MVP, in the order of what that person needs: a conversation that reads well; an app that installs and starts on a Mac; a composer that takes their files; tool calls they can follow and stop; Sessions and folders; what the model sees and costs; Settings; references and quotes; the look of the window; and the release of 0.1. The app on Windows and Linux comes in the mid and long term.
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-07):** the window is drawn with the retained views of MyGo `v1.0.0-beta.4`, since 1.0 keeps nothing of the views it was built on. It moves to 1.0 once that is published, and a person is yet to work in the moved window on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
@@ -31,6 +31,7 @@ Roadmap
 │   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
 │   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
+│   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 │   ├── ⬜ CP12: The look of the window — zoom, Appearance, the logo, the prototype pages
 │   └── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work on a Mac, beside the desktop agent apps
 └── Mid and long term
@@ -150,9 +151,9 @@ What no offscreen test shows, proven in one sitting with the screen unlocked: th
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link or a path opens.
+A reply reads well while it streams, any text in it can be copied, a long conversation stays smooth, and a link opens. A path that opens is [CP15: References and quotes](#cp15-references-and-quotes)'s.
 
-**Delivers** (14):
+**Delivers** (12):
 
 - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy) and [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
 - [F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit): Edit and Rewind under a message are built since 2026-12-08, as the maintainer picked them on a sheet; how the branch that was left is shown is open.
@@ -161,8 +162,6 @@ A reply reads well while it streams, any text in it can be copied, a long conver
 - ✅ A selection dragged through a reply and copied, and a conversation of 1,000 messages, each with a test since 2026-12-08.
 - ✅ A long conversation shows whole once it was read, since 2026-12-08.
 - ✅ The progress stays as the Agent reported it when a Run settles, the person alone folds it, and the Agent can clear it, since 2026-12-08.
-- [I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)
-- [How a reply shows what it refers to](TODO.md#p2discussion-how-a-reply-shows-what-it-refers-to)
 - [How the conversation window looks](TODO.md#p2discussion-how-the-conversation-window-looks)
 - [How a person moves through a long conversation](TODO.md#p2discussion-how-a-person-moves-through-a-long-conversation)
 - [How scrolling and folding move](TODO.md#p2discussion-how-scrolling-and-folding-move)
@@ -200,14 +199,13 @@ A person who is not a developer installs the app on a Mac, adds a key in Setting
 
 ## CP7: Composer
 
-**Status**: 🟨, files handed over with a message since 2026-12-08; a real input method and quoting are open
+**Status**: 🟨, files handed over with a message since 2026-12-08; a real input method is open
 
-A person types in their own language, writes several lines, and hands over an image or a file with the message. The images follow the harness's CP5: Tools, which views them. A tool that reads a PDF or an office file is the harness's CP16: PDF and office files, and neither this checkpoint nor the release of 0.1 waits for it.
+A person types in their own language, writes several lines, and hands over an image or a file with the message. The images follow the harness's CP5: Tools, which views them. A tool that reads a PDF or an office file is the harness's CP16: PDF and office files, and neither this checkpoint nor the release of 0.1 waits for it. Quoting is [CP15: References and quotes](#cp15-references-and-quotes)'s, which this checkpoint does not wait for either.
 
-**Delivers** (2):
+**Delivers** (1):
 
 - [F1.3: Composer](../features/F1-conversation.md#f13-composer): [F1.3.1: Input methods](../features/F1-conversation.md#f131-input-methods), [F1.3.2: Several lines](../features/F1-conversation.md#f132-several-lines) and [F1.3.3: Paste an image or a file](../features/F1-conversation.md#f133-paste-an-image-or-a-file), the last built on 2026-12-08 in the look the maintainer picked on a sheet.
-- [What quoting covers](TODO.md#p2discussion-what-quoting-covers)
 
 **Exit criteria** (1):
 
@@ -308,6 +306,26 @@ A person changes what the agent may use without editing a file by hand. The MCP 
   - [O3: A changed configuration counts at the next Run](../../../docs/harness/plan/GOALS.md#o3-a-changed-configuration-counts-at-the-next-run): a change made in Settings.
 
 **Measure**: the offscreen tests.
+
+---
+
+## CP15: References and quotes
+
+**Status**: ⬜, cut from [CP5: Conversation](#cp5-conversation) and [CP7: Composer](#cp7-composer) on 2026-12-08, when the maintainer made it one feature that lands as one piece
+
+A person sees what a reply rests on and opens it, and points the Agent at a part of the conversation: a message of their own, a reply, or a note they wrote on one.
+
+**Delivers** (3):
+
+- [F1.10: References and quotes](../features/F1-conversation.md#f110-references-and-quotes)
+- [I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)
+- [What references and quotes cover, and how they look](TODO.md#p2discussion-what-references-and-quotes-cover-and-how-they-look)
+
+**Exit criteria** (1):
+
+- The maintainer has picked the look on a sheet, and the window shows each kind of reference and quote in it.
+
+**Measure**: the offscreen tests, and the live smoke test, since a real model writes the references.
 
 ---
 

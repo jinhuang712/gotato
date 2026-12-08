@@ -24,28 +24,11 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: settle the stops, which the two share; candidates then come side by side on one sheet.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations).
 
-### [P2][DISCUSSION] How a reply shows what it refers to
-
-- **Raised (2026-12-08)**: the maintainer named this an advanced feature of its own, apart from the marks of files in the composer.
-- **Today**: a web address in a reply opens on a click, and a path is plain text. A file the person handed over stands in a reply as the model writes it, `[Image #1]`, at times with the path a pasted image is kept under, which says nothing to the person.
-- **Open, what a reply can refer to**: a file the person handed over, a file of the folder and a line in it, a file the Agent made, a web page it read, and an earlier message or Tool Result.
-- **Open, who marks a reference**: the model, in a form the instruction gives it, or the window, which recognizes what the model writes by itself.
-- **Open, the look**: a name in the sentence, a list of sources under the reply, or the picture or file itself in the reply; and what a click does, which is also open for a path alone ([I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)).
-- **Next**: settle what a reply can refer to first; the looks then come side by side on one sheet.
-- **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies).
-
 ### [P2][DISCUSSION] How scrolling and folding move
 
 - **Open**: what is wrong with the scrolling today (its speed, its inertia, a jump when a fold opens above the view, the following of a reply), and how each fold should move.
 - **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
 - **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen) for its first step, then [CP5: Conversation](ROADMAP.md#cp5-conversation), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
-
-### [P2][DISCUSSION] What quoting covers
-
-- **Today**: a right click on a reply offers Quote in the composer, which puts the selection, or the whole reply, at the start of the draft.
-- **Open**: whether a message of the person, a tool's output and a selection across messages can be quoted, whether a key or a button does it, how a quote looks in the composer and once sent, and whether the Agent is told which message was quoted.
-- **Next**: quoting is designed again, as the maintainer asked on 2026-12-02.
-- **For**: [CP7: Composer](ROADMAP.md#cp7-composer), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy).
 
 ### [P2][DISCUSSION] How a quick Session for a small job starts
 
@@ -75,6 +58,18 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open, the status bar**: what it shows (candidates are the Daemon's state, the Run in flight, the model and effort, the context and the cost), where it sits, and what it takes over from the composer's foot and the pane.
 - **Next**: the maintainer says what the pane is for, since the two share their content; the layouts then come side by side on one sheet.
 - **For**: [CP10: Inspection](ROADMAP.md#cp10-inspection), [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress).
+
+### [P2][DISCUSSION] What references and quotes cover, and how they look
+
+- **Decided (2026-12-08, the maintainer)**: what a reply refers to, a message of the person quoted, a reply quoted and an annotation of the person's are one feature of how the window draws a conversation. It lands as one piece, and the files in the composer do not wait for it.
+- **Today**: a web address in a reply opens on a click, and a path is plain text. A file the person handed over stands in a reply as the model writes it, `[Image #1]`, at times with the path a pasted image is kept under, which says nothing to the person. A right click on a reply offers Quote in the composer, which puts the selection, or the whole reply, at the start of the draft as plain text. There are no annotations.
+- **Open, what a reply can refer to**: a file the person handed over, a file of the folder and a line in it, a file the Agent made, a web page it read, and an earlier message or Tool Result.
+- **Open, who marks a reference**: the model, in a form the instruction gives it, such as a Markdown link, or the window, which recognizes what the model writes by itself.
+- **Open, quoting**: whether a tool's output and a selection across messages can be quoted too, whether a key or a button does it, and whether the Agent is told which message was quoted.
+- **Open, an annotation**: what it is. One reading is a note the person writes on a part of a reply, sent with their next message.
+- **Open, the look**: one look for all of them in the sentence, in the composer and once sent, and what a click does, which is also open for a path alone ([I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)).
+- **Next**: the maintainer says what an annotation is; the looks then come side by side on one sheet.
+- **For**: [CP15: References and quotes](ROADMAP.md#cp15-references-and-quotes), [F1.10: References and quotes](../features/F1-conversation.md#f110-references-and-quotes).
 
 ### [P2][DISCUSSION] How the window zooms, and what Appearance holds
 

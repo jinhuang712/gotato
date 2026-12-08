@@ -17,7 +17,8 @@ F1: Conversation
 │   └── F1.6.4: FollowUp (Queue) — wait until the current Run settles
 ├── F1.7: Live progress — step checklist and objective activity inside the conversation window
 ├── F1.8: Go back and edit — an earlier message changed and sent again, in the same conversation
-└── F1.9: Fork a conversation — a second conversation from an earlier message
+├── F1.9: Fork a conversation — a second conversation from an earlier message
+└── F1.10: References and quotes — what a reply rests on, and a part of the conversation pointed at
 ```
 
 The conversation is the window's main view: a centered reading column of one Session from top to bottom, with live step progress and a floating composer card beneath it. The person reads replies as they arrive, selects model and reasoning effort inline, monitors live tool activity and step progress, and steers or stops Runs at any moment. Every part of it is native UI ([UI/UX spec](../specs/UIUX.md), [Architecture](../../../docs/harness/specs/ARCHITECTURE.md)).
@@ -206,3 +207,16 @@ Unlike Edit and Rewind it works while a Run goes, since it changes nothing in th
 **Stories** (1):
 
 - The person tries a second way from the middle of a long conversation, and keeps both to compare.
+
+---
+
+## F1.10: References and quotes
+
+A reply names what it rests on, such as a file or a web page, and the person opens it from there. The other way round, the person points the Agent at a part of the conversation: they quote a message of their own or a reply, or annotate one. All of them share one look. The maintainer made them one feature on 2026-12-08, which lands as one piece.
+
+Not built. Until then a reply shows a path and the mark of a file as plain text, and a quoted reply is plain text in the composer.
+
+**Stories** (2):
+
+- The person opens the report the Agent says it wrote, from the sentence that names it.
+- The person points at one paragraph of a long reply and asks for that part alone to be changed.

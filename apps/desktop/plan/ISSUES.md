@@ -11,12 +11,12 @@ Issues
 ├── CP4 · The window on a lit screen
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   └── ⬜ I11: A first run on screen with a real model
-├── CP5 · Conversation
-│   └── ⬜ I18: A path in the conversation cannot be clicked
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls and the queue still owe
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
+├── CP15 · References and quotes
+│   └── ⬜ I18: A path in the conversation cannot be clicked
 └── CP13 · Judgement and release of 0.1
     └── ⬜ I8: Scripts of daily scenarios
 ```
@@ -68,13 +68,14 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 ## I18: A path in the conversation cannot be clicked
 
 - status: ⬜ open
-- checkpoint: [CP5: Conversation](ROADMAP.md#cp5-conversation)
+- checkpoint: [CP15: References and quotes](ROADMAP.md#cp15-references-and-quotes)
 - type: task
 - why: A path the Agent names, in a reply or on a tool's line, is plain text. A web address in a reply opens in the person's browser on a click, which a test holds since 2026-12-08.
 - found: in the review of 2026-12-01
 - touches:
   - [F1.1: Streaming replies](../features/F1-conversation.md#f11-streaming-replies)
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
+  - [F1.10: References and quotes](../features/F1-conversation.md#f110-references-and-quotes)
 - next: The maintainer settles what a click on a path does (open the file, show it in the Finder, or show its change) and how a path in running text is told from other words; a path on a tool's line is known already.
 
 ---
