@@ -36,7 +36,7 @@ Roadmap
     ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
     ├── ⬜ CP18: A way back — the files of a folder as they were before the Agent changed them
     ├── ⬜ CP8: Servers and remote Sessions — the same harness behind HTTPS, a remote Session in the window, a boundary for the shell
-    ├── ⬜ CP19: Named Workspaces — rules, skills and plugins that a conversation carries whichever folder it works in
+    ├── ⬜ CP19: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
     ├── ⬜ CP10: Extensions — the extension host, the contract of a hook, and hot reload
     ├── ⬜ CP11: Many agents — sub-agents, messages between Sessions, the timeline of update_session
     └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
@@ -390,7 +390,7 @@ The first promise of the front page: the same harness in the cloud and at a desk
 
 **Status**: ⬜, after the plain folder, as the maintainer chose on 2026-12-09
 
-A person's rules and skills belong to a kind of work, and that work is often in more than one folder.
+A person's work is often in more than one folder, and its rules and skills belong to the work.
 
 **Delivers** (1):
 
@@ -398,7 +398,7 @@ A person's rules and skills belong to a kind of work, and that work is often in 
 
 **Exit criteria** (1):
 
-- `Tier 0` tests, written first and seen to fail, pass: two conversations of one named Workspace, each in a folder of its own, carry its rules and skills, and a conversation outside it does not.
+- `Tier 0` tests, written first and seen to fail, pass: a conversation of a Workspace with two folders works in both and carries its rules and skills, and a conversation outside it does not.
 
 **Measure**: `Tier 0`.
 

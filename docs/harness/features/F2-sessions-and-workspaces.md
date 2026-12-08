@@ -13,7 +13,7 @@ F2: Sessions and Workspaces
 ├── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
 ├── F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
 ├── F2.13: Files handed over with a message — each named by a mark in the text, and opened by the model from its path
-└── F2.14: Named Workspaces — rules, skills and plugins that a conversation carries whichever folder it works in
+└── F2.14: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -228,14 +228,16 @@ Played with `claude-haiku-5-5` on 2026-12-08: in 3 of 3 runs the model opened tw
 
 ## F2.14: Named Workspaces
 
-A person makes a Workspace, names it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation started in it carries them, whichever folder it works in. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder, as today ([F2.1: Workspaces](#f21-workspaces)). The maintainer chose this on 2026-12-09, with the folder built first.
+A person makes a Workspace, names it, binds the folders of the work to it, and gives it rules (an `AGENTS.md`), skills and plugins. A conversation belongs to the Workspace and to no one folder of it: it is started in none, works in all of them, and carries what the Workspace was given. It stands beside the plain folder and does not replace it: a conversation started in no named Workspace takes its rules and skills from its folder, as today ([F2.1: Workspaces](#f21-workspaces)). The maintainer chose this on 2026-12-09, with the folder built first.
 
 Not designed yet:
 
 - What the folder is called, since the documents and the code call the folder itself a Workspace.
-- Which counts when the named Workspace and the folder differ: the order of their rules, and which of two skills of one name is used.
+- Where a command starts and what a relative path means, since `bash` starts in the one folder of its conversation today.
+- The files a command changed, which are found by a walk of that one folder today ([F3.4: Shell](F3-tools.md#f34-shell)).
+- Which counts when the Workspace and a folder bound to it differ: the order of their rules, and which of two skills of one name is used.
 - Where its files are kept, and what it means for a Session on a server.
 
 **Stories** (1):
 
-- The person keeps the rules and skills of their tax work in one place, and a conversation about it follows them in the folder of receipts and in the downloads alike.
+- The person binds the folder of receipts and the downloads to a Workspace for their taxes, and one conversation works in both by the same rules.
