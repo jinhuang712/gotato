@@ -8,10 +8,9 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] How the conversation window looks
 
-- **Open, the look**: the proportions of `S1` and `S2`, the right-aligned `UserBubble`, the actions on a `QueueBar` line, and the colors of the 3 states and of the 5 parts of the Context bar.
+- **Open, the look**: the proportions of `S1` and `S2`, the right-aligned `UserBubble`, and the colors of the 3 states and of the 5 parts of the Context bar.
 - **Open, the scope**: [specs/UIUX.md](../specs/UIUX.md) specifies 7 screens, 22 menu surfaces and 7 state machines, and a proposal is to lock only `S1` and `S2` and keep the other 5 screens as direction.
 - **Open, 6 actions**: on 2026-11-30 its menus named 13 actions that [FEATURES.md](../FEATURES.md) did not list. 7 are built and listed since: Rename Title and Delete Session ([F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)), Export Conversation ([F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy)), Find in Conversation ([F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)), Edit & Branch ([F1.8: Go back and edit](../features/F1-conversation.md#f18-go-back-and-edit)), Fork Session ([F1.9: Fork a conversation](../features/F1-conversation.md#f19-fork-a-conversation)) and Attach Folder Reference, as a folder dropped or pasted ([F1.3.3: Paste an image or a file](../features/F1-conversation.md#f133-paste-an-image-or-a-file)). The other 6 each get a feature or are dropped: Check Updates, Save Snippet, Paste as Quoted Context, Insert Workspace File, Test connection, and enabling or disabling a skill.
-- **Open, the queue**: `QueueBar` offers edit, reorder, promote and remove on a queued message, and no public call of Gotato Runtime takes a queued message back.
 - **Not yet verified**: that MyGo draws the Composer's soft shadow and half-point hairline.
 - **Next**: the maintainer picks the open points one at a time, each on a sheet that varies only that point, and the dimensions of `S1` and `S2` are then locked in the spec.
 - **For**: [CP5: Conversation](ROADMAP.md#cp5-conversation).

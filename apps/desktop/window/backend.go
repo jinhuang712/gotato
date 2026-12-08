@@ -54,6 +54,8 @@ type Backend interface {
 	Prompt(ctx context.Context, session string, p contract.Prompt) error
 	// Send queues a message for the Run in flight.
 	Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error)
+	// Withdraw takes back a message that waits for the Run in flight.
+	Withdraw(ctx context.Context, session, message string) (contract.Withdrawn, error)
 	// Abort stops the Run in flight.
 	Abort(ctx context.Context, session string) error
 	// Compact compacts a conversation's history now.

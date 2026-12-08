@@ -190,7 +190,7 @@ A person types in their own language, writes several lines, and hands over an im
 
 ## CP8: Tool calls, progress, and control of a Run
 
-**Status**: 🟨, its scripts pass since 2026-12-08; two calls of the runtime wait for the maintainer
+**Status**: 🟨, its scripts pass since 2026-12-08; a call of the runtime that reads a long result whole waits for the maintainer
 
 A person sees what the Agent did and what came back, follows its progress, and changes its course or ends it at any moment.
 
@@ -200,7 +200,7 @@ A person sees what the Agent did and what came back, follows its progress, and c
 - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
 - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - ✅ The line of a command that changed files, drawn in an offscreen test since 2026-12-08.
-- [I28: What tool calls and the queue still owe](ISSUES.md#i28-what-tool-calls-and-the-queue-still-owe)
+- [I28: What tool calls still owe](ISSUES.md#i28-what-tool-calls-still-owe)
 - The idea [A tool that prints a text into the conversation as it is](TODO.md#p2idea-a-tool-that-prints-a-text-into-the-conversation-as-it-is)
 
 **Exit criteria** (1):

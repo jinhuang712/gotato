@@ -21,7 +21,7 @@ Features
 │   │   ├── 🚧 F1.6.1: Steer — a message taken at the next Turn
 │   │   ├── 🚧 F1.6.2: Interrupt — a message taken at once
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
-│   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message cannot be edited or taken back
+│   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message can be edited or removed; offscreen-tested only
 │   ├── 🚧 F1.7: Live progress — step checklist and objective activity inside the conversation window; offscreen-tested only
 │   ├── 🚧 F1.8: Go back and edit — Edit and Rewind under an earlier message, in the same conversation; the branch that was left is not shown; offscreen-tested only
 │   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only

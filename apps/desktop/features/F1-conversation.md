@@ -187,7 +187,14 @@ Stop ends the whole Run (`Abort`). What was saved up to that point stays in the 
 
 ### F1.6.4: FollowUp (Queue)
 
-A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queues as a `FollowUp` (up to 4 messages matching Gotato Runtime's bound). Unlike `Steer`, a `FollowUp` waits without interrupting active Turns until the Run would settle, allowing queued follow-up prompts to execute cleanly in order (`QueueBar` displays both `Steer` `N/8` and `FollowUp` `N/4` chips with edit, promote-to-Steer, and remove actions).
+A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queues as a `FollowUp` (up to 4 messages matching Gotato Runtime's bound). Unlike `Steer`, a `FollowUp` waits without interrupting active Turns until the Run would settle, allowing queued follow-up prompts to execute cleanly in order.
+
+`QueueBar` lists every message that waits, one line each. With the pointer on a line, or the keyboard in it, 2 buttons show at its end, which the maintainer picked on a sheet on 2026-12-08 over buttons that always show:
+
+- **Edit** takes the message out of the queue and puts its text and its files in the composer, above what the person is typing.
+- **Remove** takes it out of the queue, and the model never reads it.
+
+Sent again, an edited message goes to the end of its queue, and the person chooses anew when it is taken, so no button moves a message. A message sent from another window has both buttons too. One that interrupts has neither, since it takes effect as it is sent. When the model takes a message just before the press, the message shows in the conversation as sent, and the composer stays as it is.
 
 ---
 

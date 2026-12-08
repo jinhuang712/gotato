@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -29,18 +30,20 @@ const (
 // fakeDaemon is a Backend that records what the window asked for and sends
 // the Events a test feeds it.
 type fakeDaemon struct {
-	mu       sync.Mutex
-	created  []contract.NewSession
-	prompts  []contract.Prompt
-	messages []contract.Message
-	aborts   int
-	deleted  int
-	renamed  []string
-	forks    []contract.Fork
-	listed   []contract.SessionInfo
-	compacts int
-	stopped  []string
-	tasks    []contract.TaskInfo
+	mu        sync.Mutex
+	created   []contract.NewSession
+	prompts   []contract.Prompt
+	messages  []contract.Message
+	withdrawn []string
+	back      string // the text a message taken back has, when set
+	aborts    int
+	deleted   int
+	renamed   []string
+	forks     []contract.Fork
+	listed    []contract.SessionInfo
+	compacts  int
+	stopped   []string
+	tasks     []contract.TaskInfo
 	// sizes answers SoftCeilings, sizeAsks holds whether each call asked for a
 	// suggestion, and stated what SetSoftCeiling was given.
 	sizes    contract.SoftCeilings
@@ -116,6 +119,13 @@ func (d *fakeDaemon) Send(_ context.Context, _ string, m contract.Message) (cont
 	defer d.mu.Unlock()
 	d.messages = append(d.messages, m)
 	return contract.Sent{MessageID: "q1", Queued: true}, d.refuse
+}
+
+func (d *fakeDaemon) Withdraw(_ context.Context, _, message string) (contract.Withdrawn, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.withdrawn = append(d.withdrawn, message)
+	return contract.Withdrawn{Text: cmp.Or(d.back, "text of "+message)}, d.refuse
 }
 
 func (d *fakeDaemon) Abort(context.Context, string) error {

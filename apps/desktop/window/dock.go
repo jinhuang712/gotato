@@ -128,7 +128,7 @@ func (a *App) dropped() {
 					}
 					if lost := cv.dropped(); len(lost) > 0 {
 						last := lost[len(lost)-1]
-						a.draft.Set(a.adopt(last.Text, last.Files))
+						a.takeUp(last.Text, last.Files)
 					}
 					a.clearDropped()
 				})
@@ -291,42 +291,5 @@ func (a *App) step(st timeline.Step) {
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(ink))
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), stress)
-	})
-}
-
-// queued is the messages that wait for the Run of the open conversation. A
-// binding that calls it follows the conversation's Events.
-func (a *App) queued() []timeline.Queued {
-	if cv := a.conv(); cv != nil {
-		return cv.state().Queue()
-	}
-	return nil
-}
-
-// queueBlock builds the messages that wait for the Run: one line each, cut to
-// one line of text, in a block of their own on the composer.
-func (a *App) queueBlock() {
-	ui.Show(func() bool { return len(a.queued()) > 0 }, func() {
-		a.block().Style(s.Padding(0, blockPad, blockFoot-4, blockPad)).Children(func() {
-			ui.Row().Style(s.Height(blockHead - 4)).Children(func() {
-				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
-			})
-			ui.For(a.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
-		})
-	})
-}
-
-// queueLine builds one queued message: its text, and when it is taken if
-// that is not the next step.
-func (a *App) queueLine(m timeline.Queued) {
-	text := contract.PlainMarks(m.Text, m.Files)
-	if text == "" {
-		text = "A message sent from another window"
-	}
-	ui.Row().Style(s.Height(queueRow), s.Gap(gapLoose+2)).Children(func() {
-		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		if note := queueNote(string(m.Source)); note != "" {
-			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
-		}
 	})
 }

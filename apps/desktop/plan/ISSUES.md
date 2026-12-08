@@ -9,7 +9,7 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 ```text
 Issues
 ├── CP8 · Tool calls, progress, and control of a Run
-│   └── ⬜ I28: What tool calls and the queue still owe
+│   └── ⬜ I28: What tool calls still owe
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
 ├── CP15 · References and quotes
@@ -80,19 +80,16 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 
 ---
 
-## I28: What tool calls and the queue still owe
+## I28: What tool calls still owe
 
 - status: ⬜ open
 - checkpoint: [CP8: Tool calls, progress, and control of a Run](ROADMAP.md#cp8-tool-calls-progress-and-control-of-a-run)
 - type: task
-- why: The first cut leaves 2 gaps, and each needs a public call that Gotato Runtime does not have.
-  - A tool's result too long to keep in the Context shows its start only. Its whole text is in the Record and reaches no Client: the runtime takes it out of every Event it sends, and only the model's `read_result` reads it back.
-  - A queued message cannot be edited or taken back.
+- why: A tool's result too long to keep in the Context shows its start only, and the rest needs a public call that Gotato Runtime does not have. Its whole text is in the Record and reaches no Client: the runtime takes it out of every Event it sends, and only the model's `read_result` reads it back.
 - found: while the roadmap was ordered by the harness's MVP, 2026-12-07
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
-  - [F1.6.4: FollowUp (Queue)](../features/F1-conversation.md#f164-followup-queue)
-- next: The maintainer decides whether the runtime gets the two calls: one that reads the whole text of a spilled result, with a route for a Client, and one that takes a queued message back. Until then a long result says how much of it is shown, and a line of the queue has no control.
+- next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
 
 ---
 
