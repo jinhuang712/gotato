@@ -44,12 +44,14 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 ### Compaction
 
 - Added: A Session past the soft ceiling compacts as soon as its Run ends, or before the next Run's first call when a message came first or the host keeps no warm copy. The soft ceiling is `CompactPolicy.SoftCeilingTokens`, which a Runner takes from the model's price tier, `models.ModelFacts.PriceTierTokens`, or sets to 400K tokens for a model priced alike whose ceiling is higher, unless the Agent sets its own; such a compaction's why is `past_soft_ceiling`, and a stored profile sets it as `compact.soft_ceiling_tokens`.
+- Changed: A Run whose message canceled the compaction after the Run before goes on with the Recap that was being written; it asked for a new one, and the person waited for all of it.
+- Changed: The kept tail and the Segments' budget count at the provider's rate, taken between two of its counts, which a `Cutter` reads as `CutInfo.TokenRate`; they counted 4 bytes a token, so a tail of 20K tokens was up to 48K on a Claude model.
 - Added: `host.CompactPolicyFor` gives the compaction policy a Runner runs for a model, with the window and the soft ceiling filled in, so a service can show at which size its Sessions are compacted.
 - Breaking: `AutoCompactor.PendingFor` returns why the next Run compacts, with whether it does; it returned only whether.
 - Changed: The Segments' budget is a quarter of the lower of the ceiling and the soft ceiling, and 50K tokens at most; it was half the ceiling.
 - Changed: A Segment with a Recap names the tool calls between two messages by one ref, `calls:<segment>.<group>`, which `read_result` lists; it kept a line for each call, as a Segment with no Recap still does.
 - Changed: A message past 1K tokens is folded in a Segment to its start and its end, with its ref between them; one past 2K tokens was cut at its end.
-- Changed: A merged Segment keeps the user's messages, the newest up to a quarter of the budget, and the refs of what it leaves out; it kept its Recap alone.
+- Changed: A merged Segment keeps the user's messages, the newest up to a quarter of the budget, and the refs of what it leaves out, and drops the notices; it kept its Recap alone.
 - Added: `read_segment` with `find` searches the Segments and names the ref of each line it finds, and `ref.Calls` and `Ref.Group` are the third kind of ref.
 - Changed: The ask for a Recap says that a reply which calls a tool is thrown away, and its output limit is the model's own when that is above 8,192 tokens; a real model called a tool in place of the Recap, or used the limit up with its reasoning.
 - Changed: With no `WarmPolicy.TTL` set, an idle Session stays in memory as long as the model's `CacheRetention`, when that is at least twice the idle lead, and is compacted the lead before its end; it stayed 60 minutes, which a retention of 24 hours now makes 24 hours, so a service that wants 60 sets it.

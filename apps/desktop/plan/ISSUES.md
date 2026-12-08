@@ -105,4 +105,4 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds)
   - [F5.3: Usage and cost](../features/F5-inspection.md#f53-usage-and-cost)
-- next: The preview of the messages is a part of [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show); the usage of a failed compaction counts since the harness has a model write Recaps: a message that cancels a compaction leaves a request that is paid for and not shown.
+- next: The preview of the messages is a part of [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show); the usage of a failed compaction counts since the harness has a model write Recaps: a message that cancels the compaction of an idle conversation leaves a request that is paid for and not shown. Past the soft ceiling the next Run uses that request since 2026-12-09, and counts it.

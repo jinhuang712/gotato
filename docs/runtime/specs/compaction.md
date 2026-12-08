@@ -103,7 +103,7 @@ after    [Seg 1-3, one Recap][Seg 4][Seg 5] tail
           └─ new bytes ─────┘ └─ unchanged ─┘
 ```
 
-The merged Segment keeps the user's messages, the newest up to a quarter of the budget, and the Recap stands for the rest. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
+The merged Segment keeps the user's messages, the newest up to a quarter of the budget, and the Recap stands for the rest. It drops the notices, which told facts of their moment. Between two messages one line names what was there, as in `left out: calls:1.1 msg:m05`. A digest by code also quotes the start of each message.
 
 Each Segment costs tokens every Turn, so past their budget the oldest become one. Only the front of the Context changes, so the cache loses as little as it can. The refs go through the merge, so a line of the front Segment still has a way back to its original after many merges. A merge whose Picker, Recap or write fails merges nothing, and the Segments stay as they were.
 
@@ -165,9 +165,17 @@ An overflow is the provider saying no, so it can happen below the ceiling when t
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
 
-A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. With no count, as after a compaction, which clears the counts of the Messages it keeps, it is the estimate of the request, its bytes over 4 ([065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)).
+A Session's size is the provider's count of its last request, and what came after the last reply at the rate of that count, at most a token a byte. With no count, as after a compaction, which clears the counts of the Messages it keeps, it is the estimate of the request, its bytes over 4. A compaction counts the kept tail and the Segments' budget at the provider's rate too, taken between the first and the last count since the Checkpoint, so 20K tokens are 20K as the provider counts them ([065: The estimate sizes what the model reads](../plan/decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)).
 
-The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off. The Segments' budget is a quarter of the lower ceiling, and 50K tokens at most, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The soft ceiling is a size that costs more and does not fail: the Agent's own, else the model's price tier (`ModelFacts.PriceTierTokens`), else 400K tokens where the ceiling is higher. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, on the host's warm copy, while nobody waits for it. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead, as does a Session with no warm copy or with the idle compaction off.
+
+```text
+ Run 1 ends ── compaction ── ✕ a message cancels it
+                  └ the Recap call goes on ───────────┐
+                             └ Run 2 starts ─ compacts ┴ the same Recap ─ first call
+```
+
+The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap. The Segments' budget is a quarter of the lower ceiling, and 50K tokens at most, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 

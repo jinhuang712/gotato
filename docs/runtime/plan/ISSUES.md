@@ -9,7 +9,7 @@ Issues
 ├── ⬜ I1: Play the live goals that no run has played yet [P2 · test]
 ├── ⬜ I3: Support mid-Run custom application events or metadata updates in Record [P2 · feature-gap]
 ├── ⬜ I4: The guides and the goals still describe 0.3.0 [P2 · docs]
-└── ⬜ I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small [P2 · bug]
+└── ⬜ I9: With no count from the provider, a Context is sized at 4 bytes a token [P3 · bug]
 ```
 
 ## I1: Play the live goals that no run has played yet
@@ -45,13 +45,13 @@ Issues
 - next: at the 0.4.0 release, move the install guide and the skill to the new paths and Go 1.27.4, and measure B13 and C1 again; decide with the maintainer whether the error texts change.
 - related: [B13: What a user learns](GOALS.md#b13-what-a-user-learns), [C1: Footprint](GOALS.md#c1-footprint)
 
-## I9: The budgets of the Segments count 4 bytes a token, which reads a Claude model's Segments small
+## I9: With no count from the provider, a Context is sized at 4 bytes a token
 
 - status: ⬜ open
-- priority: P2
+- priority: P3
 - type: bug
 - created: 2026-12-03
-- description: The Segments' budget, the cut of a compaction, a merge and the size of a Context with no count from the provider count 4 bytes a token. On 414 texts of the harness's recorded runs, Claude Haiku 5.5 counted 1 token for 2.25 bytes, so a Claude model's Segments hold about 1.8 times what the budget reads, and the first request after a compaction is sized at about 0.56 of its count; a GPT tokenizer counted 1 for 3.47 bytes, close to the rule. The size against the ceiling takes the provider's rate for what came after the last reply since 2026-12-03 ([decision 065](decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)), so a Run is guarded, and the Segments merge late.
+- description: The first request of a Session, the first after a compaction, and a merge at the start of a Run have no count from the provider to go by, so they are sized at 4 bytes a token. Claude Haiku 5.5 counted 1 token for 2.25 bytes on 414 texts of the harness's recorded runs, so such a Context reads at about 0.56 of its size there. A Context is small at these moments, and its next reply brings a count. A compaction that closes Messages counts at the provider's rate since 2026-12-09 ([decision 065](decisions/065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md)).
 - found: by counting the texts of the 12 baseline runs of the harness with the provider's free token counter and with `o200k_base`, 2026-12-03.
-- next: carry the provider's rate to where a Session keeps none, such as the rate of the last count before a compaction, and measure whether a rate taken between two counts, which leaves out the tokens a provider adds of its own, holds on the first requests of a Session.
+- next: keep the rate of a compaction in its Checkpoint, if a Session is ever seen refused or merged late for want of it.
 - related: [F4.7: The Context by part](../FEATURES.md#f47-the-context-by-part), [F5: Compaction](../FEATURES.md#f5-compaction)

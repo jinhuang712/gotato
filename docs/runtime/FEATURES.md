@@ -762,7 +762,7 @@ Played with `claude-haiku-5-5` through the harness on 2026-12-08, with made-up l
 
 #### F5.1.5: The kept tail
 
-The latest Run's Turns stay as they were after the Segments, up to 20K tokens and at most a quarter of the window, so a compaction always frees room. The cut falls on a Turn boundary, so a tool call keeps its result, and the tail always holds at least the latest Turn. When the provider takes back only the current Round's reasoning, the kept tail loses its reasoning.
+The latest Run's Turns stay as they were after the Segments, up to 20K tokens as the provider counts them and at most a quarter of the window, so a compaction always frees room. The cut falls on a Turn boundary, so a tool call keeps its result, and the tail always holds at least the latest Turn. When the provider takes back only the current Round's reasoning, the kept tail loses its reasoning.
 
 ### F5.2: Merge Segments
 
@@ -778,11 +778,11 @@ Segments have a token budget. Past it, the oldest merge into one Segment, so a S
 
 #### F5.2.1: The Segment budget
 
-The budget is a quarter of the lower of the ceiling and the soft ceiling, 50K tokens at most, or 32K tokens with neither.
+The budget is a quarter of the lower of the ceiling and the soft ceiling, 50K tokens at most, or 32K tokens with neither. A compaction counts it as the provider counts tokens.
 
 #### F5.2.2: The merged Segment
 
-The merged Segment always opens the Context and is named by the range it stands for, such as 1-3. A merge replaces two or more of the oldest Segments, by default enough to bring them under half the budget. It keeps the user's messages, the newest up to a quarter of the budget, and the references of the replies and the tool calls it leaves out.
+The merged Segment always opens the Context and is named by the range it stands for, such as 1-3. A merge replaces two or more of the oldest Segments, by default enough to bring them under half the budget. It keeps the user's messages, the newest up to a quarter of the budget, and the references of the replies and the tool calls it leaves out. Notices are dropped, since they told facts of their moment.
 
 #### F5.2.3: A Recap of the Recaps
 
@@ -859,7 +859,7 @@ You compact a Session by a call, keeping a number of recent messages, or only wh
 
 #### F5.5.6: Past the soft ceiling
 
-The soft ceiling is a size that costs more and does not fail: the model's price tier, or 400K tokens for a model priced alike at every size whose ceiling is higher, unless the Agent sets its own or turns it off. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, while nobody waits for it. A message that arrives during that compaction cancels it and is served first, and its Run compacts before its first call instead; so does a Session the host keeps no warm copy of, or whose idle compaction is turned off. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Played with `claude-haiku-5-5` on 2026-12-08, with the soft ceiling set to 4,200 tokens: the Session compacted as its second Run ended, and the model then answered a question on its first message. What a long task loses by it is not measured ([064: Past the soft ceiling, compact when a Run ends](plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The soft ceiling is a size that costs more and does not fail: the model's price tier, or 400K tokens for a model priced alike at every size whose ceiling is higher, unless the Agent sets its own or turns it off. A Run that grows past it goes on, so no work is cut short, and the Session compacts as soon as the Run ends, while nobody waits for it. A message that arrives during that compaction cancels it and is served first. Its Run compacts before its first call instead, with the Recap the model had begun, so the person waits only for the rest of it. A Session the host keeps no warm copy of, or whose idle compaction is turned off, compacts before its next Run's first call too. A Session on a model five times dearer past 100K tokens sends its requests below 100K, apart from the end of a Run that grew past it. Played with `claude-haiku-5-5` on 2026-12-08, with the soft ceiling set to 4,200 tokens: the Session compacted as its second Run ended, and the model then answered a question on its first message. Played again on 2026-12-09, once, with a message sent 1.5 seconds after a reply: its Run started at once, waited 4.9 of the Recap's 6.5 seconds, and answered from the closed Segment. What a long task loses by it is not measured ([064: Past the soft ceiling, compact when a Run ends](plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
 
 ### F5.6: Replace a part
 

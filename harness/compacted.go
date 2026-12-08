@@ -13,14 +13,15 @@ import (
 
 // noteClosed hands the post office the letter of a Segment that closed in the
 // middle of a Run, and keeps one that closed between two Runs for the next: a
-// notice written now would cut a merge that follows the Segment. A merged
-// Segment has no letter: those of the Segments it stands for are kept.
+// notice written now would cut a merge that follows the Segment, or hold the
+// Session as a Run is about to take it. A merged Segment has no letter: those
+// of the Segments it stands for are kept.
 func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
 		return
 	}
 	h.mu.Lock()
-	_, running := h.running[id]
+	running := h.running[id] != ""
 	if !running {
 		if h.closed == nil {
 			h.closed = map[string][]core.Segment{}
