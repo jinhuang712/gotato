@@ -58,6 +58,9 @@ type Snapshot struct {
 	Folders []string
 	// Skills are the skills listed in the instruction, sorted by name.
 	Skills []Skill
+	// RuleVersions, by path, and SkillVersions, by name, change with the
+	// text the model reads of each rule file and each skill.
+	RuleVersions, SkillVersions map[string]string
 	// Problems are the files and directories that could not be read.
 	Problems []string
 	// Hash is the hex SHA-256 of Instruction and Blocks.

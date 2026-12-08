@@ -11,7 +11,7 @@ import (
 )
 
 // TestTheTableListsEveryKindOnce checks the kinds of the table: the runtime's
-// three and the harness's two, each once, and each row with what triggers it.
+// three and the harness's five, each once, and each row with what triggers it.
 func TestTheTableListsEveryKindOnce(t *testing.T) {
 	want := map[string]postoffice.Writer{
 		core.NoticeContinue:             postoffice.WriterRuntime,
@@ -20,6 +20,8 @@ func TestTheTableListsEveryKindOnce(t *testing.T) {
 		postoffice.NoticeModelChanged:   postoffice.WriterHarness,
 		postoffice.NoticeRunStopped:     postoffice.WriterHarness,
 		postoffice.NoticeSessionRewound: postoffice.WriterHarness,
+		postoffice.NoticeRulesChanged:   postoffice.WriterHarness,
+		postoffice.NoticeSkillChanged:   postoffice.WriterHarness,
 	}
 	rows := postoffice.Table()
 	if len(rows) != len(want) {

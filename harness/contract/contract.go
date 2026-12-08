@@ -81,6 +81,9 @@ const (
 	SessionWorkspace = "workspace"
 	// SessionParent is the ID of the Session that spawned this one.
 	SessionParent = "parent"
+	// SessionVersions is what tells the next Run which rules and skills
+	// changed since this one, as the harness encodes it.
+	SessionVersions = "versions"
 )
 
 // ReadArgs are the arguments of ToolRead.

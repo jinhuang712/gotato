@@ -1,0 +1,124 @@
+package harness
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
+)
+
+// This file marks which Run of each Session is in flight, from the
+// reservation of a Run to its end.
+
+// isRunning reports whether a Run of the Session is in flight here.
+func (h *Harness) isRunning(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, running := h.running[id]
+	return running
+}
+
+// reserve marks a Run of the Session as in flight, or refuses it.
+func (h *Harness) reserve(id string) (ended <-chan struct{}, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.draining {
+		return nil, host.ErrDraining
+	}
+	if _, running := h.running[id]; running {
+		return h.ended[id], host.ErrBusy
+	}
+	h.running[id] = ""
+	h.ended[id] = make(chan struct{})
+	h.runs.Add(1)
+	return nil, nil
+}
+
+// reserveOrWait reserves a Run of the Session. When the Run in flight has
+// already stored its run_ended, it waits for that Run to let go instead of
+// refusing: a Client that saw the end may send the next Prompt at once.
+func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
+	ended, err := h.reserve(id)
+	if !errors.Is(err, host.ErrBusy) || !h.lastRunEnded(ctx, id) {
+		return err
+	}
+	select {
+	case <-ended:
+	case <-ctx.Done():
+		return fmt.Errorf("harness: wait for the last run: %w", ctx.Err())
+	}
+	_, err = h.reserve(id)
+	return err
+}
+
+// lastRunEnded reports whether the Session's Record, read through the
+// Runner, says the last Run of the Session ended.
+func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
+	doc, err := h.runner.Record(ctx, id)
+	if err != nil {
+		return false
+	}
+	runs := doc.Runs
+	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
+}
+
+// unreserve gives back a reservation that no launch took over.
+func (h *Harness) unreserve(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.clearRun(id)
+	// [LIVENESS] the reservation counted a goroutine that will not run, and Close would wait for it.
+	h.runs.Done()
+}
+
+// runStarted marks the Run as the one in flight of the Session: the Run a
+// launch reserved for, or one the runtime started by itself with the messages
+// a Run left queued. A run_started the watch reads after its Run ended marks
+// nothing.
+// [CONCURRENCY] the launch and the watch read the same Run in two streams, in either order.
+func (h *Harness) runStarted(id string, run models.RunID) {
+	h.mu.Lock()
+	owner, ok := h.running[id]
+	switch {
+	case h.lastEnded[id] == run, ok && owner == run:
+		h.mu.Unlock()
+		return
+	case !ok:
+		h.ended[id] = make(chan struct{})
+	}
+	h.running[id] = run
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
+}
+
+// runEnded marks the Run of the Session as ended when it is the one in
+// flight: a run_ended read late never clears the mark of the Run that followed
+// it, nor of a launch that waits for its Run to start. An empty run is a
+// launched Run that never started.
+// [CONCURRENCY] the check of the Run in flight and its clear are one step under mu, so a late run_ended never clears the Run that followed.
+func (h *Harness) runEnded(id string, run models.RunID) {
+	h.mu.Lock()
+	if run != "" {
+		if h.lastEnded == nil {
+			h.lastEnded = map[string]models.RunID{}
+		}
+		h.lastEnded[id] = run
+	}
+	if owner, ok := h.running[id]; ok && owner == run {
+		h.clearRun(id)
+	}
+	h.mu.Unlock()
+	h.hub.send(contract.NoticeSessions)
+}
+
+// clearRun forgets the Run of the Session in flight; the caller holds mu.
+func (h *Harness) clearRun(id string) {
+	delete(h.running, id)
+	if ended, ok := h.ended[id]; ok {
+		close(ended)
+		delete(h.ended, id)
+	}
+}

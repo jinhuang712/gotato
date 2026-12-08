@@ -82,6 +82,7 @@ func New(cfg Config) (*Local, error) {
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),
 		ModelTools: l.modelTools,
 		Pin:        pinWith(reg),
+		Versions:   versionsWith(reg),
 		Describe:   describeWith(reg),
 		Tasks:      taskSource{l.sandbox},
 		Forget:     l.forget,
@@ -141,6 +142,18 @@ func pinWith(reg *registry.Registry) func(models.SessionID, string) (func(), err
 	return func(session models.SessionID, workspace string) (func(), error) {
 		_, release, err := reg.Pin(session, workspace)
 		return release, err
+	}
+}
+
+// versionsWith are the versions of the rules and skills a Session's Run is
+// pinned to.
+func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Versions {
+	return func(session models.SessionID) harness.Versions {
+		snap := reg.Held(session)
+		if snap == nil {
+			return harness.Versions{}
+		}
+		return harness.Versions{Rules: snap.RuleVersions, Skills: snap.SkillVersions}
 	}
 }
 

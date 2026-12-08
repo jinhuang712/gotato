@@ -363,13 +363,19 @@ func start(t *testing.T, cfg local.Config) *served {
 // and no Run is left.
 func (s *served) run(session, text string, model *testkit.FakeModel, calls int) {
 	s.t.Helper()
-	if err := s.client.Prompt(context.Background(), session, contract.Prompt{Text: text}); err != nil {
-		s.t.Fatalf("Prompt %q: %v", text, err)
+	s.prompt(session, contract.Prompt{Text: text}, model, calls)
+}
+
+// prompt is run for a Prompt that says more than its text.
+func (s *served) prompt(session string, p contract.Prompt, model *testkit.FakeModel, calls int) {
+	s.t.Helper()
+	if err := s.client.Prompt(context.Background(), session, p); err != nil {
+		s.t.Fatalf("Prompt %q: %v", p.Text, err)
 	}
 	deadline := time.Now().Add(waitFor)
 	for model.Calls() < calls || s.local.Leases().Runs > 0 {
 		if time.Now().After(deadline) {
-			s.t.Fatalf("after %q: %d model calls and %d Runs, want %d and 0", text, model.Calls(), s.local.Leases().Runs, calls)
+			s.t.Fatalf("after %q: %d model calls and %d Runs, want %d and 0", p.Text, model.Calls(), s.local.Leases().Runs, calls)
 		}
 		time.Sleep(pollEvery)
 	}

@@ -355,6 +355,8 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 		"the notice continue, after a reply with no text":  core.TruncatedContinuationText,
 		"the notice continue, after a reply cut mid-text":  core.TruncatedContinuationMidText,
 		"the notice model_changed":                         changed.Text,
+		"the notice rules_changed":                         postoffice.RulesChanged("s1", "*the path*", "*added, changed or removed*").Text,
+		"the notice skill_changed":                         postoffice.SkillChanged("s1", "*the name*", "*changed or removed*").Text,
 		"the result of a call that an Instance's stop cut": record.StoppedToolResult,
 	} {
 		says(t, "the page, of "+name+",", page, `"`+text+`"`)

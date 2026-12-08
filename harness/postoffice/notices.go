@@ -23,6 +23,23 @@ const NoticeSessionRewound = "session_rewound"
 // [CONTRACT] the text is public, and the page of notices quotes it.
 const sessionRewoundText = "The conversation went back to this point, and what followed it is not shown. Files and other things that tool calls changed after this point were not changed back."
 
+// The kinds of the notices that tell a model its configuration changed
+// between two Runs: a rule file, and a skill whose text its Context holds.
+const (
+	NoticeRulesChanged = "rules_changed"
+	NoticeSkillChanged = "skill_changed"
+)
+
+// Change is what happened to a rule file or a skill between two Runs.
+type Change string
+
+// The changes of a rule file or a skill.
+const (
+	Added   Change = "added"
+	Changed Change = "changed"
+	Removed Change = "removed"
+)
+
 // runStoppedText is what a model reads of a stopped Run: what happened, and
 // no advice.
 // [CONTRACT] the text is public and the maintainer chose it; the Records of earlier conversations hold it, and the page of notices quotes it.
@@ -73,6 +90,14 @@ var table = []Row{
 		When: "the model of the Run about to start is not the one that wrote the replies above",
 	},
 	{
+		Kind: NoticeRulesChanged, Writer: WriterHarness,
+		When: "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
+	},
+	{
+		Kind: NoticeSkillChanged, Writer: WriterHarness,
+		When: "a skill whose text the Context holds was changed or removed since the Session's last Run",
+	},
+	{
 		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
 		When: "a Run ended as canceled",
 	},
@@ -100,6 +125,22 @@ func ModelChanged(sessionID, wrote, now string) (Letter, bool) {
 		". The replies above were written by " + wrote + ", which was shown the results of its tool calls in full; " +
 		"a result may be shown differently now."
 	return Letter{SessionID: sessionID, Kind: NoticeModelChanged, Text: text}, true
+}
+
+// RulesChanged builds the letter that tells the model of the Run about to
+// start what happened to the rule file at path since the Session's last Run
+// began. The Agent may have changed the file itself in that Run, so the text
+// does not say that the change came after the replies.
+func RulesChanged(sessionID, path string, change Change) Letter {
+	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged,
+		Text: "The rules in " + path + " were " + string(change) + " during this conversation. The replies above were given the earlier rules, which said something else; your instructions hold the current rules."}
+}
+
+// SkillChanged builds the letter that tells the model of the Run about to
+// start what happened to a skill it loaded.
+func SkillChanged(sessionID, name string, change Change) Letter {
+	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged,
+		Text: "The skill " + name + " was " + string(change) + " after you loaded it, so its text above is out of date."}
 }
 
 // RunStopped builds the letter that tells the model of a Session's next Run

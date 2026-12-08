@@ -13,33 +13,36 @@ import (
 
 // goBack takes the Session back to before an earlier message, and writes the
 // notices of the Run about to start on model: another model wrote the replies
-// above it, and what the tools changed since stays changed. The caller holds
-// the Session's reservation.
-func (h *Harness) goBack(ctx context.Context, id, before, model string) error {
+// above it, and what the tools changed since stays changed. It returns the
+// encoded Versions the Messages above were written with (givenAbove). The
+// caller holds the Session's reservation.
+func (h *Harness) goBack(ctx context.Context, id, before, model string) (given string, err error) {
 	if err := h.closeStop(ctx, id); err != nil {
-		return err
+		return "", err
 	}
 	rewound, err := h.runner.Rewind(ctx, host.RewindRequest{
 		SessionID: id, Before: models.MessageID(before),
-		// The notice a Run left behind was sent may name a model that no longer follows.
-		DropNotices: []string{postoffice.NoticeModelChanged},
+		// The notice a Run left behind was sent may name a model, or a change of a rule or a skill, that no longer follows.
+		DropNotices: []string{postoffice.NoticeModelChanged, postoffice.NoticeRulesChanged, postoffice.NoticeSkillChanged},
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	events, err := h.runner.Events(ctx, id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if letter, changed := postoffice.ModelChanged(id, wroteAbove(rewound, events), model); changed {
 		if err := h.office.Send(ctx, letter); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if letter, changed := postoffice.SessionRewound(id, rewound, events); changed {
-		return h.office.Send(ctx, letter)
+		if err := h.office.Send(ctx, letter); err != nil {
+			return "", err
+		}
 	}
-	return nil
+	return givenAbove(rewound, events), nil
 }
 
 // wroteAbove returns the model that wrote the last reply the Context holds

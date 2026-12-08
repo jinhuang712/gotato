@@ -1,0 +1,138 @@
+package local_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// skillText is a SKILL.md of name whose instructions are body.
+func skillText(name, body string) string {
+	return "---\nname: " + name + "\ndescription: The " + name + " skill.\n---\n" + body + "\n"
+}
+
+// configNotices returns the notices of a changed configuration in a request.
+func configNotices(request models.ModelRequest) []string {
+	var out []string
+	for _, message := range request.Messages {
+		text := models.TextOf(message)
+		if message.Role == models.RoleNotice && (strings.HasPrefix(text, "<system:rules_changed>") || strings.HasPrefix(text, "<system:skill_changed>")) {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+// A rule file or a loaded skill that changed between two Runs is told to the
+// model of the next Run once, also when another Daemon starts that Run. A
+// skill the model never loaded is not told, nor is a Run with no change.
+func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
+		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"),
+	)
+	cfg, workspace := desk(t, model)
+	rules := filepath.Join(workspace, "AGENTS.md")
+	skill := func(name string) string { return filepath.Join(workspace, ".gotato", "skills", name, "SKILL.md") }
+	for _, name := range []string{"note", "other"} {
+		if err := os.MkdirAll(filepath.Dir(skill(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, skill(name), skillText(name, "first"))
+	}
+	s := start(t, cfg)
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	var told []string
+	next := func(step string, calls int, want ...string) {
+		t.Helper()
+		s.run(session.ID, step, model, calls)
+		told = append(told, want...)
+		requests := model.Requests()
+		if got := configNotices(requests[len(requests)-1]); !slices.Equal(got, told) {
+			t.Fatalf("%s: the model read\n%q\nwant\n%q", step, got, told)
+		}
+	}
+	next("the first Run", 2)
+	write(t, skill("other"), skillText("other", "the second text"))
+	next("a skill that was not loaded changed", 3)
+	write(t, rules, "Write every note in French.\n")
+	write(t, skill("note"), skillText("note", "the second text"))
+	s.close()
+	s = start(t, cfg)
+	defer func() { s.close() }()
+	next("a rule and a loaded skill changed, and the Daemon", 4,
+		"<system:rules_changed>The rules in "+rules+" were changed during this conversation. The replies above were given the earlier rules, which said something else; your instructions hold the current rules.</system:rules_changed>",
+		"<system:skill_changed>The skill note was changed after you loaded it, so its text above is out of date.</system:skill_changed>")
+	next("nothing changed", 5)
+	if err := os.Remove(rules); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Dir(skill("note"))); err != nil {
+		t.Fatal(err)
+	}
+	next("the rule and the skill were removed", 6,
+		"<system:rules_changed>The rules in "+rules+" were removed during this conversation. The replies above were given the earlier rules, which said something else; your instructions hold the current rules.</system:rules_changed>",
+		"<system:skill_changed>The skill note was removed after you loaded it, so its text above is out of date.</system:skill_changed>")
+}
+
+// A Session that goes back to before a change is told of it again, since the
+// notice was left behind and the Context holds the skill's earlier text. Going
+// back once more writes the notices anew and not a second time.
+func TestGoingBackTellsAChangeLeftBehind(t *testing.T) {
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(call(t, "call-1", contract.ToolLoadSkill, contract.LoadSkillArgs{Name: "note"})),
+		testkit.Text("one"), testkit.Text("two"), testkit.Text("three"), testkit.Text("four"), testkit.Text("five"), testkit.Text("six"),
+	)
+	cfg, workspace := desk(t, model)
+	skill := filepath.Join(workspace, ".gotato", "skills", "note", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(skill), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, skill, skillText("note", "first"))
+	s := start(t, cfg)
+	defer s.close()
+	session, err := s.client.NewSession(context.Background(), contract.NewSession{Workspace: workspace})
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	// told checks how many notices of a change the last request held.
+	told := func(step string, want int) {
+		t.Helper()
+		request, _ := model.LastRequest()
+		if got := configNotices(request); len(got) != want {
+			t.Fatalf("%s: the model read %d notices of a change, want %d:\n%q", step, len(got), want, got)
+		}
+	}
+	// back sends text in place of the message before.
+	back := func(text, before string, calls int) {
+		t.Helper()
+		request, _ := model.LastRequest()
+		at := slices.IndexFunc(request.Messages, func(m models.Message) bool { return m.Role == models.RoleUser && models.TextOf(m) == before })
+		if at < 0 {
+			t.Fatalf("the last request held no message %q", before)
+		}
+		s.prompt(session.ID, contract.Prompt{Text: text, Before: string(request.Messages[at].ID)}, model, calls)
+	}
+	s.run(session.ID, "first", model, 2)
+	s.run(session.ID, "second", model, 3)
+	write(t, filepath.Join(workspace, "AGENTS.md"), "Write every note in French.\n")
+	write(t, skill, skillText("note", "the second text"))
+	s.run(session.ID, "third", model, 4)
+	told("after the change", 2)
+	back("another second", "second", 5)
+	told("back to before the change", 2)
+	back("a third second", "another second", 6)
+	told("back once more", 2)
+	s.run(session.ID, "go on", model, 7)
+	told("the next Run", 2)
+}

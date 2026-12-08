@@ -26,7 +26,10 @@ type ruleText struct {
 
 // build reads the files a scan found and compiles them into a Snapshot.
 func build(workspace string, sc *scan) *Snapshot {
-	snap := &Snapshot{Workspace: workspace, Folders: sc.folders, bodies: map[string]string{}, stamp: sc.stamp()}
+	snap := &Snapshot{
+		Workspace: workspace, Folders: sc.folders, bodies: map[string]string{}, stamp: sc.stamp(),
+		RuleVersions: map[string]string{}, SkillVersions: map[string]string{},
+	}
 	snap.Problems = append(snap.Problems, sc.problems...)
 	var rules []ruleText
 	for _, f := range sc.rules {
@@ -38,6 +41,7 @@ func build(workspace string, sc *scan) *Snapshot {
 		}
 		rules = append(rules, rule)
 		snap.Rules = append(snap.Rules, rule.Rule)
+		snap.RuleVersions[rule.Path] = versionOf(rule.text)
 	}
 	snap.addSkills(sc.skills)
 	snap.Instruction, snap.Blocks = render(workspace, rules, snap.Folders, snap.Skills)
@@ -45,6 +49,15 @@ func build(workspace string, sc *scan) *Snapshot {
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
 	return snap
+}
+
+// versionBytes is how much of a text's SHA-256 its version keeps.
+const versionBytes = 6
+
+// versionOf is a short version of text, which changes when text does.
+func versionOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:versionBytes])
 }
 
 // readRule reads at most maxRuleBytes of a rule file, cut at a whole
@@ -106,6 +119,7 @@ func (s *Snapshot) addSkills(files []found) {
 	}
 	for _, skill := range byName {
 		s.Skills = append(s.Skills, skill)
+		s.SkillVersions[skill.Name] = versionOf(s.bodies[skill.Name])
 	}
 	sort.Slice(s.Skills, func(i, j int) bool { return s.Skills[i].Name < s.Skills[j].Name })
 }

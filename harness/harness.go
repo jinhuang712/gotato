@@ -49,6 +49,9 @@ type Config struct {
 	// Pin is called when a Run is admitted, before it starts, and its release
 	// when the Run ends.
 	Pin func(session models.SessionID, workspace string) (release func(), err error)
+	// Versions are the rules and skills of the Run a Session is pinned for.
+	// Nil tells no model of a change to them.
+	Versions func(session models.SessionID) Versions
 	// Describe fills the rules, skills and problems of a Catalog for a
 	// workspace. Nil is none.
 	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)

@@ -2,8 +2,6 @@ package harness
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -67,14 +65,6 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, contract.Sent{Queued: false})
 }
 
-// isRunning reports whether a Run of the Session is in flight here.
-func (h *Harness) isRunning(id string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	_, running := h.running[id]
-	return running
-}
-
 // startRun starts a Run of the Session in a goroutine of the Harness and
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
@@ -106,12 +96,16 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		h.unreserve(id)
 		return err
 	}
-	if err := h.noteBefore(ctx, id, f, model, p.Before); err != nil {
+	versions, err := h.noteBefore(ctx, id, f, model, p.Before)
+	if err != nil {
 		release()
 		h.unreserve(id)
 		return err
 	}
 	update := h.titleUpdate(id, p.Text)
+	if versions != "" {
+		update[contract.SessionVersions] = versions
+	}
 	request := host.RunRequest{SessionID: id, Agent: agent, Prompt: p.Text, Update: update}
 	if err := h.launch(request, release); err != nil {
 		return err
@@ -169,114 +163,12 @@ func (h *Harness) launch(request host.RunRequest, release func()) error {
 	}
 }
 
-// runStarted marks the Run as the one in flight of the Session: the Run a
-// launch reserved for, or one the runtime started by itself with the messages
-// a Run left queued. A run_started the watch reads after its Run ended marks
-// nothing.
-// [CONCURRENCY] the launch and the watch read the same Run in two streams, in either order.
-func (h *Harness) runStarted(id string, run models.RunID) {
-	h.mu.Lock()
-	owner, ok := h.running[id]
-	switch {
-	case h.lastEnded[id] == run, ok && owner == run:
-		h.mu.Unlock()
-		return
-	case !ok:
-		h.ended[id] = make(chan struct{})
-	}
-	h.running[id] = run
-	h.mu.Unlock()
-	h.hub.send(contract.NoticeSessions)
-}
-
-// runEnded marks the Run of the Session as ended when it is the one in
-// flight: a run_ended read late never clears the mark of the Run that followed
-// it, nor of a launch that waits for its Run to start. An empty run is a
-// launched Run that never started.
-// [CONCURRENCY] the check of the Run in flight and its clear are one step under mu, so a late run_ended never clears the Run that followed.
-func (h *Harness) runEnded(id string, run models.RunID) {
-	h.mu.Lock()
-	if run != "" {
-		if h.lastEnded == nil {
-			h.lastEnded = map[string]models.RunID{}
-		}
-		h.lastEnded[id] = run
-	}
-	if owner, ok := h.running[id]; ok && owner == run {
-		h.clearRun(id)
-	}
-	h.mu.Unlock()
-	h.hub.send(contract.NoticeSessions)
-}
-
 // orDefaultError is err, or fallback when err is nil.
 func orDefaultError(err, fallback error) error {
 	if err == nil {
 		return fallback
 	}
 	return err
-}
-
-// reserve marks a Run of the Session as in flight, or refuses it.
-func (h *Harness) reserve(id string) (ended <-chan struct{}, err error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.draining {
-		return nil, host.ErrDraining
-	}
-	if _, running := h.running[id]; running {
-		return h.ended[id], host.ErrBusy
-	}
-	h.running[id] = ""
-	h.ended[id] = make(chan struct{})
-	h.runs.Add(1)
-	return nil, nil
-}
-
-// reserveOrWait reserves a Run of the Session. When the Run in flight has
-// already stored its run_ended, it waits for that Run to let go instead of
-// refusing: a Client that saw the end may send the next Prompt at once.
-func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
-	ended, err := h.reserve(id)
-	if !errors.Is(err, host.ErrBusy) || !h.lastRunEnded(ctx, id) {
-		return err
-	}
-	select {
-	case <-ended:
-	case <-ctx.Done():
-		return fmt.Errorf("harness: wait for the last run: %w", ctx.Err())
-	}
-	_, err = h.reserve(id)
-	return err
-}
-
-// lastRunEnded reports whether the Session's Record, read through the
-// Runner, says the last Run of the Session ended.
-func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
-	doc, err := h.runner.Record(ctx, id)
-	if err != nil {
-		return false
-	}
-	runs := doc.Runs
-	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
-}
-
-// unreserve gives back a reservation that no launch took over.
-func (h *Harness) unreserve(id string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.clearRun(id)
-	// [LIVENESS] the reservation counted a goroutine that will not run, and Close would wait for it.
-	h.runs.Done()
-}
-
-// clearRun forgets the Run of the Session in flight; the caller holds mu.
-func (h *Harness) clearRun(id string) {
-	delete(h.running, id)
-	if ended, ok := h.ended[id]; ok {
-		close(ended)
-		delete(h.ended, id)
-	}
 }
 
 // pin calls Config.Pin, and returns a release to call once.
@@ -294,21 +186,21 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 	return release, nil
 }
 
-// titleUpdate is the metadata a Run writes first: the title the Agent
-// reported, or the first line of the first prompt when the Session has none.
+// titleUpdate is the title a Run writes into the metadata first: the one the
+// Agent reported, or the first line of the first prompt when the Session has
+// none. It is empty, and never nil, when there is none to write.
 func (h *Harness) titleUpdate(id, text string) map[string]string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	f := h.sessions[id]
 	switch {
 	case f == nil:
-		return nil
 	case f.reported != "" && f.reported != f.title:
 		return f.titleMetadata(f.reported)
 	case f.title == "" && f.reported == "":
 		return map[string]string{contract.SessionTitle: firstLine(text)}
 	}
-	return nil
+	return map[string]string{}
 }
 
 // titleMore follows a first title that left part of its line out.
@@ -339,6 +231,9 @@ func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
 		f.model, f.effort, f.ran, f.here = model, effort, true, true
+		if versions, ok := update[contract.SessionVersions]; ok {
+			f.versions = versions
+		}
 		if title, ok := update[contract.SessionTitle]; ok {
 			f.title = title
 			if f.reported == title {

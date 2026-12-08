@@ -39,6 +39,8 @@ type facts struct {
 	// here says this Harness admitted a Run of the Session, so its watch
 	// writes the notice of a stopped one.
 	here bool
+	// versions are the encoded Versions of the Session's last Run.
+	versions string
 }
 
 // shownTitle is the title the list shows.
@@ -56,6 +58,7 @@ func factsOf(metadata map[string]string, runs int) facts {
 		model:     model,
 		effort:    effort,
 		byPerson:  metadata[contract.SessionTitleBy] == contract.TitleByPerson,
+		versions:  metadata[contract.SessionVersions],
 	}
 }
 
