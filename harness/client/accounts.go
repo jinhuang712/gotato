@@ -76,8 +76,8 @@ func (c *Client) SoftCeilings(ctx context.Context) (contract.SoftCeilings, error
 	return out, err
 }
 
-// SuggestSoftCeilings is SoftCeilings with the sizes that would have cost the
-// person less.
+// SuggestSoftCeilings is SoftCeilings with the sizes that would have served
+// the person better.
 func (c *Client) SuggestSoftCeilings(ctx context.Context) (contract.SoftCeilings, error) {
 	var out contract.SoftCeilings
 	err := c.call(ctx, http.MethodGet, contract.RouteSoftCeilings+"?suggest=true", nil, &out)

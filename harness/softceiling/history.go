@@ -1,5 +1,6 @@
-// Package softceiling works out the soft ceiling at which a person's own work
-// would have cost least. It reads the Events of their Sessions, measures what
+// Package softceiling works out the soft ceiling that best balances what a
+// person's own work would have cost and how often it would have been compacted.
+// It reads the Events of their Sessions, measures what
 // the model reads again after a compaction, and plays the requests again at
 // each size with the model's prices. It asks nobody for a number, and keeps
 // counts alone, none of the text.

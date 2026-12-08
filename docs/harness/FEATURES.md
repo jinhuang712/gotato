@@ -39,7 +39,7 @@ Features
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── ✅ F4.4: Layers — Global and Workspace rules add up, a Workspace skill replaces a Global one of its name, and a Folder's rules are listed for the model to read
 │   ├── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
-│   └── 🚧 F4.7: A suggested size to compact at — where the person's own work would have cost least, worked out from their stored conversations; what more compactions cost in quality is not measured
+│   └── 🚧 F4.7: A suggested size to compact at — the best balance of cost and compactions for the person's own work, worked out from their stored conversations; what more compactions cost in quality is not measured
 ├── ✅ F6: Headless command — the harness with no window
 │   └── ✅ F6.1: One prompt in and events out — a Client of the Daemon with a contract: the answer as text or each event as JSON, a conversation kept and gone on with, flags for the model, and exit codes
 └── ⬜ F7: Remote and extensions — beyond one machine and the built-in tools

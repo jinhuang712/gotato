@@ -34,8 +34,8 @@ type Backend interface {
 	// SetDefault makes a model the default of a new conversation.
 	SetDefault(ctx context.Context, model string) error
 	// SoftCeilings says past which size each model's conversations are
-	// compacted, and SuggestSoftCeilings also which size would have cost the
-	// person less.
+	// compacted, and SuggestSoftCeilings also which size would have served
+	// the person better.
 	SoftCeilings(ctx context.Context) (contract.SoftCeilings, error)
 	SuggestSoftCeilings(ctx context.Context) (contract.SoftCeilings, error)
 	// SetSoftCeiling states that size for a model.

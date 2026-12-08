@@ -9,7 +9,7 @@ Some models charge a higher rate for the whole request once its prompt passes a 
 - The runtime keeps two lines. The ceiling guards a failure and compacts before any model call. The soft ceiling guards a cost and never cuts a Run short.
 - Past the soft ceiling, a Session compacts as soon as its Run ends: its reply is out, and nobody waits for the Session. A message that arrives meanwhile cancels that compaction and is served first, and its Run compacts before its first call instead.
 - The soft ceiling is the Agent's own, else the model's first price tier, a model fact that a catalog fills, else 400K tokens where the ceiling is higher.
-- A value worked out from a person's own work, the one at which that work costs least, is suggested to the person once it is known to within 25%, and counts only when they take it. Its confidence decides whether it is suggested, and is no term of what gives it.
+- A value worked out from a person's own work, the one that best balances what that work costs and how often it is compacted, is suggested to the person once it is known to within 25%, and counts only when they take it. Its confidence decides whether it is suggested, and is no term of what gives it.
 - It lives in the compaction policy, the default Trigger and the host's warm copy, so every host has it and the harness sets nothing.
 - With a soft ceiling, the Segments' budget is half of it, so the Segments alone never keep the Context past it.
 
@@ -18,6 +18,8 @@ Some models charge a higher rate for the whole request once its prompt passes a 
 - A Trigger in the harness alone: a second place would decide when to compact, and another host would lack it.
 - The same number of tokens, or share of the window, for every model: it follows no model's prices.
 - The size at which a Session costs least as the default: it moves from about 140K to 350K tokens with how much the model reads again after a compaction, which differs from one person's work to another's, and a limit set too low costs far more than one set too high.
+- The size at which a person's work costs least as the suggestion: the cost is flat around it and the compactions are not, so it buys the last part of the saving with about half of the added compactions.
+- Cost plus the time of a compaction at a price an hour, or cost times time: the first asks the person for a number, and the second hides one.
 - Compaction mid-Run past the soft ceiling: it would cut work short for a cost, which a limit never does (decision 038).
 
 ## Consequences

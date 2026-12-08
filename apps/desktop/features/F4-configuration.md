@@ -15,9 +15,9 @@ Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Setti
 
 A window that starts with nothing connected opens on Models, once. The page offers **Continue with ChatGPT** beside adding a provider's key, says that a sign-in waits for the browser and how it ended, and leads to a conversation once a model is connected. The harness does the sign-in, and it has no sign-out.
 
-The harness works out at which size the person's conversations with a model would have cost them least ([F4.7: A suggested size to compact at](../../../docs/harness/features/F4-configuration.md#f47-a-suggested-size-to-compact-at)), and the window suggests it in two places:
+The harness works out which size best balances cost and compactions for the person's conversations with a model ([F4.7: A suggested size to compact at](../../../docs/harness/features/F4-configuration.md#f47-a-suggested-size-to-compact-at)), and the window suggests it in two places:
 
-- **A hint over the composer** asks, in an open conversation at rest, whether to compact at that size, and says what it would have saved and how many more compactions it brings. One click takes it. Put away, it does not come back for that model.
+- **A hint over the composer** asks, in an open conversation at rest, whether to compact at that size, and says in percent what it would have changed in cost, time and compactions. One click takes it. Put away, it does not come back for that model.
 - **The Compaction page** shows the size of each model, takes a suggested one or gives the default back, and says how many compactions a suggestion still needs. Its switch turns the suggestions off; they are on by default.
 
 The window asks for a suggestion when a Run ends, at most once an hour, and when the page opens, so it costs nothing at start.

@@ -14,9 +14,8 @@ const (
 	LeastTokens = 50_000
 	roundTokens = 50_000
 	gridTokens  = 10_000
-	// surePart is how far off the best size may be, as a part of it, for a
-	// suggestion: the cost is flat around the best size, so one this far off
-	// still costs about the least.
+	// surePart is how far off the size may be, as a part of it, for a
+	// suggestion: around it the cost changes slowly.
 	surePart = 0.25
 	// leastSaving is the smallest saving worth a suggestion: less is inside
 	// what the replay may be off by.
@@ -48,16 +47,15 @@ type Model struct {
 	// minutes.
 	Retention time.Duration
 	// CeilingTokens is the size past which a conversation is compacted at
-	// once, and SoftCeilingTokens the one in force when a Run ends, 0 for
-	// none.
+	// once, and SoftCeilingTokens the default past which it is when a Run
+	// ends, 0 for none.
 	CeilingTokens, SoftCeilingTokens int
 }
 
-// Suggest is the soft ceiling at which the person's work on the model would
-// have cost least, rounded up, since one set too low costs more than one set
-// too high. It is nil when that size is not known to within surePart, when it
-// is the one in force, and when it would save too little, or might save
-// nothing.
+// Suggest is the soft ceiling that best balances what the person's work on the
+// model would have cost against how often it would have been compacted, rounded
+// up. It is nil when that size is not known to within surePart, when it is the
+// one in force, and when it would save too little, or might save nothing.
 func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeiling {
 	if !again.sure() || m.CeilingTokens < LeastTokens {
 		return nil
@@ -67,30 +65,32 @@ func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeil
 		return nil
 	}
 	low, high := max(0, again.mean-again.half), again.mean+again.half
-	best, least, most := w.best(again.mean), w.best(low), w.best(high)
-	if math.IsInf(most, 1) || (most-least)/2 > surePart*best {
+	size := w.balance(again.mean)
+	atLow, atHigh := w.balance(low), w.balance(high)
+	if math.IsInf(max(size, atLow, atHigh), 1) || math.Abs(atHigh-atLow)/2 > surePart*size {
 		return nil
 	}
-	now := m.SoftCeilingTokens
-	if now <= 0 || now > m.CeilingTokens {
-		now = m.CeilingTokens
-	}
-	size := int(math.Ceil(best/roundTokens)) * roundTokens
-	if size == now || size > m.CeilingTokens {
+	size = math.Ceil(size/roundTokens) * roundTokens
+	if size == w.now() || size > float64(m.CeilingTokens) {
 		return nil
 	}
+	then, now := w.play(size, again.mean), w.play(w.now(), again.mean)
 	saves := func(reread float64) float64 {
-		return 1 - w.play(float64(size), reread).dollars/w.play(float64(now), reread).dollars
+		return less(w.play(size, reread).dollars, w.play(w.now(), reread).dollars)
 	}
-	if saves(again.mean) < leastSaving || saves(low) <= 0 || saves(high) <= 0 {
+	// With no compaction at the size in force, how many more there would be is no share of anything.
+	if now.compactions == 0 || saves(again.mean) < leastSaving || saves(low) <= 0 || saves(high) <= 0 {
 		return nil
 	}
 	return &contract.SuggestedCeiling{
-		Tokens: size, Saves: saves(again.mean),
-		Compactions:    w.play(float64(size), again.mean).compactions,
-		CompactionsNow: w.play(float64(now), again.mean).compactions,
+		Tokens: int(size), CostLess: less(then.dollars, now.dollars),
+		TimeMore:        -less(w.requests(then, again.mean), w.requests(now, again.mean)),
+		CompactionsMore: -less(float64(then.compactions), float64(now.compactions)),
 	}
 }
+
+// less is how much less then is than now, as a share of now.
+func less(then, now float64) float64 { return 1 - then/now }
 
 // work is the person's work on one model, as rows of requests that go on from
 // one another, with the mean of what a request adds and gets.
@@ -98,6 +98,7 @@ type work struct {
 	model     Model
 	front     float64
 	rows      [][]played
+	count     int
 	step, out float64
 }
 
@@ -122,14 +123,13 @@ func workOn(histories []History, m Model) work {
 	for _, h := range histories {
 		w.add(h)
 	}
-	count := 0
 	for _, row := range w.rows {
 		for _, r := range row {
 			w.step, w.out = w.step+r.step, w.out+r.out
-			count++
+			w.count++
 		}
 	}
-	w.step, w.out = max(1, w.step/float64(max(count, 1))), w.out/float64(max(count, 1))
+	w.step, w.out = max(1, w.step/float64(max(w.count, 1))), w.out/float64(max(w.count, 1))
 	return w
 }
 
@@ -172,26 +172,77 @@ func (w *work) stepOf(r, before request, since int) float64 {
 	return max(0, r.prompt-before.prompt)
 }
 
-// best is the size, in tokens, at which the work costs least when a
-// compaction makes the model read reread tokens again. Each size is read with
-// its two neighbors, since the replay jumps a little from one to the next. It
-// is infinite when no size holds what a compaction leaves.
-func (w work) best(reread float64) float64 {
-	var sizes, dollars []float64
+// now is the size in force: the soft ceiling, or the ceiling with none.
+func (w work) now() float64 {
+	if soft := w.model.SoftCeilingTokens; soft > 0 && soft <= w.model.CeilingTokens {
+		return float64(soft)
+	}
+	return float64(w.model.CeilingTokens)
+}
+
+// balance is the size, in tokens, between the cheapest one and the one in
+// force, that gets the most of what the cheapest would save for the least of
+// the compactions it would add, each as a share. What a compaction costs in time
+// and in quality is not known, and it is the same for each of them, so the
+// shares need neither. It is infinite when no size holds what a compaction
+// leaves.
+func (w work) balance(reread float64) float64 {
+	sizes := w.curve(reread)
+	cheapest := point{size: math.Inf(1), dollars: math.Inf(1)}
+	for _, p := range sizes {
+		if p.dollars < cheapest.dollars {
+			cheapest = p
+		}
+	}
+	now := w.play(w.now(), reread)
+	saved, added := now.dollars-cheapest.dollars, cheapest.compactions-float64(now.compactions)
+	if cheapest.size >= w.now() || saved <= 0 || added <= 0 {
+		// Nothing is weighed: the cheapest size adds no compactions, or there is nothing to save.
+		return cheapest.size
+	}
+	best, most := cheapest.size, math.Inf(-1)
+	for _, p := range sizes {
+		score := (now.dollars-p.dollars)/saved - (p.compactions-float64(now.compactions))/added
+		if p.size >= cheapest.size && p.size <= w.now() && score > most {
+			best, most = p.size, score
+		}
+	}
+	return best
+}
+
+// point is what the work comes to at one size.
+type point struct{ size, dollars, compactions float64 }
+
+// curve plays the work at every size that holds what a compaction leaves. Each
+// is read with its two neighbors, since the replay jumps a little from one to
+// the next.
+func (w work) curve(reread float64) []point {
+	var played []point
 	for size := float64(LeastTokens); size <= float64(w.model.CeilingTokens); size += gridTokens {
 		// [IMPORTANT] at a size that what a compaction leaves may pass by itself, every Run would compact again, for nothing.
 		if w.front+size*mergePast+tailTokens+reread >= size {
 			continue
 		}
-		sizes, dollars = append(sizes, size), append(dollars, w.play(size, reread).dollars)
+		b := w.play(size, reread)
+		played = append(played, point{size, b.dollars, float64(b.compactions)})
 	}
-	best, least := math.Inf(1), math.Inf(1)
-	for i, size := range sizes {
-		if near := meanOf(dollars[max(i-1, 0):min(i+2, len(dollars))]); near < least {
-			best, least = size, near
+	out := make([]point, len(played))
+	for i, p := range played {
+		near := played[max(i-1, 0):min(i+2, len(played))]
+		out[i].size = p.size
+		for _, n := range near {
+			out[i].dollars += n.dollars / float64(len(near))
+			out[i].compactions += n.compactions / float64(len(near))
 		}
 	}
-	return best
+	return out
+}
+
+// requests is how many requests a bill stands for: those of the work, and those
+// that read again after each compaction. A request takes about as long at every
+// size, so they stand for the time.
+func (w work) requests(b bill, reread float64) float64 {
+	return float64(w.count) + float64(b.compactions)*reread/w.step
 }
 
 // bill is what a replay of the work came to.

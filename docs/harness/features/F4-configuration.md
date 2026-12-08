@@ -7,7 +7,7 @@ F4: Configuration
 ├── F4.3: Rules — instructions every request carries
 ├── F4.4: Layers — Global, Workspace and Folder
 ├── F4.5: RCU hot reload at the next Run — atomic snapshot swap with connection draining
-└── F4.7: A suggested size to compact at — where the person's own work would have cost least
+└── F4.7: A suggested size to compact at — the best balance of cost and compactions for the person's own work
 ```
 
 The configuration is plain files on disk plus environment defaults: which models answer, which skills and rules apply, which services a web search asks ([F3.12: Search and read the web](F3-tools.md#f312-search-and-read-the-web)), and which MCP servers connect. The person edits files directly; the Daemon's RCU `Service Registry` compares the files when a Run is admitted, with no reload command and no watcher. The view that shows it is the window's, in [F4: Configuration](../../../apps/desktop/features/F4-configuration.md).
@@ -117,27 +117,29 @@ The `Service Registry` maintains the compiled rules, skills, and MCP server cata
 
 ## F4.7: A suggested size to compact at
 
-A lower soft ceiling makes each request cheaper and compactions more frequent, and each compaction makes the model read some files again. For each model it offers, the Daemon works out the size at which the person's own work would have cost least, and a Client suggests it. Nobody is asked for a number.
+A lower soft ceiling makes each request cheaper and compactions more frequent, and each compaction makes the model read some files again. For each model it offers, the Daemon works out the size that best balances the two for the person's own work, and a Client suggests it. Nobody is asked for a number.
 
 1. It reads the stored Events of the newest 500 conversations, apart from the short ones, and keeps counts alone, none of the text.
 2. It measures what a compaction makes the model read again: the tool results on files and pages the model had seen before, in the 20 requests after a compaction, beyond the usual.
 3. It plays the person's requests again at each size, with the model's prices, its prompt cache and the runtime's own way to compact.
-4. It suggests the cheapest size, rounded up to a multiple of 50K tokens, since a size too low costs more than one too high.
+4. Between the size in force and the cheapest one, it takes the size that gets the most of what the cheapest would save for the least of the compactions it would add, each as a share, and rounds it up to a multiple of 50K tokens.
+
+The time spent reading files again grows with the compactions, so it counts through them and is no third term. The two shares weigh the same, which is a choice. In return the size needs neither the price of an hour nor the length of a compaction.
 
 A size is suggested only when all of these hold:
 
 - It rests on at least 20 compactions, of more than one conversation.
-- It is known to within 25%. The cost is flat around the cheapest size, so one that far off costs at most 3.5% more.
+- It is known to within 25%.
 - It saves at least 5%, and it still saves at both ends of what the measure allows.
 - The model has prices, and the person has stated no size for it.
 
-A suggestion changes nothing by itself. The person takes it, and it is written as `soft_ceiling_tokens` in `models.json` and counts at the next Run. `GET /daemon/v1/models/soft-ceilings` answers the size in force for each model, and with `?suggest=true` the suggested one; `POST` on the same route states a size or takes it away.
+A suggestion changes nothing by itself. The person takes it, and it is written as `soft_ceiling_tokens` in `models.json` and counts at the next Run. `GET /daemon/v1/models/soft-ceilings` answers the size in force for each model, and with `?suggest=true` the suggested one with what it changes in cost, time and compactions, each as a share; `POST` on the same route states a size or takes it away.
 
-Worked out on 2026-12-08 from another agent tool's records of work on this repository, 23 conversations with 89 compactions: a compaction made the model read 23K tokens again, give or take 11K. That suggests 200K for Claude Opus 5.5, 12% cheaper with 303 compactions where there would be 149. It suggests nothing for Claude Fable 5.2, which would save under 5%, nor for Claude Haiku 5.5, whose 100K is already the cheapest. Three things are not known: the same numbers for Gotato's own conversations, which are too few so far; what a task loses in quality when it is compacted twice as often; and the cost of a pause during which the Daemon ended, since the calculation takes it to stay alive.
+Worked out on 2026-12-08 from another agent tool's records of work on this repository, 23 conversations with 91 compactions: a compaction made the model read 24K tokens again, give or take 12K. That suggests 300K for Claude Opus 5.5, at which the work costs 6% less, takes 3% more time and is compacted 32% more often. Across the whole range of what is read again the balance moves only from 270K to 290K, where the cheapest size moves from 140K to 220K. Nothing is suggested for Claude Fable 5.2, which would save 3%, nor for Claude Haiku 5.5, whose 100K is already the balance. The time is counted high: it takes each request that reads again to read little. Three things are not known: the same numbers for Gotato's own conversations, which are too few so far; what a task loses in quality when it is compacted more often; and the cost of a pause during which the Daemon ended, since the calculation takes it to stay alive.
 
 - **Why**:
   - [064: Past the soft ceiling, compact when a Run ends](../../runtime/plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)
 
 **Stories** (1):
 
-- The person works in long conversations for some weeks, is told which size would have cost them less and by how much, and takes it with one click.
+- The person works in long conversations for some weeks, is told which size would have served them better and what it changes, and takes it with one click.

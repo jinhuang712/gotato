@@ -3,6 +3,7 @@ package window
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -35,8 +36,16 @@ func newCompactSizes() compactSizes {
 // the person lets the window suggest one. It asks nothing as the window opens,
 // since the Daemon reads the stored conversations to answer.
 func (a *App) followSizes() {
-	ui.Watch(a.running, func(now, was bool) {
-		if was && !now && a.prefs.Peek().SuggestSize && a.cfg.Now().Sub(a.sizes.asked) >= sizesEvery {
+	opened := a.cfg.Now()
+	// The end is read by its time: a short Run may start and end before the window looks.
+	ended := func() time.Time {
+		if cv := a.conv(); cv != nil {
+			return cv.state().Run().EndedAt
+		}
+		return time.Time{}
+	}
+	ui.Watch(ended, func(at, _ time.Time) {
+		if at.After(opened) && a.prefs.Peek().SuggestSize && a.cfg.Now().Sub(a.sizes.asked) >= sizesEvery {
 			a.loadSizes()
 		}
 	})
@@ -116,7 +125,7 @@ func (a *App) sizeHint() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.Text(sizeQuestion(a.modelName(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
-					ui.Text("Your "+sizeReason(*size.Suggested)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
+					ui.Text("On your past conversations: "+sizeReason(*size.Suggested)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
 					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
 						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
 					})
@@ -147,19 +156,11 @@ func sizeQuestion(name string, size contract.SoftCeiling) string {
 	return question + "?"
 }
 
-// sizeReason says what the size would have saved, and at what price, as the
-// rest of a sentence.
+// sizeReason says in percent what the size would have changed in the person's
+// past conversations.
 func sizeReason(c contract.SuggestedCeiling) string {
-	return fmt.Sprintf("past conversations would have cost about %.0f%% less, with %s instead of %d.",
-		c.Saves*percent, compactions(c.Compactions), c.CompactionsNow)
-}
-
-// compactions counts compactions.
-func compactions(n int) string {
-	if n == 1 {
-		return "1 compaction"
-	}
-	return fmt.Sprintf("%d compactions", n)
+	reason := fmt.Sprintf("cost %+.0f%%, time %+.0f%%, compactions %+.0f%%", -c.CostLess*percent, c.TimeMore*percent, c.CompactionsMore*percent)
+	return strings.ReplaceAll(reason, "-", "\u2212")
 }
 
 // compactionPage builds the page of the sizes: the switch of the suggestions,
@@ -189,7 +190,7 @@ func (a *App) compactionPage() {
 // suggestNote says what a suggestion is worked out from, and how far that is
 // while it is not enough. A binding that calls it follows the sizes.
 func (a *App) suggestNote() string {
-	const from = "The size at which your own past conversations would have cost least."
+	const from = "Balances cost and compactions, from your past conversations."
 	sizes := a.sizes.now.Get()
 	if sizes.Compactions >= sizes.NeedsCompactions {
 		return from
@@ -211,7 +212,7 @@ func (a *App) sizeRow(size contract.SoftCeiling) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			a.value(sizeInForce(size)).Style(s.FontFeatures("tnum"))
 			if c := size.Suggested; c != nil {
-				ui.Text("At "+thousands(c.Tokens)+", your "+sizeReason(*c)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
+				ui.Text("At "+thousands(c.Tokens)+": "+sizeReason(*c)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.MaxLines(2))
 			}
 		})
 	}, actions...)

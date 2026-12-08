@@ -46,7 +46,7 @@ func (h *Harness) softCeilings(w http.ResponseWriter, r *http.Request) {
 			// A model that cannot be built runs nothing, so it has no size; the others do.
 			continue
 		}
-		// [CONTRACT] a size the person states is theirs, so no other is suggested; with no rates nothing says what a size costs.
+		// [CONTRACT] a size the person states is theirs, so no other is suggested: weighed again from one they took, it would go down step by step. With no rates nothing says what a size costs.
 		if suggest && !size.Stated && info.Rates != nil {
 			size.Suggested = softceiling.Suggest(histories, again, model)
 		}

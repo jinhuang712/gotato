@@ -1,8 +1,10 @@
 package softceiling
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,26 +98,27 @@ func read(sessions ...[]core.Event) []History {
 	return out
 }
 
-// Once enough compactions say what one costs, the size at which the work costs
-// least is suggested, rounded, with what it saves and how often it compacts.
-func TestTheCheapestSizeIsSuggested(t *testing.T) {
+// Once enough compactions say what one costs, a size is suggested that costs
+// less than the one in force and compacts less than the cheapest, rounded, with
+// what it changes.
+func TestABalancedSizeIsSuggested(t *testing.T) {
 	var sessions [][]core.Event
 	for s := range 6 {
-		sessions = append(sessions, longSession(4, func(i int) int { return 18_000 + 1000*((s+i)%5) }))
+		sessions = append(sessions, longSession(4, func(i int) int { return 3000 + 1000*((s+i)%5) }))
 	}
 	histories := read(sessions...)
 	again := Measure(histories)
-	if again.Compactions != 24 || again.mean < 19_000 || again.mean > 21_000 {
-		t.Fatalf("reread = %+v, want about 20K on 24 compactions", again)
+	if again.Compactions != 24 || again.mean < 4000 || again.mean > 6000 {
+		t.Fatalf("reread = %+v, want about 5K on 24 compactions", again)
 	}
 	got := Suggest(histories, again, opus)
-	if got == nil || got.Tokens%roundTokens != 0 || got.Tokens >= 400_000 || got.Tokens < 100_000 || got.Saves < leastSaving || got.Compactions <= got.CompactionsNow {
-		t.Fatalf("suggested %+v, want a smaller multiple of 50K that saves and compacts more often", got)
+	if got == nil || got.Tokens%roundTokens != 0 || got.Tokens >= 400_000 || got.CostLess < leastSaving || got.TimeMore <= 0 || got.CompactionsMore <= got.TimeMore {
+		t.Fatalf("suggested %+v, want a smaller multiple of 50K that saves, and compacts more often", got)
 	}
-	now := opus
-	now.SoftCeilingTokens = got.Tokens
-	if again := Suggest(histories, again, now); again != nil {
-		t.Errorf("the size in force is suggested again: %+v", again)
+	w := workOn(histories, opus)
+	cheapest := slices.MinFunc(w.curve(again.mean), func(a, b point) int { return cmp.Compare(a.dollars, b.dollars) })
+	if float64(got.Tokens) <= cheapest.size {
+		t.Errorf("suggested %d, want more than the cheapest size %.0f, which compacts more", got.Tokens, cheapest.size)
 	}
 	other := opus
 	other.ID = "anthropic/claude-fable-5-2"
@@ -155,7 +158,7 @@ func TestASizeHoldsWhatACompactionLeaves(t *testing.T) {
 		Tiers: []contract.RateTier{{AboveTokens: 100_000, Input: 0.5, CacheRead: 0.05, CacheWrite: 1, Output: 2.5}},
 	}}
 	w := workOn(read(longSession(4, func(int) int { return 20_000 })), haiku)
-	if best := w.best(20_000); best < 2*(6000+tailTokens+20_000) {
+	if best := w.balance(20_000); best < 2*(6000+tailTokens+20_000) {
 		t.Errorf("best = %.0f, less than twice what a compaction leaves", best)
 	}
 }

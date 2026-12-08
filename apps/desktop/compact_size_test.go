@@ -104,7 +104,7 @@ func atRest(t *testing.T, c *client.Client) {
 }
 
 // Once a person's conversations have been compacted often enough, the window
-// suggests the size that would have cost them less, worked out from the Events
+// suggests the size that would have served them better, worked out from the Events
 // of real Runs. Taking it writes it to the models file, and Settings gives the
 // default back.
 func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
@@ -139,7 +139,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.until("Opus 5.5")
 	v.tt.Type("Hello")
 	v.tt.Key(0, ui.KeyEnter)
-	v.until("Done.", "Compact Claude Opus 5.5 conversations at 50k instead of 400k?")
+	v.until("Done.", "Compact Claude Opus 5.5 conversations at 200k instead of 400k?")
 
 	stated := func() string {
 		t.Helper()
@@ -155,7 +155,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 		}
 		return fmt.Sprint(file.Sizes)
 	}
-	if err := v.tt.Click("Use 50k"); err != nil {
+	if err := v.tt.Click("Use 200k"); err != nil {
 		t.Fatal(err)
 	}
 	v.app.ToggleSettings()
@@ -163,14 +163,17 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	if err := v.tt.Click("Compaction"); err != nil {
 		t.Fatal(err)
 	}
-	v.until("Compacted past 50k, your choice")
-	if got := stated(); got != "map["+sizeModel+":50000]" {
+	v.until("Compacted past 200k, your choice")
+	if v.shows(": cost ") {
+		t.Errorf("a smaller size still is suggested after one was taken: %q", v.tt.Texts())
+	}
+	if got := stated(); got != "map["+sizeModel+":200000]" {
 		t.Errorf("the models file states %s", got)
 	}
 	if err := v.tt.Click("Use the default"); err != nil {
 		t.Fatal(err)
 	}
-	v.until("At 50k, your past conversations would have cost about ")
+	v.until("At 200k: cost ")
 	if got := stated(); got != "map[]" {
 		t.Errorf("the models file still states %s", got)
 	}

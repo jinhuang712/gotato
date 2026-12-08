@@ -61,7 +61,7 @@ const (
 	RouteDefaultModel = "/daemon/v1/models/default"
 	// RouteSoftCeilings answers GET with the SoftCeilings of the models
 	// offered; with the query "suggest=true" it also works out which would
-	// have cost the person less, from their stored Sessions. It answers POST
+	// have served the person better, from their stored Sessions. It answers POST
 	// (SetSoftCeiling) with 204 once the size is written to ModelsFile.
 	RouteSoftCeilings = "/daemon/v1/models/soft-ceilings"
 )
@@ -359,22 +359,24 @@ type SoftCeiling struct {
 	Tokens int `json:"tokens"`
 	// Stated is true when the person states the size in ModelsFile.
 	Stated bool `json:"stated,omitempty"`
-	// Suggested is a size that would have cost the person less. Nil is none,
-	// or one that is not sure enough; a size the person states gets none.
+	// Suggested is a size that would have served the person better. Nil is
+	// none, or one that is not sure enough; a size the person states gets none.
 	Suggested *SuggestedCeiling `json:"suggested,omitempty"`
 }
 
 // SuggestedCeiling is a soft ceiling worked out from the person's own work on
-// the model.
+// the model, the best balance of what that work would have cost and how often it
+// would have been compacted. Each share is of what the work comes to at the size
+// in force, and a negative one is a change the other way.
 type SuggestedCeiling struct {
 	Tokens int `json:"tokens"`
-	// Saves is the share of the cost of that work it would have saved, between
-	// 0 and 1.
-	Saves float64 `json:"saves"`
-	// Compactions is how many compactions that work would have had at Tokens,
-	// and CompactionsNow how many at the size in force.
-	Compactions    int `json:"compactions"`
-	CompactionsNow int `json:"compactions_now"`
+	// CostLess is how much less the work would have cost, 0.06 for 6%.
+	CostLess float64 `json:"cost_less"`
+	// TimeMore is how much longer the Agent would have worked, since it reads
+	// files again after each compaction, and CompactionsMore how many more
+	// compactions there would have been.
+	TimeMore        float64 `json:"time_more"`
+	CompactionsMore float64 `json:"compactions_more"`
 }
 
 // SetSoftCeiling is the body of POST RouteSoftCeilings. Model is

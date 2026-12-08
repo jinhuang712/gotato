@@ -11,10 +11,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// suggestedFor is the sizes of a Daemon that suggests 200K for a model.
+// suggestedFor is the sizes of a Daemon that suggests 300K for a model.
 func suggestedFor(model string) contract.SoftCeilings {
 	return contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20, Models: []contract.SoftCeiling{
-		{Model: model, Tokens: 400_000, Suggested: &contract.SuggestedCeiling{Tokens: 200_000, Saves: 0.127, Compactions: 36, CompactionsNow: 17}},
+		{Model: model, Tokens: 400_000, Suggested: &contract.SuggestedCeiling{Tokens: 300_000, CostLess: 0.062, TimeMore: 0.028, CompactionsMore: 0.32}},
 		{Model: "anthropic/claude-sonnet-5-5", Tokens: 250_000, Stated: true},
 		{Model: "anthropic/claude-haiku-5-5", Tokens: 100_000},
 		{Model: "deepseek/deepseek-flash"},
@@ -22,8 +22,8 @@ func suggestedFor(model string) contract.SoftCeilings {
 }
 
 const (
-	askedSize  = "Compact model-a conversations at 200k instead of 400k?"
-	reasonSize = "Your past conversations would have cost about 13% less, with 36 compactions instead of 17."
+	askedSize  = "Compact model-a conversations at 300k instead of 400k?"
+	reasonSize = "On your past conversations: cost \u22126%, time +3%, compactions +32%"
 )
 
 // endRun ends the Run of the open conversation.
@@ -57,13 +57,13 @@ func TestASuggestedSizeShowsAsARunEnds(t *testing.T) {
 		t.Errorf("the window shows %q", r.tt.Texts())
 	}
 	r.daemon.mu.Lock()
-	r.daemon.sizes = contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: "model-a", Tokens: 200_000, Stated: true}}}
+	r.daemon.sizes = contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: "model-a", Tokens: 300_000, Stated: true}}}
 	r.daemon.mu.Unlock()
-	if err := r.tt.Click("Use 200k"); err != nil {
+	if err := r.tt.Click("Use 300k"); err != nil {
 		t.Fatal(err)
 	}
 	r.until("the suggestion leaves", func() bool { return !r.shows(askedSize) })
-	if want := (contract.SetSoftCeiling{Model: "model-a", Tokens: 200_000}); len(r.daemon.stated) != 1 || r.daemon.stated[0] != want {
+	if want := (contract.SetSoftCeiling{Model: "model-a", Tokens: 300_000}); len(r.daemon.stated) != 1 || r.daemon.stated[0] != want {
 		t.Errorf("stated %+v, want %+v", r.daemon.stated, want)
 	}
 }
@@ -132,15 +132,23 @@ func TestTheCompactionPageChangesASize(t *testing.T) {
 	r.until("the sizes show", func() bool {
 		return r.shows("Compacted past 250k, your choice") && r.shows("Compacted when nearly full")
 	})
-	for i, label := range []string{"Use 200k", "Use the default"} {
+	for i, label := range []string{"Use 300k", "Use the default"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 		r.until(label, func() bool { return r.daemon.count(func() int { return len(r.daemon.stated) }) == i+1 })
 	}
-	want := []contract.SetSoftCeiling{{Model: "model-a", Tokens: 200_000}, {Model: "anthropic/claude-sonnet-5-5"}}
+	want := []contract.SetSoftCeiling{{Model: "model-a", Tokens: 300_000}, {Model: "anthropic/claude-sonnet-5-5"}}
 	if !slices.Equal(r.daemon.stated, want) {
 		t.Errorf("stated %+v, want %+v", r.daemon.stated, want)
+	}
+}
+
+// A larger size may be suggested too, which compacts less.
+func TestASuggestedSizeMayCompactLess(t *testing.T) {
+	if got := sizeReason(contract.SuggestedCeiling{CostLess: 0.1, TimeMore: -0.02, CompactionsMore: -0.5}); got !=
+		"cost \u221210%, time \u22122%, compactions \u221250%" {
+		t.Errorf("reason = %q", got)
 	}
 }
 
@@ -148,7 +156,7 @@ func TestTheCompactionPageChangesASize(t *testing.T) {
 func TestThePageSaysWhatASuggestionNeeds(t *testing.T) {
 	a := sampleApp()
 	a.sizes.now.Set(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
-	if got := a.suggestNote(); got != "The size at which your own past conversations would have cost least. It needs at least 20 compactions to go by, and has 3." {
+	if got := a.suggestNote(); got != "Balances cost and compactions, from your past conversations. It needs at least 20 compactions to go by, and has 3." {
 		t.Errorf("note = %q", got)
 	}
 }
