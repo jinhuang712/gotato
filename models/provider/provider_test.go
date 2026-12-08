@@ -89,6 +89,20 @@ func TestAModelSaysThatItTakesASystemMessage(t *testing.T) {
 	}
 }
 
+// A model says that it writes notes between its tool calls when the catalog
+// states it, so the wire asks for them.
+func TestAModelSaysThatItWritesProgressNotes(t *testing.T) {
+	var writes Found
+	writes.ProgressNotes = true
+	if !writes.Describe("").Facts.ProgressNotes {
+		t.Error("a model whose catalog entry states the notes does not state them")
+	}
+	var unknown Found
+	if unknown.Describe("").Facts.ProgressNotes {
+		t.Error("a model with no notes stated states them")
+	}
+}
+
 // A model's effort is one it takes, else high, else its least, else none.
 func TestEffortsAreTheModelsOwn(t *testing.T) {
 	for _, c := range []struct {
