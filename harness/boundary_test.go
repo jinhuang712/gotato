@@ -42,7 +42,7 @@ var storeImporters = []string{
 // exception: a _test.go file may import internal/testkit, and nothing else under internal/;
 // - no package of the harness may import apps/desktop or mygo;
 // - contract imports no package of this repository;
-// - client imports, of the harness, only contract;
+// - client and timeline import, of the harness, only contract;
 // - the runtime's store package is imported only by the files of storeImporters and by tests;
 // - the package harness itself, apart from its tests, may import neither models/catalog,
 // models/provider nor harness/accounts: it reaches models through the interface it declares.
@@ -56,6 +56,9 @@ func boundaryProblems(rel string, imports []string) []string {
 		}
 		if strings.HasPrefix(slash, "client/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" {
 			problems = append(problems, rel+" imports "+path+"; client reaches the harness through the Daemon's routes only")
+		}
+		if strings.HasPrefix(slash, "timeline/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" && path != harnessModule+"/timeline" {
+			problems = append(problems, rel+" imports "+path+"; timeline is a Client's, and reads the Events and the contract only")
 		}
 		if hasPrefixOrEq(path, storeModule) && !strings.HasSuffix(slash, "_test.go") && !slices.Contains(storeImporters, slash) {
 			problems = append(problems, rel+" imports "+path+"; the harness reaches the runtime through host.Runner, and storeImporters is meant to shrink")
@@ -156,7 +159,12 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"contract/daemon.go", []string{rootModule + "/runtime/record"}, 1},
 		{"contract/daemon.go", []string{harnessModule + "/client"}, 1},
 		{"client/client.go", []string{harnessModule + "/contract", rootModule + "/core"}, 0},
-		{"client/client.go", []string{desktopModule + "/timeline"}, 1},
+		{"client/client.go", []string{harnessModule + "/timeline"}, 1},
+		{"timeline/timeline.go", []string{rootModule + "/core", harnessModule + "/contract"}, 0},
+		{"timeline/state_test.go", []string{harnessModule + "/timeline"}, 0},
+		{"timeline/timeline.go", []string{harnessModule + "/client"}, 1},
+		{"timeline/timeline.go", []string{harnessModule}, 1},
+		{"timeline/timeline.go", []string{"github.com/egoist/mygo/ui"}, 1},
 		{"client/client.go", []string{desktopModule + "/window"}, 1},
 		{"client/client.go", []string{harnessModule}, 1},
 		{"client/client.go", []string{harnessModule + "/local"}, 1},

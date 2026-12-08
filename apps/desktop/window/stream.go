@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/syntax"
 	"github.com/jinhuang712/gotato/core"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // The sizes of the conversation's stream, in points.

@@ -65,9 +65,9 @@ The module root holds the monorepo entry docs and Go module files, and no Go cod
 | `runtime/store/storetest/` | The Store contract suite |
 | `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools, which nobody outside the repository can import (`testkit`, `wireplay`, `reftasks`, `workload`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, and `gatewayconf`) |
 | `adapters/http/`, `adapters/mcp/` | Adapters, each a Go module of its own |
-| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato-run` |
+| `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), the tools of a machine, and the headless command `gotato-run` |
 | `bench/refservice/` | The reference service that Runtime `GOALS` measures, a Go module of its own |
-| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `timeline`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
+| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
 | `eval/` | The evaluation pipeline, a Go module of its own and a test tool with no contract: the tasks, the adapter of the harness's headless command, the trace, the metrics and the command `gotato-eval` (`docs/harness/specs/eval.md`); its first part is built |
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |

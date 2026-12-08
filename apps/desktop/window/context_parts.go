@@ -10,8 +10,8 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // partNames name the 5 parts of a request as the person reads them, in the

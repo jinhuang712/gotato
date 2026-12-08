@@ -1,13 +1,12 @@
 # Gotato Desktop — Architecture
 
-Gotato Desktop is a Client of the harness, whose architecture is in [docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md). `cmd/gotato-desktop` opens the window, which finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the harness's Daemon on a desk. This page holds the app's own packages, what the window owns, and how it is tested.
+Gotato Desktop is a Client of the harness, whose architecture is in [docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md). `cmd/gotato-desktop` opens the window, which finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the harness's Daemon on a desk. This page holds the app's own package, what the window owns, and how it is tested.
 
-## Packages
+## The package
 
 | Package | Holds |
 |---|---|
-| `timeline` | The pure fold of a Session's Events into what a Client shows: items, the Run and its Activity, the semantic state, the queue, the ledger and the Context |
-| `window` | The native views, built on `timeline` and one `Backend` interface that `harness/client` fills |
+| `window` | The native views, built on the harness's `timeline` and one `Backend` interface that `harness/client` fills |
 
 ## Ownership
 

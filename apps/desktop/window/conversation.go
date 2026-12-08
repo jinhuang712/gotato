@@ -10,9 +10,9 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // conversation is one Session the person opened: the state its Events fold

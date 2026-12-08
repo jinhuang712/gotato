@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // iconFork is two lines that part from one.

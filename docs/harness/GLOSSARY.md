@@ -32,7 +32,7 @@ The harness has 18 terms of its own:
 - **Sub-agent**: An ordinary `core.Session` spawned for a delegated task with clean isolated Context and lineage stored in `Session.Metadata` (never a Runtime type).
   - Not: ChildAgent · WorkerAgent.
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
-- **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`).
+- **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `streaming_reply` · `running_tool` · `waiting_subagents`). In code it is `timeline.Activity`, in `harness/timeline`.
 - **Progress**: Agent-reported semantic step checklist (`pending` · `in_progress` · `done` · `blocked`) submitted via `update_session`, with counts computed by code; a step shows the state the Agent last reported.
 - **Workspace / Folder**: The folder a conversation works in, such as a project or a folder of documents, and a folder within it; each is a scope of the configuration layers (Global, Workspace, Folder). On a desk a Workspace is a local folder.
 - **Stop**: End the whole Run.

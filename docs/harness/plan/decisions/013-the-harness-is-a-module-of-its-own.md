@@ -22,7 +22,7 @@ Each module holds the test of its own boundary. `harness/boundary_test.go` keeps
 
 - **One module, as in [004](004-one-go-module-until-someone-outside-imports-the-harness.md)**: its own condition for the split is met.
 - **The contract and the client left in `apps/desktop`**: a Client that is not the desktop app needs both, and would have to import the app to get them.
-- **The timeline in the harness too**: it is the fold a Client shows, and nothing on the Daemon's side uses it. It can move when a second Client wants it.
+- **The timeline in the harness too**: it is the fold a Client shows, and nothing on the Daemon's side uses it. It can move when a second Client wants it. It moved on 2026-12-08, to `harness/timeline`, before there was one: the maintainer wants the harness to say what an Agent does, and a Client only to show it.
 
 ---
 

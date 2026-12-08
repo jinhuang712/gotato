@@ -39,6 +39,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 |---|---|
 | `harness/contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
 | `harness/client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
+| `harness/timeline` | The pure fold of a Session's Events into the state a Client shows: the conversation as items, with what each text of a reply is, the Run and its Activity, the semantic state, the queue, the ledger and the Context. It gives facts; how they look, and any guess, is the Client's |
 | `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, the routes that start a Run on the Daemon's side, and `peers.go`, which forwards a request to the other Daemon of the desk that runs its Session |
 | `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
 | `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
@@ -61,7 +62,7 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 - **One door into the Daemon:** The handler serves the Daemon's own routes and 6 routes of the runtime's HTTP API, the ones a Client calls (the health check, and the stream, the context, compact, abort and delete of one Session), which `harness/contract` names; every other path answers 404.
 - **One door into the runtime:** The harness reaches the runtime through `host.Runner`. A list in the test names the 3 files that may import the runtime's `store`, each with its reason: the one that builds the stores, one that names a type of the Runner's API, and `recover.go`, which ends the Run a stopped Daemon left running.
 - **The harness's own package knows no provider:** the package `harness` imports neither `models/catalog`, `models/provider` nor `harness/accounts`; it asks for models through an interface it declares, and `harness/local` gives it `accounts`.
-- **The Client's side stays apart:** `harness/contract` imports nothing of the repository; `harness/client` imports, of the harness, only `contract`; `timeline` imports no window and, of the harness, only `contract`; and the window imports, of the harness, only `client` and `contract`. Only `cmd/gotato-desktop` and the tests at the root of `apps/desktop` import the harness's other packages.
+- **The Client's side stays apart:** `harness/contract` imports nothing of the repository; `harness/client` and `harness/timeline` import, of the harness, only `contract`; and the window imports, of the harness, only `client`, `contract` and `timeline`. Only `cmd/gotato-desktop` and the tests at the root of `apps/desktop` import the harness's other packages.
 - **The harness tier carries no UI:** A test lists everything the module `harness` depends on, `cmd/gotato-run` included, and fails when the window or the UI toolkit is among it.
 
 ## Ownership split and logical services

@@ -5,8 +5,8 @@ import (
 
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 func TestMoneyAndShare(t *testing.T) {

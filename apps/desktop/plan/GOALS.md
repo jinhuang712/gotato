@@ -103,7 +103,7 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 
 - [1. The Client never owns execution](../../../docs/harness/DESIGNS.md#1-the-client-never-owns-execution)
 
-**Condition**: The package `window` imports, of the harness, only `client` and `contract`, and `timeline` only `contract`. Only `cmd/gotato-desktop` and the tests at the module's root wire the rest of the harness in.
+**Condition**: The package `window` imports, of the harness, only `client`, `contract` and `timeline`. Only `cmd/gotato-desktop` and the tests at the module's root wire the rest of the harness in.
 
 **How**: `apps/desktop/boundary_test.go` checks every Go file of the module (`Tier 0`).
 

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/apps/desktop/timeline"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // With no rates the window shows no cost anywhere; with rates it shows the

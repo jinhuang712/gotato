@@ -15,7 +15,7 @@ const perMillion = 1e6
 // report its input and output tokens.
 //
 // It is the definition the desktop app prices a Turn by
-// (apps/desktop/timeline.Cost), taken over catalog.Rates.
+// (harness/timeline.Cost), taken over catalog.Rates.
 func Cost(tr trace.Trace) *float64 {
 	if tr.Env.Rates == nil {
 		return nil

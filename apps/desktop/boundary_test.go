@@ -19,35 +19,28 @@ const (
 	harnessModule = rootModule + "/harness"
 	storeModule   = rootModule + "/runtime/store"
 	testkitModule = rootModule + "/internal/testkit"
-	mygoModule    = "github.com/egoist/mygo"
 )
 
 // boundaryProblems reports any forbidden import found in a file of apps/desktop:
 // - no package under apps/desktop may import gotato's internal/ packages, with one
 // exception: a _test.go file may import internal/testkit, and nothing else under internal/;
-// - timeline imports no window and no UI toolkit, and of the harness only contract;
-// - window imports, of the harness, only client and contract;
+// - window imports, of the harness, only client, contract and timeline;
 // - only cmd/gotato-desktop and the test files of the module's root may import the other
 // packages of the harness (the package harness, daemon, local, ...);
 // - the runtime's store package is imported by tests only.
 func boundaryProblems(rel string, imports []string) []string {
 	var problems []string
 	slash := filepath.ToSlash(rel)
-	inTimeline, inWindow := strings.HasPrefix(slash, "timeline/"), strings.HasPrefix(slash, "window/")
+	inWindow := strings.HasPrefix(slash, "window/")
 	wiring := strings.HasPrefix(slash, "cmd/gotato-desktop/") || (path.Dir(slash) == "." && strings.HasSuffix(slash, "_test.go"))
 	for _, path := range imports {
-		clientSide := path == harnessModule+"/contract" || path == harnessModule+"/client"
+		clientSide := path == harnessModule+"/contract" || path == harnessModule+"/client" || path == harnessModule+"/timeline"
 		switch {
 		case !hasPrefixOrEq(path, harnessModule):
-		case inTimeline && path != harnessModule+"/contract":
-			problems = append(problems, rel+" imports "+path+"; timeline reaches the harness through contract only")
 		case inWindow && !clientSide:
 			problems = append(problems, rel+" imports "+path+"; the window reaches the harness through the Daemon's routes only")
-		case !inTimeline && !inWindow && !wiring && !clientSide:
+		case !inWindow && !wiring && !clientSide:
 			problems = append(problems, rel+" imports "+path+"; only cmd/gotato-desktop and the module's own tests wire the harness in")
-		}
-		if inTimeline && (hasPrefixOrEq(path, desktopModule+"/window") || hasPrefixOrEq(path, mygoModule)) {
-			problems = append(problems, rel+" imports "+path+"; timeline stays free of the window and UI toolkit")
 		}
 		if hasPrefixOrEq(path, storeModule) && !strings.HasSuffix(slash, "_test.go") {
 			problems = append(problems, rel+" imports "+path+"; the desktop app reaches the runtime through the harness")
@@ -66,7 +59,8 @@ func hasPrefixOrEq(path, prefix string) bool {
 
 // TestBoundaries enforces that apps/desktop imports only the public API of the
 // Gotato runtime (never internal/, apart from internal/testkit in a test) and
-// that its UI packages reach the harness through the client and the contract.
+// that its UI packages reach the harness through the client, the contract and
+// the timeline.
 func TestBoundaries(t *testing.T) {
 	fset := token.NewFileSet()
 	eachGoFile(t, moduleRoot(t), func(rel, path string) error {
@@ -143,12 +137,7 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"window/chat_test.go", []string{testkitModule, rootModule + "/core"}, 0},
 		{"window/chat_test.go", []string{rootModule + "/internal/text"}, 1},
 		{"window/chat_test.go", []string{testkitModule + "/sub"}, 1},
-		{"timeline/timeline.go", []string{rootModule + "/core", harnessModule + "/contract"}, 0},
-		{"timeline/timeline.go", []string{harnessModule + "/client"}, 1},
-		{"timeline/timeline.go", []string{desktopModule + "/window"}, 1},
-		{"timeline/timeline.go", []string{harnessModule + "/accounts"}, 1},
-		{"timeline/timeline.go", []string{"github.com/egoist/mygo/ui"}, 1},
-		{"window/chat.go", []string{harnessModule + "/client", harnessModule + "/contract", desktopModule + "/timeline", "github.com/egoist/mygo/ui"}, 0},
+		{"window/chat.go", []string{harnessModule + "/client", harnessModule + "/contract", harnessModule + "/timeline", "github.com/egoist/mygo/ui"}, 0},
 		{"window/chat.go", []string{harnessModule}, 1},
 		{"window/chat.go", []string{harnessModule + "/accounts"}, 1},
 		{"window/chat_test.go", []string{harnessModule + "/local"}, 1},
