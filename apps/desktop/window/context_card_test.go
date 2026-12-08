@@ -72,7 +72,7 @@ func TestContextCardSizes(t *testing.T) {
 	now := contextNow{r.app.conv().live.Peek().Context(), r.app.windowTokens()}
 	figure, of := now.figure()
 	for _, place := range cardPlaces {
-		for _, size := range cardSizes {
+		for _, size := range cardSizes[place] {
 			r.put(place, size)
 			whole := figure + " " + of
 			if size == cardSmall && place == placeSidebar {
@@ -101,7 +101,7 @@ func TestContextCardMeasures(t *testing.T) {
 		t.Errorf("a medium card is %v wide", got.W)
 	}
 	last := float32(0)
-	for _, size := range cardSizes {
+	for _, size := range cardSizes[placeComposer] {
 		r.put(placeComposer, size)
 		if got := r.box(); got.H <= last {
 			t.Errorf("a %s card over the composer is %v high, and the one before it %v", size, got.H, last)
@@ -112,19 +112,28 @@ func TestContextCardMeasures(t *testing.T) {
 }
 
 // The card's menu gives it another size and place, which are kept. Over the
-// composer it takes the ring's place, and it opens the sidebar as it goes
-// back there.
+// composer a medium card is one line and has no medium size, and it takes the
+// ring's place; it opens the sidebar as it goes back there.
 func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
 	r.pick("Move over the composer")
-	want := []CardPref{{Name: cardContext, Place: placeComposer, Size: cardMedium}, {Name: cardProgress, Place: placeComposer, Size: cardLarge}}
+	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardChanged, placeSidebar, cardLarge}}
 	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}
 	if r.ringShows() {
 		t.Error("the ring shows beside the card that says the same")
 	}
+	if err := r.tt.RightClick("Context card"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Frame()
+	if r.shows("Medium") || !r.shows("Large") {
+		t.Errorf("the menu over the composer offers %q", r.tt.Texts())
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
 	r.app.overviewShown.Set(false)
 	settle(r.tt)
 	r.pick("Move to the sidebar")
@@ -180,6 +189,17 @@ func TestUnknownCardPrefsAreLeftOut(t *testing.T) {
 	}
 }
 
+// A card kept at a size its place no longer has is one line there.
+func TestAMediumCardOverTheComposerIsOneLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	if err := savePrefs(path, Prefs{Cards: []CardPref{{cardContext, placeComposer, cardMedium}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := loadPrefs(path).card(cardContext), (CardPref{cardContext, placeComposer, cardSmall}); got != want {
+		t.Errorf("the card is %+v, want %+v", got, want)
+	}
+}
+
 // A model whose window is not known has its tokens written alone, and a
 // share is written of the window it is of.
 func TestContextFigure(t *testing.T) {
@@ -201,7 +221,7 @@ func TestContextFigure(t *testing.T) {
 
 func TestSnapshotContextCards(t *testing.T) {
 	for _, place := range cardPlaces {
-		for _, size := range cardSizes {
+		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
 			a.overviewShown.Set(true)
 			a.setCard(CardPref{Name: cardContext, Place: place, Size: size})

@@ -29,11 +29,11 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] What the right sidebar and a status bar show
 
-- **Decided (2026-12-09, the maintainer)**: the pane is made of cards, which are a selling point of the app. A card has a hairline around it and no line parts the pane from the conversation. It has three sizes, can be dragged, opens its details on a click, and stands in the pane or over the composer in the same sizes. The look is simple and professional, never playful. Each card is designed on its own, one after another.
-- **Today**: the Context and the progress have their cards, dragged with the pointer, resized by their corner, and moved and sized from their menus; no person has dragged one on a lit screen. The changed files, the files read, the skills and the background tasks are the lists of before in a card's edge, and the window has no status bar.
-- **Open, the cards**: the designs of Changed files, Background tasks, Cost, and Files with Skills, in this order.
+- **Decided (2026-12-09, the maintainer)**: the pane is made of cards, which are a selling point of the app. A card has a hairline around it and no line parts the pane from the conversation. It can be dragged, opens its details on a click, and stands in the pane in three sizes, or over the composer as one line or open. The look is simple and professional, never playful. Each card is designed on its own, one after another.
+- **Today**: the Context, the progress and the changed files have their cards, dragged with the pointer, resized by their corner, and moved and sized from their menus; no person has dragged one on a lit screen. The files read, the skills and the background tasks are the lists of before in a card's edge, and the window has no status bar.
+- **Open, the cards**: the designs of Background tasks, Cost, and Files with Skills, in this order.
 - **Open, the status bar**: whether the window needs one, now that a small card over the composer shows the same.
-- **Next**: the maintainer picks the look of a line of Changed files, which is on a sheet.
+- **Next**: the card of the background tasks comes on a sheet, in every size and both places, and the maintainer picks its look.
 - **For**: [CP10: Inspection](ROADMAP.md#cp10-inspection), [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress).
 
 ### [P2][DISCUSSION] What references and quotes cover, and how they look

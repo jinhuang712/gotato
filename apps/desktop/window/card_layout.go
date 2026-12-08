@@ -82,7 +82,8 @@ func spotOf(spots []cardSpot, name string) (cardSpot, bool) {
 }
 
 // fitLine makes the small cards over the composer fit into one line: the
-// progress gives way, since the Agent's step is as long as it wrote it.
+// progress gives way, since the Agent's step is as long as it wrote it. Where
+// that leaves it less than stepLeast, the cards take another line.
 func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 	all := float32(-overviewGap)
 	for i, size := range sizes {
@@ -91,21 +92,34 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 		}
 	}
 	if i := slices.IndexFunc(cards, named(cardProgress)); i >= 0 && cards[i].Size == cardSmall && all > room {
-		sizes[i].Width = max(0, sizes[i].Width-(all-room))
+		sizes[i].Width = min(sizes[i].Width, max(stepLeast, sizes[i].Width-(all-room)))
 	}
 }
 
+// stepLeast is the least width of the progress in the line of small cards.
+const stepLeast = 120
+
 // speaks reports whether a card has something to say of the open
-// conversation: the progress says nothing while the Agent reported no step.
+// conversation: the progress once the Agent reported a step, and the changed
+// files once there is one.
 func (a *App) speaks(name string) bool {
-	return a.conv() != nil && (name != cardProgress || len(a.semantic().Steps) > 0)
+	switch {
+	case a.conv() == nil:
+		return false
+	case name == cardProgress:
+		return len(a.semantic().Steps) > 0
+	case name == cardChanged:
+		return a.changes.Get().sum.total().files > 0
+	default:
+		return true
+	}
 }
 
 // cardSize is how large a card is in a place of the given width.
 func (a *App) cardSize(c CardPref, room float32) ui.Size {
 	switch {
 	case c.Size != cardSmall:
-		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + a.cardBody(c)}
+		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + a.cardBody(c, room)}
 	case c.Place == placeComposer:
 		return ui.Size{Width: 2 + 2*smallPad + a.lineWidth(c.Name), Height: controlHeight}
 	default:
@@ -113,21 +127,31 @@ func (a *App) cardSize(c CardPref, room float32) ui.Size {
 	}
 }
 
-// cardBody is the height of what a medium or large card shows under its
-// title.
-func (a *App) cardBody(c CardPref) float32 {
-	if c.Name == cardProgress {
+// cardBody is the height of what a medium or large card of the given width
+// shows under its title.
+func (a *App) cardBody(c CardPref, wide float32) float32 {
+	large := c.Size == cardLarge
+	switch c.Name {
+	case cardProgress:
 		steps := 1
-		if c.Size == cardLarge {
+		if large {
 			steps = min(len(a.semantic().Steps), stepsShown)
 		}
 		return stepsOver + float32(steps)*stepRow
+	case cardChanged:
+		now := a.changes.Get()
+		rows := float32(len(now.sum.held())) * kindRow
+		if large {
+			rows = filesHeight(len(now.files), fileColumns(wide-2-2*cardPadX), filesShown)
+		}
+		return filesOver + rows - filesTrim
+	default:
+		body := float32(cardBarOver + cardBar)
+		if held := len(heldParts(a.conv().state().Context())); large && held > 0 {
+			body += cardBarUnder + float32((held+1)/2)*cardPart
+		}
+		return body
 	}
-	body := float32(cardBarOver + cardBar)
-	if held := len(heldParts(a.conv().state().Context())); c.Size == cardLarge && held > 0 {
-		body += cardBarUnder + float32((held+1)/2)*cardPart
-	}
-	return body
 }
 
 // lineWidth is the width of what a small card over the composer says.
@@ -135,12 +159,16 @@ func (a *App) lineWidth(name string) float32 {
 	wide := func(text string, size float32) float32 {
 		return float32(int(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width) + 1)
 	}
-	if name == cardProgress {
+	switch name {
+	case cardProgress:
 		now := a.progressNow()
 		return iconSize + gapLoose + wide(now.step.Label, sizeUI) + gapLoose + wide(now.count(), sizeCaption)
+	case cardChanged:
+		return filesLineWidth(a.changes.Get().sum, func(text string) float32 { return wide(text, sizeCaption) })
+	default:
+		figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
+		return wide("Context", sizeCaption) + gapLoose + wide(figure+" "+of, sizeCaption)
 	}
-	figure, of := contextNow{a.conv().state().Context(), a.windowTokens()}.figure()
-	return wide("Context", sizeCaption) + gapLoose + wide(figure+" "+of, sizeCaption)
 }
 
 // arrange is the cards with one of them put where, of all the spots it could

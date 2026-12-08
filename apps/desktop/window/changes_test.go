@@ -16,22 +16,21 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The card of changed files gives a file that only commands changed a word
-// in place of line counts, and a deleted file says so.
-func TestChangeFact(t *testing.T) {
-	for _, c := range []struct {
-		f    timeline.FileChange
-		want string
-	}{
-		{timeline.FileChange{Added: 3, Removed: 1}, "+3 −1"},
-		{timeline.FileChange{Added: 3, Created: true}, "+3 −0"},
-		{timeline.FileChange{Created: true}, "new"},
-		{timeline.FileChange{}, "changed"},
-		{timeline.FileChange{Added: 3, Deleted: true}, "deleted"},
-	} {
-		if got := changeFact(c.f); got != c.want {
-			t.Errorf("changeFact(%+v) = %q, want %q", c.f, got, c.want)
-		}
+// The files are counted by what happened to them, with their lines: a file
+// that only a command changed has none, and those of a deleted file are gone.
+func TestChangesOf(t *testing.T) {
+	now := changesOf(timeline.Ledger{ChangedMore: 4, Changed: []timeline.FileChange{
+		{Path: "a", Added: 24, Removed: 3}, {Path: "b"}, {Path: "c", Added: 86, Created: true}, {Path: "d", Added: 9, Created: true, Deleted: true},
+	}})
+	want := changeSum{kinds: [kindCount]changeCount{{1, 86, 0}, {2, 24, 3}, {1, 0, 0}}, more: 4}
+	if now.sum != want {
+		t.Errorf("the changes sum up to %+v, want %+v", now.sum, want)
+	}
+	if got, want := now.sum.total(), (changeCount{8, 110, 3}); got != want {
+		t.Errorf("the total is %+v, want %+v", got, want)
+	}
+	if got, want := now.sum.words(), "1 new, 2 changed, 1 deleted"; got != want {
+		t.Errorf("the changes read %q, want %q", got, want)
 	}
 }
 
@@ -92,9 +91,9 @@ func changedApp(t *testing.T) *App {
 	return a
 }
 
-// The line of a command that changed files says how many, and the Overview
-// lists the first of them and says how many more there are, those the
-// command only counted among them. No line was counted, so it totals none.
+// The line of a command that changed files says how many, and the card counts
+// those the command only counted too, and shows 6 of them at once. No line was
+// counted, so it totals none.
 func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 	a := changedApp(t)
 	tt := ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)
@@ -103,19 +102,16 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	for _, want := range []string{
-		"Ran", "gofmt -w core", "137 changed",
-		"Changed files", "core/file001.go", "core/file006.go", "131 more",
-	} {
+	for _, want := range []string{"Ran", "gofmt -w core", "137 changed", filesTitle, "137", "file001.go", "gotato/core"} {
 		if !tt.HasExactText(want) {
 			t.Errorf("the window does not show %q: %q", want, tt.Texts())
 		}
 	}
-	if tt.HasExactText("core/file007.go") {
-		t.Errorf("the Overview lists more than %d files: %q", listMax, tt.Texts())
+	if tt.HasExactText("+0") || tt.HasExactText("\u22120") {
+		t.Errorf("the card counts lines of a command: %q", tt.Texts())
 	}
-	if tt.HasExactText("+0 \u22120") {
-		t.Errorf("the Overview counts no line as +0 \u22120: %q", tt.Texts())
+	if got, want := edgeOf(t, tt, "Changed files card").H, float32(2+2*cardPadY+cardHead+filesOver+filesShown*fileRow-filesTrim); got != want {
+		t.Errorf("the card is %v high, want %v", got, want)
 	}
 }
 

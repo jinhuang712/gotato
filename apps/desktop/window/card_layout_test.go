@@ -27,10 +27,29 @@ func TestSpotsOf(t *testing.T) {
 	}
 }
 
+// The progress gives way in the line of small cards as far as it can be read,
+// and takes another line where there is no room for it.
+func TestFitLine(t *testing.T) {
+	const other = 100
+	cards := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardSmall}}
+	for _, c := range []struct{ step, room, want float32 }{
+		{200, 400, 200},
+		{300, 400, 400 - other - overviewGap},
+		{300, 200, stepLeast},
+		{50, 120, 50},
+	} {
+		sizes := []ui.Size{{Width: other}, {Width: c.step}}
+		fitLine(cards, sizes, c.room)
+		if sizes[1].Width != c.want {
+			t.Errorf("a step %v wide in %v is %v wide, want %v", c.step, c.room, sizes[1].Width, c.want)
+		}
+	}
+}
+
 // A card the person never touched stands at its place among the others.
 func TestLayoutHoldsEveryCard(t *testing.T) {
 	moved := CardPref{Name: cardProgress, Place: placeSidebar, Size: cardSmall}
-	want := []CardPref{{Name: cardContext, Place: placeSidebar, Size: cardLarge}, moved}
+	want := []CardPref{{Name: cardContext, Place: placeSidebar, Size: cardLarge}, moved, {Name: cardChanged, Place: placeSidebar, Size: cardLarge}}
 	if got := (Prefs{Cards: []CardPref{moved}}).layout(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the layout is %v, want %v", got, want)
 	}

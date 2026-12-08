@@ -45,7 +45,6 @@ func (a *App) overview(cv *conversation) {
 			}
 			ledger := ui.NewMemoFunc(func() timeline.Ledger { return cv.state().Ledger() }, ledgerEqual)
 			a.cardsIn(placeSidebar)
-			a.changedCard(cv, ledger)
 			a.listCard("Files", func() []string { return a.relative(cv, ledger.Get().Read) }, "%d read")
 			a.listCard("Skills", func() []string { return ledger.Get().Skills }, "%d loaded")
 			a.tasksCard(ledger)
@@ -88,45 +87,6 @@ func (a *App) factLabel(text func() string) {
 	})
 }
 
-// changedCard builds the card of the files the conversation changed, each
-// with the lines it added and removed.
-func (a *App) changedCard(cv *conversation, ledger ui.Reader[timeline.Ledger]) {
-	changed := func() []timeline.FileChange { return ledger.Get().Changed }
-	ui.Show(func() bool { return len(changed()) > 0 }, func() {
-		a.cardOf("Changed files", func() string { return changedTotal(changed()) }, func() {
-			ui.For(func() []timeline.FileChange { return firstLines(changed()) }, func(f timeline.FileChange) string { return f.Path }, func(f timeline.FileChange) {
-				a.changedLine(cv, f)
-			})
-			a.moreLine(func() int { return len(changed()) + ledger.Get().ChangedMore })
-		})
-	})
-}
-
-// changedTotal is the lines all the changed files added and removed, said
-// once more than one file changed and a line was counted: a command's change
-// counts none.
-func changedTotal(changed []timeline.FileChange) string {
-	added, removed := 0, 0
-	for _, f := range changed {
-		added, removed = added+f.Added, removed+f.Removed
-	}
-	total := ""
-	if len(changed) > 1 && added+removed > 0 {
-		total = fmt.Sprintf("+%d \u2212%d", added, removed)
-	}
-	return total
-}
-
-// changedLine builds the row of one changed file, with the menu a right
-// click opens.
-func (a *App) changedLine(cv *conversation, f timeline.FileChange) {
-	row := ui.Row().Key("changed-"+f.Path).Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
-		a.pathLine(a.relative(cv, []string{f.Path})[0])
-		ui.Text(changeFact(f)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-	})
-	a.pathMenu(row, f.Path)
-}
-
 // firstLines are the lines a card lists: at most listMax of them.
 func firstLines[T any](lines []T) []T {
 	return lines[:min(len(lines), listMax)]
@@ -138,21 +98,6 @@ func (a *App) moreLine(count func() int) {
 	ui.Show(func() bool { return count() > listMax }, func() {
 		a.labelOf(func() string { return fmt.Sprintf("%d more", count()-listMax) })
 	})
-}
-
-// changeFact is what the card says of one changed file: that it is gone,
-// or the lines its changes added and removed; a file only commands changed
-// has no line counts, and says it is new or changed.
-func changeFact(f timeline.FileChange) string {
-	switch {
-	case f.Deleted:
-		return "deleted"
-	case f.Added == 0 && f.Removed == 0 && f.Created:
-		return "new"
-	case f.Added == 0 && f.Removed == 0:
-		return "changed"
-	}
-	return fmt.Sprintf("+%d \u2212%d", f.Added, f.Removed)
 }
 
 // listCard builds a card that lists the lines lines returns, each once, with

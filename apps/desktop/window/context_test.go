@@ -15,10 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// changedPath is the file the sample changes, as the Overview pane writes
-// it in the rig, whose folder is the home directory.
-const changedPath = "dev/gotato/apps/desktop/window/chat.go"
-
 // pricedModel is the model the priced sample answers as.
 const pricedModel = "claude-sonnet-5-5"
 
@@ -148,7 +144,7 @@ func TestChangedFileMenu(t *testing.T) {
 	r.openPriced()
 	r.app.overviewShown.Set(true)
 	r.tt.Frame()
-	if err := r.tt.RightClick(changedPath); err != nil {
+	if err := r.tt.RightClick("chat.go, changed"); err != nil {
 		t.Fatalf("%v: %q", err, r.tt.Texts())
 	}
 	if r.shows("Reveal in Finder") {
@@ -160,7 +156,7 @@ func TestChangedFileMenu(t *testing.T) {
 	}
 	var revealed string
 	r.app.cfg.Reveal = func(path string) { revealed = path }
-	if err := r.tt.RightClick(changedPath); err != nil {
+	if err := r.tt.RightClick("chat.go, changed"); err != nil {
 		t.Fatal(err)
 	}
 	r.pick("Reveal in Finder")

@@ -145,17 +145,19 @@ func (a *App) carry(name string, at ui.Point) {
 func (a *App) tryAt(name string, at ui.Point) {
 	l := &a.lift
 	cards := l.cards.Peek()
-	card := cards[slices.IndexFunc(cards, named(name))]
-	card.Place = placeComposer
+	place := placeComposer
 	edge := a.windowWidth()
 	if !a.overviewShown.Peek() && at.X > edge-edgeOpens {
 		l.opened = true
 		a.overviewShown.Set(true)
 	}
 	if a.overviewShown.Peek() && at.X > edge-overviewWidth {
-		card.Place = placeSidebar
+		place = placeSidebar
 	}
-	field := l.fields[card.Place].LayoutBounds()
+	// The size is the kept one, so that a card that only passes over the
+	// composer does not lose it.
+	card := a.prefs.Peek().card(name).in(place)
+	field := l.fields[place].LayoutBounds()
 	if field.W == 0 {
 		return
 	}
@@ -289,7 +291,7 @@ func (a *App) sizeTo(name string, at ui.Point) {
 	i := slices.IndexFunc(cards, named(name))
 	now := cards[i]
 	best, least := now.Size, float32(math.Inf(1))
-	for _, size := range cardSizes {
+	for _, size := range cardSizes[now.Place] {
 		cards[i].Size = size
 		if far := apart(at, a.cornerAt(cards, now)); far < least {
 			best, least = size, far

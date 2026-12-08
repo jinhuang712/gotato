@@ -2,6 +2,7 @@ package window
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -41,13 +42,20 @@ func (r *cardRig) drop(label string, to ui.Point) {
 	settle(r.tt)
 }
 
-// rests checks that no card is up and that the cards stand as want says.
+// dragged are the cards these tests drag: all but the changed files, which
+// stand after them.
+func dragged(cards []CardPref) []CardPref {
+	return slices.DeleteFunc(slices.Clone(cards), named(cardChanged))
+}
+
+// rests checks that no card is up and that the dragged ones stand as want
+// says.
 func (r *cardRig) rests(want ...CardPref) {
 	r.t.Helper()
 	if up := r.app.lift.name.Peek(); up != "" {
 		r.t.Errorf("the card %s is still up", up)
 	}
-	if got := r.app.prefs.Peek().layout(); !reflect.DeepEqual(got, want) {
+	if got := dragged(r.app.prefs.Peek().layout()); !reflect.DeepEqual(got, want) {
 		r.t.Errorf("the cards stand as %v, want %v", got, want)
 	}
 }
@@ -56,16 +64,16 @@ func (r *cardRig) rests(want ...CardPref) {
 var overTalk = ui.Point{X: 600, Y: 300}
 
 // A dragged card takes the place it is dropped in, among the cards there, and
-// the window keeps it.
+// the window keeps it. A medium one is one line over the composer.
 func TestDragACard(t *testing.T) {
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
 	r.drop("Progress card", r.at("Context card", cardPadX, 0))
 	r.rests(CardPref{cardProgress, placeSidebar, cardMedium}, CardPref{cardContext, placeSidebar, cardMedium})
 	r.drop("Context card", overTalk)
-	want := []CardPref{{cardContext, placeComposer, cardMedium}, {cardProgress, placeSidebar, cardMedium}}
+	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeSidebar, cardMedium}}
 	r.rests(want...)
-	if got := loadPrefs(r.app.cfg.PrefsPath).Cards; !reflect.DeepEqual(got, want) {
+	if got := dragged(loadPrefs(r.app.cfg.PrefsPath).Cards); !reflect.DeepEqual(got, want) {
 		t.Errorf("kept %v, want %v", got, want)
 	}
 }
@@ -93,13 +101,27 @@ func TestDragACardByItsList(t *testing.T) {
 	}
 }
 
+// A card that passes over the conversation and comes back to the sidebar
+// keeps its size.
+func TestADragOverTheConversationAndBack(t *testing.T) {
+	r := newCardRig(t)
+	r.putBoth(placeSidebar, cardMedium)
+	back := r.at("Context card", cardPadX, cardPadY)
+	r.hold("Context card", overTalk)
+	r.tt.MoveTo(back)
+	settle(r.tt)
+	r.tt.Release(back)
+	settle(r.tt)
+	r.rests(CardPref{cardContext, placeSidebar, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
+}
+
 // A card is dropped at once where the person asked for less motion.
 func TestDragWithLessMotion(t *testing.T) {
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
 	r.tt.SetReduceMotion(true)
 	r.drop("Context card", overTalk)
-	r.rests(CardPref{cardContext, placeComposer, cardMedium}, CardPref{cardProgress, placeSidebar, cardMedium})
+	r.rests(CardPref{cardContext, placeComposer, cardSmall}, CardPref{cardProgress, placeSidebar, cardMedium})
 }
 
 // A drag that Escape ends, or that is let go before the window drew a frame
@@ -147,7 +169,7 @@ func TestADragOpensTheSidebar(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newCardRig(t)
-			r.putBoth(placeComposer, cardMedium)
+			r.putBoth(placeComposer, cardLarge)
 			r.app.overviewShown.Set(false)
 			settle(r.tt)
 			r.hold("Context card", edge)
@@ -190,7 +212,7 @@ func TestResizeACard(t *testing.T) {
 	for _, place := range cardPlaces {
 		r := newCardRig(t)
 		r.putBoth(place, cardLarge)
-		for _, size := range []string{cardSmall, cardMedium, cardLarge} {
+		for _, size := range cardSizes[place] {
 			card := r.app.lift.cells[cardContext].LayoutBounds()
 			from := ui.Point{X: card.X + card.W - cornerSize/2, Y: card.Y + card.H - cornerSize/2}
 			if place == placeComposer {

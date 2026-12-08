@@ -22,7 +22,7 @@ Features
 │   │   ├── 🚧 F1.6.2: Interrupt — a message taken at once
 │   │   ├── 🚧 F1.6.3: Stop — end the Run
 │   │   └── 🚧 F1.6.4: FollowUp (Queue) — wait until the current Run settles; a queued message can be edited or removed; offscreen-tested only
-│   ├── 🚧 F1.7: Live progress — the Agent's steps as a card over the composer or in the sidebar, in three sizes; offscreen-tested only
+│   ├── 🚧 F1.7: Live progress — the Agent's steps as a card over the composer or in the sidebar; offscreen-tested only
 │   ├── 🚧 F1.8: Go back and edit — Edit and Rewind under an earlier message, in the same conversation; arrows under a message that was sent anew go between its versions; offscreen-tested only
 │   ├── 🚧 F1.9: Fork a conversation — Fork under an earlier message opens a second conversation with the history before it; offscreen-tested only
 │   └── ⬜ F1.10: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
@@ -35,7 +35,7 @@ Features
     ├── 🚧 F5.1: What a request holds — the context ring with its details, the 5 parts in the card of the Context and in the Context view (S7), and a line when the last request could not reuse the cache; no preview of the messages the model sees
     ├── 🚧 F5.2: Compactions — a line in the conversation, which unfolds what the model is sent in place of what was closed, and a list in the Context view, each with its tokens before and after; offscreen-tested only
     ├── 🚧 F5.3: Usage and cost — tokens (incl. cache read and write), time to the first token, the cache rate and, with the catalog's rates and their tiers, money for each request and in total, the request that wrote a Recap among them; a compaction that failed after its model call is not counted
-    └── 🚧 F5.4: Session overview and progress — Overview is made of cards: the context and the progress, in three sizes there or over the composer, changed files, files, skills and background tasks with Stop; only the first two can be dragged and resized, which is offscreen-tested only; no MCP servers and no sub-agents
+    └── 🚧 F5.4: Session overview and progress — Overview is made of cards: the context, the progress and the changed files, in three sizes there or as one line or open over the composer, then files, skills and background tasks with Stop; only the first three can be dragged and resized, which is offscreen-tested only; no MCP servers and no sub-agents
 ```
 
 ---

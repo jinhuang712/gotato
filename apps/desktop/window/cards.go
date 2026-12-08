@@ -21,20 +21,29 @@ const (
 	cardLarge  = "large"
 )
 
-// cardPlaces and cardSizes are the values a CardPref takes.
+// cardPlaces are the places a card stands in, and cardSizes the sizes it has
+// in each: over the composer it is one line, or open.
 var (
 	cardPlaces = []string{placeSidebar, placeComposer}
-	cardSizes  = []string{cardSmall, cardMedium, cardLarge}
+	cardSizes  = map[string][]string{
+		placeSidebar:  {cardSmall, cardMedium, cardLarge},
+		placeComposer: {cardSmall, cardLarge},
+	}
 )
 
-// The cards: the model's Context, and the Agent's progress.
+// sizeNames are the sizes in the words of a card's menu.
+var sizeNames = map[string]string{cardSmall: "Small", cardMedium: "Medium", cardLarge: "Large"}
+
+// The cards: the model's Context, the Agent's progress, and the files the
+// conversation changed.
 const (
 	cardContext  = "context"
 	cardProgress = "progress"
+	cardChanged  = "changed"
 )
 
 // cardNames are the cards, in the order they stand in.
-var cardNames = []string{cardContext, cardProgress}
+var cardNames = []string{cardContext, cardProgress, cardChanged}
 
 // The measures of a card, in points.
 const (
@@ -61,15 +70,29 @@ type CardPref struct {
 	Name string `json:"name"`
 	// Place is "sidebar" or "composer".
 	Place string `json:"place"`
-	// Size is "small", "medium" or "large".
+	// Size is "small", "large", or in the sidebar "medium".
 	Size string `json:"size"`
+}
+
+// in is the card in a place, at its size if it has that one there. A medium
+// card becomes one line over the composer, which tells the same.
+func (c CardPref) in(place string) CardPref {
+	c.Place = place
+	if !slices.Contains(cardSizes[place], c.Size) {
+		c.Size = cardSmall
+	}
+	return c
 }
 
 // knownCards are the cards with a name, a place and a size the window knows.
 func knownCards(cards []CardPref) []CardPref {
-	return slices.DeleteFunc(cards, func(c CardPref) bool {
-		return !slices.Contains(cardNames, c.Name) || !slices.Contains(cardPlaces, c.Place) || !slices.Contains(cardSizes, c.Size)
+	known := slices.DeleteFunc(cards, func(c CardPref) bool {
+		return !slices.Contains(cardNames, c.Name) || !slices.Contains(cardPlaces, c.Place) || sizeNames[c.Size] == ""
 	})
+	for i, c := range known {
+		known[i] = c.in(c.Place)
+	}
+	return known
 }
 
 // card is where a card stands and its size. Until the person says otherwise
@@ -123,10 +146,14 @@ type cardFace struct {
 
 // face is what a card of the open conversation is made of.
 func (a *App) face(cv *conversation, card CardPref) cardFace {
-	if card.Name == cardProgress {
+	switch card.Name {
+	case cardProgress:
 		return a.progressCard(card)
+	case cardChanged:
+		return a.filesCard(card)
+	default:
+		return a.contextCard(cv, card)
 	}
-	return a.contextCard(cv, card)
 }
 
 // cardInside builds what a card of the open conversation shows, inside its
@@ -143,8 +170,8 @@ func (a *App) cardInside(card CardPref) {
 // next.
 var cardFades = s.Of(s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
 
-// lookOf is the card as its look has it: a medium or large card looks the
-// same in both places, so that nothing in it changes on the way.
+// lookOf is the card as its look has it: a large card looks the same in both
+// places, so that nothing in it changes on the way.
 func lookOf(card CardPref) CardPref {
 	if card.Size != cardSmall {
 		card.Place = ""
@@ -288,7 +315,8 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 	open := ui.NewSignal(false)
 	now := card.Peek()
 	face := a.face(a.conv(), now)
-	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.label).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl), s.When(open, s.Background(a.look.fill)), ground)
+	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.label).Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl), s.When(open, s.Background(a.look.fill)),
+		s.When(func() bool { return a.onFile.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, a.cardInside) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
 	b.PopoverMenu(func(m *ui.Menu) { a.cardMenu(m, card.Peek()) })
@@ -302,13 +330,12 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 	}, beside)
 }
 
-// cardMenu fills the menu of a card: its three sizes, and the way to the
-// other place.
+// cardMenu fills the menu of a card: the sizes it has where it stands, and the
+// way to the other place.
 func (a *App) cardMenu(m *ui.Menu, card CardPref) {
 	menuLook(m)
-	for i, name := range []string{"Small", "Medium", "Large"} {
-		size := cardSizes[i]
-		m.Item(name).Radio(card.Size == size).OnClick(func() {
+	for _, size := range cardSizes[card.Place] {
+		m.Item(sizeNames[size]).Radio(card.Size == size).OnClick(func() {
 			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}
@@ -317,9 +344,7 @@ func (a *App) cardMenu(m *ui.Menu, card CardPref) {
 	if card.Place == placeComposer {
 		label, place = "Move to the sidebar", placeSidebar
 	}
-	m.Item(label).OnClick(func() {
-		a.setCard(CardPref{Name: card.Name, Place: place, Size: card.Size})
-	})
+	m.Item(label).OnClick(func() { a.setCard(card.in(place)) })
 }
 
 // cardTitle builds the first line of a card: its name, and at its end a fact

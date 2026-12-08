@@ -220,10 +220,10 @@ func TestOnlyThePersonSizesTheProgress(t *testing.T) {
 	if err := r.tt.RightClick("Progress card"); err != nil {
 		t.Fatal(err)
 	}
-	r.pick("Medium")
+	r.pick("Small")
 	r.tt.Advance(snapSettle)
 	if r.shows(step) {
-		t.Errorf("the medium card lists the steps: %q", r.tt.Texts())
+		t.Errorf("the small card lists the steps: %q", r.tt.Texts())
 	}
 }
 

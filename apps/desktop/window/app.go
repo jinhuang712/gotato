@@ -97,6 +97,11 @@ type App struct {
 	// root is the whole window, and lift the card the person drags over it.
 	root ui.Element
 	lift lifting
+	// changes is what the open conversation changed.
+	changes *ui.Memo[changes]
+	// onFile is the changed file under the pointer, whose card is not filled
+	// around it.
+	onFile *ui.Signal[string]
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
 	// greetings gives the line each new conversation opens with, and started
@@ -211,6 +216,7 @@ func (a *App) View() {
 	bar := ui.Current().TitleBar()
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch))
 	a.root = window
+	a.followChanges()
 	a.lifts()
 	window.Children(func() {
 		a.sidePane(bar)

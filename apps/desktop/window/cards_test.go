@@ -24,7 +24,7 @@ func edgeOf(t *testing.T, tt *ui.Tester, label string) ui.Rect {
 	return ui.Rect{X: box.X - 1, Y: box.Y - 1, W: box.W + 2, H: box.H + 2}
 }
 
-// putBoth gives both cards a place and a size.
+// putBoth gives every card a place and a size.
 func (r *cardRig) putBoth(place, size string) {
 	for _, name := range cardNames {
 		r.app.setCard(CardPref{Name: name, Place: place, Size: size})
@@ -36,7 +36,7 @@ func (r *cardRig) putBoth(place, size string) {
 // or large card takes a line of its own, 8 points from the next.
 func TestCardsStandTogether(t *testing.T) {
 	for _, place := range cardPlaces {
-		for _, size := range cardSizes {
+		for _, size := range cardSizes[place] {
 			r := newCardRig(t)
 			r.putBoth(place, size)
 			first, second := r.cardBox("Context card"), r.cardBox("Progress card")
@@ -68,7 +68,7 @@ func TestASmallCardStandsEvenly(t *testing.T) {
 func TestProgressCardSizes(t *testing.T) {
 	const now, done = "Run the window tests", "Read chat.go"
 	for _, place := range cardPlaces {
-		for _, size := range cardSizes {
+		for _, size := range cardSizes[place] {
 			r := newCardRig(t)
 			r.putBoth(place, size)
 			if got, want := r.shows(now), size != cardSmall || place == placeComposer; got != want {
@@ -109,7 +109,7 @@ func TestALongStepGivesWay(t *testing.T) {
 	k.tt.Resize(snapWidth, snapHeight)
 	k.asks("A long task")
 	k.worksOn(strings.Repeat("a step with a lot to say ", 20))
-	for _, name := range cardNames {
+	for _, name := range []string{cardContext, cardProgress} {
 		k.app.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
 	k.rest()
@@ -126,7 +126,7 @@ func TestALongStepGivesWay(t *testing.T) {
 
 func TestSnapshotProgressCards(t *testing.T) {
 	for _, place := range cardPlaces {
-		for _, size := range cardSizes {
+		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
 			a.overviewShown.Set(true)
 			for _, name := range cardNames {
