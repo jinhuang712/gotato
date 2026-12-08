@@ -44,9 +44,6 @@ const (
 	// the line with its name.
 	pageShape = 0.72
 	pageName  = 26
-	// markRadius and markPad shape the mark of a file in a text.
-	markRadius = 5
-	markPad    = 3
 )
 
 // The icons of a file with no picture, and of handing one over.
@@ -92,7 +89,7 @@ func (a *App) handedStrip() {
 }
 
 // tile builds one file of the composer, with the button that takes it out.
-// It shows its number while there are several, to tell which mark is which.
+// It shows its number while there are several, to tell which chip is which.
 func (a *App) tile(f handed, several func() bool) {
 	ui.Box().Key("tile-"+f.Label).Group().Style(s.NoShrink(true), tileMotion).
 		OnHover(func(in bool) {
@@ -109,7 +106,7 @@ func (a *App) tile(f handed, several func() bool) {
 				ui.Show(several, func() { a.badge(f) })
 			}, func() { a.namedTile(f, several) })
 		})
-		ui.ButtonBase().Key("unhand-"+f.Label).Label("Remove "+f.Label).
+		ui.ButtonBase().Key("unhand-"+f.Label).Label("Remove "+f.Plain()).
 			Style(s.Position(s.Absolute), s.Top(tileInset), s.Right(tileInset), s.Width(tileClose), s.Height(tileClose), s.Radius(tileClose/2),
 				s.Align(s.Center), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText),
 				s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).
@@ -139,7 +136,7 @@ func (a *App) fileIcon(f handed) {
 	ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
 }
 
-// numberOf builds a file's number, the one its mark in the text has, unless
+// numberOf builds a file's number, the one its chip in the text has, unless
 // the file is alone.
 func (a *App) numberOf(f handed) {
 	if f.alone {
@@ -152,7 +149,7 @@ func (a *App) numberOf(f handed) {
 // document in the app the system picks for it, and shows any other file in
 // Finder; a right click offers its path.
 func (a *App) opens(f handed) ui.Element {
-	b := ui.ButtonBase().Label(f.Label + ", " + f.name()).Tooltip(f.name()).Style(s.Overflow(s.Clip))
+	b := ui.ButtonBase().Label(f.Plain() + ", " + f.name()).Tooltip(f.name()).Style(s.Overflow(s.Clip))
 	if f.Path == "" {
 		return b
 	}
@@ -190,20 +187,6 @@ func (a *App) badge(f handed) {
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.Left(tileInset), s.Bottom(tileInset), s.Height(badgeSize), s.MinWidth(badgeSize), s.Padding(0, tileInset),
 		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { a.numberOf(f) })
-}
-
-// draftMarks are the looks of the marks in the composer: a filled box each,
-// and the solid one for the file under the pointer.
-func (a *App) draftMarks() []ui.TextRange {
-	var out []ui.TextRange
-	for _, m := range marksIn(a.draft.Get(), a.handing.files.Get()) {
-		r := ui.TextRange{Start: m.start, End: m.end, Background: a.look.fill2, Radius: markRadius, PaddingX: markPad}
-		if a.handing.lit.Get() == m.file.Label {
-			r.Background, r.Color = a.look.solid, a.look.onSolid
-		}
-		out = append(out, r)
-	}
-	return out
 }
 
 // dropHint says, while files are dragged over the window, that letting go
@@ -316,32 +299,4 @@ func shapeOf(note string) float32 {
 	width, _ := strconv.Atoi(m[1])
 	height, _ := strconv.Atoi(m[2])
 	return min(max(float32(width)/float32(max(1, height)), shotNarrow), shotWide)
-}
-
-// onlyMarks reports whether text says nothing but the marks of files.
-func onlyMarks(text string) bool {
-	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "")) == ""
-}
-
-// bubbleText builds the words of the person's message. A mark of one of its
-// files is a small filled box that opens the file.
-func (a *App) bubbleText(text string, files []handed) ui.Element {
-	if len(files) == 0 {
-		return ui.Text(text).Selectable()
-	}
-	byLabel := map[string]handed{}
-	for _, f := range files {
-		byLabel[f.Label] = f
-	}
-	runes := []rune(text)
-	return ui.RichText(func() {
-		at := 0
-		for _, m := range marksIn(text, byLabel) {
-			ui.Text(string(runes[at:m.start]))
-			ui.Text(m.file.Mark()).Style(s.Background(a.look.fill2), s.Radius(markRadius), s.Padding(1, markPad), s.TextColor(a.look.text)).
-				OnClick(func() { a.openFile(m.file) })
-			at = m.end
-		}
-		ui.Text(string(runes[at:]))
-	}).Selectable()
 }

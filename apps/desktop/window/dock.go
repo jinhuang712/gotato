@@ -277,7 +277,7 @@ func (a *App) queueBlock() {
 // queueLine builds one queued message: its text, and when it is taken if
 // that is not the next step.
 func (a *App) queueLine(m timeline.Queued) {
-	text := m.Text
+	text := contract.PlainMarks(m.Text, m.Files)
 	if text == "" {
 		text = "A message sent from another window"
 	}

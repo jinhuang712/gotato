@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // iconMore is the icon of the header's menu: three dots in a row.
@@ -116,7 +117,7 @@ func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
 	c := ui.Current()
 	bubble.PopoverMenu(func(m *ui.Menu) {
 		menuLook(m)
-		m.Item("Copy").OnClick(func() { c.WriteClipboard(it.Text) })
+		m.Item("Copy").OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
 	})
 }
 

@@ -1,0 +1,145 @@
+package window
+
+import (
+	_ "embed"
+	"regexp"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// A chip is the mark of a file as the window shows it: an icon and a name,
+// such as "Image 1", where the message says "[Image #1]". It is text, so it
+// wraps, is selected and is undone with the words around it. The composer
+// holds chips, and a message marks: written turns marks into chips, and said
+// turns chips into marks.
+
+// chipIcons are the characters that marks.ttf draws as the icon of each kind
+// of file.
+var chipIcons = map[string]string{
+	contract.AttachedImage:  "\U0001F5BB",
+	contract.AttachedFile:   "\U0001F5CE",
+	contract.AttachedFolder: "\U0001F5C0",
+}
+
+const (
+	// chipGlue is a space that no line breaks at.
+	chipGlue = "\u00a0"
+	// chipEnd ends a chip with nothing to see, so that a digit typed after
+	// "Image 1" does not make it "Image 12".
+	chipEnd = "\u200c"
+	// chipEdge is a hair of room between the box of a chip and what stands
+	// beside it, such as a Chinese word, which no space parts from it.
+	chipEdge = '\u200a'
+)
+
+// chipForm finds the chips in a text. Its groups are what the box holds, the
+// kind and the number. A chip the person selected and pasted may have lost an
+// edge.
+var chipForm = regexp.MustCompile(string(chipEdge) + "?([\U0001F5BB\U0001F5CE\U0001F5C0]" + chipGlue +
+	"(" + contract.AttachedImage + "|" + contract.AttachedFile + "|" + contract.AttachedFolder + ")" + chipGlue + "([0-9]+)" + chipEnd + ")" + string(chipEdge) + "?")
+
+// chip is the file as the composer's text names it.
+func (f handed) chip() string {
+	kind, _, _ := strings.Cut(f.Label, " ")
+	return string(chipEdge) + chipIcons[kind] + chipGlue + kind + chipGlue + f.number() + chipEnd + string(chipEdge)
+}
+
+// written returns a message's text with a chip for each mark that names one
+// of files, by the label the message gives it.
+func written(text string, files map[string]handed) string {
+	for label, f := range files {
+		text = strings.ReplaceAll(text, "["+label+"]", f.chip())
+	}
+	return text
+}
+
+// said returns the composer's text as a message says it.
+func said(text string) string { return chipForm.ReplaceAllString(text, "[$2 #$3]") }
+
+// chipAt is the chip of a file in a text: the runes from start up to end, and
+// of them the box, from left up to right.
+type chipAt struct {
+	start, end, left, right int
+	file                    handed
+}
+
+// chipsIn finds the chips in text that name one of files, in order.
+func chipsIn(text string, files map[string]handed) []chipAt {
+	var out []chipAt
+	for _, at := range chipForm.FindAllStringSubmatchIndex(text, -1) {
+		f, ok := files[text[at[4]:at[5]]+" #"+text[at[6]:at[7]]]
+		if !ok {
+			continue
+		}
+		rune := func(i int) int { return utf8.RuneCountInString(text[:at[i]]) }
+		out = append(out, chipAt{start: rune(0), end: rune(1), left: rune(2), right: rune(3), file: f})
+	}
+	return out
+}
+
+// marksFont holds the icons of the chips. scripts/desktop-marks.py builds it.
+//
+//go:embed marks.ttf
+var marksFont []byte
+
+// addMarksFont lets a text use marksFont.
+var addMarksFont = sync.OnceValue(func() error { return ui.RegisterFont(marksFont, "Gotato Marks") })
+
+// chipFont sets a text that holds chips: the system's font, and marksFont for
+// the icons it lacks.
+var chipFont = s.Font("system-ui, Gotato Marks")
+
+// chipRadius and chipPad shape the box of a chip.
+const (
+	chipRadius = 6
+	chipPad    = 5
+)
+
+// draftChips are the looks of the chips in the composer: a filled box each,
+// and the solid one for the file under the pointer.
+func (a *App) draftChips() []ui.TextRange {
+	var out []ui.TextRange
+	for _, c := range chipsIn(a.draft.Get(), a.handing.files.Get()) {
+		box := ui.TextRange{Start: c.left, End: c.right, Background: a.look.fill2, Radius: chipRadius, PaddingX: chipPad}
+		if a.handing.lit.Get() == c.file.Label {
+			box.Background, box.Color = a.look.solid, a.look.onSolid
+		}
+		out = append(out, box)
+	}
+	return out
+}
+
+// onlyMarks reports whether a message says nothing but the marks of files.
+func onlyMarks(text string) bool {
+	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "")) == ""
+}
+
+// bubbleText builds the words of the person's message. The chip of one of its
+// files opens the file.
+func (a *App) bubbleText(text string, files []handed) ui.Element {
+	if len(files) == 0 {
+		return ui.Text(text).Selectable()
+	}
+	byLabel := map[string]handed{}
+	for _, f := range files {
+		byLabel[f.Label] = f
+	}
+	text = written(text, byLabel)
+	runes := []rune(text)
+	return ui.RichText(func() {
+		at := 0
+		for _, c := range chipsIn(text, byLabel) {
+			ui.Text(string(runes[at:c.left]))
+			ui.Text(string(runes[c.left:c.right])).Style(s.Background(a.look.fill2), s.Radius(chipRadius), s.Padding(1, chipPad), s.TextColor(a.look.text)).
+				OnClick(func() { a.openFile(c.file) })
+			at = c.right
+		}
+		ui.Text(string(runes[at:]))
+	}).Style(chipFont).Selectable()
+}

@@ -268,14 +268,14 @@ func (s *State) once(list *[]string, kind, value string) {
 	*list = append(*list, value)
 }
 
-// handedAs is the label of the file the person handed over at path, or path
+// handedAs is the name of the file the person handed over at path, or path
 // itself when they handed over none there: a pasted image is kept under a path
 // that says nothing to them.
 func (s *State) handedAs(path string) string {
 	for _, it := range slices.Backward(s.items) {
 		for _, f := range it.Files {
 			if f.Path == path {
-				return f.Label
+				return f.Plain()
 			}
 		}
 	}

@@ -67,15 +67,15 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 	second := d.asked()
 	second.wantHolds(t, files[0].Path+": PNG, 60×30 pixels")
 	second.reply <- testkit.Text("They match.")
-	d.until("Viewed", "Image #1", "They match.", "lease.txt")
+	d.until("Viewed", "Image 1", "They match.", "lease.txt")
 	d.over()
 	if d.shows(files[0].Path) {
 		t.Errorf("the window shows where the image is kept: %q", d.tt.Texts())
 	}
 
-	d.under("Does ", "Fork from here")
-	d.opened("Does Image #1 match File #2? (fork)")
-	d.deletes("Does Image #1 match File #2?")
+	d.under("lease.txt", "Fork from here")
+	d.opened("Does Image 1 match File 2? (fork)")
+	d.deletes("Does Image 1 match File 2?")
 	d.tt.Key(0, ui.KeyEnter)
 	third := d.asked()
 	again := third.handed(t)

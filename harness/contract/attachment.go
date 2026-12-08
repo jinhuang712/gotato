@@ -51,6 +51,18 @@ var (
 // Mark is the Attachment as a text names it.
 func (a Attachment) Mark() string { return "[" + a.Label + "]" }
 
+// Plain is the Label as a person reads it, such as "Image 1".
+func (a Attachment) Plain() string { return strings.Replace(a.Label, "#", "", 1) }
+
+// PlainMarks returns text as a person reads it: each mark of one of files is
+// its Plain name.
+func PlainMarks(text string, files []Attachment) string {
+	for _, f := range files {
+		text = strings.ReplaceAll(text, f.Mark(), f.Plain())
+	}
+	return text
+}
+
 // Valid reports whether the Attachment can be written into a message and read
 // back from it: its Label has the form of one, and its Path is one line.
 func (a Attachment) Valid() bool {

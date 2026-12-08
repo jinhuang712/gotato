@@ -166,6 +166,9 @@ func New(cfg Config) *App {
 	if cfg.Workspace == "" {
 		cfg.Workspace = cfg.Home
 	}
+	if err := addMarksFont(); err != nil {
+		cfg.Problem = orDefault(cfg.Problem, err.Error())
+	}
 	ctx, stop := context.WithCancel(context.Background())
 	return &App{
 		cfg: cfg, look: colors, ctx: ctx, stop: stop, convs: map[string]*conversation{},

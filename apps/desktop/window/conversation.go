@@ -270,6 +270,7 @@ func (a *App) submit(kind, text string) {
 	}
 	cv := a.conv()
 	files := a.carried(text)
+	text = said(text)
 	prompt := contract.Prompt{Text: text, Model: a.model(), Effort: a.effort(), Attachments: files}
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
@@ -293,7 +294,7 @@ func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
 		info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
 		if err != nil {
 			a.cfg.Post(func() {
-				a.draft.Set(p.Text)
+				a.draft.Set(a.adopt(p.Text, p.Attachments))
 				a.problem.Set(err.Error())
 			})
 			return
@@ -305,7 +306,7 @@ func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
 		})
 	}
 	err := a.cfg.Backend.Prompt(a.ctx, id, p)
-	a.cfg.Post(func() { a.sent(id, p.Text, err) })
+	a.cfg.Post(func() { a.sent(id, p.Text, p.Attachments, err) })
 }
 
 // queueNext queues a message for the Run in flight, off the UI thread and
@@ -331,13 +332,13 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), orDefault(sent.Text, m.Text))
 			cv.live.Notify()
 		}
-		a.sent(cv.id, m.Text, err)
+		a.sent(cv.id, m.Text, m.Attachments, err)
 	})
 }
 
 // sent records how a message went: a refused one goes back into the
-// composer with the reason over it.
-func (a *App) sent(id, text string, err error) {
+// composer, files and all, with the reason over it.
+func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	cv := a.convs[id]
 	if cv == nil {
 		return
@@ -352,7 +353,7 @@ func (a *App) sent(id, text string, err error) {
 			cv.problem.Set("")
 		}
 		if a.selected.Peek() == id && a.draft.Peek() == "" {
-			a.draft.Set(text)
+			a.draft.Set(a.adopt(text, files))
 		}
 	}
 	cv.scrollToEnd()

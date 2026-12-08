@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The sizes of the find field, in points.
@@ -97,7 +98,9 @@ func findHits(rows []streamRow, query string) []findHit {
 // findText is the text of an item the find field looks in.
 func findText(it *timeline.Item) string {
 	switch it.Kind {
-	case timeline.ItemUser, timeline.ItemReply, timeline.ItemNotice:
+	case timeline.ItemUser:
+		return contract.PlainMarks(it.Text, it.Files)
+	case timeline.ItemReply, timeline.ItemNotice:
 		return it.Text
 	case timeline.ItemTool:
 		return toolVerb(it.Tool) + " " + it.Tool.Summary

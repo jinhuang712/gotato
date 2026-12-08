@@ -56,10 +56,11 @@ func (r *rig) pasteImage(data []byte) {
 	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, data))))
 }
 
-// wantDraft fails the test when the composer holds another text.
+// wantDraft fails the test when the composer holds another text, as a message
+// says it.
 func (r *rig) wantDraft(want string) {
 	r.t.Helper()
-	if got := r.app.draft.Peek(); got != want {
+	if got := said(r.app.draft.Peek()); got != want {
 		r.t.Fatalf("the composer holds %q, want %q", got, want)
 	}
 }
@@ -70,7 +71,7 @@ func (r *rig) tiles() []string {
 	settle(r.tt)
 	var out []string
 	for _, f := range namedIn(r.app.draft.Peek(), r.app.handing.files.Peek()) {
-		if _, shown := r.tt.AccessNamed("Remove " + f.Label); !shown {
+		if _, shown := r.tt.AccessNamed("Remove " + f.Plain()); !shown {
 			r.t.Errorf("%s is in the text and has no tile", f.Label)
 		}
 		out = append(out, f.Label)
@@ -102,6 +103,9 @@ func TestPastedImagesGoWithTheMessage(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEnter)
 	r.until("the prompt is sent", func() bool { return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 })
+	if text := r.daemon.prompts[0].Text; text != "Compare [Image #1] with [Image #2] [File #3]" {
+		t.Errorf("the message says %q", text)
+	}
 	files := r.daemon.prompts[0].Attachments
 	if len(files) != 3 || !bytes.Equal(files[0].Data, first) || !bytes.Equal(files[1].Data, second) || files[2].Path != path {
 		t.Errorf("the message carries %d files: %+v", len(files), files)
@@ -109,8 +113,8 @@ func TestPastedImagesGoWithTheMessage(t *testing.T) {
 	r.until("the sent files are let go", func() bool { return len(r.app.handing.files.Peek()) == 0 })
 }
 
-// A mark takes the space it needs among Latin words, and none in Chinese.
-func TestAMarkTakesTheSpaceItNeeds(t *testing.T) {
+// A chip takes the space it needs among Latin words, and none in Chinese.
+func TestAChipTakesTheSpaceItNeeds(t *testing.T) {
 	for typed, want := range map[string]string{
 		"see|this": "see [Image #1] this", "see |, this": "see [Image #1], this", "(|)": "([Image #1])",
 		"看看|这张": "看看[Image #1]这张", "，|": "，[Image #1]", "|": "[Image #1]",
@@ -133,9 +137,9 @@ func TestTextWithAPictureIsPastedAsText(t *testing.T) {
 	r.wantDraft("a cell")
 }
 
-// The keyboard passes and deletes a mark as one character, undo brings the
+// The keyboard passes and deletes a chip as one character, undo brings the
 // file back, and a mark the person typed is text.
-func TestAMarkIsOneCharacter(t *testing.T) {
+func TestAChipIsOneCharacter(t *testing.T) {
 	r := newRig(t)
 	r.tt.Type("[Image #7] a ")
 	r.pasteImage(pngOf(t, 4, 4, teal))
@@ -148,8 +152,8 @@ func TestAMarkIsOneCharacter(t *testing.T) {
 			t.Fatalf("the caret is at %d to %d, want %d", start, end, want)
 		}
 	}
-	mark := len("[Image #1]")
-	end := len(whole) - len(" b")
+	mark := len([]rune(handed{Label: "Image #1"}.chip()))
+	end := len([]rune(r.app.draft.Peek())) - len(" b")
 	r.tt.Key(0, ui.KeyLeft)
 	r.tt.Key(0, ui.KeyLeft)
 	r.tt.Key(0, ui.KeyLeft)
@@ -172,15 +176,39 @@ func TestAMarkIsOneCharacter(t *testing.T) {
 	r.wantDraft(whole[1:])
 }
 
-// The button on a file takes it and its mark out, and leaves the rest of the
+// A digit typed right after a chip is the person's, and not part of its number.
+func TestADigitAfterAChipIsText(t *testing.T) {
+	r := newRig(t)
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	r.tt.Type("2")
+	r.wantDraft("[Image #1]2")
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+		t.Errorf("the composer shows %q", got)
+	}
+}
+
+// A chip selected without the hair of room at its ends, and pasted, still
+// names its file.
+func TestAChipWithoutItsEdgesNamesItsFile(t *testing.T) {
+	r := newRig(t)
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	chip := strings.Trim(r.app.draft.Peek(), string(chipEdge))
+	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte(chip)))))
+	r.wantDraft("[Image #1][Image #1]")
+	if files := r.app.carried(chip); len(files) != 1 {
+		t.Errorf("the pasted chip names %d files", len(files))
+	}
+}
+
+// The button on a file takes it and its chip out, and leaves the rest of the
 // text as it was typed.
-func TestRemovingAFileTakesItsMarkOut(t *testing.T) {
+func TestRemovingAFileTakesItsChipOut(t *testing.T) {
 	r := newRig(t)
 	r.tt.Type("see ")
 	r.pasteImage(pngOf(t, 4, 4, teal))
 	r.tt.Type(" now")
 	settle(r.tt)
-	if err := r.tt.Click("Remove Image #1"); err != nil {
+	if err := r.tt.Click("Remove Image 1"); err != nil {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
@@ -211,7 +239,8 @@ func TestDroppedFilesAreHandedOver(t *testing.T) {
 	}
 }
 
-// A refused message comes back with its files.
+// A refused message comes back with its files, also when a message that was
+// taken in between let them go.
 func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 	r := newRig(t)
 	r.running()
@@ -223,6 +252,14 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 	r.until("the message comes back", func() bool { return r.app.draft.Peek() != "" })
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
 		t.Errorf("the composer shows %q", got)
+	}
+	text := r.app.draft.Peek()
+	files := r.app.carried(text)
+	r.app.draft.Set("")
+	r.app.dropSent()
+	r.app.sent("s1", said(text), files, errRefused)
+	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+		t.Errorf("after another message the composer shows %q", got)
 	}
 }
 
@@ -260,7 +297,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	if shown := strings.Join(r.tt.Texts(), "\n"); strings.Contains(shown, dir) || !strings.Contains(shown, "run.command") {
 		t.Errorf("the window shows %q", shown)
 	}
-	for _, label := range []string{"Image #1, shot.png", "File #2, run.command"} {
+	for _, label := range []string{"Image 1, shot.png", "File 2, run.command"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -273,7 +310,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	// brought from another conversation does.
 	mine := contract.Attachment{Label: "Image #1", Data: pngOf(t, 4, 4, rust)}
 	r.app.handing.files.Set(map[string]handed{mine.Label: {Attachment: mine, key: keyOf(mine)}})
-	r.app.draft.Set("mine [Image #1]")
+	r.app.draft.Set(written("mine [Image #1]", r.app.handing.files.Peek()))
 	if err := r.tt.Click("Edit"); err != nil {
 		t.Fatal(err)
 	}

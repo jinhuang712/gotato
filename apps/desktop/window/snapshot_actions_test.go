@@ -44,7 +44,7 @@ func TestSnapshotAttached(t *testing.T) {
 		"Folder #3": {Attachment: contract.Attachment{Label: "Folder #3", Path: "/Users/sam/Receipts"}, key: "receipts"},
 	})
 	a.handing.lit.Set("File #2")
-	a.draft.Set("Does [Image #1] match my [File #2]? The rest is in [Folder #3].")
+	a.draft.Set(written("Does [Image #1] match my [File #2]? The rest is in [Folder #3].", a.handing.files.Peek()))
 	snap(t, "attached", snapWidth, snapHeight, a.View)
 }
 

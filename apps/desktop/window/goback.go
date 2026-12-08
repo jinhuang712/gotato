@@ -81,10 +81,10 @@ func (a *App) promptBack(cv *conversation, p contract.Prompt, back goingBack) {
 	err := a.cfg.Backend.Prompt(a.ctx, cv.id, p)
 	a.cfg.Post(func() {
 		if err != nil && a.selected.Peek() == cv.id && !ui.Untrack(a.goesBack) && a.draft.Peek() == back.kept {
-			a.write(p.Text)
+			a.write(a.adopt(p.Text, p.Attachments))
 			a.back.Set(back)
 		}
-		a.sent(cv.id, p.Text, err)
+		a.sent(cv.id, p.Text, p.Attachments, err)
 	})
 }
 

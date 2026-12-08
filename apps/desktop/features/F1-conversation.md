@@ -81,20 +81,21 @@ A message can hold several lines. The composer grows smoothly with the text (up 
 
 ### F1.3.3: Paste an image or a file
 
-The person hands over an image, a file or a folder with a message ([F2.13: Files handed over with a message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f213-files-handed-over-with-a-message)). They paste it, drop it anywhere on the conversation, or pick files with `+` or Command+O. A mark such as `[Image #1]` then stands in the text where the caret was, so a sentence can say which image is which, as the maintainer chose on 2026-12-08.
+The person hands over an image, a file or a folder with a message ([F2.13: Files handed over with a message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f213-files-handed-over-with-a-message)). They paste it, drop it anywhere on the conversation, or pick files with `+` or Command+O. A mark then stands in the text where the caret was, so a sentence can say which image is which: a small box with an icon and a name, such as `Image 1`, `File 2` or `Folder 3`. The maintainer chose the mark and its look on 2026-12-08. The model reads it as `[Image #1]`.
 
 - **In the composer** each file is a small square over the text: an image or the first page of a document, and otherwise its name. With several files each square has the number of its mark, and the pointer on a square lights that mark.
 - **The text decides** what the message carries. Deleting a mark takes its file out, undo puts it back, and the button on a square deletes the mark. Backspace and the arrows treat a mark as one character.
 - **Once sent**, the images stand over the message in their own shape, and a message that is a mark alone shows no text. A click opens an image or a document, and shows any other file in Finder. Edit and Fork bring the files back with the text.
 - **The numbers** run on through a conversation, over images, files and folders together.
 
-Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 5 limits are known:
+Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 6 limits are known:
 
 - A click can put the caret inside a mark, and typing there breaks it.
 - An image dragged straight out of a browser, which is no file, is not taken.
 - Nothing says in the composer that the chosen model takes no images; the model says so in its reply.
 - A pasted image opens on a click only once it was sent.
 - A draft taken along to another conversation keeps its numbers, which a file there may have too.
+- A reply that names a file by its mark shows `[Image #1]`, as the model wrote it.
 
 **Stories** (1):
 

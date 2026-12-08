@@ -30,7 +30,7 @@ func conversationMarkdown(items []*timeline.Item) string {
 func itemMarkdown(it *timeline.Item) string {
 	switch it.Kind {
 	case timeline.ItemUser:
-		return quoteMarkdown(it.Text)
+		return quoteMarkdown(contract.PlainMarks(it.Text, it.Files))
 	case timeline.ItemReply:
 		return strings.TrimSpace(it.Text)
 	case timeline.ItemTool:

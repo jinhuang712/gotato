@@ -41,3 +41,12 @@ func TestAnAttachmentIsOneLine(t *testing.T) {
 		t.Error("a path of two lines is valid")
 	}
 }
+
+// A person reads a file by its plain name, and brackets that name no file of
+// the message as they were typed.
+func TestPlainMarks(t *testing.T) {
+	files := []Attachment{{Label: "Image #1"}, {Label: "File #12"}}
+	if got := PlainMarks("Does [Image #1] match [File #12] or [Image #7]?", files); got != "Does Image 1 match File 12 or [Image #7]?" {
+		t.Errorf("got %q", got)
+	}
+}

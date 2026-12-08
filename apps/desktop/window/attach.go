@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -45,13 +44,13 @@ func (f handed) number() string {
 }
 
 // handing is the files of the composer. The draft's text says which of them
-// the next message carries: those whose mark it holds. So deleting a mark
+// the next message carries: those whose chip it holds. So deleting a chip
 // takes its file out, and undoing that puts it back.
 type handing struct {
 	// files are the files the draft may name, by label.
 	files *ui.Signal[map[string]handed]
 	// over says files are dragged over the window, and lit is the label of the
-	// file under the pointer, whose mark shows.
+	// file under the pointer, whose chip shows.
 	over *ui.Signal[bool]
 	lit  *ui.Signal[string]
 }
@@ -98,24 +97,25 @@ func (a *App) handPaths(paths []string) {
 	a.hand(files)
 }
 
-// hand puts the marks of files where the caret is. The Label of each file is
+// hand puts the chips of files where the caret is. The Label of each file is
 // its kind, and gets the next number of the conversation.
 func (a *App) hand(files []contract.Attachment) {
 	if len(files) == 0 || a.composer == nil {
 		return
 	}
 	known, next := maps.Clone(a.handing.files.Peek()), a.lastNumber()
-	marks := make([]string, len(files))
+	chips := make([]string, len(files))
 	for i, f := range files {
 		next++
 		f.Label = fmt.Sprintf("%s #%d", f.Label, next)
-		known[f.Label], marks[i] = handed{Attachment: f, key: keyOf(f)}, f.Mark()
+		file := handed{Attachment: f, key: keyOf(f)}
+		known[f.Label], chips[i] = file, file.chip()
 	}
 	a.handing.files.Set(known)
 	text := []rune(a.draft.Peek())
 	start, end := a.composer.TextSelection()
 	start, end = min(start, len(text)), min(end, len(text))
-	put := strings.Join(marks, " ")
+	put := strings.Join(chips, " ")
 	if start > 0 && needsSpace(text[start-1]) && !strings.ContainsRune("([{\"'", text[start-1]) {
 		put = " " + put
 	}
@@ -130,8 +130,11 @@ func (a *App) hand(files []contract.Attachment) {
 // between words, such as Chinese.
 const firstWide = 0x2E80
 
-// needsSpace reports whether a space parts a mark from r beside it.
-func needsSpace(r rune) bool { return !unicode.IsSpace(r) && r < firstWide }
+// needsSpace reports whether a space parts a chip from r beside it.
+func needsSpace(r rune) bool { return !isSpace(r) && r < firstWide }
+
+// isSpace reports whether r is a space of the text, and not the edge of a chip.
+func isSpace(r rune) bool { return unicode.IsSpace(r) && r != chipEdge }
 
 // lastNumber is the highest number a file of the open conversation has: in
 // its messages, its queue and the draft.
@@ -168,62 +171,39 @@ func filesOf(state *timeline.State) []contract.Attachment {
 	return out
 }
 
-// adopt takes the files of an earlier message for the draft, and returns the
-// message's text. A file whose label the draft gave another file gets the
-// next number, in the text too.
+// adopt takes the files of a message for the draft, and returns the message's
+// text as the composer holds it. A file whose label the draft gave another
+// file gets the next number, in the text too.
 func (a *App) adopt(text string, files []contract.Attachment) string {
 	known, next := maps.Clone(a.handing.files.Peek()), a.lastNumber()
-	renamed := map[string]string{}
+	named := map[string]handed{}
 	for _, f := range files {
 		f.Note = ""
-		mark, file := f.Mark(), handed{Attachment: f, key: keyOf(f)}
+		file := handed{Attachment: f, key: keyOf(f)}
 		if held, ok := known[f.Label]; ok && held.key != file.key {
 			// [DATA-LOSS] two files under one label would send the one the person did not mean.
 			next++
 			kind, _, _ := strings.Cut(f.Label, " ")
 			file.Label = fmt.Sprintf("%s #%d", kind, next)
-			renamed[mark] = file.Mark()
 		}
-		known[file.Label] = file
+		known[file.Label], named[f.Label] = file, file
 	}
 	a.handing.files.Set(known)
-	return contract.AttachmentMark.ReplaceAllStringFunc(text, func(mark string) string {
-		return orDefault(renamed[mark], mark)
-	})
-}
-
-// markAt is a mark of a file in a text: the runes from start up to end.
-type markAt struct {
-	start, end int
-	file       handed
-}
-
-// marksIn finds the marks in text that name one of files, in order.
-func marksIn(text string, files map[string]handed) []markAt {
-	var out []markAt
-	for _, at := range contract.AttachmentMark.FindAllStringSubmatchIndex(text, -1) {
-		f, ok := files[text[at[2]:at[3]]]
-		if !ok {
-			continue
-		}
-		start := utf8.RuneCountInString(text[:at[0]])
-		out = append(out, markAt{start: start, end: start + utf8.RuneCountInString(text[at[0]:at[1]]), file: f})
-	}
-	return out
+	return written(text, named)
 }
 
 // namedIn returns the files of files that text names, each once, in order.
 func namedIn(text string, files map[string]handed) []handed {
 	var out []handed
-	for _, m := range marksIn(text, files) {
-		if !slices.ContainsFunc(out, func(f handed) bool { return f.Label == m.file.Label }) {
-			out = append(out, m.file)
+	for _, c := range chipsIn(text, files) {
+		if !slices.ContainsFunc(out, func(f handed) bool { return f.Label == c.file.Label }) {
+			out = append(out, c.file)
 		}
 	}
 	return out
 }
 
-// carried returns the files a message of text carries.
+// carried returns the files that the composer's text names.
 func (a *App) carried(text string) []contract.Attachment {
 	var out []contract.Attachment
 	for _, f := range namedIn(text, a.handing.files.Peek()) {
@@ -245,49 +225,49 @@ func (a *App) dropSent() {
 	}
 }
 
-// unhand takes a file out of the draft: each of its marks, with the space
+// unhand takes a file out of the draft: each of its chips, with the space
 // that would be left over.
 func (a *App) unhand(label string) {
-	for _, m := range slices.Backward(marksIn(a.draft.Peek(), a.handing.files.Peek())) {
-		if m.file.Label == label {
-			a.cutMark(m)
+	for _, c := range slices.Backward(chipsIn(a.draft.Peek(), a.handing.files.Peek())) {
+		if c.file.Label == label {
+			a.cutChip(c)
 		}
 	}
 	a.focusComposer()
 }
 
-// cutMark deletes one mark from the draft, and one space with it when it
+// cutChip deletes one chip from the draft, and one space with it when it
 // stands between two, or at the start before one.
-func (a *App) cutMark(m markAt) {
+func (a *App) cutChip(c chipAt) {
 	text := []rune(a.draft.Peek())
-	end := m.end
-	if end < len(text) && text[end] == ' ' && (m.start == 0 || unicode.IsSpace(text[m.start-1])) {
+	end := c.end
+	if end < len(text) && text[end] == ' ' && (c.start == 0 || isSpace(text[c.start-1])) {
 		end++
 	}
-	a.composer.ReplaceText(m.start, end, "")
+	a.composer.ReplaceText(c.start, end, "")
 }
 
-// markKey has the caret treat a mark as one character: an arrow passes it,
+// chipKey has the caret treat a chip as one character: an arrow passes it,
 // and Backspace and Delete take it out. It reports whether it took the key.
-func (a *App) markKey(k ui.TextKey) bool {
+func (a *App) chipKey(k ui.TextKey) bool {
 	start, end := a.composer.TextSelection()
 	if start != end || (k.Mods != 0 && k.Mods != ui.Alt) {
 		return false
 	}
-	return slices.ContainsFunc(marksIn(k.Text(), a.handing.files.Peek()), func(m markAt) bool { return a.keyAtMark(k.Key, start, m) })
+	return slices.ContainsFunc(chipsIn(k.Text(), a.handing.files.Peek()), func(c chipAt) bool { return a.keyAtChip(k.Key, start, c) })
 }
 
-// keyAtMark does what key does to the mark m with the caret beside it or in
+// keyAtChip does what key does to the chip c with the caret beside it or in
 // it, and reports whether it did anything.
-func (a *App) keyAtMark(key ui.Key, caret int, m markAt) bool {
-	before, after := m.start < caret && caret <= m.end, m.start <= caret && caret < m.end
+func (a *App) keyAtChip(key ui.Key, caret int, c chipAt) bool {
+	before, after := c.start < caret && caret <= c.end, c.start <= caret && caret < c.end
 	switch {
 	case before && key == ui.KeyBackspace, after && key == ui.KeyDelete:
-		a.cutMark(m)
+		a.cutChip(c)
 	case before && key == ui.KeyLeft:
-		a.composer.SetTextSelection(m.start, m.start)
+		a.composer.SetTextSelection(c.start, c.start)
 	case after && key == ui.KeyRight:
-		a.composer.SetTextSelection(m.end, m.end)
+		a.composer.SetTextSelection(c.end, c.end)
 	default:
 		return false
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/apps/desktop/timeline"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The icons of what the person does to one message.
@@ -42,7 +43,7 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 			a.userBubble(it)
 			ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
 				a.barTime(cv, it)
-				a.barCopy(it.ID, func() string { return it.Text })
+				a.barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
 				if it.StartsRun {
 					a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
 					a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.rewindTo(it) })

@@ -14,7 +14,7 @@ Features
 │   ├── 🚧 F1.3: Composer — floating card with files, inline model/effort and context ring; offscreen-tested only
 │   │   ├── 🚧 F1.3.1: Input methods — Chinese and other composed input; simulated input method only
 │   │   ├── 🚧 F1.3.2: Several lines — a message longer than one line; offscreen-tested only
-│   │   └── 🚧 F1.3.3: Paste an image or a file — pasted, dropped or picked, and named in the text by a mark such as `[Image #1]`; offscreen-tested only
+│   │   └── 🚧 F1.3.3: Paste an image or a file — pasted, dropped or picked, and named in the text by an icon and a name such as `Image 1`; offscreen-tested only
 │   ├── 🚧 F1.4: Long conversations — only the messages in view are drawn, the view follows the end, a pill jumps back to it, a conversation keeps the place it was left at, a long one shows whole once it was read, and Command+F finds text in it; offscreen-tested only
 │   ├── 🚧 F1.5: Tool calls — what the Agent did and what came back; a result too long to keep shows its start only
 │   ├── 🚧 F1.6: Control a Run in flight — change its course or end it; offscreen-tested only

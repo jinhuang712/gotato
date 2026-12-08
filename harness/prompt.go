@@ -249,10 +249,9 @@ const titleMore = "…"
 // firstLine is the first line of a message that holds anything, cut between
 // two words to fit titleRunes, or at titleRunes when no space fits, with
 // titleMore after it when anything was left out. A file is named in it
-// without the brackets of its mark.
+// as a person reads its mark, such as "Image 1".
 func firstLine(message string) string {
-	text, _ := contract.SplitAttachments(message)
-	line, _, _ := strings.Cut(strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "$1")), "\n")
+	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(contract.SplitAttachments(message))), "\n")
 	line = strings.TrimSpace(line)
 	runes := []rune(line)
 	if len(runes) <= titleRunes {
