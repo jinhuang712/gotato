@@ -31,7 +31,7 @@ Roadmap
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
 │   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
-│   ├── ⬜ CP12: The look of the window — zoom, Appearance, the logo, the prototype pages
+│   ├── ⬜ CP12: The look of the window — zoom, Appearance, icons on the notices, the logo, the prototype pages
 │   ├── 🟨 CP4: The window on a lit screen — one sitting before the release: menus, an input method, motion, the desktop apps beside it
 │   └── ⬜ CP13: Judgement and release of 0.1 — a day of everyday work on a Mac, beside the desktop agent apps
 └── Mid and long term
@@ -308,9 +308,10 @@ A person sees what a reply rests on and opens it, and points the Agent at a part
 
 How the whole window looks and scales, after the areas above have their shapes.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - [How the window zooms, and what Appearance holds](TODO.md#p2discussion-how-the-window-zooms-and-what-appearance-holds)
+- [Which icons the tips and notices get](TODO.md#p2discussion-which-icons-the-tips-and-notices-get)
 - [What the logo looks like](TODO.md#p2discussion-what-the-logo-looks-like)
 - ✅ The prototype's README says since 2026-12-08 that the window and the spec are ahead of its pages.
 

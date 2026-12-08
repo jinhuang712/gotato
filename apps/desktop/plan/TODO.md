@@ -75,6 +75,14 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: settle whether zoom scales the window or the text; the rest follows.
 - **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
 
+### [P2][DISCUSSION] Which icons the tips and notices get
+
+- **Asked for (2026-12-08, the maintainer)**: an SVG icon on the tips and their like, since words alone look too plain.
+- **Today**: the hint that suggests a size to compact at, the banner over the composer, the notice in the conversation and the header of the queue are words alone.
+- **Open**: which of them get an icon, what each icon says, and its color. [specs/UIUX.md](../specs/UIUX.md#design-stance) draws a mark only when it tells the person something, so each icon names its kind of notice, or that stance changes.
+- **Next**: the hint with its icon comes first, in a few looks side by side on one sheet, and the others follow the pick.
+- **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window).
+
 ### [P2][DISCUSSION] What the logo looks like
 
 - **Today**: the repository has one logo, drawn when Gotato was a library alone, and the app's bundle names no icon, so the Dock shows the system's blank one.
