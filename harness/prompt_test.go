@@ -191,10 +191,19 @@ func TestPinWrapsEachRun(t *testing.T) {
 	}
 }
 
-// fakeTasks is a TaskSource whose count of running tasks the test sets.
+// fakeTasks is a TaskSource whose count of running tasks and of all tasks the
+// test sets.
 type fakeTasks struct {
 	mu      sync.Mutex
 	running int
+	total   int
+}
+
+// put sets how many tasks run and how many there are in all.
+func (f *fakeTasks) put(running, total int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.running, f.total = running, total
 }
 
 func (f *fakeTasks) set(n int) {
@@ -203,7 +212,11 @@ func (f *fakeTasks) set(n int) {
 	f.running = n
 }
 
-func (f *fakeTasks) Tasks() []contract.TaskInfo { return nil }
+func (f *fakeTasks) Tasks() []contract.TaskInfo {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return make([]contract.TaskInfo, f.total)
+}
 
 func (f *fakeTasks) StopTask(string) error { return errNoTask }
 

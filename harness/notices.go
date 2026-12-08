@@ -42,15 +42,21 @@ func newHub(tasks TaskSource) *hub {
 // join adds a Client, or reports false once the hub is closed.
 func (b *hub) join() (chan string, bool) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	if b.closed {
+		b.mu.Unlock()
 		return nil, false
 	}
 	ch := make(chan string, clientBuffer)
 	b.clients[ch] = struct{}{}
+	var stop chan struct{}
 	if len(b.clients) == 1 && b.tasks != nil {
-		b.stopPoll = make(chan struct{})
-		go b.poll(b.stopPoll)
+		stop = make(chan struct{})
+		b.stopPoll = stop
+	}
+	b.mu.Unlock()
+	if stop != nil {
+		// [CONCURRENCY] the tasks are counted before the poll starts and with no lock held, so that a change after the Client joined is seen and the task source never waits on the hub.
+		go b.poll(stop, b.look())
 	}
 	return ch, true
 }
@@ -109,17 +115,26 @@ func (b *hub) close() {
 	b.stopPolling()
 }
 
-// poll sends tasks whenever the count of running tasks changes, until stop.
-func (b *hub) poll(stop <-chan struct{}) {
+// taskCount is how many background tasks there are and how many of them run.
+type taskCount struct{ all, running int }
+
+// look counts the tasks.
+func (b *hub) look() taskCount {
+	return taskCount{len(b.tasks.Tasks()), b.tasks.Running()}
+}
+
+// poll sends tasks whenever the count of tasks or of running tasks changes,
+// from last on, until stop. A task that starts as another ends leaves the
+// running count as it was, and only the count of all changes.
+func (b *hub) poll(stop <-chan struct{}, last taskCount) {
 	tick := time.NewTicker(taskPollEvery)
 	defer tick.Stop()
-	last := b.tasks.Running()
 	for {
 		select {
 		case <-stop:
 			return
 		case <-tick.C:
-			if now := b.tasks.Running(); now != last {
+			if now := b.look(); now != last {
 				last = now
 				b.send(contract.NoticeTasks)
 			}

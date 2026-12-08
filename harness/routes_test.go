@@ -79,6 +79,27 @@ func TestEventsNoticeTasks(t *testing.T) {
 	expect(t, kinds, contract.NoticeTasks, "on a task start")
 }
 
+// RouteEvents sends tasks when a task starts as another ends, which leaves the
+// count of running tasks as it was.
+func TestEventsNoticeTasksSwap(t *testing.T) {
+	tasks := &fakeTasks{}
+	tasks.put(1, 1)
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := r.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	kinds := make(chan string, 64)
+	go readNotices(response, kinds)
+	tasks.put(1, 2)
+	expect(t, kinds, contract.NoticeTasks, "on a task that started as another ended")
+}
+
 // Drain refuses new Prompts and ends the event streams.
 func TestDrainRefusesPrompts(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
