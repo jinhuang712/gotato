@@ -37,7 +37,7 @@ Roadmap
     └── ⬜ CP14: Install on Windows and Linux — the window built, tested and installed on both
 ```
 
-Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools and its CP16: PDF and office files, [CP11: Settings](#cp11-settings) its CP9: MCP servers, [CP13: Judgement and release of 0.1](#cp13-judgement-and-release-of-01) its CP17: The web, met on 2026-12-08, since a day of work holds a thing looked up, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
+Some checkpoints follow the harness's: [CP5: Conversation](#cp5-conversation) its CP6: Sessions and the Daemon for the way back to an earlier message, [CP7: Composer](#cp7-composer) its CP5: Tools, [CP11: Settings](#cp11-settings) its CP9: MCP servers, [CP13: Judgement and release of 0.1](#cp13-judgement-and-release-of-01) its CP17: The web, met on 2026-12-08, since a day of work holds a thing looked up, and [CP14: Install on Windows and Linux](#cp14-install-on-windows-and-linux) its CP7: Platforms.
 
 ---
 
@@ -80,7 +80,7 @@ The documents of the app described one person's all-day workbench on a Mac, and 
 - `features/`: stories of everyday work beside those of code, the folder a conversation works in, and inspection told in plain words first.
 - `specs/ARCHITECTURE.md`: the window's tests on every OS, or the gap recorded.
 - ✅ `specs/UIUX.md` again: its counts and the marks of its screens and components agree with [FEATURES.md](../FEATURES.md) and with the window's code since 2026-12-07. It names the 7 pages of Settings with the 6 that are built, and marks as a first cut 4 screens and 4 components it had marked as not built.
-- ✅ The scenarios that make up a day of work, 24 in three groups, which the maintainer confirmed on 2026-12-08 as the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
+- ✅ The scenarios that make up a day of work, 23 in three groups, which the maintainer confirmed on 2026-12-08 as the acceptance of [O6: Gotato Desktop carries a day of work](GOALS.md#o6-gotato-desktop-carries-a-day-of-work).
 
 **Exit criteria** (2):
 
@@ -201,7 +201,7 @@ A person who is not a developer installs the app on a Mac, adds a key in Setting
 
 **Status**: 🟨, files handed over with a message since 2026-12-08; a real input method and quoting are open
 
-A person types in their own language, writes several lines, and hands over an image or a document with the message. The images follow the harness's CP5: Tools and the documents its CP16: PDF and office files, which read them.
+A person types in their own language, writes several lines, and hands over an image or a file with the message. The images follow the harness's CP5: Tools, which views them. A tool that reads a PDF or an office file is the harness's CP16: PDF and office files, and neither this checkpoint nor the release of 0.1 waits for it.
 
 **Delivers** (2):
 
@@ -213,7 +213,7 @@ A person types in their own language, writes several lines, and hands over an im
 - **Objectives**
   - [O1: The composer takes Chinese input](GOALS.md#o1-the-composer-takes-chinese-input)
 
-**Measure**: the offscreen tests, and a script of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that hands over a document; `attach_test.go` hands over an image and a text file since 2026-12-08.
+**Measure**: the offscreen tests, with the script of [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) that hands over an image and a text file, `attach_test.go`, since 2026-12-08.
 
 ---
 

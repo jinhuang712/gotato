@@ -63,12 +63,12 @@ The maintainer set three things on 2026-12-08. The goal is judged for both kinds
 - [F2: Sessions and Workspaces](../features/F2-sessions-and-workspaces.md)
 - [F3: Tools](../../../docs/harness/features/F3-tools.md)
 
-**Acceptance**: The 24 scenarios below, in three groups, which the maintainer confirmed on 2026-12-08. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds their scripts.
+**Acceptance**: The 23 scenarios below, in three groups, which the maintainer confirmed on 2026-12-08. [I8: Scripts of daily scenarios](ISSUES.md#i8-scripts-of-daily-scenarios) holds their scripts.
 
 - **A developer's work (7)**: a codebase read and explained; a bug found and fixed; an issue read and the code changed by it; a feature across several files, with its branch, its commit and its pull request; a long command followed to its end; several tasks side by side, a conversation each; and a change reviewed.
-- **Work of any kind (8)**: a folder sorted; a PDF or an office file handed over, read and changed; an image handed over; a report written from materials; a script written and run on a table; a thing looked up on the web; plain conversation and work on a text, such as a question, a rewrite or a translation; and a plan first, then the work.
+- **Work of any kind (7)**: a folder sorted; an image handed over; a report written from materials; a script written and run on a table; a thing looked up on the web; plain conversation and work on a text, such as a question, a rewrite or a translation; and a plan first, then the work.
 - **The course of a day (9)**: a first start with no key set; a Run steered, interrupted and stopped; an earlier message gone back to; the model or the effort changed; a rule stated once and followed after; a skill installed; a window closed and opened again during a Run; a conversation past a compaction; and a conversation found again the next day.
-- **Joined once built (4)**, so the release of 0.1 does not wait for them, as the maintainer set on 2026-12-08: tasks handed to sub-agents; an extension developed, which the maintainer named a plugin; a watch that polls on a timer; and what the Agent changed taken back.
+- **Joined once built (5)**, so the release of 0.1 does not wait for them, as the maintainer set on 2026-12-08: tasks handed to sub-agents; an extension developed, which the maintainer named a plugin; a watch that polls on a timer; what the Agent changed taken back; and a PDF or an office file handed over, read and changed.
 - **Left out**: a failure, which the goals of the harness and of the runtime hold; work on outside systems such as mail and a calendar, until MCP servers are built; and the two items of the list of 2026-11-29 that no person sets out to do, the zero-downtime upgrade and `Set Aside`, whose place is open.
 
 **Status**: ⬜

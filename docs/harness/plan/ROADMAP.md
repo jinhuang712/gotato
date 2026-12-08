@@ -9,7 +9,7 @@ Each checkpoint is one feature group, area or module, or one step of a group, a 
 - **Order (2026-12-03):** Gotato aims to be the benchmark open-source Go-native harness, for people who hand their everyday work to a general-purpose agent and for the developers and teams who embed, extend or deploy it. The checkpoints follow what they need, in the order the maintainer set on 2026-12-07: to the MVP, what every agent harness does; after it, what the agent tools beside the harness do not do; then a tool for the web and MCP servers, which most of them have; and in the mid and long term, Linux and Windows, the same harness on a server, extensions with their hot reload, many agents, and the full comparison.
 - **MVP (2026-12-07):** the first line to reach, as the maintainer set it, is a harness that does what the agent tools it is read beside all do (Claude Code, Codex CLI, opencode and pi): it runs on a person's own model, reads and changes files, runs commands, follows rules and skills, keeps its Sessions, goes back to an earlier message of one, and is driven by a command with no window. Of these, [CP12: The headless command](#cp12-the-headless-command) and [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon), whose way back to an earlier message was the last part not built, are met since 2026-12-08, so every part of the MVP is built. What the harness already does and those tools do not, such as a Run that outlives its window and a dozen Sessions in one process, is shown with the MVP and adds no work to it. A tool for the web, a way back from what the Agent changed, MCP servers, extensions with their hot reload, and many agents are not part of it.
 - **Measure:** every change runs the light evaluation, its `Tier 0` checks and the tasks it moves against its base, 3 trials a side, recorded with the change; a checkpoint ends with the heavy evaluation where its line says so, proposed with its cost and approved by the maintainer; a release runs the full one, which the maintainer starts.
-- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, and [CP14: Events and notices](#cp14-events-and-notices), [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) and [CP12: The headless command](#cp12-the-headless-command) are met since 2026-12-08, as is [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions), the first after the MVP, and [CP17: The web](#cp17-the-web), which the maintainer took next, so next is the rest of CP5, then [CP16: PDF and office files](#cp16-pdf-and-office-files), to which the maintainer gave a low priority on 2026-12-08; [CP18: A way back](#cp18-a-way-back) was put off that day, to the mid and long term. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
+- **Next:** [CP1: Documents that serve the goal](#cp1-documents-that-serve-the-goal) waits for the maintainer's reading; the image work of [CP5: Tools](#cp5-tools) is done since 2026-12-07, and [CP14: Events and notices](#cp14-events-and-notices), [CP6: Sessions and the Daemon](#cp6-sessions-and-the-daemon) and [CP12: The headless command](#cp12-the-headless-command) are met since 2026-12-08, as is [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions), the first after the MVP, and [CP17: The web](#cp17-the-web), which the maintainer took next, so next is the rest of CP5, then [CP16: PDF and office files](#cp16-pdf-and-office-files), to which the maintainer gave a low priority on 2026-12-08; [CP18: A way back](#cp18-a-way-back) was put off that day, to the mid and long term. The release of the window's 0.1 waits for neither. An item that comes up is placed in a checkpoint before it is started, and one that waits for a choice of the maintainer is passed over until the choice is made.
 
 ---
 
@@ -41,7 +41,7 @@ Roadmap
     └── ⬜ CP13: Full evaluation — the task set on several models and beside five agent CLIs
 ```
 
-The window's checkpoints follow some of these: its composer takes images once CP5 reads them and documents once CP16 does, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
+The window's checkpoints follow some of these: its composer takes images once CP5 reads them, it runs on Linux and Windows once CP7 is met, and its Settings show MCP servers once CP9 is.
 
 ---
 
@@ -264,7 +264,7 @@ A conversation survives an upgrade, and leaves memory when it is idle.
 
 ## CP16: PDF and office files
 
-**Status**: ⬜, cut from [CP5: Tools](#cp5-tools) on 2026-12-07
+**Status**: ⬜, cut from [CP5: Tools](#cp5-tools) on 2026-12-07; since 2026-12-08 the release of the window's 0.1 does not wait for it, as the maintainer chose
 
 The documents of everyday work: a person hands over a PDF, a Word document, an Excel workbook or a PowerPoint deck, and the Agent reads it and changes it. Each is a feature of its own, designed after `view`.
 
