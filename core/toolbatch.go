@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -233,7 +234,7 @@ func (g *toolGroupRun) settle(index int, result models.ToolResult) {
 // canceled, and not executed.
 func (g *toolGroupRun) cancelUnstarted() map[int]models.ToolResult {
 	for _, index := range g.group {
-		g.settle(index, canceledOutcome(g.ctx, models.ToolResult{CallID: g.plans[index].call.ID}))
+		g.settle(index, g.a.canceledOutcome(g.ctx, models.ToolResult{CallID: g.plans[index].call.ID}))
 	}
 	return g.outcomes
 }
@@ -262,7 +263,7 @@ func (g *toolGroupRun) collectCanceled(signals chan toolSignal) {
 	rest := make(map[int]models.ToolResult, len(g.group))
 	for len(g.outcomes)+len(rest) < len(g.group) {
 		if signal := <-signals; !signal.update {
-			rest[signal.index] = canceledOutcome(g.ctx, signal.result)
+			rest[signal.index] = g.a.canceledOutcome(g.ctx, signal.result)
 		}
 	}
 	for _, index := range g.group {
@@ -278,7 +279,7 @@ func (g *toolGroupRun) drain(signals chan toolSignal) {
 		select {
 		case signal := <-signals:
 			if !signal.update {
-				g.settle(signal.index, canceledOutcome(g.ctx, signal.result))
+				g.settle(signal.index, g.a.canceledOutcome(g.ctx, signal.result))
 			}
 		default:
 			return
@@ -292,21 +293,46 @@ func (g *toolGroupRun) handle(signal toolSignal) {
 		g.a.send(ToolProgress{Header: g.a.deltaHeader(g.runID, g.turn), CallID: g.plans[signal.index].call.ID, Text: signal.text})
 		return
 	}
-	g.settle(signal.index, canceledOutcome(g.ctx, signal.result))
+	g.settle(signal.index, g.a.canceledOutcome(g.ctx, signal.result))
 }
 
+// [CONTRACT] the texts of a call that the end of its Run cut are fixed: the model reads them, and a Record keeps them as they were written.
+const (
+	// stoppedCallText: a stop of the Run was asked for while the call ran.
+	stoppedCallText = "This tool call was stopped on request before it finished. It may have taken effect in part."
+	// deadlineCallText: a deadline of the Run passed while the call ran.
+	deadlineCallText = "This tool call was stopped by a time limit before it finished. It may have taken effect in part."
+	// canceledCallText: the caller's context ended while the call ran.
+	canceledCallText = "This tool call was stopped before it finished. It may have taken effect in part."
+	// notRunCallText: the Run ended before the call started.
+	notRunCallText = "This tool call was not run: the Run ended before it started."
+)
+
 // canceledOutcome marks an outcome that arrived after the Run was canceled. A
-// result that names no error of its own gets the context's, which the Model
-// reads before the Content.
-func canceledOutcome(ctx context.Context, result models.ToolResult) models.ToolResult {
+// result that names no error of its own says what ended the call, which the
+// Model reads before the Content.
+func (a *Session) canceledOutcome(ctx context.Context, result models.ToolResult) models.ToolResult {
 	if ctx.Err() == nil {
 		return result
 	}
 	result.Status = models.ToolResultStatusCanceled
 	if result.SafeError == "" {
-		result = withNotice(result, safeError(ctx.Err()))
+		result = withNotice(result, a.cutCallText(ctx, result.Executed))
 	}
 	return result
+}
+
+// cutCallText tells the Model what ended a call of a Run whose ctx ended.
+func (a *Session) cutCallText(ctx context.Context, executed bool) string {
+	switch {
+	case !executed:
+		return notRunCallText
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return deadlineCallText
+	case a.abortAsked():
+		return stoppedCallText
+	}
+	return canceledCallText
 }
 
 // preflightTools resolves, validates, and runs the Pre chain over every Tool
@@ -373,14 +399,6 @@ func (a *Session) planCall(runID models.RunID, turn models.TurnNumber, sourceInd
 			Effect:      spec.Effect,
 		},
 	}, true
-}
-
-// safeError is the text of a context error for a Tool Result, or "" for nil.
-func safeError(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
 
 // commitResult commits the settled result of one call of a Turn's batch: the

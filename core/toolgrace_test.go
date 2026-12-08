@@ -91,7 +91,7 @@ func TestACallThatEndedKeepsWhatItsToolReturned(t *testing.T) {
 		code     models.ErrorCode
 		notice   string
 	}{
-		{"the Run is canceled", -1, models.ToolResultStatusCanceled, "", "context canceled"},
+		{"the Run is canceled", -1, models.ToolResultStatusCanceled, "", canceledCallText},
 		{"the call passes its deadline", 300 * time.Millisecond, models.ToolResultStatusFailed, models.CodeDeadlineExceeded, deadlineText},
 	}
 	returns := []struct {
@@ -145,7 +145,7 @@ func TestTheOutputOfACanceledCallIsSpilled(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	cancelOnceStarted(t, agent, tool.started, 1)
 	got := committedResults(agent)[0]
-	if got.Spilled == nil || !strings.HasPrefix(textOfResult(got), "context canceled\n") {
+	if got.Spilled == nil || !strings.HasPrefix(textOfResult(got), canceledCallText+"\n") {
 		t.Fatalf("committed = %.200q, spilled %v; want a spilled result that starts with the notice", textOfResult(got), got.Spilled)
 	}
 }
@@ -181,8 +181,53 @@ func TestToolsThatIgnoreACancelCostOneGrace(t *testing.T) {
 		t.Errorf("the calls ended as %v, want all %d in source order", ended, calls)
 	}
 	for _, result := range committedResults(agent) {
-		if result.Status != models.ToolResultStatusCanceled || result.SafeError != "context canceled" || !result.Executed || len(result.Content) != 0 {
+		if result.Status != models.ToolResultStatusCanceled || result.SafeError != canceledCallText || !result.Executed || len(result.Content) != 0 {
 			t.Errorf("committed = %+v, want canceled, executed, no content", result)
 		}
+	}
+}
+
+// A call that the end of its Run cut says why in a sentence, and the call
+// behind it, which never started, says that it was not run.
+func TestACallThatTheRunsEndCutSaysWhy(t *testing.T) {
+	const notRun = "This tool call was not run: the Run ended before it started."
+	cases := []struct {
+		name string
+		wait time.Duration
+		end  func(agent *Session, cancel context.CancelFunc)
+		want string
+	}{
+		{"a stop", time.Minute, func(agent *Session, _ context.CancelFunc) { agent.Abort() }, "This tool call was stopped on request before it finished. It may have taken effect in part."},
+		{"the caller's context", time.Minute, func(_ *Session, cancel context.CancelFunc) { cancel() }, "This tool call was stopped before it finished. It may have taken effect in part."},
+		{"a deadline", 300 * time.Millisecond, func(*Session, context.CancelFunc) {}, "This tool call was stopped by a time limit before it finished. It may have taken effect in part."},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tool := endingTool{started: make(chan struct{}, 2)}
+			agent, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{callsScript("slow", "slow")}}), WithTools(tool))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = agent.Close(context.Background()) }()
+			ctx, cancel := context.WithTimeout(context.Background(), c.wait)
+			defer cancel()
+			go func() {
+				<-tool.started
+				c.end(agent, cancel)
+			}()
+			if _, err := agent.Prompt(ctx, models.UserMessage("go")); err == nil {
+				t.Fatal("the Run completed, want it cut")
+			}
+			results := committedResults(agent)
+			if len(results) != 2 {
+				t.Fatalf("committed %d results, want 2", len(results))
+			}
+			if got := results[0]; got.SafeError != c.want || !got.Executed {
+				t.Errorf("the call that ran = %q, executed %v; want %q", got.SafeError, got.Executed, c.want)
+			}
+			if got := results[1]; got.SafeError != notRun || got.Executed {
+				t.Errorf("the call behind it = %q, executed %v; want %q", got.SafeError, got.Executed, notRun)
+			}
+		})
 	}
 }

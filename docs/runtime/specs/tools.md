@@ -92,7 +92,7 @@ Calls are checked in source order, run in groups, and committed in source order.
  result the model can read
 ```
 
-A call the model got wrong becomes a failed result with the reason, and the next Turn can correct it. A foreign error from a tool becomes "tool failed" with a code, since it may carry a host or a secret. A call that passes its deadline fails with `deadline_exceeded`, says its outcome is unknown, and the Run goes on. On cancel, a call that had started is recorded as canceled with `executed: true`, because it may have done its work. Every call gets a result, even when the Run ends first, because a provider refuses a request that has a call without one.
+A call the model got wrong becomes a failed result with the reason, and the next Turn can correct it. A foreign error from a tool becomes "tool failed" with a code, since it may carry a host or a secret. A call that passes its deadline fails with `deadline_exceeded`, says its outcome is unknown, and the Run goes on. On cancel, a call that had started is recorded as canceled with `executed: true`, because it may have done its work, and its result says whether a request, a time limit or the caller ended it. Every call gets a result, even when the Run ends first, because a provider refuses a request that has a call without one.
 
 ## A big result
 

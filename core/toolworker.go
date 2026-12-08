@@ -86,7 +86,7 @@ func (a *Session) toolCallResult(ctx context.Context, plan toolPlan, executed to
 func (a *Session) lateResult(ctx context.Context, plan toolPlan, returned models.ToolResult) models.ToolResult {
 	result := models.ToolResult{CallID: plan.call.ID, Content: returned.Content, Metadata: returned.Metadata, Executed: true}
 	if ctx.Err() != nil {
-		return canceledOutcome(ctx, result)
+		return a.canceledOutcome(ctx, result)
 	}
 	result.Status, result.Code = models.ToolResultStatusFailed, models.CodeDeadlineExceeded
 	return withNotice(result, fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline))

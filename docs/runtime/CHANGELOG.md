@@ -57,7 +57,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: The first message of a following Run is committed with the source it was queued under, `steer` or `follow_up`; it was `prompt`.
 - Fixed: A Run that is asked to stop more than once records one `abort_requested`; it recorded one for each request that came before the Run ended.
 - Added: `run_ended` carries `error`, the Message of the error that ended a Run that did not complete, such as a provider's answer to a request it refused; it carried the error's code alone, as `cause`, so a reader of the Events could not tell why a Run failed.
-- Fixed: A Tool call that is canceled or past its `ToolCallDeadline` keeps the Content and the Metadata its Tool returns as its context ends, behind a first line with the error's text; the core dropped both, and the model read the error alone. A Run waits for it up to half a second, where a canceled Run settled at once.
+- Fixed: A Tool call that is canceled or past its `ToolCallDeadline` keeps the Content and the Metadata its Tool returns as its context ends, behind a first line that says how the call ended; the core dropped both, and the model read the error alone. A Run waits for it up to half a second, where a canceled Run settled at once.
+- Changed: The result of a Tool call that its Run's end cut says what happened in a sentence, in its `SafeError` too: the call was stopped on request, by a time limit or by the end of its caller's context, and may have taken effect in part, or it was not run. It was Go's `context canceled` or `context deadline exceeded`, so match on the result's `Status` and not on that text.
 
 ### Streams and the file store
 

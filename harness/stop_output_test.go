@@ -18,7 +18,7 @@ import (
 )
 
 // What a command printed before its Run was stopped is in the call's result
-// in the next request to the model, with the word that the call was canceled,
+// in the next request to the model, with the sentence that the call was stopped,
 // also when the command ignores SIGTERM.
 func TestAStoppedCommandKeepsWhatItPrinted(t *testing.T) {
 	for name, command := range map[string]string{
@@ -59,7 +59,7 @@ func TestAStoppedCommandKeepsWhatItPrinted(t *testing.T) {
 				if message.ToolResult == nil {
 					continue
 				}
-				if text := models.TextOf(message); !strings.Contains(text, "context canceled\nprinted\n") {
+				if text := models.TextOf(message); !strings.Contains(text, "This tool call was stopped on request before it finished. It may have taken effect in part.\nprinted\n") {
 					t.Errorf("the model read %q of the stopped call, want the notice and what it printed", text)
 				}
 				return
