@@ -122,8 +122,8 @@ func fadeEdges(list ui.Element) {
 // straightDown is the angle of a gradient from top to bottom, in degrees.
 const straightDown = 180
 
-// jumpToEnd builds the pill that shows once the person scrolled up: the
-// view stopped following the reply, and one click goes back to its end.
+// jumpToEnd builds the pill that shows while something of the conversation is
+// below the view. One click goes to its end.
 func (a *App) jumpToEnd(cv *conversation) {
 	ui.Row().Key("jump-row").Style(s.NoShrink(true), s.Justify(s.Center), s.Height(0)).Children(func() {
 		// [IMPORTANT] a list not yet laid out is not at its end either; the
@@ -131,7 +131,9 @@ func (a *App) jumpToEnd(cv *conversation) {
 		ui.Show(func() bool {
 			atEnd := cv.list.AtEnd()
 			first, last := cv.list.Visible()
-			return last >= first && !atEnd && !cv.stands.moves()
+			// The bar under the last reply shows nothing until the pointer is there.
+			below := cv.place.MaxY() - cv.place.Y()
+			return last >= first && !atEnd && below > barGap+barHeight && !cv.stands.moves()
 		}, func() {
 			pill := ui.ButtonBase().Key("jump").Label("Jump to latest").Style(s.Height(controlHeight), s.Padding(0, padControl+3, 0, padControl+3), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Gap(gapTight), pillMotion)
 			a.floating(pill, controlHeight/2)

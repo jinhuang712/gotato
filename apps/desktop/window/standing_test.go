@@ -207,3 +207,21 @@ func TestTheStreamGlidesAndFolds(t *testing.T) {
 		t.Errorf("what was said on the way still stands: %q", k.tt.Texts())
 	}
 }
+
+// Nothing offers to jump to the end while only the room of the bar under the
+// last reply is out of view, which shows nothing until the pointer is there.
+func TestTheJumpShowsOnceSomethingIsOutOfView(t *testing.T) {
+	k := newTalk(t)
+	k.asks("A question")
+	k.says("The answer", 30)
+	k.app.convs["s1"].scrollToEnd()
+	k.rest()
+	over := ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}
+	for _, want := range []bool{false, true} {
+		k.tt.Scroll(over, 0, -(barGap+barHeight)*3/4)
+		k.rest()
+		if got := k.shows("Jump to latest"); got != want {
+			t.Errorf("the jump shows: %t, want %t, with %v of the conversation below the view", got, want, k.app.convs["s1"].place.MaxY()-k.app.convs["s1"].place.Y())
+		}
+	}
+}
