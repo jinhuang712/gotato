@@ -226,7 +226,7 @@ Evaluations across Runtime, Desktop/Harness, and baseline CLIs follow the 4-tier
 
 | Tier | Scope & cost | Who triggers & when |
 |---|---|---|
-| **Tier 0** | `$0` deterministic checks (`scripts/check.sh`, fake-model SSE reattach, RCU, upgrade drain, `SIGKILL` recovery, IME & frame probes) | **Mandatory** in CI and on every change |
+| **Tier 0** | `$0` deterministic checks (`scripts/check.sh`, fake-model SSE reattach, RCU, an upgrade in the middle of a Run, `SIGKILL` recovery, IME & frame probes) | **Mandatory** in CI and on every change |
 | **Tier 1** | A change against its base (`gotato-eval changed`, the tasks it moves × 3 trials a side, a few cents), capped by `--max-cost` | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
 | **Tier 2** | Runs beyond one change: a new baseline, a suite against a baseline, `--variant` ablations | **Agent proposes** with cost/time estimate; **maintainer approves** (or checkpoint gate) |
 | **Tier 3** | Full task set × `pass^3` × multiple models × baseline CLIs × real-model crash recovery | **Maintainer-initiated only** / milestone release gate |

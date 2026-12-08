@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -30,11 +31,11 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
 	runtime := h.recovering(h.api)
 	mux.Handle("GET "+contract.RuntimeRouteHealth, runtime)
-	mux.Handle("DELETE "+contract.RuntimeRouteSession, runtime)
-	mux.Handle("POST "+contract.RuntimeRouteAbort, runtime)
-	mux.Handle("POST "+contract.RuntimeRouteCompact, runtime)
-	mux.Handle("GET "+contract.RuntimeRouteContext, runtime)
-	mux.Handle("GET "+contract.RuntimeRouteStream, runtime)
+	mux.Handle("DELETE "+contract.RuntimeRouteSession, h.whereItRuns(runtime))
+	mux.Handle("POST "+contract.RuntimeRouteAbort, h.whereItRuns(runtime))
+	mux.Handle("POST "+contract.RuntimeRouteCompact, h.whereItRuns(runtime))
+	mux.Handle("GET "+contract.RuntimeRouteContext, h.whereItRuns(runtime))
+	mux.Handle("GET "+contract.RuntimeRouteStream, h.following(runtime))
 	mux.HandleFunc("GET "+contract.RouteStatus, h.status)
 	mux.HandleFunc("GET "+contract.RouteEvents, h.events)
 	mux.HandleFunc("GET "+contract.RouteCatalog, h.answerCatalog)
@@ -49,10 +50,10 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("POST "+contract.RouteDefaultModel, h.writesConfig(h.setDefault))
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
-	mux.HandleFunc("POST "+contract.RoutePrompt, h.prompt)
-	mux.HandleFunc("POST "+contract.RouteMessages, h.message)
-	mux.HandleFunc("POST "+contract.RouteTitle, h.rename)
-	mux.HandleFunc("POST "+contract.RouteFork, h.fork)
+	mux.Handle("POST "+contract.RoutePrompt, h.whereItRuns(http.HandlerFunc(h.prompt)))
+	mux.Handle("POST "+contract.RouteMessages, h.whereItRuns(http.HandlerFunc(h.message)))
+	mux.Handle("POST "+contract.RouteTitle, h.whereItRuns(http.HandlerFunc(h.rename)))
+	mux.Handle("POST "+contract.RouteFork, h.whereItRuns(http.HandlerFunc(h.fork)))
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
@@ -70,6 +71,7 @@ func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
 		GlobalDir: h.cfg.GlobalDir,
 		Draining:  h.isDraining(),
 		Leases:    h.Leases(),
+		Running:   h.runningHere(),
 	})
 }
 
@@ -108,24 +110,29 @@ func (h *Harness) describe(workspace string) contract.Catalog {
 	return catalog
 }
 
-// tasks answers GET RouteTasks.
-func (h *Harness) tasks(w http.ResponseWriter, _ *http.Request) {
+// tasks answers GET RouteTasks, with the tasks of the other Daemons of the
+// desk too.
+func (h *Harness) tasks(w http.ResponseWriter, r *http.Request) {
 	list := contract.TaskList{Tasks: []contract.TaskInfo{}}
 	if h.cfg.Tasks != nil {
-		if tasks := h.cfg.Tasks.Tasks(); tasks != nil {
-			list.Tasks = tasks
-		}
+		list.Tasks = append(list.Tasks, h.cfg.Tasks.Tasks()...)
+	}
+	if !isForwarded(r) {
+		list.Tasks = append(list.Tasks, h.tasksElsewhere(r.Context())...)
+		slices.SortStableFunc(list.Tasks, func(a, b contract.TaskInfo) int { return b.StartedAt.Compare(a.StartedAt) })
 	}
 	writeJSON(w, http.StatusOK, list)
 }
 
-// stopTask answers POST RouteStopTask.
+// stopTask answers POST RouteStopTask, for a task of this Daemon or of
+// another one of the desk.
 func (h *Harness) stopTask(w http.ResponseWriter, r *http.Request) {
-	if h.cfg.Tasks == nil {
-		writeError(w, errNoTask)
-		return
+	id := r.PathValue("id")
+	var err error = errNoTask
+	if h.cfg.Tasks != nil {
+		err = h.cfg.Tasks.StopTask(id)
 	}
-	if err := h.cfg.Tasks.StopTask(r.PathValue("id")); err != nil {
+	if err != nil && (isForwarded(r) || !h.stopTaskElsewhere(r.Context(), id)) {
 		writeError(w, errors.Join(errNoTask, err))
 		return
 	}

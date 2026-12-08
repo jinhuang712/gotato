@@ -8,13 +8,13 @@ The harness is designed around seven guidelines in three groups. Each guideline 
 
 1. **The Client never owns execution:** Closing, crashing, or upgrading a Client never terminates an active Run.
 2. **Configuration changes only between Runs:** An in-flight Run never shifts its instruction, skill, or MCP toolset mid-flight.
-3. **Failures stop honestly:** Planned stops drain cleanly to Safe Points, and hard crashes leave truth rather than guessed replays.
+3. **Failures stop honestly:** An upgrade lets Runs finish, planned stops drain to Safe Points, and hard crashes leave truth rather than guessed replays.
 
 **How the Harness is shaped**
 
 4. **Everything is a shared service:** Concurrent Sessions and sub-agents share one sandbox, one MCP pool, and one orchestration layer as goroutines.
 5. **Code tracks facts, the Agent reports intent:** Code maintains all deterministic observations at zero tokens; the Agent reports only sparse semantic state.
-6. **Memory follows caches and leases, not manual cleanup:** Idle Sessions leave memory once prompt caches cool, and empty Daemons exit by themselves.
+6. **Memory follows idle time and leases, not manual cleanup:** Sessions leave memory after a time idle, and empty Daemons exit by themselves.
 
 **How the harness is built**
 
@@ -46,11 +46,11 @@ It costs one Turn of latency when edits occur mid-Run, and changing prefixes bet
 
 ## 3. Failures stop honestly
 
-During a local binary upgrade or planned shutdown, a fresh Daemon starts immediately on a dedicated per-process endpoint for new and idle work while the old Daemon drains running work cleanly to Safe Points and routes finishing requests to its writer endpoint until it exits. When an unexpected hard kill strikes mid-tool-call, recovery ends the Run as interrupted and makes up no result for a dangling call, rather than replaying side effects blindly, leaving judgment to the model on resume.
+After a local upgrade, a fresh Daemon starts immediately on a dedicated per-process endpoint for new and idle work, and the old Daemon finishes the Runs it has and then exits; the fresh one forwards what a Client asks of those Runs, so the Client talks to one Daemon. A planned shutdown drains running work to Safe Points. When an unexpected hard kill strikes mid-tool-call, recovery ends the Run as interrupted and makes up no result for a dangling call, rather than replaying side effects blindly, leaving judgment to the model on resume.
 
-It costs handing post-crash inspection back to the model instead of hiding interruptions behind automatic replay proxies.
+It costs running old code until its last Run ends, and handing post-crash inspection back to the model instead of hiding interruptions behind automatic replay proxies.
 
-**Ask:** On upgrade or unexpected kill, is every active Session either drained to a Safe Point or recorded with an explicit honest interruption?
+**Ask:** Does every active Run finish across an upgrade, and is each one a kill cut recorded with an explicit honest interruption?
 
 - **Stance:** [3. What belongs to code, and what belongs to the model?](PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
 - **Decisions:** [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) zero-downtime upgrade; [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) crash recovery boundary.
@@ -80,16 +80,16 @@ It costs semantic steps sparser than fixed code templates when an Agent emits no
 - **Decisions:** [006](plan/decisions/006-microservice-cluster-harness-with-rcu-registry-and-shared-layers.md) state split and minimal built-in tools.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#rcu-hot-reload-state-model-and-crash-recovery).
 
-## 6. Memory follows caches and leases, not manual cleanup
+## 6. Memory follows idle time and leases, not manual cleanup
 
-Memory leaves automatically once an idle Session's provider prompt cache cools past its idle threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, on a desk, active clients, runs, background tasks, and warm cached Sessions hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
+A Session leaves memory automatically once it has been idle past its threshold (default 30 minutes), dropping live goroutines and structs while leaving the complete Record whole on disk (`Set Aside`) for instant reload when opened. At the process level, on a desk, active clients, runs, and background tasks hold leases; once all leases clear, the Daemon exits cleanly down to zero memory.
 
 It costs manual memory-flush buttons, trusting timeout thresholds and lease accounting to reclaim RAM accurately.
 
 **Ask:** Can idle Sessions evict completely from memory and an idle Daemon exit without asking the user to archive anything?
 
 - **Stance:** [2. Who manages memory, configuration, and lifecycle?](PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
-- **Decisions:** [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) cache eviction and lease-based daemon exit.
+- **Decisions:** [005](plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md) idle eviction and lease-based daemon exit.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#daemon-lifecycle-upgrades-and-thermodynamics).
 
 ## 7. Gotato Runtime through its public API only

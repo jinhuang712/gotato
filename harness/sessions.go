@@ -36,9 +36,9 @@ type facts struct {
 	byPerson bool
 	// ran says a Run of the Session was admitted, so model wrote its replies.
 	ran bool
-	// here says this Harness admitted a Run of the Session, so its watch
-	// writes the notice of a stopped one.
-	here bool
+	// stopped is the Session's last Run when it was stopped and its notice is
+	// not in the Record.
+	stopped models.RunID
 	// versions are the encoded Versions of the Session's last Run.
 	versions string
 	// forked says the Session was forked and had no Run since, so its
@@ -84,7 +84,6 @@ func (h *Harness) remember(id string, f facts) facts {
 		f.reported = old.reported
 		f.byPerson = f.byPerson || old.byPerson
 		f.ran = f.ran || old.ran
-		f.here = old.here
 	}
 	h.sessions[id] = &f
 	return f
@@ -107,12 +106,10 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 
 // infoOf is the list entry of a Session.
 func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
-	h.mu.Lock()
-	_, running := h.running[info.ID]
-	h.mu.Unlock()
+	elsewhere := h.runElsewhere(info.ID)
 	return contract.SessionInfo{
 		ID:        info.ID,
-		Title:     f.shownTitle(),
+		Title:     orDefault(elsewhere.title, f.shownTitle()),
 		Workspace: f.workspace,
 		Parent:    f.parent,
 		Model:     h.shownModel(f.model),
@@ -120,12 +117,13 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		CreatedAt: info.CreatedAt,
 		UpdatedAt: info.UpdatedAt,
 		Messages:  info.Messages,
-		Running:   running,
+		Running:   h.isRunning(info.ID) || elsewhere.socket != "",
 	}
 }
 
 // listSessions answers GET RouteSessions.
 func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
+	h.look(r.Context())
 	page, err := h.runner.Sessions(r.Context(), store.ListQuery{Limit: listLimit})
 	if err != nil {
 		writeError(w, err)

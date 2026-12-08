@@ -12,9 +12,6 @@ Issues
 │   └── ⬜ I26: A plan request past about 1 MiB may be refused
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
-├── CP15 · Upgrades and idle Sessions
-│   ├── ⬜ I20: Set Aside may need no warm-Session lease
-│   └── ⬜ I32: A Daemon shows a Run that another Daemon holds as not running
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
 ├── CP8 · Servers and remote Sessions
@@ -25,7 +22,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -66,19 +63,6 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
 - next: Since 2026-12-03 the harness builds for Windows with no cgo: the shell tool ends a command's process tree there with the system's `taskkill`, and the Daemon asks Windows whether a process still runs, where it sent signal 0. `scripts/linux-check.sh` runs the checks of a module in a Linux container, and the harness passed all of them, after a test that read a process's session through a call Linux's `syscall` lacks read it from `/proc`. The same day the suite `smoke` passed its 6 tasks in a Linux container on arm64 with `claude-haiku-5-5`, for $0.0174, recorded in `eval/runs/`; the headless command peaked at 19.6 MB there. CI's first run of the harness on Windows, on 2026-12-03, failed in 8 of the module's 9 packages with tests, and the job was taken out of CI until CP7 starts, kept in commit `12765948`: the runtime's file store syncs a directory after a rename or a link (`syncDir`), which Windows refuses, so no Session's Record is created; tests check Unix modes of the key file, a folder and the socket; the shell prints a path in Unix form (`/tmp/...`) where a test wants the Windows one, and a result names a file with `\`; a file made unreadable by its mode stays readable; and the Client did not reach a Daemon it started. Owed: the job back in CI; each of these, the store first, each read through a run of CI on Windows; a test that a command's process tree ends on Windows, with [Which shell the shell tool runs on Windows](TODO.md#p2discussion-which-shell-the-shell-tool-runs-on-windows); and a run on amd64, where CI's Linux runs.
-
----
-
-## I20: Set Aside may need no warm-Session lease
-
-- status: ⬜ open
-- checkpoint: [CP15: Upgrades and idle Sessions](ROADMAP.md#cp15-upgrades-and-idle-sessions)
-- type: test
-- why: Set Aside waits for a cold provider cache and 30 idle minutes, and a warm Session holds a lease that keeps the Daemon alive. The provider's cache follows the request's prefix, which Gotato builds again from the Record, so a Session held in memory may keep nothing warm.
-- found: in the review of 2026-11-30
-- touches:
-  - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- next: The test exists since 2026-12-02 and passes: after the harness ends and another starts on the same directories, the next request begins with every Message of the one before it, under the same instruction and tools (`harness/local`). The code already keeps one idle timer and counts no warm Session among its leases. Owed: the documents, which still tie Set Aside to a cold cache and name warm Sessions among the leases. `PHILOSOPHY.md` and `PROPOSAL.md` are among them, so the maintainer's leave comes first, and all of them change together.
 
 ---
 
@@ -142,17 +126,3 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
 - touches:
   - [F3.7: View an image](../features/F3-tools.md#f37-view-an-image)
 - next: view a HEIC photo taken with a phone held upright and one held sideways, and a screenshot of a desktop, the two kinds a person hands over first. The other formats, a photographed page and the wires not yet played are left until a Session meets one, as the maintainer chose on 2026-12-07; `openai-chat-completions` comes with [I24](#i24-the-chat-completions-wire-has-not-run-against-a-real-model).
-
----
-
-## I32: A Daemon shows a Run that another Daemon holds as not running
-
-- status: ⬜ open
-- checkpoint: [CP15: Upgrades and idle Sessions](ROADMAP.md#cp15-upgrades-and-idle-sessions), whose upgrade puts two Daemons beside each other
-- type: bug
-- why: The window and the headless command are two programs, and each starts a Daemon of its own build, so a desk may run two Daemons on the same conversations. On 2026-12-08 two builds of the command were run on one conversation with `claude-haiku-5-5`. Between Runs each Daemon went on with what the other had written. While a Run went on in one Daemon, the other listed the conversation with `running` false, streamed its stored Events and none of the text as it was written, and refused a prompt for it with `busy: host: the session is running on another instance`. A person who starts a Run with the command and opens the window therefore sees a conversation that looks idle, and whose prompt is refused. The window itself was not driven for this.
-- found: when the headless command became a Client of the Daemon, 2026-12-08
-- touches:
-  - [F6.1: One prompt in and events out](../features/F6-headless-command.md#f61-one-prompt-in-and-events-out)
-  - [F2.3: Session lifecycle, Detach, and zero-downtime upgrade](../features/F2-sessions-and-workspaces.md#f23-session-lifecycle-detach-and-zero-downtime-upgrade)
-- next: with the upgrade, a Daemon that is not a conversation's writer says which Daemon is, and a Client follows it there for the list, the stream and a prompt; then drive the window beside a Run of the command.

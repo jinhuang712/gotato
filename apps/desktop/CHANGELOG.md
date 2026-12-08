@@ -30,6 +30,8 @@ The window names things as the person does: a model by its name and an effort as
 
 The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar renames or deletes it, and a title the person gave is kept over the Agent's later ones, which the Agent is told when it reports one. The header's menu also renames, copies the conversation as Markdown, exports it to a file, opens Context, compacts and deletes. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
 
+Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato-run` shows in the window the same way.
+
 When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted and gets no stored result: nothing runs it again, and at the next message the Agent is told that the call stopped and that its effect is unknown.
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -56,6 +57,8 @@ type watch struct {
 	pos       Position
 	connected bool
 	backoff   time.Duration
+	// moved is when the stream last moved to another Daemon.
+	moved time.Time
 	// behind says CaughtUp is due once the position reaches head.
 	behind bool
 	head   uint64
@@ -65,9 +68,11 @@ type watch struct {
 // order, from the start of the Record. When the connection drops it
 // reconnects with a backoff (200 ms doubling to 5 s) and resumes after the
 // last stored Event it delivered, so no stored Event is delivered twice or
-// skipped. When the Daemon answers cannot_resume, or not_found after a first
-// success, it calls Reset and starts again from 0. It returns ctx's error, or
-// the error of a first attempt that found no Session.
+// skipped. A stream that moved to another Daemon of the desk goes on there at
+// once, and State hears of no lost connection. When the Daemon answers
+// cannot_resume, or not_found after a first success, it calls Reset and starts
+// again from 0. It returns ctx's error, or the error of a first attempt that
+// found no Session.
 func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 	wt := &watch{client: c, session: session, w: w, backoff: watchBackoffFirst}
 	for {
@@ -75,19 +80,38 @@ func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		switch {
-		case IsCode(err, codeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
-			wt.reset()
-			continue
-		case IsCode(err, string(models.CodeNotFound)):
-			wt.state(ConnStateLost, err)
-			return err
-		}
-		wt.state(ConnStateReconnecting, err)
-		if err := wt.wait(ctx); err != nil {
+		if err := wt.after(ctx, err); err != nil {
 			return err
 		}
 	}
+}
+
+// after acts on the error an attempt ended with. It returns nil once the next
+// attempt is due, and the error the Watch ends with when there is none.
+func (wt *watch) after(ctx context.Context, err error) error {
+	switch {
+	case IsCode(err, codeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
+		wt.reset()
+		return nil
+	case IsCode(err, string(models.CodeNotFound)):
+		wt.state(ConnStateLost, err)
+		return err
+	case errors.Is(err, errMoved):
+		return wt.move(ctx)
+	}
+	wt.state(ConnStateReconnecting, err)
+	return wt.wait(ctx)
+}
+
+// move lets a stream that moved go on at once.
+func (wt *watch) move(ctx context.Context) error {
+	again := time.Since(wt.moved) < watchBackoffFirst
+	wt.moved = time.Now()
+	if again {
+		// [LIVENESS] a stream that moves again at once waits first, never in a tight loop.
+		return wt.wait(ctx)
+	}
+	return nil
 }
 
 // attempt opens the stream once and applies its Events until it ends.

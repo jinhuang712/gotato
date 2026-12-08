@@ -88,7 +88,7 @@ func (h *Harness) noteBefore(ctx context.Context, id string, f facts, model stri
 		}
 		return h.noteConfigChange(ctx, id, given), nil
 	}
-	h.noteLostStop(ctx, id)
+	h.noteLostStop(ctx, id, f)
 	if f.forked {
 		given, err := h.noteFork(ctx, id, model, p.Text)
 		if err != nil {

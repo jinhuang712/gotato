@@ -94,6 +94,12 @@ const (
 	NoticeCatalog = "catalog"
 )
 
+// WhyMoved is the why of the reconnect frame that ends a Session's stream
+// because the Session started or ended a Run in another Daemon. The Daemon
+// that ended the stream knows where it goes on, so a Client opens it there
+// again at once, after the last Event it has.
+const WhyMoved = "moved"
+
 // CodeNoKey is the code of the error a Prompt gets when no provider has a
 // key.
 const CodeNoKey = "no_api_key"
@@ -108,6 +114,16 @@ type Status struct {
 	GlobalDir string    `json:"global_dir"`
 	Draining  bool      `json:"draining"`
 	Leases    Leases    `json:"leases"`
+	// Running are the Sessions with a Run in flight in this Daemon.
+	Running []RunningSession `json:"running,omitempty"`
+}
+
+// RunningSession is a Session with a Run in flight.
+type RunningSession struct {
+	ID string `json:"id"`
+	// Title is the title the list shows: one given or reported during the Run
+	// is stored as the Run ends.
+	Title string `json:"title,omitempty"`
 }
 
 // Leases counts what keeps the Daemon alive. It ends once all are 0 for a

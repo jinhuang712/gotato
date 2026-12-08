@@ -1,6 +1,6 @@
 # Goals
 
-The goals of the harness are checked on macOS, Linux, Windows and a server; every result so far was taken on a Mac with Apple silicon, the others have none yet, and each result names its date and its machine. Two objectives and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
+The goals of the harness are checked on macOS, Linux, Windows and a server; every result so far was taken on a Mac with Apple silicon, the others have none yet, and each result names its date and its machine. Three objectives and two constraints are met. The measures and the comparisons carry first readings of 2026-11-30 and 2026-12-01, each named loose where the root `/eval/` pipeline did not take it. No goal carries a numeric limit: the harness measures first. The goals of the window are in [apps/desktop/plan/GOALS.md](../../../apps/desktop/plan/GOALS.md).
 
 To measure systematically without uncontrolled API spending, benchmarks and acceptance checks are organized into the **6-dimension, 40-metric, 4-tier Evaluation framework** below ([007: Tiered evaluation pipeline at the repository root](decisions/007-tiered-evaluation-pipeline-at-repo-root.md)).
 
@@ -13,8 +13,8 @@ Goals
 ├── Objectives
 │   ├── ✅ O2: A headless run finishes a task from one command
 │   ├── ⬜ O3: A changed configuration counts at the next Run — atomic RCU swap with no reload
-│   ├── ⬜ O4: A detached, upgraded, or crashed Session recovers cleanly
-│   └── ✅ O5: An idle Session leaves memory and comes back whole — 30 min / cold cache Set Aside & daemon lease exit
+│   ├── ✅ O4: A detached, upgraded, or crashed Session recovers cleanly
+│   └── ✅ O5: An idle Session leaves memory and comes back whole — Set Aside after 30 idle minutes & daemon lease exit
 ├── Constraints
 │   ├── ✅ R2: The harness imports no window
 │   ├── ✅ R3: Public API of the runtime only
@@ -42,7 +42,7 @@ Evaluations execute through an independent Go module planned at **`/eval/`** in 
 
 | Tier | Scope & cost | Typical runtime | Who triggers & when |
 |---|---|---|---|
-| **Tier 0** | Deterministic checks (`$0`): `scripts/check.sh`, fake-model SSE Detach/Reattach, RCU snapshot/draining, `NotWriter`/Safe-Point upgrade, `SIGKILL` recovery, IME & frame probes | Seconds | **Mandatory in CI / every change** |
+| **Tier 0** | Deterministic checks (`$0`): `scripts/check.sh`, fake-model SSE Detach/Reattach, RCU snapshot/draining, an upgrade in the middle of a Run, `SIGKILL` recovery, IME & frame probes | Seconds | **Mandatory in CI / every change** |
 | **Tier 1** | A change against its base (`gotato-eval changed`): the tasks it moves × 3 trials on each side × 1 model, a few cents with `claude-haiku-5-5`, bounded by `--max-cost`, every run recorded in `eval/runs/` | 1–10 min | **Agent-autonomous** after prompt, tool, context, or compaction edits, and reported |
 | **Tier 2** | Runs beyond one change: a new baseline, a suite against a baseline, `--variant` ablations tried for their own sake (UI/Resources, Context/Compaction, Multi-Agent/Protocol) | 5–15 min | **Agent proposes with cost/time estimate; maintainer approves** (or checkpoint gate) |
 | **Tier 3** | Full milestone suite: full task set × `pass^3` × multiple models × baseline CLIs × real-model `SIGKILL` crash recovery | Longer | **Maintainer-initiated only** / release & milestone gate |
@@ -58,7 +58,7 @@ The table lists the 40 metrics by dimension. A metric is always written with its
 | **D3 Cost & Tokens** | 8 | `D3.C1` exact `$` incl. `cache_write` & sub-agents (`M1`) · `D3.C2` cost-per-success · `D3.C3` cache hit rate · `D3.C4` unexpected cache invalidations · `D3.C5` protocol overhead ratio (`update_session`, etc.) · `D3.C6` context bloat & redundant reads · `D3.C7` compaction fidelity & cost · `D3.C8` dynamic `load_skill` / tool loading savings |
 | **D4 Behavior & Multi-Agent** | 6 | `D4.B1` tool error / self-recovery / loop rate · `D4.B2` Title/Status/Progress accuracy & restraint · `D4.B3` Rule/Skill compliance & trigger precision/recall · `D4.B4` delegation quality & over-delegation rate · `D4.B5` parallel speedup vs cost multiplier · `D4.B6` inter-agent communication accuracy |
 | **D5 Systems & Desktop UX** | 8 | `D5.S1` desktop RSS vs apps (`C1`) · `D5.S2` daemon-only RSS · `D5.S3` headless peak RSS vs CLIs (`C3`) · `D5.S4` per-Session marginal RSS (`M4`) · `D5.S5` long-stay leak rate (`M3`) · `D5.S6` concurrency latency curve · `D5.S7` frame time (`M5`/`M6`) & idle CPU (`C2`) · `D5.S8` IME & editing (`O1`) |
-| **D6 Durability & Hot-Reload** | 5 | `D6.R1` Detach/Reattach fidelity & latency (`O4`) · `D6.R2` zero-disruption RCU hot reload (`O3`) · `D6.R3` graceful Safe-Point drain upgrade (`O4`) · `D6.R4` `SIGKILL` crash recovery (`O4`) · `D6.R5` idle `Set Aside` eviction & cold resume consistency (`O5`) |
+| **D6 Durability & Hot-Reload** | 5 | `D6.R1` Detach/Reattach fidelity & latency (`O4`) · `D6.R2` zero-disruption RCU hot reload (`O3`) · `D6.R3` an upgrade in the middle of a Run (`O4`) · `D6.R4` `SIGKILL` crash recovery (`O4`) · `D6.R5` idle `Set Aside` eviction & cold resume consistency (`O5`) |
 
 ---
 
@@ -119,27 +119,27 @@ Client disconnects (`Detach`/`Reattach`), zero-downtime local binary upgrades, a
 **Acceptance**:
 
 1. **Detach / Reattach (`D6.R1`):** Dropping the UI Client SSE connection mid-stream leaves the Run completing inside the Daemon, and reattaching with `after_seq` restores exact timeline continuity with 0 lost or duplicated events.
-2. **Graceful Drain Upgrade (`D6.R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new Sessions run on the new Daemon immediately while `NotWriter` routes active Sessions to the draining old Daemon until Safe Points settle.
+2. **Upgrade in the middle of a Run (`D6.R3`):** Starting a newer Daemon while an old Daemon holds active Runs lets new and idle Sessions run on the new Daemon immediately, a Client of the new Daemon sees and drives the old one's Runs, and those Runs complete in the old Daemon, which nothing then holds.
 3. **Hard Crash Recording (`D6.R4`):** Killing the Daemon via `SIGKILL` mid-tool-call ends the Run as interrupted and stores no result for the dangling `ToolCallStarted`; at the next message the model is told that the call stopped with unknown external side effects, and recovery judgment is the model's.
 
-**Status**: ⬜ (1 and 3 pass their tests since 2026-12-01, and 3 was also played once with a real model; 2 is not built)
+**Status**: ✅ 2026-12-08: 1 and 3 pass their tests since 2026-12-01, and 3 was also played once with a real model; 2 passes since 2026-12-08, in `harness/local/peers_test.go` and, with the window drawn offscreen and two real Daemons, in `apps/desktop/cmd/gotato-desktop/upgrade_test.go`, and was played with a real model that day
 
 ---
 
 #### O5: An idle Session leaves memory and comes back whole
 
-An idle Session whose provider prompt cache is cold past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `D6.R5`).
+A Session idle past its threshold (default 30 minutes) evicts automatically (`Set Aside`: 0 goroutines, 0 retained RAM, complete Record on disk) and reloads cleanly when reopened; when all Daemon leases clear, the Daemon exits cleanly down to `0 MB` (`Tier 0` metric `D6.R5`).
 
 **Want**: Let idle memory release automatically.
 
 **Checks**:
 
 - [F2.5: Idle Sessions leave memory](../features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)
-- [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+- [6. Memory follows idle time and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-idle-time-and-leases-not-manual-cleanup)
 
-**Acceptance**: A `Tier 0` fake-clock test ages a Session past its cold-cache threshold (30 minutes). It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
+**Acceptance**: A `Tier 0` fake-clock test ages a Session past its idle threshold (30 minutes). It passes when the Session holds zero in-memory structures or goroutines, a new prompt reads its full Transcript cleanly from disk, and dropping all leases causes clean Daemon exit after the grace period.
 
-**Status**: ✅ 2026-12-08: `harness/aside_test.go` ages a Session by a fake clock, which leaves memory after the half hour with every goroutine it had, and whose next message reaches the model after the whole conversation; `harness/daemon/daemon_test.go` ends the Daemon once nothing holds it. The title and the folder that the list of conversations shows stay in memory, as they do for a conversation never opened. The threshold is the 30 idle minutes alone, and what the documents say of the provider's cache is [I20: Set Aside may need no warm-Session lease](ISSUES.md#i20-set-aside-may-need-no-warm-session-lease)
+**Status**: ✅ 2026-12-08: `harness/aside_test.go` ages a Session by a fake clock, which leaves memory after the half hour with every goroutine it had, and whose next message reaches the model after the whole conversation; `harness/daemon/daemon_test.go` ends the Daemon once nothing holds it. The title and the folder that the list of conversations shows stay in memory, as they do for a conversation never opened.
 
 ---
 

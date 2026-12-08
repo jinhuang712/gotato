@@ -13,21 +13,21 @@ We separate client from daemon and divide the harness into clear logical service
 | Aspect | App-shaped harness | Service-cluster harness |
 |---|---|---|
 | One more Session | New process and duplicated MCP tools | One goroutine and metadata over shared pools |
-| Window crash or upgrade | Running tasks cut short mid-flight | Client detaches and reattaches; old daemon drains to a Safe Point |
+| Window crash or upgrade | Running tasks cut short mid-flight | Client detaches and reattaches; old daemon finishes its Runs |
 | Multi-agent work | Ad-hoc subprocesses or blocking waits | Flat Sessions sharing sandbox, MCP connections, and orchestration wakeups |
 | Desk vs cloud | Separate tools with diverging behavior | Identical HTTP contract and harness semantics everywhere |
 
-**The other side.** A monolithic single process is simpler at first: no socket discovery, no daemon leases, no upgrade draining, and no cross-process stream recovery. Meanwhile, naming six logical services risks inviting distributed machinery long before a second node exists.
+**The other side.** A monolithic single process is simpler at first: no socket discovery, no daemon leases, no two daemons side by side after an upgrade, and no cross-process stream recovery. Meanwhile, naming six logical services risks inviting distributed machinery long before a second node exists.
 
 **What it costs.** We accept the engineering discipline of a real client–daemon protocol from v0.1, while refusing premature distributed plumbing: locally everything stays in one Go daemon over ordinary interfaces until real server workloads demand network splits.
 
 ## 2. Who manages memory, configuration, and lifecycle?
 
-**Machine resources follow caches, leases, and atomic swaps — never manual cleanup or reload commands.**
+**Machine resources follow idle time, leases, and atomic swaps — never manual cleanup or reload commands.**
 
 Asking users to mark threads archived to save memory confuses two unrelated things: whether a task is finished for the human, and whether live structs should stay in RAM. Asking users to run reload commands after editing a skill or MCP server treats an internal synchronization bug as user interface.
 
-Memory reclamation follows cold prompt caches and active leases. Once an idle Session's provider prompt cache has cooled and its idle threshold passes (default 30 minutes), the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly. On a desk, when no connected client, active run, sub-agent, background task, or warm cached Session holds a lease, the daemon itself exits cleanly to zero memory.
+Memory reclamation follows idle time and active leases. Once a Session has been idle past its threshold (default 30 minutes), the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly, and its next request is the same, so a provider's prompt cache loses nothing by it. On a desk, when no connected client, active run, sub-agent, or background task holds a lease, the daemon itself exits cleanly to zero memory.
 
 Configuration updates follow the same non-disruptive rule. Every active Run pins an immutable snapshot of skills, rules, and MCP tools from start to finish so provider prompt caches never break mid-flight and running tools keep their connections. Disk edits diff cleanly against the current snapshot, reuse unchanged MCP servers, publish the next snapshot for future Runs, and close retired connections only after active readers drain.
 

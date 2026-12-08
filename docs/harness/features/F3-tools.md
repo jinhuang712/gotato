@@ -109,7 +109,7 @@ Each Session has a folder of its own on the machine its tools run on, the Scratc
 
 - **Design**:
   - [4. Everything is a shared service](../DESIGNS.md#4-everything-is-a-shared-service)
-  - [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+  - [6. Memory follows idle time and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-idle-time-and-leases-not-manual-cleanup)
 
 **Stories** (3):
 

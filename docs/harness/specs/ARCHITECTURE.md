@@ -39,7 +39,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 |---|---|
 | `harness/contract` | The names both sides read: tool IDs and arguments, the keys of a tool result's facts, the Agent's semantic state, and the Daemon's routes and JSON |
 | `harness/client` | The Go client of the HTTP and server-sent-event contract: typed calls, a stream that reattaches, and finding or starting the Daemon |
-| `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, and the routes that start a Run on the Daemon's side |
+| `harness` | The service: `host.Runner` on the file store, one profile for each model and effort, the routes that start a Run on the Daemon's side, and `peers.go`, which forwards a request to the other Daemon of the desk that runs its Session |
 | `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
 | `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
 | `harness/sandbox` | The 4 environment tools, `view` and the background tasks |
@@ -48,7 +48,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/postoffice` | The notices a model is sent: the table of every kind with what triggers it, the text of each kind the harness writes, and the Office that hands one to the runtime as written |
 | `harness/accounts` | One person's keys and choices: the key file and the choices file, read and written, which models are shown and which is the default. It gives the harness its models, on the providers of the module `models` |
 
-The MCP Pool, the multi-agent tools of the Orchestration Service and the upgrade beside a running Daemon are not built yet; the sections below describe them as designed.
+The MCP Pool and the multi-agent tools of the Orchestration Service are not built yet; the sections below describe them as designed.
 
 ## Import boundaries
 
@@ -78,10 +78,15 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 
 The steps describe the Daemon on a desk, the one deployment built so far.
 
-1. **Single-binary self-spawn (`005`):** When the user launches `gotato-desktop`, the UI Client scans `~/.gotato/run/daemon-*.sock` for a healthy Daemon matching its binary version (or running active Sessions). If none exists, it spawns `os.Executable() daemon` in a detached process session (`Setsid: true`), waits for socket readiness, and connects over Unix domain socket (`0600`).
+1. **Single-binary self-spawn (`005`):** When the user launches `gotato-desktop`, the UI Client scans `~/.gotato/run/daemon-*.sock` for a healthy Daemon matching its binary version. If none exists, it spawns `os.Executable() daemon` in a detached process session (`Setsid: true`), waits for socket readiness, and connects over Unix domain socket (`0600`).
 2. **Detach and Reattach:** Closing, restarting, or crashing a Client only closes its connection. Active Runs and sub-agents keep executing inside the Daemon and persist every event with monotonic sequence numbers. Reattaching opens an SSE subscription (`after_seq`) and restores streamed + settled state seamlessly.
-3. **Zero-downtime local upgrade:** Upgrading `gotato-desktop` lets the new UI Client spawn a new-version Daemon immediately on a fresh `daemon-<newpid>.sock` serving all new and idle Sessions from shared disk `Store`. Active Runs still pinned to the old Daemon return `NotWriter` carrying the old Daemon's socket address while the old Daemon drains running Runs to **Safe Points** (active tool call finished, Turn persisted, Claim released) and exits once drained.
-4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once its provider prompt cache has gone cold and it has been idle past the threshold (default **30 minutes**). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, warm Session with live prompt cache, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
+3. **Zero-downtime local upgrade:** Upgrading `gotato-desktop` lets the new UI Client spawn a new-version Daemon immediately on a fresh `daemon-<newpid>.sock` serving all new and idle Sessions from shared disk `Store`. The old Daemon is asked nothing: it finishes its Runs and ends with its last lease. The same two Daemons stand side by side when the window and the headless command are both used, and `harness/peers.go` makes them one to a Client:
+   - Each Daemon lists the Sessions it runs in its status, with the title each shows, and asks the others for theirs once a second and before a request that names a Session. That request holds no lease, so two Daemons never keep each other alive.
+   - A request for a Session that runs in another Daemon is forwarded to its socket with the header `Gotato-Forwarded`, and one that carries the header is served where it arrives.
+   - A Session's stream is read where the Session runs. When that changes, the stream ends with a `reconnect` frame whose `why` is `moved`, and the Client opens it again at once after its last stored Event.
+   - A Run reads its Session's model, rules and title from the store as it starts, since another Daemon may have changed them.
+   - A Session that another Daemon stopped running is settled again when it is next read, so a Run that a killed Daemon left is ended as interrupted.
+4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle past the threshold (default **30 minutes**). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
 
 ## RCU hot reload, state model, and crash recovery
 
@@ -90,9 +95,9 @@ The steps describe the Daemon on a desk, the one deployment built so far.
    - **Code State Machine (0 token cost, always authoritative):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `streaming_reply`, `running_tool`, `waiting_subagents`), `Changed files` / `Files` / `Skills` / `MCP servers` / `Sub-agents` / `Background tasks`, and exact `tokens`/`cost`/`latency` telemetry.
    - **Agent Semantic State (`update_session`):** Optional unified tool reporting `Title`, `Status`, and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]` with percentages computed by code). Trivial turns skip it; a report counts once the tool accepted it, and code changes none of it when Runs stop or fail. Both persist on the unified Record/SSE stream once Gotato Runtime adds generic mid-Run app events (Runtime `I3`).
 3. **Multi-agent orchestration (`006`):** `spawn_agent`, `send_message`, and `read_agent` create and drive ordinary `core.Session` instances with parent/child lineage stored in `Session.Metadata`. Sub-agents start with fresh isolated context plus an explicit brief/references and notify their parent asynchronously via Gotato `Notice`.
-4. **Crash recovery boundary (`006`):** Planned stops or upgrades drain to Safe Points cleanly. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and stores no result for a dangling `ToolCallStarted`; the runtime answers it at the next load, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay ([015](../plan/decisions/015-an-interrupted-call-is-left-to-the-model.md)).
+4. **Crash recovery boundary (`006`):** A planned stop drains to Safe Points, and an upgrade leaves a Run to finish. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and stores no result for a dangling `ToolCallStarted`; the runtime answers it at the next load, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay ([015](../plan/decisions/015-an-interrupted-call-is-left-to-the-model.md)).
 
 ## Testing architecture
 
 - **Boundary tests (`harness/boundary_test.go`, `boundary_test.go`):** AST-level import checks run under `go test` on every CI run.
-- **Daemon, RCU, and harness tests (the module `harness`: `cmd/gotato-run/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, multi-daemon `NotWriter`/drain upgrades, and `SIGKILL` record recovery (`Tier 0` checks).
+- **Daemon, RCU, and harness tests (the module `harness`: `cmd/gotato-run/*_test.go` and its packages):** Tested against temporary workspace directories, fake/fault models, SSE `after_seq` reconnects, two Daemons side by side, and `SIGKILL` record recovery (`Tier 0` checks).

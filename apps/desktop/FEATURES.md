@@ -54,5 +54,5 @@ Features
 
 2 things `apps/desktop` will not build in v0.1:
 
-- **Manual Done / Archived states in the sidebar**: Memory leaves automatically once caches cool ([F2.5: Idle Sessions leave memory](../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)); sidebar stays conversation-only.
+- **Manual Done / Archived states in the sidebar**: Memory leaves automatically after 30 idle minutes ([F2.5: Idle Sessions leave memory](../../docs/harness/features/F2-sessions-and-workspaces.md#f25-idle-sessions-leave-memory)); sidebar stays conversation-only.
 - **A web page in the window**: Every part is native UI by [8. One zero-cgo binary and a native window](DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window).

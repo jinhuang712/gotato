@@ -1,0 +1,391 @@
+package harness
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
+)
+
+const (
+	// lookEvery is how often the Harness looks at the other Daemons.
+	lookEvery = time.Second
+	// askTimeout bounds how long another Daemon may take to answer a look.
+	askTimeout = time.Second
+	// eventStream is the content type of a stream.
+	eventStream = "text/event-stream"
+)
+
+// peerSilent is the message of a request whose Session runs in another Daemon
+// that took the request and gave no answer.
+const peerSilent = "harness: the Daemon that runs this conversation does not answer"
+
+// peers is what the Harness knows of the other Daemons on the same Sessions.
+// A desk has two after an upgrade, or when the window and the headless command
+// run side by side. Each Session runs in one of them, and a request for a
+// Session that runs in another is forwarded there, so a Client talks to one
+// Daemon and sees every Run.
+type peers struct {
+	// looking lets one look go at a time.
+	looking sync.Mutex
+
+	mu sync.Mutex
+	// at holds the Sessions that run in another Daemon, by ID.
+	at map[string]peerRun
+	// tasks counts the background tasks that run in the other Daemons.
+	tasks int
+	// streams are the Session streams open here for Clients.
+	streams map[*openStream]struct{}
+}
+
+// peerRun is a Session that runs in another Daemon: the Daemon's socket, and
+// the title it shows. The zero value is none.
+type peerRun struct {
+	socket string
+	title  string
+}
+
+// openStream is a Session's stream open for a Client: where it is read, a
+// socket or "" for here, and what ends it so that the Client opens it again.
+type openStream struct {
+	session string
+	source  string
+	move    context.CancelFunc
+}
+
+// lookAround looks at the other Daemons until the Harness closes.
+func (h *Harness) lookAround() {
+	tick := time.NewTicker(lookEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-tick.C:
+			h.look(h.ctx)
+		}
+	}
+}
+
+// look asks the other Daemons which Sessions they run, and acts on what
+// changed: the Clients are told, and a stream read in the wrong place moves.
+func (h *Harness) look(ctx context.Context) {
+	if h.cfg.Peers == nil {
+		return
+	}
+	p := &h.peers
+	p.looking.Lock()
+	defer p.looking.Unlock()
+	p.mu.Lock()
+	before, tasksBefore := p.at, p.tasks
+	p.mu.Unlock()
+	at, tasks := h.askPeers(ctx, before)
+	p.mu.Lock()
+	p.at, p.tasks = at, tasks
+	p.mu.Unlock()
+	for id, run := range before {
+		if at[id].socket != run.socket {
+			h.unsettle(id)
+		}
+	}
+	// Every look moves them, also one that changed nothing: a stream may have opened by the look before.
+	h.moveStreams()
+	if !maps.Equal(before, at) {
+		h.hub.send(contract.NoticeSessions)
+	}
+	if tasks != tasksBefore {
+		h.hub.send(contract.NoticeTasks)
+	}
+}
+
+// askPeers asks each other Daemon which Sessions it runs and how many
+// background tasks. before is what the last look found.
+func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) (at map[string]peerRun, tasks int) {
+	at = map[string]peerRun{}
+	for _, socket := range h.cfg.Peers() {
+		status, err := statusOf(ctx, socket)
+		switch {
+		case err == nil && status.DataDir == h.cfg.DataDir:
+			tasks += status.Leases.Tasks
+			for _, session := range status.Running {
+				at[session.ID] = peerRun{socket: socket, title: session.Title}
+			}
+		case err != nil && !isGone(err):
+			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
+			maps.Copy(at, runsAt(before, socket))
+		}
+	}
+	return at, tasks
+}
+
+// runsAt returns the part of at that runs in the Daemon on socket.
+func runsAt(at map[string]peerRun, socket string) map[string]peerRun {
+	out := maps.Clone(at)
+	maps.DeleteFunc(out, func(_ string, run peerRun) bool { return run.socket != socket })
+	return out
+}
+
+// runElsewhere is the Session as another Daemon runs it, by the last look, or
+// none when no other does or this one does.
+func (h *Harness) runElsewhere(id string) peerRun {
+	if h.isRunning(id) {
+		return peerRun{}
+	}
+	h.peers.mu.Lock()
+	defer h.peers.mu.Unlock()
+	return h.peers.at[id]
+}
+
+// elsewhere looks now, and returns the socket of the other Daemon that runs
+// the Session of the request, or "" when the request is to be served here.
+func (h *Harness) elsewhere(r *http.Request) string {
+	id := r.PathValue("id")
+	// [LIVENESS] a forwarded request is served where it arrives, so two Daemons never send one back and forth.
+	if isForwarded(r) || h.isRunning(id) {
+		return ""
+	}
+	h.look(r.Context())
+	return h.runElsewhere(id).socket
+}
+
+// isForwarded reports whether another Daemon sent the request here.
+func isForwarded(r *http.Request) bool { return r.Header.Get(httpapi.ForwardedHeader) != "" }
+
+// whereItRuns serves a request for a Session in the Daemon that runs it: next
+// when that is this one or none.
+func (h *Harness) whereItRuns(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if socket := h.elsewhere(r); socket != "" && forward(w, r, socket) {
+			if r.Method != http.MethodGet {
+				// The other Daemon told its own Clients of what changed.
+				h.hub.send(contract.NoticeSessions)
+			}
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// following serves a Session's stream from the Daemon that runs it, since only
+// that one has a reply as it is written. When the Session starts or ends a Run
+// in another Daemon, the stream ends with the advice that it moved, and the
+// Client opens it again after the last Event it has.
+func (h *Harness) following(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h.cfg.Peers == nil || isForwarded(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx, move := context.WithCancel(r.Context())
+		defer move()
+		stream := &openStream{session: r.PathValue("id"), source: h.elsewhere(r), move: move}
+		h.peers.mu.Lock()
+		h.peers.streams[stream] = struct{}{}
+		h.peers.mu.Unlock()
+		defer func() {
+			h.peers.mu.Lock()
+			defer h.peers.mu.Unlock()
+			delete(h.peers.streams, stream)
+		}()
+		if stream.source == "" || !forward(w, r.WithContext(ctx), stream.source) {
+			next.ServeHTTP(w, r.WithContext(ctx))
+		}
+		moved := ctx.Err() != nil && r.Context().Err() == nil
+		if moved && strings.HasPrefix(w.Header().Get("Content-Type"), eventStream) {
+			_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
+		}
+	})
+}
+
+// moveStreams ends each open stream that is read elsewhere than where its
+// Session runs now.
+func (h *Harness) moveStreams() {
+	h.peers.mu.Lock()
+	open := slices.Collect(maps.Keys(h.peers.streams))
+	h.peers.mu.Unlock()
+	for _, stream := range open {
+		if h.runElsewhere(stream.session).socket != stream.source {
+			stream.move()
+		}
+	}
+}
+
+// tasksElsewhere lists the background tasks of the other Daemons.
+func (h *Harness) tasksElsewhere(ctx context.Context) []contract.TaskInfo {
+	if h.cfg.Peers == nil {
+		return nil
+	}
+	var tasks []contract.TaskInfo
+	for _, socket := range h.cfg.Peers() {
+		var list contract.TaskList
+		if status, err := statusOf(ctx, socket); err != nil || status.DataDir != h.cfg.DataDir {
+			continue
+		}
+		if ask(ctx, socket, http.MethodGet, contract.RouteTasks, &list) == nil {
+			tasks = append(tasks, list.Tasks...)
+		}
+	}
+	return tasks
+}
+
+// stopTaskElsewhere stops a background task of another Daemon, and reports
+// whether one had it.
+func (h *Harness) stopTaskElsewhere(ctx context.Context, id string) bool {
+	if h.cfg.Peers == nil {
+		return false
+	}
+	return slices.ContainsFunc(h.cfg.Peers(), func(socket string) bool {
+		return ask(ctx, socket, http.MethodPost, routeOf(contract.RouteStopTask, id), nil) == nil
+	})
+}
+
+// stopTasksOf stops the background tasks that a deleted Session left in other
+// Daemons, which would keep those alive with nothing to show for it.
+func (h *Harness) stopTasksOf(ctx context.Context, session string) {
+	for _, task := range h.tasksElsewhere(ctx) {
+		if task.Session == session && task.Running {
+			h.stopTaskElsewhere(ctx, task.ID)
+		}
+	}
+}
+
+// routeOf fills the {id} of a route pattern with an escaped id.
+func routeOf(pattern, id string) string {
+	return strings.Replace(pattern, "{id}", url.PathEscape(id), 1)
+}
+
+// statusOf asks the Daemon on socket about itself.
+func statusOf(ctx context.Context, socket string) (contract.Status, error) {
+	var status contract.Status
+	err := ask(ctx, socket, http.MethodGet, contract.RouteStatus, &status)
+	return status, err
+}
+
+// ask sends the Daemon on socket a request that it answers for itself alone,
+// and decodes its answer into out, when out is not nil.
+func ask(ctx context.Context, socket, method, path string, out any) error {
+	// [LIVENESS] a Daemon that does not answer holds a look for askTimeout at most; a Client that goes away does not make it look gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), askTimeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, method, peerURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
+	}
+	request.Header.Set(httpapi.ForwardedHeader, "true")
+	response, err := peerClient(socket).Do(request)
+	if err != nil {
+		return fmt.Errorf("harness: ask the Daemon on %s: %w", socket, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode/100 != 2 {
+		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.NewDecoder(response.Body).Decode(out); err != nil {
+		return fmt.Errorf("harness: read the answer of the Daemon on %s: %w", socket, err)
+	}
+	return nil
+}
+
+// forward sends the request to the Daemon on socket and passes its answer on
+// as it arrives. It reports false, with the request as it was, when that
+// Daemon is gone, so that the request is served here.
+func forward(w http.ResponseWriter, r *http.Request, socket string) bool {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error()))
+		return true
+	}
+	request, err := http.NewRequestWithContext(r.Context(), r.Method, peerURL+r.URL.RequestURI(), bytes.NewReader(body))
+	if err != nil {
+		writeError(w, fmt.Errorf("harness: forward the request: %w", err))
+		return true
+	}
+	request.Header = r.Header.Clone()
+	request.Header.Set(httpapi.ForwardedHeader, "true")
+	response, err := peerClient(socket).Do(request)
+	if isGone(err) {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		return false
+	}
+	if err != nil {
+		// [FAILURE-CLASS] the other Daemon may have acted on the request, so it is not marked not run.
+		writeError(w, &models.RuntimeError{Code: host.CodeNotWriter, Message: peerSilent, Cause: err})
+		return true
+	}
+	defer func() { _ = response.Body.Close() }()
+	maps.Copy(w.Header(), response.Header)
+	// The header is of the connection between the Daemons.
+	w.Header().Del("Connection")
+	w.WriteHeader(response.StatusCode)
+	if strings.HasPrefix(response.Header.Get("Content-Type"), eventStream) {
+		passFrames(w, response.Body)
+	} else {
+		_, _ = io.Copy(w, response.Body)
+	}
+	return true
+}
+
+// passFrames passes a stream on frame by frame, until the stream or w ends.
+// [CONTRACT] a stream that moves ends between two frames, so the advice that follows is read as a frame of its own.
+func passFrames(w http.ResponseWriter, stream io.Reader) {
+	flusher := http.NewResponseController(w)
+	_ = flusher.Flush()
+	lines := bufio.NewReader(stream)
+	var frame []byte
+	for {
+		line, err := lines.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+		frame = append(frame, line...)
+		if len(bytes.TrimSpace(line)) > 0 {
+			continue
+		}
+		if _, err := w.Write(frame); err != nil {
+			return
+		}
+		_ = flusher.Flush()
+		frame = frame[:0]
+	}
+}
+
+// peerURL is the base URL of a request to another Daemon; its host is never
+// resolved.
+const peerURL = "http://daemon"
+
+// peerClient returns an HTTP client of the Daemon on socket. It keeps no
+// connection, so it holds nothing of a Daemon that ends.
+func peerClient(socket string) *http.Client {
+	return &http.Client{Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		},
+	}}
+}
+
+// isGone reports whether err says that no Daemon listens on a socket, so it
+// had no request. A Daemon that is slow to answer is not gone.
+func isGone(err error) bool {
+	dial, ok := errors.AsType[*net.OpError](err)
+	return ok && dial.Op == "dial" && !dial.Timeout()
+}

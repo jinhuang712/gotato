@@ -30,7 +30,7 @@ The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Chec
 
 The list is the plan. [FEATURES.md](FEATURES.md) marks what is built of each item:
 
-- 🪶 **Work that outlives the window**: One Go binary opens the window and starts the agent's service in the background, so closing, crashing or updating the window loses no work (`Detach`, `Reattach`, and an upgrade that drains).
+- 🪶 **Work that outlives the window**: One Go binary opens the window and starts the agent's service in the background, so closing, crashing or updating the window loses no work (`Detach`, `Reattach`, and an upgrade in the middle of a Run).
 - 🖥️ **A native window**: Go draws every pixel: replies as they arrive, each step the agent takes, the controls to steer or stop it, and what the model sees and costs.
 
 ---

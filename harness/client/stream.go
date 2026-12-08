@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The frames of a Session's stream that carry no Event.
@@ -15,6 +16,16 @@ const (
 	frameError     = "error"
 	frameReconnect = "reconnect"
 )
+
+// errMoved ends a stream whose Session started or ended a Run in another
+// Daemon of the desk. It is a clean end (io.EOF), and the stream goes on where
+// it is opened again.
+var errMoved = fmt.Errorf("client: the stream moved to another Daemon: %w", io.EOF)
+
+// reconnect is the advice that ends a stream.
+type reconnect struct {
+	Why string `json:"why"`
+}
 
 // Position is where a Session's stream resumes: after the stored Event
 // number After of the Record whose epoch is Epoch. The zero Position is the
@@ -91,19 +102,12 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 		if err != nil {
 			return nil, err
 		}
-		switch fr.event {
-		case frameStream:
+		if fr.event == frameStream {
 			continue
-		case frameReconnect:
+		}
+		if end := endOf(fr); end != nil {
 			_ = s.Close()
-			return nil, io.EOF
-		case frameError:
-			_ = s.Close()
-			e := &Error{}
-			if err := json.Unmarshal([]byte(fr.data), e); err != nil {
-				return nil, fmt.Errorf("client: decode an error frame: %w", err)
-			}
-			return nil, e
+			return nil, end
 		}
 		event, err := core.UnmarshalEvent([]byte(fr.data))
 		if err != nil {
@@ -111,6 +115,26 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 		}
 		return event, nil
 	}
+}
+
+// endOf is the error a frame ends the stream with, or nil for a frame that
+// ends none.
+func endOf(fr frame) error {
+	switch fr.event {
+	case frameReconnect:
+		var advice reconnect
+		if json.Unmarshal([]byte(fr.data), &advice) == nil && advice.Why == contract.WhyMoved {
+			return errMoved
+		}
+		return io.EOF
+	case frameError:
+		e := &Error{}
+		if err := json.Unmarshal([]byte(fr.data), e); err != nil {
+			return fmt.Errorf("client: decode an error frame: %w", err)
+		}
+		return e
+	}
+	return nil
 }
 
 // Close ends the stream.

@@ -4,7 +4,7 @@ The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOS
 
 The harness has 17 terms of its own:
 
-- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato-run daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire.
+- **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato-run daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire. Two run side by side after an upgrade, or when the window and the headless command are both used.
   - Not: worker process · background service installed in launchd.
 - **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
   - It has no window.
@@ -13,7 +13,7 @@ The harness has 17 terms of its own:
 - **Headless command**: A CLI Client that runs prompts through the harness with no window and prints the final answer, or its events as JSON lines, for scripts, servers, tests and evaluations.
   - In code: `harness/cmd/gotato-run/`.
   - Not: CLI · TUI.
-- **Set Aside**: Automatic release of an idle Session's in-memory state once its provider prompt cache is cold and idle duration exceeds its threshold (default 30 minutes), while keeping its complete Record durable on disk.
+- **Set Aside**: Automatic release of an idle Session's in-memory state once it has been idle past its threshold (default 30 minutes), while keeping its complete Record durable on disk.
   - Reopening reloads transparently; manual Done/Archived UI states are deferred.
   - Not: archive · delete.
 - **Post office**: The part of the harness that writes Notices. It holds the table of every kind of Notice with what triggers it, an Event or a condition, and hands each one to the runtime as written: it does not weigh a Notice, merge two, word one or choose when one arrives.

@@ -3,9 +3,9 @@
 ```text
 F2: Sessions and Workspaces
 ├── F2.1: Workspaces — project scope for configuration
-├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & Safe-Point Daemon draining
+├── F2.3: Session lifecycle, Detach, and zero-downtime upgrade — SSE after_seq resume & two Daemons side by side
 ├── F2.4: Local storage and crash recording — durable Record with honest SIGKILL interruption capture
-├── F2.5: Idle Sessions leave memory — 30 min / cold prompt cache eviction & lease-based Daemon exit
+├── F2.5: Idle Sessions leave memory — eviction after 30 idle minutes & lease-based Daemon exit
 ├── F2.6: Many Sessions at once — concurrent goroutines sharing Sandbox, MCP Pool, and Orchestration
 ├── F2.8: Self-reporting sessions — code objective state plus agent semantic Title/Status/Progress
 ├── F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
@@ -33,7 +33,13 @@ A Workspace identifies a project directory scope for configuration layers (`Glob
 A Client speaks HTTP + JSON + SSE (`after_seq` resumable streams) to the Daemon. On a desk the Daemon listens on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`) and is started automatically by `cmd/gotato-desktop`.
 
 - **Detach and Reattach:** Closing, restarting, or crashing a Client drops only its stream; active Runs and sub-agents continue inside the Daemon, and reopening reattaches via `after_seq` without duplicate or lost Events.
-- **Zero-downtime local upgrade:** Upgrading `cmd/gotato-desktop` immediately launches a fresh Daemon on a new per-PID socket for new or idle Sessions while the previous Daemon refuses new claims and drains running Runs cleanly to **Safe Points**. Runtime `NotWriter` routes client requests for still-finishing Runs to the old Daemon's socket until they settle.
+- **Zero-downtime local upgrade:** The upgraded program starts a Daemon of its own build, which takes new and idle Sessions, and the old Daemon finishes the Runs it has, however long they take, and ends with its last lease. A Client talks to its own Daemon alone: a request for a Session that runs in the other one is forwarded there.
+- **Two Daemons side by side:** The same holds for the window beside the headless command. Through either Daemon a Client lists a Run of the other as running, reads its reply as it is written, sends it a message, stops it, and lists and stops its background tasks. When one Daemon is killed, the other ends its Run as interrupted.
+
+Built on 2026-12-08, as the maintainer chose that day, and played with `claude-haiku-5-5` on two builds of the headless command: a message sent through the new Daemon changed the story the old one was writing, the conversation then went on in the new one, and both Daemons were gone 40 seconds later. A test does the same with the window drawn offscreen. 2 limits remain:
+
+- A Run goes on with the old code until it ends, and a background task that nobody stops keeps the old Daemon.
+- A Daemon looks at the others once a second, so the window lists a conversation that another Daemon created, renamed or deleted, with no Run of a second or more, only when it next reads the list.
 
 - **Stance**: [1. Is a harness an app or a service cluster?](../PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
 - **Design**:
@@ -51,7 +57,7 @@ A Client speaks HTTP + JSON + SSE (`after_seq` resumable streams) to the Daemon.
 
 ## F2.4: Local storage and crash recording
 
-Every Turn and Event persists to Gotato's disk file store as it happens (`store.Records`). Planned stops or upgrades drain cleanly to Safe Points ([F2.3](#f23-session-lifecycle-detach-and-zero-downtime-upgrade)). If the Daemon suffers an unexpected `SIGKILL` or power loss mid-tool-call, the call stays interrupted: at the next load the runtime answers any dangling `ToolCallStarted` with a result stating that side effects are unknown, and recovery judgment is handed back to the model rather than performing speculative automatic tool replays ([decision 015](../plan/decisions/015-an-interrupted-call-is-left-to-the-model.md)).
+Every Turn and Event persists to Gotato's disk file store as it happens (`store.Records`). A planned stop drains to Safe Points, and an upgrade leaves a Run to finish ([F2.3](#f23-session-lifecycle-detach-and-zero-downtime-upgrade)). If the Daemon suffers an unexpected `SIGKILL` or power loss mid-tool-call, the call stays interrupted: at the next load the runtime answers any dangling `ToolCallStarted` with a result stating that side effects are unknown, and recovery judgment is handed back to the model rather than performing speculative automatic tool replays ([decision 015](../plan/decisions/015-an-interrupted-call-is-left-to-the-model.md)).
 
 - **Stance**: [3. What belongs to code, and what belongs to the model?](../PHILOSOPHY.md#3-what-belongs-to-code-and-what-belongs-to-the-model)
 - **Design**:
@@ -66,19 +72,19 @@ Every Turn and Event persists to Gotato's disk file store as it happens (`store.
 
 ## F2.5: Idle Sessions leave memory
 
-Idle memory reclamation is automatic (`Set Aside`): once an idle Session's provider prompt cache has cooled and it has sat idle past its threshold (default **30 minutes**), the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk.
+Idle memory reclamation is automatic (`Set Aside`): once a Session has sat idle past its threshold (default **30 minutes**), the Daemon drops all in-memory state (`0` goroutines, `0` retained RAM) while keeping its full Record whole on disk. Reopening it loads seamlessly from disk. The next request is built from the Record either way, so leaving memory costs nothing of the provider's prompt cache, which a test holds.
 
-At the process level, on a desk, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, warm Sessions with live caches, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
+At the process level, on a desk, the Daemon tracks active leases (connected UI Clients, running Runs or sub-agents, active background tasks, active remote listeners/schedulers) and exits cleanly down to `0 MB` after a short grace period once all leases expire.
 
 - **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
 - **Design**:
-  - [6. Memory follows caches and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+  - [6. Memory follows idle time and leases, not manual cleanup](../DESIGNS.md#6-memory-follows-idle-time-and-leases-not-manual-cleanup)
 - **Why**:
   - [005: Client–Daemon separation with single-binary self-spawn](../plan/decisions/005-client-daemon-separation-with-single-binary-self-spawn.md)
 
 **Stories** (2):
 
-- The person leaves twenty conversations untouched after a workday; thirty minutes later caches cool, Sessions `Set Aside` onto disk, and once the window closes the Daemon exits to `0 MB`.
+- The person leaves twenty conversations untouched after a workday; thirty minutes later the Sessions are `Set Aside` onto disk, and once the window closes the Daemon exits to `0 MB`.
 - Opening a week-old conversation reloads it invisibly from disk without searching archive bins.
 
 ---

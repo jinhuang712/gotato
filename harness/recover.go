@@ -39,11 +39,11 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 	})
 }
 
-// settle settles the Session once in the life of this Harness: a Run that
-// a stopped Daemon left running is ended as interrupted. A tool call it left
-// without a result gets none: the runtime answers it at each load, and the
-// model decides what to do. A Session whose last holder still counts as alive
-// is settled once that holder lapses.
+// settle settles the Session once in the life of this Harness, and again after
+// another Daemon ran it: a Run that a stopped Daemon left running is ended as
+// interrupted. A tool call it left without a result gets none: the runtime
+// answers it at each load, and the model decides what to do. A Session whose
+// last holder still counts as alive is settled once that holder lapses.
 func (h *Harness) settle(ctx context.Context, id string) {
 	h.settleMu.Lock()
 	defer h.settleMu.Unlock()
@@ -61,6 +61,14 @@ func (h *Harness) settle(ctx context.Context, id string) {
 		h.waiting[id] = true
 		h.settles.Go(func() { h.settleLater(id) })
 	}
+}
+
+// unsettle has the Session settled again: another Daemon ran it since, and may
+// have left a Run running.
+func (h *Harness) unsettle(id string) {
+	h.settleMu.Lock()
+	defer h.settleMu.Unlock()
+	delete(h.settled, id)
 }
 
 // settleLater settles the Session once its last holder lapses, or stops
@@ -137,44 +145,49 @@ func (h *Harness) retitled(id, title string) {
 	h.hub.send(contract.NoticeSessions)
 }
 
-// noteLostStop writes the notice of a stopped Run that the Daemon which ended
-// the Run did not write, because it stopped first. It looks once, before the
-// first Run this Harness starts in the Session; the watch tells the later
-// ones. The caller holds the Session's reservation.
-func (h *Harness) noteLostStop(ctx context.Context, id string) {
-	h.mu.Lock()
-	f := h.sessions[id]
-	look := f != nil && f.ran && !f.here
-	h.mu.Unlock()
-	if !look {
-		return
-	}
+// reread reads the facts of a Session from the store again before a Run:
+// another Daemon may have run it since, on another model or under other rules.
+func (h *Harness) reread(ctx context.Context, id string) (facts, error) {
 	rec, err := store.Open(ctx, h.records, id)
 	if err != nil {
-		return
+		return facts{}, fmt.Errorf("harness: read session %s: %w", id, err)
 	}
-	if letter, lost := lostStop(rec); lost {
-		// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
-		_ = h.office.Send(ctx, letter)
-	}
+	info := rec.Info()
+	f := factsOf(info.Metadata, info.Runs)
+	f.stopped = lostStop(rec)
+	return h.remember(id, f), nil
 }
 
-// lostStop returns the letter of the Session's last Run when that Run was
-// stopped and its notice is not in the Record. The notice waits there until
-// the next Run, so one that does not wait was never written.
+// noteLostStop writes the notice of a stopped Run that the Daemon which ended
+// the Run did not write, because it stopped first. A Run that ended here is
+// the watch's to tell. The caller holds the Session's reservation.
+func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
+	h.mu.Lock()
+	here := h.lastEnded[id]
+	h.mu.Unlock()
+	if f.stopped == "" || f.stopped == here {
+		return
+	}
+	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.stopped, 0), Status: core.RunStatusCanceled})
+	// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
+	_ = h.office.Send(ctx, letter)
+}
+
+// lostStop returns the Session's last Run when that Run was stopped and its
+// notice is not in the Record. The notice waits there until the next Run, so
+// one that does not wait was never written.
 // [LIMITATION] the Record is read from its last Checkpoint, so a Run that a compaction followed before its Daemon stopped is not seen.
-func lostStop(rec *record.Record) (postoffice.Letter, bool) {
+func lostStop(rec *record.Record) models.RunID {
 	runs := rec.Runs()
-	if len(runs) == 0 {
-		return postoffice.Letter{}, false
+	if len(runs) == 0 || runs[len(runs)-1].Status != core.RunStatusCanceled {
+		return ""
 	}
 	for _, waiting := range rec.PendingNotices() {
 		if waiting.Kind == postoffice.NoticeRunStopped {
-			return postoffice.Letter{}, false
+			return ""
 		}
 	}
-	last := runs[len(runs)-1]
-	return postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(rec.ID()), last.RunID, 0), Status: last.Status})
+	return runs[len(runs)-1].RunID
 }
 
 // leftRunning reports whether the Session's last Run never ended.

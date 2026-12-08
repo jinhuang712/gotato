@@ -23,6 +23,7 @@ func ServeDaemon(dirs Dirs, log io.Writer) error {
 	l, err := New(Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: daemon.ExecutableVersion(),
 		Socket: daemon.SocketPath(dirs.Run, os.Getpid()),
+		Peers:  func() []string { return daemon.Others(dirs.Run) },
 	})
 	if err != nil {
 		return err

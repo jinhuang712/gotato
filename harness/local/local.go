@@ -39,6 +39,8 @@ type Config struct {
 	Version string
 	// Socket is the Daemon's socket, reported in its Status.
 	Socket string
+	// Peers lists the sockets of the other Daemons of the desk. Nil is none.
+	Peers func() []string
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// on its provider.
 	NewModel func(model, effort string) (models.Model, error)
@@ -76,7 +78,7 @@ func New(cfg Config) (*Local, error) {
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
 	tools := append(l.sandbox.Tools(), protocol.UpdateSession(byPerson), protocol.LoadSkill(reg.Held))
 	l.Harness, err = harness.New(harness.Config{
-		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket,
+		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Peers: cfg.Peers,
 		Models:   accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT}),
 		NewModel: cfg.NewModel,
 		Tools:    tools, ContextBuilder: reg.ContextBuilder(),

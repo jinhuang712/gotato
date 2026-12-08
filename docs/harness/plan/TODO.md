@@ -138,7 +138,7 @@ Each waits for a measurement or for the checkpoint that takes it.
   | The registry's snapshot | rules and skills swap at the next Run | an extension declared there reloads at the next Run |
   | A start on first use | a Client starts the Daemon when no socket answers | the first Run that uses an extension starts it |
   | The end with the last lease | the Daemon exits when no lease is left | an extension no Run holds stops after a grace period |
-  | The drain | an old Daemon drains its Runs to a Safe Point | an old version serves its Runs to their end, then stops |
+  | The old beside the new | an old Daemon finishes its Runs, then ends | an old version serves its Runs to their end, then stops |
   | One contract, any place | the services run in-process on a desk and over the network on a server | an extension of ours compiles in, another's runs as a process of its own, and on a server either is a network service |
 
 - **One process per extension**: every Session shares it, as the MCP Pool shares a server ([F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)), so the cost grows with the extensions and not with the Sessions.

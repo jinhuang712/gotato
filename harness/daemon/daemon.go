@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -196,6 +197,17 @@ func Sockets(runDir string) []string {
 		_ = os.Remove(socket)
 	}
 	return live
+}
+
+// Others lists the sockets in runDir but this process's own. One of them may
+// be dead.
+func Others(runDir string) []string {
+	matches, err := filepath.Glob(filepath.Join(runDir, socketPrefix+"*"+socketSuffix))
+	if err != nil {
+		return nil
+	}
+	own := SocketPath(runDir, os.Getpid())
+	return slices.DeleteFunc(matches, func(socket string) bool { return socket == own })
 }
 
 // pidOf reads the process ID from a socket's name, or 0.

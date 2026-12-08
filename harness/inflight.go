@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -18,6 +20,32 @@ func (h *Harness) isRunning(id string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	_, running := h.running[id]
+	return running
+}
+
+// runningHere lists the Sessions with a Run in flight here, sorted. A Run that
+// was stopped counts until its letter is written.
+// [CONCURRENCY] another Daemon that starts the Session's next Run before that would write the letter too.
+func (h *Harness) runningHere() []contract.RunningSession {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	ids := slices.Collect(maps.Keys(h.running))
+	for id, letter := range h.stops {
+		select {
+		case <-letter.done:
+		default:
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	var running []contract.RunningSession
+	for _, id := range slices.Compact(ids) {
+		session := contract.RunningSession{ID: id}
+		if f := h.sessions[id]; f != nil {
+			session.Title = f.shownTitle()
+		}
+		running = append(running, session)
+	}
 	return running
 }
 
@@ -91,6 +119,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 	}
 	h.running[id] = run
 	h.mu.Unlock()
+	h.moveStreams()
 	h.hub.send(contract.NoticeSessions)
 }
 

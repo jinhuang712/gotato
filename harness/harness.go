@@ -62,6 +62,9 @@ type Config struct {
 	Forget func(session models.SessionID)
 	// Socket is the Daemon's socket, reported in Status.
 	Socket string
+	// Peers lists the sockets of the other Daemons that may serve the same
+	// DataDir, such as the one an upgrade left at work. Nil is none.
+	Peers func() []string
 }
 
 // TaskSource is where the background tasks of the Agents live.
@@ -123,12 +126,17 @@ type Harness struct {
 	// calls that have no result yet. Only the watch reads and writes it.
 	titles map[string]titleCalls
 	// letters are the goroutines that hand the post office a letter the
-	// watch found. Only the watch adds one, and Close waits once it is over.
+	// watch found, or stop the tasks a deleted Session left elsewhere. Only
+	// the watch adds one, and Close waits once it is over.
 	letters sync.WaitGroup
+
+	// peers are the other Daemons on the same Sessions.
+	peers peers
 
 	// settleMu guards settled, the Sessions settled after a stopped Daemon,
 	// and waiting, those whose last holder still counts as alive; settles
-	// are the goroutines that wait for those holders.
+	// are the goroutines that wait for those holders, and the one that looks
+	// at the other Daemons.
 	settleMu sync.Mutex
 	settled  map[string]bool
 	waiting  map[string]bool
@@ -158,6 +166,7 @@ func New(cfg Config) (*Harness, error) {
 		waiting:    map[string]bool{},
 		watched:    make(chan struct{}),
 		shutdown:   make(chan struct{}),
+		peers:      peers{streams: map[*openStream]struct{}{}},
 	}
 	if h.models == nil {
 		// [CONTRACT] a model is built by NewModel or by Models; with neither a Run has none.
@@ -183,6 +192,9 @@ func New(cfg Config) (*Harness, error) {
 	if err := h.watch(); err != nil {
 		h.cancel()
 		return nil, errors.Join(err, h.runner.Close(context.Background()))
+	}
+	if cfg.Peers != nil {
+		h.settles.Go(h.lookAround)
 	}
 	return h, nil
 }

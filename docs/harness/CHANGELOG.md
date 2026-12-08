@@ -8,6 +8,8 @@
 
 ### Sessions and the Daemon
 
+A Run outlives an upgrade: the upgraded program starts a Daemon of its own for new and idle conversations, and the old Daemon finishes the Runs it has and then ends. Through either Daemon a Client sees and drives the Runs of the other, after an upgrade as when the window and `gotato-run` are used side by side: the list shows them as running, a reply arrives as it is written, a message and a Stop reach the Run, and background tasks are listed and stopped. Before, a conversation that ran in another Daemon looked idle, and a prompt for it was refused as busy. The Daemon's status lists the conversations it runs as `running`, and a conversation's stream that has to move ends with a `reconnect` event whose `why` is `moved`.
+
 The Daemon answers its own routes and 6 of the runtime's, the ones a Client calls: the health check, and the stream, the context, compact, abort and delete of one conversation. Any other path answers 404.
 
 After a Run is stopped, the model of the conversation's next Run is told so in a notice: that the last Run was stopped on request before it finished, and that a tool call running then may have taken effect in part. A Run has one such notice however many times its stop was asked for, also when the Daemon stopped before it wrote the notice, or stopped the Run as it ended: the next Daemon then writes it.

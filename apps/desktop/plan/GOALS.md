@@ -191,7 +191,7 @@ How much resident memory Gotato Desktop (UI Client + Daemon) uses beside desktop
 **Checks**:
 
 - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)
-- [6. Memory follows caches and leases, not manual cleanup](../../../docs/harness/DESIGNS.md#6-memory-follows-caches-and-leases-not-manual-cleanup)
+- [6. Memory follows idle time and leases, not manual cleanup](../../../docs/harness/DESIGNS.md#6-memory-follows-idle-time-and-leases-not-manual-cleanup)
 
 **Against**: the 4 desktop apps of [C1: Memory against desktop agent apps](#c1-memory-against-desktop-agent-apps). Claude stands for a general desktop assistant, and the other three for agents built around code.
 

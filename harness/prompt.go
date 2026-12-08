@@ -76,7 +76,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) er
 		return errNoKey
 	}
 	h.settle(ctx, id)
-	f, err := h.facts(ctx, id)
+	f, err := h.reread(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -233,7 +233,7 @@ func firstLine(text string) string {
 func (h *Harness) admitted(id, model, effort string, update map[string]string) {
 	h.mu.Lock()
 	if f := h.sessions[id]; f != nil {
-		f.model, f.effort, f.ran, f.here, f.forked = model, effort, true, true, false
+		f.model, f.effort, f.ran, f.forked = model, effort, true, false
 		if versions, ok := update[contract.SessionVersions]; ok {
 			f.versions = versions
 		}
