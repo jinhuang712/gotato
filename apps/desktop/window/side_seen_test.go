@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -84,6 +86,48 @@ func TestAResultThatComesWhileItShows(t *testing.T) {
 	set(10 * time.Minute)
 	if r.state("s1") != cardIdle {
 		t.Error("the same result, listed again, is new")
+	}
+}
+
+// A result that comes while the person works in another app is new, though its
+// conversation is the open one, until they come back to the window.
+func TestAResultThatComesBehindAnotherApp(t *testing.T) {
+	r, _ := seenRig(t)
+	r.app.open("s1")
+	settle(r.tt)
+	r.tt.SetWindowActive(false)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
+	settle(r.tt)
+	if r.state("s1") != cardDone {
+		t.Error("a result that came behind another app counts as looked at")
+	}
+	r.tt.SetWindowActive(true)
+	settle(r.tt)
+	if r.state("s1") != cardIdle {
+		t.Error("the result is new after the person came back to the window")
+	}
+}
+
+// A result nobody looked at stops being new as its 7 days end, with nothing
+// else going on, and an idle window draws nothing until then.
+func TestANewResultGrowsOldByTheClock(t *testing.T) {
+	a := cardApp(t, Prefs{SideSize: sizeFull})
+	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
+	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
+	tt.SetFocused(false)
+	tt.Advance(snapSettle)
+	done := cardWords[cardDone]
+	if !tt.HasExactText(done) {
+		t.Fatalf("the window shows %q", tt.Texts())
+	}
+	before := tt.Stats()
+	tt.Advance(newFor - 3*time.Hour)
+	if after := tt.Stats(); after != before || !tt.HasExactText(done) {
+		t.Errorf("an idle window drew %d frames before the 7 days ended, and shows %q", after.Frames-before.Frames, tt.Texts())
+	}
+	tt.Advance(2 * time.Hour)
+	if tt.HasExactText(done) {
+		t.Errorf("after 7 days the window shows %q", tt.Texts())
 	}
 }
 

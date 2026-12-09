@@ -36,6 +36,21 @@ func (p Prefs) seenWith(list []contract.SessionInfo, open string, now time.Time)
 	return seen
 }
 
+// untilOld is how long until the next result that is new stops being so by its
+// age. It is false when none is new.
+func (p Prefs) untilOld(list []contract.SessionInfo, now time.Time) (time.Duration, bool) {
+	wait, ok := time.Duration(0), false
+	for _, s := range list {
+		if state := stateOf(s, p, now); state != cardDone && state != cardFailed {
+			continue
+		}
+		if left := s.Last.EndedAt.Add(newFor).Sub(now); !ok || left < wait {
+			wait, ok = left, true
+		}
+	}
+	return wait, ok
+}
+
 // trackSeen starts to keep track of the results the person looks at, the first
 // time the window runs.
 func (a *App) trackSeen() {
@@ -47,15 +62,17 @@ func (a *App) trackSeen() {
 }
 
 // followSeen keeps the result of the open conversation as looked at while the
-// conversation shows, and forgets the results that no longer matter.
+// conversation shows in the window the person works in, and forgets the results
+// that no longer matter. Behind another app nobody looks at it.
 func (a *App) followSeen() {
+	active := ui.Current().WindowActive()
 	type view struct {
 		list []contract.SessionInfo
 		open string
 	}
 	ui.WatchFunc(func() view {
 		v := view{list: a.sessions.Get()}
-		if a.pane() == paneBody {
+		if active.Get() && a.pane() == paneBody {
 			v.open = a.selected.Get()
 		}
 		return v

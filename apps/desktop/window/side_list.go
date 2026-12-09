@@ -14,8 +14,8 @@ import (
 // grouped, ordered and filtered by the person's choices, which the list
 // follows at once. The list is virtual, so a person with thousands of
 // conversations has only the rows in view made. The ages it shows follow the
-// clock: tick changes as the next age under an hour changes, and today as the
-// day does.
+// clock: tick changes as the next age under an hour changes and as a new result
+// grows old, and today as the day does.
 func (a *App) conversations() {
 	tick, today := ui.NewSignal(0), ui.NewSignal(civilDay(a.cfg.Now()))
 	a.followClock(tick, today)
@@ -52,9 +52,9 @@ func (a *App) sideLines(today *ui.Signal[int]) []sideItem {
 	return arrange(a.sessions.Get(), l)
 }
 
-// followClock moves tick on as the next age of a row under an hour changes,
-// and today as the day changes while the view counts days. It waits for
-// nothing while no row shows an age and the view counts none.
+// followClock moves tick on as the next age of a row under an hour changes and
+// as a new result grows old, and today as the day changes while the view counts
+// days. It waits for nothing while there is none of these.
 func (a *App) followClock(tick, today *ui.Signal[int]) {
 	c := ui.Current()
 	starts := ui.NewMemoFunc(a.runStarts, slices.Equal[[]time.Time])

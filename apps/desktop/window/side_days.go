@@ -87,10 +87,13 @@ func byDate(p Prefs) bool {
 }
 
 // nextChange is how long until the sidebar's list changes by itself: the
-// next age under an hour, and when the view counts days, midnight. It is
-// false when the list waits for nothing.
+// next age under an hour, the next result that is new no more, and when the
+// view counts days, midnight. It is false when the list waits for nothing.
 func nextChange(sessions []contract.SessionInfo, now time.Time, p Prefs) (time.Duration, bool) {
 	wait, ok := nextAge(sessions, now)
+	if old, some := p.untilOld(sessions, now); some && (!ok || old < wait) {
+		wait, ok = old, true
+	}
 	if byDate(p) {
 		if m := untilMidnight(now); !ok || m < wait {
 			wait, ok = m, true

@@ -72,10 +72,12 @@ type sideCard struct {
 }
 
 // sideCardOf returns the card of a line of the list. Its facts follow the Session,
-// its Events while it runs, and the person's choices.
+// its Events while it runs, the person's choices, and the clock, by which a new
+// result grows old.
 func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 	id := it.row.ID
 	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
+		tick.Get()
 		s, _ := a.session(id)
 		p := a.prefs.Get()
 		c := cardSource{session: s, state: stateOf(s, p, a.cfg.Now()), place: it.sub}
