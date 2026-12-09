@@ -57,9 +57,9 @@ type conversation struct {
 	problem *ui.Signal[string]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
-	// lastQueued is closed once the Daemon answered the last message the
-	// person queued. It is nil before the first.
-	lastQueued chan struct{}
+	// lastSent is closed once the Daemon answered the last message the person
+	// sent. It is nil before the first.
+	lastSent chan struct{}
 	// dismissed is how many of the dropped messages the person was shown and
 	// put away.
 	dismissed int
@@ -276,54 +276,65 @@ func (a *App) submit(kind, text string) {
 	}
 	if cv != nil && cv.state().Run().Running {
 		cv.scrollToEnd()
-		a.queueNext(cv, contract.Message{Kind: kind, Text: text, Attachments: files})
+		cv.inOrder(func() { a.queue(cv, contract.Message{Kind: kind, Text: text, Attachments: files}) })
 		return
 	}
-	if cv != nil {
-		cv.stands.sending = true
-		prompt.After = string(ui.Untrack(cv.shown).Last)
+	if cv == nil {
+		go a.begin(a.workspace.Peek(), prompt)
+		return
 	}
-	go a.prompt(cv, a.workspace.Peek(), prompt)
+	cv.stands.sending = true
+	prompt.After = string(ui.Untrack(cv.shown).Last)
+	cv.inOrder(func() { a.prompt(cv, kind, prompt) })
 }
 
-// prompt starts a Run, creating the conversation's Session first when it
-// has none, in workspace. It runs off the UI thread.
-func (a *App) prompt(cv *conversation, workspace string, p contract.Prompt) {
-	id := ""
-	if cv != nil {
-		id = cv.id
-	} else {
-		info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
-		if err != nil {
-			a.cfg.Post(func() {
-				delete(a.handing.sent, strings.TrimSpace(p.Text))
-				a.draft.Set(a.adopt(p.Text, p.Attachments))
-				a.problem.Set(err.Error())
-			})
-			return
-		}
-		id = info.ID
+// begin creates a Session in workspace and starts its first Run. It runs off
+// the UI thread.
+func (a *App) begin(workspace string, p contract.Prompt) {
+	info, err := a.cfg.Backend.NewSession(a.ctx, contract.NewSession{Workspace: workspace})
+	if err != nil {
 		a.cfg.Post(func() {
-			a.sessions.Set(append([]contract.SessionInfo{info}, a.sessions.Peek()...))
-			a.open(id)
+			delete(a.handing.sent, strings.TrimSpace(p.Text))
+			a.draft.Set(a.adopt(p.Text, p.Attachments))
+			a.problem.Set(err.Error())
 		})
+		return
 	}
-	err := a.cfg.Backend.Prompt(a.ctx, id, p)
-	a.cfg.Post(func() { a.sent(id, p.Text, p.Attachments, err) })
+	answered := make(chan struct{})
+	defer close(answered)
+	a.cfg.Post(func() {
+		a.sessions.Set(append([]contract.SessionInfo{info}, a.sessions.Peek()...))
+		a.open(info.ID)
+		a.convs[info.ID].lastSent = answered
+	})
+	err = a.cfg.Backend.Prompt(a.ctx, info.ID, p)
+	a.cfg.Post(func() { a.sent(info.ID, p.Text, p.Attachments, err) })
 }
 
-// queueNext queues a message for the Run in flight, off the UI thread and
-// after the ones queued before it, so that the Daemon takes them in the order
-// the person sent them.
-func (a *App) queueNext(cv *conversation, m contract.Message) {
-	before, done := cv.lastQueued, make(chan struct{})
-	cv.lastQueued = done
+// prompt starts a Run of the conversation. When one goes that the window has
+// not read of yet, the message is queued for it as kind. It runs off the UI
+// thread.
+func (a *App) prompt(cv *conversation, kind string, p contract.Prompt) {
+	err := a.cfg.Backend.Prompt(a.ctx, cv.id, p)
+	if client.IsCode(err, string(models.CodeBusy)) {
+		a.queue(cv, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
+		return
+	}
+	a.cfg.Post(func() { a.sent(cv.id, p.Text, p.Attachments, err) })
+}
+
+// inOrder runs send, which sends a message of the conversation, off the UI
+// thread and after the Daemon answered the ones before it, so that it takes
+// them in the order the person sent them.
+func (cv *conversation) inOrder(send func()) {
+	before, done := cv.lastSent, make(chan struct{})
+	cv.lastSent = done
 	go func() {
 		defer close(done)
 		if before != nil {
 			<-before
 		}
-		a.queue(cv, m)
+		send()
 	}()
 }
 
@@ -339,27 +350,31 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 	})
 }
 
-// sent records how a message went: a refused one goes back into the
-// composer, files and all, with the reason over it.
+// sent records how a message went: a refused one goes back into the composer,
+// files and all, over what the person typed since, with the reason over it.
 func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	cv := a.convs[id]
-	if cv == nil {
-		return
-	}
-	cv.problem.Set("")
-	if err == nil {
+	switch {
+	case cv == nil:
+	case err == nil:
+		cv.problem.Set("")
 		a.dropSent()
-	} else {
-		delete(a.handing.sent, strings.TrimSpace(text))
-		cv.problem.Set(err.Error())
-		if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
-			// The line over the composer already says what to do.
-			cv.problem.Set("")
+	default:
+		a.refused(cv, text, err)
+		if a.selected.Peek() == id {
+			a.takeUp(text, files)
 		}
-		if a.selected.Peek() == id && a.draft.Peek() == "" {
-			a.draft.Set(a.adopt(text, files))
-		}
-		cv.stands.sending = false
+	}
+}
+
+// refused says over the composer why the Daemon refused a message.
+func (a *App) refused(cv *conversation, text string, err error) {
+	delete(a.handing.sent, strings.TrimSpace(text))
+	cv.stands.sending = false
+	cv.problem.Set(err.Error())
+	if a.unconnected() && client.IsCode(err, contract.CodeNoKey) {
+		// The line over the composer already says what to do.
+		cv.problem.Set("")
 	}
 }
 

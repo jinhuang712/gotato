@@ -50,8 +50,11 @@ type fakeDaemon struct {
 	sizeAsks []bool
 	stated   []contract.SetSoftCeiling
 	refuse   error
-	keySet   bool
-	events   chan core.Event
+	// busy, when a test sets it, is how the Daemon refuses a Prompt while a Run
+	// goes. A message is queued for that Run.
+	busy   error
+	keySet bool
+	events chan core.Event
 	// records are the Events each conversation was sent, which it is sent
 	// again when it is opened again.
 	records map[string][]core.Event
@@ -118,7 +121,7 @@ func (d *fakeDaemon) Prompt(_ context.Context, _ string, p contract.Prompt) erro
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.prompts = append(d.prompts, p)
-	return d.refuse
+	return cmp.Or(d.busy, d.refuse)
 }
 
 func (d *fakeDaemon) Send(_ context.Context, _ string, m contract.Message) (contract.Sent, error) {

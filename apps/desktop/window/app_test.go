@@ -9,7 +9,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The first message of a new conversation creates its Session in the folder
@@ -165,6 +167,39 @@ func TestARefusedMessageReturnsToTheComposer(t *testing.T) {
 	r.until("the refusal shows", func() bool { return r.shows(errRefused.Error()) })
 	if r.app.draft.Peek() != "hello" {
 		t.Errorf("the composer holds %q", r.app.draft.Peek())
+	}
+}
+
+// A refused message goes over what the person typed since, so neither is lost.
+func TestARefusedMessageKeepsWhatIsTyped(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.tt.Type("the next one")
+	r.app.sent("s1", "refused", nil, errRefused)
+	r.tt.Frame()
+	if got := r.app.draft.Peek(); got != "refused\n\nthe next one" {
+		t.Errorf("the composer holds %q", got)
+	}
+}
+
+// Messages sent before the window read that a Run goes are queued for it, each
+// as the person sent it and in their order.
+func TestMessagesBeforeARunShowsAreQueued(t *testing.T) {
+	r := newRig(t)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.open("s1")
+	r.daemon.busy = &client.Error{Code: string(models.CodeBusy), Message: "a Run goes"}
+	r.say("also the README", 0)
+	r.say("then the changelog", ui.Cmd)
+	r.until("both are queued", func() bool { return r.daemon.count(func() int { return len(r.daemon.messages) }) == 2 })
+	r.daemon.mu.Lock()
+	got := slices.Clone(r.daemon.messages)
+	r.daemon.mu.Unlock()
+	if got[0].Text != "also the README" || got[0].Kind != contract.MessageSteer || got[1].Text != "then the changelog" || got[1].Kind != contract.MessageFollowUp {
+		t.Errorf("the Daemon was sent %+v", got)
+	}
+	if r.shows("a Run goes") || r.app.draft.Peek() != "" {
+		t.Errorf("the composer holds %q, and the window shows %q", r.app.draft.Peek(), r.tt.Texts())
 	}
 }
 
