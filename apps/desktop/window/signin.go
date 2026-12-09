@@ -116,7 +116,7 @@ func (a *App) chatGPT() contract.ProviderInfo {
 // planLabel builds the words by the model selector while the model is one
 // of the person's ChatGPT plan.
 func (a *App) planLabel() {
-	ui.Show(a.onPlan, func() { a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0)) })
+	ui.Show(a.onPlan, func() { a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
 // connectRow builds the first row of the Models page while nothing is

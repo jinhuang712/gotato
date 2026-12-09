@@ -106,3 +106,29 @@ func TestTheButtonNamesTheProvider(t *testing.T) {
 		t.Errorf("the footer shows %q, want Alpha / One", r.tt.Texts())
 	}
 }
+
+// A model that takes one effort names it in the footer as words alone, on
+// the line of the model's name: there is nothing to choose, so a click opens
+// no menu.
+func TestOneEffortIsWordsWithNoMenu(t *testing.T) {
+	r := newRig(t)
+	c := r.app.catalog.Peek()
+	c.Models = []contract.ModelInfo{{ID: "solo", Name: "Solo", Efforts: []string{"high"}}}
+	c.DefaultModel = "solo"
+	r.app.catalog.Set(c)
+	r.tt.Frame()
+	effort, ok := r.tt.Find("High")
+	if !ok {
+		t.Fatalf("the footer shows %q, want the one effort", r.tt.Texts())
+	}
+	if name, _ := r.tt.Find("Solo"); effort.Y != name.Y {
+		t.Errorf("the effort stands at %v, off the name's line at %v", effort.Y, name.Y)
+	}
+	if err := r.tt.Click("High"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Advance(ended)
+	if r.app.effortOpen.Peek() {
+		t.Error("a click on the one effort opened a menu")
+	}
+}

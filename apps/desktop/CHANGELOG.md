@@ -78,7 +78,7 @@ The Context view (Shift+Command+I) lists every request of the conversation: inpu
 
 Settings has a Models page in two columns: the providers on the left, and on the right the selected provider's key and its models. A key is pasted into a masked field and saved to `env`; a switch on each model shows it in the composer or hides it, and one model is the default. A provider is added from the catalog by a search, or as one's own with its name, wire, endpoint, key variable and models. The catalog refreshes on demand. Every change is written to the same two plain files. Models that could not be read while the Daemon was away are read again once it answers.
 
-The composer names the model after its provider, such as `Anthropic / Sonnet 5.5`, and the effort has a button of its own beside it, such as `High`. Its menu lists only the efforts the model takes and closes as one is picked; a model that takes none shows no effort. Neither button has a chevron. Before, one button named both, and the efforts were a segmented control under the models.
+The composer names the model after its provider, such as `Anthropic / Sonnet 5.5`, and the effort has a button of its own beside it, such as `High`. Its menu lists only the efforts the model takes and closes as one is picked; a model that takes one effort shows it as a word with no menu, and one that takes none shows no effort. The effort fades in and out as such a model is picked, where it came and went at once. Neither button has a chevron. Before, one button named both, and the efforts were a segmented control under the models.
 
 ---
 

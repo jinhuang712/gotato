@@ -348,3 +348,38 @@ func TestTheEffortMenuOpensAndClosesOnAPick(t *testing.T) {
 		t.Errorf("the menu is open %v with the effort %q", r.app.effortOpen.Peek(), r.app.pickedEffort.Peek())
 	}
 }
+
+// The effort's button keeps to the model's name as the name takes another
+// width, so that it never crosses it, and fades away as a model that takes
+// no effort is picked.
+func TestTheEffortButtonKeepsToTheNameAndFades(t *testing.T) {
+	r := newRig(t)
+	c := r.app.catalog.Peek()
+	long := "A model with a much longer name"
+	c.Models = append(c.Models, contract.ModelInfo{ID: "model-c", Name: long, Efforts: []string{"low", "high"}})
+	r.app.catalog.Set(c)
+	r.tt.Frame()
+	at, _ := r.tt.Find("High")
+	f := newFilm(t, r.tt, "effort-fades", ui.Rect{X: at.X - selectorWidth, Y: at.Y - controlHeight, W: selectorWidth * 2, H: controlHeight * 2})
+	r.app.pickedModel.Set("model-c")
+	r.tt.Advance(midway)
+	f.shoot()
+	name, _ := r.tt.Find(long)
+	if effort, ok := r.tt.Find("High"); !ok || effort.X < name.X+name.W {
+		t.Errorf("midway the effort at %v crosses the name, which ends at %v", effort.X, name.X+name.W)
+	}
+	f.roll(filmFrames / 2)
+	footer := func() *image.RGBA {
+		y := place(t, r.tt, "model-b")
+		return rows(r.tt, y, y+controlHeight/2)
+	}
+	r.app.pickedModel.Set("model-b")
+	r.tt.Advance(midway)
+	f.shoot()
+	fading := footer()
+	f.roll(filmFrames / 2)
+	f.save()
+	if same(fading, footer()) {
+		t.Error("the effort was gone at once, where it fades")
+	}
+}

@@ -8,6 +8,8 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 
 ```text
 Issues
+├── CP7 · Composer
+│   └── ⬜ I31: A provider's name that is cut leaves room before the slash
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls still owe
 ├── CP9 · Sessions and folders
@@ -92,6 +94,19 @@ Of the 7 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
+
+---
+
+## I31: A provider's name that is cut leaves room before the slash
+
+- status: ⬜ open
+- checkpoint: [CP7: Composer](ROADMAP.md#cp7-composer)
+- type: task
+- why: The model's button cuts a provider's name past `120pt` (`Tencent Token Plan (International)`). The toolkit keeps the box of a cut single-line text at the width it was given, which is wider than the line it draws by up to one glyph, so the slash after the name stands up to about `7pt` further than after a name that is not cut.
+- found: while the effort was set apart from the model, 2026-12-09
+- touches:
+  - [F1.3: Composer](../features/F1-conversation.md#f13-composer)
+- next: The toolkit was asked on 2026-12-09, with the maintainer's leave, for a way to give a cut text the width of the line it draws ([egoist/mygo#3226](https://github.com/egoist/mygo/issues/3226)). When the toolkit is upgraded, read that issue; once it has the way, use it on the provider's name.
 
 ---
 
