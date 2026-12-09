@@ -111,7 +111,8 @@ func TestTheCardsOverTheComposerMakeRoom(t *testing.T) {
 }
 
 // The conversation zoomed to 150%: the sidebar folded and the progress card
-// as one line, so that the conversation keeps its room.
+// as one line, so that the conversation keeps its room; and Settings zoomed
+// to 200%, with the list of pages narrowed to its names.
 func TestSnapshotZoomed(t *testing.T) {
 	a, cv := sampleConversation(t, nil)
 	for _, it := range cv.live.Peek().Items() {
@@ -123,4 +124,28 @@ func TestSnapshotZoomed(t *testing.T) {
 	p.Zoom = 1.5
 	a.prefs.Set(p)
 	snap(t, "conversation-zoomed", snapWidth, snapHeight, a.View)
+	s := settingsApp(pageAppearance, new([]string), new([]string))
+	p = s.prefs.Peek()
+	p.Zoom = 2
+	s.prefs.Set(p)
+	snap(t, "settings-zoomed", snapWidth, snapHeight, s.View)
+}
+
+// Settings make room in a zoomed window: the list of pages narrows to its
+// names, so that every segment of a control shows whole on the page.
+func TestSettingsMakeRoom(t *testing.T) {
+	for _, z := range []float32{1, 1.75, 2} {
+		a := settingsApp(pageAppearance, new([]string), new([]string))
+		p := a.prefs.Peek()
+		p.Zoom = z
+		a.prefs.Set(p)
+		tt := ui.NewTester(a.View, snapWidth, snapHeight)
+		settle(tt)
+		for _, label := range []string{"Dark", "Large"} {
+			at, ok := tt.Find(label)
+			if !ok || at.X+at.W > snapWidth-settingsPad*z {
+				t.Errorf("at %v%% %q is at %v, %v, want it whole on the page", z*100, label, at, ok)
+			}
+		}
+	}
 }

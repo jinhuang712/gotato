@@ -24,6 +24,13 @@ const (
 	settingRowName   = 168
 	settingRowHeight = 44
 	settingRowPad    = 8
+	// settingRowNameLeast is the narrowest a row's name gets, over two
+	// lines, before the control beside it would be cut.
+	settingRowNameLeast = settingRowName / 2
+	// settingsPageLeast is the narrowest a page gets before the list of
+	// pages narrows to its names: a row's name, its gap and a segmented
+	// control, within the page's room.
+	settingsPageLeast = settingRowName + 2*gapLoose + segmentedWidth + 2*settingsPad
 	// pageTitle is the size of a page's title.
 	pageTitle = 20
 )
@@ -43,19 +50,39 @@ const (
 var settingsPages = []string{"Models", "Compaction", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
 
 // settings builds the Settings view: the list of pages and the page that is
-// open, in a column. Escape goes back to the conversation.
+// open, in a column. The list narrows to its names while the page beside it
+// would be too narrow, as in a zoomed window. Escape goes back to the
+// conversation.
 func (a *App) settings() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		a.settingsShown.Set(false)
 	})
-	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-		ui.Column().Style(s.Width(settingsNav), s.NoShrink(true), s.Padding(sidePad), s.Gap(1)).Children(func() {
+	row := ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch))
+	size := row.Size()
+	nav := func() s.Length {
+		if w := size.Get().Width; w > 0 && w-settingsNav < settingsPageLeast {
+			return s.Px(settingsNavLeast())
+		}
+		return s.Px(settingsNav)
+	}
+	row.Children(func() {
+		ui.Column().Style(s.Width(nav), s.NoShrink(true), s.Padding(sidePad), s.Gap(1)).Children(func() {
 			for i, name := range settingsPages {
 				a.settingsTab(i, name)
 			}
 		})
 		ui.DynamicOn(a.settingsPage.Get, a.settingsPageView)
 	})
+}
+
+// settingsNavLeast is the width of the list of pages narrowed to its
+// widest name.
+func settingsNavLeast() float32 {
+	widest := float32(0)
+	for _, name := range settingsPages {
+		widest = max(widest, textWidth(name, sizeUI))
+	}
+	return widest + 2*(rowPad+sidePad)
 }
 
 // settingsPageView builds page, an index of settingsPages, under its title.
@@ -177,12 +204,15 @@ func (a *App) rowActions(key string, quiet s.Color, actions []rowAction) {
 }
 
 // controlRow builds a row whose value is a control, which is centered on
-// the row's name.
+// the row's name and keeps its width: where the row is narrow, the name
+// takes two lines first.
 func (a *App) controlRow(key, name string, control func()) {
-	a.settingRow(key, name, func() {
-		ui.Spacer()
-		control()
-	}).Style(s.Align(s.Center))
+	ui.Row().Key(key).Group().
+		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Center)).
+		Children(func() {
+			ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
+			ui.Row().Style(s.NoShrink(true)).Children(control)
+		})
 }
 
 // value builds a row's value as plain text, which wraps.

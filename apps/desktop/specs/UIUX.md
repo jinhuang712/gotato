@@ -156,6 +156,7 @@ Toggleable via `⌘I` or the header button. Shows live ledger for active Session
 |---|---|
 | The conversation beside the sidebar and an open `Overview` would be narrower than `560pt` | The sidebar folds, and comes back with the room; `⌘\` shows it until then |
 | The window is lower than `600pt` | The cards over the Composer stand as one line |
+| A page of `S6` beside its list of pages would be too narrow for a row's name and a segmented control | The list narrows to its names, and a row's name takes two lines before its control is cut |
 
 The sidebar and the `Overview` sliding over the conversation, with a backdrop, in a narrow window are not built.
 

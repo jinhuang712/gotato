@@ -26,6 +26,7 @@ The window zooms whole, as a page does: `⌘=` and `⌘−` step it from 80% to 
 
 - **The sidebar folds** while the conversation beside it and the Overview would be narrower than `560pt`, and comes back with the room. While the window is narrow, `⌘\` shows it there until the window has room again.
 - **The cards over the composer stand as one line** while the window is lower than `600pt`, whatever size the person gave them, and their sizes are off in their menu until it is higher.
+- **Settings narrow their list of pages** to its names while a page beside it would be too narrow for its controls, and a row's name takes two lines before a control is cut.
 
 **Stories** (4):
 
