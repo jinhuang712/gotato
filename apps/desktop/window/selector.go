@@ -92,10 +92,15 @@ func (a *App) effortWords() {
 		Tooltip("Effort").Children(a.effortLabel)
 }
 
-// effortLabel is the effort of the next Run, as a word.
+// effortLabel is the effort of the next Run, as a word, muted and leaning a
+// little, so that it reads apart from the model's name beside it.
 func (a *App) effortLabel() {
-	ui.Text(func() string { return effortName(a.effort()) }).Style(style.TextColor(a.look.text2), style.SingleLine(true))
+	ui.Text(func() string { return effortName(a.effort()) }).Style(style.TextColor(a.look.muted), style.Skew(effortLean, 0), style.SingleLine(true))
 }
+
+// effortLean is how far the effort's word leans to the right, in degrees.
+// The font's italic leans further than the maintainer wanted.
+const effortLean = -4
 
 // footerMotion is how a control of the composer's footer comes and goes, as a
 // model that takes efforts or none is picked: it fades, also with less

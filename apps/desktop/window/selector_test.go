@@ -8,6 +8,31 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// The effort reads apart from the model's name: it is muted, so its letters
+// stand out less from the composer's ground than the name's do.
+func TestTheEffortReadsApartFromTheName(t *testing.T) {
+	r := newRig(t)
+	contrast := func(text string) int {
+		at, ok := r.tt.Find(text)
+		if !ok {
+			t.Fatalf("the footer shows no %q: %q", text, r.tt.Texts())
+		}
+		img := r.tt.Image()
+		s := float32(img.Bounds().Dx()) / rigWidth
+		least, most := 255, 0
+		for y := int(at.Y * s); y < int((at.Y+at.H)*s); y++ {
+			for x := int(at.X * s); x < int((at.X+at.W)*s); x++ {
+				g := int(img.RGBAAt(x, y).G)
+				least, most = min(least, g), max(most, g)
+			}
+		}
+		return most - least
+	}
+	if name, effort := contrast("model-a"), contrast("High"); effort >= name {
+		t.Errorf("the effort stands %d from the ground, not less than the name's %d", effort, name)
+	}
+}
+
 // The effort has a button of its own, whose menu lists only the efforts of
 // the chosen model, and picking one closes it. The model's panel holds no
 // effort. A model that takes none has no effort button, and the Prompt then

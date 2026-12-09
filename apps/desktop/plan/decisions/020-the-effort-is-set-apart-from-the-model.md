@@ -18,6 +18,7 @@ The maintainer picked, from options drawn side by side in the window's own type:
 - The model decides the efforts. The effort's menu lists only the efforts the chosen model takes, and the button is absent for a model that takes none.
 - The model's button names the provider before the model, with a slash between them (`Anthropic / Sonnet 5.5`), as the model's ID does (`<provider>/<model>`). The provider shows also when one alone is connected, so the button keeps its width when a second one is.
 - Neither button has a chevron. The ground under the pointer says a button opens.
+- Since later on 2026-12-09, the effort's word is muted and leans `4°` to the right, so that it reads apart from the model's name; the maintainer picked it from a muted, a smaller, a heavier and a slanted word, and asked for less slant than the font's italic and than `6°`.
 
 ---
 
