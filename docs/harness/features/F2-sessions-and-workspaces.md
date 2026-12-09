@@ -13,7 +13,8 @@ F2: Sessions and Workspaces
 ├── F2.11: Undo what the Agent changed — the files of a folder as they were before a Run
 ├── F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
 ├── F2.13: Files handed over with a message — each named by a mark in the text, and opened by the model from its path
-└── F2.14: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
+├── F2.14: Named Workspaces — several folders bound together, with rules, skills and plugins that every conversation in it carries
+└── F2.16: Search the conversations — the titles, and what the person and the Agent said in each conversation
 ```
 
 A Session is one conversation running inside the Harness Daemon. This group covers Client–Daemon Detach/Reattach and zero-downtime upgrades, automatic memory and lease management, multi-agent coordination over flat Gotato Sessions, and the split between deterministic code state and Agent-reported semantic intent ([Architecture](../specs/ARCHITECTURE.md)). The list of conversations and the quick Session are the window's, in [F2: Sessions and Workspaces](../../../apps/desktop/features/F2-sessions-and-workspaces.md).
@@ -245,3 +246,20 @@ Plugins come with the extensions, and what a person sees of a change the Agent m
 **Stories** (1):
 
 - The person binds the folder of receipts and the downloads to a Workspace for their taxes, and one conversation works in both by the same rules.
+
+---
+
+## F2.16: Search the conversations
+
+A person finds an old conversation by what was said in it, as the maintainer chose on 2026-12-09: `GET /daemon/v1/search?q=` answers with the conversations whose title or text holds the words, matched as they are typed with no regard to case, most recently updated first. The text is what the person and the Agent said, the messages and the replies as a Client shows them; a tool's output, a thought and a notice are not searched. Each conversation found says how many times its text holds the words, and gives the sentence of each of its first 3 messages or replies that do, with the ID a Client's timeline gives that message, so that a Client opens the conversation there.
+
+- **What it reads**: the list's conversations, the 500 updated last. A conversation is read as a Client folds its Events, so its version that stands is searched and the one a person went back from is not.
+- **How fast**: the Daemon keeps the text it read until the conversation is updated. Over 100 conversations of 5 messages each, the first search took 106 ms and the next ones 8 ms, measured on 2026-12-09 with a fake model.
+- **Not yet**: words apart from each other, such as "refund May", are not found unless they stand together. The text to search is to be a table of the store once the Record moves to SQLite, as [When the file store gives way to SQLite](../plan/TODO.md#p2discussion-when-the-file-store-gives-way-to-sqlite) has it.
+
+- **Design**:
+  - [1. The Client never owns execution](../DESIGNS.md#1-the-client-never-owns-execution)
+
+**Stories** (1):
+
+- The person remembers that a refund came up weeks ago, types the word, and opens the conversation at the sentence that names it.

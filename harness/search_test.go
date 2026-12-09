@@ -1,0 +1,183 @@
+package harness
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
+)
+
+// searchFor asks the Daemon for text.
+func (r *rig) searchFor(text string) contract.SearchResult {
+	r.t.Helper()
+	var result contract.SearchResult
+	if status := r.do(http.MethodGet, contract.RouteSearch+"?"+url.Values{"q": {text}}.Encode(), nil, &result); status != http.StatusOK {
+		r.t.Fatalf("search = %d, want 200", status)
+	}
+	return result
+}
+
+// ask prompts a Session and waits until its Run n ended.
+func (r *rig) ask(id, text string, n int) {
+	r.t.Helper()
+	if status, body := r.prompt(id, contract.Prompt{Text: text}); status != http.StatusAccepted {
+		r.t.Fatalf("prompt = %d %s", status, body)
+	}
+	eventually(r.t, "the run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == n })
+	eventually(r.t, "not running", func() bool { return !r.session(id).Running })
+}
+
+// itemIDs are the IDs the timeline gives the items of a Session.
+func (r *rig) itemIDs(id string) map[string]timeline.ItemKind {
+	r.t.Helper()
+	events, err := r.h.runner.Events(context.Background(), id)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	state := timeline.New()
+	for _, e := range events {
+		state.Apply(e)
+	}
+	ids := map[string]timeline.ItemKind{}
+	for _, it := range state.Items() {
+		ids[it.ID] = it.Kind
+	}
+	return ids
+}
+
+// A search finds what the person and the Agent said, with no regard to
+// case, names the items that hold it as a Client numbers them, and leaves
+// out what a tool returned.
+func TestASearchFindsWhatThePersonAndTheAgentSaid(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "read", Arguments: []byte(`{}`)}
+	model := testkit.NewFakeModel(testkit.ToolCalls(call), testkit.Text("The refund of May is late. I checked the bank file."))
+	r := newRig(t, model, func(cfg *testConfig) {
+		cfg.Tools = []models.Tool{testkit.NewFakeTool("read", "a refund line in the tool output")}
+	})
+	s := r.create(t.TempDir())
+	r.ask(s.ID, "Where is my Refund?", 1)
+
+	result := r.searchFor("REFUND")
+	if len(result.Sessions) != 1 {
+		t.Fatalf("found %d sessions, want 1: %+v", len(result.Sessions), result)
+	}
+	found := result.Sessions[0]
+	if found.Session.ID != s.ID || found.Count != 2 || len(found.Matches) != 2 {
+		t.Fatalf("found %+v, want the session with 2 matches", found)
+	}
+	ids := r.itemIDs(s.ID)
+	want := []struct {
+		kind timeline.ItemKind
+		text string
+	}{{timeline.ItemUser, "Where is my Refund?"}, {timeline.ItemReply, "The refund of May is late."}}
+	for i, m := range found.Matches {
+		if ids[m.Item] != want[i].kind || m.Text != want[i].text {
+			t.Errorf("match %d = %+v (%s), want %q of a %s item", i, m, ids[m.Item], want[i].text, want[i].kind)
+		}
+	}
+	if got := r.searchFor("tool output"); len(got.Sessions) != 0 {
+		t.Errorf("a tool's output was found: %+v", got)
+	}
+	if got := r.searchFor("  "); len(got.Sessions) != 0 {
+		t.Errorf("an empty search found %+v", got)
+	}
+}
+
+// A Session whose title alone holds the text is found with no match, and
+// one updated since the last search is read again.
+func TestASearchFindsTitlesAndWhatIsNew(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("Booked."), testkit.Text("The airline sends the refund in 7 days.")), nil)
+	s := r.create(t.TempDir())
+	if status := r.rename(s.ID, "Flight refund"); status != http.StatusNoContent {
+		t.Fatalf("rename = %d", status)
+	}
+	r.ask(s.ID, "Book the flight", 1)
+	found := r.searchFor("refund").Sessions
+	if len(found) != 1 || found[0].Count != 0 || len(found[0].Matches) != 0 || found[0].Session.Title != "Flight refund" {
+		t.Fatalf("found %+v, want the session by its title alone", found)
+	}
+	r.ask(s.ID, "And the refund?", 2)
+	found = r.searchFor("refund").Sessions
+	if len(found) != 1 || found[0].Count != 2 {
+		t.Fatalf("found %+v, want 2 matches once the session was updated", found)
+	}
+}
+
+// A search finds the conversation as it stands, and not the version a
+// person went back from.
+func TestASearchFindsTheVersionThatStands(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three")), nil)
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
+	r.completes(s.ID, contract.Prompt{Text: "the refund"}, 2)
+	r.completes(s.ID, contract.Prompt{Text: "the invoice", Before: r.messageID(s.ID, "the refund")}, 3)
+	if found := r.searchFor("refund").Sessions; len(found) != 0 {
+		t.Errorf("the version gone back from was found: %+v", found)
+	}
+	if found := r.searchFor("invoice").Sessions; len(found) != 1 {
+		t.Errorf("the version that stands was not found: %+v", found)
+	}
+}
+
+// A search the Client gave up on keeps the text it read, and forgets none of
+// the Sessions it did not reach.
+func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	c := searchCache{texts: map[string]sessionText{"old": {updated: at}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	read := func(_ context.Context, info record.Info) (sessionText, error) {
+		if info.ID == "b" {
+			cancel()
+			return sessionText{}, errors.New("canceled")
+		}
+		return sessionText{updated: info.UpdatedAt}, nil
+	}
+	got := c.read(ctx, []record.Info{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}}, read)
+	if _, ok := got["a"]; !ok || len(got) != 1 {
+		t.Errorf("read %v, want a alone", got)
+	}
+	if _, ok := c.texts["old"]; !ok {
+		t.Errorf("the cache forgot a Session the search did not reach: %v", c.texts)
+	}
+	if _, ok := c.texts["a"]; !ok {
+		t.Errorf("the cache did not keep what the search read: %v", c.texts)
+	}
+}
+
+// The sentence of a match is the one that holds it, as one plain line, and
+// a long one is cut around the match.
+func TestTheSentenceOfAMatch(t *testing.T) {
+	cases := []struct {
+		name, text, find, want string
+	}{
+		{"chinese", "我查了账单。5 月 12 日有一笔退款还没到账！另外两笔都对上了。", "退款", "5 月 12 日有一笔退款还没到账！"},
+		{"a file name", "I edited login.ts and the refund works now. Next is the test.", "refund", "I edited login.ts and the refund works now."},
+		{"markdown", "Done:\n- **The refund** is in `May.pdf`\n- Two more", "refund", "The refund is in May.pdf"},
+		{"lines", "First line\n\n## Refund status\nok", "refund", "Refund status"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := sessionText{items: []itemText{{id: "i", text: c.text}}}
+			found := s.find(c.find)
+			if len(found.Matches) != 1 || found.Matches[0].Text != c.want {
+				t.Errorf("matches = %+v, want %q", found.Matches, c.want)
+			}
+		})
+	}
+	long := sessionText{items: []itemText{{id: "i", text: "Start " + strings.Repeat("word ", 60) + "the refund is here " + strings.Repeat("more ", 60) + "end."}}}
+	cut := long.find("refund").Matches[0].Text
+	if !strings.HasPrefix(cut, "…") || !strings.HasSuffix(cut, "…") || !strings.Contains(cut, " the refund is here ") || utf8.RuneCountInString(cut) > sentenceRunes+2 {
+		t.Errorf("a long sentence was cut to %q", cut)
+	}
+}

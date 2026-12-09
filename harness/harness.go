@@ -140,6 +140,8 @@ type Harness struct {
 
 	// work is what the stored Sessions say of the person's work.
 	work workRead
+	// found is what searches read of the Sessions.
+	found searchCache
 
 	// peers are the other Daemons on the same Sessions.
 	peers peers

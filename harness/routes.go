@@ -56,6 +56,7 @@ func (h *Harness) Handler() http.Handler {
 	mux.HandleFunc("DELETE "+contract.RouteWorkspace, h.removeWorkspace)
 	mux.HandleFunc("GET "+contract.RouteSessions, h.listSessions)
 	mux.HandleFunc("POST "+contract.RouteSessions, h.createSession)
+	mux.HandleFunc("GET "+contract.RouteSearch, h.search)
 	mux.Handle("POST "+contract.RoutePrompt, h.whereItRuns(http.HandlerFunc(h.prompt)))
 	mux.Handle("POST "+contract.RouteMessages, h.whereItRuns(http.HandlerFunc(h.message)))
 	mux.Handle("DELETE "+contract.RouteMessage, h.whereItRuns(http.HandlerFunc(h.withdraw)))

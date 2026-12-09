@@ -34,6 +34,14 @@ func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	return out.Sessions, err
 }
 
+// Search returns the Sessions whose title or conversation holds text, most
+// recently updated first.
+func (c *Client) Search(ctx context.Context, text string) (contract.SearchResult, error) {
+	var out contract.SearchResult
+	err := c.call(ctx, http.MethodGet, contract.RouteSearch+"?"+url.Values{"q": {text}}.Encode(), nil, &out)
+	return out, err
+}
+
 // NewSession creates a Session and returns it.
 func (c *Client) NewSession(ctx context.Context, s contract.NewSession) (contract.SessionInfo, error) {
 	var out contract.SessionInfo

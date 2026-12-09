@@ -1,6 +1,6 @@
 # Features
 
-The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 27 of the tree's 39 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
+The marks mean: ✅ built · 🚧 partial / built with a gap named beside it · ⬜ planned. A first cut of 28 of the tree's 40 entries is built and checked with fake models. A live smoke test worked small tasks with one real model on the Anthropic wire. The features of the window are in [apps/desktop/FEATURES.md](../../apps/desktop/FEATURES.md).
 
 ---
 
@@ -20,7 +20,8 @@ Features
 │   ├── ⬜ F2.11: Undo what the Agent changed — the files of a folder as they were before a Run; not designed
 │   ├── ✅ F2.12: Fork a conversation — a second Session with a copy of the history, from before a message
 │   ├── ✅ F2.13: Files handed over with a message — each named by a mark in the text, such as `[Image #1]`, and opened by the model from its path
-│   └── 🚧 F2.14: Named Workspaces — several folders bound together, with rules and skills that every conversation in it carries, changed by the person or the Agent; no plugins
+│   ├── 🚧 F2.14: Named Workspaces — several folders bound together, with rules and skills that every conversation in it carries, changed by the person or the Agent; no plugins
+│   └── 🚧 F2.16: Search the conversations — the titles, and what the person and the Agent said; words apart from each other are not found
 ├── 🚧 F3: Tools — minimal reliable capabilities in a shared sandbox
 │   ├── ✅ F3.1: Read a file — text with line windows; an image, a PDF and an office file each have a feature of their own
 │   ├── ✅ F3.2: Write and edit a file

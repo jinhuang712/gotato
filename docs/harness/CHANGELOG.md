@@ -24,6 +24,8 @@ A prompt and a message to a running conversation carry files in `attachments`, e
 
 A message that waits for a Run can be taken back: `DELETE /daemon/v1/sessions/{id}/messages/{message}` answers with its text, and the model never reads it. One the Run took already, or one that interrupts, answers 409. `harness/timeline` drops such a message from the queue without a word, and one dropped for another reason now keeps its files, where it lost them.
 
+`GET /daemon/v1/search?q=` finds the conversations whose title or text holds the words, with no regard to case, most recently updated first. The text is the person's messages and the replies, as a Client shows them, and not a tool's output, a thought or a notice. Each conversation found says how many times it holds the words, and gives the sentence of each of its first 3 messages or replies that do, with the ID of that message in `harness/timeline`.
+
 The list of conversations says of each how its last Run ended, when, and the start of its last reply, in `last`, also after the Daemon that ran it is gone.
 
 A conversation can be forked: `POST /daemon/v1/sessions/{id}/fork` makes a second one with a copy of the history from before a message, also while a Run goes, and either can then be deleted. Both work in the same folder.

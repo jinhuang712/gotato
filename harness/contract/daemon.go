@@ -20,6 +20,9 @@ const (
 	// RouteSessions answers GET with a SessionList and POST (NewSession) with
 	// the SessionInfo of the Session it created.
 	RouteSessions = "/daemon/v1/sessions"
+	// RouteSearch answers GET with a SearchResult of the text the query "q"
+	// gives.
+	RouteSearch = "/daemon/v1/search"
 	// RoutePrompt answers POST (Prompt) with 202 once the Run is admitted. The
 	// pattern's {id} is the Session.
 	RoutePrompt = "/daemon/v1/sessions/{id}/prompt"

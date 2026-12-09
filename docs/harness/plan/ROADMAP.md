@@ -24,7 +24,7 @@ Roadmap
 │   ├── ✅ CP4: Models and configuration — every wire against a real model, a first reading across models
 │   ├── ✅ CP14: Events and notices — what happens outside the model's view, recorded and told to it
 │   ├── 🟨 CP5: Tools — files, commands and images; what view has not been tried on
-│   ├── ✅ CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message
+│   ├── ✅ CP6: Sessions and the Daemon — a closed window and a crash; a title kept, a way back to an earlier message, a search
 │   └── ✅ CP12: The headless command — a Client of the Daemon, with its flags and a contract for its output
 ├── After the MVP — what the agent tools beside it do not do
 │   ├── ✅ CP15: Upgrades and idle Sessions — an upgrade in the middle of a Run; an idle Session leaves memory
@@ -201,15 +201,16 @@ The tools every Session has: read and change a file, run a command, and view an 
 
 A conversation survives a closed window and a crash, and a person goes back to an earlier message and goes on from there. An upgrade and the memory of an idle Session are [CP15: Upgrades and idle Sessions](#cp15-upgrades-and-idle-sessions)'s.
 
-**Delivers** (3):
+**Delivers** (4):
 
 - ✅ A title the Agent reported is kept when the Daemon stops, or is killed, during the Run that reported it ([F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions)), since 2026-12-07.
 - ✅ [F2.10: Go back to an earlier message](../features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message), since 2026-12-08, in the same Session, as the maintainer chose that day. The maintainer placed it here on 2026-12-07 as a part of the MVP: pi, opencode and the Codex CLI each go back to an earlier message, by their source as read that day. It rests on the runtime's [F2.7: Go back in a Session](../../runtime/FEATURES.md#f27-go-back-in-a-session), and was played past a compaction with a real model.
 - ✅ [F2.12: Fork a conversation](../features/F2-sessions-and-workspaces.md#f212-fork-a-conversation), since 2026-12-08: the maintainer named it that day as one of the four actions on a message, with a history that is copied.
+- ✅ [F2.16: Search the conversations](../features/F2-sessions-and-workspaces.md#f216-search-the-conversations), since 2026-12-09, for the search of the window, whose reach the maintainer chose that day: the titles, and what the person and the Agent said.
 
 **Exit criteria** (2):
 
-- The tests of the first two items above, each seen to fail first, and those of the fork pass: ✅ 2026-12-08.
+- The tests of the first two items above, each seen to fail first, and those of the fork pass: ✅ 2026-12-08. Those of the search pass: ✅ 2026-12-09, `harness/search_test.go`, written with it.
 - **Objectives**
   - [O4: A detached, upgraded, or crashed Session recovers cleanly](GOALS.md#o4-a-detached-upgraded-or-crashed-session-recovers-cleanly): its parts of Detach and Reattach and of a hard crash: ✅ 2026-12-01.
 
