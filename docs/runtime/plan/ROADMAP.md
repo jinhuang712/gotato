@@ -327,7 +327,7 @@ The Context's budgets count at the provider's rate, and a long Session stays lea
 **Delivers:**
 
 - ✅ The kept tail and the Segments' budget at the provider's rate, since 2026-12-09 ([F5.1.5: The kept tail](../FEATURES.md#f515-the-kept-tail), [F5.2.1: The Segment budget](../FEATURES.md#f521-the-segment-budget)).
-- ✅ A Segment sized from the room a compaction leaves, worked out from recorded conversations, so a long talk compacts and a low line keeps room for work, since 2026-12-09 ([F5.2.1: The Segment budget](../FEATURES.md#f521-the-segment-budget)). Played once with a real model, a merge on a fake one alone.
+- ✅ A Segment sized from the room a compaction leaves, worked out from recorded conversations, so a long talk compacts and a low line keeps room for work, since 2026-12-09 ([F5.2.1: The Segment budget](../FEATURES.md#f521-the-segment-budget)). Played with a real model, a merge over a merge among them.
 - [I9: With no count from the provider, a Context is sized at 4 bytes a token](ISSUES.md#i9-with-no-count-from-the-provider-a-context-is-sized-at-4-bytes-a-token)
 - ✅ A soft ceiling of 400K tokens for a model priced alike at every size, and an idle Session kept warm as long as its prompt cache ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling), [F5.5.3: When idle](../FEATURES.md#f553-when-idle)). What the model still knows after such a compaction is not measured on a real model.
 - ✅ A soft ceiling worked out from cost and use, which the harness suggests to the person since 2026-12-08 ([F4.7: A suggested size to compact at](../../harness/features/F4-configuration.md#f47-a-suggested-size-to-compact-at)).

@@ -786,7 +786,7 @@ The budget is an eighth of the room the lower of the ceiling and the soft ceilin
 | 180K tokens, a window of 200K | 8K | 16K |
 | 100K tokens, a price tier | 3K | 6K |
 
-The eighth was worked out from 227 recorded conversations: how often a later reply drew on what was said before, by how far back it was, against what each kept token costs ([066: A Segment is sized from the room a compaction leaves](plan/decisions/066-a-segment-is-sized-from-the-room-a-compaction-leaves.md)). Played with `claude-haiku-5-5` under its price tier on 2026-12-09, once: a talk of 110 messages with no tools compacted after 80 from 98.9K tokens to 9.2K, where before it kept every reply and freed nothing, and then answered 16 of 16 questions on the whole talk, searching the Segment once. A merge under the new budget is played on a fake model alone.
+The eighth was worked out from 227 recorded conversations: how often a later reply drew on what was said before, by how far back it was, against what each kept token costs ([066: A Segment is sized from the room a compaction leaves](plan/decisions/066-a-segment-is-sized-from-the-room-a-compaction-leaves.md)). Played with `claude-haiku-5-5` under its price tier on 2026-12-09, once: a talk of 110 messages with no tools compacted after 80 from 98.9K tokens to 9.2K, where before it kept every reply and freed nothing, and then answered 16 of 16 questions on the whole talk, searching the Segment once. A talk of 17 prompts that each read and deleted a file, under a soft ceiling of 40K tokens, compacted 3 times where it had compacted 5 times and merged twice, and answered 13 of 13 questions for $0.049 where it had spent $0.073.
 
 #### F5.2.2: The merged Segment
 
@@ -794,7 +794,7 @@ The merged Segment always opens the Context and is named by the range it stands 
 
 #### F5.2.3: A Recap of the Recaps
 
-The merged Segment's Recap is written by the model from the Recaps alone, or by code as a digest when no model writes it. Played with `claude-haiku-5-5` through the harness on 2026-12-09, once: in a talk of 17 prompts the model wrote 2 merges, the second over the first, each in about 9 seconds and for $0.001, and then answered 13 of 13 questions on the whole talk, for which it searched the Segments 3 times. Its long messages, kept word for word, left each Segment only about 3 times smaller than what it closed.
+The merged Segment's Recap is written by the model from the Recaps alone, or by code as a digest when no model writes it. Played with `claude-haiku-5-5` through the harness on 2026-12-09, once, in a talk of 170 messages with no tools under a soft ceiling of 60K tokens: it compacted 4 times and merged twice, the second over the first, and the model wrote each Recap of the Recaps in 15 to 20 seconds for $0.003 to $0.004. Each request after a compaction held 9.2K to 13.1K tokens, and the model then answered 26 of 26 questions on the whole talk from the Recaps alone, which listed every message's facts. Under such a line a Segment holds little more than its Recap. A shorter run of the same talk, with one merge, missed 4 of 22: the facts of the 4 newest messages, which the request held word for word.
 
 #### F5.2.4: The one rewrite of what was sent
 
