@@ -103,7 +103,9 @@ func lightLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.ok, l.warn, l.bad = s.Hex("#147a43"), s.Hex("#9a5b00"), s.Hex("#c92a33")
 	l.badSoft = s.Hex("#fdeeee")
-	l.states(s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f"), alphaStateLight)
+	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
+	// Small text needs a darker shade than the grounds, which it would gray.
+	l.running, l.done, l.failed = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
 	l.parts = [...]s.Color{s.Hex("#4c5f9f"), s.Hex("#cba24e"), s.Hex("#12907a"), s.Hex("#6699d4"), s.Hex("#b25f80")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
