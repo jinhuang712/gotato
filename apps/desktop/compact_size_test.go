@@ -139,7 +139,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.until("Opus 5.5")
 	v.tt.Type("Hello")
 	v.tt.Key(0, ui.KeyEnter)
-	v.until("Done.", "Compact Claude Opus 5.5 at 200k instead of 400k?")
+	v.until("Done.", "Compact Claude Opus 5.5 at 150k instead of 400k?")
 
 	stated := func() string {
 		t.Helper()
@@ -155,7 +155,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 		}
 		return fmt.Sprint(file.Sizes)
 	}
-	if err := v.tt.Click("Use 200k"); err != nil {
+	if err := v.tt.Click("Use 150k"); err != nil {
 		t.Fatal(err)
 	}
 	v.app.ToggleSettings()
@@ -163,17 +163,17 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	if err := v.tt.Click("Compaction"); err != nil {
 		t.Fatal(err)
 	}
-	v.until("Compacted past 200k, your choice")
+	v.until("Compacted past 150k, your choice")
 	if v.shows("Cost") {
 		t.Errorf("a smaller size still is suggested after one was taken: %q", v.tt.Texts())
 	}
-	if got := stated(); got != "map["+sizeModel+":200000]" {
+	if got := stated(); got != "map["+sizeModel+":150000]" {
 		t.Errorf("the models file states %s", got)
 	}
 	if err := v.tt.Click("Use the default"); err != nil {
 		t.Fatal(err)
 	}
-	v.until("At 200k", "Cost")
+	v.until("At 150k", "Cost")
 	if got := stated(); got != "map[]" {
 		t.Errorf("the models file still states %s", got)
 	}
