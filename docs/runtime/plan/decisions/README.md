@@ -87,3 +87,4 @@ Decided: YYYY-MM-DD
 | [063](063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md) | 2026-12-01 | The tree is cut by units, and the model layer stands alone |
 | [064](064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md) | 2026-12-03 | Past the soft ceiling, a Session compacts when its Run ends |
 | [065](065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md) | 2026-12-03 | The estimate sizes what the model reads, and the provider's count sizes the rest |
+| [066](066-a-segment-is-sized-from-the-room-a-compaction-leaves.md) | 2026-12-09 | A Segment is sized from the room a compaction leaves |

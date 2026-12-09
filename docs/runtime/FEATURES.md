@@ -749,8 +749,8 @@ Code builds the Segment, so what it keeps never depends on a model.
 
 | In the Segment | How |
 |---|---|
-| the user's messages, each Run's final reply | word for word; one past 1K tokens is folded to its start and its end, with a reference between them |
-| the tool calls between two of them | one reference, which lists the calls, each with the reference of its result; in a Segment with no Recap, a line for each of the newest 100 calls |
+| the user's messages, each Run's final reply | word for word, the newest up to the Segment's budget; one past 1K tokens is folded to its start and its end, with a reference between them. Before the newest, the user's messages, and a reference for each reply left out |
+| the tool calls between two of them | one reference, which lists the calls, each with the reference of its result; in a Segment with no Recap, a line for each of the newest 100 calls, in half the Segment at most |
 | your service's notices | word for word; Gotato's own are left out |
 | the rest of a Run's text, reasoning and tool results | left out of the Context, and read back by reference ([F5.3: Read back](#f53-read-back)) |
 
@@ -778,7 +778,15 @@ Segments have a token budget. Past it, the oldest merge into one Segment, so a S
 
 #### F5.2.1: The Segment budget
 
-The budget is a quarter of the lower of the ceiling and the soft ceiling, 50K tokens at most, or 32K tokens with neither. A compaction counts it as the provider counts tokens.
+The budget is an eighth of the room the lower of the ceiling and the soft ceiling leaves, once the kept tail and what the model reads again after a compaction are taken out, so that however often a Session compacts, seven eighths of that room are left for its work. It is 4K to 50K tokens, or 32K tokens with neither line. One Segment holds half of it, so the next one fits beside it and a merge leaves the newest whole. A compaction counts it as the provider counts tokens.
+
+| Line | One Segment | The Segments |
+|---|---|---|
+| 400K tokens | 21.75K | 43.5K |
+| 180K tokens, a window of 200K | 8K | 16K |
+| 100K tokens, a price tier | 3K | 6K |
+
+The eighth was worked out from 227 recorded conversations: how often a later reply drew on what was said before, by how far back it was, against what each kept token costs ([066: A Segment is sized from the room a compaction leaves](plan/decisions/066-a-segment-is-sized-from-the-room-a-compaction-leaves.md)). Played with `claude-haiku-5-5` under its price tier on 2026-12-09, once: a talk of 110 messages with no tools compacted after 80 from 98.9K tokens to 9.2K, where before it kept every reply and freed nothing, and then answered 16 of 16 questions on the whole talk, searching the Segment once. A merge under the new budget is played on a fake model alone.
 
 #### F5.2.2: The merged Segment
 

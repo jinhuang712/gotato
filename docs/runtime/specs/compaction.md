@@ -119,13 +119,13 @@ Some charges in last night's batch failed. Why?
 3 of 412 failed.
 ```
 
-The table shows what the default Builder, `CodeSegments`, writes for each thing it closes.
+The table shows what the default Builder, `CodeSegments`, writes for each thing it closes. A Segment holds half the Segments' budget, `SegmentInfo.BudgetTokens`: past it, the newest of these stay as the table says, and before them only the user's messages, the newest, with one line between two of them that names what was left out, as a merge writes it. Its header says so.
 
 | What was closed | What the Segment holds |
 |---|---|
 | a user Message, a Run's final reply | word for word; one past a limit is folded: its start, a line with its ref `msg:<message_id>`, and its end |
 | the tool calls between two of them | with a Recap, their number and one ref |
-| the same with no Recap | the newest of them, one line each: time, tool, its arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
+| the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
 | an image or a file | a placeholder that names its kind and size |
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
@@ -175,7 +175,17 @@ The soft ceiling is a size that costs more and does not fail: the Agent's own, e
                              └ Run 2 starts ─ compacts ┴ the same Recap ─ first call
 ```
 
-The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap. The Segments' budget is a quarter of the lower ceiling, and 50K tokens at most, so the Segments alone never keep the Context past it ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+The Recap call outlives the canceled compaction, so Run 2 waits only for the rest of it. The host hands it over only when the writer was shown all that Run 2 closes and the Session has not gone back since, and ends it when no compaction is due any more. A Stop ends Run 2 at once, and the compaction after it takes the same Recap ([064: Past the soft ceiling, compact when a Run ends](../plan/decisions/064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md)).
+
+The Segments' budget comes from the lower of the two lines, so the Segments alone never keep the Context past it:
+
+```text
+ room   = line − tail (20K, ≤ line/4) − read again after a compaction (32K, ≤ line/3)
+ budget = room / 8, at least 4K (≤ line/4), at most 50K     merge past it
+ one    = budget / 2                                          a Segment's own
+```
+
+However often a Session compacts, seven eighths of the room stay for its work ([066: A Segment is sized from the room a compaction leaves](../plan/decisions/066-a-segment-is-sized-from-the-room-a-compaction-leaves.md)).
 
 An idle compaction runs on the warm Session's own timer, outside any Run, and a message that arrives cancels it. Its time comes from two clocks, how long the host keeps the Session warm (`TTL`) and how long the provider keeps the cache (`retention`). A host that sets no `TTL` follows the cache:
 
