@@ -172,11 +172,8 @@ func TestSnapshotMakingAWorkspace(t *testing.T) {
 func TestSnapshotThePlacePicker(t *testing.T) {
 	size := image.Pt(snapWidth, snapHeight)
 	a := spaceSnapApp(Prefs{})
-	snapSpaceView(t, "ws-picker", size, a, func(tt *ui.Tester) {
-		if err := tt.Click("~/dev/gotato"); err != nil {
-			t.Fatal(err)
-		}
-	})
+	// Both appearances share the App, so a click would close the panel in the second.
+	snapSpaceView(t, "ws-picker", size, a, func(*ui.Tester) { a.spaces.pickOpen.Set(true) })
 	a = spaceSnapApp(Prefs{})
 	a.workspace.Set(taxesDir)
 	snapSpaceView(t, "ws-picker-picked", size, a, nothing)
