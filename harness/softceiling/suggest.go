@@ -34,15 +34,20 @@ const (
 	// keptShare is how much of what it closes a Segment keeps: 4% to 7% in 4
 	// compactions of work with tools, with claude-haiku-5-5.
 	keptShare = 0.05
-	// The Segments merge past a quarter of the soft ceiling, 50K tokens at
-	// most, down to half of that.
-	mergeShare, mostMerge, mergeTo = 0.25, 50_000, 0.5
+	// The Segments merge past an eighth of the room the soft ceiling leaves
+	// beside the tail and 32K tokens read again, between 4K and 50K, down to
+	// half of that.
+	mergeShare, leastMerge, mostMerge, mergeTo = 0.125, 4_000, 50_000, 0.5
+	mergeBeside                                = tailTokens + 32_000
 	// recapTokens is what the model writes for a Recap, its reasoning with it.
 	recapTokens = 2_000
 )
 
-// mergePast is the size past which the Segments merge, at a soft ceiling of size.
-func mergePast(size float64) float64 { return min(size*mergeShare, mostMerge) }
+// mergePast is the size past which the Segments merge, at a soft ceiling of
+// size, which is LeastTokens or more.
+func mergePast(size float64) float64 {
+	return min(max((size-mergeBeside)*mergeShare, leastMerge), mostMerge)
+}
 
 // Model is what a replay needs of a model.
 type Model struct {

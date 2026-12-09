@@ -66,6 +66,7 @@ var fileLayer = map[string]int{
 	"readback.go":      layerSegments,
 	"recap.go":         layerSegments,
 	"segment_build.go": layerSegments,
+	"segment_words.go": layerSegments,
 	// compaction decisions
 	"compact_cut.go":    layerDecisions,
 	"compact_parts.go":  layerDecisions,

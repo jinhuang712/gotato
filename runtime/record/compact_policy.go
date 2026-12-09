@@ -58,9 +58,10 @@ type CompactPolicy struct {
 	SoftCeilingTokens int
 	DropReasoning     bool
 	// SegmentBudgetTokens is the most the Segments together may hold, in
-	// estimated tokens, before the oldest are merged. 0 means a quarter of the
-	// lower of the ceiling and the soft ceiling in force, 50K tokens at most,
-	// or defaultSegmentsBudgetTokens with neither (effectiveBudget).
+	// estimated tokens, before the oldest are merged, and a Segment holds half
+	// of it at most (SegmentInfo.BudgetTokens). 0 means an eighth of the room
+	// the lower of the ceiling and the soft ceiling in force leaves
+	// (segmentsBudget), or defaultSegmentsBudgetTokens with neither.
 	SegmentBudgetTokens int
 	// Location is the time zone of the times a Segment, a merge's digest or
 	// Recap, a Recap ask and read_segment show. Nil means UTC.
@@ -68,8 +69,7 @@ type CompactPolicy struct {
 }
 
 // effectiveBudget is the Segments' budget in force: SegmentBudgetTokens when set,
-// else a quarter of the lower of the ceiling and the soft ceiling in force, 50K
-// tokens at most, else defaultSegmentsBudgetTokens.
+// else segmentsBudget of the lower of the ceiling and the soft ceiling in force.
 func (p CompactPolicy) effectiveBudget() int {
 	if p.SegmentBudgetTokens > 0 {
 		return p.SegmentBudgetTokens
@@ -127,20 +127,38 @@ func (p CompactPolicy) location() *time.Location {
 }
 
 // segmentsBudget returns the most the Segments of a Context may hold, in
-// estimated tokens, under the ceiling in force: a quarter of it and at most
-// mostSegmentsBudgetTokens, or defaultSegmentsBudgetTokens when there is no
-// ceiling (ceiling 0). When the Segments pass it, the oldest are merged (a
-// merge).
+// tokens, under the ceiling in force: an eighth of the room the ceiling leaves
+// once the kept tail and what the model reads again are in, so that however
+// often a Session compacts, seven eighths of that room are left for its work.
+// It is defaultSegmentsBudgetTokens when there is no ceiling (ceiling 0). When
+// the Segments pass it, the oldest are merged (a merge).
 func segmentsBudget(ceiling int) int {
-	if ceiling > 0 {
-		return min(max(ceiling/segmentsCeilingDivisor, 1), mostSegmentsBudgetTokens)
+	if ceiling <= 0 {
+		return defaultSegmentsBudgetTokens
 	}
-	return defaultSegmentsBudgetTokens
+	room := ceiling - min(defaultTailTokens, ceiling/tailWindowDivisor) - min(rereadTokens, ceiling/rereadDivisor)
+	least := max(min(leastSegmentsBudgetTokens, ceiling/smallCeilingDivisor), 1)
+	return min(max(room/segmentsRoomDivisor, least), mostSegmentsBudgetTokens)
 }
 
-// segmentsCeilingDivisor makes the Segments' budget a quarter of the ceiling in
-// force, so the rest of the ceiling is left for the tail and the Turn at hand.
-const segmentsCeilingDivisor = 4
+const (
+	// segmentsRoomDivisor is the share of the room that was least wrong in the
+	// worst of 72 cases, in cost and in requests, worked out from how often
+	// 227 recorded conversations drew on what was said before, by how far back
+	// it was: 12%.
+	segmentsRoomDivisor = 8
+	// rereadTokens is what a compaction makes the model read again, beyond what
+	// it reads again at any time: 32K tokens in 305 recorded compactions, all
+	// within 40 requests. A small ceiling leaves less to read again, a third at
+	// most.
+	rereadTokens  = 32000
+	rereadDivisor = 3
+	// leastSegmentsBudgetTokens holds two Segments of little more than a Recap,
+	// so that a small ceiling does not merge at every compaction, unless it is
+	// more than a quarter of the ceiling.
+	leastSegmentsBudgetTokens = 4000
+	smallCeilingDivisor       = 4
+)
 
 // mostSegmentsBudgetTokens is the most the default budget allows: every request
 // of a Session pays for its Segments, however large the model's window.

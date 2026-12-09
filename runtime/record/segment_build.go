@@ -60,6 +60,10 @@ func orDefault(value, fallback int) int {
 // results, a Run's other text and reasoning; the refs (package ref) lead back
 // to them. The model writes only the Recap, which the frame appends.
 //
+// Past SegmentInfo.BudgetTokens only the newest of them stay so. Before them
+// the Segment keeps the user's Messages, the newest, with the refs of what is
+// left out between them, as a merge does.
+//
 // With no Recap nothing else says what a Run did before its reply, so the
 // Segment then shows the newest tool calls as a line each
 // (SegmentSettings.ToolLines), and the ref of each Message.
@@ -92,19 +96,15 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 	if info.Recap == "" {
 		lines = orDefault(c.ToolLines, defaultToolLines)
 	}
-	showNewest(items, lines)
+	showNewest(items, lines, linesRoom(info), loc)
 
+	pieces := piecesOf(items, number, loc)
+	words, newest := withinSegment(pieces, info)
 	var out messageList
-	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info)))
-	group := 0
-	for _, it := range items {
-		if !it.isCalls {
-			out.add(it.role, it.parts...)
-			continue
-		}
-		group++
-		name := ref.Calls(number, group)
-		out.add(models.RoleAssistant, withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc)), name))
+	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info, len(newest) < len(pieces))))
+	out.add(models.RoleUser, words...)
+	for _, p := range newest {
+		out.add(p.role, p.parts...)
 	}
 	segment.Messages = out.messages
 	return segment, nil
@@ -222,11 +222,14 @@ func headerAttrs(number int, segment core.Segment, loc *time.Location) [][2]stri
 }
 
 // headerText is the text of the header of Segment info.Number, worded by
-// whether a Recap ends it.
-func headerText(info SegmentInfo) string {
+// whether a Recap ends it and whether older messages are left out.
+func headerText(info SegmentInfo, leavesOut bool) string {
 	number := info.Number
 	upTo := "The messages are word for word"
-	if info.Recap != "" {
+	switch {
+	case leavesOut:
+		upTo = "The newest messages are word for word; of those before them\nsome of the user's are kept, and a \"left out\" line holds the refs of your replies"
+	case info.Recap != "":
 		upTo = fmt.Sprintf("The messages up to recap %d are word for word", number)
 	}
 	return fmt.Sprintf("Segment %[1]d. %[2]s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result(ref) returns\nwhat a ref stands for: calls:%[1]d.1 lists tool calls, each with the ref of its result.\nread_segment(%[1]d) returns the segment in full; read_segment(find=\"text\") searches all segments.", number, upTo)

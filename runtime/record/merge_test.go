@@ -259,17 +259,21 @@ func TestSegmentsUnderTheirBudgetOrAloneAreNotMerged(t *testing.T) {
 	}
 }
 
-// The budget is a quarter of the ceiling, 50K at most, or a default with no ceiling.
-func TestTheSegmentsBudgetIsAQuarterOfTheCeilingOrADefault(t *testing.T) {
+// The budget is an eighth of what the ceiling leaves once the tail and what the
+// model reads again are in, 50K at most, or a default with no ceiling. It holds
+// two Recaps, and is a quarter of a ceiling too small for them.
+func TestTheSegmentsBudgetIsAShareOfTheFreeRoomOrADefault(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		policy record.CompactPolicy
 		want   int
 	}{
 		{"no window, no ceiling", record.CompactPolicy{}, 32000},
-		{"a 200K window", record.CompactPolicy{WindowTokens: 200_000}, 45_000},
+		{"a 200K window", record.CompactPolicy{WindowTokens: 200_000}, 16_000},
 		{"a 1M window", record.CompactPolicy{WindowTokens: 1_000_000}, 50_000},
-		{"a ceiling", record.CompactPolicy{CeilingTokens: 60_000}, 15_000},
+		{"a 1M window with a soft ceiling", record.CompactPolicy{WindowTokens: 1_000_000, SoftCeilingTokens: 400_000}, 43_500},
+		{"a price tier at 100K", record.CompactPolicy{WindowTokens: 1_000_000, SoftCeilingTokens: 100_000}, 6000},
+		{"a ceiling", record.CompactPolicy{CeilingTokens: 60_000}, 4000},
 		{"a negative ceiling is no ceiling", record.CompactPolicy{WindowTokens: 200_000, CeilingTokens: -1}, 32000},
 		{"a budget of its own", record.CompactPolicy{CeilingTokens: 60_000, SegmentBudgetTokens: 5000}, 5000},
 	} {
@@ -278,7 +282,7 @@ func TestTheSegmentsBudgetIsAQuarterOfTheCeilingOrADefault(t *testing.T) {
 		}
 	}
 	if record.SegmentsBudget(0) != 32000 || record.SegmentsBudget(1000) != 250 {
-		t.Error("SegmentsBudget is not a quarter of the ceiling, or lacks a default")
+		t.Error("SegmentsBudget is not a quarter of a small ceiling, or lacks a default")
 	}
 }
 

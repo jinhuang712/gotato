@@ -115,11 +115,18 @@ func cutArgs(arguments []byte, limit int) string {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // showNewest marks the newest limit lines of the Segment's groups of tool calls
-// as shown: the newest say where the work stands.
-func showNewest(items []item, limit int) {
-	for i := range slices.Backward(items) {
-		items[i].shown = min(len(items[i].lines), limit)
-		limit -= items[i].shown
+// as shown, as far as they fit in room bytes: the newest say where the work
+// stands.
+func showNewest(items []item, limit, room int, loc *time.Location) {
+	for i, it := range slices.Backward(items) {
+		for _, line := range slices.Backward(it.lines) {
+			room -= len(renderLine(line, loc)) + 1
+			if limit == 0 || room < 0 {
+				return
+			}
+			limit--
+			items[i].shown++
+		}
 	}
 }
 

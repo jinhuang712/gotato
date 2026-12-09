@@ -266,7 +266,8 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 
 	tail := call.keptTail(stretch[cut:])
 	loaded := store.LoadedTools()
-	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, Position: store.Position}
+	budget := atRate(call.effectiveBudget(), tokenRate(stretch))
+	info := SegmentInfo{Number: store.NextSegment(), Location: call.location(), Recap: recap.text, BudgetTokens: max(budget/segmentBudgetDivisor, 1), Position: store.Position}
 	info.From, info.To, _ = stamps(closed, store.Position)
 	segment, err := call.segmentOf(closed, info, loaded)
 	if err != nil {
@@ -305,8 +306,12 @@ func (call compactCall) closeStretch(ctx context.Context, store SegmentStore, al
 		MessagesBefore: len(all), MessagesAfter: len(after),
 		TokensBefore: rec.TokensBefore, TokensAfter: rec.TokensAfter,
 	}
-	return call.mergeAfterClose(ctx, store, atRate(call.effectiveBudget(), tokenRate(stretch)), result)
+	return call.mergeAfterClose(ctx, store, budget, result)
 }
+
+// segmentBudgetDivisor gives one Segment half the Segments' budget, so that a
+// merge, which brings the Segments under half of it, leaves the newest whole.
+const segmentBudgetDivisor = 2
 
 // emitUnloaded emits a tool_unloaded Event for each loaded Tool not kept.
 func emitUnloaded(store SegmentStore, loaded, kept []string) {

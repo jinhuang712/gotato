@@ -6,11 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -340,66 +338,6 @@ func buildMerged(number int, segments []core.Segment, recap string, loc *time.Lo
 	}
 	merged.Messages = out.messages
 	return merged
-}
-
-// mergedWords lists what a merge keeps of the Messages that render segments: the
-// user's Messages and a service's notices as they are, with the line of one that
-// was folded, and one line with the refs of the replies and the groups of tool
-// calls between two of them.
-func mergedWords(segments []core.Segment) []models.ContentPart {
-	var out []models.ContentPart
-	for _, segment := range segments {
-		for _, message := range segment.Messages {
-			if message.Role == models.RoleAssistant {
-				out = append(out, leftOut(segment.Number, message)...)
-			} else {
-				out = append(out, saidIn(message)...)
-			}
-		}
-	}
-	return out
-}
-
-// saidIn returns the Parts of a Segment's user Message that a merge keeps: the
-// user's words and the lines that hold a ref. A notice told a fact of its
-// moment, which is past.
-func saidIn(message models.Message) []models.ContentPart {
-	var out []models.ContentPart
-	for _, part := range message.Parts {
-		tag, about := part.Metadata[core.MetaTag], part.Metadata[metaRef]
-		if tag == "" || tag == core.TagSegment && about != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
-// leftOut is the line that stands for an assistant Message of the Segment
-// numbered number: the refs of its replies and its groups of tool calls.
-func leftOut(number int, message models.Message) []models.ContentPart {
-	var refs []string
-	for _, part := range message.Parts {
-		about := part.Metadata[metaRef]
-		if about != "" && part.Metadata[core.MetaTag] != core.TagSegment {
-			refs = append(refs, about)
-		}
-	}
-	if len(refs) == 0 {
-		return nil
-	}
-	last, _ := ref.Parse(refs[len(refs)-1])
-	return []models.ContentPart{withRef(taggedPart(core.TagSegment, numberAttr(number), "left out: "+strings.Join(refs, " ")), last)}
-}
-
-// newestWords returns the last of parts that fit in most tokens.
-func newestWords(parts []models.ContentPart, most int) []models.ContentPart {
-	left := most * bytesPerToken
-	from := len(parts)
-	for from > 0 && len(parts[from-1].Text) <= left {
-		from--
-		left -= len(parts[from].Text)
-	}
-	return parts[from:]
 }
 
 // absorbSegment adds segment to merged: its range, its times and the loaded

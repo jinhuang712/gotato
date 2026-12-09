@@ -131,6 +131,10 @@ type SegmentInfo struct {
 	// none. The frame appends it, escaped, after what the Builder returns, so a
 	// Builder only words its header by it.
 	Recap string
+	// BudgetTokens is the most the Segment should hold with its Recap, in
+	// estimated tokens: half the Segments' budget, so that the next Segment
+	// fits beside it. 0 means no limit. A Segment past it merges sooner.
+	BudgetTokens int
 	// Position says when a Message was committed.
 	Position func(models.MessageID) (core.MessagePosition, bool)
 }
