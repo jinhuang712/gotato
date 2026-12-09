@@ -34,11 +34,15 @@ func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	return out.Sessions, err
 }
 
-// Search returns the Sessions whose title or conversation holds text, most
-// recently updated first.
-func (c *Client) Search(ctx context.Context, text string) (contract.SearchResult, error) {
+// Search returns the Sessions whose title or conversation holds the text of
+// q, most recently updated first.
+func (c *Client) Search(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
+	query := url.Values{"q": {q.Text}}
+	if q.By != "" {
+		query.Set("by", q.By)
+	}
 	var out contract.SearchResult
-	err := c.call(ctx, http.MethodGet, contract.RouteSearch+"?"+url.Values{"q": {text}}.Encode(), nil, &out)
+	err := c.call(ctx, http.MethodGet, contract.RouteSearch+"?"+query.Encode(), nil, &out)
 	return out, err
 }
 

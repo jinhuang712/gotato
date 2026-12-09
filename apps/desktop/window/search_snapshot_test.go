@@ -20,15 +20,15 @@ func snapFound(a *App) []contract.SessionFound {
 	}
 	return []contract.SessionFound{
 		{Session: byID["t1"], Count: 3, Matches: []contract.Match{
-			{Item: "u1", Text: "The refund of 12 March is not in the bank statement yet, so March is short by one line."},
-			{Item: "r1", Text: "Once the refund comes in, the statement and the receipts agree."},
+			{Item: "u1", By: contract.SaidByPerson, Text: "The refund of 12 March is not in the bank statement yet, so March is short by one line."},
+			{Item: "r1", By: contract.SaidByAgent, Text: "Once the refund comes in, the statement and the receipts agree."},
 		}},
 		{Session: byID["t2"], Count: 2, Matches: []contract.Match{
-			{Item: "u1", Text: "Which form do I need for the refund of the flight?"},
-			{Item: "r1", Text: "The airline says the refund takes 7 to 10 working days."},
+			{Item: "u1", By: contract.SaidByPerson, Text: "Which form do I need for the refund of the flight?"},
+			{Item: "r1", By: contract.SaidByAgent, Text: "The airline says the refund takes 7 to 10 working days."},
 		}},
 		{Session: byID["t3"], Count: 1, Matches: []contract.Match{
-			{Item: "r2", Text: "One refund of €128 came on 12 May, so May matches now."},
+			{Item: "r2", By: contract.SaidByAgent, Text: "One refund of €128 came on 12 May, so May matches now."},
 		}},
 		{Session: contract.SessionInfo{ID: "a9", Title: "Refund for the concert"}},
 	}
@@ -49,8 +49,8 @@ func searchSnapApp(text string, found func(*App) []contract.SessionFound) *App {
 	return a
 }
 
-// The search view: before a search, with what it found, and with nothing
-// found.
+// The search view: before a search, with what it found, with nothing found,
+// with the menu of Where open, and with a filter set.
 func TestSnapshotSearch(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight)
 	snapSpaceView(t, "search", size, searchSnapApp("refund", snapFound), nothing)
@@ -61,4 +61,12 @@ func TestSnapshotSearch(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	snapSpaceView(t, "search-where", size, searchSnapApp("refund", snapFound), func(tt *ui.Tester) {
+		if err := tt.Click("Where"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	filtered := searchSnapApp("refund", snapFound)
+	filtered.search.filter.Set(searchFilter{sort: sortMatches, within: weekDays})
+	snapSpaceView(t, "search-filtered", size, filtered, nothing)
 }

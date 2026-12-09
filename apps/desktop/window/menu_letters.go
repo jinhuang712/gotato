@@ -37,6 +37,8 @@ var (
 	letterMark = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.Width(menuLetterWidth), s.TextAlign(s.Center), s.NoShrink(true),
 		s.Margin(0, 0, 0, menuLetterGap-menuRowGap), s.GroupFocusWithin(s.TextColor(colors.text)))
 	letterOff = s.TextColor(s.Palette.TextMuted)
+	// letterNote is the quiet word after a label.
+	letterNote = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.FontFeatures("tnum"), s.NoShrink(true))
 )
 
 // letterMenu is what a menu holds as it opens: its entries, each with the
@@ -59,7 +61,10 @@ type letterItem struct {
 	disabled bool
 	radio    bool
 	checked  bool
-	run      func()
+	// note is a quiet word after the label, such as how many things the
+	// entry holds.
+	note string
+	run  func()
 }
 
 // Item adds an entry that the key, one of KeyA to KeyZ, runs as a click does.
@@ -77,6 +82,12 @@ func (m *letterMenu) Separator() {
 // OnClick sets what the entry does when it is chosen, after the menu closed.
 func (it *letterItem) OnClick(fn func()) *letterItem {
 	it.run = fn
+	return it
+}
+
+// Note sets the quiet word after the entry's label.
+func (it *letterItem) Note(note string) *letterItem {
+	it.note = note
 	return it
 }
 
@@ -159,6 +170,9 @@ func (m *letterMenu) row(it *letterItem) {
 			ui.Text(markOf(it)).Style(s.Width(menuMarkWidth), s.NoShrink(true))
 		}
 		ui.Column().Style(s.Grow(1)).Children(func() { ui.Text(it.label) })
+		if it.note != "" {
+			ui.Text(it.note).Style(letterNote)
+		}
 		ui.Text(it.letter()).Style(letterMark)
 	})
 }

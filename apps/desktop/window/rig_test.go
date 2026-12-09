@@ -43,7 +43,7 @@ type fakeDaemon struct {
 	listed    []contract.SessionInfo
 	// found answers every search, and searched holds what each looked for.
 	found    []contract.SessionFound
-	searched []string
+	searched []contract.SearchQuery
 	compacts int
 	stopped  []string
 	tasks    []contract.TaskInfo
@@ -92,10 +92,10 @@ func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) {
 	return append([]contract.SessionInfo{}, d.listed...), nil
 }
 
-func (d *fakeDaemon) Search(_ context.Context, text string) (contract.SearchResult, error) {
+func (d *fakeDaemon) Search(_ context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.searched = append(d.searched, text)
+	d.searched = append(d.searched, q)
 	return contract.SearchResult{Sessions: slices.Clone(d.found)}, d.refuse
 }
 

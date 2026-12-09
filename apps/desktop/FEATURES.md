@@ -30,7 +30,7 @@ Features
 │   ├── ✅ F2.2: Session list — conversations grouped by folder, by date or not at all, sorted and filtered, each a card in three sizes that says what it does, or what it came to until the person looks; rename and delete from a row's menu, and a title the person gave is kept
 │   ├── ⬜ F2.7: A quick Session for a small job — started in one step
 │   ├── 🚧 F2.15: Workspaces in the window — a named Workspace in the sidebar, and a view of its name, folders, rules and skills; offscreen-tested only
-│   └── 🚧 F2.17: Search in the window — a conversation found by its title or by what was said in it, and opened at the sentence; offscreen-tested only
+│   └── 🚧 F2.17: Search in the window — a conversation found by its title or by what was said in it, sorted and filtered, and opened at the sentence; offscreen-tested only
 ├── 🚧 F4: Configuration — RCU hot-swapped between Runs with zero reload
 │   └── 🚧 F4.6: Settings view — 7 pages: Models connects a provider by its key or a ChatGPT plan by a sign-in, is where a first start leads, picks the models to show and the default, and adds a provider of one's own; Compaction shows at which size each model's conversations are compacted and takes a suggested one, which a hint over the composer offers too; the others show what is on disk, with Open and Reveal, and the window's theme, text size and code wrap; no MCP page
 └── 🚧 F5: Inspection — see what the model sees and what it costs

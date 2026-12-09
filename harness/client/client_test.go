@@ -100,9 +100,11 @@ func TestCallsSendTheirMethodPathAndBody(t *testing.T) {
 			"GET", "/daemon/v1/catalog?workspace=%2Fw+s", "", contract.Catalog{KeySet: true, DefaultModel: "m"}},
 		{"sessions", `{"sessions":[{"id":"a","title":"T"}]}`, func(c *Client) (any, error) { return c.Sessions(ctx) },
 			"GET", "/daemon/v1/sessions", "", []contract.SessionInfo{{ID: "a", Title: "T"}}},
-		{"search", `{"sessions":[{"session":{"id":"a","title":"T"},"count":1,"matches":[{"item":"u1","text":"a refund"}]}]}`,
-			func(c *Client) (any, error) { return c.Search(ctx, "a refund") }, "GET", "/daemon/v1/search?q=a+refund", "",
-			contract.SearchResult{Sessions: []contract.SessionFound{{Session: contract.SessionInfo{ID: "a", Title: "T"}, Count: 1, Matches: []contract.Match{{Item: "u1", Text: "a refund"}}}}}},
+		{"search", `{"sessions":[{"session":{"id":"a","title":"T"},"count":1,"matches":[{"item":"u1","by":"agent","text":"a refund"}]}]}`,
+			func(c *Client) (any, error) {
+				return c.Search(ctx, contract.SearchQuery{Text: "a refund", By: contract.SaidByAgent})
+			}, "GET", "/daemon/v1/search?by=agent&q=a+refund", "",
+			contract.SearchResult{Sessions: []contract.SessionFound{{Session: contract.SessionInfo{ID: "a", Title: "T"}, Count: 1, Matches: []contract.Match{{Item: "u1", By: contract.SaidByAgent, Text: "a refund"}}}}}},
 		{"new session", `{"id":"b","workspace":"/w"}`, func(c *Client) (any, error) {
 			return c.NewSession(ctx, contract.NewSession{Workspace: "/w", Parent: "a"})
 		}, "POST", "/daemon/v1/sessions", `{"workspace":"/w","parent":"a"}`, contract.SessionInfo{ID: "b", Workspace: "/w"}},

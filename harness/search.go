@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -42,16 +43,24 @@ type sessionText struct {
 }
 
 // itemText is the text of a message of the person or a reply, by the ID the
-// timeline gives it.
+// timeline gives it, and who said it.
 type itemText struct {
-	id, text string
+	id, by, text string
 }
+
+// errSaidBy answers a search for a text said by someone other than the
+// person or the Agent.
+var errSaidBy = models.ErrorOf(models.CodeInvalidArgument, "harness: a search finds what the person or the Agent said")
 
 // search answers GET RouteSearch.
 func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
-	text := strings.TrimSpace(r.URL.Query().Get("q"))
+	q := contract.SearchQuery{Text: strings.TrimSpace(r.URL.Query().Get("q")), By: r.URL.Query().Get("by")}
+	if q.By != "" && q.By != contract.SaidByPerson && q.By != contract.SaidByAgent {
+		writeError(w, errSaidBy)
+		return
+	}
 	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
-	if text == "" {
+	if q.Text == "" {
 		writeJSON(w, http.StatusOK, result)
 		return
 	}
@@ -65,9 +74,9 @@ func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, info := range infos {
-		found := texts[info.ID].find(text)
+		found := texts[info.ID].find(q)
 		found.Session = h.infoOf(info, h.remember(info.ID, factsOf(info.Metadata, info.Runs)))
-		if found.Count > 0 || titleHolds(found.Session.Title, text) {
+		if found.Count > 0 || q.By == "" && titleHolds(found.Session.Title, q.Text) {
 			result.Sessions = append(result.Sessions, found)
 		}
 	}
@@ -117,26 +126,30 @@ func (h *Harness) textOf(ctx context.Context, info record.Info) (sessionText, er
 	}
 	held := sessionText{updated: info.UpdatedAt}
 	for _, it := range state.Items() {
-		text := ""
+		text, by := "", contract.SaidByAgent
 		switch it.Kind {
 		case timeline.ItemUser:
-			text = contract.PlainMarks(it.Text, it.Files)
+			text, by = contract.PlainMarks(it.Text, it.Files), contract.SaidByPerson
 		case timeline.ItemReply:
 			text = it.Text
 		}
 		if strings.TrimSpace(text) != "" {
-			held.items = append(held.items, itemText{id: it.ID, text: text})
+			held.items = append(held.items, itemText{id: it.ID, by: by, text: text})
 		}
 	}
 	return held, nil
 }
 
-// find counts the times the Session's text holds text, and lists the first
-// items that do with the sentence of their first match.
-func (s sessionText) find(text string) contract.SessionFound {
+// find counts the times the Session's text holds the text of q, in what
+// the one q names said, and lists the first items that do with the sentence
+// of their first match.
+func (s sessionText) find(q contract.SearchQuery) contract.SessionFound {
 	var found contract.SessionFound
-	needle := strings.ToLower(text)
+	needle := strings.ToLower(q.Text)
 	for _, it := range s.items {
+		if q.By != "" && it.by != q.By {
+			continue
+		}
 		lower := strings.ToLower(it.text)
 		n := strings.Count(lower, needle)
 		if n == 0 {
@@ -145,7 +158,7 @@ func (s sessionText) find(text string) contract.SessionFound {
 		found.Count += n
 		if len(found.Matches) < matchesListed {
 			at, length := matchAt(it.text, lower, needle)
-			found.Matches = append(found.Matches, contract.Match{Item: it.id, Text: sentenceAround(it.text, at, length)})
+			found.Matches = append(found.Matches, contract.Match{Item: it.id, By: it.by, Text: sentenceAround(it.text, at, length)})
 		}
 	}
 	return found

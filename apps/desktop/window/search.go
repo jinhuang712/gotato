@@ -15,13 +15,16 @@ import (
 const searchPause = 200 * time.Millisecond
 
 // searching is the search of every conversation: whether its view shows in
-// the conversation's place, the text it looks for, and what the Daemon found.
-// The text and what was found stay while a conversation found is open, so
-// that the view shows them again on the way back.
+// the conversation's place, the text it looks for, who said it, what the
+// Daemon found, and how the view sorts and filters that. All of it stays
+// while a conversation found is open, so that the view shows it again on the
+// way back.
 type searching struct {
-	shown *ui.Signal[bool]
-	text  *ui.Signal[string]
-	found *ui.Signal[searchFound]
+	shown  *ui.Signal[bool]
+	text   *ui.Signal[string]
+	by     *ui.Signal[string]
+	found  *ui.Signal[searchFound]
+	filter *ui.Signal[searchFilter]
 	// asked counts the searches sent, so that the answer to one the person
 	// typed past is dropped, and cancel ends the one in flight.
 	asked  int
@@ -33,17 +36,18 @@ type searching struct {
 	field ui.Element
 }
 
-// searchFound is what the Daemon found for a text, or why it could not
-// look; the zero one is no search.
+// searchFound is what the Daemon found for a text said by by, or why it
+// could not look; the zero one is no search.
 type searchFound struct {
-	text     string
+	text, by string
 	sessions []contract.SessionFound
 	failed   string
 }
 
 // newSearching returns a search of nothing, with its view closed.
 func newSearching() searching {
-	return searching{shown: ui.NewSignal(false), text: ui.NewSignal(""), found: ui.NewSignalFunc(searchFound{}, nil)}
+	return searching{shown: ui.NewSignal(false), text: ui.NewSignal(""), by: ui.NewSignal(""),
+		found: ui.NewSignalFunc(searchFound{}, nil), filter: ui.NewSignal(newSearchFilter())}
 }
 
 // showsSearch says the search view shows. A binding that calls it follows
@@ -107,11 +111,11 @@ func (s *searching) drop() {
 	}
 }
 
-// runSearch asks the Daemon for the text of the field. What was found
-// before stays until the answer comes.
+// runSearch asks the Daemon for the text of the field, said by the one
+// chosen. What was found before stays until the answer comes.
 func (a *App) runSearch() {
 	a.search.wait()
-	text := strings.TrimSpace(a.search.text.Peek())
+	text, by := strings.TrimSpace(a.search.text.Peek()), a.search.by.Peek()
 	if text == "" || a.cfg.Backend == nil {
 		return
 	}
@@ -120,16 +124,16 @@ func (a *App) runSearch() {
 	ctx, cancel := context.WithCancel(a.ctx)
 	a.search.cancel = cancel
 	go func() {
-		result, err := a.cfg.Backend.Search(ctx, text)
+		result, err := a.cfg.Backend.Search(ctx, contract.SearchQuery{Text: text, By: by})
 		a.cfg.Post(func() {
 			if asked != a.search.asked {
 				return
 			}
 			a.search.cancel = nil
 			cancel()
-			found := searchFound{text: text, sessions: result.Sessions}
+			found := searchFound{text: text, by: by, sessions: result.Sessions}
 			if err != nil {
-				found = searchFound{text: text, failed: reasonOf(err)}
+				found = searchFound{text: text, by: by, failed: reasonOf(err)}
 			}
 			a.search.found.Set(found)
 		})
@@ -170,6 +174,12 @@ func (a *App) openFirst() {
 // still holds, each with the list's facts of it, which are newer. A binding
 // that calls it follows both.
 func (a *App) foundShown() []contract.SessionFound {
+	return a.search.filter.Get().apply(a.foundListed(), a.cfg.Now(), a.cfg.Home)
+}
+
+// foundListed is what the Daemon found that the list still holds, each with
+// the list's facts of it, before the view sorts and filters it.
+func (a *App) foundListed() []contract.SessionFound {
 	found := a.search.found.Get().sessions
 	shown := make([]contract.SessionFound, 0, len(found))
 	for _, f := range found {

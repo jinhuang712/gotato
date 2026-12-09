@@ -3,6 +3,7 @@ package window
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -22,11 +23,19 @@ func (r *rig) clickNamed(name string) {
 	r.tt.Frame()
 }
 
-// searched is what the fake Daemon was asked to search for.
+// asked is what the fake Daemon was asked to search for: each text, with
+// " by " and who said it when the search asked for one.
 func (d *fakeDaemon) asked() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return slices.Clone(d.searched)
+	asked := make([]string, len(d.searched))
+	for i, q := range d.searched {
+		asked[i] = q.Text
+		if q.By != "" {
+			asked[i] += " by " + q.By
+		}
+	}
+	return asked
 }
 
 // sampleFound is what a search for "chat.go" finds in the sample
@@ -39,9 +48,60 @@ func sampleFound(t *testing.T) (found contract.SessionFound, third string) {
 		t.Fatalf("the sample's matches are %+v", hits)
 	}
 	return contract.SessionFound{Session: sampleList[0], Count: 4, Matches: []contract.Match{
-		{Item: hits[0].item, Text: "Split chat.go so the window only draws."},
-		{Item: hits[2].item, Text: "Edited apps/desktop/window/chat.go"},
+		{Item: hits[0].item, By: contract.SaidByPerson, Text: "Split chat.go so the window only draws."},
+		{Item: hits[2].item, By: contract.SaidByAgent, Text: "Edited apps/desktop/window/chat.go"},
 	}}, hits[2].item
+}
+
+// Said by asks the Daemon again for what the one chosen said, and the other
+// buttons sort and filter what it found in the window, saying what they are
+// set to and what they hide.
+func TestTheButtonsOfASearch(t *testing.T) {
+	now := time.Now()
+	list := []contract.SessionInfo{
+		{ID: "s1", Title: "A task", UpdatedAt: now.Add(-time.Hour)},
+		{ID: "s2", Title: "The list", Workspace: "/work/list", UpdatedAt: now.Add(-2 * time.Hour)},
+	}
+	found := contract.SessionFound{Session: list[0], Count: 4, Matches: []contract.Match{{Item: "u1", By: contract.SaidByPerson, Text: "Split chat.go so the window only draws."}}}
+	other := contract.SessionFound{Session: list[1], Count: 1, Matches: []contract.Match{{Item: "u1", By: contract.SaidByPerson, Text: "Does chat.go hold the list?"}}}
+	r := newRigListing(t, list)
+	r.daemon.found = []contract.SessionFound{found, other}
+	r.app.OpenSearch()
+	r.tt.Frame()
+	r.tt.Type("chat.go")
+	r.tt.Advance(searchPause)
+	r.until("the search answers", func() bool { return r.shows("2 conversations, 5 matches") })
+
+	r.clickNamed("Said by")
+	r.clickNamed("Agent")
+	r.until("the search asks again", func() bool { return len(r.daemon.asked()) == 2 })
+	if got := r.daemon.asked(); !slices.Equal(got, []string{"chat.go", "chat.go by agent"}) {
+		t.Errorf("the Daemon was asked %q", got)
+	}
+
+	r.daemon.mu.Lock()
+	r.daemon.found = []contract.SessionFound{other, found}
+	r.daemon.mu.Unlock()
+	r.clickNamed("Sort by")
+	r.clickNamed("Most matches")
+	if got := idsOf(r.app.foundShown()); !slices.Equal(got, []string{"s1", "s2"}) {
+		t.Errorf("most matches first lists %q", got)
+	}
+	r.clickNamed("Where")
+	place := r.app.placeNameOf(folderOf(other.Session, r.app.cfg.Home))
+	// The sidebar names the folder too, so the place is chosen by its letter:
+	// the first of its name, since All places holds A.
+	r.tt.Key(0, ui.KeyL)
+	r.tt.Frame()
+	r.until("the place filters", func() bool { return r.shows("the filters hide 1 more") })
+	if got := idsOf(r.app.foundShown()); !slices.Equal(got, []string{"s2"}) {
+		t.Errorf("%s lists %q", place, got)
+	}
+	for _, label := range []string{"Most matches", "Agent", place} {
+		if !r.shows(label) {
+			t.Errorf("no button says %q: %q", label, r.tt.Texts())
+		}
+	}
 }
 
 // The search asks the Daemon once the person stops typing, lists what it

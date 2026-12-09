@@ -43,7 +43,7 @@ type Backend interface {
 	// Sessions lists the conversations, most recently updated first.
 	Sessions(ctx context.Context) ([]contract.SessionInfo, error)
 	// Search finds the conversations whose title or text holds text.
-	Search(ctx context.Context, text string) (contract.SearchResult, error)
+	Search(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error)
 	// NewSession creates a conversation.
 	NewSession(ctx context.Context, s contract.NewSession) (contract.SessionInfo, error)
 	// Rename gives a conversation the title the person chose.

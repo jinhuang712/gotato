@@ -19,6 +19,9 @@ const (
 	// markPad pads it at the sides.
 	markRadius = 3
 	markPad    = 1
+	// placeIconSize is the size of the icon of a place, which stands in a
+	// caption.
+	placeIconSize = 13
 )
 
 // markWeight is the weight of a place that holds the text: a step heavier
@@ -26,8 +29,9 @@ const (
 const markWeight = weightMedium + 100
 
 // searchView builds the search in the conversation's place, in its column:
-// the field, a line that says what was found, and each conversation found
-// with the sentences that hold the text.
+// the field, the buttons that sort and filter what was found, a line that
+// says what was found, and each conversation found with the sentences that
+// hold the text.
 func (a *App) searchView() {
 	a.search.clock = ui.Current()
 	ui.OnCleanup(a.search.wait)
@@ -37,6 +41,7 @@ func (a *App) searchView() {
 				a.searchField()
 				a.iconButton("close-search", iconClose, "Close").OnClick(a.closeSearch)
 			})
+			a.searchPills()
 			a.searchSummary()
 			ui.Dynamic(func() {
 				text := a.search.found.Get().text
@@ -70,7 +75,7 @@ func (a *App) searchField() {
 // searchSummary builds the quiet line under the field: what a search looks
 // in before one is made, how much it found, or why it could not look.
 func (a *App) searchSummary() {
-	ui.Text(func() string { return summaryOf(a.search.found.Get(), a.foundShown()) }).
+	ui.Text(func() string { return summaryOf(a.search.found.Get(), a.foundShown(), len(a.foundListed())) }).
 		Style(s.FontSize(sizeCaption), s.Padding(0, padControl), s.TextColor(func() s.Color {
 			if a.search.found.Get().failed != "" {
 				return a.look.bad
@@ -79,21 +84,36 @@ func (a *App) searchSummary() {
 		}))
 }
 
-// summaryOf says what a search found, of which shown are listed.
-func summaryOf(found searchFound, shown []contract.SessionFound) string {
+// summaryOf says what a search found: listed conversations, of which the
+// filters leave shown.
+func summaryOf(found searchFound, shown []contract.SessionFound, listed int) string {
 	switch {
 	case found.failed != "":
 		return found.failed
 	case found.text == "":
 		return "Finds a conversation by its title, or by what you or the Agent said in it."
+	case listed == 0:
+		return fmt.Sprintf(noneSaid[found.by], found.text)
 	case len(shown) == 0:
-		return fmt.Sprintf("No conversation holds “%s”.", found.text)
+		return fmt.Sprintf("The filters hide the %s found.", plural(listed, "conversation"))
 	}
 	matches := 0
 	for _, f := range shown {
 		matches += f.Count
 	}
-	return plural(len(shown), "conversation") + ", " + plural(matches, "match")
+	line := plural(len(shown), "conversation") + ", " + plural(matches, "match")
+	if hidden := listed - len(shown); hidden > 0 {
+		line += fmt.Sprintf("; the filters hide %d more", hidden)
+	}
+	return line
+}
+
+// noneSaid says that no conversation holds a text, said by the one each
+// key names.
+var noneSaid = map[string]string{
+	"":                    "No conversation holds “%s”.",
+	contract.SaidByPerson: "You said “%s” in no conversation.",
+	contract.SaidByAgent:  "The Agent said “%s” in no conversation.",
 }
 
 // plural writes n things, with "es" after a word that ends in "ch".
@@ -109,7 +129,8 @@ func plural(n int, word string) string {
 
 // foundEntry builds one conversation found: its title, which opens it at its
 // first match, its age and its place, and the sentences that hold text,
-// each of which opens the conversation there.
+// each after the icon of who said it, and each of which opens the
+// conversation there.
 func (a *App) foundEntry(f contract.SessionFound, text string) {
 	first := ""
 	if len(f.Matches) > 0 {
@@ -117,27 +138,67 @@ func (a *App) foundEntry(f contract.SessionFound, text string) {
 	}
 	ui.Column().Key("found-"+f.Session.ID).Style(s.Padding(gapLoose, 0, gapTight, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(a.look.line)).Children(func() {
 		ui.ButtonBase().Key("found-title").Label(titleOf(f.Session)).
-			Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Padding(gapTight, padControl), s.Radius(radiusControl), ground).
+			Style(s.Align(s.Start), s.Gap(gapLoose), s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
 			OnClick(func() { a.openFound(f.Session.ID, first) }).
 			Children(func() {
-				ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-					a.marked(titleOf(f.Session), text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-					ui.Text(age(a.cfg.Now().Sub(f.Session.UpdatedAt))).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.NoShrink(true), s.FontFeatures("tnum"))
+				a.foundIcon(iconChat, a.look.text2)
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					ui.Row().Style(s.Gap(gapLoose)).Children(func() {
+						a.marked(titleOf(f.Session), text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+						ui.Text(age(a.cfg.Now().Sub(f.Session.UpdatedAt))).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.NoShrink(true), s.FontFeatures("tnum"))
+					})
+					a.foundPlace(f.Session)
 				})
-				ui.Text(a.placeName(f.Session)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
 			})
 		for _, m := range f.Matches {
 			ui.ButtonBase().Key("found-"+m.Item).Label(m.Text).
-				Style(s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
+				Style(s.Align(s.Start), s.Gap(gapLoose), s.Padding(gapTight, padControl), s.Radius(radiusControl), s.Justify(s.Start), ground).
 				OnClick(func() { a.openFound(f.Session.ID, m.Item) }).
 				Children(func() {
+					a.foundIcon(saidIcon(m.By), a.look.muted)
 					a.marked(m.Text, text).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.TextColor(a.look.text2), s.MaxLines(2))
 				})
 		}
 		if more := f.Count - len(f.Matches); more > 0 && len(f.Matches) > 0 {
-			ui.Text(fmt.Sprintf("%d more", more)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(0, padControl))
+			ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, padControl, 0, padControl+iconSize+gapLoose), s.TextColor(a.look.muted)).Children(func() {
+				ui.Icon(iconPlus).Style(s.Width(placeIconSize-1), s.Height(placeIconSize-1), s.NoShrink(true))
+				ui.Text(fmt.Sprintf("%d more", more)).Style(s.FontSize(sizeCaption))
+			})
 		}
 	})
+}
+
+// foundIcon builds the icon at the start of a row of what was found, in ink,
+// lined up with the first line of the row's text.
+func (a *App) foundIcon(svg *ui.SVG, ink s.Color) {
+	ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Margin(1, 0, 0, 0), s.TextColor(ink))
+}
+
+// foundPlace builds the line under a title: the icon and the name of the
+// Workspace or the folder the conversation works in.
+func (a *App) foundPlace(info contract.SessionInfo) {
+	dir := folderOf(info, a.cfg.Home)
+	ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.TextColor(a.look.muted)).Children(func() {
+		ui.Icon(a.placeIcon(dir)).Style(s.Width(placeIconSize), s.Height(placeIconSize), s.NoShrink(true))
+		ui.Text(a.placeNameOf(dir)).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
+	})
+}
+
+// placeIcon is the icon of a named Workspace when dir is one, or of a
+// folder.
+func (a *App) placeIcon(dir string) *ui.SVG {
+	if _, ok := a.spaceByDir(dir); ok {
+		return iconWorkspace
+	}
+	return iconFolder
+}
+
+// saidIcon is the icon of who said a text a search found.
+func saidIcon(by string) *ui.SVG {
+	if by == contract.SaidByPerson {
+		return iconYou
+	}
+	return iconAgent
 }
 
 // marked builds text with each place that holds find marked: in the text's
@@ -152,13 +213,4 @@ func (a *App) marked(text, find string) ui.Element {
 		}
 	}
 	return ui.Spans(spans)
-}
-
-// placeName is the name of the named Workspace a conversation works in, or
-// of its folder.
-func (a *App) placeName(info contract.SessionInfo) string {
-	if w, ok := a.spaceByDir(info.Workspace); ok {
-		return w.Name
-	}
-	return folderBase(folderOf(info, a.cfg.Home), a.cfg.Home)
 }

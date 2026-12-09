@@ -48,10 +48,22 @@ A named Workspace binds the folders of a piece of work and gives its conversatio
 
 ## F2.17: Search in the window
 
-A person finds an old conversation by its title or by what they or the Agent said in it, as the maintainer chose on 2026-12-09 ([F2.16: Search the conversations](../../../docs/harness/features/F2-sessions-and-workspaces.md#f216-search-the-conversations)). `Search`, under `New conversation` in the left sidebar, or Shift+Command+F opens it in the conversation's place, which the maintainer chose that day over the sidebar and a panel over the window. It lists each conversation found with its title, its age, its folder or Workspace and the sentences that hold the words, which are marked. A click on a sentence opens the conversation at that match, with its find field holding the words. The search keeps its words and what it found, so a click on `Search` goes back to them to open the next one. It asks the Daemon 200 ms after the last key.
+A person finds an old conversation by its title or by what they or the Agent said in it, as the maintainer chose on 2026-12-09 ([F2.16: Search the conversations](../../../docs/harness/features/F2-sessions-and-workspaces.md#f216-search-the-conversations)). `Search`, under `New conversation` in the left sidebar, or Shift+Command+F opens it in the conversation's place, which the maintainer chose that day over the sidebar and a panel over the window. It lists each conversation found with its title, its age, its folder or Workspace and the sentences that hold the words, which are marked. A click on a sentence opens the conversation at that match, with its find field holding the words. The search keeps its words and what it found, so a click on `Search` goes back to them to open the next one. It asks the Daemon 200 ms after the last key. Each row says what it is with an icon: a conversation, a sentence of the person or of the Agent, a Workspace or a folder.
+
+Four buttons under the field sort and filter what was found, as the maintainer chose on 2026-12-09 over a panel behind one button and a column beside the list, since each says what it is set to:
+
+| Button | Choices | Done by |
+|---|---|---|
+| Sort by | Recent, Most matches, Created | the window |
+| Updated | Any time, Past week, Past month | the window |
+| Said by | Anyone, You, Agent | the Daemon, which looks again |
+| Where | All places, then each Workspace and folder of what was found, with how many | the window |
+
+A button set otherwise than at first is filled, and the line under the field says how many conversations the filters hide. The choices stay with the words for as long as the window is open.
 
 A test plays it on a real Daemon with a fake model: the sentence of a reply found in a new window opens the conversation at that reply. No person has used it on a lit screen.
 
-**Stories** (1):
+**Stories** (2):
 
 - The person types a word they remember, opens the first conversation found at its sentence, sees it is not the one, and goes back to the list to open the next.
+- The person remembers the Agent named a price last week, chooses Agent and Past week, and finds the one sentence among many.

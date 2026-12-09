@@ -32,4 +32,8 @@ var (
 	iconAlert     = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5.2v3.3M8 10.9v.1"/>`)
 	iconSearch    = icon(`<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3 3"/>`)
 	iconCheck     = icon(`<path d="m3.5 8.5 3 3 6-6.5"/>`)
+	iconChat      = icon(`<path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5v5a1.5 1.5 0 0 1-1.5 1.5h-4l-3 2.5V11A1.5 1.5 0 0 1 3 9.5z"/>`)
+	iconYou       = icon(`<circle cx="8" cy="5.6" r="2.4"/><path d="M3.6 13.2c.6-2.4 2.3-3.7 4.4-3.7s3.8 1.3 4.4 3.7"/>`)
+	iconAgent     = icon(`<path d="M8 2.6l1.25 3.5 3.5 1.3-3.5 1.3L8 12.2 6.75 8.7l-3.5-1.3 3.5-1.3z"/><path d="M12.6 11.2v2.4M11.4 12.4h2.4"/>`)
+	iconSort      = icon(`<path d="M5 3v10M2.8 10.8 5 13l2.2-2.2M11 13V3M8.8 5.2 11 3l2.2 2.2"/>`)
 )

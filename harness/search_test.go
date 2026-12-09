@@ -18,12 +18,20 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// searchFor asks the Daemon for text.
+// searchFor asks the Daemon for text, said by anyone.
 func (r *rig) searchFor(text string) contract.SearchResult {
 	r.t.Helper()
+	return r.searchBy(text, "", http.StatusOK)
+}
+
+// searchBy asks the Daemon for text said by by, and fails unless it answers
+// with status.
+func (r *rig) searchBy(text, by string, status int) contract.SearchResult {
+	r.t.Helper()
 	var result contract.SearchResult
-	if status := r.do(http.MethodGet, contract.RouteSearch+"?"+url.Values{"q": {text}}.Encode(), nil, &result); status != http.StatusOK {
-		r.t.Fatalf("search = %d, want 200", status)
+	query := url.Values{"q": {text}, "by": {by}}
+	if got := r.do(http.MethodGet, contract.RouteSearch+"?"+query.Encode(), nil, &result); got != status {
+		r.t.Fatalf("search by %q = %d, want %d", by, got, status)
 	}
 	return result
 }
@@ -82,10 +90,17 @@ func TestASearchFindsWhatThePersonAndTheAgentSaid(t *testing.T) {
 		text string
 	}{{timeline.ItemUser, "Where is my Refund?"}, {timeline.ItemReply, "The refund of May is late."}}
 	for i, m := range found.Matches {
-		if ids[m.Item] != want[i].kind || m.Text != want[i].text {
+		if ids[m.Item] != want[i].kind || m.Text != want[i].text || (m.By == contract.SaidByPerson) != (i == 0) {
 			t.Errorf("match %d = %+v (%s), want %q of a %s item", i, m, ids[m.Item], want[i].text, want[i].kind)
 		}
 	}
+	for by, item := range map[string]int{contract.SaidByPerson: 0, contract.SaidByAgent: 1} {
+		got := r.searchBy("refund", by, http.StatusOK).Sessions
+		if len(got) != 1 || got[0].Count != 1 || len(got[0].Matches) != 1 || got[0].Matches[0].Item != found.Matches[item].Item {
+			t.Errorf("a search of what %s said found %+v", by, got)
+		}
+	}
+	r.searchBy("refund", "tool", http.StatusBadRequest)
 	if got := r.searchFor("tool output"); len(got.Sessions) != 0 {
 		t.Errorf("a tool's output was found: %+v", got)
 	}
@@ -106,6 +121,9 @@ func TestASearchFindsTitlesAndWhatIsNew(t *testing.T) {
 	found := r.searchFor("refund").Sessions
 	if len(found) != 1 || found[0].Count != 0 || len(found[0].Matches) != 0 || found[0].Session.Title != "Flight refund" {
 		t.Fatalf("found %+v, want the session by its title alone", found)
+	}
+	if found := r.searchBy("refund", contract.SaidByAgent, http.StatusOK).Sessions; len(found) != 0 {
+		t.Errorf("a search of what the Agent said found a title: %+v", found)
 	}
 	r.ask(s.ID, "And the refund?", 2)
 	found = r.searchFor("refund").Sessions
@@ -169,14 +187,14 @@ func TestTheSentenceOfAMatch(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s := sessionText{items: []itemText{{id: "i", text: c.text}}}
-			found := s.find(c.find)
+			found := s.find(contract.SearchQuery{Text: c.find})
 			if len(found.Matches) != 1 || found.Matches[0].Text != c.want {
 				t.Errorf("matches = %+v, want %q", found.Matches, c.want)
 			}
 		})
 	}
 	long := sessionText{items: []itemText{{id: "i", text: "Start " + strings.Repeat("word ", 60) + "the refund is here " + strings.Repeat("more ", 60) + "end."}}}
-	cut := long.find("refund").Matches[0].Text
+	cut := long.find(contract.SearchQuery{Text: "refund"}).Matches[0].Text
 	if !strings.HasPrefix(cut, "…") || !strings.HasSuffix(cut, "…") || !strings.Contains(cut, " the refund is here ") || utf8.RuneCountInString(cut) > sentenceRunes+2 {
 		t.Errorf("a long sentence was cut to %q", cut)
 	}
