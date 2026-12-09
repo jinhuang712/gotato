@@ -63,6 +63,16 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: the hint with its icon comes first, in a few looks side by side on one sheet, and the others follow the pick.
 - **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window).
 
+### [P2][DISCUSSION] Which icons stand for the tool calls in a conversation
+
+- **Asked for (2026-12-09, the maintainer)**: SVG icons in place of how the conversation shows a command run, a read, a web search and the other tool calls.
+- **Today**: a tool call's line starts with a word for what was done, in the person's words: `Ran`, `Read`, `Wrote`, `Edited`, `Viewed`, `Searched the web for` and `Loaded skill`, with `Read` also for a page fetched, and the tool's ID for a tool with no word, such as one of an MCP server ([F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)). The window draws 23 icons of its own as SVG on a 16-point grid, and none of them stands for a tool.
+- **Open, the stance**: [specs/UIUX.md](../specs/UIUX.md#design-stance) names a tool call by what was done (`Read`, `Edited`, `Ran`), so an icon in place of the word changes that stance; an icon before the word keeps it.
+- **Open, the set**: one icon for each tool or one for each kind of action (a read, a change, a command, the web), what a tool with no icon shows, and whether a tool call that runs or failed shows it in the icon or in the status dot beside it.
+- **Open, the family**: whether these icons and those of the tips and notices ([Which icons the tips and notices get](#p2discussion-which-icons-the-tips-and-notices-get)) are drawn as one set.
+- **Next**: the maintainer settles the stance; a few looks of one line of each tool then come side by side on one sheet.
+- **For**: [CP8: Tool calls, progress, and control of a Run](ROADMAP.md#cp8-tool-calls-progress-and-control-of-a-run), [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window).
+
 ### [P2][DISCUSSION] What the logo looks like
 
 - **Today**: the repository has one logo, drawn when Gotato was a library alone, and the app's bundle names no icon, so the Dock shows the system's blank one.
