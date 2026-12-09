@@ -272,7 +272,7 @@ A person connects a model and sets up the window without editing a file by hand,
 
 **Delivers** (5):
 
-- [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09; `Models` is built so since 2026-12-10.
+- [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09; `Models` is built so since 2026-12-10, and the rows of the other 3 pages follow it since the same day.
 - [I32: A provider's mark is a letter and not its logo](ISSUES.md#i32-a-providers-mark-is-a-letter-and-not-its-logo).
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): a page of `Skills`, once the harness can turn a skill on or off, and one of `Plugins`, with the harness's CP10: Extensions.
 - The MCP servers in the window, with the harness's CP9: MCP servers; the page they stand on is open.

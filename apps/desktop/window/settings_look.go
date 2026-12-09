@@ -56,7 +56,7 @@ var shortcutGroups = [][]shortcut{
 func (a *App) appearancePage() {
 	theme := func(p *Prefs) *string { return &p.Theme }
 	size := func(p *Prefs) *string { return &p.TextSize }
-	a.group("appearance", func() {
+	a.settingsBlock("appearance", func() {
 		a.lookChoice("theme", "Theme", lookWays{[]string{"System", "Light", "Dark"}, a.prefIs(themes, theme), a.prefTo(themes, theme),
 			iconMark(iconTheme, iconSun, iconMoon)})
 		a.lookChoice("size", "Text size", lookWays{[]string{"Small", "Default", "Large"}, a.prefIs(textSizes, size), a.prefTo(textSizes, size), sizeMark})
@@ -188,17 +188,23 @@ func (a *App) prefTo(values []string, field func(p *Prefs) *string) func(i int) 
 	}
 }
 
-// shortcutsPage lists every key the window takes: the action on the left
-// and its keys on the right.
+// shortcutGroupNames name the groups of shortcutGroups.
+var shortcutGroupNames = [...]string{"Composer", "Window"}
+
+// shortcutsPage lists every key the window takes, in a block for each
+// group under its name: the action on the left and its keys on the right.
 func (a *App) shortcutsPage() {
 	for g, group := range shortcutGroups {
-		a.group("keys"+string(rune('a'+g)), func() {
-			for _, s := range group {
-				ui.Row().Key(s.action).Style(style.MinHeight(settingRowHeight), style.Padding(settingRowPad, 0, settingRowPad, 0), style.Gap(gapLoose*2)).Children(func() {
-					ui.Text(s.action).Style(style.FontSize(sizeUI), style.Grow(1), style.MinWidth(0))
-					a.keycaps(s.keys)
-				})
-			}
+		ui.Column().Key(shortcutGroupNames[g]).Children(func() {
+			a.partLabel(shortcutGroupNames[g])
+			a.settingsBlock("keys", func() {
+				for _, s := range group {
+					ui.Row().Key(s.action).Style(style.MinHeight(settingRowHeight), style.Padding(settingRowPad, 0, settingRowPad, 0), style.Gap(gapLoose*2)).Children(func() {
+						ui.Text(s.action).Style(style.FontSize(sizeUI), style.Grow(1), style.MinWidth(0))
+						a.keycaps(s.keys)
+					})
+				}
+			})
 		})
 	}
 }

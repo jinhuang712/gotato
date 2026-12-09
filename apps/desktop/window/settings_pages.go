@@ -55,15 +55,30 @@ func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
 func (a *App) aboutPage() {
 	ui.Dynamic(func() {
 		st := a.status.Get()
-		a.group("about", func() {
+		a.settingsBlock("about", func() {
 			if st.Version != "" {
-				a.settingRow("version", "Version", func() { a.value(st.Version).Style(style.FontFeatures("tnum")) })
+				a.aboutRow("version", "Version", func() {
+					ui.Text(st.Version).Selectable().Style(style.FontSize(sizeUI), style.TextColor(a.look.text2), style.FontFeatures("tnum"), style.SingleLine(true))
+				})
 			}
 			sessions, logs := dataPath(st.DataDir, sessionsDir), dataPath(st.DataDir, logsDir)
-			a.settingRow("sessions", "Conversations", func() { a.pathValue(sessions) }, a.openAction("Open", sessions)...)
-			a.settingRow("logs", "Logs", func() { a.pathValue(logs) }, a.openAction("Open", logs)...)
-			a.settingRow("config", "Configuration", func() { a.pathValue(a.globalDir()) }, a.openAction("Open", a.globalDir())...)
+			for _, f := range []struct{ key, name, path string }{
+				{"sessions", "Conversations", sessions}, {"logs", "Logs", logs}, {"config", "Configuration", a.globalDir()},
+			} {
+				a.aboutRow(f.key, f.name, func() { a.pathValue(f.path).Style(style.TextColor(a.look.text2)) }, a.openAction("Open", f.path)...)
+			}
 		})
+	})
+}
+
+// aboutRow builds a row of About: its name, its value on one line, and its
+// actions, each centered on the row, so a row with a button and one without
+// hold their text at one height.
+func (a *App) aboutRow(key, name string, value func(), actions ...rowAction) {
+	ui.Row().Key(key).Group().Style(style.MinHeight(settingRowHeight), style.Gap(gapLoose*2), style.Align(style.Center)).Children(func() {
+		ui.Text(name).Style(style.FontSize(sizeUI), style.Width(settingRowName), style.NoShrink(true), style.SingleLine(true))
+		ui.Row().Style(style.Grow(1), style.MinWidth(0)).Children(value)
+		a.rowActions(key, a.look.muted, actions)
 	})
 }
 

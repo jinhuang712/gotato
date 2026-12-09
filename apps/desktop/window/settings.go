@@ -121,7 +121,10 @@ func (a *App) settingsPageView(page int) {
 func (a *App) sections(page int) ui.Element {
 	return ui.Column().Style(s.Gap(settingsSectionGap)).Children(func() {
 		for i, sec := range a.sectionsOf(page) {
-			ui.Column().Key(sec.key).Children(func() {
+			// A page with no head opens on a block, whose edge, not its first
+			// row's text, keeps settingsTitleGap under the title.
+			first := i == 0 && sec.name == ""
+			ui.Column().Key(sec.key).Style(s.When(func() bool { return first }, s.Margin(settingsRowInset, 0, 0, 0))).Children(func() {
 				if sec.name != "" {
 					a.sectionHead(sec).Style(s.When(func() bool { return i == 0 }, s.Margin(settingsHeadLead, 0, 0, 0)))
 				}
@@ -188,6 +191,13 @@ func (a *App) group(key string, rows func()) {
 	ui.Column().Key(key).Dividers(s.Rule{Width: 1, Color: a.look.line}).Children(rows)
 }
 
+// settingsBlock builds rows of a page of Settings that belong together in a
+// filled block, as Models holds its own: no line parts two rows, and room
+// parts the blocks.
+func (a *App) settingsBlock(key string, rows func()) {
+	a.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, rowEnd, blockInset, rowStart)).Children(rows)
+}
+
 // settingRow builds one row of a group: its name on the left, what body
 // builds on the right, and its actions at the end, muted until the pointer
 // is on the row. The name and the first line of the value share a baseline.
@@ -195,7 +205,7 @@ func (a *App) settingRow(key, name string, body func(), actions ...rowAction) ui
 	return ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
 		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
+			ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.MaxLines(2))
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose)).Children(body)
 			a.rowActions(key, a.look.muted, actions)
 		})
@@ -226,7 +236,7 @@ func (a *App) controlRow(key, name string, control func()) {
 	ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Center)).
 		Children(func() {
-			ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
+			ui.Text(name).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
 			ui.Row().Style(s.NoShrink(true)).Children(control)
 		})
 }
