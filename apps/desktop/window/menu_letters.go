@@ -105,8 +105,12 @@ func (it *letterItem) Radio(on bool) *letterItem {
 	return it
 }
 
-// letter is the capital that shows an entry's key at the end of its row.
+// letter is the capital or the digit that shows an entry's key at the end
+// of its row.
 func (it *letterItem) letter() string {
+	if it.key >= ui.Key0 && it.key <= ui.Key9 {
+		return string(rune('0' + it.key - ui.Key0))
+	}
 	return string(rune('A' + it.key - ui.KeyA))
 }
 

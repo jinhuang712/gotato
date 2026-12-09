@@ -96,3 +96,13 @@ func TestTheSizesOfACardAreRadioEntries(t *testing.T) {
 		t.Errorf("radio entries %q, checked %q", radios, checked)
 	}
 }
+
+// An entry whose key is a digit shows that digit, as one whose key is a
+// letter shows its capital.
+func TestAnEntryShowsItsDigit(t *testing.T) {
+	for key, want := range map[ui.Key]string{ui.Key1: "1", ui.Key9: "9", ui.Key0: "0", ui.KeyA: "A", ui.KeyZ: "Z"} {
+		if got := (&letterItem{key: key}).letter(); got != want {
+			t.Errorf("letter of %v = %q, want %q", key, got, want)
+		}
+	}
+}
