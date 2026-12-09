@@ -21,7 +21,7 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 		t.Fatalf("New read %+v", got)
 	}
 	a.settingsShown.Set(true)
-	a.settingsPage.Set(pageGeneral)
+	a.settingsPage.Set(pageAppearance)
 	tt := ui.NewTester(a.View, rigWidth, rigHeight)
 	for _, label := range []string{"Dark", "Large", "Wrap"} {
 		if err := tt.Click(label); err != nil {
@@ -42,7 +42,7 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 func TestShortcutsDrawOneCapPerKey(t *testing.T) {
 	a := sampleApp()
 	a.settingsShown.Set(true)
-	a.settingsPage.Set(pageGeneral)
+	a.settingsPage.Set(pageKeymap)
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
 	for _, key := range []string{"⌘", "N", "⇧", "↩", "esc"} {

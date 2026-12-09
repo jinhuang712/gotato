@@ -32,17 +32,18 @@ const (
 )
 
 // The pages of the Settings view, in order: the models and when their
-// conversations compact, what the Agent is given, how the window looks and
+// conversations compact, what the Agent is given, how the window looks,
 // what its keys do, and the Daemon.
 const (
 	pageModels = iota
 	pageAgent
-	pageGeneral
+	pageAppearance
+	pageKeymap
 	pageAdvanced
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Agent", "General", "Advanced"}
+var settingsPages = []string{"Models", "Agent", "Appearance", "Keymap", "Advanced"}
 
 // The sizes of the sections of a page, in points.
 const (
@@ -56,7 +57,8 @@ const (
 )
 
 // settingsSection is a part of a page of Settings: its icon and name over
-// the groups body builds.
+// the groups body builds. A section with no name has no head, as one that
+// is the whole of its page and would repeat its title.
 type settingsSection struct {
 	key  string
 	icon *ui.SVG
@@ -72,8 +74,10 @@ func (a *App) sectionsOf(page int) []settingsSection {
 		return []settingsSection{{"compaction", iconCompaction, "Compaction", a.compactionPage}}
 	case pageAgent:
 		return []settingsSection{{"rules", iconRules, "Rules", a.rulesPage}, {"skills", iconSkills, "Skills", a.skillsPage}}
-	case pageGeneral:
-		return []settingsSection{{"appearance", iconTheme, "Appearance", a.appearancePage}, {"shortcuts", iconKeys, "Shortcuts", a.shortcutsPage}}
+	case pageAppearance:
+		return []settingsSection{{key: "appearance", body: a.appearancePage}}
+	case pageKeymap:
+		return []settingsSection{{key: "keymap", body: a.shortcutsPage}}
 	default:
 		return []settingsSection{{"daemon", iconDaemon, "Daemon", a.daemonPage}}
 	}
@@ -113,25 +117,27 @@ func (a *App) settingsPageView(page int) {
 		a.settingsColumn(ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))).Children(func() {
 			a.pageTitle(page)
 			a.modelsPage()
-			a.sections(page).Style(s.NoShrink(true), s.Margin(settingsSectionGap, 0, 0, 0))
+			a.sections(page).Style(s.NoShrink(true), s.Margin(settingsSectionGap-settingsHeadLead, 0, 0, 0))
 		})
 		return
 	}
 	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 		a.settingsColumn(ui.Column()).Children(func() {
 			a.pageTitle(page)
-			a.sections(page).Style(s.Margin(settingsHeadLead, 0, 0, 0))
+			a.sections(page)
 		})
 	})
 }
 
 // sections builds the sections of page, an index of settingsPages, one
-// under the other.
+// under the other. The first head stands settingsHeadLead lower.
 func (a *App) sections(page int) ui.Element {
 	return ui.Column().Style(s.Gap(settingsSectionGap)).Children(func() {
-		for _, sec := range a.sectionsOf(page) {
+		for i, sec := range a.sectionsOf(page) {
 			ui.Column().Key(sec.key).Children(func() {
-				a.sectionHead(sec)
+				if sec.name != "" {
+					a.sectionHead(sec).Style(s.When(func() bool { return i == 0 }, s.Margin(settingsHeadLead, 0, 0, 0)))
+				}
 				ui.Column().Style(s.Gap(settingsGroupGap)).Children(sec.body)
 			})
 		}
@@ -139,8 +145,8 @@ func (a *App) sections(page int) ui.Element {
 }
 
 // sectionHead builds the head of a section: its icon and its name.
-func (a *App) sectionHead(sec settingsSection) {
-	ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, 0, settingsHeadGap, 0)).Children(func() {
+func (a *App) sectionHead(sec settingsSection) ui.Element {
+	return ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, 0, settingsHeadGap, 0)).Children(func() {
 		ui.Icon(sec.icon).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(a.look.text2))
 		ui.Text(sec.name).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
 	})

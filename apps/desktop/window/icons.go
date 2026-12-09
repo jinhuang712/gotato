@@ -48,5 +48,5 @@ var (
 	iconTheme      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`)
 	iconKeys       = icon(`<rect x="1.9" y="4" width="12.2" height="8.6" rx="2"/><path d="M4.9 7h.01M8 7h.01M11.1 7h.01M5.6 9.9h4.8"/>`)
 	iconDaemon     = icon(`<rect x="2.5" y="2.8" width="11" height="4.4" rx="1.5"/><rect x="2.5" y="8.8" width="11" height="4.4" rx="1.5"/><path d="M5 5h.01M5 11h.01"/>`)
-	pageIcons      = [...]*ui.SVG{iconModels, iconAgent, iconSettings, iconDaemon}
+	pageIcons      = [...]*ui.SVG{iconModels, iconAgent, iconTheme, iconKeys, iconDaemon}
 )

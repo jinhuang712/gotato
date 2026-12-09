@@ -124,7 +124,7 @@ func TestSnapshotZoomed(t *testing.T) {
 	p.Zoom = 1.5
 	a.prefs.Set(p)
 	snap(t, "conversation-zoomed", snapWidth, snapHeight, a.View)
-	s := settingsApp(pageGeneral, new([]string), new([]string))
+	s := settingsApp(pageAppearance, new([]string), new([]string))
 	p = s.prefs.Peek()
 	p.Zoom = 2
 	s.prefs.Set(p)
@@ -135,7 +135,7 @@ func TestSnapshotZoomed(t *testing.T) {
 // names, so that every segment of a control shows whole on the page.
 func TestSettingsMakeRoom(t *testing.T) {
 	for _, z := range []float32{1, 1.75, 2} {
-		a := settingsApp(pageGeneral, new([]string), new([]string))
+		a := settingsApp(pageAppearance, new([]string), new([]string))
 		p := a.prefs.Peek()
 		p.Zoom = z
 		a.prefs.Set(p)

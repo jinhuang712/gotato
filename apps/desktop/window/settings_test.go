@@ -50,12 +50,12 @@ func TestEscapeLeavesSettings(t *testing.T) {
 	r := newRig(t)
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	if !r.shows("General") {
+	if !r.shows("Keymap") {
 		t.Fatalf("Settings do not show: %q", r.tt.Texts())
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.settingsShown.Peek() || r.shows("General") {
+	if r.app.settingsShown.Peek() || r.shows("Keymap") {
 		t.Errorf("Escape left Settings open")
 	}
 }
