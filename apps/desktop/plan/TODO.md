@@ -34,6 +34,15 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: cards for MCP servers and sub-agents once the harness has them, and plugins among the extensions.
 - **For**: [CP10: Inspection](ROADMAP.md#cp10-inspection), [F5.4: Session overview and progress](../features/F5-inspection.md#f54-session-overview-and-progress).
 
+### [P2][DISCUSSION] How Settings look
+
+- **Asked for (2026-12-09, the maintainer)**: a new design of the whole Settings view, which starts once the zoom is closed. A choice of how the window looks, such as a size or the theme, shows a small SVG picture of each choice rather than its name in words.
+- **Today**: 7 pages in a list beside the page, each page a table of rows with a name on the left and a value or a control on the right; the choices of Appearance are words in segmented controls. The whole window zooms with its keys and the View menu since 2026-12-09, and the page has no control for it ([F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)).
+- **Open**: what of today's view fails the person; the frame of the view and of its pages; which choices get a picture; whether the conversation's text size stays beside the zoom or the two become one, and what else Appearance holds.
+- **Not yet verified**: the light theme and the zoom as a person sees them on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
+- **Next**: the maintainer says what fails; the looks then come side by side on one sheet, one question at a time.
+- **For**: [CP11: Settings](ROADMAP.md#cp11-settings), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
+
 ### [P2][DISCUSSION] What references and quotes cover, and how they look
 
 - **Decided (2026-12-08, the maintainer)**: what a reply refers to, a message of the person quoted, a reply quoted and an annotation of the person's are one feature of how the window draws a conversation. It lands as one piece, and the files in the composer do not wait for it.
@@ -45,15 +54,6 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Open, the look**: one look for all of them in the sentence, in the composer and once sent, and what a click does, which is also open for a path alone ([I18: A path in the conversation cannot be clicked](ISSUES.md#i18-a-path-in-the-conversation-cannot-be-clicked)).
 - **Next**: the maintainer says what an annotation is; the looks then come side by side on one sheet.
 - **For**: [CP15: References and quotes](ROADMAP.md#cp15-references-and-quotes), [F1.10: References and quotes](../features/F1-conversation.md#f110-references-and-quotes).
-
-### [P2][DISCUSSION] How the window zooms, and what Appearance holds
-
-- **Decided (2026-12-09, the maintainer)**: a zoom scales the whole window, and it is not a mere enlargement: the window makes room for the conversation as the zoom leaves it fewer points. It is built ([F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)).
-- **Today**: Appearance has 3 controls (the theme, the conversation's text size in 3 steps, whether code wraps), and the text size changes the conversation alone. The zoom has keys and menu items and no control on the page.
-- **Open**: whether the text size stays beside the zoom or the two become one, and what else Appearance holds.
-- **Not yet verified**: the light theme and the zoom as a person sees them on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
-- **Next**: settle how the text size relates to the zoom.
-- **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
 
 ### [P2][DISCUSSION] Which icons the tips and notices get
 

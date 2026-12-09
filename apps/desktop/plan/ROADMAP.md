@@ -10,7 +10,7 @@ Each checkpoint is one feature group or area of the window, a small step that la
 - **Design waits for logic (2026-12-02):** a discussion that designs a part of the window is taken after the harness logic its checkpoint rests on, one at a time and in its order.
 - **Toolkit (2026-12-09):** the window is drawn with the retained views of MyGo `v1.0.0-beta.9`, since 1.0 keeps nothing of the views it was built on; it moved there from `v1.0.0-beta.4` with no change to its code, and its 396 offscreen renders are the same apart from what changes at each run. It moves to 1.0 once that is published, and a person is yet to work in the moved window on a lit screen ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
 - **Measure:** every change to the window runs its offscreen tests and, after a change to the instruction, a tool, the Context or the stream, the live smoke test; a checkpoint ends with the measures its line names; the release runs the comparisons. A failure met in daily use becomes a test before it is fixed.
-- **Next:** the open designs of the window, which the maintainer put before the install on 2026-12-08: those of [CP9: Sessions and folders](#cp9-sessions-and-folders) and [CP10: Inspection](#cp10-inspection), then the other areas in their order. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
+- **Next:** the new design of Settings, which the maintainer put right after the zoom on 2026-12-09 ([CP11: Settings](#cp11-settings)); then the open designs of the window, which the maintainer put before the install on 2026-12-08: those of [CP9: Sessions and folders](#cp9-sessions-and-folders) and [CP10: Inspection](#cp10-inspection), then the other areas in their order. An item that comes up is placed in a checkpoint before it is started, and one that waits for the maintainer is passed over until the maintainer acts.
 
 ---
 
@@ -269,8 +269,9 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 A person changes what the agent may use without editing a file by hand. The MCP page follows the harness's CP9: MCP servers.
 
-**Delivers** (4):
+**Delivers** (5):
 
+- [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09.
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP page.
 - The web search in Settings: a key for a search service, and the search turned off, which are two files today.
 - Rules and skills read and changed in the window, a skill turned on or off among it, with the folder on disk still one click away.
@@ -313,7 +314,7 @@ How the whole window looks and scales, after the areas above have their shapes.
 
 **Delivers** (4):
 
-- [How the window zooms, and what Appearance holds](TODO.md#p2discussion-how-the-window-zooms-and-what-appearance-holds): the whole window zooms and makes room since 2026-12-09; how the text size relates to it is open.
+- ✅ The whole window zooms and makes room for the conversation, since 2026-12-09 ([F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)); how Appearance offers it is part of [How Settings look](TODO.md#p2discussion-how-settings-look).
 - [Which icons the tips and notices get](TODO.md#p2discussion-which-icons-the-tips-and-notices-get)
 - [What the logo looks like](TODO.md#p2discussion-what-the-logo-looks-like)
 - ✅ The prototype's README says since 2026-12-08 that the window and the spec are ahead of its pages.
