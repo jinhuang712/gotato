@@ -12,6 +12,14 @@ Open design discussions and future ideas for Gotato Runtime. Concrete tasks, def
 - found: in the maintainer's reading of the open work on 2026-12-08
 - related: [F5: Compaction](../FEATURES.md#f5-compaction)
 
+### [P2][DISCUSSION] Three layers from the top down: a Session, many Sessions and the window
+
+- description: On 2026-12-09 the maintainer stated the architecture from the top down: the runtime is the smallest unit, one Session; the harness is the platform that composes N Sessions; the desktop app carries the UI; and no layer depends on one above it. Today [063: The tree is cut by units](decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md) cuts six units, each usable without those above it, and four tests hold the imports (`models/boundary_test.go`, `core/layering_test.go`, `harness/boundary_test.go`, `apps/desktop/boundary_test.go`). Two points are open. First, the runtime is more than one Session today: `runtime/host` hosts many Sessions on many instances, with their admission, drain and fork, while the composition of Sessions (sub-agents, messages between Sessions) is planned for the harness ([F2.9: Multi-agent orchestration](../../harness/features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)); open is whether hosting N independent Sessions stays in the runtime and only their composition goes to the harness, or the line moves. Second, the tests see imports and not concepts: a field, an Event or a call added to a lower layer for the window alone passes them, and `harness/boundary_test.go` still lists 3 files that reach past `host.Runner` into the store. Open is how such a reverse dependency of concepts is caught, and whether the principle becomes a decision and a line of AGENTS.md.
+- created: 2026-12-09
+- status: open
+- found: in the maintainer's statement of the architecture on 2026-12-09
+- related: [063: The tree is cut by units](decisions/063-the-tree-is-cut-by-units-and-the-model-layer-stands-alone.md), [050: Each package is one layer](decisions/050-each-package-is-one-layer-named-for-its-job.md)
+
 ## Ideas & deferred
 
 ### [P3][IDEA] Operators see little of an instance

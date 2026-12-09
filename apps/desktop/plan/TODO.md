@@ -77,6 +77,18 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 - **Next**: the maintainer names what feels wrong on a lit screen, where none of it has been seen yet ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)), and each motion is then changed one at a time.
 - **For**: [CP4: The window on a lit screen](ROADMAP.md#cp4-the-window-on-a-lit-screen), [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations), [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls).
 
+### [P2][DISCUSSION] How a reply shows an image, a chart or a file in its place
+
+- **Asked for (2026-12-09, the maintainer)**: a dynamic UI, in which a reply puts an image, a chart or the original text of a file into the conversation by a marker of a fixed form, and the window draws that object where the marker stands.
+- **Today**: a reply streams as Markdown with its code highlighted ([F1: Conversation](../features/F1-conversation.md)). An image stands only over a message of the person, and a reply that names a file by its mark shows `[Image #1]` as the model wrote it.
+- **Open, the form**: a marker in the reply's text, such as a fenced block or a tag with a kind and a source, or a tool call that the window draws.
+- **Open, the kinds**: which come first among an image, a chart, the lines of a file, a diff and a table, and what each takes: a path with lines, a reference to a Tool Result, or the data itself.
+- **Open, who teaches the model**: the harness, whose instruction the model reads, with a Client that says what it can draw, so `gotato-run` and a server still read plain text ([Three layers from the top down](../../../docs/runtime/plan/TODO.md#p2discussion-three-layers-from-the-top-down-a-session-many-sessions-and-the-window)).
+- **Open, the rest**: what a Client that cannot draw a kind shows, what the Record keeps (the marker, not the drawn object), and a marker that names a file outside the Workspace.
+- **Overlaps**: the idea [A tool that prints a text into the conversation as it is](#p2idea-a-tool-that-prints-a-text-into-the-conversation-as-it-is), which this discussion may absorb, and "who marks a reference" in [What references and quotes cover, and how they look](#p2discussion-what-references-and-quotes-cover-and-how-they-look).
+- **Next**: settle the form of the marker and the first kinds; the looks then come side by side on one sheet.
+- **For**: no checkpoint yet; the nearest is [CP15: References and quotes](ROADMAP.md#cp15-references-and-quotes).
+
 ### [P2][IDEA] A tool that prints a text into the conversation as it is
 
 - **Idea**: a tool an Agent calls to put a text it wants shown into the conversation as it is, such as a part of a file or of a command's output. The person then reads the original, and the model writes none of it again in its reply.

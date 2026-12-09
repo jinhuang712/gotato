@@ -84,6 +84,18 @@ The backend comes first.
 - **Next**: what is open and proposed above, with the first message between two Sessions.
 - **For**: [CP11: Many agents](ROADMAP.md#cp11-many-agents); the rest is built with [CP14: Events and notices](ROADMAP.md#cp14-events-and-notices).
 
+### [P2][DISCUSSION] Which work a sub-agent takes, and how it stays easy to use
+
+- **Asked for (2026-12-09, the maintainer)**: sub-agents that are easy to use in most cases, such as a task that takes long, a long piece of work, a fetch of a page and a web search.
+- **Today**: `spawn_agent`, `send_message` and `read_agent` are designed and not built ([F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration)). A long command runs as a background task of the shell ([F3.4: Shell](../features/F3-tools.md#f34-shell)). `web_search` and `web_fetch` return their pages into the Session itself, about 12 KB a search ([F3.12: Search and read the web](../features/F3-tools.md#f312-search-and-read-the-web)). A fork that reads a large file or an image is an idea ([Read a large file or an image in a fork](#p2idea-read-a-large-file-or-an-image-in-a-fork)).
+- **Open, the cases**: which work goes to a sub-agent by default and which the Session keeps: a task that takes long, a search with the pages it reads, a sweep of many files, a log.
+- **Open, who decides**: the model through the description of `spawn_agent`, a tool that runs in a sub-agent by itself (a search whose pages a sub-agent reads and condenses), or the person.
+- **Open, the start**: a fresh sub-agent with a brief, or a fork of the Session that reads its prefix from the cache, chosen by the kind of work.
+- **Open, a long sub-agent**: how it reports its progress, whether the Session waits for it or goes on, how its end wakes the Session, and what the window shows of it.
+- **Open, the cost**: a sub-agent's cold start and its brief against the Context it saves ([How the Context grows more slowly](#p2discussion-how-the-context-grows-more-slowly)).
+- **Next**: settle the cases and how each is measured, before the tests of [CP11: Many agents](ROADMAP.md#cp11-many-agents) are written.
+- **For**: [CP11: Many agents](ROADMAP.md#cp11-many-agents), [F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration), [F3.12: Search and read the web](../features/F3-tools.md#f312-search-and-read-the-web).
+
 ## Deferred discussions
 
 Each waits for a measurement or for the checkpoint that takes it.

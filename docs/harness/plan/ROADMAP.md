@@ -434,9 +434,10 @@ The front page promises pluggable extensions and hot reload: a developer adds a 
 
 Sub-agents and helper Sessions share one process and its pools, which is where a light harness pays off most.
 
-**Delivers** (6):
+**Delivers** (7):
 
 - [F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration), whose tests come before the tools.
+- The discussion [Which work a sub-agent takes, and how it stays easy to use](TODO.md#p2discussion-which-work-a-sub-agent-takes-and-how-it-stays-easy-to-use), settled before those tests.
 - The idea [Read a large file or an image in a fork](TODO.md#p2idea-read-a-large-file-or-an-image-in-a-fork).
 - [F3.3: Protocol tools](../features/F3-tools.md#f33-protocol-tools): `spawn_agent`, `send_message` and `read_agent`.
 - [F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions): a lifecycle beyond running and idle, and the timeline of `update_session` once the runtime's [I3](../../runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) persists mid-Run events.
