@@ -332,7 +332,8 @@ The Context's budgets count at the provider's rate, and a long Session stays lea
 - ✅ A soft ceiling of 400K tokens for a model priced alike at every size, and an idle Session kept warm as long as its prompt cache ([F5.5.6: Past the soft ceiling](../FEATURES.md#f556-past-the-soft-ceiling), [F5.5.3: When idle](../FEATURES.md#f553-when-idle)). What the model still knows after such a compaction is not measured on a real model.
 - ✅ A soft ceiling worked out from cost and use, which the harness suggests to the person since 2026-12-08 ([F4.7: A suggested size to compact at](../../harness/features/F4-configuration.md#f47-a-suggested-size-to-compact-at)).
 - ✅ Compaction by code and the model together, as the maintainer chose on 2026-12-08: code keeps the conversation and a reference for the work, and the Agent's model writes what the work found ([F5.1.3: What a Segment keeps](../FEATURES.md#f513-what-a-segment-keeps), [F5.1.4: The Recap](../FEATURES.md#f514-the-recap)). Played with a real model.
-- [How compaction improves in the long term](TODO.md#p2discussion-how-compaction-improves-in-the-long-term)
+- ✅ A talk that compacts and merges in the harness's light evaluation since 2026-12-09, the task `long-talk`, which reads the compactions, the merges, the cost of the Recaps and how often the Agent reads the Record back, so each change of compaction is measured against its base ([F5.2.3: A Recap of the Recaps](../FEATURES.md#f523-a-recap-of-the-recaps)).
+- [How compaction improves in the long term](TODO.md#p2discussion-how-compaction-improves-in-the-long-term): the three steps after that measure.
 
 **Exit criteria:**
 

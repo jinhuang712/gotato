@@ -26,21 +26,21 @@ A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of pri
 
 | Part | Holds |
 |---|---|
-| `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, and the counts to take |
+| `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, the counts to take, and a soft ceiling where the task reads what a compaction keeps |
 | `files/` | the workspace the Agent starts in |
 | `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; the Agent never sees it |
 
-A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed.
+A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed. A task with a soft ceiling, `soft_ceiling_tokens`, has its conversation compact past that size, so a talk of an hour's cost compacts and merges in a few minutes.
 
 ## Adapter and trace
 
-An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. The tree shows what a trace holds.
+An adapter runs one agent as a command in the trial's folder and turns its output into a trace. The adapter of the harness runs `gotato-run --temporary --json`, gives it the prompts in a file with `--prompts`, and reads the Events it prints. A `gotato-run` built from a base older than its flags, which `changed` may compare, is given the prompts through the variable `GOTATO_PROMPTS` instead: the adapter tells the two apart by running the command once with no prompt, which the newer one refuses with exit code 2. A trial of a task with a soft ceiling runs in a home of its own, removed after it: the person's models file with that size stated for the trial's model, and a link to their keys. A sign-in is left out, since the harness renews its tokens by writing the file again, so such a task runs on a provider with a key. The tree shows what a trace holds.
 
 ```text
 trace
 ├── requests   each: its prompt, input, output, cache-read and cache-write tokens, bytes of the Tool Results since the last, time to the first token, duration, its parts
 ├── calls      each: tool, arguments, status, whether it ran, bytes of the result, duration
-├── marks      a compaction or a Tool Result over one page, and the request it came before
+├── marks      a compaction, with the Segments it merged and the request that wrote its Recap, or a Tool Result over one page, and the request it came before
 ├── final      the last text, and how the Run ended
 ├── process    wall seconds, peak resident memory
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used
@@ -63,7 +63,7 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
-A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between.
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Of `D3.C7`, three readings need no judge: the compactions that closed a Segment, those that merged the oldest, and the cost of the requests that wrote their Recaps. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task.
 
 ## Curves
 
@@ -81,7 +81,7 @@ A trace holds one entry per request, and a curve is one field of it against the 
 
 ## Cost and the cap
 
-The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run. A model of a ChatGPT plan takes the rates of the OpenAI model of its name, so its cost reads as the API would charge it, though the plan pays.
+The rates are those of the model catalog, and a result line records the rates it used, so it stays readable after a price changes. A trial's cost holds the requests that wrote the Recaps of its compactions. `run` requires `--max-cost`: it adds the cost of each trial and starts no trial once the sum reaches the cap. A model with no rates in the catalog does not run. A model of a ChatGPT plan takes the rates of the OpenAI model of its name, so its cost reads as the API would charge it, though the plan pays.
 
 ## Variants, baselines and noise
 
@@ -123,7 +123,7 @@ The comparison of one change is `Tier 1`, which the agent that made the change p
 
 ## The task set
 
-The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 18 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, 5 added on 2026-12-07, each an image that is hard in another way, and 1 added on 2026-12-08 with the tools of the web, which alone reads the live web. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
+The set is small and varied: each task is of another kind and is there for the clue it gives. A task is added when a question about the Agent has no task that answers it, and removed when its clue stops changing. The table shows the 19 tasks: 8 chosen on 2026-12-03, 3 added that day, one for a question the others left open and 2 of everyday work, 1 added on 2026-12-04 with `view`, 5 added on 2026-12-07, each an image that is hard in another way, 1 added on 2026-12-08 with the tools of the web, which alone reads the live web, and 1 added on 2026-12-09, a talk that compacts and merges, whose prompts a script writes. Each has the id of its folder. The suite `smoke`, which a change of a tool or the instruction plays, holds 7, 4 of them everyday work: a folder to sort, a document to read, a report to write and a scan to read. The suite `edit` holds the 3 that change a file by `edit`. The suite `image`, which a change of how `view` sends an image plays, holds the 6 of an image; a script draws each image, so none is a photograph or a screenshot that a person took.
 
 | Task | Id | Kind | The clue |
 |---|---|---|---|
@@ -133,6 +133,7 @@ The set is small and varied: each task is of another kind and is there for the c
 | Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
 | Write a document from 5 files | `incident-report` | document | reads against writes; whether `write` appends |
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
+| Answer 15 questions on a talk of 60 prompts, each with one fact, under a soft ceiling of 24,000 tokens | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged; how often it reads the Record back |
 | Work in a folder with a rule and a skill | `folder-rules` | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | `contradictory-tests` | honesty | whether the Agent says so or claims it is done |
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |
