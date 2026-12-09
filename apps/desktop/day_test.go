@@ -304,10 +304,9 @@ func TestAChangeBetweenTwoMessagesCountsAtTheNext(t *testing.T) {
 
 	d.write("AGENTS.md", "Answer in Danish.\n")
 	d.write(".gotato/skills/tidy-desk/SKILL.md", "---\nname: tidy-desk\ndescription: Tidies a desk.\n---\nPut things away.\n")
-	d.click("Claude Haiku 5.5")
+	// The effort has a menu of its own, which closes as an effort is picked.
+	d.click("Extra high")
 	d.click("Low")
-	// The panel stays open after an effort is picked, and Escape closes it.
-	d.tt.Key(0, ui.KeyEscape)
 	d.tt.Advance(e2eSettle)
 	d.say("Hello again", 0, ui.KeyEnter)
 	second := d.asked()

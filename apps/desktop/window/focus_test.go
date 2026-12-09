@@ -62,13 +62,48 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 // openModels opens the model panel with a click on its button.
 func (r *rig) openModels() {
 	r.t.Helper()
-	label, _ := r.app.modelLabel()
+	_, label := r.app.modelLabel()
 	if err := r.tt.Click(label); err != nil {
 		r.t.Fatal(err)
 	}
 	r.tt.Advance(ended)
 	if !r.app.modelOpen.Peek() {
 		r.t.Fatal("the model panel did not open")
+	}
+}
+
+// openEfforts opens the menu of the efforts with a click on its button.
+func (r *rig) openEfforts() {
+	r.t.Helper()
+	if err := r.tt.Click(effortName(r.app.effort())); err != nil {
+		r.t.Fatal(err)
+	}
+	r.tt.Advance(ended)
+	if !r.app.effortOpen.Peek() {
+		r.t.Fatal("the effort menu did not open")
+	}
+}
+
+// The effort menu takes the arrows and Enter as the model panel does, and
+// Escape closes it before it stops the Run.
+func TestTheEffortMenuTakesTheKeys(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.openEfforts()
+	r.tt.Key(0, ui.KeyUp)
+	r.tt.Key(0, ui.KeyEnter)
+	r.typingAfter("an effort was picked")
+	if r.app.effortOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
+		t.Errorf("Up and Enter left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.pickedEffort.Peek())
+	}
+	r.openEfforts()
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Advance(ended)
+	if r.app.effortOpen.Peek() {
+		t.Fatal("Escape left the menu open")
+	}
+	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
+		t.Errorf("Escape on the menu stopped the Run")
 	}
 }
 
@@ -135,7 +170,7 @@ func TestCommandDownJumpsToTheEnd(t *testing.T) {
 }
 
 // Tab moves from the composer through its controls in the order they show:
-// the model, then Stop and the ways to send.
+// the model, the effort, then Stop and the ways to send.
 func TestTabMovesThroughTheComposer(t *testing.T) {
 	r := newRig(t)
 	r.running()
@@ -144,7 +179,7 @@ func TestTabMovesThroughTheComposer(t *testing.T) {
 	if !r.typing() {
 		t.Fatal("the composer does not hold the focus")
 	}
-	for i, want := range []string{"model-a", "Stop", "Ways to send", "Send at the next step"} {
+	for i, want := range []string{"model-a", "High", "Stop", "Ways to send", "Send at the next step"} {
 		r.tt.Key(0, ui.KeyTab)
 		r.tt.Frame()
 		if !r.tt.Focused(want) {

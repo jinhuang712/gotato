@@ -329,13 +329,13 @@ func TestAButtonAnswersHoverAndPress(t *testing.T) {
 	}
 }
 
-// The model panel opens from its button over its time, and the effort's
-// thumb slides to the effort chosen.
-func TestThePanelOpensAndTheThumbSlides(t *testing.T) {
+// The effort menu opens from its button over its time, and closes back into
+// it as an effort is picked.
+func TestTheEffortMenuOpensAndClosesOnAPick(t *testing.T) {
 	r := newRig(t)
-	at, _ := r.tt.Find("model-a")
-	f := newFilm(t, r.tt, "panel", ui.Rect{X: at.X - padControl*3, Y: at.Y - padControl, W: selectorWidth + panelGap*4, H: rigHeight / 3})
-	if err := r.tt.Click("model-a"); err != nil {
+	at, _ := r.tt.Find("High")
+	f := newFilm(t, r.tt, "efforts", ui.Rect{X: at.X - padControl*3, Y: at.Y - padControl, W: effortWidth + panelGap*4, H: rigHeight / 3})
+	if err := r.tt.Click("High"); err != nil {
 		t.Fatal(err)
 	}
 	f.roll(filmFrames / 2)
@@ -343,10 +343,8 @@ func TestThePanelOpensAndTheThumbSlides(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.roll(filmFrames / 2)
-	r.tt.Key(0, ui.KeyEscape)
-	f.roll(filmFrames / 2)
 	f.save()
-	if r.app.modelOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
-		t.Errorf("the panel is open %v with the effort %q", r.app.modelOpen.Peek(), r.app.pickedEffort.Peek())
+	if r.app.effortOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
+		t.Errorf("the menu is open %v with the effort %q", r.app.effortOpen.Peek(), r.app.pickedEffort.Peek())
 	}
 }

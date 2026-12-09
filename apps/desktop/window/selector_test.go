@@ -8,27 +8,37 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// The selector shows the efforts of the chosen model, and none for a model
-// that takes none; the Prompt then names no effort.
-func TestTheSelectorShowsTheModelsOwnEfforts(t *testing.T) {
+// The effort has a button of its own, whose menu lists only the efforts of
+// the chosen model, and picking one closes it. The model's panel holds no
+// effort. A model that takes none has no effort button, and the Prompt then
+// names no effort.
+func TestTheEffortMenuListsTheModelsOwnEfforts(t *testing.T) {
 	r := newRig(t)
 	r.openModels()
-	if !r.shows("Low") || !r.shows("Effort") {
-		t.Fatalf("model-a's panel shows %q, want its efforts", r.tt.Texts())
+	if r.shows("Low") {
+		t.Errorf("the model's panel shows %q, want no effort", r.tt.Texts())
 	}
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Advance(ended)
+	r.openEfforts()
+	if !r.shows("Low") || r.shows("Medium") {
+		t.Fatalf("model-a's efforts show %q, want Low and High alone", r.tt.Texts())
+	}
+	if err := r.tt.Click("Low"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Advance(ended)
+	if r.app.effortOpen.Peek() || r.app.effort() != "low" {
+		t.Errorf("picking Low left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.effort())
+	}
+	r.openModels()
 	if err := r.tt.Click("model-b"); err != nil {
 		t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if name, effort := r.app.modelLabel(); name != "model-b" || effort != "" {
-		t.Errorf("label = %q %q, want model-b with no effort", name, effort)
+	if r.shows("Low") || r.shows("High") {
+		t.Errorf("model-b, which takes no effort, shows %q", r.tt.Texts())
 	}
-	r.openModels()
-	if r.shows("Effort") || r.shows("High") {
-		t.Errorf("model-b's panel shows %q, want no effort", r.tt.Texts())
-	}
-	r.tt.Key(0, ui.KeyEscape)
-	r.tt.Advance(ended)
 	r.say("hello", 0)
 	r.until("the prompt reaches the Daemon", func() bool {
 		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1
@@ -73,5 +83,26 @@ func TestThePanelGroupsByProvider(t *testing.T) {
 	}
 	if got := r.app.modelName("two"); got != "Two" {
 		t.Errorf("modelName(two) = %q, want Two", got)
+	}
+}
+
+// The model's button names the provider before the model, also when one
+// provider alone is connected, and the model alone when the catalog knows
+// no provider of it.
+func TestTheButtonNamesTheProvider(t *testing.T) {
+	r := newRig(t)
+	if p, name := r.app.modelLabel(); p != "" || name != "model-a" {
+		t.Errorf("label = %q %q, want model-a with no provider", p, name)
+	}
+	if r.shows("/") {
+		t.Errorf("the footer shows %q, want no slash without a provider", r.tt.Texts())
+	}
+	c := r.app.catalog.Peek()
+	c.Models = []contract.ModelInfo{{ID: "a/one", Name: "One", Provider: "Alpha", Efforts: []string{"high"}}}
+	c.DefaultModel = "a/one"
+	r.app.catalog.Set(c)
+	r.tt.Frame()
+	if !r.shows("Alpha") || !r.shows("/") || !r.shows("One") {
+		t.Errorf("the footer shows %q, want Alpha / One", r.tt.Texts())
 	}
 }

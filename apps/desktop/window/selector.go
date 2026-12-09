@@ -22,21 +22,24 @@ const (
 	menuRow = 30
 )
 
-// modelButton builds the control that names the model and effort of the next
-// Run, and the panel that changes them.
+// providerWidth is the most room the provider's name takes in the model's
+// button, in points; a longer name is cut.
+const providerWidth = 120
+
+// modelButton builds the control that names the model of the next Run after
+// its provider, and the panel that changes it. The button is its words, with
+// no chevron: the ground under the pointer says it opens.
 func (a *App) modelButton() {
-	b := ui.ButtonBase().Key("model").Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeUI), style.When(a.modelOpen, style.Background(a.look.fill)), ground).Tooltip("Model and effort")
+	b := footerButton("model", a.modelOpen).Tooltip("Model")
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.Text(func() string {
-				name, _ := a.modelLabel()
-				return name
-			}).Style(style.TextColor(a.look.text2), style.SingleLine(true))
-			ui.Text(func() string {
-				_, effort := a.modelLabel()
-				return effort
-			}).Style(style.TextColor(a.look.muted), style.SingleLine(true))
-			ui.Icon(iconDown).Style(style.Width(iconSize-3), style.Height(iconSize-3), style.TextColor(a.look.muted))
+			ui.Show(func() bool { p, _ := a.modelLabel(); return p != "" }, func() {
+				ui.Text(func() string { p, _ := a.modelLabel(); return p }).
+					Style(style.TextColor(a.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0))
+				ui.Text("/").Style(style.TextColor(a.look.muted), style.NoShrink(true))
+			})
+			ui.Text(func() string { _, name := a.modelLabel(); return name }).
+				Style(style.TextColor(a.look.text2), style.SingleLine(true), style.NoShrink(true))
 		})
 	})
 	b.OnClick(func() {
@@ -45,7 +48,50 @@ func (a *App) modelButton() {
 	ui.PopoverBase(b, a.modelOpen, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
-		a.modelPanel()
+		a.modelRows()
+	})
+}
+
+// footerButton is a button of the composer's footer whose ground stays while
+// the panel open says shows.
+func footerButton(key string, open *ui.Signal[bool]) ui.Element {
+	return ui.ButtonBase().Key(key).Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeUI), style.When(open, style.Background(colors.fill)), ground)
+}
+
+// effortWidth is the width of the menu of the efforts, in points.
+const effortWidth = 170
+
+// effortButton builds the control that names the effort of the next Run, and
+// the menu that changes it. The menu lists only the efforts the model takes,
+// and the button is absent for a model that takes none.
+func (a *App) effortButton() {
+	ui.Show(func() bool { return len(a.modelEfforts()) > 0 }, func() {
+		b := footerButton("effort", a.effortOpen).Tooltip("Effort")
+		b.Children(func() {
+			ui.Text(func() string { return effortName(a.effort()) }).Style(style.TextColor(a.look.text2), style.SingleLine(true))
+		})
+		b.OnClick(func() {
+			a.effortOpen.Set(!a.effortOpen.Peek())
+		})
+		ui.PopoverBase(b, a.effortOpen, func(panel ui.Element) {
+			a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
+				FocusGroup(ui.Vertical)
+			ui.For(a.modelEfforts, func(e string) string { return e }, a.effortRow)
+		})
+	})
+}
+
+// effortRow builds the row of one effort, which takes the focus as the menu
+// opens while it is the effort in use. Picking it closes the menu.
+func (a *App) effortRow(effort string) {
+	inUse := func() bool { return a.effort() == effort }
+	row := a.menuRow("effort-"+effort, effortName(effort), inUse)
+	if ui.Untrack(inUse) {
+		row.AutoFocus()
+	}
+	row.OnClick(func() {
+		a.pickedEffort.Set(effort)
+		a.effortOpen.Set(false)
 	})
 }
 
@@ -71,22 +117,6 @@ const (
 	panelRise     = 6
 	panelScale    = 0.98
 )
-
-// modelPanel builds the selector's content: the models, then the efforts
-// of the chosen model, when it takes any. Picking a model closes the panel;
-// the effort is changed in place.
-func (a *App) modelPanel() {
-	a.modelRows()
-	ui.DynamicOn(a.model, func(string) {
-		efforts := ui.Untrack(a.modelEfforts)
-		if len(efforts) == 0 {
-			return
-		}
-		ui.Box().Style(style.Height(1), style.Margin(panelPad, 0), style.Background(a.look.line))
-		a.label("Effort").Style(style.Padding(panelPad/2, menuPad))
-		a.efforts(efforts)
-	})
-}
 
 // modelEntry is one row of the selector: a model, and the name of its
 // provider when the row opens the provider's group. after says the group
@@ -174,46 +204,6 @@ func (a *App) menuRow(key, label string, marked func() bool) ui.Element {
 		})
 }
 
-// efforts builds the row of the model's efforts as one segmented control,
-// whose thumb slides to the effort chosen. Choosing one picks it for the
-// next Run.
-func (a *App) efforts(efforts []string) {
-	chosen := ui.NewSignal(max(0, slices.Index(efforts, ui.Untrack(a.effort))))
-	seg := ui.SegmentedBase(chosen)
-	seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Label("Effort").Children(func() {
-		for i, e := range efforts {
-			a.effortSegment(seg.Segment(), effortName(e), func() bool { return chosen.Get() == i })
-		}
-	})
-	ui.Watch(chosen.Get, func(i, _ int) {
-		if efforts[i] != a.effort() {
-			a.pickedEffort.Set(efforts[i])
-		}
-	})
-}
-
-// effortSegment builds one effort of the segmented control, which holds the
-// thumb while chosen says so; the thumb slides to it from the one chosen
-// before.
-func (a *App) effortSegment(seg ui.Element, name string, chosen func() bool) {
-	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(menuRow-4), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
-		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
-		Children(func() {
-			ui.Show(chosen, func() {
-				ui.Box().Key("thumb").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusPick), style.Background(a.look.raised),
-					style.Shadow(style.BoxShadow{Spread: hairline, Color: a.look.line2}), style.ZIndex(-1), thumbMotion)
-			})
-			ui.Text(name).Style(style.SingleLine(true))
-		})
-}
-
-// thumbMotion slides the effort's thumb from the effort it left to the
-// one chosen.
-var thumbMotion = ui.Animate(&ui.Transition{Match: effortThumb{}, Animation: foldMotion, Position: true, Size: true, Colors: true, Shadow: true})
-
-// effortThumb is the identity the effort's thumb keeps as it slides.
-type effortThumb struct{}
-
 // model is the model the next Run uses: the one picked here, else the one
 // the conversation used last, else the Daemon's default.
 func (a *App) model() string {
@@ -263,11 +253,12 @@ func effortAmong(efforts []string, want string) string {
 	}
 }
 
-// modelLabel names the model and the effort of the next Run, as the person
-// reads them.
-func (a *App) modelLabel() (name, effort string) {
+// modelLabel names the model of the next Run and its provider, as the person
+// reads them; the provider is empty when the catalog does not know it.
+func (a *App) modelLabel() (provider, name string) {
 	if a.model() == "" {
-		return "No model", ""
+		return "", "No model"
 	}
-	return a.modelName(a.model()), effortName(a.effort())
+	m, _ := a.modelInfo(a.model())
+	return m.Provider, a.modelName(a.model())
 }

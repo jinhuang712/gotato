@@ -99,9 +99,30 @@ func (a *App) viewField(v viewSetting) {
 		seg := ui.SegmentedBase(chosen)
 		seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Label(v.title).Children(func() {
 			for i, c := range v.choices {
-				a.effortSegment(seg.Segment(), c.label, func() bool { return chosen.Get() == i })
+				a.segment(seg.Segment(), c.label, func() bool { return chosen.Get() == i })
 			}
 		})
 	})
 	ui.Watch(chosen.Get, func(i, _ int) { a.chooseView(v, v.choices[i].value) })
 }
+
+// segment builds one choice of a segmented control, which holds the thumb
+// while chosen says so; the thumb slides to it from the one chosen before.
+func (a *App) segment(seg ui.Element, name string, chosen func() bool) {
+	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(menuRow-4), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
+		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
+		Children(func() {
+			ui.Show(chosen, func() {
+				ui.Box().Key("thumb").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusPick), style.Background(a.look.raised),
+					style.Shadow(style.BoxShadow{Spread: hairline, Color: a.look.line2}), style.ZIndex(-1), thumbMotion)
+			})
+			ui.Text(name).Style(style.SingleLine(true))
+		})
+}
+
+// thumbMotion slides a segmented control's thumb from the choice it left
+// to the one chosen.
+var thumbMotion = ui.Animate(&ui.Transition{Match: segmentThumb{}, Animation: foldMotion, Position: true, Size: true, Colors: true, Shadow: true})
+
+// segmentThumb is the identity a thumb keeps as it slides.
+type segmentThumb struct{}

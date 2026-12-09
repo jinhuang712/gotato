@@ -133,10 +133,12 @@ type App struct {
 	thumbs  thumbs
 
 	// pickedModel and pickedEffort are what the person chose for the next
-	// Run, and modelOpen says whether the selector shows.
+	// Run; modelOpen and effortOpen say whether the menu of the models and
+	// that of the efforts show.
 	pickedModel  *ui.Signal[string]
 	pickedEffort *ui.Signal[string]
 	modelOpen    *ui.Signal[bool]
+	effortOpen   *ui.Signal[bool]
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen *ui.Signal[bool]
 	// settingsShown says the Settings view shows in place of the
@@ -218,7 +220,7 @@ func New(cfg Config) *App {
 		back:    ui.NewSignal(goingBack{}),
 		handing: newHanding(), thumbs: newThumbs(),
 		pickedModel: ui.NewSignal(""), pickedEffort: ui.NewSignal(""),
-		modelOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
+		modelOpen: ui.NewSignal(false), effortOpen: ui.NewSignal(false), sendOpen: ui.NewSignal(false),
 		settingsShown: ui.NewSignal(false), settingsPage: ui.NewSignal(0),
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false),
@@ -416,7 +418,13 @@ func (a *App) stoppable() bool {
 // unpaneled says the conversation shows with no panel open that Escape
 // closes first.
 func (a *App) unpaneled() bool {
-	return a.pane() == paneBody && !a.modelOpen.Get() && !a.sendOpen.Get() && !a.spaces.pickOpen.Get()
+	return a.pane() == paneBody && !a.composerPanelOpen()
+}
+
+// composerPanelOpen says a panel of the composer shows: the models, the
+// efforts, the ways to send or the places to work in.
+func (a *App) composerPanelOpen() bool {
+	return a.modelOpen.Get() || a.effortOpen.Get() || a.sendOpen.Get() || a.spaces.pickOpen.Get()
 }
 
 // greetingSize is the size of the line a new conversation opens with.

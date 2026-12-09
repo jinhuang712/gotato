@@ -69,7 +69,7 @@ func (a *App) folderPicker() {
 // focusAfterPanels gives the focus back to the composer as a panel of the
 // composer closes, however it closed: a pick, a click outside or Escape.
 func (a *App) focusAfterPanels() {
-	ui.Watch(func() bool { return a.modelOpen.Get() || a.sendOpen.Get() || a.spaces.pickOpen.Get() }, func(open, was bool) {
+	ui.Watch(a.composerPanelOpen, func(open, was bool) {
 		// A pick that opens the Workspace view leaves the focus to its field.
 		if was && !open && !a.showsWorkspace() {
 			a.focusComposer()
@@ -140,6 +140,7 @@ func (a *App) composerCard() {
 				a.iconButton("attach", iconAttach, "Attach files").OnClick(a.AttachFiles)
 			}
 			a.modelButton()
+			a.effortButton()
 			a.planLabel()
 			ui.Spacer()
 			a.runControls()
