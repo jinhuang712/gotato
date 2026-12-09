@@ -3,8 +3,8 @@ package window
 import (
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -16,81 +16,109 @@ import (
 
 // The sizes of the Models page, in points.
 const (
-	// providerColumn is the width of the list of providers, and
-	// providerGap the room between it and the provider's facts.
-	providerColumn = 150
-	providerGap    = 18
-	// markSize is the size of the mark of a connected provider.
-	markSize = 5
-	// modelRowHeight is the height of one row of the models.
-	modelRowHeight = 40
+	// rowStart and rowEnd are the room before and after what a row of the
+	// page's blocks holds, and rowGap the room between its parts.
+	rowStart = 14
+	rowEnd   = 10
+	rowGap   = gapLoose + 2
+	// blockInset is the room over and under the rows of a block.
+	blockInset = 6
+	// partGap is the room between the providers and the models, partHead the
+	// height of the head of each, and partHeadGap the room under it.
+	partGap     = 36
+	partHead    = 32
+	partHeadGap = 6
+	// labelRow is the height of the row that names a list, as Popular, and
+	// labelPad the room under its name.
+	labelRow = 30
+	labelPad = 6
 	// fieldHeight is the height of a text field of the page.
 	fieldHeight = 32
+	// tagHeight is the height of a tag, as Default, and tagPad the room
+	// left and right of its word.
+	tagHeight = 18
+	tagPad    = 6
 )
 
-// modelsView is the state of the Models page: which provider is open and
-// what the Daemon said of it, the key being typed, the searches, and the
-// last call that failed. What the page shows of it is held in signals.
+// modelsView is the state of the Models page: the models of each connected
+// provider, the key and the searches being typed, and the last call that
+// failed. What the page shows of it is held in signals.
 type modelsView struct {
-	// selected is the provider open, and adding says Add a provider is
-	// open in its place.
-	selected *ui.Signal[string]
-	adding   *ui.Signal[bool]
-	// detail is the open provider's models, and loading the provider whose
-	// models are being asked for.
-	detail  *ui.Signal[contract.ProviderModels]
-	loading string
-	// keyOpen says the key field shows, and keyDraft holds what is typed.
-	keyOpen  *ui.Signal[bool]
+	// held is the models of each connected provider, by its ID, and loading
+	// the providers whose models are being asked for. open says the page
+	// shows, so that models that come after it closed are not kept.
+	held    *ui.Signal[map[string]contract.ProviderModels]
+	loading map[string]bool
+	open    bool
+	// keyOpen is the provider whose key field shows, and keyDraft what is
+	// typed in it.
+	keyOpen  *ui.Signal[string]
 	keyDraft *ui.Signal[string]
-	// search narrows the models, and list shows them once the page made it.
-	search *ui.Signal[string]
-	list   *ui.ListElement[contract.ShownModel, string]
-	// find narrows the catalog's providers to add.
-	find *ui.Signal[string]
-	own  ownProvider
+	// finding says the search of the catalog's providers shows, and find
+	// holds what it looks for.
+	finding *ui.Signal[bool]
+	find    *ui.Signal[string]
+	// searching says the search of the models shows, and search holds what
+	// it looks for.
+	searching *ui.Signal[bool]
+	search    *ui.Signal[string]
+	// unfolded are the providers of many models that show them all.
+	unfolded *ui.Signal[map[string]bool]
+	// menuOpen says the page's menu shows.
+	menuOpen *ui.Signal[bool]
 	// signIn is the sign-in with ChatGPT.
 	signIn signInView
-	// problem is what the last call of the page could not do.
-	problem *ui.Signal[string]
+	// problem is what the last call of the page could not do, and problemAt
+	// the provider it was about, or "" when it was about the page.
+	problem   *ui.Signal[string]
+	problemAt *ui.Signal[string]
 }
 
-// newModelsView returns the state of a Models page with no provider open.
+// newModelsView returns the state of a Models page that holds no models.
 func newModelsView() modelsView {
 	return modelsView{
-		selected: ui.NewSignal(""), adding: ui.NewSignal(false),
-		detail:  ui.NewSignalFunc(contract.ProviderModels{}, nil),
-		keyOpen: ui.NewSignal(false), keyDraft: ui.NewSignal(""),
-		search: ui.NewSignal(""), find: ui.NewSignal(""),
-		own:     newOwnProvider(),
-		signIn:  newSignInView(),
-		problem: ui.NewSignal(""),
+		held:    ui.NewSignalFunc(map[string]contract.ProviderModels{}, nil),
+		loading: map[string]bool{},
+		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),
+		finding: ui.NewSignal(false), find: ui.NewSignal(""),
+		searching: ui.NewSignal(false), search: ui.NewSignal(""),
+		unfolded: ui.NewSignalFunc(map[string]bool{}, nil),
+		menuOpen: ui.NewSignal(false),
+		signIn:   newSignInView(),
+		problem:  ui.NewSignal(""), problemAt: ui.NewSignal(""),
 	}
 }
 
-// reset opens the provider of id and forgets what was typed for another,
-// the searches and the last problem. The models shown stay until those of
-// id arrive.
-func (m *modelsView) reset(id string) {
-	m.selected.Set(id)
-	m.adding.Set(false)
-	m.loading = ""
-	m.keyOpen.Set(false)
+// fail shows what a call could not do, beside the provider it was about, or
+// at the page's top when about is "".
+func (m *modelsView) fail(about, problem string) {
+	m.problemAt.Set(about)
+	m.problem.Set(problem)
+}
+
+// leave forgets, as the page closes, the models it read and what was typed:
+// they are asked for again as it opens.
+func (m *modelsView) leave() {
+	m.open = false
+	m.held.Set(map[string]contract.ProviderModels{})
+	m.keyOpen.Set("")
 	m.keyDraft.Set("")
-	m.search.Set("")
+	m.finding.Set(false)
 	m.find.Set("")
-	m.own.clear()
-	m.problem.Set("")
+	m.searching.Set(false)
+	m.search.Set("")
+	m.fail("", "")
 }
 
-// forget lets the open provider's models and their rows go while the page
-// does not show: the provider stays chosen, and its models are asked for
-// again as the page opens.
-func (m *modelsView) forget() {
-	if len(m.detail.Peek().Models) == 0 {
-		return
+// hold keeps a provider's models, or lets them go with an empty provider.
+func (m *modelsView) hold(id string, models contract.ProviderModels) {
+	held := maps.Clone(m.held.Peek())
+	if models.Provider.ID == "" {
+		delete(held, id)
+	} else {
+		held[id] = models
 	}
-	m.detail.Set(contract.ProviderModels{})
+	m.held.Set(held)
 }
 
 // keyFile is the file the providers' keys are set in. A binding that calls
@@ -101,24 +129,64 @@ func (a *App) keyFile() string { return filepath.Join(a.globalDir(), contract.Ke
 // binding that calls it follows the Daemon's status.
 func (a *App) modelsFile() string { return filepath.Join(a.globalDir(), contract.ModelsFile) }
 
-// modelsPage builds the Models page: how to connect while nothing is, the
-// person's providers on the left, the open one's key and models on the
-// right, and the files under them.
+// modelsPage builds the Models page: the providers, those connected and
+// those to connect, over the models of the connected ones.
 func (a *App) modelsPage() {
-	a.settleSelection()
-	a.connectRow()
-	ui.Row().Key("models").Style(s.Grow(1), s.MinHeight(0), s.Gap(providerGap), s.Align(s.Stretch)).Children(func() {
-		ui.Column().Style(s.Width(providerColumn), s.NoShrink(true), s.Gap(1)).Children(func() { a.providerList() })
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
-			ui.Show(a.models.adding, a.addProviderView, a.providerView)
-		})
+	m := &a.models
+	m.open = true
+	ui.OnCleanup(m.leave)
+	a.followModels()
+	// The sizes are asked for as the page opens, and again as suggestions are turned on or off.
+	ui.Watch(func() bool { return a.prefs.Get().SuggestSize }, func(_, _ bool) { a.loadSizes() })
+	ui.Column().Key("models").Children(func() {
+		a.connectRow()
+		a.pageProblem()
+		a.providersPart()
+		a.modelsPart()
 	})
-	a.modelsFoot()
 }
 
-// listedProviders are the providers on the left: the connected ones, then
-// those the person added with no key. A binding that calls it follows the
-// catalog.
+// pageProblem builds what the last call of the page could not do, when it
+// was about no provider.
+func (a *App) pageProblem() {
+	m := &a.models
+	problems := func() string {
+		if m.problemAt.Get() == "" && m.problem.Get() != "" {
+			return m.problem.Get()
+		}
+		return a.sizes.problem.Get()
+	}
+	ui.Show(func() bool { return problems() != "" }, func() {
+		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
+	})
+}
+
+// modelsMenu builds the page's menu, at the end of its title: whether a size
+// is suggested, the files the page writes, and a refresh of the catalog.
+func (a *App) modelsMenu() {
+	more := a.buttonMenu(a.models.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+		m.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.suggestShort()).OnClick(func() {
+			p := a.prefs.Peek()
+			p.SuggestSize = !p.SuggestSize
+			a.setPrefs(p)
+		})
+		m.Separator()
+		if a.cfg.OpenPath != nil {
+			m.Item("Open models.json", ui.KeyM).OnClick(func() { a.cfg.OpenPath(a.modelsFile()) })
+			m.Item("Open the key file", ui.KeyK).OnClick(func() { a.cfg.OpenPath(a.keyFile()) })
+		}
+		m.Item("Refresh the catalog", ui.KeyR).OnClick(a.refreshCatalog)
+	})
+	a.iconButtonIn(more.Key("models-menu"), iconMore, "More", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
+		if a.models.menuOpen.Get() {
+			return moreShown
+		}
+		return s.Attr{}
+	}))
+}
+
+// listedProviders are the providers the person connected or named in the
+// models file, connected first. A binding that calls it follows the catalog.
 func (a *App) listedProviders() []contract.ProviderInfo {
 	var connected, added []contract.ProviderInfo
 	for _, p := range a.catalog.Get().Providers {
@@ -132,106 +200,37 @@ func (a *App) listedProviders() []contract.ProviderInfo {
 	return append(connected, added...)
 }
 
-// settling is what settleSelection follows: whether Add a provider is open,
-// whether the catalog arrived, whether the Daemon answers, the first provider
-// listed and whether the open one is listed, and which provider's models the
-// page holds.
-type settling struct {
-	adding, loaded, up, listed bool
-	first, selected, held      string
+// missing is what followModels follows: whether the Daemon answers, and the
+// connected providers whose models the page does not hold, one ID a line.
+type missing struct {
+	up  bool
+	ids string
 }
 
-// settleSelection opens the first provider when none is, or Add a provider
-// when the person has none, and asks for the open provider's models, each
-// time what it follows changes while the page shows. Models that could not
-// be read are asked for again once the Daemon answers again.
-func (a *App) settleSelection() { ui.Watch(a.settlingNow, a.settle) }
-
-// settlingNow reads what settleSelection follows.
-func (a *App) settlingNow() settling {
-	m := &a.models
-	v := settling{adding: m.adding.Get(), loaded: a.loaded.Get(), up: a.link.Get() == linkUp, selected: m.selected.Get(), held: m.detail.Get().Provider.ID}
-	listed := a.listedProviders()
-	if len(listed) > 0 {
-		v.first = listed[0].ID
-	}
-	v.listed = slices.ContainsFunc(listed, func(p contract.ProviderInfo) bool { return p.ID == v.selected })
-	return v
-}
-
-// settle acts on what settleSelection follows: it opens Add a provider when
-// the person has none, the first provider when the open one is not listed,
-// and asks for the models of the open provider when the page holds another's.
-func (a *App) settle(v, _ settling) {
-	m := &a.models
-	switch {
-	case v.adding:
-		return
-	case !v.listed && v.first == "":
-		m.adding.Set(v.loaded)
-		return
-	case !v.listed:
-		v.selected = v.first
-		m.selected.Set(v.first)
-	}
-	if v.held != v.selected && m.loading != v.selected {
-		a.loadProvider(v.selected)
-	}
-}
-
-// providerList builds the left column: one row per provider, then Add a
-// provider.
-func (a *App) providerList() {
-	ui.For(a.listedProviders, func(p contract.ProviderInfo) string { return p.ID }, a.providerRow)
-	add := a.navRow("add-provider", a.models.adding.Get, a.look.muted)
-	add.Children(func() { ui.Text("Add a provider").Style(s.SingleLine(true), s.Width(s.Fill)) })
-	add.OnClick(func() {
-		a.models.adding.Set(true)
-		a.models.problem.Set("")
-	})
-}
-
-// providerRow builds one provider of the left column, with a mark when it
-// is connected.
-func (a *App) providerRow(p contract.ProviderInfo) {
-	row := a.navRow("provider-"+p.ID, func() bool { return !a.models.adding.Get() && a.models.selected.Get() == p.ID }, a.look.text2)
-	row.Children(func() {
-		ui.Text(p.Name).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		if p.Connected {
-			ui.Box().Style(s.Width(markSize), s.Height(markSize), s.NoShrink(true), s.Radius(markSize/2), s.Background(a.look.text2))
+// followModels asks for the models of each connected provider the page does
+// not hold, as the page opens, as one connects, and once the Daemon answers
+// again after models could not be read.
+func (a *App) followModels() {
+	ui.Watch(a.missingModels, func(v, _ missing) {
+		for id := range strings.SplitSeq(v.ids, "\n") {
+			if id != "" && !a.models.loading[id] {
+				a.loadProvider(id)
+			}
 		}
 	})
-	row.OnClick(func() {
-		a.selectProvider(p.ID)
-	})
 }
 
-// navCurrent is the look of the row of a list of pages or providers that is
-// open: a ground, and text in the color of text.
-var navCurrent = s.Of(s.Background(colors.fill2), s.TextColor(colors.text))
-
-// navRow builds a row of a list of pages or providers: in the look of
-// navCurrent while current says it is open, else in idle text, filled under
-// the pointer.
-func (a *App) navRow(key string, current func() bool, idle s.Color) ui.Element {
-	still := s.Of(s.TextColor(idle), s.Hover(s.Background(a.look.fill)))
-	return ui.ButtonBase().Key(key).Style(s.Height(rowHeight), s.Padding(0, rowPad, 0, rowPad), s.Radius(radiusControl), s.FontSize(sizeUI), s.Gap(gapLoose),
-		s.Dynamic(func() s.Attr {
-			if current() {
-				return navCurrent
-			}
-			return still
-		}))
-}
-
-// selectProvider opens a provider and forgets what was typed for another.
-func (a *App) selectProvider(id string) {
-	m := &a.models
-	if !m.adding.Peek() && m.selected.Peek() == id {
-		return
+// missingModels reads what followModels follows. A binding that calls it
+// follows the catalog, the models held and the link to the Daemon.
+func (a *App) missingModels() missing {
+	held := a.models.held.Get()
+	var ids []string
+	for _, p := range a.listedProviders() {
+		if _, ok := held[p.ID]; p.Connected && !ok {
+			ids = append(ids, p.ID)
+		}
 	}
-	m.reset(id)
-	a.loadProvider(id)
+	return missing{up: a.link.Get() == linkUp, ids: strings.Join(ids, "\n")}
 }
 
 // loadProvider asks the Daemon for a provider's models.
@@ -240,44 +239,49 @@ func (a *App) loadProvider(id string) {
 		return
 	}
 	m := &a.models
-	m.loading = id
+	m.loading[id] = true
 	go func() {
-		detail, err := a.cfg.Backend.Provider(a.ctx, id)
+		models, err := a.cfg.Backend.Provider(a.ctx, id)
 		a.cfg.Post(func() {
-			if m.loading == id {
-				m.loading = ""
-			}
-			if err != nil {
-				m.problem.Set(problemOf("The provider could not be read", err))
-				return
-			}
-			if id == m.selected.Peek() {
-				m.detail.Set(detail)
-				m.problem.Set("")
+			delete(m.loading, id)
+			switch {
+			case !m.open:
+			case err != nil:
+				m.fail("", problemOf("The models could not be read", err))
+			default:
+				m.hold(id, models)
+				if m.problem.Peek() != "" && m.problemAt.Peek() == "" {
+					m.fail("", "")
+				}
 			}
 		})
 	}()
 }
 
 // change runs a change of the person's files on the Daemon, off the UI
-// thread. When it is done the open provider and the catalog are read
-// again; when it failed, the page says what could not be done.
-func (a *App) change(failed string, do func(ctx context.Context) error) {
+// thread. When it is done the catalog is read again, the models of the
+// provider about, when it is not "", let go so that they are read again,
+// and each of after runs; when it failed, the page says what could not be
+// done, beside about.
+func (a *App) change(failed, about string, do func(ctx context.Context) error, after ...func()) {
 	if a.cfg.Backend == nil {
 		return
 	}
 	m := &a.models
-	m.problem.Set("")
+	m.fail("", "")
 	go func() {
 		err := do(a.ctx)
 		a.cfg.Post(func() {
 			if err != nil {
-				m.problem.Set(problemOf(failed, err))
+				m.fail(about, problemOf(failed, err))
 				return
 			}
+			if about != "" && m.open {
+				m.hold(about, contract.ProviderModels{})
+			}
 			a.reload()
-			if !m.adding.Peek() {
-				a.loadProvider(m.selected.Peek())
+			for _, fn := range after {
+				fn()
 			}
 		})
 	}()
@@ -302,41 +306,67 @@ func withReason(failed, reason string) string {
 	return failed + ": " + reason
 }
 
-// field builds a text field of the page: filled, with no border.
-func (a *App) field(key string, value *ui.Signal[string], placeholder string) *ui.TextInputElement {
-	in := ui.TextInputBase(value).Placeholder(placeholder)
-	in.Key(key).Style(s.FontSize(sizeUI), s.Height(fieldHeight), s.Padding(0, padControl+2, 0, padControl+2), s.Radius(radiusControl), s.Background(a.look.fill), s.PlaceholderColor(a.look.muted), s.MinWidth(0))
-	return in
-}
-
-// modelsFoot builds the actions under the page, and what failed last.
-func (a *App) modelsFoot() {
-	ui.Column().Key("models-foot").Style(s.NoShrink(true), s.Gap(gapTight), s.Padding(gapLoose*2, 0, 0, 0)).Children(func() {
-		ui.Row().Style(s.Gap(gapTight), s.Margin(0, 0, 0, -padControl)).Children(func() {
-			ui.Dynamic(a.footActions)
-		})
-		ui.Show(func() bool { return a.models.problem.Get() != "" }, func() {
-			ui.Text(a.models.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
-		})
-	})
-}
-
-// footActions builds the actions under the page: open the files, and
-// refresh the catalog. The files' paths follow the Daemon's status.
-func (a *App) footActions() {
-	for _, act := range append(append(a.openAction("Open models.json", a.modelsFile()),
-		a.openAction("Open the key file", a.keyFile())...), rowAction{"Refresh the catalog", a.refreshCatalog}) {
-		a.textButton("foot/"+act.label, act.label, nil, nil).OnClick(func() {
-			act.do()
-		})
-	}
-}
-
 // refreshCatalog fetches the catalog again on the Daemon.
 func (a *App) refreshCatalog() {
 	workspace := a.workspace.Peek()
-	a.change("The catalog could not be refreshed", func(ctx context.Context) error {
+	a.change("The catalog could not be refreshed", "", func(ctx context.Context) error {
 		_, err := a.cfg.Backend.RefreshCatalog(ctx, workspace)
 		return err
+	})
+}
+
+// field builds a text field of the page: filled, with no border.
+func (a *App) field(key string, value *ui.Signal[string], placeholder string) *ui.TextInputElement {
+	in := ui.TextInputBase(value).Placeholder(placeholder)
+	in.Key(key).Style(s.FontSize(sizeUI), s.Height(fieldHeight), s.Padding(0, padControl+2, 0, padControl+2), s.Radius(radiusControl), s.Background(a.look.canvas), s.PlaceholderColor(a.look.muted), s.MinWidth(0))
+	return in
+}
+
+// partHeadRow builds the head of a part of the page: its icon and its name,
+// and what end builds at the other end.
+func (a *App) partHeadRow(svg *ui.SVG, name string, end func()) {
+	ui.Row().Style(s.Height(partHead), s.Padding(0, rowEnd, 0, rowStart), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
+		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(a.look.text2), s.NoShrink(true))
+		ui.Text(name).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true), s.Grow(1))
+		end()
+	})
+}
+
+// partLabel builds the name of a list inside a part, as Popular.
+func (a *App) partLabel(name string) {
+	ui.Row().Style(s.Height(labelRow), s.Padding(0, 0, 0, rowStart), s.Align(s.End)).Children(func() {
+		ui.Text(name).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.Padding(0, 0, labelPad, 0))
+	})
+}
+
+// plainBlock builds a block whose rows no line parts.
+func (a *App) plainBlock(key string, rows func()) ui.Element {
+	return a.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, 0, blockInset, 0)).Children(rows)
+}
+
+// providerMark builds the mark of a provider: the first letter of its name
+// on a tile of the canvas, with a hairline around it.
+func (a *App) providerMark(name string, size float32) {
+	letter := "?"
+	if name != "" {
+		letter = strings.ToUpper(string([]rune(name)[0]))
+	}
+	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*markRound), s.Background(a.look.canvas),
+		s.Shadow(s.BoxShadow{Spread: hairline, Color: a.look.line2}), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text2), s.SingleLine(true))
+	})
+}
+
+// The shape of a provider's mark, as shares of its size: how round its
+// corners are, and how tall its letter.
+const (
+	markRound  = 0.28
+	markLetter = 0.46
+)
+
+// tag builds a short word on a ground of its own, as Default.
+func (a *App) tag(text string, ground, ink s.Color) ui.Element {
+	return ui.Box().Style(s.Height(tagHeight), s.Padding(0, tagPad, 0, tagPad), s.Radius(radiusControl-2), s.Background(ground), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }

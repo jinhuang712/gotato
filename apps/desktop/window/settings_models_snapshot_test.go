@@ -6,62 +6,57 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// The height of the pictures of the Models page, which shows all of it.
+const modelsSnapHeight = 1240
+
 // modelsApp is the sample App with Settings open on the Models page, its
-// providers listed and set called on the page's state.
-func modelsApp(set func(v modelsView)) *App {
+// providers listed, the models of the connected ones held, their sizes
+// read, and set called on the page's state.
+func modelsApp(set func(v *modelsView)) *App {
 	a := settingsApp(pageModels, new([]string), new([]string))
 	a.loaded.Set(true)
 	a.catalog.Update(func(c contract.Catalog) contract.Catalog {
 		c.Providers = sampleProviders()
+		c.DefaultModel = "anthropic/claude-sonnet-5-5"
 		return c
 	})
-	set(a.models)
+	a.sizes.now.Set(sampleSizes())
+	set(&a.models)
 	return a
 }
 
-// anthropicOpen sets the Models page to the connected Anthropic open.
-func anthropicOpen(v modelsView) {
-	v.selected.Set("anthropic")
-	v.detail.Set(contract.ProviderModels{
-		Provider: sampleProviders()[0], Models: sampleProviderModels(), DefaultModel: "anthropic/claude-sonnet-5-5",
+// sampleHeld holds the models of the sample's connected providers.
+func sampleHeld(v *modelsView) {
+	providers := sampleProviders()
+	v.held.Set(map[string]contract.ProviderModels{
+		"anthropic": {Provider: providers[0], Models: sampleProviderModels()},
+		"deepseek":  {Provider: providers[1], Models: deepSeekModels()},
 	})
 }
 
-func TestSnapshotModelsConnected(t *testing.T) {
-	snap(t, "models-connected", snapWidth, snapHeight, modelsApp(anthropicOpen).View)
-}
-
-func TestSnapshotModelsKeyField(t *testing.T) {
-	openrouter := sampleProviders()[2]
-	a := modelsApp(func(v modelsView) {
-		v.selected.Set(openrouter.ID)
-		v.keyOpen.Set(true)
-		v.keyDraft.Set("sk-made-up-1234")
-		v.detail.Set(contract.ProviderModels{Provider: openrouter, Models: []contract.ShownModel{
-			{ID: "openrouter/auto", Name: "Auto"}, {ID: "openrouter/deepseek-v4", Name: "DeepSeek V4", WindowTokens: 128_000,
-				Rates: &contract.Rates{Input: 0.27, Output: 1.1}},
-		}})
-	})
-	snap(t, "models-key", snapWidth, snapHeight, a.View)
-}
-
-func TestSnapshotModelsAddSearch(t *testing.T) {
-	a := modelsApp(func(v modelsView) {
-		v.adding.Set(true)
-		v.find.Set("m")
-	})
-	snap(t, "models-add", snapWidth, snapHeight, a.View)
-}
-
-func TestSnapshotModelsAddOwn(t *testing.T) {
-	a := modelsApp(func(v modelsView) {
-		v.adding.Set(true)
-		v.own.name.Set("My gateway")
-		v.own.wire.Set(0)
-		v.own.endpoint.Set("https://gw.example.com/v1/chat/completions")
-		v.own.variable.Set("MY_GATEWAY_KEY")
-		v.own.models.Set("gw-small, gw-large")
-		v.problem.Set("The provider could not be added: the endpoint is not a web address")
-	})
-	snap(t, "models-own", snapWidth, snapHeight, a.View)
+// The page at rest, and with its parts at work: OpenAI's key being added,
+// a search of the catalog, and a problem with a key.
+func TestSnapshotModelsPage(t *testing.T) {
+	for name, set := range map[string]func(v *modelsView){
+		"models-page": func(*modelsView) {},
+		"models-key": func(v *modelsView) {
+			v.keyOpen.Set("openai")
+			v.keyDraft.Set("sk-made-up-1234")
+		},
+		"models-find": func(v *modelsView) {
+			v.finding.Set(true)
+			v.find.Set("m")
+		},
+		"models-problem": func(v *modelsView) {
+			v.fail("openrouter", "The key could not be saved: the key file is read-only")
+			v.searching.Set(true)
+			v.search.Set("opus")
+		},
+	} {
+		a := modelsApp(func(v *modelsView) {
+			sampleHeld(v)
+			set(v)
+		})
+		snap(t, name, snapWidth, modelsSnapHeight, a.View)
+	}
 }

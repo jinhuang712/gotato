@@ -16,6 +16,8 @@ Issues
 │   └── ⬜ I30: A match in a reply is marked by its row
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
+├── CP11 · Settings
+│   └── ⬜ I32: A provider's mark is a letter and not its logo
 ├── CP15 · References and quotes
 │   └── ⬜ I18: A path in the conversation cannot be clicked
 ├── CP4 · The window on a lit screen
@@ -25,7 +27,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 7 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 4 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 8 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 5 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -94,6 +96,19 @@ Of the 7 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
+
+---
+
+## I32: A provider's mark is a letter and not its logo
+
+- status: ⬜ open
+- checkpoint: [CP11: Settings](ROADMAP.md#cp11-settings)
+- type: task
+- why: Settings → Models draws each provider's mark as the first letter of its name on a tile, where the sheet the maintainer chose on 2026-12-09 drew the provider's logo; the window ships no logo.
+- found: when Settings → Models was built, 2026-12-10
+- touches:
+  - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)
+- next: have `scripts/desktop-catalog.sh` fetch each provider's logo from models.dev with the catalog, after the terms of the logos are read, and draw the logo in the mark's place wherever one exists.
 
 ---
 

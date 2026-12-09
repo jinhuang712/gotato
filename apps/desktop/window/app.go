@@ -271,11 +271,6 @@ func (a *App) View() {
 		a.stayHere()
 		a.letGo(before)
 	})
-	ui.Watch(a.settingsShown.Get, func(shown, _ bool) {
-		if !shown {
-			a.models.forget()
-		}
-	})
 	ui.Watch(a.pane, func(now, was pane) {
 		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.

@@ -9,7 +9,8 @@ Concrete test, acceptance, and baseline work items for `harness`. Open design di
 ```text
 Issues
 ├── CP4 · Models and configuration
-│   └── ⬜ I26: A plan request past about 1 MiB may be refused
+│   ├── ⬜ I26: A plan request past about 1 MiB may be refused
+│   └── ⬜ I35: The Agent is not told where the models file is or how it is written
 ├── CP5 · Tools
 │   └── ⬜ I29: What view has not been tried on
 ├── CP7 · Platforms
@@ -22,7 +23,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 4 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -106,6 +107,19 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
   - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
 - next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the 3.
+
+---
+
+## I35: The Agent is not told where the models file is or how it is written
+
+- status: ⬜ open
+- checkpoint: [CP4: Models and configuration](ROADMAP.md#cp4-models-and-configuration)
+- type: task
+- why: Settings → Models leaves a provider it does not offer, or a model with settings of its own, to the Agent, and opens a conversation that asks for it. Nothing the Agent is given says where `models.json` is, which keys it takes, or that a key goes in `env` and is typed by the person in Settings, never in a conversation; the Agent can learn it only by reading the harness's code or guessing.
+- found: when the window's Settings → Models was built, 2026-12-10
+- touches:
+  - [F4.1: Model and provider](../features/F4-configuration.md#f41-model-and-provider)
+- next: tell the Agent where the models file is and how it is written, in its instruction or in a skill it loads when asked for a provider, and that a key is the person's to type in Settings; then ask a real model, through `Something else? Ask the agent`, for a provider of one's own and for a model with settings of its own.
 
 ---
 

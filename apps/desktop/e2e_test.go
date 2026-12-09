@@ -175,7 +175,6 @@ func (v *view) shows(want string) bool {
 // on its own thread, until every text shows.
 func (v *view) until(wants ...string) {
 	v.t.Helper()
-	timeout := time.After(e2eWait)
 	missing := func() string {
 		for _, want := range wants {
 			if !v.shows(want) {
@@ -184,6 +183,31 @@ func (v *view) until(wants ...string) {
 		}
 		return ""
 	}
+	v.wait(func() string {
+		if m := missing(); m != "" {
+			return "showed " + m
+		}
+		return ""
+	})
+}
+
+// untilGone runs what the window posted, as until does, until text no
+// longer shows.
+func (v *view) untilGone(text string) {
+	v.t.Helper()
+	v.wait(func() string {
+		if v.shows(text) {
+			return "stopped showing " + text
+		}
+		return ""
+	})
+}
+
+// wait runs what the window posted, as until says, until missing says
+// nothing is missing; what it says names what is.
+func (v *view) wait(missing func() string) {
+	v.t.Helper()
+	timeout := time.After(e2eWait)
 	for missing() != "" {
 		select {
 		case fn := <-v.posts:
@@ -194,7 +218,7 @@ func (v *view) until(wants ...string) {
 			// while nothing arrives.
 			v.tt.Advance(e2eSettle)
 		case <-timeout:
-			v.t.Fatalf("the window never showed %q; it shows %q", missing(), v.tt.Texts())
+			v.t.Fatalf("the window never %s; it shows %q", missing(), v.tt.Texts())
 		}
 	}
 	v.tt.Advance(e2eSettle)

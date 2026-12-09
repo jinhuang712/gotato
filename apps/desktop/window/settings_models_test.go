@@ -27,59 +27,93 @@ func (r *rig) above(upper, lower string) bool {
 	return ok1 && ok2 && u.Y < l.Y
 }
 
-// The page lists the connected providers, then the added ones with no key,
-// then Add a provider; a provider the person never added is not listed.
-// Clicking a provider opens it.
-func TestModelsPageListsAndSelectsProviders(t *testing.T) {
+// called reports whether the Daemon was called as call says.
+func (d *modelsDaemon) called(call string) bool {
+	var calls []string
+	d.locked(func() { calls = slices.Clone(d.calls) })
+	return slices.Contains(calls, call)
+}
+
+// The page lists the connected providers, then one added with no key, each
+// with how it connects; then the popular ones not connected, over the
+// models of the connected ones. A provider of the catalog that is neither
+// is not listed.
+func TestModelsPageListsTheProviders(t *testing.T) {
 	r, _ := newModelsRig(t)
-	for _, pair := range [][2]string{{"Anthropic", "DeepSeek"}, {"DeepSeek", "OpenRouter"}, {"OpenRouter", "Add a provider"}} {
+	for _, pair := range [][2]string{{"DeepSeek", "OpenRouter"}, {"OpenRouter", "No key yet"}, {"No key yet", "Popular"}, {"Popular", "OpenAI"},
+		{"OpenAI", "Find another provider"}, {"Something else? Ask the agent", "Haiku 5.5"}} {
 		if !r.above(pair[0], pair[1]) {
-			t.Errorf("%s is not listed over %s: %q", pair[0], pair[1], r.tt.Texts())
+			t.Errorf("%s is not drawn over %s: %q", pair[0], pair[1], r.tt.Texts())
 		}
 	}
-	if r.shows("Mistral") {
-		t.Errorf("a provider the person did not add is listed")
-	}
-	if !r.shows("Haiku 5.5") || !r.shows("1M, $0.10, $0.50") || !r.shows("Default") {
-		t.Errorf("the open provider's models do not show: %q", r.tt.Texts())
-	}
-	r.click("OpenRouter", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
-	if !r.shows("Add key") || r.shows("Haiku 5.5") {
-		t.Errorf("OpenRouter is not open: %q", r.tt.Texts())
+	if r.shows("Mistral") || !r.shows("API key") {
+		t.Errorf("the providers show %q", r.tt.Texts())
 	}
 }
 
-// Saving a key hands its value to the Daemon and empties the field; the key
-// is never drawn.
-func TestSavingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
+// The models of each connected provider show under its name, with how many
+// the composer offers, their windows and costs, and the default.
+func TestModelsShowUnderTheirProvider(t *testing.T) {
+	r, _ := newModelsRig(t)
+	for _, want := range []string{"2 of 8", "1 of 2", "Haiku 5.5", "DeepSeek Flash", "Default", "1M", "128k"} {
+		if !r.shows(want) {
+			t.Errorf("the models do not show %q: %q", want, r.tt.Texts())
+		}
+	}
+	if !r.above("Test model", "DeepSeek Flash") {
+		t.Errorf("DeepSeek's models are not under Anthropic's: %q", r.tt.Texts())
+	}
+	if _, ok := r.tt.AccessNamed("$2 in, $10 out, per million tokens"); !ok {
+		t.Errorf("the cost of Sonnet 5.5 does not name its rates")
+	}
+}
+
+// Add key opens a masked field in the provider's row; adding hands the key
+// to the Daemon and empties the field, and the key is never drawn.
+func TestAddingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 	r, d := newModelsRig(t)
-	r.click("OpenRouter", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
-	r.click("Add key", func() bool { return true })
+	r.clickBeside("OpenAI", "Add key")
+	r.tt.Frame()
 	r.tt.Type("sk-made-up-42")
 	r.tt.Frame()
 	if r.shows("sk-made-up-42") {
 		t.Errorf("the key is drawn as it is typed")
 	}
-	r.click("Save", func() bool {
+	r.click("Add", func() bool {
 		var n int
 		d.locked(func() { n = len(d.keys) })
 		return n == 1
 	})
 	d.locked(func() {
-		if !slices.Equal(d.keys, []string{"openrouter=sk-made-up-42"}) {
+		if !slices.Equal(d.keys, []string{"openai=sk-made-up-42"}) {
 			t.Errorf("the Daemon got %q", d.keys)
 		}
 	})
-	if r.app.models.keyDraft.Peek() != "" || r.app.models.keyOpen.Peek() {
+	if r.app.models.keyDraft.Peek() != "" || r.app.models.keyOpen.Peek() != "" {
 		t.Errorf("the field still holds the key")
 	}
 }
 
-// The switch shows a model in the composer, and a right click makes one
-// the default; both go to the Daemon.
+// A connected provider's menu changes its key and removes it.
+func TestAProvidersMenuRemovesItsKey(t *testing.T) {
+	r, d := newModelsRig(t)
+	r.click("Anthropic menu", func() bool { return true })
+	r.tt.Key(0, ui.KeyR)
+	r.tt.Frame()
+	r.until("the key is removed", func() bool { return d.called("remove anthropic") })
+	r.click("Anthropic menu", func() bool { return true })
+	r.tt.Key(0, ui.KeyC)
+	r.tt.Frame()
+	if r.app.models.keyOpen.Peek() != "anthropic" || !r.shows("Save") {
+		t.Errorf("Change key opens no field: %q", r.tt.Texts())
+	}
+}
+
+// The switch offers a model in the composer, and Make default under the
+// pointer or a right click makes one the default; each goes to the Daemon.
 func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 	r, d := newModelsRig(t)
-	toggle, ok := r.tt.AccessByRole(ui.RoleSwitch, "Show Opus 5.5")
+	toggle, ok := r.tt.AccessByRole(ui.RoleSwitch, "Offer Opus 5.5")
 	if !ok {
 		t.Fatalf("no switch for Opus 5.5")
 	}
@@ -94,33 +128,85 @@ func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 			t.Errorf("the Daemon got %+v", d.shown)
 		}
 	})
-	if err := r.tt.RightClick("Fable 5.2"); err != nil {
+	r.until("the count follows", func() bool { return r.shows("3 of 8") })
+	if err := r.tt.Hover("Haiku 5.5"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Frame()
+	r.click("Make default", func() bool { return d.called("default anthropic/claude-haiku-5-5") })
+	if err := r.tt.RightClick("Opus 5.5"); err != nil {
 		t.Fatal(err)
 	}
 	// The window draws the menu, and the letter beside its entry chooses it.
 	r.tt.Key(0, ui.KeyM)
 	r.tt.Frame()
-	r.until("the default", func() bool {
-		var calls []string
-		d.locked(func() { calls = slices.Clone(d.calls) })
-		return slices.Contains(calls, "default anthropic/claude-fable-5-2")
-	})
+	r.until("the default by the menu", func() bool { return d.called("default anthropic/claude-opus-5-5") })
 }
 
-// Search narrows the models to those whose name holds it.
+// The search narrows the models to those whose name holds it.
 func TestSearchNarrowsTheModels(t *testing.T) {
 	r, _ := newModelsRig(t)
-	if err := r.tt.Click("Search the models"); err != nil {
-		t.Fatal(err)
-	}
+	r.click("Search the models", func() bool { return r.app.models.searching.Peek() })
 	r.tt.Type("opus")
 	r.tt.Frame()
-	if !r.shows("Opus 5.5") || !r.shows("Opus 5") || r.shows("Haiku 5.5") {
+	if !r.shows("Opus 5.5") || !r.shows("Opus 5") || r.shows("Haiku 5.5") || r.shows("DeepSeek Flash") {
 		t.Errorf("search for opus shows %q", r.tt.Texts())
 	}
 }
 
-// Refresh the catalog asks the Daemon, and a refresh that failed says so.
+// A provider of more than foldPast models lists those turned on, and the
+// rest on asking.
+func TestAProviderOfManyModelsFolds(t *testing.T) {
+	r, d := newModelsRig(t)
+	many := slices.Clone(deepSeekModels())
+	for _, name := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"} {
+		many = append(many, contract.ShownModel{ID: "deepseek/more-" + name, Name: "More " + name})
+	}
+	d.locked(func() { d.models["deepseek"] = many })
+	r.app.models.hold("deepseek", contract.ProviderModels{})
+	r.until("the models load again", func() bool { return r.shows("Show all 12") })
+	if r.shows("More A") || !r.shows("DeepSeek Flash") {
+		t.Fatalf("the folded provider shows %q", r.tt.Texts())
+	}
+	r.click("Show all 12", func() bool { return r.shows("More J") })
+}
+
+// A size typed in a model's row is stated; the size suggested is taken by a
+// click; and the page's menu turns suggestions off.
+func TestASizeIsTypedInItsRow(t *testing.T) {
+	r, _ := newModelsRig(t)
+	stated := func() []contract.SetSoftCeiling {
+		var out []contract.SetSoftCeiling
+		r.daemon.count(func() int { out = slices.Clone(r.daemon.stated); return len(out) })
+		return out
+	}
+	r.until("the sizes show", func() bool { return r.shows("250k") && r.shows("100k") })
+	if err := r.tt.Hover("Haiku 5.5"); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Frame()
+	r.click("Compacted past, for Haiku 5.5", func() bool { return true })
+	r.tt.Type("300k")
+	r.tt.Key(0, ui.KeyEnter)
+	r.tt.Frame()
+	r.until("the size is stated", func() bool { return len(stated()) == 1 })
+	r.click("Use 300k: cost −6%, time +3%, compactions +32%", func() bool { return len(stated()) == 2 })
+	want := []contract.SetSoftCeiling{{Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}, {Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}}
+	if got := stated(); !slices.Equal(got, want) {
+		t.Errorf("stated %+v, want %+v", got, want)
+	}
+	asks := len(r.asks())
+	r.click("More", func() bool { return true })
+	r.tt.Key(0, ui.KeyS)
+	r.tt.Frame()
+	r.until("the sizes are asked for again", func() bool { return len(r.asks()) > asks })
+	if r.app.prefs.Peek().SuggestSize {
+		t.Errorf("the menu left suggestions on")
+	}
+}
+
+// Refresh the catalog, in the page's menu, asks the Daemon, and a refresh
+// that failed says so.
 func TestRefreshTheCatalog(t *testing.T) {
 	r, d := newModelsRig(t)
 	refreshed := func() int {
@@ -128,96 +214,85 @@ func TestRefreshTheCatalog(t *testing.T) {
 		d.locked(func() { n = d.refreshN })
 		return n
 	}
-	r.click("Refresh the catalog", func() bool { return refreshed() == 1 })
+	refresh := func(done func() bool) {
+		r.click("More", func() bool { return true })
+		r.tt.Key(0, ui.KeyR)
+		r.tt.Frame()
+		r.until("the refresh", done)
+	}
+	refresh(func() bool { return refreshed() == 1 })
 	d.locked(func() { d.refused = errNoSource })
-	r.click("Refresh the catalog", func() bool { return r.app.models.problem.Peek() != "" })
+	refresh(func() bool { return r.app.models.problem.Peek() != "" })
 	r.tt.Frame()
 	if !r.shows("The catalog could not be refreshed") {
 		t.Errorf("a failed refresh says nothing: %q", r.tt.Texts())
 	}
 }
 
-// Add a provider searches the catalog's providers, adds one, and adds a
-// provider of one's own from the form.
-func TestAddAProvider(t *testing.T) {
+// Find another provider searches the catalog, and a provider found is
+// connected by its key as a popular one is.
+func TestFindAnotherProvider(t *testing.T) {
 	r, d := newModelsRig(t)
-	r.click("Add a provider", func() bool { return true })
-	if err := r.tt.Click("Search the providers"); err != nil {
-		t.Fatal(err)
-	}
+	r.click("Find another provider", func() bool { return r.app.models.finding.Peek() })
 	r.tt.Type("mis")
 	r.tt.Frame()
 	if !r.shows("Mistral") || r.shows("Groq") {
-		t.Errorf("search for mis shows %q", r.tt.Texts())
+		t.Fatalf("search for mis shows %q", r.tt.Texts())
 	}
-	r.click("Add", func() bool { return r.app.models.selected.Peek() == "mistral" && !r.app.models.adding.Peek() })
-	r.click("Add a provider", func() bool { return true })
-	own := r.app.models.own
-	own.name.Set("My gateway")
-	own.endpoint.Set("https://gw.example/v1/chat/completions")
-	own.variable.Set("GW_KEY")
-	own.models.Set("small, large")
+	r.clickBeside("Mistral", "Add key")
 	r.tt.Frame()
-	r.click("Add the provider", func() bool { return r.app.models.selected.Peek() == "own" })
-	d.locked(func() {
-		want := contract.NewProvider{Name: "My gateway", Wire: "openai-chat-completions", Endpoint: "https://gw.example/v1/chat/completions",
-			KeyVariable: "GW_KEY", Models: []string{"small", "large"}}
-		if len(d.added) != 2 || d.added[0].ID != "mistral" || !slices.Equal(d.added[1].Models, want.Models) || d.added[1].Name != want.Name ||
-			d.added[1].Wire != want.Wire || d.added[1].KeyVariable != want.KeyVariable {
-			t.Errorf("the Daemon got %+v", d.added)
-		}
+	r.tt.Type("sk-mistral")
+	r.tt.Key(0, ui.KeyEnter)
+	r.tt.Frame()
+	r.until("the key is saved", func() bool {
+		var keys []string
+		d.locked(func() { keys = slices.Clone(d.keys) })
+		return slices.Equal(keys, []string{"mistral=sk-mistral"})
 	})
 }
 
-// A price and a window are written short.
-func TestModelFacts(t *testing.T) {
-	for _, tc := range []struct {
-		m    contract.ModelInfo
-		want string
-	}{
-		{contract.ModelInfo{WindowTokens: 1_000_000, Rates: &contract.Rates{Input: 0.1, Output: 0.5}}, "1M, $0.10, $0.50"},
-		{contract.ModelInfo{WindowTokens: 200_000, Rates: &contract.Rates{Input: 2, Output: 10}}, "200k, $2, $10"},
-		{contract.ModelInfo{WindowTokens: 64_000}, "64k"},
-		{contract.ModelInfo{Rates: &contract.Rates{Input: 0.075, Output: 0.3}}, "$0.075, $0.30"},
-		{contract.ModelInfo{}, ""},
-	} {
-		if got := modelFacts(tc.m); got != tc.want {
-			t.Errorf("modelFacts(%+v) = %q, want %q", tc.m, got, tc.want)
-		}
+// Ask the agent leaves Settings for a new conversation whose composer asks
+// for the provider.
+func TestAskTheAgent(t *testing.T) {
+	r, _ := newModelsRig(t)
+	r.click("Something else? Ask the agent", func() bool { return !r.app.settingsShown.Peek() })
+	if got := r.app.draft.Peek(); got != askDraft {
+		t.Errorf("the composer holds %q", got)
 	}
 }
 
-// Closing Settings lets the open provider's models go, and opening it again
-// asks for them anew.
+// Closing Settings lets the models go, and opening it again asks for them
+// anew.
 func TestClosingSettingsLetsTheModelsGo(t *testing.T) {
 	r, _ := newModelsRig(t)
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	if n := len(r.app.models.detail.Peek().Models); n != 0 {
-		t.Fatalf("with Settings closed the window keeps %d models", n)
+	if n := len(r.app.models.held.Peek()); n != 0 {
+		t.Fatalf("with Settings closed the window keeps the models of %d providers", n)
 	}
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	r.until("the provider loads again", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
+	r.until("the models load again", func() bool { return len(r.app.models.held.Peek()) == 2 })
 }
 
 // Models that could not be read while the Daemon was away are read again
 // once it answers, and the page no longer says they could not be read.
 func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
 	r, d := newModelsRig(t)
+	r.app.ToggleSettings()
+	r.tt.Frame()
 	away := errors.New("the Daemon is away")
 	d.locked(func() { d.unread = away })
 	r.app.lost(away)
-	r.click("OpenRouter", func() bool { return r.shows("The provider could not be read") })
-	if held := r.app.models.detail.Peek().Provider.ID; held == "openrouter" {
-		t.Fatalf("the page holds %q, which could not be read", held)
-	}
+	r.app.ToggleSettings()
+	r.tt.Frame()
+	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
 	d.locked(func() { d.unread = nil })
 	r.app.link.Set(linkUp)
 	r.tt.Frame()
-	r.until("the provider is read again", func() bool { return r.app.models.detail.Peek().Provider.ID == "openrouter" })
+	r.until("the models are read again", func() bool { return len(r.app.models.held.Peek()) == 2 })
 	r.tt.Frame()
-	if !r.shows("Add key") || r.shows("The provider could not be read") {
-		t.Errorf("OpenRouter is not open, or the page still says it could not be read: %q", r.tt.Texts())
+	if !r.shows("Haiku 5.5") || r.shows("The models could not be read") {
+		t.Errorf("the models do not show, or the page still says they could not be read: %q", r.tt.Texts())
 	}
 }

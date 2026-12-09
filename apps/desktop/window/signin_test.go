@@ -120,23 +120,38 @@ func (r *rig) untilShows(want string) {
 	})
 }
 
-// waitForBrowser clicks label and waits until the sign-in it started waits
-// for the browser.
+// signInAgain is the label waitForBrowser takes for the sign-in again of a
+// plan already connected, which its row's menu holds.
+const signInAgain = "Sign in again"
+
+// waitForBrowser clicks label, or the entry of the plan's menu for
+// signInAgain, and waits until the sign-in it started waits for the browser.
 func (r *rig) waitForBrowser(label string) {
 	r.t.Helper()
-	r.click(label, func() bool { return r.app.models.signIn.state.Peek() == contract.SignInPending })
+	pending := func() bool { return r.app.models.signIn.state.Peek() == contract.SignInPending }
+	if label == signInAgain {
+		r.click("ChatGPT plan menu", func() bool { return true })
+		r.tt.Key(0, ui.KeyS)
+		r.tt.Frame()
+		r.until("the sign-in again", pending)
+	} else {
+		r.click(label, pending)
+	}
 	r.tt.Frame()
 	if !r.shows(lineWaiting) {
 		r.t.Fatalf("a started sign-in shows %q", r.tt.Texts())
 	}
 }
 
-// A window that starts with nothing connected opens on the Models page, and
-// not again once the person left it; the line over the composer then leads
-// back there.
+// A window that starts with nothing connected opens on the Models page, which
+// offers the popular providers alone, and not again once the person left it;
+// the line over the composer then leads back there.
 func TestAFirstStartLeadsToTheModelsPageOnce(t *testing.T) {
 	r := newSignInRig(t, unconnectedDaemon())
-	for _, want := range []string{lineOffer, continueChat, "Anthropic", "Mistral"} {
+	if r.shows("Mistral") {
+		t.Fatalf("the first start shows %q", r.tt.Texts())
+	}
+	for _, want := range []string{"Sign in", "No API key needed", "Anthropic", "Add key", "Find another provider"} {
 		if !r.shows(want) {
 			t.Fatalf("the first start does not show %q: %q", want, r.tt.Texts())
 		}
@@ -151,7 +166,7 @@ func TestAFirstStartLeadsToTheModelsPageOnce(t *testing.T) {
 		t.Fatalf("after leaving the page the window shows %q", r.tt.Texts())
 	}
 	r.click(lineNoModel, func() bool { return r.app.settingsShown.Peek() })
-	if !r.shows(continueChat) {
+	if !r.shows("No API key needed") {
 		t.Errorf("the line over the composer leads to %q", r.tt.Texts())
 	}
 }
@@ -166,8 +181,8 @@ func TestAStartWithAKeyStaysOnTheConversation(t *testing.T) {
 		t.Fatalf("a start with a key shows %q", r.tt.Texts())
 	}
 	r.app.openModels()
-	r.until("the provider loads", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
-	if r.shows(continueChat) || r.shows("Start a conversation") {
+	r.until("the models load", func() bool { return len(r.app.models.held.Peek()) > 0 })
+	if r.shows(lineConnected) || r.shows("Start a conversation") {
 		t.Errorf("the Models page offers a first start: %q", r.tt.Texts())
 	}
 }
@@ -187,14 +202,14 @@ func TestAMessageWithNothingConnectedComesBack(t *testing.T) {
 	}
 }
 
-// Continue with ChatGPT opens the Daemon's address in the browser and waits;
+// Sign in opens the Daemon's address in the browser and waits;
 // a failure says why and can be tried again; a connected one welcomes the
 // person, shows the plan's models and leads to a composer that takes the
 // keyboard and names the plan.
 func TestASignInFromTheClickToTheConversation(t *testing.T) {
 	d := unconnectedDaemon()
 	r := newSignInRig(t, d)
-	r.waitForBrowser(continueChat)
+	r.waitForBrowser("Sign in")
 	if got := r.tt.OpenedURLs(); len(got) != 1 || got[0] != signInAddress {
 		t.Fatalf("the browser opened %q", got)
 	}
@@ -217,7 +232,7 @@ func TestASignInFromTheClickToTheConversation(t *testing.T) {
 func TestASignInWhoseBrowserDoesNotOpen(t *testing.T) {
 	r := newSignInRig(t, unconnectedDaemon())
 	r.tt.FailOpenURL(errors.New("no browser"))
-	r.click(continueChat, func() bool { return r.app.models.signIn.state.Peek() == contract.SignInFailed })
+	r.click("Sign in", func() bool { return r.app.models.signIn.state.Peek() == contract.SignInFailed })
 	if !r.shows("Your browser could not be opened.") || !r.shows("Try again") {
 		t.Errorf("the window shows %q", r.tt.Texts())
 	}
@@ -228,21 +243,21 @@ func TestASignInWhoseBrowserDoesNotOpen(t *testing.T) {
 func TestTheWelcomeShowsOnce(t *testing.T) {
 	d := unconnectedDaemon()
 	r := newSignInRig(t, d)
-	r.waitForBrowser(continueChat)
+	r.waitForBrowser("Sign in")
 	d.end(contract.SignInConnected, "")
 	r.untilShows(lineWelcome)
 	r.app.ToggleSettings()
 	r.tt.Frame()
 	r.app.ToggleSettings()
-	r.until("the page is back", func() bool { return r.shows("Sign in again") })
+	r.until("the page is back", func() bool { return r.shows("Signed in") })
 	if r.shows(lineWelcome) {
 		t.Fatalf("the welcome came back with the page: %q", r.tt.Texts())
 	}
 	later := newSignInRig(t, d)
 	later.app.openModels()
-	later.until("the later window's page", func() bool { return later.shows("Sign in again") })
+	later.until("the later window's page", func() bool { return later.shows("Signed in") })
 	for _, window := range []*rig{r, later} {
-		window.waitForBrowser("Sign in again")
+		window.waitForBrowser(signInAgain)
 		d.end(contract.SignInConnected, "")
 		window.untilShows(lineSignedIn)
 		if window.shows(lineWelcome) {
@@ -276,7 +291,7 @@ func TestThePlanIsNamedByTheSelector(t *testing.T) {
 func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	d := unconnectedDaemon()
 	r := newSignInRig(t, d)
-	r.waitForBrowser(continueChat)
+	r.waitForBrowser("Sign in")
 	still := func(why string) {
 		t.Helper()
 		before := d.asks()
@@ -306,8 +321,8 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	d.end(contract.SignInConnected, "")
 	r.untilShows(lineWelcome)
 	still("after the sign-in")
-	r.until("the plan's models load", func() bool { return r.shows("Sign in again") })
-	r.waitForBrowser("Sign in again")
+	r.until("the plan's models load", func() bool { return r.shows("plan-model") })
+	r.waitForBrowser(signInAgain)
 	r.app.Close()
 	still("after the window closed")
 }
@@ -316,11 +331,11 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 // takes the keyboard.
 func TestAKeySavedAtAFirstStartLeadsOn(t *testing.T) {
 	r := newSignInRig(t, unconnectedDaemon())
-	r.click("Add", func() bool { return r.shows("Add key") })
-	r.click("Add key", func() bool { return true })
+	r.click("Add key", func() bool { return r.app.models.keyOpen.Peek() == "anthropic" })
 	r.tt.Type("sk-made-up-42")
-	r.click("Save", func() bool { return r.app.catalog.Peek().KeySet })
-	if !r.shows(lineConnected) || r.shows(continueChat) {
+	r.click("Add", func() bool { return r.app.catalog.Peek().KeySet })
+	r.until("the models load", func() bool { return r.shows("model-k") })
+	if !r.shows(lineConnected) {
 		t.Errorf("with the key saved the page shows %q", r.tt.Texts())
 	}
 	r.click("Start a conversation", func() bool { return !r.app.settingsShown.Peek() })
@@ -345,8 +360,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 		a.loaded.Set(true)
 		a.openModels()
 		if connected {
-			a.models.selected.Set(contract.ProviderChatGPT)
-			a.models.detail.Set(contract.ProviderModels{Provider: a.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
+			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
 			a.models.signIn.connecting.Set(true)
 		}
 		set(a)

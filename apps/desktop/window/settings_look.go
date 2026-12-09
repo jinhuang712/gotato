@@ -188,21 +188,6 @@ func (a *App) prefTo(values []string, field func(p *Prefs) *string) func(i int) 
 	}
 }
 
-// prefSwitch builds a switch that shows the preference field gives and sets it
-// as the person turns it. label names it for a screen reader.
-func (a *App) prefSwitch(key, label string, field func(p *Prefs) *bool) {
-	value := func(p Prefs) bool { return *field(&p) }
-	on := ui.NewSignal(value(a.prefs.Peek()))
-	ui.Watch(func() bool { return value(a.prefs.Get()) }, func(v, _ bool) { on.Set(v) })
-	ui.Watch(on.Get, func(v, _ bool) {
-		if p := a.prefs.Peek(); *field(&p) != v {
-			*field(&p) = v
-			a.setPrefs(p)
-		}
-	})
-	a.onOff(key, on, label)
-}
-
 // shortcutsPage lists every key the window takes: the action on the left
 // and its keys on the right.
 func (a *App) shortcutsPage() {

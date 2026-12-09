@@ -184,72 +184,13 @@ func changeOf(share float64) string {
 	return "0%"
 }
 
-// compactionPage builds the page of the sizes: the switch of the suggestions,
-// with what they rest on, and one row per model.
-func (a *App) compactionPage() {
-	// It asks as the page opens, and again as the switch is turned.
-	ui.Watch(func() bool { return a.prefs.Get().SuggestSize }, func(_, _ bool) { a.loadSizes() })
-	a.group("suggest", func() {
-		a.settingRow("suggest", "Suggest a size", func() {
-			ui.Text(a.suggestNote).Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(0))
-			a.prefSwitch("suggest-switch", "Suggest a size", func(p *Prefs) *bool { return &p.SuggestSize })
-		})
-	})
-	ui.Dynamic(func() {
-		sizes := a.sizes.now.Get().Models
-		a.group("sizes", func() {
-			for _, size := range sizes {
-				a.sizeRow(size)
-			}
-		})
-	})
-	ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
-		ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
-	})
-}
-
-// suggestNote says what a suggestion is worked out from, and how far that is
-// while it is not enough. A binding that calls it follows the sizes.
-func (a *App) suggestNote() string {
-	const from = "Balances cost and compactions, from your past conversations."
-	sizes := a.sizes.now.Get()
+// suggestShort is the note of Suggest sizes in the Models page's menu: how
+// many compactions a suggestion still waits for, or nothing once there are
+// enough.
+func (a *App) suggestShort() string {
+	sizes := a.sizes.now.Peek()
 	if sizes.Compactions >= sizes.NeedsCompactions {
-		return from
+		return ""
 	}
-	return fmt.Sprintf("%s It needs at least %d compactions to go by, and has %d.", from, sizes.NeedsCompactions, sizes.Compactions)
-}
-
-// sizeRow builds the row of one model: its size, the one suggested, and the
-// way to take it, or to go back to the default.
-func (a *App) sizeRow(size contract.SoftCeiling) {
-	var actions []rowAction
-	switch {
-	case size.Suggested != nil:
-		actions = []rowAction{{"Use " + thousands(size.Suggested.Tokens), func() { a.setSize(size.Model, size.Suggested.Tokens) }}}
-	case size.Stated:
-		actions = []rowAction{{"Use the default", func() { a.setSize(size.Model, 0) }}}
-	}
-	a.settingRow("size-"+size.Model, a.modelName(size.Model), func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			a.value(sizeInForce(size)).Style(s.FontFeatures("tnum"))
-			if c := size.Suggested; c != nil {
-				ui.Row().Style(s.Gap(figureGap)).Children(func() {
-					ui.Text("At "+thousands(c.Tokens)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true))
-					a.sizeFigures(*c)
-				})
-			}
-		})
-	}, actions...)
-}
-
-// sizeInForce says when a model's conversations are compacted.
-func sizeInForce(size contract.SoftCeiling) string {
-	text := "Compacted when nearly full"
-	if size.Tokens > 0 {
-		text = "Compacted past " + thousands(size.Tokens)
-	}
-	if size.Stated {
-		text += ", your choice"
-	}
-	return text
+	return fmt.Sprintf("%d of %d compactions", sizes.Compactions, sizes.NeedsCompactions)
 }

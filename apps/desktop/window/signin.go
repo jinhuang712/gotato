@@ -15,7 +15,6 @@ import (
 // The words of a first start and of the sign-in with ChatGPT.
 const (
 	lineNoModel   = "No API key or ChatGPT plan yet. Connect one under Settings → Models."
-	lineOffer     = "Sign in, or add a provider's key below."
 	lineWaiting   = "Waiting for your browser. Finish the sign-in there."
 	lineWelcome   = "You are signed in. Models of your ChatGPT plan are ready to use."
 	lineSignedIn  = "You are signed in with ChatGPT."
@@ -23,7 +22,6 @@ const (
 	lineOnPlan    = "Using ChatGPT plan"
 
 	signInFailed = "The sign-in failed"
-	continueChat = "Continue with ChatGPT"
 )
 
 // signInPoll is how long the Models page waits before it asks again how a
@@ -119,9 +117,10 @@ func (a *App) planLabel() {
 	ui.Show(a.onPlan, func() { a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
-// connectRow builds the first row of the Models page while nothing is
-// connected or a sign-in has something to say: one line, and what the
-// person can do next.
+// connectRow builds the line over the providers once a sign-in connected the
+// ChatGPT plan, or a provider connected while the page was open with none:
+// what connected, and then the way to a conversation. How a sign-in stands
+// before that is said in the ChatGPT plan's row.
 func (a *App) connectRow() {
 	v := &a.models.signIn
 	a.followSignIn()
@@ -131,11 +130,13 @@ func (a *App) connectRow() {
 		}
 	})
 	ui.OnCleanup(v.leave)
-	ui.Show(func() bool { return v.state.Get() != "" || a.unconnected() || v.connecting.Get() }, func() {
-		ui.Row().Key("connect-row").Style(s.MinHeight(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose), s.Margin(0, 0, gapLoose, 0)).Children(func() {
-			ui.Text(a.connectWords).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0), s.MaxLines(2), s.TextColor(a.look.text2),
-				s.When(func() bool { return v.state.Get() == contract.SignInFailed }, s.TextColor(a.look.bad)))
-			a.connectActions()
+	begins := func() bool { return v.connecting.Get() && a.catalog.Get().KeySet }
+	ui.Show(func() bool { return v.state.Get() == contract.SignInConnected || begins() }, func() {
+		ui.Row().Key("connect-row").Style(s.MinHeight(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose), s.Padding(0, rowEnd, 0, rowStart), s.Margin(0, 0, gapLoose, 0)).Children(func() {
+			ui.Text(a.connectWords).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0), s.MaxLines(2), s.TextColor(a.look.text2))
+			ui.Show(begins, func() {
+				a.solid(a.textButton("begin", "Start a conversation", nil, nil)).Style(s.NoShrink(true)).OnClick(a.startNew)
+			})
 		})
 	})
 }
@@ -143,56 +144,13 @@ func (a *App) connectRow() {
 // connectWords is the line of the connectRow.
 func (a *App) connectWords() string {
 	v := &a.models.signIn
-	switch v.state.Get() {
-	case signInStarting, contract.SignInPending:
-		return lineWaiting
-	case contract.SignInFailed:
-		return v.failed.Get()
-	case contract.SignInConnected:
-		if v.first.Get() {
-			return lineWelcome
-		}
-		return lineSignedIn
+	switch {
+	case v.state.Get() != contract.SignInConnected:
+		return lineConnected
+	case v.first.Get():
+		return lineWelcome
 	}
-	if a.unconnected() {
-		return lineOffer
-	}
-	return lineConnected
-}
-
-// connectActions builds the buttons of the connectRow: the sign-in, or
-// another try of it, and the way to a conversation once a provider is
-// connected.
-func (a *App) connectActions() {
-	v := &a.models.signIn
-	again := func(state, label string) {
-		ui.Show(func() bool { return v.state.Get() == state }, func() {
-			a.textButton("sign-in-again", label, nil, nil).Style(s.NoShrink(true), s.Background(a.look.fill2)).OnClick(a.signIn)
-		})
-	}
-	again(contract.SignInPending, "Start again")
-	again(contract.SignInFailed, "Try again")
-	ui.Show(func() bool { return v.state.Get() == "" && a.unconnected() }, func() {
-		a.solid(a.textButton("sign-in", continueChat, nil, nil)).Style(s.NoShrink(true)).OnClick(a.signIn)
-	})
-	ui.Show(func() bool { return v.connecting.Get() && a.catalog.Get().KeySet }, func() {
-		a.solid(a.textButton("begin", "Start a conversation", nil, nil)).Style(s.NoShrink(true)).OnClick(a.startNew)
-	})
-}
-
-// signInRow builds the row of the ChatGPT plan in place of a key: whether
-// the person is signed in, and the sign-in.
-func (a *App) signInRow(p contract.ProviderInfo) {
-	state, action := "Not signed in", "Sign in"
-	if p.Connected {
-		state, action = "Signed in", "Sign in again"
-	}
-	ui.Row().Key("sign-in-row").Style(s.Height(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		ui.Text("ChatGPT").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.NoShrink(true))
-		ui.Spacer()
-		ui.Text(state).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.Padding(0, gapTight, 0, 0))
-		a.rowActions("sign-in", a.look.muted, []rowAction{{action, a.signIn}})
-	})
+	return lineSignedIn
 }
 
 // signIn starts a sign-in with ChatGPT. The plan holds no models before the
@@ -287,14 +245,16 @@ func (a *App) signInAnswered(now contract.SignIn, err error) {
 	}
 }
 
-// planConnected shows the plan's models once the sign-in connected it,
-// unless the person has another provider open.
+// planConnected lists the plan with the connected providers once the
+// sign-in connected it, and reads the catalog again, whose change brings
+// its models.
 func (a *App) planConnected() {
-	if a.models.adding.Peek() || a.models.selected.Peek() == contract.ProviderChatGPT {
-		plan := a.chatGPT()
-		plan.Connected = true
-		a.openProvider(plan)
-		return
-	}
+	plan := ui.Untrack(a.chatGPT)
+	plan.Connected = true
+	a.catalog.Update(func(c contract.Catalog) contract.Catalog {
+		c.Providers = withProvider(c.Providers, plan)
+		return c
+	})
+	a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{})
 	a.reload()
 }

@@ -198,20 +198,43 @@ func sampleProviderModels() []contract.ShownModel {
 	}
 }
 
+// deepSeekModels are the models of the sample's DeepSeek.
+func deepSeekModels() []contract.ShownModel {
+	return []contract.ShownModel{
+		{ID: "deepseek/deepseek-flash", Name: "DeepSeek Flash", WindowTokens: 128_000, Rates: &contract.Rates{Input: 0.14, Output: 0.28}, Shown: true},
+		{ID: "deepseek/deepseek-pro", Name: "DeepSeek Pro", WindowTokens: 128_000, Rates: &contract.Rates{Input: 0.55, Output: 2.19}},
+	}
+}
+
+// sampleSizes are where the sample's models offered compact: Sonnet past
+// the size the person stated, Haiku past its default with a smaller one
+// suggested, and DeepSeek Flash when nearly full.
+func sampleSizes() contract.SoftCeilings {
+	return contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20, Models: []contract.SoftCeiling{
+		{Model: "anthropic/claude-sonnet-5-5", Tokens: 250_000, Stated: true},
+		{Model: "anthropic/claude-haiku-5-5", Tokens: 100_000, Suggested: &contract.SuggestedCeiling{Tokens: 300_000, CostLess: 0.062, TimeMore: 0.028, CompactionsMore: 0.32}},
+		{Model: "deepseek/deepseek-flash"},
+	}}
+}
+
+// modelsRigHeight is the height of the window of the Models page's tests.
+const modelsRigHeight = 1400
+
 // newModelsRig starts an App on a modelsDaemon, with Settings open on the
 // Models page.
 func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	t.Helper()
 	d := &modelsDaemon{
-		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1)},
+		fakeDaemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1), sizes: sampleSizes()},
 		catalog:    contract.Catalog{KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", Providers: sampleProviders()},
-		models:     map[string][]contract.ShownModel{"anthropic": sampleProviderModels()},
+		models:     map[string][]contract.ShownModel{"anthropic": sampleProviderModels(), "deepseek": deepSeekModels()},
 	}
 	r := &rig{t: t, daemon: d.fakeDaemon, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: d, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam",
 		OpenPath: func(string) {}})
 	t.Cleanup(r.app.Close)
-	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
+	// The window is tall enough to show the whole of the page, which scrolls.
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, modelsRigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
 	// Either answer says the Daemon is up: one that came later would say so
 	// in the middle of a test.
@@ -219,6 +242,7 @@ func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	r.app.settingsShown.Set(true)
 	r.app.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the provider loads", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
+	r.until("the models load", func() bool { return len(r.app.models.held.Peek()) == 2 })
+	r.tt.Frame()
 	return r, d
 }

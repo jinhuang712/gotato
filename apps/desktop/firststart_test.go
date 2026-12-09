@@ -10,14 +10,16 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
-// firstWindow opens a window on a real Daemon of a person who has set no key
-// and has no file of their own yet, whose sign-in with ChatGPT reaches chat.
-func firstWindow(t *testing.T, chat accounts.ChatGPTConfig) *view {
+// firstWindow opens a window on a real Daemon of a person who has set no key,
+// whose models file names the providers of named alone, and whose sign-in
+// with ChatGPT reaches chat.
+func firstWindow(t *testing.T, chat accounts.ChatGPTConfig, named ...contract.NewProvider) *view {
 	t.Helper()
 	for _, p := range catalog.Embedded().Providers {
 		for _, name := range p.Env {
@@ -27,9 +29,14 @@ func firstWindow(t *testing.T, chat accounts.ChatGPTConfig) *view {
 	d := newDesk(t)
 	c, stop := serveDaemon(t, d, local.Config{DataDir: d.data, GlobalDir: filepath.Join(d.data, "config"), Version: "test", ChatGPT: chat})
 	t.Cleanup(stop)
+	for _, p := range named {
+		if _, err := c.AddProvider(t.Context(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
 	v := openWindow(t, c, d)
 	t.Cleanup(v.app.Close)
-	v.until("Continue with ChatGPT", "Anthropic")
+	v.until("Sign in", "Anthropic")
 	return v
 }
 
@@ -42,35 +49,21 @@ func (v *view) click(label string) {
 	v.tt.Frame()
 }
 
-// fill clicks the text field of a name and types into it.
-func (v *view) fill(name, text string) {
-	v.t.Helper()
-	field, ok := v.tt.AccessByRole(ui.RoleTextField, name)
-	if !ok {
-		v.t.Fatalf("the window has no field %q", name)
-	}
-	v.tt.ClickAt(ui.Point{X: field.Bounds.X + field.Bounds.W/2, Y: field.Bounds.Y + field.Bounds.H/2})
-	v.tt.Type(text)
-	v.tt.Frame()
-}
-
-// A person with no key set opens the window, which shows the Models page.
-// They add a provider and its key there, go on to a conversation and get a
-// reply, with no file edited and no command typed.
+// A person with no key set opens the window, which shows the Models page,
+// with a provider of their own named in the models file and no key for it.
+// They add its key there, go on to a conversation and get a reply, with no
+// file edited and no command typed.
 func TestAFirstStartFromNoKeyToAReply(t *testing.T) {
 	fake := wiretest.New()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
-	v := firstWindow(t, accounts.ChatGPTConfig{})
-	v.fill("Name", "Fake provider")
-	v.fill("Endpoint", server.URL+"/v1/chat/completions")
-	v.fill("Key variable", "GOTATO_TEST_FIRST_KEY")
-	v.fill("Models", "small-model")
-	v.click("Add the provider")
-	v.until("Add key")
+	v := firstWindow(t, accounts.ChatGPTConfig{}, contract.NewProvider{Name: "Fake provider", Wire: "openai-chat-completions",
+		Endpoint: server.URL + "/v1/chat/completions", KeyVariable: "GOTATO_TEST_FIRST_KEY", Models: []string{"small-model"}})
+	v.until("Fake provider", "No key yet")
+	// The provider of one's own is listed first, so its Add key is the first.
 	v.click("Add key")
 	v.tt.Type("made-up-key")
-	v.click("Save")
+	v.click("Add")
 	v.until("A model is connected.", "Start a conversation")
 	v.click("Start a conversation")
 	v.until("Send", "small-model")
@@ -90,19 +83,29 @@ func TestAFirstStartFromTheSignInToAReply(t *testing.T) {
 	const welcome = "You are signed in. Models of your ChatGPT plan are ready to use."
 	fake := chatgpttest.New(t)
 	v := firstWindow(t, accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: e2eWait})
-	approve := func() {
+	// approve waits for the browser to open the sign-in started after seen
+	// addresses opened, and lets it through.
+	approve := func(seen int) {
 		t.Helper()
-		v.until("Start again")
+		v.until("Waiting for your browser.")
+		v.wait(func() string {
+			if len(v.tt.OpenedURLs()) == seen {
+				return "opened the browser"
+			}
+			return ""
+		})
 		opened := v.tt.OpenedURLs()
 		if status := fake.Approve(opened[len(opened)-1], nil); status != http.StatusOK {
 			t.Fatalf("the browser's way back answered %d", status)
 		}
 	}
-	v.click("Continue with ChatGPT")
-	approve()
+	v.click("Sign in")
+	approve(0)
 	v.until(welcome, "Signed in", "Start a conversation")
-	v.click("Sign in again")
-	approve()
+	v.click("ChatGPT plan menu")
+	v.tt.Key(0, ui.KeyS)
+	v.tt.Frame()
+	approve(1)
 	v.until("You are signed in with ChatGPT.")
 	if v.shows(welcome) {
 		t.Errorf("a second sign-in shows the welcome: %q", v.tt.Texts())

@@ -43,6 +43,8 @@ var (
 var (
 	iconModels     = icon(`<path d="M8 2.3 13.2 5.1v5.8L8 13.7 2.8 10.9V5.1z"/><path d="M2.8 5.1 8 7.9l5.2-2.8M8 7.9v5.8"/>`)
 	iconCompaction = icon(`<path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10"/>`)
+	iconKey        = icon(`<circle cx="5.4" cy="10.6" r="2.6"/><path d="m7.3 8.7 5.5-5.5M10.9 5.1l1.7 1.7M9.3 6.7l1.3 1.3"/>`)
+	iconWindow     = icon(`<path d="M2.4 8h11.2M4.8 5.6 2.4 8l2.4 2.4M11.2 5.6 13.6 8l-2.4 2.4"/>`)
 	iconRules      = icon(`<path d="M4.2 2.5h5.1L12 5.2v8.3H4.2z"/><path d="M6.5 7.6h3.2M6.5 10.2h3.2"/>`)
 	iconSkills     = icon(`<path d="m3 13 6.2-6.2"/><path d="M11.4 2.4v3.2M9.8 4h3.2M13 8.3v2M12 9.3h2"/>`)
 	iconTheme      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`)

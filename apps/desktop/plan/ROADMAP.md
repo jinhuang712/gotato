@@ -269,9 +269,10 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 A person changes what the agent may use without editing a file by hand. The MCP section follows the harness's CP9: MCP servers.
 
-**Delivers** (5):
+**Delivers** (6):
 
-- [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09.
+- [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09; `Models` is built so since 2026-12-10.
+- [I32: A provider's mark is a letter and not its logo](ISSUES.md#i32-a-providers-mark-is-a-letter-and-not-its-logo).
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP section of Agent.
 - The web search in Settings: a key for a search service, and the search turned off, which are two files today.
 - Rules and skills read and changed in the window, a skill turned on or off among it, with the folder on disk still one click away.

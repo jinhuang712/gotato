@@ -160,20 +160,23 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	}
 	v.app.ToggleSettings()
 	v.tt.Frame()
-	if err := v.tt.Click("Compaction"); err != nil {
-		t.Fatal(err)
-	}
-	v.until("Compacted past 150k, your choice")
-	if v.shows("Cost") {
-		t.Errorf("a smaller size still is suggested after one was taken: %q", v.tt.Texts())
-	}
+	// Once taken, the size is stated in Opus's row and no longer suggested.
+	v.until("Claude Opus 5.5", "150k")
+	v.untilGone("Use 150k: cost")
 	if got := stated(); got != "map["+sizeModel+":150000]" {
 		t.Errorf("the models file states %s", got)
 	}
-	if err := v.tt.Click("Use the default"); err != nil {
+	// An empty box gives the model its default back.
+	if err := v.tt.Hover("Claude Opus 5.5"); err != nil {
 		t.Fatal(err)
 	}
-	v.until("At 150k", "Cost")
+	v.tt.Frame()
+	v.click("Compacted past, for Claude Opus 5.5")
+	v.tt.Key(ui.Cmd, ui.KeyA)
+	v.tt.Key(0, ui.KeyBackspace)
+	v.tt.Key(0, ui.KeyEnter)
+	v.tt.Frame()
+	v.until("Use 150k: cost")
 	if got := stated(); got != "map[]" {
 		t.Errorf("the models file still states %s", got)
 	}

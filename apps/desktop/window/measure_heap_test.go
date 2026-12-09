@@ -89,9 +89,9 @@ func embeddedDaemon() (*modelsDaemon, string, int) {
 }
 
 // Where the window's memory goes: the live heap after the long conversation
-// opened and scrolled through once, after Settings > Models showed the
-// biggest provider of the shipped catalog and then Add a provider, and
-// after Settings closed.
+// opened and scrolled through once, after Settings > Models showed all the
+// models of the biggest provider of the shipped catalog and then a search of
+// the catalog, and after Settings closed.
 func TestMeasureHeap(t *testing.T) {
 	skipUnlessMeasuring(t)
 	base := heapNow(t, "heap-start")
@@ -121,17 +121,14 @@ func TestMeasureHeap(t *testing.T) {
 	r.app.settingsShown.Set(true)
 	r.app.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the provider loads", func() bool { return len(r.app.models.detail.Peek().Models) > 0 })
-	if r.app.models.list == nil {
-		t.Fatal("the Models page shows no list of models")
-	}
+	r.until("the provider loads", func() bool { return len(r.app.models.held.Peek()[biggest].Models) > 0 })
+	r.app.models.unfolded.Set(map[string]bool{biggest: true})
+	r.tt.Frame()
 	for range measureScrollMax {
-		if r.app.models.list.AtEnd() {
-			break
-		}
 		r.tt.Scroll(at, 0, measureScrollStep)
 	}
-	r.app.models.adding.Set(true)
+	r.app.models.finding.Set(true)
+	r.app.models.find.Set("a")
 	r.tt.Frame()
 	models := heapNow(t, "heap-models")
 	r.app.ToggleSettings()

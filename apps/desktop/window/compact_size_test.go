@@ -95,20 +95,17 @@ func TestASuggestedSizeIsPutAway(t *testing.T) {
 	}
 }
 
-// With suggestions turned off the window asks for none as a Run ends, and the
-// page still shows the sizes.
+// With suggestions turned off in the Models page's menu, the window asks for
+// none as a Run ends.
 func TestSuggestionsAreTurnedOff(t *testing.T) {
 	r := newRig(t)
 	r.daemon.sizes = suggestedFor("model-a")
 	r.app.settingsPage.Set(pageModels)
 	r.app.settingsShown.Set(true)
 	r.tt.Frame()
-	r.until("the sizes show", func() bool { return r.shows("Compacted past 400k") })
-	toggle, ok := r.tt.AccessByRole(ui.RoleSwitch, "Suggest a size")
-	if !ok {
-		t.Fatalf("there is no switch; the page shows %q", r.tt.Texts())
-	}
-	r.tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
+	r.until("the sizes are asked for", func() bool { return len(r.asks()) == 1 })
+	r.click("More", func() bool { return true })
+	r.tt.Key(0, ui.KeyS)
 	r.tt.Frame()
 	r.until("the sizes are asked for again", func() bool { return len(r.asks()) == 2 })
 	if got := r.asks(); !slices.Equal(got, []bool{true, false}) || r.app.prefs.Peek().SuggestSize {
@@ -122,28 +119,6 @@ func TestSuggestionsAreTurnedOff(t *testing.T) {
 	}
 }
 
-// The page takes a suggestion, and gives a model its default back.
-func TestTheCompactionPageChangesASize(t *testing.T) {
-	r := newRig(t)
-	r.daemon.sizes = suggestedFor("model-a")
-	r.app.settingsPage.Set(pageModels)
-	r.app.settingsShown.Set(true)
-	r.tt.Frame()
-	r.until("the sizes show", func() bool {
-		return r.shows("Compacted past 250k, your choice") && r.shows("Compacted when nearly full")
-	})
-	for i, label := range []string{"Use 300k", "Use the default"} {
-		if err := r.tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		r.until(label, func() bool { return r.daemon.count(func() int { return len(r.daemon.stated) }) == i+1 })
-	}
-	want := []contract.SetSoftCeiling{{Model: "model-a", Tokens: 300_000}, {Model: "anthropic/claude-sonnet-5-5"}}
-	if !slices.Equal(r.daemon.stated, want) {
-		t.Errorf("stated %+v, want %+v", r.daemon.stated, want)
-	}
-}
-
 // A change has its sign, and one that rounds to nothing has none.
 func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 	for share, want := range map[float64]string{0.32: "+32%", -0.062: "\u22126%", 0.004: "0%", -0.004: "0%"} {
@@ -153,12 +128,16 @@ func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 	}
 }
 
-// While too few compactions say anything, the page says how far it is.
-func TestThePageSaysWhatASuggestionNeeds(t *testing.T) {
+// While too few compactions say anything, the menu says how far it is.
+func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 	a := sampleApp()
 	a.sizes.now.Set(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
-	if got := a.suggestNote(); got != "Balances cost and compactions, from your past conversations. It needs at least 20 compactions to go by, and has 3." {
+	if got := a.suggestShort(); got != "3 of 20 compactions" {
 		t.Errorf("note = %q", got)
+	}
+	a.sizes.now.Set(contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20})
+	if got := a.suggestShort(); got != "" {
+		t.Errorf("with enough compactions the note is %q", got)
 	}
 }
 
@@ -166,10 +145,4 @@ func TestSnapshotSuggestedSize(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
 	a.sizes.now.Set(suggestedFor(a.model()))
 	snap(t, "suggested-size", snapWidth, snapHeight, a.View)
-}
-
-func TestSnapshotCompactionPage(t *testing.T) {
-	a := settingsApp(pageModels, new([]string), new([]string))
-	a.sizes.now.Set(suggestedFor("anthropic/claude-opus-5-5"))
-	snap(t, "settings-compaction-sizes", snapWidth, snapHeight, a.View)
 }

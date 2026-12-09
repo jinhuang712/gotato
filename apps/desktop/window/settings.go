@@ -67,11 +67,9 @@ type settingsSection struct {
 }
 
 // sectionsOf are the sections of page, an index of settingsPages. The
-// Models page holds its models above them.
+// Models page has none: its providers and models are its own.
 func (a *App) sectionsOf(page int) []settingsSection {
 	switch page {
-	case pageModels:
-		return []settingsSection{{"compaction", iconCompaction, "Compaction", a.compactionPage}}
 	case pageAgent:
 		return []settingsSection{{"rules", iconRules, "Rules", a.rulesPage}, {"skills", iconSkills, "Skills", a.skillsPage}}
 	case pageAppearance:
@@ -112,18 +110,13 @@ func (a *App) settingsSide() {
 
 // settingsPageView builds page, an index of settingsPages, under its title.
 func (a *App) settingsPageView(page int) {
-	if page == pageModels {
-		// The Models page scrolls its own lists, so it fills the height.
-		a.settingsColumn(ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))).Children(func() {
-			a.pageTitle(page)
-			a.modelsPage()
-			a.sections(page).Style(s.NoShrink(true), s.Margin(settingsSectionGap-settingsHeadLead, 0, 0, 0))
-		})
-		return
-	}
 	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 		a.settingsColumn(ui.Column()).Children(func() {
 			a.pageTitle(page)
+			if page == pageModels {
+				a.modelsPage()
+				return
+			}
 			a.sections(page)
 		})
 	})
@@ -158,9 +151,15 @@ func (a *App) settingsColumn(col ui.Element) ui.Element {
 	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
-// pageTitle builds the title of page, an index of settingsPages.
+// pageTitle builds the title of page, an index of settingsPages, with the
+// Models page's menu at its end.
 func (a *App) pageTitle(page int) {
-	ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Padding(0, 0, settingsTitleGap-settingsRowInset, 0))
+	ui.Row().Style(s.Align(s.Center), s.Padding(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
+		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
+		if page == pageModels {
+			a.modelsMenu()
+		}
+	})
 }
 
 // settingsRowInset is how far a row's text sits under its top edge, which

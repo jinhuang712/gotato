@@ -18,7 +18,6 @@ func TestSettingsActionsOpenTheirPaths(t *testing.T) {
 		nth                  int
 		wantOpen, wantReveal string
 	}{
-		{pageModels, "Open the key file", 0, "/Users/sam/.config/gotato/env", ""},
 		{pageAgent, "Open", 0, "/Users/sam/.config/gotato/AGENTS.md", ""},
 		{pageAgent, "Reveal in Finder", 0, "", "/Users/sam/.config/gotato/AGENTS.md"},
 		{pageAgent, "Open", 2, "/Users/sam/dev/gotato/.gotato/skills/release/SKILL.md", ""},
@@ -41,6 +40,25 @@ func TestSettingsActionsOpenTheirPaths(t *testing.T) {
 		if got := strings.Join(revealed, ","); got != tc.wantReveal {
 			t.Errorf("%s on %s revealed %q, want %q", tc.label, settingsPages[tc.page], got, tc.wantReveal)
 		}
+	}
+}
+
+// The Models page's menu opens the files the page writes.
+func TestTheModelsMenuOpensItsFiles(t *testing.T) {
+	var opened []string
+	a := settingsApp(pageModels, &opened, new([]string))
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	tt.Frame()
+	for _, key := range []ui.Key{ui.KeyM, ui.KeyK} {
+		if err := tt.Click("More"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Key(0, key)
+		tt.Frame()
+	}
+	if want := []string{"/Users/sam/.config/gotato/models.json", "/Users/sam/.config/gotato/env"}; !slices.Equal(opened, want) {
+		t.Errorf("the menu opened %q, want %q", opened, want)
 	}
 }
 

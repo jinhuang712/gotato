@@ -1,11 +1,8 @@
 package window
 
 import (
-	"cmp"
 	"context"
-	"fmt"
-	"math"
-	"strconv"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -14,86 +11,227 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// The counts a price and a window are written in.
+// The sizes of the providers' rows, in points.
 const (
-	// centsPerDollar finds whether a price is a whole number of cents, and
-	// centsNear is how near a whole number of cents counts as one.
-	centsPerDollar = 100
-	centsNear      = 1e-6
+	// providerRowHeight is the least height of a provider's row, providerPad
+	// the room over and under what it holds, and providerMarkSize the size of
+	// its mark.
+	providerRowHeight = 48
+	providerPad       = 6
+	providerMarkSize  = 28
+	// noteIcon is the size of the icon before a note that says what went
+	// wrong, and noteGap the room after it.
+	noteIcon = 12
+	noteGap  = 4
+	// askRowHeight is the height of the rows that end the providers.
+	askRowHeight = 40
+	// foundMost is how many of the catalog's providers a search shows at most.
+	foundMost = 8
 )
 
-// providerView builds the open provider's key, and its models, once the
-// page holds the models of the provider open.
-func (a *App) providerView() {
-	m := &a.models
-	ui.Show(func() bool { return m.detail.Get().Provider.ID == m.selected.Get() }, func() {
-		ui.DynamicOn(func() contract.ProviderInfo { return m.detail.Get().Provider }, a.keyRow)
-		ui.Text("Models").Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(gapLoose*2, 0, gapTight, 0))
-		a.field("model-search", m.search, "").
-			Placeholder(func() string { return fmt.Sprintf("Search %d models", len(m.detail.Get().Models)) }).
-			Style(s.NoShrink(true)).Label("Search the models")
-		m.list = ui.List(a.searchedModels, func(x contract.ShownModel) string { return x.ID }, func(x contract.ShownModel, _ ui.ListRow) {
-			a.modelRow(x)
-		}).Style(s.Grow(1), s.MinHeight(0), s.Padding(gapTight, 0, 0, 0))
-		m.list.Key("models-list")
+// popularIDs are the providers the page offers while they are not
+// connected, in order: a plan to sign in to, the makers of the models most
+// used, and a provider of many makers' models behind one key. One the
+// catalog lacks is left out.
+var popularIDs = []string{contract.ProviderChatGPT, "anthropic", "openai", "google", "openrouter"}
+
+// providerNotes are the words beside the name of a provider to connect.
+var providerNotes = map[string]string{
+	contract.ProviderChatGPT: "No API key needed",
+	"openrouter":             "Every model with one key",
+}
+
+// askDraft is what Ask the agent writes in a new conversation's composer.
+const askDraft = "Help me connect a provider of models that Settings does not offer: "
+
+// providerID is the key of a provider's row.
+func providerID(p contract.ProviderInfo) string { return p.ID }
+
+// providersPart builds the providers: those connected or named in the models
+// file, then the popular ones to connect, a search of the catalog, and the
+// way to ask the Agent for the rest.
+func (a *App) providersPart() {
+	ui.Column().Key("providers").Style(s.Gap(partHeadGap)).Children(func() {
+		a.partHeadRow(iconKey, "Providers", func() {})
+		ui.Show(func() bool { return len(a.listedProviders()) > 0 }, func() {
+			a.plainBlock("listed", func() { ui.For(a.listedProviders, providerID, a.providerRow) })
+		})
+		ui.Show(func() bool { return len(a.popularProviders()) > 0 }, func() { a.partLabel("Popular") })
+		a.plainBlock("to-connect", func() {
+			ui.For(a.popularProviders, providerID, a.providerRow)
+			a.findRow()
+			a.askButton("ask", iconAgent, "Something else? Ask the agent", a.askTheAgent)
+		})
 	})
 }
 
-// searchedModels are the open provider's models the search names. A
-// binding that calls it follows the models and the search.
-func (a *App) searchedModels() []contract.ShownModel {
-	query := strings.ToLower(strings.TrimSpace(a.models.search.Get()))
-	var out []contract.ShownModel
-	for _, m := range a.models.detail.Get().Models {
-		if query == "" || strings.Contains(strings.ToLower(m.Name+" "+m.ID), query) {
-			out = append(out, m)
+// popularProviders are the providers of popularIDs that the catalog has and
+// the person has neither connected nor named. A binding that calls it
+// follows the catalog.
+func (a *App) popularProviders() []contract.ProviderInfo {
+	providers := a.catalog.Get().Providers
+	var out []contract.ProviderInfo
+	for _, id := range popularIDs {
+		i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == id })
+		if i >= 0 && !providers[i].Connected && !providers[i].Added {
+			out = append(out, providers[i])
 		}
 	}
 	return out
 }
 
-// keyRow builds the provider's key: set, with Change and Remove, or Add
-// key; and the field a key is typed into, hidden as it is typed. The
-// ChatGPT plan has a sign-in in place of a key.
-func (a *App) keyRow(p contract.ProviderInfo) {
-	if p.ID == contract.ProviderChatGPT {
-		a.signInRow(p)
-		return
+// foundProviders are the catalog's providers, at most foundMost, that the
+// page lists nowhere else and whose name or ID holds the search; none while
+// nothing is typed. A binding that calls it follows the catalog and the
+// search.
+func (a *App) foundProviders() []contract.ProviderInfo {
+	query := strings.ToLower(strings.TrimSpace(a.models.find.Get()))
+	if query == "" {
+		return nil
 	}
-	ui.Row().Key("key").Style(s.Height(settingRowHeight), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		ui.Text("Key").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.NoShrink(true))
-		ui.Show(a.models.keyOpen, func() { a.keyField(p) }, func() { a.keyState(p) })
-	})
+	var out []contract.ProviderInfo
+	for _, p := range a.catalog.Get().Providers {
+		if p.Connected || p.Added || slices.Contains(popularIDs, p.ID) {
+			continue
+		}
+		if strings.Contains(strings.ToLower(p.Name+" "+p.ID), query) {
+			out = append(out, p)
+		}
+		if len(out) == foundMost {
+			break
+		}
+	}
+	return out
 }
 
-// keyState builds what the key row says while no key is typed: Add key, or
-// Set with Change and Remove.
-func (a *App) keyState(p contract.ProviderInfo) {
+// providerRow builds one provider: its mark, its name and a note, and at its
+// end its menu once connected, else what connects it. Its key field opens
+// under it.
+func (a *App) providerRow(p contract.ProviderInfo) {
 	m := &a.models
-	ui.Spacer()
-	if !p.Connected {
-		a.textButton("add-key", "Add key", nil, nil).Style(s.Background(a.look.fill2)).OnClick(func() {
-			m.keyOpen.Set(true)
+	ui.Column().Key("provider-" + p.ID).Children(func() {
+		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+			a.providerMark(p.Name, providerMarkSize)
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+				ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
+				a.providerNote(p)
+			})
+			ui.Show(func() bool { return m.keyOpen.Get() != p.ID }, func() { a.providerEnd(p) })
 		})
-		return
-	}
-	ui.Text("Set").Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.Padding(0, gapTight, 0, 0))
-	a.rowActions("key", a.look.muted, []rowAction{
-		{"Change", func() { m.keyOpen.Set(true) }},
-		{"Remove", func() {
-			a.change("The key could not be removed", func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
-		}},
+		ui.Show(func() bool { return m.keyOpen.Get() == p.ID }, func() { a.keyField(p) })
 	})
 }
 
-// keyField builds the masked field a key is typed into, with Save and
-// Cancel. Saving hands the key to the Daemon and empties the field; the key
-// is never shown again.
+// providerNote builds the words beside a provider's name, in red with an
+// icon before them when they say what went wrong.
+func (a *App) providerNote(p contract.ProviderInfo) {
+	words := func() string { w, _ := a.noteOf(p); return w }
+	bad := func() bool { _, b := a.noteOf(p); return b }
+	ui.Row().Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+		ui.Show(bad, func() {
+			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(a.look.bad))
+		})
+		ui.Text(words).Style(s.FontSize(sizeCaption), s.MaxLines(2), s.MinWidth(0), s.TextColor(a.look.muted), s.When(bad, s.TextColor(a.look.bad)))
+	})
+}
+
+// noteOf is what a provider's row says beside its name, and whether it says
+// what went wrong: the page's last problem with it, how its sign-in stands,
+// how it connects, or why to pick it. A binding that calls it follows them.
+func (a *App) noteOf(p contract.ProviderInfo) (string, bool) {
+	m := &a.models
+	if m.problemAt.Get() == p.ID && m.problem.Get() != "" {
+		return m.problem.Get(), true
+	}
+	if p.ID == contract.ProviderChatGPT {
+		switch m.signIn.state.Get() {
+		case signInStarting, contract.SignInPending:
+			return lineWaiting, false
+		case contract.SignInFailed:
+			return m.signIn.failed.Get(), true
+		}
+	}
+	switch {
+	case p.Connected && p.ID == contract.ProviderChatGPT:
+		return "Signed in", false
+	case p.Connected:
+		return "API key", false
+	case p.Added:
+		return "No key yet", false
+	}
+	return providerNotes[p.ID], false
+}
+
+// providerEnd builds the end of a provider's row: its menu once it is
+// connected, the sign-in of the ChatGPT plan, or Add key.
+func (a *App) providerEnd(p contract.ProviderInfo) {
+	switch {
+	case p.Connected:
+		a.providerMenu(p)
+	case p.ID == contract.ProviderChatGPT:
+		a.connectButton("sign-in", a.signInLabel).OnClick(a.signIn)
+	default:
+		a.connectButton("add-key-"+p.ID, func() string { return "Add key" }).OnClick(func() { a.openKey(p.ID) })
+	}
+}
+
+// connectButton builds the button that connects a provider, on a ground of
+// its own.
+func (a *App) connectButton(key string, label func() string) ui.Element {
+	return a.textButtonOf(key, label, nil, nil).Style(s.NoShrink(true), s.Background(a.look.fill2))
+}
+
+// signInLabel is the word of the sign-in's button: Sign in, or another try
+// of one that waits or failed. A binding that calls it follows the sign-in.
+func (a *App) signInLabel() string {
+	switch a.models.signIn.state.Get() {
+	case contract.SignInPending:
+		return "Start again"
+	case contract.SignInFailed:
+		return "Try again"
+	}
+	return "Sign in"
+}
+
+// providerMenu builds the menu of a connected provider: a sign-in again for
+// the ChatGPT plan, and for one of a key, a change of it and its removal.
+func (a *App) providerMenu(p contract.ProviderInfo) {
+	open := ui.NewSignal(false)
+	more := a.buttonMenu(open, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+		if p.ID == contract.ProviderChatGPT {
+			m.Item("Sign in again", ui.KeyS).OnClick(a.signIn)
+			return
+		}
+		m.Item("Change key", ui.KeyC).OnClick(func() { a.openKey(p.ID) })
+		m.Item("Remove key", ui.KeyR).OnClick(func() {
+			a.change("The key could not be removed", p.ID, func(ctx context.Context) error { return a.cfg.Backend.RemoveKey(ctx, p.ID) })
+		})
+	})
+	a.iconButtonIn(more.Key("menu-"+p.ID), iconMore, p.Name+" menu", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
+		if open.Get() {
+			return moreShown
+		}
+		return s.Attr{}
+	}))
+}
+
+// openKey opens the key field of a provider, empty.
+func (a *App) openKey(id string) {
+	m := &a.models
+	m.keyDraft.Set("")
+	m.keyOpen.Set(id)
+	m.fail("", "")
+}
+
+// keyField builds the masked field a provider's key is typed into, under its
+// name, with Add, or Save for a key that replaces one, and Cancel. Saving
+// hands the key to the Daemon and empties the field; the key is never shown
+// again.
 func (a *App) keyField(p contract.ProviderInfo) {
 	m := &a.models
 	closeKey := func() {
 		m.keyDraft.Set("")
-		m.keyOpen.Set(false)
+		m.keyOpen.Set("")
 	}
 	save := func() {
 		value := strings.TrimSpace(m.keyDraft.Peek())
@@ -101,115 +239,76 @@ func (a *App) keyField(p contract.ProviderInfo) {
 		if value == "" {
 			return
 		}
-		a.change("The key could not be saved", func(ctx context.Context) error { return a.cfg.Backend.SetKey(ctx, p.ID, value) })
+		a.change("The key could not be saved", p.ID, func(ctx context.Context) error { return a.cfg.Backend.SetKey(ctx, p.ID, value) })
 	}
-	field := a.field("key-field", m.keyDraft, p.KeyVariable).Password(true)
-	field.OnSubmit(save)
-	field.AutoFocus().Style(s.Grow(1)).Label("Key")
-	a.solid(a.textButton("key-save", "Save", nil, nil)).OnClick(save)
-	a.textButton("key-cancel", "Cancel", nil, nil).OnClick(closeKey)
+	verb := "Add"
+	if p.Connected {
+		verb = "Save"
+	}
+	ui.Row().Key("key").Style(s.Padding(0, rowEnd, gapLoose, rowStart+providerMarkSize+rowGap), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
+		field := a.field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true)
+		field.OnSubmit(save)
+		field.AutoFocus().Style(s.Grow(1)).Label("Key")
+		a.solid(a.textButton("key-save", verb, nil, nil)).Style(s.NoShrink(true)).OnClick(save)
+		a.textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(closeKey)
+	})
 }
 
-// modelRow builds one model: its name, its window and rates, Default for
-// the default, and a switch that shows it in the composer. A right click,
-// or the quiet action under the pointer, makes it the default. What it
-// shows of the provider follows the page's models.
-func (a *App) modelRow(m contract.ShownModel) {
-	name := func() string { return cmp.Or(m.Name, a.modelName(m.ID)) }
-	detail := a.models.detail
-	isDefault := func() bool { return detail.Get().DefaultModel == m.ID }
-	canDefault := func() bool { d := detail.Get(); return m.ID != d.DefaultModel && d.Provider.Connected }
-	hovered := ui.NewSignal(false)
-	row := ui.Row().Key(m.ID).Style(s.Height(modelRowHeight), s.Gap(gapLoose)).OnHover(hovered.Set)
-	a.defaultMenu(row, m.ID, canDefault)
-	row.Children(func() {
-		a.modelNameAndFacts(m, name)
-		ui.Spacer()
-		ui.Show(isDefault, func() {
-			a.label("Default").Style(s.NoShrink(true))
-		}, func() {
-			ui.Show(func() bool { return canDefault() && hovered.Get() }, func() {
-				a.rowActions(m.ID, a.look.muted, []rowAction{{"Make default", func() { a.makeDefault(m.ID) }}})
+// findRow builds Find another provider, which opens a search of the
+// catalog's providers, each found one listed under it as a popular one is.
+func (a *App) findRow() {
+	m := &a.models
+	ui.Show(m.finding, func() {
+		ui.Row().Key("find").Style(s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+			a.askIcon(iconSearch)
+			a.field("find-field", m.find, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
+			a.textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(func() {
+				m.finding.Set(false)
+				m.find.Set("")
 			})
 		})
-		ui.Show(func() bool { return detail.Get().Provider.Connected }, func() {
-			a.showSwitch(m, ui.Untrack(name))
+		ui.For(a.foundProviders, providerID, a.providerRow)
+	}, func() {
+		a.askButton("find-open", iconSearch, "Find another provider", func() { m.finding.Set(true) })
+	})
+}
+
+// askButton builds a row of the providers that does what its label says,
+// with an icon where a provider's mark stands.
+func (a *App) askButton(key string, svg *ui.SVG, label string, do func()) {
+	ui.ButtonBase().Key(key).Label(label).OnClick(do).
+		Style(s.TextColor(a.look.text2), s.Hover(s.TextColor(a.look.text))).
+		Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+				a.askIcon(svg)
+				ui.Text(label).Style(s.FontSize(sizeUI), s.SingleLine(true))
+			})
 		})
+}
+
+// askIcon builds an icon in the room of a provider's mark.
+func (a *App) askIcon(svg *ui.SVG) {
+	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
 	})
 }
 
-// defaultMenu gives a model's row the menu that makes it the default,
-// which holds its item while can says the model can be made the default.
-func (a *App) defaultMenu(row ui.Element, id string, can func() bool) {
-	a.contextMenu(row, func(m *letterMenu) {
-		if can() {
-			m.Item("Make default", ui.KeyM).OnClick(func() { a.makeDefault(id) })
+// askTheAgent opens a new conversation whose composer asks the Agent to
+// connect a provider the page does not offer.
+func (a *App) askTheAgent() {
+	a.startNew()
+	a.draft.Set(askDraft)
+}
+
+// withProvider is providers with info in place of the provider of its ID,
+// or added after them.
+func withProvider(providers []contract.ProviderInfo, info contract.ProviderInfo) []contract.ProviderInfo {
+	out := slices.Clone(providers)
+	for i := range out {
+		if out[i].ID == info.ID {
+			out[i] = info
+			return out
 		}
-	})
-}
-
-// modelNameAndFacts builds a model's name, which follows what name reads,
-// and its window and rates muted beside it.
-func (a *App) modelNameAndFacts(m contract.ShownModel, name func() string) {
-	ui.Text(name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
-	if facts := modelFacts(m.ModelInfo); facts != "" {
-		ui.Text(facts).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 	}
-}
-
-// showSwitch builds the switch that shows a model in the composer. A turn
-// of it marks the model in the page's models at once and sends the change
-// to the Daemon.
-func (a *App) showSwitch(m contract.ShownModel, name string) {
-	on := ui.NewSignal(m.Shown)
-	ui.Watch(on.Get, func(v, _ bool) {
-		models := a.models.detail.Peek().Models
-		changed := false
-		for i := range models {
-			if models[i].ID == m.ID && models[i].Shown != v {
-				models[i].Shown, changed = v, true
-			}
-		}
-		if !changed {
-			return
-		}
-		a.change("The model could not be changed", func(ctx context.Context) error {
-			return a.cfg.Backend.ShowModel(ctx, contract.ShowModel{Model: m.ID, Shown: v})
-		})
-	})
-	a.onOff("show-"+m.ID, on, "Show "+name)
-}
-
-// makeDefault makes a model the default of a new conversation.
-func (a *App) makeDefault(id string) {
-	d := a.models.detail.Peek()
-	d.DefaultModel = id
-	a.models.detail.Set(d)
-	a.change("The default could not be changed", func(ctx context.Context) error { return a.cfg.Backend.SetDefault(ctx, id) })
-}
-
-// modelFacts are a model's window and its input and output rates per
-// million tokens, as "1M, $0.10, $0.50"; a fact not known is left out.
-func modelFacts(m contract.ModelInfo) string {
-	var parts []string
-	if m.WindowTokens > 0 {
-		parts = append(parts, thousands(m.WindowTokens))
-	}
-	if m.Rates != nil {
-		parts = append(parts, dollars(m.Rates.Input), dollars(m.Rates.Output))
-	}
-	return strings.Join(parts, ", ")
-}
-
-// dollars writes a price: whole dollars bare, cents with two places, and a
-// smaller part as it is.
-func dollars(v float64) string {
-	cents := v * centsPerDollar
-	switch {
-	case math.Abs(v-math.Round(v)) < centsNear:
-		return fmt.Sprintf("$%.0f", v)
-	case math.Abs(cents-math.Round(cents)) < centsNear:
-		return fmt.Sprintf("$%.2f", v)
-	}
-	return "$" + strconv.FormatFloat(v, 'f', -1, 64)
+	return append(out, info)
 }

@@ -114,7 +114,7 @@ func menuScenes() []menuScene {
 		}, []string{"Open in the browser O", "Copy address C", "Small S", "Medium M", "Large L", "Move over the composer V"}},
 		{"model", func(t *testing.T) *ui.Tester {
 			r, _ := newModelsRig(t)
-			return rightClicked(t, r.tt, "Fable 5.2")
+			return rightClicked(t, r.tt, "Haiku 5.5")
 		}, []string{"Make default M"}},
 	}
 }
