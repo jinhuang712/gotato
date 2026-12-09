@@ -105,7 +105,7 @@ Of the 7 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
   - [F2.17: Search in the window](../features/F2-sessions-and-workspaces.md#f217-search-in-the-window)
-- next: Ask the toolkit for a way to mark runs of a Markdown view's text, with the maintainer's leave to write to it, then mark a reply's matches as a message's.
+- next: The toolkit was asked on 2026-12-09, with the maintainer's leave, for a way to mark runs of a Markdown view's text and to bring one into view ([egoist/mygo#3200](https://github.com/egoist/mygo/issues/3200)). When the toolkit is upgraded, read that issue; once it has the way, mark a reply's matches as a message's.
 
 ---
 
