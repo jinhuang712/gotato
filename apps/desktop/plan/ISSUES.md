@@ -20,6 +20,8 @@ Issues
 │   └── ⬜ I32: A provider's mark is a letter and not its logo
 ├── CP15 · References and quotes
 │   └── ⬜ I18: A path in the conversation cannot be clicked
+├── CP3 · Checks and measures of the window
+│   └── ⬜ I33: The test of a Daemon killed during a tool call failed once under load
 ├── CP4 · The window on a lit screen
 │   ├── ⬜ I2: A baseline of the four desktop apps
 │   └── ⬜ I11: A first run on screen with a real model
@@ -27,7 +29,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 8 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 5 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 9 issues, 3 are checks and measures (`I2`, `I11` and `I33`), 1 is the scripts a day of work is judged by (`I8`), and the other 5 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -96,6 +98,19 @@ Of the 8 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
+
+---
+
+## I33: The test of a Daemon killed during a tool call failed once under load
+
+- status: ⬜ open
+- checkpoint: [CP3: Checks and measures of the window](ROADMAP.md#cp3-checks-and-measures-of-the-window)
+- type: test
+- why: `TestAKillDuringAToolCallIsRecorded` in `cmd/gotato-desktop` failed once on 2026-12-10, in `go test ./...` of the module, where every package's tests ran at once: the second Daemon's watch ended after `crashWait`, 20 seconds, having seen the Events up to `tool_started` and not the release that ends the settling of the killed Daemon's Session. The same test passed in 3 runs of `scripts/check.sh apps/desktop` that day and in 4 runs alone. Why the settling came late is not known; the guess is that the killed Daemon's liveness row lapses late on a loaded machine.
+- found: after Settings → Models landed, 2026-12-10
+- touches:
+  - [CP3: Checks and measures of the window](ROADMAP.md#cp3-checks-and-measures-of-the-window)
+- next: run the test many times under a load like that of `go test ./...`, and time the lapse of the liveness row and the settling; then make the test wait on what the settling waits for, or fix what makes it late.
 
 ---
 
