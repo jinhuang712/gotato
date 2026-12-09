@@ -57,8 +57,8 @@ const (
 	alphaLineStrong = 0.12
 	// alphaGlint is the light on the upper edge of a floating panel.
 	alphaGlint = 0.05
-	// alphaStateLight and alphaStateDark are the ground of a card in the color
-	// of its state, in each appearance.
+	// alphaStateLight and alphaStateDark are the ground of a card or a problem
+	// in the color of its state, in each appearance.
 	alphaStateLight = 0.10
 	alphaStateDark  = 0.13
 )
@@ -66,7 +66,8 @@ const (
 // look is the colors every view draws with. The window is one ground: the
 // side panes and the conversation share it, and a hairline parts them. Every
 // gray is one neutral ink at an opacity, a block is filled and has no border,
-// and the primary action is drawn in the text color. Each color is a pair,
+// and the primary action is drawn in the text color. Every hue is soft, so that
+// nothing in the window glares. Each color is a pair,
 // light and dark, which shows as the window's theme says while it paints, so
 // a style holding one follows the appearance with no binding.
 type look struct {
@@ -79,12 +80,11 @@ type look struct {
 	fill, fill2, line, line2 s.Color
 	// solid is the primary action and onSolid the text on it.
 	solid, onSolid s.Color
-	// ok, warn and bad mark states, and badSoft is the ground of a problem.
-	ok, warn, bad, badSoft s.Color
-	// running, done and failed are the states of a conversation's card, and
-	// runningSoft, doneSoft and failedSoft the grounds of such a card.
-	running, done, failed             s.Color
-	runningSoft, doneSoft, failedSoft s.Color
+	// running, ok, warn and bad mark states. runningSoft, okSoft and badSoft are
+	// the grounds of a conversation's card that runs, is done or failed, and
+	// badSoft that of a problem too.
+	running, ok, warn, bad       s.Color
+	runningSoft, okSoft, badSoft s.Color
 	// parts tell the 5 parts of a request apart, from the instruction to the
 	// tool results. Two that can stand side by side differ for a color-blind
 	// person too.
@@ -101,12 +101,11 @@ func lightLook() *look {
 	l.canvas, l.chrome, l.raised = s.Hex("#ffffff"), s.Hex("#ffffff"), s.Hex("#ffffff")
 	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
 	l.glint = s.Hex("#ffffff").Alpha(0)
-	l.ok, l.warn, l.bad = s.Hex("#147a43"), s.Hex("#9a5b00"), s.Hex("#c92a33")
-	l.badSoft = s.Hex("#fdeeee")
+	l.warn = s.Hex("#7e6639")
 	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
-	l.running, l.done, l.failed = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
-	l.parts = [...]s.Color{s.Hex("#4c5f9f"), s.Hex("#cba24e"), s.Hex("#12907a"), s.Hex("#6699d4"), s.Hex("#b25f80")}
+	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
+	l.parts = [...]s.Color{s.Hex("#516191"), s.Hex("#c6a972"), s.Hex("#58a391"), s.Hex("#89b0df"), s.Hex("#9f657b")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
 }
@@ -117,19 +116,18 @@ func darkLook() *look {
 	l.canvas, l.chrome, l.raised = s.Hex("#1e1e1f"), s.Hex("#1e1e1f"), s.Hex("#2a2a2c")
 	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
-	l.ok, l.warn, l.bad = s.Hex("#46cf85"), s.Hex("#f0b343"), s.Hex("#f47a80")
-	l.badSoft = s.Hex("#2b1517")
+	l.warn = s.Hex("#c9ac7e")
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
-	l.parts = [...]s.Color{s.Hex("#7183c8"), s.Hex("#b98f3c"), s.Hex("#0f8f74"), s.Hex("#5b93d3"), s.Hex("#be6a8b")}
+	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l
 }
 
-// states sets the colors of a card's states, and their grounds at the share
-// soft of them.
-func (l *look) states(running, done, failed s.Color, soft float32) {
-	l.running, l.done, l.failed = running, done, failed
-	l.runningSoft, l.doneSoft, l.failedSoft = running.Alpha(soft), done.Alpha(soft), failed.Alpha(soft)
+// states sets the colors of the states that have a ground, and their grounds at
+// the share soft of them.
+func (l *look) states(running, ok, bad s.Color, soft float32) {
+	l.running, l.ok, l.bad = running, ok, bad
+	l.runningSoft, l.okSoft, l.badSoft = running.Alpha(soft), ok.Alpha(soft), bad.Alpha(soft)
 }
 
 // shadowLight and shadowDark are how dark the shadow under a floating panel
@@ -165,9 +163,8 @@ func paired(l, d *look) *look {
 		text: p(l.text, d.text), text2: p(l.text2, d.text2), muted: p(l.muted, d.muted),
 		fill: p(l.fill, d.fill), fill2: p(l.fill2, d.fill2), line: p(l.line, d.line), line2: p(l.line2, d.line2),
 		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
-		ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad), badSoft: p(l.badSoft, d.badSoft),
-		running: p(l.running, d.running), done: p(l.done, d.done), failed: p(l.failed, d.failed),
-		runningSoft: p(l.runningSoft, d.runningSoft), doneSoft: p(l.doneSoft, d.doneSoft), failedSoft: p(l.failedSoft, d.failedSoft),
+		running: p(l.running, d.running), ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad),
+		runningSoft: p(l.runningSoft, d.runningSoft), okSoft: p(l.okSoft, d.okSoft), badSoft: p(l.badSoft, d.badSoft),
 		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts,
 	}
 }

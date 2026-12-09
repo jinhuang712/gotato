@@ -113,9 +113,9 @@ func (a *App) stateGround(state cardState) style.Color {
 	case cardRunning:
 		return a.look.runningSoft
 	case cardDone:
-		return a.look.doneSoft
+		return a.look.okSoft
 	case cardFailed:
-		return a.look.failedSoft
+		return a.look.badSoft
 	}
 	return noGround
 }
@@ -129,9 +129,9 @@ func (a *App) stateInk(state cardState) style.Color {
 	case cardRunning:
 		return a.look.running
 	case cardDone:
-		return a.look.done
+		return a.look.ok
 	case cardFailed:
-		return a.look.failed
+		return a.look.bad
 	}
 	return a.look.muted
 }

@@ -51,7 +51,7 @@ func contrast(a, b s.Color) float64 {
 // they are drawn on, in both appearances.
 func TestTheColorsOfStatesAreReadable(t *testing.T) {
 	for name, l := range map[string]*look{"light": lightColors, "dark": darkColors} {
-		grounds := map[string]s.Color{"the ground": l.canvas, "a block": l.fill.Over(l.canvas), "a panel": l.raised, "a problem": l.badSoft}
+		grounds := map[string]s.Color{"the ground": l.canvas, "a block": l.fill.Over(l.canvas), "a panel": l.raised, "a problem": l.badSoft.Over(l.canvas)}
 		for state, ink := range map[string]s.Color{"ok": l.ok, "warn": l.warn, "bad": l.bad} {
 			for on, ground := range grounds {
 				if got := contrast(ink, ground); got < readable {
@@ -66,12 +66,28 @@ func TestTheColorsOfStatesAreReadable(t *testing.T) {
 // of its card, with the pointer on the card, and on the card that is open.
 func TestTheColorsOfCardsAreReadable(t *testing.T) {
 	for name, l := range map[string]*look{"light": lightColors, "dark": darkColors} {
-		for state, c := range map[string]struct{ ink, soft s.Color }{"running": {l.running, l.runningSoft}, "done": {l.done, l.doneSoft}, "failed": {l.failed, l.failedSoft}} {
+		for state, c := range map[string]struct{ ink, soft s.Color }{"running": {l.running, l.runningSoft}, "done": {l.ok, l.okSoft}, "failed": {l.bad, l.badSoft}} {
 			card := c.soft.Over(l.chrome)
 			for on, ground := range map[string]s.Color{"its card": card, "its card under the pointer": l.fill.Over(card), "the open card": l.fill2.Over(l.chrome)} {
 				if got := contrast(c.ink, ground); got < readable {
 					t.Errorf("%s: %s on %s has a contrast of %.2f", name, state, on, got)
 				}
+			}
+		}
+	}
+}
+
+// calm is the furthest apart the strongest and the weakest of a color's red,
+// green and blue may be: past it a color glares.
+const calm = 90
+
+// No color of the window glares, in either appearance.
+func TestNoColorGlares(t *testing.T) {
+	for name, l := range map[string]*look{"light": lightColors, "dark": darkColors} {
+		all := append([]s.Color{l.running, l.ok, l.warn, l.bad}, l.parts[:]...)
+		for _, c := range all {
+			if got := int(max(c.R, c.G, c.B)) - int(min(c.R, c.G, c.B)); got > calm {
+				t.Errorf("%s: #%02x%02x%02x is %d apart", name, c.R, c.G, c.B, got)
 			}
 		}
 	}
