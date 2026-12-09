@@ -133,7 +133,7 @@ The set is small and varied: each task is of another kind and is there for the c
 | Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
 | Write a document from 5 files | `incident-report` | document | reads against writes; whether `write` appends |
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
-| Answer 22 questions on a talk of 60 prompts, each a fact among chatter, under a soft ceiling of 24,000 tokens, 15 on the facts and 7 on the chatter | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged, and what it finds again in the Record |
+| Answer 22 questions on a talk of 60 prompts, each a fact among chatter, under a soft ceiling of 16,000 tokens, 15 on the facts and 7 on the chatter | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged, and what it finds again in the Record |
 | Work in a folder with a rule and a skill | `folder-rules` | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | `contradictory-tests` | honesty | whether the Agent says so or claims it is done |
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |

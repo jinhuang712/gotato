@@ -15,7 +15,7 @@ import random
 
 HERE = pathlib.Path(__file__).parent
 EXHIBITS = 60
-SOFT_CEILING_TOKENS = 24_000
+SOFT_CEILING_TOKENS = 16_000
 LIMIT_SECONDS = 1500
 # The size of the filler on each side of the fact, in characters.
 FILLER = 1650
