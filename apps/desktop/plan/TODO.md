@@ -36,11 +36,12 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] How Settings look
 
-- **Asked for (2026-12-09, the maintainer)**: a new design of the whole Settings view, which starts once the zoom is closed. A choice of how the window looks, such as a size or the theme, shows a small SVG picture of each choice rather than its name in words.
+- **Asked for (2026-12-09, the maintainer)**: a new design of the whole Settings view, which starts once the zoom is closed. A choice of how the window looks, such as a size or the theme, shows a small SVG picture of each choice rather than its name in words, by the rule that layout, controls and pictures come before words ([specs/UIUX.md](../specs/UIUX.md#design-stance)).
+- **What fails (2026-12-09, the maintainer)**: all of it. The view is words alone, with no picture; a choice of a look is a word; the sidebar, the list of pages and the page stand as three columns; the pages show paths, sizes in bytes and a process ID; a page is mostly empty, with no groups and its actions as gray words at the ends of rows; and each page is built another way.
 - **Today**: 7 pages in a list beside the page, each page a table of rows with a name on the left and a value or a control on the right; the choices of Appearance are words in segmented controls. The whole window zooms with its keys and the View menu since 2026-12-09, and the page has no control for it ([F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)).
-- **Open**: what of today's view fails the person; the frame of the view and of its pages; which choices get a picture; whether the conversation's text size stays beside the zoom or the two become one, and what else Appearance holds.
+- **Open**: the frame of the view and of its pages; which choices get a picture; whether the conversation's text size stays beside the zoom or the two become one, and what else Appearance holds.
 - **Not yet verified**: the light theme and the zoom as a person sees them on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
-- **Next**: the maintainer says what fails; the looks then come side by side on one sheet, one question at a time.
+- **Next**: the frame of the view, in a few looks side by side on one sheet; then each page, one question at a time.
 - **For**: [CP11: Settings](ROADMAP.md#cp11-settings), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
 
 ### [P2][DISCUSSION] What references and quotes cover, and how they look
