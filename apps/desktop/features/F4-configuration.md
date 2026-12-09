@@ -22,9 +22,14 @@ The harness works out which size best balances cost and compactions for the pers
 
 The window asks for a suggestion when a Run ends, at most once an hour, and when the page opens, so it costs nothing at start.
 
-**Stories** (3):
+The window zooms whole, as a page does: `⌘=` and `⌘−` step it from 80% to 200%, `⌘0` brings it back to its size, the View menu has the same three, and the zoom is kept with the Appearance choices. A zoom is not a mere enlargement. It leaves the content fewer points, and the window makes room as it does when it is small:
+
+- **The sidebar folds** while the conversation beside it and the Overview would be narrower than `560pt`, and comes back with the room. While the window is narrow, `⌘\` shows it there until the window has room again.
+- **The cards over the composer stand as one line** while the window is lower than `600pt`, whatever size the person gave them, and their sizes are off in their menu until it is higher.
+
+**Stories** (4):
 
 - The person opens the app for the first time, signs in with their ChatGPT plan or adds a key, and gets a first reply with no file to edit.
-
+- The person who reads from afar presses `⌘=` twice, and the whole window grows while the conversation keeps its room.
 - The person turns a rule on or writes a new one in the window, without opening a file.
 - The person checks which rules and MCP servers are connected and jumps straight to the config folder on disk to edit them.

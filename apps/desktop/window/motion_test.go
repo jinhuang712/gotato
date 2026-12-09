@@ -167,7 +167,7 @@ func TestWorkFoldingAwayHoldsTheReadersPlace(t *testing.T) {
 // The heights of a short window, and how far a test scrolls up, in DIPs,
 // and how many frames a strip rolls after what it films.
 const (
-	shortHeight = 440
+	shortHeight = 360
 	scrollUp    = 60
 	filmFrames  = 16
 )

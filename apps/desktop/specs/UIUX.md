@@ -48,7 +48,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 
 | Component | Area | Role, data source & interactive states | Checkpoint | Status |
 |---|---|---|---|---|
-| `AppShell` | Shell | 3-pane responsive container (`Wide` ≥1280pt / `Standard` 960–1279pt / `Compact` <960pt) | `CP5` | 🚧 |
+| `AppShell` | Shell | 3-pane container that zooms whole, from `80%` to `200%`, and makes room for the conversation as the window narrows or zooms ([Window size and zoom](#4-window-size-and-zoom)) | `CP5` | 🚧 |
 | `SessionHeader` | Shell | Left sidebar toggle, title (or `SubAgentBreadcrumb`: `← Parent / Sub-agent`) with the folder of the conversation under it, which a click shows in the Finder, a `…` menu when a conversation is open (`Rename`, `Copy as Markdown`, `Export as Markdown…`, `Open Context`, `Compact now`, `Delete`), `Overview ⌘I`. The breadcrumb is not built | `CP9` | 🚧 |
 | `InlineBanner` | Shell | Non-blocking line over the Composer, the one place that says how the Daemon stands when something is wrong: SSE reconnect (`after_seq`), RCU config change, missing API key | `CP9` | 🚧 |
 | `ConversationList` | Left | `New conversation`, the `ViewPanel` button beside it, `Search` under them, a `ui.List` of Sessions (`SessionRow`) under the headers of their groups, `Settings` pinned at the foot. A folder's header has its icon and name, with the parent's name after it where two folders share one; a click folds the group, whose header then shows a chevron and its count. Before the count stands the mark of what asks for the person most in it, as the cards have it: a failure not looked at, else a result not looked at, else a Run. With the pointer or the keyboard on it, a plus starts a conversation in the folder. The group of a conversation that is opened unfolds | `CP9` | 🚧 |
@@ -79,7 +79,7 @@ The table lists every component. Their wireframes, in every state, are the pages
 | `ModelSelector` | Composer | Footer dropdown that shows the model's name and, muted beside it, the effort as a word (`Sonnet 5.5` `High` `▾`), applying from next Run (`DESIGNS.md → 2`). Its panel lists the offered models under their provider when more than one is connected, and only the efforts the chosen model takes | `CP7` | 🚧 |
 | `RunControls` & `SendModeMenu` | Composer | Idle: circular Send. Active Run: circular `Stop`; once the person types, circular Send (queues a `Steer`) beside it and `SendModeMenu` (`Steer` / `FollowUp` / `Interrupt`) | `CP8` | 🚧 |
 | `OverviewSidebar` | Right | Collapsible `~300pt` panel (`⌘I`, off by default) of cards, `14pt` from its edges and `8pt` apart: `Context`, `Progress` when the person puts it there, `Changed files`, `Background`, `Cost`, `Cache`, `Files`, `Extensions`, `Sources`, the last five small until the person gives them another size; `MCP servers` and `Sub-agents` wait for the harness. A card shows once it has something to say. Each card is designed on its own | `CP10` | 🚧 |
-| `Card` | Right, Composer | One subject with a hairline around it, corners of `10pt` and no ground. In the `OverviewSidebar` it has three sizes: small is one figure, medium adds the one thing that matters most, large says all. Over the Composer it has two: one line, which is its small size, and large; a medium card that goes there becomes one line. In the sidebar two small cards fill a row; over the Composer the small cards stand in one line `28pt` high, under the others, and a large one is as wide as the column. The layout is one for all conversations, kept in `~/.gotato/window.json`. A click opens its details beside it, and a right click its sizes and the way to the other place. A drag lifts the card, with a shadow and no tilt and no wider than the sidebar's cards; its spot is filled faintly where it would land, and the others make room. Over the conversation it goes over the Composer, and within `56pt` of the window's right edge it opens a sidebar that does not show, which closes again if the card is not dropped there. Escape, or a drop outside the window, takes it back. Its lower right corner resizes it, the upper right one over the Composer: the card takes the size whose corner is nearest to the pointer. The corner shows a mark under the pointer, except on a small card over the Composer, which has no room for one | `CP10` | 🚧 |
+| `Card` | Right, Composer | One subject with a hairline around it, corners of `10pt` and no ground. In the `OverviewSidebar` it has three sizes: small is one figure, medium adds the one thing that matters most, large says all. Over the Composer it has two: one line, which is its small size, and large; a medium card that goes there becomes one line, and while the window is lower than `600pt` every card there stands as one line, with its sizes off in its menu. In the sidebar two small cards fill a row; over the Composer the small cards stand in one line `28pt` high, under the others, and a large one is as wide as the column. The layout is one for all conversations, kept in `~/.gotato/window.json`. A click opens its details beside it, and a right click its sizes and the way to the other place. A drag lifts the card, with a shadow and no tilt and no wider than the sidebar's cards; its spot is filled faintly where it would land, and the others make room. Over the conversation it goes over the Composer, and within `56pt` of the window's right edge it opens a sidebar that does not show, which closes again if the card is not dropped there. Escape, or a drop outside the window, takes it back. Its lower right corner resizes it, the upper right one over the Composer: the card takes the size whose corner is nearest to the pointer. The corner shows a mark under the pointer, except on a small card over the Composer, which has no room for one | `CP10` | 🚧 |
 | `ContextCard` | Right, Composer | Small: `12% / 400k`. Medium: the same at the end of its title, and the bar of the 5 parts. Large: under the bar, the parts the request holds in two columns, each with its tokens. The figure turns amber from 75% on and red from 90% on. Its details: the tokens, the bar with one row per part, `Open Context` and `Compact now` | `CP10` | 🚧 |
 | `ProgressCard` | Composer, Right | The steps the Agent reported, large and over the Composer until the person moves it. Small: `2 / 5`, and over the Composer the step under way before it, which is cut when the line is full. Medium: the count at the end of its title, and the step under way. Large: one step per line (`✓` struck through, `●` `○` `!`), 6 at once; more scroll, with the one under way in the middle and a fade over one row toward an end with more. No bar, no percentage and no `Activity` code. Its details: every step with its whole text | `CP8` | 🚧 |
 | `FilesCard` | Right, Composer | The files the conversation changed, from the first one on. An icon tells what happened to a file, a small square with a plus (new, green), a dot (changed, gray) or a minus (deleted, red), and the pointer on one says it in words. Small: how many files, and how many of each kind; over the Composer the kinds alone, after its name. Medium: the total with the lines added and removed, and a line for each kind with its own. Large: under the total, every file with its name, its folder and its lines, in two columns where there is room, 6 in view; more scroll, with a fade. Only the total is in color. A kind with no file is left out, a file only a command changed has no lines, nor has a deleted one, and those a command counted and did not name are in the total alone. A click on a file opens an image or a document and shows any other in the Finder, and a deleted one takes none. Its details: the kinds in words, and every file | `CP10` | 🚧 |
@@ -148,13 +148,16 @@ Toggleable via `⌘I` or the header button. Shows live ledger for active Session
 - **Sub-agents:** Child `core.Session`s linked via `Session.Metadata` (`DESIGNS.md → 7`), showing title, objective activity dot, cost, and click-to-open with `SubAgentBreadcrumb`.
 - **Background tasks:** the `TasksCard`.
 
-### 4. Responsive breakpoints
+### 4. Window size and zoom
 
-| Width | Layout behavior |
+`⌘=` and `⌘−` zoom the whole window a step (`80%`, `90%`, `100%`, `110%`, `125%`, `150%`, `175%`, `200%`), and `⌘0` brings it back to `100%`; the View menu has the same three, and the zoom is kept in `~/.gotato/window.json`. A zoom lays the window out in fewer points and draws it sharp, so it makes room as a small window does. The table gives what makes room, in points of the zoomed window.
+
+| When | What makes room |
 |---|---|
-| `≥ 1280pt` (**Wide**) | Full 3-pane possible (Left ~236pt + Center + Right ~300pt) simultaneously |
-| `960–1279pt` (**Standard**) | Center pane + 1 open side pane (opening `Overview` auto-collapses Left sidebar cleanly) |
-| `< 960pt` (**Compact**) | Single-pane center conversation; Left sidebar & Right `Overview` slide over as overlays with backdrop |
+| The conversation beside the sidebar and an open `Overview` would be narrower than `560pt` | The sidebar folds, and comes back with the room; `⌘\` shows it until then |
+| The window is lower than `600pt` | The cards over the Composer stand as one line |
+
+The sidebar and the `Overview` sliding over the conversation, with a backdrop, in a narrow window are not built.
 
 ## Context Profile (`S7`)
 
@@ -209,7 +212,7 @@ The bar below is the one of macOS. On Windows and Linux the menus sit in the win
 | **Gotato** | About Gotato Desktop · Settings… (`⌘,`) · Context Profile (`⇧⌘I`) · Check Updates · **Detach & Quit Window (`⌘Q`)** · **Quit & Drain Daemon (`⌥⌘Q`)** |
 | **File** | New Conversation (`⌘N`) · Quick Session (`⌘K`) · Attach Files… (`⌘O`) · Open Config Folder · Export Conversation (Markdown / JSONL) · Close Window (`⌘W`) |
 | **Edit** | Undo / Redo · Cut / Copy / Paste · Copy as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
-| **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Search (`⇧⌘F`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Calls · Zoom In/Out |
+| **View** | Toggle Left Sidebar (`⌘\`) · Toggle Right Overview (`⌘I`) · Context Profile (`⇧⌘I`) · Search (`⇧⌘F`) · Jump to Bottom (`⌘↓`) · Expand/Collapse All Tool Calls · Actual Size (`⌘0`) · Zoom In (`⌘=`) · Zoom Out (`⌘−`) |
 | **Session** | Rename Title · Fork Session · Queue FollowUp (`⌘↩`) · Interrupt Turn (`⌥.`) · Stop Run (`Esc` / `⌘.`) · Compact Context Now (when idle) · Navigate to Parent (`⌘[`) |
 | **Window** | Minimize · Zoom · Bring All to Front |
 | **Help** | Keyboard Shortcuts (`⌘/`) · Open Daemon Diagnostics / Store Logs · Report Issue |
@@ -270,6 +273,8 @@ Every UI state derives strictly from Daemon HTTP + SSE telemetry (`Lifecycle`, `
 | `Cmd/Ctrl+,` | Open **`Settings / Config Pages` (`S6`)** | Window |
 | `Cmd/Ctrl+F` | Find in conversation | Window |
 | `Cmd/Ctrl+Shift+F` | Search every conversation (`SearchView`) | Window |
+| `Cmd/Ctrl+=` / `Cmd/Ctrl+-` | Zoom the whole window in or out a step | Window |
+| `Cmd/Ctrl+0` | Zoom the window back to its size | Window |
 | `Cmd/Ctrl+Down` | Jump to bottom (`FollowEnd`) | Stream |
 | `Cmd/Ctrl+[` | Navigate back from Sub-agent to Parent Session | Window |
 | `Cmd/Ctrl+/` | Open Keyboard Shortcuts help | Window |

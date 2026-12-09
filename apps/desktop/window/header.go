@@ -10,7 +10,7 @@ import (
 // clear of the window's controls while the sidebar is hidden.
 func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 	clear := ui.AnimateTo(func() float32 {
-		if a.sidebarHidden.Get() {
+		if !a.sideShown() {
 			return bar.Get().Left
 		}
 		return 0

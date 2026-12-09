@@ -357,11 +357,12 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 	}, beside)
 }
 
-// cardMenu fills the menu of a card: the sizes it has where it stands, and the
-// way to the other place.
+// cardMenu fills the menu of a card: the sizes it has where it stands, which
+// are off while it stands as one line for want of room, and the way to the
+// other place.
 func (a *App) cardMenu(m *letterMenu, card CardPref) {
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).OnClick(func() {
+		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(a.folded(card)).OnClick(func() {
 			a.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}

@@ -1,0 +1,126 @@
+package window
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// The keys step through the zooms and stop at either end, and a zoom
+// between two steps goes to the next one.
+func TestZoomNext(t *testing.T) {
+	for _, c := range []struct {
+		z    float32
+		way  int
+		want float32
+	}{
+		{1, 1, 1.1}, {1, -1, 0.9}, {1.25, 1, 1.5}, {2, 1, 2}, {0.8, -1, 0.8}, {1.3, 1, 1.5}, {1.3, -1, 1.25},
+	} {
+		if got := zoomNext(c.z, c.way); got != c.want {
+			t.Errorf("zoomNext(%v, %d) = %v, want %v", c.z, c.way, got, c.want)
+		}
+	}
+}
+
+// Cmd+= and Cmd+- zoom the whole window a step and Cmd+0 brings it back to
+// its size, as the menu's items do, and the content lays out in the room
+// the zoom leaves it.
+func TestTheKeysZoomTheWindow(t *testing.T) {
+	r := newRig(t)
+	zoomed := func(want float32) {
+		t.Helper()
+		r.tt.Frame()
+		if got := r.app.prefs.Peek().Zoom; got != want {
+			t.Errorf("the zoom is %v, want %v", got, want)
+		}
+		if got, wide := r.app.room.Peek().Width, rigWidth/want; got < wide-1 || got > wide+1 {
+			t.Errorf("the content is %v wide, want %v", got, wide)
+		}
+	}
+	r.tt.Key(ui.Cmd, ui.KeyEqual)
+	zoomed(1.1)
+	r.tt.Key(ui.Cmd, ui.KeyMinus)
+	r.tt.Key(ui.Cmd, ui.KeyMinus)
+	zoomed(0.9)
+	r.tt.Key(ui.Cmd, ui.Key0)
+	zoomed(1)
+	// The menu's items zoom too, while the composer has the focus.
+	if !r.typing() {
+		t.Error("the composer does not have the focus")
+	}
+	r.app.ZoomIn()
+	zoomed(1.1)
+	r.app.ZoomOut()
+	zoomed(1)
+	r.app.ZoomIn()
+	r.app.ActualSize()
+	zoomed(1)
+}
+
+// The sidebar folds while the window has too little room for it beside
+// the conversation, comes back with the room, and shows there once the
+// person asks for it.
+func TestTheSidebarMakesRoom(t *testing.T) {
+	r := newRig(t)
+	side := func(want bool, why string) {
+		t.Helper()
+		settle(r.tt)
+		if _, got := r.tt.Find("New conversation"); got != want {
+			t.Errorf("%s: the sidebar shows %v, want %v", why, got, want)
+		}
+	}
+	side(true, "at the window's size")
+	r.app.zoomTo(1.5)
+	side(false, "zoomed in")
+	r.app.ToggleSidebar()
+	side(true, "asked for while zoomed in")
+	r.app.zoomTo(1)
+	side(true, "back at the window's size")
+	r.app.ToggleOverview()
+	side(false, "beside the Overview")
+	r.app.ToggleOverview()
+	side(true, "once the Overview closes")
+	r.app.ToggleSidebar()
+	r.app.zoomTo(1.5)
+	r.app.zoomTo(1)
+	side(false, "hidden by the person, after a zoom")
+}
+
+// While the window is low, the cards over the composer stand as one line,
+// whatever size the person gave them, and open again with the room.
+func TestTheCardsOverTheComposerMakeRoom(t *testing.T) {
+	a, _ := sampleConversation(t, nil)
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	open := func(want bool, why string) {
+		t.Helper()
+		settle(tt)
+		if _, got := tt.Find("Progress"); got != want {
+			t.Errorf("%s: the progress card is open %v, want %v", why, got, want)
+		}
+		if _, ok := tt.Find("Run the window tests"); !ok {
+			t.Errorf("%s: the card does not say the step under way", why)
+		}
+	}
+	open(true, "at the window's size")
+	tt.Resize(snapWidth, roomLow-1)
+	open(false, "in a low window")
+	tt.Resize(snapWidth, snapHeight)
+	open(true, "back at the window's size")
+}
+
+// The conversation zoomed to 150%: the sidebar folded and the progress card
+// as one line, so that the conversation keeps its room.
+func TestSnapshotZoomed(t *testing.T) {
+	a, cv := sampleConversation(t, nil)
+	for _, it := range cv.live.Peek().Items() {
+		if it.Tool != nil && it.Tool.ToolID == contract.ToolBash {
+			cv.open.Add(it.ID)
+		}
+	}
+	p := a.prefs.Peek()
+	p.Zoom = 1.5
+	a.prefs.Set(p)
+	snap(t, "conversation-zoomed", snapWidth, snapHeight, a.View)
+}

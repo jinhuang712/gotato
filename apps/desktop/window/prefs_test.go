@@ -13,7 +13,7 @@ import (
 // its folder.
 func TestPrefsRoundTripThroughAFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "window.json")
-	want := Prefs{Theme: "dark", TextSize: "large", WrapCode: true, SizesPutAway: []string{"anthropic/claude-opus-5-5"}}
+	want := Prefs{Theme: "dark", TextSize: "large", Zoom: 1.25, WrapCode: true, SizesPutAway: []string{"anthropic/claude-opus-5-5"}}
 	if err := savePrefs(path, want); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestBrokenPrefsGiveTheDefaults(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"broken.json":  "{not json",
-		"unknown.json": `{"theme":"sepia","text_size":"huge"}`,
+		"unknown.json": `{"theme":"sepia","text_size":"huge","zoom":1.3}`,
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

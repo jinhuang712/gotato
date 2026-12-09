@@ -60,6 +60,8 @@ The Settings view shows what was read, and opens a rule, a skill, the key file o
 
 Settings has an Appearance page: the theme (the system's, light or dark), the text size of the conversation, and whether long code lines wrap, which they do unless it is turned off. The choices are kept across launches. A Shortcuts page lists every key.
 
+Command+= and Command+− zoom the whole window a step, from 80% to 200%, and Command+0 brings it back to its size; the View menu has the same three, and the zoom is kept across launches. The window makes room as it zooms or narrows: the sidebar folds while the conversation beside it and the Overview would be narrower than 560 points, and shows again with the room or once you ask for it, and the cards over the composer stand as one line while the window is lower than 600 points. Before, a narrow window squeezed the conversation beside the sidebar.
+
 Settings has a Compaction page: past which size the conversations of each model are compacted. Once your conversations have been compacted often enough, the window suggests the size that best balances what they would have cost and how often they would have been compacted, in a small hint over the composer and on that page, with what it changes in cost, time and compactions, each in percent. One click takes it, another gives the default back, and a switch turns the suggestions off.
 
 ---

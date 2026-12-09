@@ -92,9 +92,14 @@ type App struct {
 	// another failed.
 	startFailed *ui.Signal[bool]
 
-	// sidebarHidden and overviewShown say which side panes show.
+	// sidebarHidden and overviewShown say which side panes the person
+	// chose to show, and sideNarrow whether they asked for the sidebar
+	// while the window is too narrow for it (narrow).
 	sidebarHidden *ui.Signal[bool]
 	overviewShown *ui.Signal[bool]
+	sideNarrow    *ui.Signal[bool]
+	// room is the size of the window's content, which a zoom makes smaller.
+	room ui.Reader[ui.Size]
 
 	// root is the whole window, and lift the card the person drags over it.
 	root ui.Element
@@ -208,7 +213,7 @@ func New(cfg Config) *App {
 		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil), selected: ui.NewSignal(""),
 		catalog: ui.NewSignalFunc(contract.Catalog{}, nil), status: ui.NewSignalFunc(contract.Status{}, nil),
 		link: ui.NewSignal(linkUp), startFailed: ui.NewSignal(false),
-		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false),
+		sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false), sideNarrow: ui.NewSignal(false),
 		draft: ui.NewSignal(""), workspace: ui.NewSignal(cfg.Workspace),
 		back:    ui.NewSignal(goingBack{}),
 		handing: newHanding(), thumbs: newThumbs(),
@@ -230,6 +235,7 @@ func (a *App) Close() { a.stop() }
 // the App's signals.
 func (a *App) View() {
 	a.followTheme()
+	a.followRoom()
 	a.followSizes()
 	a.followRunning()
 	a.followSeen()
@@ -255,7 +261,7 @@ func (a *App) View() {
 			ui.Show(a.showsWorkspace, a.workspaceView)
 			ui.Show(a.showsSearch, a.searchView)
 		})
-		ui.Show(func() bool { return a.overviewShown.Get() && a.pane() == paneBody }, func() {
+		ui.Show(a.overviewOpen, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
 		})
 	})
@@ -420,8 +426,15 @@ const greetingSize = 22
 // Conversation does.
 func (a *App) NewConversation() { a.startNew() }
 
-// ToggleSidebar shows or hides the sidebar.
-func (a *App) ToggleSidebar() { a.sidebarHidden.Set(!a.sidebarHidden.Peek()) }
+// ToggleSidebar shows or hides the sidebar. While the window is too
+// narrow for it, the choice lasts until the window has room again.
+func (a *App) ToggleSidebar() {
+	if ui.Untrack(a.narrow) {
+		a.sideNarrow.Set(!a.sideNarrow.Peek())
+		return
+	}
+	a.sidebarHidden.Set(!a.sidebarHidden.Peek())
+}
 
 // ToggleOverview shows or hides the Overview pane.
 func (a *App) ToggleOverview() { a.overviewShown.Set(!a.overviewShown.Peek()) }

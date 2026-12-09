@@ -50,6 +50,11 @@ func spotsOf(cards []CardPref, sizes []ui.Size, room float32) []cardSpot {
 // calls it follows what the cards say.
 func (a *App) spots(place string, cards []CardPref, room float32) []cardSpot {
 	held := slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Place != place || !a.speaks(c.Name) })
+	for i, c := range held {
+		if a.folded(c) {
+			held[i].Size = cardSmall
+		}
+	}
 	if place == placeComposer {
 		slices.SortStableFunc(held, func(x, y CardPref) int { return cmp.Compare(lineOf(x), lineOf(y)) })
 	}

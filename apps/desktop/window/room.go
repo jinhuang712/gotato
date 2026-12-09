@@ -1,0 +1,118 @@
+package window
+
+import (
+	"slices"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// zooms are the zooms the keys step through, from 80% to 200% of the
+// window's size, as the toolkit steps a page.
+var zooms = []float32{0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2}
+
+// The room the window keeps, in the points of its content, which a zoom
+// makes fewer.
+const (
+	// roomConversation is the narrowest the conversation gets before the
+	// sidebar folds to give it room.
+	roomConversation = 560
+	// roomLow is the height under which the cards over the composer
+	// stand as one line, so that the conversation keeps room to be read.
+	roomLow = 600
+)
+
+// zoomNext is the zoom after z in the direction of way, +1 for larger and
+// -1 for smaller, or z itself at either end.
+func zoomNext(z float32, way int) float32 {
+	i, ok := slices.BinarySearch(zooms, z)
+	switch {
+	case way > 0 && ok && i+1 < len(zooms):
+		return zooms[i+1]
+	case way > 0 && !ok && i < len(zooms):
+		return zooms[i]
+	case way < 0 && i > 0:
+		return zooms[i-1]
+	}
+	return z
+}
+
+// followRoom zooms the window as the person chose, takes the keys that
+// zoom it, and reads the room its content has.
+func (a *App) followRoom() {
+	c := ui.Current()
+	ui.Effect(func() { c.SetZoom(a.prefs.Get().Zoom) })
+	ui.Shortcut(ui.Cmd, ui.KeyEqual, a.ZoomIn)
+	ui.Shortcut(ui.Cmd, ui.KeyMinus, a.ZoomOut)
+	ui.Shortcut(ui.Cmd, ui.Key0, a.ActualSize)
+	a.room = c.Size()
+	ui.Watch(a.narrow, func(narrow, _ bool) {
+		if !narrow {
+			a.sideNarrow.Set(false)
+		}
+	})
+}
+
+// ZoomIn draws the whole window a step larger. It is what the menu's Zoom
+// In does, which takes Cmd+= before the window on macOS, whatever has the
+// focus.
+func (a *App) ZoomIn() { a.zoomTo(zoomNext(a.prefs.Peek().Zoom, 1)) }
+
+// ZoomOut draws the whole window a step smaller. It is what the menu's
+// Zoom Out does.
+func (a *App) ZoomOut() { a.zoomTo(zoomNext(a.prefs.Peek().Zoom, -1)) }
+
+// ActualSize draws the window at its size. It is what the menu's Actual
+// Size does.
+func (a *App) ActualSize() { a.zoomTo(1) }
+
+// zoomTo zooms the window to z and keeps it.
+func (a *App) zoomTo(z float32) {
+	p := a.prefs.Peek()
+	if p.Zoom == z {
+		return
+	}
+	p.Zoom = z
+	a.setPrefs(p)
+}
+
+// narrow reports whether the window has too little room for the sidebar
+// beside the conversation and the Overview that shows. A binding that calls
+// it follows the window's size and zoom.
+func (a *App) narrow() bool {
+	if a.room == nil {
+		return false
+	}
+	need := float32(sidebarWidth + 1 + roomConversation)
+	if a.overviewOpen() {
+		need += overviewWidth + 1
+	}
+	w := a.room.Get().Width
+	return w > 0 && w < need
+}
+
+// low reports whether the window is too low for the cards over the
+// composer to stand open.
+func (a *App) low() bool {
+	if a.room == nil {
+		return false
+	}
+	h := a.room.Get().Height
+	return h > 0 && h < roomLow
+}
+
+// sideShown reports whether the sidebar shows: as the person chose while
+// the window has room for it, and while it is narrow only once they ask
+// for it there.
+func (a *App) sideShown() bool {
+	if a.narrow() {
+		return a.sideNarrow.Get()
+	}
+	return !a.sidebarHidden.Get()
+}
+
+// overviewOpen reports whether the Overview pane shows.
+func (a *App) overviewOpen() bool { return a.overviewShown.Get() && a.pane() == paneBody }
+
+// folded reports whether a card stands as one line for want of room,
+// whatever size the person gave it.
+func (a *App) folded(c CardPref) bool { return c.Place == placeComposer && a.low() }

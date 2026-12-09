@@ -48,10 +48,11 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] How the window zooms, and what Appearance holds
 
-- **Today**: Appearance has 3 controls (the theme, the conversation's text size in 3 steps, whether code wraps), no key zooms the window, and the text size changes the conversation alone.
-- **Open**: whether a zoom scales the whole window or its text, in how many steps and by which keys, how it relates to the text size, and what else Appearance holds.
-- **Not yet verified**: the light theme as a person sees it on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
-- **Next**: settle whether zoom scales the window or the text; the rest follows.
+- **Decided (2026-12-09, the maintainer)**: a zoom scales the whole window, and it is not a mere enlargement: the window makes room for the conversation as the zoom leaves it fewer points. It is built ([F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)).
+- **Today**: Appearance has 3 controls (the theme, the conversation's text size in 3 steps, whether code wraps), and the text size changes the conversation alone. The zoom has keys and menu items and no control on the page.
+- **Open**: whether the text size stays beside the zoom or the two become one, and what else Appearance holds.
+- **Not yet verified**: the light theme and the zoom as a person sees them on a lit screen; a driven window drew the whole of itself light there on 2026-12-08 ([I11: A first run on screen with a real model](ISSUES.md#i11-a-first-run-on-screen-with-a-real-model)).
+- **Next**: settle how the text size relates to the zoom.
 - **For**: [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window), [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view).
 
 ### [P2][DISCUSSION] Which icons the tips and notices get

@@ -275,7 +275,7 @@ func (a *App) cardCorner(card ui.Reader[CardPref]) {
 		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
 		OnPointer(func(ev ui.PointerEvent) {
 			held.Set(ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove)
-			if ev.Kind == ui.PointerMove {
+			if ev.Kind == ui.PointerMove && !a.folded(now) {
 				a.sizeTo(now.Name, ev.Window)
 			}
 		}).Children(func() {

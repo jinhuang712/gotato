@@ -179,6 +179,10 @@ func menu(app *window.App, win **mygo.Window) *mygo.Menu {
 			{Label: "Toggle Overview", Accelerator: "CmdOrCtrl+I", Click: act(app.ToggleOverview)},
 			{Label: "Context", Accelerator: "CmdOrCtrl+Shift+I", Click: act(app.ToggleContext)},
 			{Label: "Search", Accelerator: "CmdOrCtrl+Shift+F", Click: act(app.OpenSearch)},
+			mygo.Separator(),
+			{Label: "Actual Size", Accelerator: "CmdOrCtrl+0", Click: act(app.ActualSize)},
+			{Label: "Zoom In", Accelerator: "CmdOrCtrl+Plus", Click: act(app.ZoomIn)},
+			{Label: "Zoom Out", Accelerator: "CmdOrCtrl+-", Click: act(app.ZoomOut)},
 		}},
 		{Role: mygo.RoleWindowMenu},
 	})

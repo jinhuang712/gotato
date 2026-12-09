@@ -11,9 +11,10 @@ import (
 )
 
 // The size a snapshot of the sidebar is drawn at: the sidebar, the room the
-// panel of the view reaches over, and a little of the conversation.
+// panel of the view reaches over, and the narrowest conversation beside
+// which the sidebar stays.
 const (
-	sideSnapWidth  = 720
+	sideSnapWidth  = sidebarWidth + 1 + roomConversation
 	sideSnapHeight = 640
 )
 

@@ -17,6 +17,9 @@ type Prefs struct {
 	// TextSize is "small", "default" or "large": the size of the
 	// conversation's text and code, not of the controls.
 	TextSize string `json:"text_size"`
+	// Zoom is how much larger than its size the whole window is drawn, one
+	// of zooms: 1 is its size.
+	Zoom float32 `json:"zoom"`
 	// WrapCode wraps the long lines of a code block rather than scrolling
 	// them sideways. It is on until the person turns it off.
 	WrapCode bool `json:"wrap_code"`
@@ -59,7 +62,7 @@ const (
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
-	return Prefs{Theme: themes[0], TextSize: textSizes[1], WrapCode: true, SuggestSize: true}
+	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
@@ -100,6 +103,9 @@ func (k keptPrefs) known(usual Prefs) Prefs {
 	}
 	if !slices.Contains(textSizes, p.TextSize) {
 		p.TextSize = usual.TextSize
+	}
+	if !slices.Contains(zooms, p.Zoom) {
+		p.Zoom = usual.Zoom
 	}
 	p.WrapCode, p.SuggestSize = usual.WrapCode, usual.SuggestSize
 	if k.WrapCode != nil {
