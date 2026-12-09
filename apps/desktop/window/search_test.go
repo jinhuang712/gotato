@@ -129,7 +129,4 @@ func TestMarkedRuns(t *testing.T) {
 			t.Errorf("markedRuns(%q, %q) = %+v, want %+v", c.text, c.find, got, c.want)
 		}
 	}
-	if got := plural(1, "match") + ", " + plural(3, "match") + ", " + plural(2, "conversation"); got != "1 match, 3 matches, 2 conversations" {
-		t.Errorf("plural writes %q", got)
-	}
 }

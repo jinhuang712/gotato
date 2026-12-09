@@ -15,9 +15,15 @@ const (
 	// between the conversations found.
 	searchFieldHeight = 36
 	searchGap         = 6
-	// markRadius rounds the ground of a place that holds the text.
+	// markRadius rounds the ground of a place that holds the text, and
+	// markPad pads it at the sides.
 	markRadius = 3
+	markPad    = 1
 )
+
+// markWeight is the weight of a place that holds the text: a step heavier
+// than a title.
+const markWeight = weightMedium + 100
 
 // searchView builds the search in the conversation's place, in its column:
 // the field, a line that says what was found, and each conversation found
@@ -142,7 +148,7 @@ func (a *App) marked(text, find string) ui.Element {
 	for i, r := range runs {
 		spans[i] = ui.Span{Text: r.text}
 		if r.marked {
-			spans[i].Style = s.Of(s.TextColor(a.look.text), s.FontWeight(weightMedium+100), s.Background(a.look.fill2), s.Radius(markRadius), s.Padding(0, 1))
+			spans[i].Style = s.Of(s.TextColor(a.look.text), s.FontWeight(markWeight), s.Background(a.look.fill2), s.Radius(markRadius), s.Padding(0, markPad))
 		}
 	}
 	return ui.Spans(spans)
