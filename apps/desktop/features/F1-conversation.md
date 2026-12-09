@@ -56,7 +56,7 @@ The person selects any text in the conversation with the pointer and copies it. 
 
 ## F1.3: Composer
 
-The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds the button that attaches files (`+`), the inline `ModelSelector` (model and reasoning effort applied on the next Run), and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)). A message the Daemon refuses goes back into the composer with its files, above what the person is typing, and the reason shows over it.
+The composer is a floating rounded card anchored beneath the reading column (`UIUX.md`). Its footer holds the button that attaches files (`+`), the inline `ModelSelector` (the model after its provider, applied on the next Run), the `EffortSelector` beside it (the reasoning effort, among those the model takes, applied on the next Run), and Send / in-flight Run controls. While a Run goes, sending a message becomes a Steer ([F1.6: Control a Run in flight](#f16-control-a-run-in-flight)). A message the Daemon refuses goes back into the composer with its files, above what the person is typing, and the reason shows over it.
 
 - **Design**:
   - [8. One zero-cgo binary and a native window](../DESIGNS.md#8-one-zero-cgo-binary-and-a-native-window)

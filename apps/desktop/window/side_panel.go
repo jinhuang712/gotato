@@ -106,10 +106,14 @@ func (a *App) viewField(v viewSetting) {
 	ui.Watch(chosen.Get, func(i, _ int) { a.chooseView(v, v.choices[i].value) })
 }
 
+// segmentHeight is the height of one choice of a segmented control, in
+// points: a row of a panel less the control's padding, 2 points a side.
+const segmentHeight = menuRow - 4
+
 // segment builds one choice of a segmented control, which holds the thumb
 // while chosen says so; the thumb slides to it from the one chosen before.
 func (a *App) segment(seg ui.Element, name string, chosen func() bool) {
-	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(menuRow-4), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
+	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(segmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
 		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
 		Children(func() {
 			ui.Show(chosen, func() {

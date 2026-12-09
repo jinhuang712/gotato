@@ -141,6 +141,12 @@ func TestSnapshotModelSelector(t *testing.T) {
 	snap(t, "selector", snapWidth, snapHeight, a.View)
 }
 
+func TestSnapshotEffortMenu(t *testing.T) {
+	a := sampleApp()
+	a.effortOpen.Set(true)
+	snap(t, "efforts", snapWidth, snapHeight, a.View)
+}
+
 func TestSnapshotEmptyConversation(t *testing.T) {
 	a := sampleApp()
 	a.selected.Set("s2")
