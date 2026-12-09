@@ -15,7 +15,8 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 - **Today**: a conversation works in the folder picked for it before its first message, which scopes its rules and skills; the left sidebar groups the conversations by that folder or by their named Workspace, which has a view of its own, and a panel groups, sorts and filters them. Each is a card with its state, after those of Calm.
 - **Decided (2026-12-09, the maintainer)**: a person works in a folder, and a conversation belongs to the folder it works in, with nothing to set up. A Workspace with a name stands beside it, as an entry of the left sidebar, and a click on it opens the view that manages it ([F2.14: Named Workspaces](../../../docs/harness/features/F2-sessions-and-workspaces.md#f214-named-workspaces)).
-- **Open**: the default size of the cards, Compact until the maintainer picks one; pinned entries, an order of one's own by drag, and whether the view of a Workspace says what the Agent changed in its settings.
+- **Decided (2026-12-10, the maintainer)**: the cards are `Full` at first, and the sidebar follows Calm's: a conversation can be pinned to a group at the top, and the cards shrink by themselves when they do not fit, the quiet ones first, as Calm's shrink to fit does. Not built yet: the window still opens on `Compact`, and has no pin and no shrink.
+- **Open**: an order of one's own by drag, and whether the view of a Workspace says what the Agent changed in its settings.
 - **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
 
 ### [P2][DISCUSSION] What a global search finds
