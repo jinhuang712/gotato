@@ -27,19 +27,19 @@ const (
 )
 
 // The look of a menu: its panel, a row and the highlight of the row with the
-// focus, the line between two groups, which stops short of the panel's edges
-// as a row's label does, and the letter at a row's end, which takes the
-// highlight's text color while its row has the focus. letterOff is a row that
-// cannot be chosen.
+// focus, which is the ground of a selected row, the line between two groups,
+// which stops short of the panel's edges as a row's label does, and the letter
+// at a row's end, which takes the text's color while its row has the focus.
+// letterOff is a row that cannot be chosen.
 var (
 	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(menuPanelRadius),
-		s.Background(s.Palette.Background), s.BorderWidth(menuPanelEdge), s.BorderColor(s.Palette.Border),
+		s.Background(colors.raised), s.BorderWidth(menuPanelEdge), s.BorderColor(s.Palette.Border),
 		s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
 	letterRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(menuRowGap), s.Padding(menuRowPadY, menuRowPadX), s.MinHeight(menuRowMinH), s.Radius(menuRowRadius),
-		s.Focused(s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
+		s.Focused(s.Background(colors.fill2)))
 	letterLine = s.Of(s.Height(1), s.NoShrink(true), s.Background(s.Palette.Border), s.Margin(menuLineGap, menuRowPadX))
 	letterMark = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.Width(menuLetterWidth), s.TextAlign(s.Center), s.NoShrink(true),
-		s.Margin(0, 0, 0, menuLetterGap-menuRowGap), s.GroupFocusWithin(s.TextColor(s.Palette.AccentText)))
+		s.Margin(0, 0, 0, menuLetterGap-menuRowGap), s.GroupFocusWithin(s.TextColor(colors.text)))
 	letterOff = s.TextColor(s.Palette.TextMuted)
 )
 
