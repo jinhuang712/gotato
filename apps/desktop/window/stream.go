@@ -44,6 +44,7 @@ func (a *App) stream(cv *conversation) {
 		return findHits(index.Get().rows, a.find.query.Get())
 	}, nil)
 	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
+	cv.spot = ui.NewMemo(func() findSpot { return findSpotOf(hits.Get(), a.find.at.Get(), a.find.query.Get()) })
 	left := ui.NewMemo(func() int {
 		if at, ok := index.Get().at[a.back.Get().key]; ok {
 			return at
@@ -212,7 +213,7 @@ func (a *App) userBubble(cv *conversation, it *timeline.Item) {
 			a.userMenu(message, cv, it)
 			return
 		}
-		bubble := a.bubbleText(it.Text, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		bubble := a.bubbleText(cv, it, files).Style(s.FontSize(a.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, cv, it)
 	})
 }

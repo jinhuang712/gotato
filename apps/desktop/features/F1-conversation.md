@@ -107,7 +107,7 @@ Text copied with a picture of itself, as from a spreadsheet, is pasted as text. 
 
 ## F1.4: Long conversations
 
-A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). It shows once its history was read, whole and at its end, instead of filling in. A conversation left scrolled up is where it was left when the person comes back to it, with the work they had unfolded, though the window lets its history go once it neither shows nor runs. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one.
+A conversation of 1,000 messages or more scrolls without stutter, because the window draws only the messages in view (`ui.List`). It shows once its history was read, whole and at its end, instead of filling in. A conversation left scrolled up is where it was left when the person comes back to it, with the work they had unfolded, though the window lets its history go once it neither shows nor runs. Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one. In the person's messages and on the tools' lines each match is marked in a soft amber, the current one a shade darker, which shows on the gray of a message as on the canvas. A reply marks the row of its current match whole, since the toolkit draws its Markdown with no way to mark a word ([I30: A match in a reply is marked by its row](../plan/ISSUES.md#i30-a-match-in-a-reply-is-marked-by-its-row)).
 
 The maintainer described on 2026-12-08 how a conversation is read, from the top of the screen:
 

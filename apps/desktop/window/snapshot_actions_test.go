@@ -30,6 +30,11 @@ func TestSnapshotFind(t *testing.T) {
 	a.find.at.Set(1)
 	a.find.moves.Set(1)
 	snap(t, "find", snapWidth, snapHeight, a.View)
+	a, _ = sampleConversation(t, nil)
+	a.find.open.Set(true)
+	a.find.query.Set("chat.go")
+	a.find.moves.Set(1)
+	snap(t, "find-message", snapWidth, snapHeight, a.View)
 }
 
 func TestSnapshotAttached(t *testing.T) {

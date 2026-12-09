@@ -32,7 +32,7 @@ func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 	open := func() bool { return cv.open.Has(it.ID) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
-		line.Children(func() { a.toolWords(cv, it.Tool, open) })
+		line.Children(func() { a.toolWords(cv, it.ID, it.Tool, open) })
 		a.toolMenu(line, it)
 		line.OnClick(func() {
 			cv.toggle(it.ID)
@@ -40,10 +40,11 @@ func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 	}, func() { a.toolBody(cv, it) })
 }
 
-// toolWords builds the words of a tool call's line: the verb, which pulses
-// while the call runs, the target in the code font, and the fact at the end
-// when there is one. They follow the call as it runs and ends.
-func (a *App) toolWords(cv *conversation, t *timeline.ToolCall, open func() bool) {
+// toolWords builds the words of a tool call's line, the item id: the verb,
+// which pulses while the call runs, the target in the code font, and the
+// fact at the end when there is one. They follow the call as it runs and
+// ends, and the verb and the target mark the matches of the find field.
+func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open func() bool) {
 	state := func() timeline.ToolState {
 		cv.state()
 		return t.State
@@ -61,11 +62,11 @@ func (a *App) toolWords(cv *conversation, t *timeline.ToolCall, open func() bool
 		ui.Show(func() bool { return state() == timeline.ToolRunning }, func() {
 			a.liveWord(ui.Untrack(verb), sizeUI, ink)
 		}, func() {
-			ui.Text(verb).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+			ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		})
-		ui.Text(func() string {
+		ui.Spans(func() []ui.Span {
 			cv.state()
-			return t.Summary
+			return a.foundSpans(cv, id, toolVerb(t)+" ", t.Summary)
 		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {

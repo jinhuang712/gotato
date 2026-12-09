@@ -43,8 +43,11 @@ type conversation struct {
 	// version is the message whose version of the conversation the person
 	// looks at, and "" for the conversation as it stands.
 	version *ui.Signal[models.MessageID]
-	// found is the row the find field went to.
+	// found is the row the find field went to, and spot its current match
+	// and what it looks for, once the view made it, which the texts that
+	// mark their matches follow.
 	found *ui.Signal[foundRow]
+	spot  *ui.Memo[findSpot]
 	// theme is the look of the replies' Markdown, once the view made it.
 	theme *markdown.Theme
 	// open holds the items the person unfolded, by their ID, and held those

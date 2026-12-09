@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // A chip is the mark of a file as the window shows it: an icon and a name,
@@ -122,24 +123,33 @@ func onlyMarks(text string) bool {
 
 // bubbleText builds the words of the person's message. The chip of one of its
 // files opens the file.
-func (a *App) bubbleText(text string, files []handed) ui.Element {
+func (a *App) bubbleText(cv *conversation, it *timeline.Item, files []handed) ui.Element {
 	if len(files) == 0 {
-		return ui.Text(text).Selectable()
+		return ui.Spans(func() []ui.Span { return a.foundSpans(cv, it.ID, "", it.Text) }).Selectable()
 	}
-	byLabel := map[string]handed{}
-	for _, f := range files {
-		byLabel[f.Label] = f
-	}
-	text = written(text, byLabel)
+	labels := byLabel(files)
+	text := written(it.Text, labels)
 	runes := []rune(text)
+	words := func(from, to int) {
+		ui.Spans(func() []ui.Span { return a.foundSpans(cv, it.ID, string(runes[:from]), string(runes[from:to])) })
+	}
 	return ui.RichText(func() {
 		at := 0
-		for _, c := range chipsIn(text, byLabel) {
-			ui.Text(string(runes[at:c.left]))
+		for _, c := range chipsIn(text, labels) {
+			words(at, c.left)
 			ui.Text(string(runes[c.left:c.right])).Style(s.Background(a.look.fill2), s.Radius(chipRadius), s.Padding(1, chipPad), s.TextColor(a.look.text)).
 				OnClick(func() { a.openFile(c.file) })
 			at = c.right
 		}
-		ui.Text(string(runes[at:]))
+		words(at, len(runes))
 	}).Style(chipFont).Selectable()
+}
+
+// byLabel is files by their labels.
+func byLabel(files []handed) map[string]handed {
+	labels := make(map[string]handed, len(files))
+	for _, f := range files {
+		labels[f.Label] = f
+	}
+	return labels
 }

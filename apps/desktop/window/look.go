@@ -61,6 +61,13 @@ const (
 	// in the color of its state, in each appearance.
 	alphaStateLight = 0.10
 	alphaStateDark  = 0.13
+	// alphaFound and alphaFoundNow are the ground of a match of the find
+	// field and of its current match, in the amber of warn, in each
+	// appearance.
+	alphaFoundLight    = 0.16
+	alphaFoundNowLight = 0.34
+	alphaFoundDark     = 0.20
+	alphaFoundNowDark  = 0.40
 )
 
 // look is the colors every view draws with. The window is one ground: the
@@ -85,6 +92,10 @@ type look struct {
 	// badSoft that of a problem too.
 	running, ok, warn, bad       s.Color
 	runningSoft, okSoft, badSoft s.Color
+	// found is the ground of a match of the find field in a text, and
+	// foundNow that of its current match: a soft amber, which shows on the
+	// gray of the person's message as on the canvas.
+	found, foundNow s.Color
 	// parts tell the 5 parts of a request apart, from the instruction to the
 	// tool results. Two that can stand side by side differ for a color-blind
 	// person too.
@@ -102,6 +113,7 @@ func lightLook() *look {
 	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.warn = s.Hex("#7e6639")
+	l.found, l.foundNow = l.warn.Alpha(alphaFoundLight), l.warn.Alpha(alphaFoundNowLight)
 	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
@@ -117,6 +129,7 @@ func darkLook() *look {
 	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.warn = s.Hex("#c9ac7e")
+	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
 	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
 	l.parts = [...]s.Color{s.Hex("#596697"), s.Hex("#b49660"), s.Hex("#297460"), s.Hex("#6c93c0"), s.Hex("#b0748a")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
@@ -165,6 +178,7 @@ func paired(l, d *look) *look {
 		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
 		running: p(l.running, d.running), ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad),
 		runningSoft: p(l.runningSoft, d.runningSoft), okSoft: p(l.okSoft, d.okSoft), badSoft: p(l.badSoft, d.badSoft),
+		found: p(l.found, d.found), foundNow: p(l.foundNow, d.foundNow),
 		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts,
 	}
 }

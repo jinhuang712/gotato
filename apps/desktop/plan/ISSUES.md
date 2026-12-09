@@ -10,6 +10,8 @@ Concrete test, acceptance, and baseline work items for `apps/desktop`. Open desi
 Issues
 ├── CP8 · Tool calls, progress, and control of a Run
 │   └── ⬜ I28: What tool calls still owe
+├── CP9 · Sessions and folders
+│   └── ⬜ I30: A match in a reply is marked by its row
 ├── CP10 · Inspection
 │   └── ⬜ I29: What inspection still owes
 ├── CP15 · References and quotes
@@ -21,7 +23,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 3 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 7 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a day of work is judged by (`I8`), and the other 4 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -90,6 +92,20 @@ Of the 6 issues, 2 are checks and measures (`I2` and `I11`), 1 is the scripts a 
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
+
+---
+
+## I30: A match in a reply is marked by its row
+
+- status: ⬜ open
+- checkpoint: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders)
+- type: task
+- why: The find field marks each match in a message and on a tool's line, but a reply's Markdown is drawn by the toolkit, whose options give no way to mark a run of its text, so the current match in a reply marks its row and the other matches there are not marked. A sentence the search found in a reply opens to that row.
+- found: while the words were marked, 2026-12-09
+- touches:
+  - [F1.4: Long conversations](../features/F1-conversation.md#f14-long-conversations)
+  - [F2.17: Search in the window](../features/F2-sessions-and-workspaces.md#f217-search-in-the-window)
+- next: Ask the toolkit for a way to mark runs of a Markdown view's text, with the maintainer's leave to write to it, then mark a reply's matches as a message's.
 
 ---
 

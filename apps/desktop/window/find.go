@@ -8,7 +8,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -51,10 +50,86 @@ func newFinder() finder {
 }
 
 // findHit is one match of the find field: the row of the stream that holds
-// it, the fold that row opens to show it ("" for none), and the item.
+// it, the fold that row opens to show it ("" for none), the item, and
+// whether the item marks the match in its own text, as the person's
+// message and a tool call's line do; the row of another is marked whole.
 type findHit struct {
 	row        int
 	fold, item string
+	marks      bool
+}
+
+// findSpot is what the texts of a conversation mark: the text the find
+// field looks for, and the item of its current match, as the nth of the
+// matches in that item; the zero one marks nothing.
+type findSpot struct {
+	query, item string
+	nth         int
+}
+
+// findSpotOf is the spot of the current match at among hits, for query.
+func findSpotOf(hits []findHit, at int, query string) findSpot {
+	if len(hits) == 0 {
+		return findSpot{}
+	}
+	i := wrapAt(at, len(hits))
+	nth := 0
+	for _, h := range hits[:i] {
+		if h.item == hits[i].item {
+			nth++
+		}
+	}
+	return findSpot{query: query, item: hits[i].item, nth: nth}
+}
+
+// foundRun is a run of a text the find field looks in: a match when marked,
+// and its current match when now.
+type foundRun struct {
+	text        string
+	marked, now bool
+}
+
+// foundRuns cuts text of the item id into runs, marking each match of spot
+// and its current one. before is the text of the item that comes before it,
+// whose matches count first.
+func foundRuns(spot findSpot, id, before, text string) []foundRun {
+	if spot.query == "" {
+		return []foundRun{{text: text}}
+	}
+	runs := markedRuns(text, spot.query)
+	out := make([]foundRun, len(runs))
+	nth := strings.Count(strings.ToLower(before), strings.ToLower(spot.query))
+	for i, r := range runs {
+		out[i] = foundRun{text: r.text, marked: r.marked}
+		if r.marked {
+			out[i].now = spot.item == id && spot.nth == nth
+			nth++
+		}
+	}
+	return out
+}
+
+// foundSpans is text of the item id with each match of the find field
+// marked, the current one more strongly, as foundRuns cuts it. With
+// nothing to find, it is text alone. A binding that calls it follows the
+// field.
+func (a *App) foundSpans(cv *conversation, id, before, text string) []ui.Span {
+	spot := findSpot{}
+	if cv.spot != nil {
+		spot = cv.spot.Get()
+	}
+	runs := foundRuns(spot, id, before, text)
+	spans := make([]ui.Span, len(runs))
+	for i, r := range runs {
+		spans[i] = ui.Span{Text: r.text}
+		switch {
+		case r.now:
+			spans[i].Style = s.Of(s.Background(a.look.foundNow), s.Radius(markRadius))
+		case r.marked:
+			spans[i].Style = s.Of(s.Background(a.look.found), s.Radius(markRadius))
+		}
+	}
+	return spans
 }
 
 // openFind shows the find field and gives it the focus.
@@ -98,8 +173,9 @@ func findHits(rows []streamRow, query string) []findHit {
 			fold = r.key()
 		}
 		for _, it := range items {
+			marks := it.Kind == timeline.ItemUser || it.Kind == timeline.ItemTool
 			for range strings.Count(strings.ToLower(findText(it)), query) {
-				hits = append(hits, findHit{row: i, fold: fold, item: it.ID})
+				hits = append(hits, findHit{row: i, fold: fold, item: it.ID, marks: marks})
 			}
 		}
 	}
@@ -115,11 +191,12 @@ func targetHit(hits []findHit, target findTarget, id string) int {
 	return slices.IndexFunc(hits, func(h findHit) bool { return h.item == target.item })
 }
 
-// findText is the text of an item the find field looks in.
+// findText is the text of an item the find field looks in, as the item
+// shows it.
 func findText(it *timeline.Item) string {
 	switch it.Kind {
 	case timeline.ItemUser:
-		return contract.PlainMarks(it.Text, it.Files)
+		return written(it.Text, byLabel(handedOf(it)))
 	case timeline.ItemReply, timeline.ItemNotice:
 		return it.Text
 	case timeline.ItemTool:
@@ -142,10 +219,11 @@ func currentHit(hits []findHit, at int) (findHit, bool) {
 	return hits[wrapAt(at, len(hits))], true
 }
 
-// markedRow is the key of the row of the current match, or "" for none.
+// markedRow is the key of the row of the current match, or "" for none
+// or for a match its item marks in its text.
 func markedRow(ix streamIndex, hits []findHit, at int) string {
 	hit, ok := currentHit(hits, at)
-	if !ok || hit.row >= len(ix.rows) {
+	if !ok || hit.marks || hit.row >= len(ix.rows) {
 		return ""
 	}
 	return ix.rows[hit.row].key()
