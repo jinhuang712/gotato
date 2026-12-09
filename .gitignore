@@ -47,3 +47,6 @@ gateway.yaml
 
 # The results of evaluation runs (eval/cmd/gotato-eval)
 /eval/results/
+
+# Python bytecode, written when a task's test imports its scripts
+__pycache__/

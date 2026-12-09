@@ -39,6 +39,9 @@ type Job struct {
 	Effort string
 	// Limit is the time the agent may take.
 	Limit time.Duration
+	// SoftCeilingTokens is the size past which the conversation compacts
+	// when a Run ends; 0 keeps the agent's own. It needs a Model.
+	SoftCeilingTokens int
 }
 
 // Result is what one Job left.

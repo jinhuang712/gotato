@@ -93,15 +93,21 @@ func compactedSteps(marks []trace.Mark) map[int]bool {
 }
 
 // Spend is the dollars spent up to and with each request, at the trace's
-// rates: the curve whose last value is Cost. It is absent when Cost is.
+// rates: the curve whose last value is Cost. A Recap is spent with the
+// request its compaction came before, or with the last when none came after.
+// It is absent when Cost is.
 func Spend(tr trace.Trace) []float64 {
-	if Cost(tr) == nil {
+	if Cost(tr) == nil || len(tr.Requests) == 0 {
 		return nil
+	}
+	recaps := make([]float64, len(tr.Requests))
+	for _, m := range tr.Marks {
+		recaps[min(max(m.Before, 0), len(recaps)-1)] += recapCost(m, *tr.Env.Rates)
 	}
 	out := make([]float64, len(tr.Requests))
 	total := 0.0
 	for i, r := range tr.Requests {
-		total += requestCost(r, *tr.Env.Rates)
+		total += requestCost(r, *tr.Env.Rates) + recaps[i]
 		out[i] = total
 	}
 	return out

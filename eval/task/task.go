@@ -39,6 +39,10 @@ type Task struct {
 	Prompts []string `json:"prompts"`
 	// Counts are what to count in each trial's tool calls.
 	Counts []Count `json:"counts,omitempty"`
+	// SoftCeilingTokens is the size past which the trial's conversation
+	// compacts when a Run ends, for a task that reads what a compaction
+	// keeps. 0 keeps the agent's own.
+	SoftCeilingTokens int `json:"soft_ceiling_tokens,omitempty"`
 
 	dir string
 }
@@ -63,8 +67,9 @@ type Count struct {
 func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
 
 // Load reads the task in dir and checks it: its ID is the folder's name, it
-// holds at least one prompt and no empty one, a positive limit, files/ and check.sh, and counts with
-// distinct names and valid patterns.
+// holds at least one prompt and no empty one, a positive limit, no negative
+// soft ceiling, files/ and check.sh, and counts with distinct names and valid
+// patterns.
 func Load(dir string) (Task, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, specFile))
 	if err != nil {
@@ -96,6 +101,9 @@ func (t *Task) validate() error {
 	}
 	if t.LimitSeconds <= 0 {
 		return errors.New("limit_seconds must be positive")
+	}
+	if t.SoftCeilingTokens < 0 {
+		return errors.New("soft_ceiling_tokens must not be negative")
 	}
 	if info, err := os.Stat(t.Files()); err != nil || !info.IsDir() {
 		return fmt.Errorf("no %s folder", filesDir)

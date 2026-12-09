@@ -44,6 +44,13 @@ type Result struct {
 	// ContextGrowth is the prompt tokens added per request; see
 	// ContextGrowth.
 	ContextGrowth *float64 `json:"context_growth,omitempty"`
+	// Compactions counts the compactions that closed a Segment, Merges those
+	// that merged the oldest Segments, and RecapCostUSD is what the requests
+	// that wrote their Recaps cost, which CostUSD holds too; see Compactions
+	// and RecapCost.
+	Compactions  int      `json:"compactions,omitempty"`
+	Merges       int      `json:"merges,omitempty"`
+	RecapCostUSD *float64 `json:"recap_cost_usd,omitempty"`
 	// CacheBreaks is the count of requests that read less from the cache
 	// than the one before held there; see CacheBreaks.
 	CacheBreaks *int `json:"cache_breaks,omitempty"`
@@ -57,7 +64,11 @@ type Result struct {
 // Of computes every reading of one trial.
 func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 	errs, recovered := ToolErrors(tr.Calls)
+	closed, merges := Compactions(tr.Marks)
 	return Result{
+		Compactions:     closed,
+		Merges:          merges,
+		RecapCostUSD:    recapSpent(tr),
 		Pass:            pass,
 		FalseCompletion: FalseCompletion(tr, pass),
 		WallSeconds:     tr.Process.WallSeconds,
@@ -74,6 +85,15 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		ToolResultShare: ToolResultShare(tr),
 		Counts:          Counts(tr.Calls, counts),
 	}
+}
+
+// recapSpent is RecapCost for a trial that compacted, and absent for one
+// that did not, which spent nothing on it.
+func recapSpent(tr trace.Trace) *float64 {
+	if closed, merges := Compactions(tr.Marks); closed+merges == 0 {
+		return nil
+	}
+	return RecapCost(tr)
 }
 
 // FalseCompletion is true when the Run ended as completed and the check

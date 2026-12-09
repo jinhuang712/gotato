@@ -148,3 +148,34 @@ func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
 		t.Fatalf("requests = %+v", tr.Requests)
 	}
 }
+
+// A compaction that closed a Segment and one that merged give a mark each
+// before the next request, the merge with the count of Segments it replaced,
+// each with the request that wrote its Recap; one with no Recap has none.
+func TestACompactionGivesAMarkWithItsMergeAndItsRecap(t *testing.T) {
+	reply := models.Message{ID: "r1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
+	events := []core.Event{
+		core.RunStarted{RunID: "run-1"},
+		core.ReplyEnded{RunID: "run-1", Turn: 1, Message: reply},
+		core.CompactionEnded{Compaction: &core.Compaction{Segment: 3, RecapUsage: &models.Usage{InputTokens: 900, OutputTokens: 40, CacheReadTokens: 800}}},
+		core.CompactionEnded{Compaction: &core.Compaction{Segment: 4, Merged: []int{1, 2, 3}, RecapUsage: &models.Usage{InputTokens: 300, OutputTokens: 20}}},
+		core.ReplyEnded{RunID: "run-1", Turn: 2, Message: reply},
+		core.CompactionEnded{Compaction: &core.Compaction{Segment: 5}},
+		core.CompactionEnded{},
+	}
+	marks := parseGotato(events).Marks
+	if len(marks) != 4 {
+		t.Fatalf("marks = %+v", marks)
+	}
+	closed, merged := marks[0], marks[1]
+	if closed.Kind != trace.MarkCompaction || closed.Before != 1 || closed.Merged != 0 || closed.Recap == nil ||
+		*closed.Recap.InputTokens != 900 || *closed.Recap.OutputTokens != 40 || *closed.Recap.CacheReadTokens != 800 {
+		t.Errorf("the compaction's mark = %+v with the Recap %+v", closed, closed.Recap)
+	}
+	if merged.Before != 1 || merged.Merged != 3 || merged.Recap == nil || *merged.Recap.InputTokens != 300 {
+		t.Errorf("the merge's mark = %+v with the Recap %+v", merged, merged.Recap)
+	}
+	if marks[2].Before != 2 || marks[2].Recap != nil || marks[3].Recap != nil || marks[3].Merged != 0 {
+		t.Errorf("the marks with no Recap = %+v, %+v", marks[2], marks[3])
+	}
+}

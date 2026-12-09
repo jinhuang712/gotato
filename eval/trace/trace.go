@@ -20,7 +20,8 @@ type Trace struct {
 
 // The kinds of a Mark.
 const (
-	// MarkCompaction is a compaction of the Context.
+	// MarkCompaction is a compaction of the Context: one that closed a
+	// Segment, or one that merged the oldest.
 	MarkCompaction = "compaction"
 	// MarkLargeResult is a Tool Result over one page, kept whole apart
 	// from the Context, which holds its preview.
@@ -39,6 +40,12 @@ type Mark struct {
 	// whole text.
 	Tool  string `json:"tool,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
+	// Merged is, for a compaction that merged Segments, the count of
+	// Segments it replaced with one; 0 for one that closed a Segment.
+	Merged int `json:"merged,omitempty"`
+	// Recap is, for a compaction, the model request that wrote its Recap,
+	// where one did.
+	Recap *Request `json:"recap,omitempty"`
 }
 
 // Request is one model request: its tokens, and its timing where the agent

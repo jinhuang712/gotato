@@ -111,3 +111,43 @@ func TestSpendAndCacheShare(t *testing.T) {
 		t.Errorf("cache shares = %v", shares)
 	}
 }
+
+// A trial's cost holds the requests that wrote its Recaps, the spend takes
+// each with the request its compaction came before, or with the last, and
+// the compactions are counted apart from the merges.
+func TestTheRecapsAreSpentAndTheCompactionsCounted(t *testing.T) {
+	recap := step(1000, 100, 1000, 0, 0)
+	tr := trace.Trace{
+		Requests: []trace.Request{step(1000, 100, 0, 1000, 0), step(2000, 100, 1000, 1000, 0)},
+		Marks: []trace.Mark{
+			{Kind: trace.MarkLargeResult, Before: 0},
+			{Kind: trace.MarkCompaction, Before: 1, Recap: &recap},
+			{Kind: trace.MarkCompaction, Before: 2, Merged: 2, Recap: &recap},
+			{Kind: trace.MarkCompaction, Before: 2},
+		},
+		Env: trace.Env{Rates: &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}},
+	}
+	one := (1000*0.1 + 100*5) / 1e6
+	first := (1000*1.25 + 100*5) / 1e6
+	second := first + (1000*0.1+1000*1.25+100*5)/1e6 + 2*one
+	if got := RecapCost(tr); !near(got, 2*one) {
+		t.Errorf("the Recaps cost %v, want %v", got, 2*one)
+	}
+	if s := Spend(tr); len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(Cost(tr), second) {
+		t.Errorf("spend = %v and cost = %v, want %v then %v", s, Cost(tr), first, second)
+	}
+	if closed, merges := Compactions(tr.Marks); closed != 2 || merges != 1 {
+		t.Errorf("%d compactions and %d merges, want 2 and 1", closed, merges)
+	}
+	res := Of(tr, true, nil)
+	if res.Compactions != 2 || res.Merges != 1 || !near(res.RecapCostUSD, 2*one) {
+		t.Errorf("the readings = %d compactions, %d merges, Recaps %v", res.Compactions, res.Merges, res.RecapCostUSD)
+	}
+	tr.Marks = tr.Marks[:1]
+	if res := Of(tr, true, nil); res.RecapCostUSD != nil || res.Compactions != 0 {
+		t.Errorf("a trial that did not compact reads %+v", res)
+	}
+	if RecapCost(trace.Trace{Marks: tr.Marks}) != nil {
+		t.Error("a Recap cost with no rates")
+	}
+}

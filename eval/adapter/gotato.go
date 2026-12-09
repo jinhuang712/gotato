@@ -80,7 +80,8 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 
 // Run implements Adapter. It keeps the Events gotato-run prints in
 // events.jsonl and reads the trace from them, and interrupts it at the limit,
-// killing it if it has not exited stopGrace later.
+// killing it if it has not exited stopGrace later. A Job with a soft ceiling
+// runs in a home of its own, which states it.
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	files := gotatoFiles(job.OutDir)
 	// The probe, if this is the first Run, comes before the clock of the limit starts.
@@ -91,10 +92,14 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	leave, err := inTrialHome(cmd, job)
+	if err != nil {
+		return Result{}, errors.Join(err, closeFiles())
+	}
 	start := time.Now()
 	runErr := cmd.Run()
 	wall := time.Since(start).Seconds()
-	if err := errors.Join(closeFiles(), startFailure(cmd, runErr)); err != nil {
+	if err := errors.Join(closeFiles(), leave(), startFailure(cmd, runErr)); err != nil {
 		return Result{}, err
 	}
 	tr, err := parseGotatoFile(files[0])

@@ -79,16 +79,30 @@ func writeTask(t *testing.T, id, spec string) string {
 // A task that is written wrong is refused.
 func TestLoadRefusesABadTask(t *testing.T) {
 	cases := map[string]string{
-		"empty prompt":  `{"id":"t","limit_seconds":1,"prompts":["a"," "]}`,
-		"no prompt":     `{"id":"t","limit_seconds":1}`,
-		"no limit":      `{"id":"t","prompts":["a"]}`,
-		"another id":    `{"id":"u","limit_seconds":1,"prompts":["a"]}`,
-		"bad pattern":   `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c","args":"("}]}`,
-		"repeated name": `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c"},{"name":"c"}]}`,
+		"empty prompt":           `{"id":"t","limit_seconds":1,"prompts":["a"," "]}`,
+		"no prompt":              `{"id":"t","limit_seconds":1}`,
+		"no limit":               `{"id":"t","prompts":["a"]}`,
+		"another id":             `{"id":"u","limit_seconds":1,"prompts":["a"]}`,
+		"bad pattern":            `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c","args":"("}]}`,
+		"repeated name":          `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c"},{"name":"c"}]}`,
+		"a soft ceiling below 0": `{"id":"t","limit_seconds":1,"prompts":["a"],"soft_ceiling_tokens":-1}`,
 	}
 	for name, spec := range cases {
 		if _, err := Load(writeTask(t, "t", spec)); err == nil {
 			t.Errorf("%s: loaded", name)
+		}
+	}
+}
+
+// A task states the soft ceiling its conversation compacts past, or none.
+func TestATaskStatesItsSoftCeiling(t *testing.T) {
+	for spec, want := range map[string]int{
+		`{"id":"t","limit_seconds":1,"prompts":["a"],"soft_ceiling_tokens":30000}`: 30000,
+		`{"id":"t","limit_seconds":1,"prompts":["a"]}`:                             0,
+	} {
+		tk, err := Load(writeTask(t, "t", spec))
+		if err != nil || tk.SoftCeilingTokens != want {
+			t.Errorf("%s: soft ceiling %d, %v", spec, tk.SoftCeilingTokens, err)
 		}
 	}
 }

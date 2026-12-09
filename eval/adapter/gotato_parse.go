@@ -96,7 +96,7 @@ func (p *parser) event(event core.Event) {
 	case core.RunStarted:
 		p.run(e.RunID)
 	case core.CompactionEnded:
-		p.mark(trace.Mark{Kind: trace.MarkCompaction})
+		p.mark(compactionMark(e.Compaction))
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.ContextBuilt:
@@ -114,6 +114,23 @@ func (p *parser) event(event core.Event) {
 	case core.RunEnded:
 		p.tr.Final.Status, p.tr.Final.Cause = string(e.Status), string(e.Cause)
 	}
+}
+
+// compactionMark is the mark of a compaction: the Segments it merged, and the
+// request that wrote its Recap.
+func compactionMark(c *core.Compaction) trace.Mark {
+	m := trace.Mark{Kind: trace.MarkCompaction}
+	if c == nil {
+		return m
+	}
+	m.Merged = len(c.Merged)
+	if u := c.RecapUsage; u != nil {
+		m.Recap = &trace.Request{
+			InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
+			CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
+		}
+	}
+	return m
 }
 
 // run is the number of the Run id, numbering it next when it is new.

@@ -9,25 +9,64 @@ import (
 const perMillion = 1e6
 
 // Cost is what the trial's requests cost in US dollars at the rates its
-// trace records, each request at the tier its prompt size falls in. The
-// input sent fresh is the input less what was read from or written to the
-// cache. It is absent when the trace has no rates or a request does not
-// report its input and output tokens.
+// trace records, each request at the tier its prompt size falls in, with the
+// requests that wrote the Recaps of its compactions (RecapCost). The input
+// sent fresh is the input less what was read from or written to the cache. It
+// is absent when the trace has no rates or a request does not report its
+// input and output tokens.
 //
 // It is the definition the desktop app prices a Turn by
 // (harness/timeline.Cost), taken over catalog.Rates.
 func Cost(tr trace.Trace) *float64 {
-	if tr.Env.Rates == nil {
+	total := RecapCost(tr)
+	if total == nil {
 		return nil
 	}
-	total := 0.0
 	for _, r := range tr.Requests {
 		if r.InputTokens == nil || r.OutputTokens == nil {
 			return nil
 		}
-		total += requestCost(r, *tr.Env.Rates)
+		*total += requestCost(r, *tr.Env.Rates)
+	}
+	return total
+}
+
+// RecapCost is what the requests that wrote the Recaps of the trial's
+// compactions cost, the price of compacting beside what it saves. It is
+// absent when the trace has no rates.
+func RecapCost(tr trace.Trace) *float64 {
+	if tr.Env.Rates == nil {
+		return nil
+	}
+	total := 0.0
+	for _, m := range tr.Marks {
+		total += recapCost(m, *tr.Env.Rates)
 	}
 	return &total
+}
+
+// recapCost is the cost of the request that wrote the Recap of m, or 0 for a
+// mark with none.
+func recapCost(m trace.Mark, rates catalog.Rates) float64 {
+	if m.Recap == nil || m.Recap.InputTokens == nil || m.Recap.OutputTokens == nil {
+		return 0
+	}
+	return requestCost(*m.Recap, rates)
+}
+
+// Compactions counts the trial's compactions that closed a Segment, and
+// merges those that merged the oldest Segments into one.
+func Compactions(marks []trace.Mark) (closed, merges int) {
+	for _, m := range marks {
+		switch {
+		case m.Kind != trace.MarkCompaction:
+		case m.Merged > 0:
+			merges++
+		default:
+			closed++
+		}
+	}
+	return closed, merges
 }
 
 // requestCost is the cost of one request at rates.
