@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -149,8 +150,8 @@ func (a *App) counted(title string, n int) {
 	})
 }
 
-// textWidth is the width of a text in the size of a card's text, in whole
-// points.
+// textWidth is the width of a text in the size of a card's text, up to the next
+// whole point.
 func textWidth(text string, size float32) float32 {
-	return float32(int(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width) + 1)
+	return float32(math.Ceil(float64(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width)))
 }
