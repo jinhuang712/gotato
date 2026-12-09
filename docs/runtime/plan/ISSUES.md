@@ -1,6 +1,6 @@
 # Runtime Issues
 
-Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`core`, `runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md). The issues of the model layer are in [../../models/plan/ISSUES.md](../../models/plan/ISSUES.md).
+Concrete defects, performance tasks, and test/driver gaps against the Gotato Runtime (`core`, `runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`, `adapters/http`, `adapters/mcp`). Open discussions and speculative ideas live in [TODO.md](TODO.md). The issues of the model layer are in [../../models/plan/ISSUES.md](../../models/plan/ISSUES.md).
 
 ## Summary
 

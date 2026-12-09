@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -101,7 +102,7 @@ func (c *cli) contextCompact(args []string) int {
 	keep := fs.Int("keep-messages", 0, "number of recent messages to keep as they are (default: the latest run's turns)")
 	minTokens := fs.Int("min-tokens", 0, "skip a stretch since the last checkpoint estimated below this many tokens (default 0: always compact)")
 	recapFlag := fs.String("recap", "none", "none (the default: the segment has no recap), truncate (deterministic) or model (the session's agent writes it on the cached prefix; use only once the payments check passes on your gateway)")
-	recapMax := fs.Uint("recap-max-tokens", record.DefaultRecapMaxTokens, "output limit of the model call that writes the recap (--recap model)")
+	recapMax := fs.Uint("recap-max-tokens", compaction.DefaultRecapMaxTokens, "output limit of the model call that writes the recap (--recap model)")
 	positionals, err := parseInterspersed(fs, args)
 	if err != nil {
 		return c.parseError(err)
@@ -122,7 +123,7 @@ func (c *cli) contextCompact(args []string) int {
 	if !ok {
 		return code
 	}
-	result, err := rt.runner.Compact(ctx, positionals[0], record.CompactConfig{Recap: writer, KeepMessages: *keep, MinTokens: *minTokens})
+	result, err := rt.runner.Compact(ctx, positionals[0], compaction.CompactConfig{Recap: writer, KeepMessages: *keep, MinTokens: *minTokens})
 	if err != nil {
 		return c.failErr(err)
 	}
@@ -141,12 +142,12 @@ type recapChoice struct {
 
 // recapWriter is the RecapWriter that choice names. When ok is false the
 // command exits with code.
-func (c *cli) recapWriter(ctx context.Context, rt *cliRuntime, flags modelFlags, sessionID string, choice recapChoice) (writer record.RecapWriter, code int, ok bool) {
+func (c *cli) recapWriter(ctx context.Context, rt *cliRuntime, flags modelFlags, sessionID string, choice recapChoice) (writer compaction.RecapWriter, code int, ok bool) {
 	switch choice.kind {
 	case "none", "":
 		return nil, ExitOK, true
 	case "truncate":
-		return record.TruncateRecap{}, ExitOK, true
+		return compaction.TruncateRecap{}, ExitOK, true
 	case "model":
 		writer, err := rt.modelRecap(ctx, sessionID, flags.model, c.getenv, choice.maxTokens)
 		if err != nil {
@@ -160,7 +161,7 @@ func (c *cli) recapWriter(ctx context.Context, rt *cliRuntime, flags modelFlags,
 
 // modelRecap is the ModelRecap that the session's agent, or the one named by
 // the --model value, writes.
-func (rt *cliRuntime) modelRecap(ctx context.Context, sessionID, modelFlag string, env func(string) string, maxTokens uint) (record.RecapWriter, error) {
+func (rt *cliRuntime) modelRecap(ctx context.Context, sessionID, modelFlag string, env func(string) string, maxTokens uint) (compaction.RecapWriter, error) {
 	agent, err := rt.resolveAgent(modelFlag, env)
 	if err != nil {
 		return nil, err
@@ -176,7 +177,7 @@ func (rt *cliRuntime) modelRecap(ctx context.Context, sessionID, modelFlag strin
 	if err != nil {
 		return nil, err
 	}
-	return record.ModelRecap{Model: spec.Model, MaxTokens: uint32(min(maxTokens, recapTokensCap)), Label: "model:" + spec.Name}, nil
+	return compaction.ModelRecap{Model: spec.Model, MaxTokens: uint32(min(maxTokens, recapTokensCap)), Label: "model:" + spec.Name}, nil
 }
 
 // printParts writes the estimate per part of the request, grouped by what a

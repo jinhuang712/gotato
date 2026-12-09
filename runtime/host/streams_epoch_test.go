@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -59,7 +60,7 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 			_, _ = runner.SetToolActive(ctx, id, "probe", false)
 		}},
 		{"a compaction", func(runner *host.Runner, id string) {
-			_, _ = runner.Compact(ctx, id, record.CompactConfig{KeepMessages: 2})
+			_, _ = runner.Compact(ctx, id, compaction.CompactConfig{KeepMessages: 2})
 		}},
 	}
 	for _, c := range changes {

@@ -17,8 +17,8 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -83,7 +83,7 @@ type playOptions struct {
 	// reasoning makes every reply carry reasoning.
 	reasoning bool
 	// compactAfter, when above 0, compacts the Session explicitly after that
-	// many Runs, keeping the last two Messages (record.Compact).
+	// many Runs, keeping the last two Messages (compaction.Compact).
 	compactAfter int
 }
 
@@ -135,7 +135,7 @@ func playAcross(t *testing.T, st store.Store, task reftasks.Task, options playOp
 			t.Fatalf("%s: Run %d ended %s (compacted %t)", task.Name, i+1, result.Result.Status, result.Compacted)
 		}
 		if options.compactAfter == i+1 {
-			if _, err := runner.Compact(ctx, s.ID, record.CompactConfig{KeepMessages: 2}); err != nil {
+			if _, err := runner.Compact(ctx, s.ID, compaction.CompactConfig{KeepMessages: 2}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -618,7 +618,7 @@ func TestSameRecordSameRequestAcrossLoadsAndUnloads(t *testing.T) {
 			t.Fatalf("Run %d: %v (%s)", i+1, err, result.Result.Status)
 		}
 		if i+1 == 5 {
-			if _, err := runner.Compact(ctx, s.ID, record.CompactConfig{KeepMessages: 2}); err != nil {
+			if _, err := runner.Compact(ctx, s.ID, compaction.CompactConfig{KeepMessages: 2}); err != nil {
 				t.Fatal(err)
 			}
 		}

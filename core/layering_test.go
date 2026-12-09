@@ -26,7 +26,7 @@ const modulePath = "github.com/jinhuang712/gotato"
 // second the calls the core hands the host that runs its Sessions and the
 // layers that store their Events, and those the layers below the host hand it
 // (decision 048), the third the calls a Record
-// hands the writer that stores it. The rest of
+// hands the writer that stores it and the compaction that reads it back. The rest of
 // internal/ is our test tools, which no shipped package may import, and so
 // never appear here.
 //
@@ -39,16 +39,20 @@ const modulePath = "github.com/jinhuang712/gotato"
 // own boundary test; here they are the lowest layer and a package beside the
 // layers that the rows name.
 var allowedImports = map[string][]string{
-	"core":                    {"internal/hostlink", "internal/text", "models", "core/ref"},
-	"runtime/record":          {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "core/ref"},
+	"core":           {"internal/hostlink", "internal/text", "models", "core/ref"},
+	"runtime/record": {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models"},
+	// compaction sits on the Record: it decides when and how a Session's
+	// history shrinks, and reads back what it moved out of the Context. The
+	// Record never imports it.
+	"runtime/compaction":      {"core", "core/ref", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"},
 	"runtime/store":           {"core", "internal/hostlink", "internal/recordlink", "internal/text", "models", "runtime/record"}, // text.NewID: a removed Record's tomb is named with a random identifier
 	"core/ref":                {},
 	"runtime/store/storetest": {"core", "models", "runtime/record", "runtime/store"},
 	// profile is optional: the definitions a host runs, and where they come from
 	// (decision 044). It sits between the host and the layers below it, and
 	// imports no host.
-	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/record", "runtime/store"},
-	"runtime/host":    {"core", "internal/hostlink", "models", "runtime/profile", "runtime/record", "runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs", "runtime/host/internal/warm", "runtime/store"},
+	"runtime/profile": {"core", "internal/hostlink", "models", "runtime/compaction", "runtime/record", "runtime/store"},
+	"runtime/host":    {"core", "internal/hostlink", "models", "runtime/compaction", "runtime/profile", "runtime/record", "runtime/host/internal/clock", "runtime/host/internal/heartbeat", "runtime/host/internal/runs", "runtime/host/internal/warm", "runtime/store"},
 	// runtime/host/internal holds the parts of the Runner (decision 048): each is
 	// standard library only, or the core, and none imports another.
 	"runtime/host/internal/clock":           {},
@@ -56,17 +60,17 @@ var allowedImports = map[string][]string{
 	"runtime/host/internal/heartbeat":       {"runtime/host/internal/clock", "internal/text", "models", "runtime/store"},
 	"runtime/host/internal/runs":            {"runtime/host/internal/warm"},
 	"runtime/host/internal/warm":            {"runtime/host/internal/clock"},
-	"adapters/http":                         {"core", "runtime/host", "models", "runtime/record", "runtime/store"},
+	"adapters/http":                         {"core", "runtime/compaction", "runtime/host", "models", "runtime/record", "runtime/store"},
 	"adapters/mcp":                          {"core", "models"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a
 // package imports its own layer and the ones before it, never one after it, so
-// store cannot import profile or host, record cannot import store, and core
-// cannot import any of them, nor models import core. A sub-package (runtime/host/internal/warm,
+// store cannot import profile or host, record cannot import compaction or
+// store, and core cannot import any of them, nor models import core. A sub-package (runtime/host/internal/warm,
 // runtime/store/storetest) is in the layer of the longest entry that is its path or a
 // prefix of it, so core/ref is a layer of its own below core.
-var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/store", "runtime/profile", "runtime/host"}
+var layerOrder = []string{"core/ref", "models", "core", "runtime/record", "runtime/compaction", "runtime/store", "runtime/profile", "runtime/host"}
 
 // beside lists the packages that sit beside the layers and import down: no
 // layer may import them. Every package under adapters/ is one of them.
@@ -101,7 +105,7 @@ func orderProblems(pkg string, imported []string) []string {
 		if slices.Contains(beside, rel) || strings.HasPrefix(rel, "adapters/") {
 			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s, which sits beside the layers and imports down: no layer imports it", pkg, layerOrder[rank], rel))
 		} else if up := layerOf(rel); up > rank {
-			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> runtime/store -> runtime/record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
+			problems = append(problems, fmt.Sprintf("%s (layer %s) imports %s (layer %s): imports point down runtime/host -> runtime/profile -> runtime/store -> runtime/compaction -> runtime/record -> core -> models -> core/ref, never up", pkg, layerOrder[rank], rel, layerOrder[up]))
 		}
 	}
 	return problems
@@ -285,7 +289,7 @@ func TestLayeringProblems(t *testing.T) {
 }
 
 // TestOrderProblems tests the order check: each import that points up the
-// layers fails (store to host or profile, record to store, core to any of
+// layers fails (store to host or profile, record to compaction or store, compaction to store, core to any of
 // them), so does a layer's import of a package beside the layers, and the
 // imports that point down, or stay in the layer, pass.
 func TestOrderProblems(t *testing.T) {
@@ -300,6 +304,7 @@ func TestOrderProblems(t *testing.T) {
 		{"runtime/store", []string{p("runtime/record"), p("core")}, 0},
 		{"runtime/store/storetest", []string{p("runtime/store"), p("runtime/record")}, 0},
 		{"runtime/record", []string{p("core"), p("core/ref"), p("internal/text")}, 0},
+		{"runtime/compaction", []string{p("runtime/record"), p("core"), p("core/ref"), p("models")}, 0},
 		{"core", []string{p("models"), p("core/ref"), p("internal/hostlink"), p("internal/text")}, 0},
 		{"models", []string{p("core/ref")}, 0},
 		{"models/wire", []string{p("models")}, 0},
@@ -307,6 +312,8 @@ func TestOrderProblems(t *testing.T) {
 		{"runtime/store", []string{p("runtime/host")}, 1},
 		{"runtime/store", []string{p("runtime/profile")}, 1},
 		{"runtime/record", []string{p("runtime/store")}, 1},
+		{"runtime/record", []string{p("runtime/compaction")}, 1},
+		{"runtime/compaction", []string{p("runtime/store")}, 1},
 		{"core", []string{p("runtime/record")}, 1},
 		{"core", []string{p("runtime/store"), p("runtime/profile"), p("runtime/host")}, 3},
 		{"core/ref", []string{p("core")}, 1},

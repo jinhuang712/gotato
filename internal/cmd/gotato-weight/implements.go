@@ -30,7 +30,7 @@ func implemented(sources []source, prefix string) map[string]map[string]bool {
 		imports := importDirs(src.file, prefix)
 		for _, spec := range blankVars(src.file) {
 			extension := refKey(spec.Type, src.pkg, imports)
-			typ := src.pkg + "." + assertedType(spec.Values[0])
+			typ := refKey(assertedType(spec.Values[0]), src.pkg, imports)
 			if out[typ] == nil {
 				out[typ] = map[string]bool{}
 			}
@@ -128,8 +128,8 @@ func refKey(e ast.Expr, pkg string, imports map[string]string) string {
 }
 
 // assertedType is the type a value of an assertion has: T for (*T)(nil), T{},
-// &T{} and T(nil).
-func assertedType(e ast.Expr) string {
+// &T{} and T(nil), and pkg.T for the same forms of a type of another package.
+func assertedType(e ast.Expr) ast.Expr {
 	switch t := e.(type) {
 	case *ast.CallExpr:
 		return assertedType(t.Fun)
@@ -141,10 +141,10 @@ func assertedType(e ast.Expr) string {
 		return assertedType(t.X)
 	case *ast.CompositeLit:
 		return assertedType(t.Type)
-	case *ast.Ident:
-		return t.Name
+	case *ast.Ident, *ast.SelectorExpr:
+		return t
 	}
-	return ""
+	return nil
 }
 
 // importDirs gives the directory of each package of this repository that file

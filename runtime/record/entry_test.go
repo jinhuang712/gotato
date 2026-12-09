@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/internal/journaltest"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
@@ -198,7 +199,7 @@ func TestCompactionAppendsStartedThenOneCheckpoint(t *testing.T) {
 	}
 	record.StartLog(r)
 	record.TakePending(r)
-	result, err := record.Compact(context.Background(), r, record.Compactor{}, record.CompactConfig{KeepMessages: 2})
+	result, err := compaction.Compact(context.Background(), r, compaction.Compactor{}, compaction.CompactConfig{KeepMessages: 2})
 	if err != nil || !result.Replaced {
 		t.Fatalf("Compact = %+v, %v", result, err)
 	}

@@ -5,13 +5,14 @@ import (
 	"errors"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // Compact compacts a Session explicitly, under the Session lock, and closes a
-// Segment (record.Compact), and merges the oldest Segments when they then pass
+// Segment (compaction.Compact), and merges the oldest Segments when they then pass
 // their budget. It runs the Session's Agent's Compactor: its parts, its
 // Recap writer, its time zone, the Model's window, the ceiling in force, the
 // Segments' budget and the size of the kept tail. opts changes this call only:
@@ -24,17 +25,17 @@ import (
 // idle Session for the length of a compaction, after the Instance said it
 // leaves. A Session running on another live Instance is waited for, up to
 // Heartbeat.Wait, and then refused with busy, as for a Run.
-func (r *Runner) Compact(ctx context.Context, sessionID string, opts record.CompactConfig) (record.Result, error) {
+func (r *Runner) Compact(ctx context.Context, sessionID string, opts compaction.CompactConfig) (compaction.Result, error) {
 	if r.Draining() {
-		return record.Result{}, ErrDraining
+		return compaction.Result{}, ErrDraining
 	}
-	var result record.Result
+	var result compaction.Result
 	err := r.withSessionLock(ctx, sessionID, func() (err error) {
 		result, err = r.compactLocked(ctx, sessionID, opts)
 		return err
 	})
 	if err != nil {
-		return record.Result{}, err
+		return compaction.Result{}, err
 	}
 	return result, nil
 }
@@ -42,10 +43,10 @@ func (r *Runner) Compact(ctx context.Context, sessionID string, opts record.Comp
 // compactLocked is Compact under the Session lock: it claims the Session,
 // compacts its Record with its Agent's Compactor when the Agent is known, and
 // releases it.
-func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts record.CompactConfig) (record.Result, error) {
+func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts compaction.CompactConfig) (compaction.Result, error) {
 	writer, early, _, err := r.acquire(ctx, sessionID)
 	if err != nil {
-		return record.Result{}, err
+		return compaction.Result{}, err
 	}
 	agentName, _ := writer.Record().Get(metaAgent)
 	r.publishOpened(writer, early, agentName)
@@ -53,18 +54,18 @@ func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts recor
 	known := err == nil
 	if err != nil && !errors.Is(err, ErrUnknownAgent) {
 		_ = r.releaseWriter(ctx, writer)
-		return record.Result{}, err
+		return compaction.Result{}, err
 	}
-	var compactor record.Compactor
-	var compactOpts []record.CompactOption
+	var compactor compaction.Compactor
+	var compactOpts []compaction.CompactOption
 	if known {
 		compactor = compactorFor(spec)
 		if opts.Recap != nil {
 			opts.Recap = withAgentModel(opts.Recap, spec.Model)
 		}
-		compactOpts = append(compactOpts, record.WithRecapContext(r.recapContext(spec, writer.Record())))
+		compactOpts = append(compactOpts, compaction.WithRecapContext(r.recapContext(spec, writer.Record())))
 	}
-	result, err := record.Compact(ctx, writer.Record(), compactor, opts, compactOpts...)
+	result, err := compaction.Compact(ctx, writer.Record(), compactor, opts, compactOpts...)
 	releaseErr := r.releaseWriter(ctx, writer)
 	if known && releaseErr == nil {
 		r.keepWarm(writer, spec)
@@ -77,9 +78,9 @@ func (r *Runner) compactLocked(ctx context.Context, sessionID string, opts recor
 
 // withAgentModel gives a RecapWriter that names no Model the Agent's own
 // (RecapWriter.WithAgentModel), so an Agent turns the model's Recap on with
-// Recap: record.ModelRecap{}. A writer whose method panics is kept as it was:
+// Recap: compaction.ModelRecap{}. A writer whose method panics is kept as it was:
 // its own failure is then the compaction's to drop, not the Runner's to crash on.
-func withAgentModel(writer record.RecapWriter, model models.Model) (out record.RecapWriter) {
+func withAgentModel(writer compaction.RecapWriter, model models.Model) (out compaction.RecapWriter) {
 	if writer == nil {
 		return nil
 	}
@@ -119,7 +120,7 @@ const defaultSoftCeilingTokens = 400_000
 // ceiling, which is policy's own, else the Model's price tier, else 400K tokens
 // when the ceiling is higher. A service reads it to show at which size its
 // Sessions are compacted.
-func CompactPolicyFor(policy record.CompactPolicy, facts models.ModelFacts) record.CompactPolicy {
+func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) compaction.CompactPolicy {
 	policy.DropReasoning = policy.DropReasoning || facts.RoundReasoning
 	if policy.WindowTokens <= 0 {
 		policy.WindowTokens = facts.Window.Tokens()
@@ -135,7 +136,7 @@ func CompactPolicyFor(policy record.CompactPolicy, facts models.ModelFacts) reco
 
 // compactorFor is the Agent's Compactor with the numbers CompactPolicyFor
 // gives, and its Recap writer given the Agent's Model when it names none.
-func compactorFor(spec profile.AgentProfile) record.Compactor {
+func compactorFor(spec profile.AgentProfile) compaction.Compactor {
 	compactor := spec.Compact
 	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, spec.Model.Config().Facts)
 	compactor.Recap = withAgentModel(compactor.Recap, spec.Model)

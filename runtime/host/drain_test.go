@@ -12,9 +12,9 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -328,7 +328,7 @@ func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 	}
 	compacted := make(chan error, 1)
 	go func() {
-		_, err := runner.Compact(ctx, s.ID, record.CompactConfig{KeepMessages: 1})
+		_, err := runner.Compact(ctx, s.ID, compaction.CompactConfig{KeepMessages: 1})
 		compacted <- err
 	}()
 	waitChan(t, "the compaction's write", hold.entered)
@@ -441,7 +441,7 @@ func TestCompactRefusesWhileDraining(t *testing.T) {
 	if err := a.Drain(ctx); err != nil {
 		t.Fatal(err)
 	}
-	_, err = a.Compact(ctx, s.ID, record.CompactConfig{})
+	_, err = a.Compact(ctx, s.ID, compaction.CompactConfig{})
 	if !errors.Is(err, host.ErrDraining) || !models.NotRun(err) {
 		t.Fatalf("Compact while draining = %v, want ErrDraining, not run", err)
 	}

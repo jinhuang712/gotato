@@ -22,7 +22,11 @@ Gotato is a Go library that runs agent Sessions inside your service, on as many 
         └──────┬───────────────────────────────────────────────┘
                ▼
         ┌──────────────────────────────────────────────────────┐
-        │ record     the Record, compaction, read-back         │
+        │ compaction Segments, the Recap, merges, read-back    │
+        └──────┬───────────────────────────────────────────────┘
+               ▼
+        ┌──────────────────────────────────────────────────────┐
+        │ record     the Record: a Session's log               │
         └──────┬───────────────────────────────────────────────┘
                ▼
         ┌──────────────────────────────────────────────────────┐
@@ -38,13 +42,13 @@ Gotato is a Go library that runs agent Sessions inside your service, on as many 
         adapters/mcp ──▶ an MCP server's tools as a tool set of core
 ```
 
-The four boxes from `host` down to `record` are the folders under `runtime/`.
+The five boxes from `host` down to `record` are the folders under `runtime/`.
 
 The instances of your service never talk to each other. They meet only in your store, which keeps every Session as a log, so whichever instance gets a request can load the Session and go on. Your load balancer routes, and Gotato builds no network of its own.
 
 ## The layers
 
-Each package is one layer, and imports only the layers below it: `runtime/host`, `runtime/profile`, `runtime/store`, `runtime/record`, `core`, `models`, from the top, with `core/ref` at the bottom. `store` imports `record` and never the reverse, so the Record does not know how it is saved. `models` lies under the agent: it holds the vocabulary the layers and the model bridge are written in, and it is a Go module of its own that imports nothing else of this repository. The model bridge (`models/wire`), the providers (`models/catalog`, `models/provider`) and the adapters sit beside the layers and import down, and no layer imports them. `core/layering_test.go` fails when an import breaks the order, and `models/boundary_test.go` fails when the module `models` imports anything of the rest.
+Each package is one layer, and imports only the layers below it: `runtime/host`, `runtime/profile`, `runtime/store`, `runtime/compaction`, `runtime/record`, `core`, `models`, from the top, with `core/ref` at the bottom. `store` and `compaction` import `record` and never the reverse, so the Record knows neither how it is saved nor what of it the model is shown. `models` lies under the agent: it holds the vocabulary the layers and the model bridge are written in, and it is a Go module of its own that imports nothing else of this repository. The model bridge (`models/wire`), the providers (`models/catalog`, `models/provider`) and the adapters sit beside the layers and import down, and no layer imports them. `core/layering_test.go` fails when an import breaks the order, and `models/boundary_test.go` fails when the module `models` imports anything of the rest.
 
 The units follow who deploys them. A program that only calls a model needs the module `models` and nothing else. One agent, in memory, adds `core`: it needs no store, no host and no definitions. A Session that is kept adds `runtime`.
 
@@ -85,16 +89,16 @@ A reference is the short text that names one original, such as a tool result or 
 
 ## The Record
 
-The Record is a Session's append-only log, the one copy of what happened. A rebuild reads its facts from the last Checkpoint, and a fork reads its parent's log.
+The Record is a Session's append-only log, the one copy of what happened. A rebuild reads its facts from the last Checkpoint, and a fork reads its parent's log. It stores the Segments a compaction closed, and decides nothing of them.
 
 - Folder: `runtime/record/`.
 - Spec: [record.md](record.md).
 
 ## Compaction and read-back
 
-Compaction closes old messages into Segments and merges the oldest Segments when they grow past their budget. It never rewrites the log, and read-back makes what left the request readable again. A fixed frame writes and keeps the guarantees, around parts a team can replace.
+Compaction closes old messages into Segments and merges the oldest Segments when they grow past their budget. It never rewrites the log, and read-back makes what left the request readable again. A fixed frame writes and keeps the guarantees, around parts a team can replace. It reaches the Record through the interfaces it declares, so the Record works without it.
 
-- Folder: `runtime/record/`.
+- Folder: `runtime/compaction/`.
 - Spec: [compaction.md](compaction.md).
 
 ## Saving

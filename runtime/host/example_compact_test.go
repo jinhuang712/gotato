@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -88,7 +88,7 @@ func ExampleRunner_Compact() {
 		id = run.SessionID
 	}
 	// Keep the last two Messages as they are, and close the rest.
-	result, err := runner.Compact(ctx, id, record.CompactConfig{KeepMessages: 2})
+	result, err := runner.Compact(ctx, id, compaction.CompactConfig{KeepMessages: 2})
 	if err != nil {
 		panic(err)
 	}

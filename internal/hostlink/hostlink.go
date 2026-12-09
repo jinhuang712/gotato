@@ -8,9 +8,9 @@
 // Session: calls that only a host and the layers below it need, and that a
 // library user could call by mistake if they were methods of the core. Each is
 // a function value the core sets in its init, in the way grpc-go's internal
-// package does. A package that uses one (host, testkit, record, store) asserts
-// its type once, when it is loaded, so
-// a drift between the two fails the first program that imports both instead of
+// package does. A package that uses one (host, testkit, record, compaction,
+// store) asserts its type once, when it is loaded, so a drift between the two
+// fails the first program that imports both instead of
 // a call in the middle of a Run:
 //
 //	var withFeed = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
@@ -166,7 +166,8 @@ var (
 // is loaded, and set by its init.
 var (
 	// EstimateTokens is func([]models.Message) int: the bytes the model
-	// reads of the Messages, over 4.
+	// reads of the Messages, over 4. Package compaction sizes its budgets with
+	// it too.
 	EstimateTokens any
 	// Rewind is func(*record.Record, []record.Entry, models.MessageID,
 	// models.MessageID, []string) (core.SessionRewound, error): it takes the

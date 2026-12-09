@@ -21,9 +21,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -57,7 +57,7 @@ func longRunner(t *testing.T, st store.Store, task reftasks.Task, model models.M
 	t.Helper()
 	agent := profile.AgentProfile{Name: task.Name, Model: model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits}
 	if task.Recap {
-		agent.Compact.Recap = record.ModelRecap{}
+		agent.Compact.Recap = compaction.ModelRecap{}
 	}
 	runner, err := host.New(workload.WithAgents(host.Config{Store: st, Instance: instance}, []profile.AgentProfile{agent}...))
 	if err != nil {

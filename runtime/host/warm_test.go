@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -430,7 +431,7 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 		Store: asStore(store), Instance: "a",
 		Profiles: registry(t, profile.AgentProfile{
 			Name: "echo", Model: model,
-			Compact: record.Compactor{Recap: record.ModelRecap{}},
+			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
 		}), DefaultAgent: "echo", Warm: host.WarmPolicy{IdleMinTokens: -1},
 	}, clock))
 	if err != nil {
@@ -530,7 +531,7 @@ func TestCompactUsesTheWarmCopy(t *testing.T) {
 	runner := warmInstance(t, asStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
-	result, err := runner.Compact(ctx, first.SessionID, record.CompactConfig{})
+	result, err := runner.Compact(ctx, first.SessionID, compaction.CompactConfig{})
 	if err != nil || !result.Replaced {
 		t.Fatalf("Compact = %+v, %v", result, err)
 	}

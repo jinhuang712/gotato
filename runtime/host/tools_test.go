@@ -13,9 +13,9 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -214,7 +214,7 @@ func TestLoadedToolStaysLoadedInLaterRuns(t *testing.T) {
 
 	// A compaction writes a Checkpoint that keeps the load of a tool
 	// the closed Segment called (Run 3 called files.read).
-	if _, err := other.Compact(ctx, first.SessionID, record.CompactConfig{KeepMessages: 2}); err != nil {
+	if _, err := other.Compact(ctx, first.SessionID, compaction.CompactConfig{KeepMessages: 2}); err != nil {
 		t.Fatal(err)
 	}
 	// A fork starts with it too.

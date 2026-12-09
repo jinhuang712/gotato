@@ -12,9 +12,9 @@ import (
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -58,7 +58,7 @@ func (r *rewindRig) say(prompts ...string) {
 // compact closes everything but the last tool result and reply.
 func (r *rewindRig) compact() {
 	r.t.Helper()
-	if result, err := r.runner.Compact(context.Background(), r.id, record.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
+	if result, err := r.runner.Compact(context.Background(), r.id, compaction.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
 		r.t.Fatalf("compact = %+v, %v", result, err)
 	}
 }
@@ -216,7 +216,7 @@ func TestASegmentReadsBackNothingThatWasLeftBehind(t *testing.T) {
 			tc.play(rig)
 			rig.compact()
 			rec := viewOf(t, rig.st, rig.id)
-			messages, complete, err := record.OriginalsOf(rec, rig.st.Records).Segment(context.Background(), 1)
+			messages, complete, err := compaction.OriginalsOf(rec, rig.st.Records).Segment(context.Background(), 1)
 			if err != nil || !complete {
 				t.Fatalf("read segment 1: complete %v, %v", complete, err)
 			}
@@ -274,7 +274,7 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 	calls := 0
 	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
 		calls++
-		return fmt.Sprintf("look %d%s", calls, strings.Repeat(" more", record.DefaultPageBytes)), nil
+		return fmt.Sprintf("look %d%s", calls, strings.Repeat(" more", compaction.DefaultPageBytes)), nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestALargeResultReadsBackFromTheHistoryAsItStands(t *testing.T) {
 	rig.backTo(three)
 	rig.say("three again")
 	rig.compact()
-	message, err := record.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records).Ref(context.Background(), ref.Result("call-two"))
+	message, err := compaction.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records).Ref(context.Background(), ref.Result("call-two"))
 	if err != nil {
 		t.Fatal(err)
 	}

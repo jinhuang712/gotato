@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 
 	"github.com/jinhuang712/gotato/core"
 )
@@ -53,7 +53,7 @@ type ToolSetRef struct {
 	Mode ToolSetMode `json:"mode,omitempty"`
 }
 
-// CompactDoc is the numbers of record.CompactPolicy a stored profile sets.
+// CompactDoc is the numbers of compaction.CompactPolicy a stored profile sets.
 type CompactDoc struct {
 	CeilingTokens       int  `json:"ceiling_tokens,omitempty"`
 	SoftCeilingTokens   int  `json:"soft_ceiling_tokens,omitempty"`
@@ -118,7 +118,7 @@ func decodeToolRefs(p *AgentProfile, d AgentProfileDoc, catalog *Catalog) error 
 
 // decodeCompact sets the CompactPolicy of p from c, and loads the time zone c names.
 func decodeCompact(p *AgentProfile, c *CompactDoc) error {
-	p.Compact.CompactPolicy = record.CompactPolicy{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
+	p.Compact.CompactPolicy = compaction.CompactPolicy{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
 		SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
 	if c.Location == "" {
 		return nil

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
@@ -240,7 +241,7 @@ func (r *Runner) compactPastCeiling(id string) {
 // pendingCompaction says whether the next Run of the Session rec holds
 // compacts it before its first call, and why.
 func pendingCompaction(rec *record.Record, spec profile.AgentProfile) (core.CompactionWhy, bool) {
-	return record.AutoCompact(rec, compactorFor(spec)).PendingFor(models.ModelRequest{})
+	return compaction.AutoCompact(rec, compactorFor(spec)).PendingFor(models.ModelRequest{})
 }
 
 // idleCompaction says, under the Session's lock, whether a warm Session is
@@ -295,9 +296,9 @@ func (r *Runner) compactIdleLocked(ctx context.Context, entry *warm.Entry[*warmC
 		// The next Run would make this compaction itself, so it can use the Recap.
 		compactor = r.recaps.carry(compactor, rec)
 	}
-	compactOpts := []record.CompactOption{record.WithCompactionWhy(why), record.WithRecapContext(r.recapContext(spec, rec))}
+	compactOpts := []compaction.CompactOption{compaction.WithCompactionWhy(why), compaction.WithRecapContext(r.recapContext(spec, rec))}
 	// The result needs no report: the compaction's Events say what it did.
-	_, _ = record.Compact(ctx, rec, compactor, record.CompactConfig{MinTokens: minTokens}, compactOpts...)
+	_, _ = compaction.Compact(ctx, rec, compactor, compaction.CompactConfig{MinTokens: minTokens}, compactOpts...)
 	r.releaseIdle(ctx, entry, writer)
 }
 

@@ -88,3 +88,4 @@ Decided: YYYY-MM-DD
 | [064](064-past-the-soft-ceiling-a-session-compacts-when-its-run-ends.md) | 2026-12-03 | Past the soft ceiling, a Session compacts when its Run ends |
 | [065](065-the-estimate-sizes-what-the-model-reads-and-the-provider-sizes-the-rest.md) | 2026-12-03 | The estimate sizes what the model reads, and the provider's count sizes the rest |
 | [066](066-a-segment-is-sized-from-the-room-a-compaction-leaves.md) | 2026-12-09 | A Segment is sized from the room a compaction leaves |
+| [067](067-compaction-is-a-layer-of-its-own-above-the-record.md) | 2026-12-10 | Compaction is a layer of its own, above the Record |

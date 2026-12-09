@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -53,7 +54,7 @@ func TestForkKeepsSpilledResultsReadable(t *testing.T) {
 		if got := refs[calls[0]].SessionID; got != models.SessionID(out.SessionID) {
 			t.Fatalf("%s: ref names %q, want the Session that wrote the body", name, got)
 		}
-		body, pruned, err := rec.SpilledBody(ctx, store.Records, refs[calls[0]])
+		body, pruned, err := compaction.SpilledBody(ctx, rec, store.Records, refs[calls[0]])
 		if err != nil || pruned || len(body) != 80000 {
 			t.Fatalf("%s: body bytes=%d pruned=%v err=%v", name, len(body), pruned, err)
 		}
@@ -68,7 +69,7 @@ func TestForkKeepsSpilledResultsReadable(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls, refs := childRecord.SpilledResults()
-	_, pruned, err := childRecord.SpilledBody(ctx, store.Records, refs[calls[0]])
+	_, pruned, err := compaction.SpilledBody(ctx, childRecord, store.Records, refs[calls[0]])
 	if err == nil && !pruned {
 		t.Fatal("body still readable after the parent was deleted")
 	}
@@ -101,7 +102,7 @@ func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "again"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Compact(ctx, first.SessionID, record.CompactConfig{KeepMessages: 2}); err != nil {
+	if _, err := runner.Compact(ctx, first.SessionID, compaction.CompactConfig{KeepMessages: 2}); err != nil {
 		t.Fatal(err)
 	}
 	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: first.SessionID})
@@ -303,7 +304,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "again"}); err != nil {
 		t.Fatal(err)
 	}
-	closed, err := runner.Compact(ctx, id, record.CompactConfig{})
+	closed, err := runner.Compact(ctx, id, compaction.CompactConfig{})
 	if err != nil || !closed.Replaced {
 		t.Fatalf("compact = %+v, %v", closed, err)
 	}
@@ -342,7 +343,7 @@ func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "once more"}); err != nil {
 		t.Fatal(err)
 	}
-	if closed, err = runner.Compact(ctx, id, record.CompactConfig{SegmentBudgetTokens: 1}); err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
+	if closed, err = runner.Compact(ctx, id, compaction.CompactConfig{SegmentBudgetTokens: 1}); err != nil || !closed.Replaced || closed.Merge == nil || !closed.Merge.Merged {
 		t.Fatalf("compact = %+v, %v", closed, err)
 	}
 	if rec, err = store.View(ctx, st.Records, id); err != nil {

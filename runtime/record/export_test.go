@@ -1,11 +1,9 @@
 package record
 
 import (
-	"context"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -14,26 +12,6 @@ import (
 var (
 	FromEntries = fromEntries
 	LayerOf     = layerOf
-	ReadSpilled = readSpilled
-
-	ValidateRecap = validateRecap
-
-	MergeDigest            = mergeDigest
-	MergeOldest            = mergeOldest
-	SegmentsBudget         = segmentsBudget
-	TokenRate              = tokenRate
-	MergeRecapAsk          = mergeRecapAsk
-	MergeRecapModelRequest = mergeRecapModelRequest
-	LastTurnStart          = lastTurnStart
-	CloneAll               = cloneAll
-	CloneSegments          = cloneSegments
-	TaggedPart             = taggedPart
-	NumberAttr             = numberAttr
-	EstimateTokens         = estimateTokens
-
-	// NewNotice is the core's notice Message, which record's tests build as
-	// the host does.
-	NewNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
 )
 
 // CloseWithoutCheckpoint is Record.closeSegment.
@@ -44,12 +22,6 @@ func (s *Record) CloseWithoutCheckpoint(segment core.Segment) (core.Segment, err
 // CheckpointSegments is Record.checkpointSegments.
 func (s *Record) CheckpointSegments(why core.CompactionWhy, numbers []int, tail []models.Message, compaction *core.Compaction) error {
 	return s.checkpointSegments(why, numbers, tail, compaction)
-}
-
-// FindSpilled finds the spilled result of a Tool call in the log of Record id
-// alone, the latest one of that call ID.
-func FindSpilled(ctx context.Context, log EntryLog, id string, call models.ToolCallID) (models.SpilledResult, bool, error) {
-	return findSpilled(ctx, log, id, call, 0)
 }
 
 // StartLog turns r's log on, as storing r does.
@@ -106,11 +78,3 @@ func (s *Record) Checkpoint(why core.CompactionWhy, messages []models.Message, c
 
 // NotRunToolResult is notRunToolResult.
 const NotRunToolResult = notRunToolResult
-
-// ResultTool and SegmentTool are the tools of a ReadBack, whatever its
-// Originals lists.
-func ResultTool(r ReadBack) models.Tool  { return r.resultTool() }
-func SegmentTool(r ReadBack) models.Tool { return r.segmentTool() }
-
-// EffectiveBudget is CompactPolicy.effectiveBudget.
-func (p CompactPolicy) EffectiveBudget() int { return p.effectiveBudget() }

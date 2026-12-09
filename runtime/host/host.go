@@ -9,7 +9,7 @@
 // AgentProfile by name, builds a live core.Session from it exactly as an
 // application would (WithTranscript,
 // WithContextBuilder, WithToolSource, WithFeed,
-// record.AutoCompact), runs it, closes it, and saves the Record.
+// compaction.AutoCompact), runs it, closes it, and saves the Record.
 // Continuity lives in the Store, so any process holding the Store can serve
 // any Session.
 //

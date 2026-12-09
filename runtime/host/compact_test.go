@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -31,7 +32,7 @@ func (m windowedEcho) Config() models.ModelConfig {
 // Recap writer, its time zone, and the Model's window.
 func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 	zone := time.FixedZone("UTC+8", 8*3600)
-	agent := profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{Location: zone}, Recap: record.TruncateRecap{}}}
+	agent := profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{Location: zone}, Recap: compaction.TruncateRecap{}}}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
 	var id string
@@ -42,11 +43,11 @@ func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 		}
 		id = result.SessionID
 	}
-	skipped, err := runner.Compact(ctx, id, record.CompactConfig{MinTokens: 1 << 20})
-	if err != nil || skipped.Replaced || skipped.Reason != record.CompactReasonBelowMinTokens {
+	skipped, err := runner.Compact(ctx, id, compaction.CompactConfig{MinTokens: 1 << 20})
+	if err != nil || skipped.Replaced || skipped.Reason != compaction.CompactReasonBelowMinTokens {
 		t.Fatalf("below min_tokens = %+v, %v", skipped, err)
 	}
-	result, err := runner.Compact(ctx, id, record.CompactConfig{})
+	result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
 	if err != nil || !result.Replaced || result.Compaction.Recap != "truncate" {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
@@ -69,7 +70,7 @@ func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 	runner, store := newRunner(t,
 		profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 200_000}},
-		profile.AgentProfile{Name: "capped", Model: windowedEcho{window: 200_000}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 9000}}})
+		profile.AgentProfile{Name: "capped", Model: windowedEcho{window: 200_000}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 9000}}})
 	ctx := context.Background()
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "hi"})
 	if err != nil {
@@ -108,7 +109,7 @@ func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 func TestTheModelsPriceTierGivesTheSoftCeiling(t *testing.T) {
 	runner, st := newRunner(t,
 		profile.AgentProfile{Name: "tiered", Model: windowedEcho{window: 200_000, tier: 50}},
-		profile.AgentProfile{Name: "flat", Model: windowedEcho{window: 200_000, tier: 50}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: -1}}})
+		profile.AgentProfile{Name: "flat", Model: windowedEcho{window: 200_000, tier: 50}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: -1}}})
 	ctx := context.Background()
 	for agent, want := range map[string]bool{"tiered": true, "flat": false} {
 		var id string
@@ -151,18 +152,18 @@ func TestAModelPricedAlikeHasTheDefaultSoftCeiling(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		model  windowedEcho
-		policy record.CompactPolicy
+		policy compaction.CompactPolicy
 		want   int
 	}{
-		{"a large window", windowedEcho{window: 1_000_000}, record.CompactPolicy{}, 400_000},
-		{"a price tier", windowedEcho{window: 1_000_000, tier: 100_000}, record.CompactPolicy{}, 100_000},
-		{"the Agent's own", windowedEcho{window: 1_000_000, tier: 100_000}, record.CompactPolicy{SoftCeilingTokens: 600_000}, 600_000},
-		{"turned off", windowedEcho{window: 1_000_000}, record.CompactPolicy{SoftCeilingTokens: -1}, 0},
-		{"a ceiling below it", windowedEcho{window: 200_000}, record.CompactPolicy{}, 0},
-		{"the Agent's ceiling below it", windowedEcho{window: 1_000_000}, record.CompactPolicy{CeilingTokens: 300_000}, 0},
+		{"a large window", windowedEcho{window: 1_000_000}, compaction.CompactPolicy{}, 400_000},
+		{"a price tier", windowedEcho{window: 1_000_000, tier: 100_000}, compaction.CompactPolicy{}, 100_000},
+		{"the Agent's own", windowedEcho{window: 1_000_000, tier: 100_000}, compaction.CompactPolicy{SoftCeilingTokens: 600_000}, 600_000},
+		{"turned off", windowedEcho{window: 1_000_000}, compaction.CompactPolicy{SoftCeilingTokens: -1}, 0},
+		{"a ceiling below it", windowedEcho{window: 200_000}, compaction.CompactPolicy{}, 0},
+		{"the Agent's ceiling below it", windowedEcho{window: 1_000_000}, compaction.CompactPolicy{CeilingTokens: 300_000}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: c.model, Compact: record.Compactor{CompactPolicy: c.policy}})
+			runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: c.model, Compact: compaction.Compactor{CompactPolicy: c.policy}})
 			first, err := runner.Run(context.Background(), host.RunRequest{Prompt: "hi"})
 			if err != nil {
 				t.Fatal(err)
@@ -177,8 +178,8 @@ func TestAModelPricedAlikeHasTheDefaultSoftCeiling(t *testing.T) {
 
 // A ModelRecap written as a pointer gets the Agent's Model like the value does.
 func TestRunnerCompactFillsTheModelOfAPointerModelRecap(t *testing.T) {
-	recap := &record.ModelRecap{}
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: record.Compactor{Recap: recap}})
+	recap := &compaction.ModelRecap{}
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{Recap: recap}})
 	ctx := context.Background()
 	var id string
 	for _, prompt := range []string{"one", "two", "three"} {
@@ -188,8 +189,8 @@ func TestRunnerCompactFillsTheModelOfAPointerModelRecap(t *testing.T) {
 		}
 		id = result.SessionID
 	}
-	result, err := runner.Compact(ctx, id, record.CompactConfig{})
-	if errors.Is(err, record.ErrNoRecapModel) {
+	result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
+	if errors.Is(err, compaction.ErrNoRecapModel) {
 		t.Fatalf("compact = %+v, %v: the pointer ModelRecap got no Model", result, err)
 	}
 	if recap.Model != nil {

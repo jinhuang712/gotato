@@ -11,9 +11,9 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -66,7 +66,7 @@ func compactedEvents(t *testing.T) []core.Event {
 	})
 	profiles := profile.NewRegistry(nil)
 	agent := profile.AgentProfile{Name: "a", Model: model, Tools: []models.Tool{testkit.NewFakeTool(contract.ToolRead, strings.Repeat("a\nb ", sampleFileTokens))}}
-	agent.Compact = record.Compactor{Recap: record.ModelRecap{}, Cut: record.TailBudget{KeepMessages: 1}}
+	agent.Compact = compaction.Compactor{Recap: compaction.ModelRecap{}, Cut: compaction.TailBudget{KeepMessages: 1}}
 	agent.Compact.CeilingTokens, agent.Compact.SegmentBudgetTokens = sampleCeiling, sampleCeiling/10
 	if err := profiles.RegisterAgentProfileInline(agent); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func compactedEvents(t *testing.T) []core.Event {
 			t.Fatal(err)
 		}
 	}
-	if _, err := runner.Compact(ctx, session.ID, record.CompactConfig{}); err != nil {
+	if _, err := runner.Compact(ctx, session.ID, compaction.CompactConfig{}); err != nil {
 		t.Fatal(err)
 	}
 	events, err := runner.Events(ctx, session.ID)

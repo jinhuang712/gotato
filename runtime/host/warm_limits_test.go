@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -161,7 +162,7 @@ func (g guarded) Log(ctx context.Context, id string, after uint64, limit int) ([
 func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
 	calls := map[string]func(ctx context.Context, r *host.Runner, id string) error{
 		"compact": func(ctx context.Context, r *host.Runner, id string) error {
-			_, err := r.Compact(ctx, id, record.CompactConfig{})
+			_, err := r.Compact(ctx, id, compaction.CompactConfig{})
 			return err
 		},
 		"notice": func(ctx context.Context, r *host.Runner, id string) error {
@@ -413,7 +414,7 @@ func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
 		Bounds: host.Bounds{MaxActiveSessions: 1},
 		Profiles: registry(t, profile.AgentProfile{
 			Name: "echo", Model: model,
-			Compact: record.Compactor{Recap: record.ModelRecap{}},
+			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
 		}), DefaultAgent: "echo", Warm: host.WarmPolicy{IdleMinTokens: -1},
 	}, clock))
 	if err != nil {

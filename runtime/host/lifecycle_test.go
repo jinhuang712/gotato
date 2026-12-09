@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -400,7 +401,7 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 	}
 	release, result := heldRun(t, a, model, s.ID)
 	defer release()
-	_, err = b.Compact(ctx, s.ID, record.CompactConfig{})
+	_, err = b.Compact(ctx, s.ID, compaction.CompactConfig{})
 	if !models.IsCode(err, models.CodeBusy) || !models.NotRun(err) {
 		t.Fatalf("Compact of a Session with a Run on another Instance = %v, want busy, not run", err)
 	}

@@ -29,6 +29,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -127,7 +128,7 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 		Limits:      task.Limits,
 	}
 	if task.Recap {
-		spec.Compact.Recap = record.ModelRecap{}
+		spec.Compact.Recap = compaction.ModelRecap{}
 	}
 	// A live play sends its next prompt at once, which would cancel an idle
 	// compaction after its Recap call was paid for.

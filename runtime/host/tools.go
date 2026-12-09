@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -26,7 +27,7 @@ type sessionTools struct {
 }
 
 // readBack is the core.ReadBack of a live Session of the AgentProfile spec:
-// the profile's own when it sets one, else the default record.ReadBack over
+// the profile's own when it sets one, else the default compaction.ReadBack over
 // the Runner's store, so the Messages a Segment closed and the body of a
 // spilled result are read back from the Record or from the store, in the zone
 // of the Segments' times.
@@ -35,7 +36,7 @@ func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.Re
 		return spec.ReadBack
 	}
 	return agentReadBack{
-		Originals: record.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location,
+		Originals: compaction.OriginalsOf(rec, r.store.Records), Location: spec.Compact.Location,
 		hasTools: len(spec.Tools) > 0 || len(spec.ToolSources) > 0 || len(spec.ToolSets) > 0,
 	}
 }
@@ -46,7 +47,7 @@ func (r *Runner) readBack(spec profile.AgentProfile, rec *record.Record) core.Re
 // also offers it whenever read_segment is: a Segment's refs to its messages
 // and results are read with it.
 type agentReadBack struct {
-	record.ReadBack
+	compaction.ReadBack
 	hasTools bool
 }
 

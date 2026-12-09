@@ -9,21 +9,21 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // keepLast is a user's Cutter: only the last Message stays word for word.
 type keepLast struct{}
 
-func (keepLast) Cut(stretch []models.Message, _ record.CutInfo) int { return len(stretch) - 1 }
+func (keepLast) Cut(stretch []models.Message, _ compaction.CutInfo) int { return len(stretch) - 1 }
 
 // listBuilder is a user's Builder: one line per Message, no refs.
 type listBuilder struct{}
 
-func (listBuilder) Build(closed []models.Message, _ record.SegmentInfo) (core.Segment, error) {
+func (listBuilder) Build(closed []models.Message, _ compaction.SegmentInfo) (core.Segment, error) {
 	var lines []string
 	for _, m := range closed {
 		lines = append(lines, string(m.Role)+": "+models.TextOf(m))
@@ -35,7 +35,7 @@ func (listBuilder) Build(closed []models.Message, _ record.SegmentInfo) (core.Se
 // only a Cutter and a Builder gets them on demand, and the frame keeps its
 // guarantees around them (the Segment is stamped and written once).
 func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
-	agent := profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{Cut: keepLast{}, Builder: listBuilder{}}}
+	agent := profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{Cut: keepLast{}, Builder: listBuilder{}}}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
 	var id string
@@ -46,7 +46,7 @@ func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
 		}
 		id = result.SessionID
 	}
-	result, err := runner.Compact(ctx, id, record.CompactConfig{})
+	result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
 	if err != nil || !result.Replaced {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
@@ -69,7 +69,7 @@ func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result, err = runner.Compact(ctx, more.SessionID, record.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
+	if result, err = runner.Compact(ctx, more.SessionID, compaction.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
 	if rec, err = store.View(ctx, st.Records, id); err != nil || len(rec.Tail()) != 2 {
@@ -79,19 +79,19 @@ func TestAnAgentsCompactorPartsAreUsedOnDemand(t *testing.T) {
 
 // wrappedRecap is a user's writer around a ModelRecap: it gets the Agent's
 // model through WithAgentModel, not through a match on ModelRecap's type.
-type wrappedRecap struct{ inner record.ModelRecap }
+type wrappedRecap struct{ inner compaction.ModelRecap }
 
 func (w wrappedRecap) Name() string { return "wrapped" }
-func (w wrappedRecap) WriteRecap(ctx context.Context, request record.RecapRequest) (models.Message, error) {
+func (w wrappedRecap) WriteRecap(ctx context.Context, request compaction.RecapRequest) (models.Message, error) {
 	return w.inner.WriteRecap(ctx, request)
 }
-func (w wrappedRecap) WithAgentModel(model models.Model) record.RecapWriter {
-	return wrappedRecap{inner: w.inner.WithAgentModel(model).(record.ModelRecap)}
+func (w wrappedRecap) WithAgentModel(model models.Model) compaction.RecapWriter {
+	return wrappedRecap{inner: w.inner.WithAgentModel(model).(compaction.ModelRecap)}
 }
 func (w wrappedRecap) Validate() error { return w.inner.Validate() }
 
 func TestAWrappedRecapWriterGetsTheAgentsModel(t *testing.T) {
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: record.Compactor{Recap: wrappedRecap{}}})
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 1 << 20}, Compact: compaction.Compactor{Recap: wrappedRecap{}}})
 	ctx := context.Background()
 	var id string
 	for _, prompt := range []string{"one", "two", "three"} {
@@ -101,25 +101,25 @@ func TestAWrappedRecapWriterGetsTheAgentsModel(t *testing.T) {
 		}
 		id = result.SessionID
 	}
-	if result, err := runner.Compact(ctx, id, record.CompactConfig{}); errors.Is(err, record.ErrNoRecapModel) {
+	if result, err := runner.Compact(ctx, id, compaction.CompactConfig{}); errors.Is(err, compaction.ErrNoRecapModel) {
 		t.Fatalf("compact = %+v, %v: the wrapped ModelRecap got no Model", result, err)
 	}
 }
 
 // panicsOnModel is a writer whose WithAgentModel panics: the Runner keeps it as
 // it was and the compaction goes on, rather than the Runner crashing.
-type panicsOnModel struct{ record.TruncateRecap }
+type panicsOnModel struct{ compaction.TruncateRecap }
 
-func (panicsOnModel) WithAgentModel(models.Model) record.RecapWriter { panic("no model for you") }
+func (panicsOnModel) WithAgentModel(models.Model) compaction.RecapWriter { panic("no model for you") }
 
 func TestARecapWriterThatPanicsOnTheAgentsModelDoesNotCrashTheRunner(t *testing.T) {
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{Recap: panicsOnModel{}}})
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{Recap: panicsOnModel{}}})
 	ctx := context.Background()
 	result, err := runner.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Compact(ctx, result.SessionID, record.CompactConfig{}); err != nil {
+	if _, err := runner.Compact(ctx, result.SessionID, compaction.CompactConfig{}); err != nil {
 		t.Fatalf("compact: %v", err)
 	}
 }

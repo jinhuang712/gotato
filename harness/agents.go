@@ -12,9 +12,9 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // modelCallDeadline bounds one model call of a Run.
@@ -178,7 +178,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Tools:          h.toolsFor(facts),
 		Extensions:     extensionsFor(facts),
 		ContextBuilder: h.cfg.ContextBuilder,
-		Compact:        record.Compactor{CompactPolicy: record.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: record.ModelRecap{Timeout: modelCallDeadline}},
+		Compact:        compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: compaction.ModelRecap{Timeout: modelCallDeadline}},
 		RunTimeout:     noDeadline,
 		Limits:         &core.Limits{ToolCallDeadline: noDeadline, ModelCallDeadline: modelCallDeadline},
 	})

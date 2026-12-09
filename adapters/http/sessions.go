@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -164,7 +165,7 @@ func (h *Handler) compact(w http.ResponseWriter, r *http.Request) {
 		writeFailure(w, models.ErrorOf(models.CodeInvalidArgument, "keep_messages and min_tokens cannot be negative"))
 		return
 	}
-	result, err := h.runner.Compact(r.Context(), r.PathValue("id"), record.CompactConfig{KeepMessages: in.KeepMessages, MinTokens: in.MinTokens})
+	result, err := h.runner.Compact(r.Context(), r.PathValue("id"), compaction.CompactConfig{KeepMessages: in.KeepMessages, MinTokens: in.MinTokens})
 	if err != nil {
 		writeFailure(w, err)
 		return

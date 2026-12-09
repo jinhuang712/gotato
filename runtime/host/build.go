@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
@@ -28,7 +29,7 @@ type buildConfig struct {
 // step of a Run is written as it happens; without one the Record is, and keeps
 // the Session's Events in memory. extra options come after the Agent's own, and
 // NewSession refuses one that repeats a single-valued option.
-func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *record.AutoCompactor, error) {
+func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *compaction.AutoCompactor, error) {
 	transcript := sessionTranscript(s, config.writer)
 	instruction := spec.Instruction
 	if config.override.Instruction != "" {
@@ -36,7 +37,7 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	}
 	// Every Run has its Session compacted when the provider refuses a request
 	// as too long, and past the ceiling when there is one.
-	auto := record.AutoCompact(s, r.recaps.carry(compactorFor(spec), s))
+	auto := compaction.AutoCompact(s, r.recaps.carry(compactorFor(spec), s))
 	options := []core.SessionOption{
 		core.WithModel(spec.Model),
 		core.WithInstruction(instruction),

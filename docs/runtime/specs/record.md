@@ -1,6 +1,6 @@
 # The Record
 
-A Session has to outlive its Instance, so Gotato keeps what happened in a Record, one Entry at a time, and never rewrites an Entry. The Session in memory is rebuilt from the Record, and nothing else holds the truth. This spec is the Record half of the `record` layer of the [map](ARCHITECTURE.md). Where the log is saved, and what keeps two writers apart, is in `store.md`; compaction and the read-back tools, which are in the same package, are in `compaction.md`.
+A Session has to outlive its Instance, so Gotato keeps what happened in a Record, one Entry at a time, and never rewrites an Entry. The Session in memory is rebuilt from the Record, and nothing else holds the truth. This spec is the `record` layer of the [map](ARCHITECTURE.md). Where the log is saved, and what keeps two writers apart, is in `store.md`; compaction and the read-back tools, which are in the same package, are in `compaction.md`.
 
 ## TL;DR
 - A Record is an append-only log of Entries. Facts rebuild the Session, Log entries only say what happened, and every Entry is also an Event.

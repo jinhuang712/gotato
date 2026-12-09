@@ -12,14 +12,15 @@ One package per layer, each named for its job, each importing only the layers be
 |---|---|---|
 | `gotato` | the agent: Session, Loop, Model, Tool, Event | `gotato` |
 | `ref` | the form of a reference | `internal/text` in part |
-| `record` | the Record, the Context it yields, compaction and read-back | `session` in part, and `modelctx` |
+| `record` | the Record and the Context it yields | `session` in part, and `modelctx` in part |
+| `compaction` | compaction and read-back | `modelctx` in part |
 | `store` | saving: the contract, the Writer, the stores, the suite | `session` in part |
 | `profile` | optional definitions: AgentProfile, TaskSpec, the Catalog | `service` in part |
 | `model` | the bridge to a model over HTTP | `gateway` |
 | `host` | hosting many Sessions on many instances | `service` |
 | `adapter/http` | an optional HTTP API over `host`, its own module | `service/httpapi` |
 
-The order is `host` → `profile` → `store` → `record` → `gotato` → `ref`, with `model` and the adapters beside them, importing down. `store` imports `record`, never the reverse: the Record does not know how it is saved.
+The order is `host` → `profile` → `store` → `compaction` → `record` → `gotato` → `ref`, with `model` and the adapters beside them, importing down. `store` imports `record`, never the reverse: the Record does not know how it is saved.
 
 ## Not chosen
 - A package named `context`: it collides with the standard library's in nearly every file.
@@ -30,4 +31,4 @@ The order is `host` → `profile` → `store` → `record` → `gotato` → `ref
 - Renames only, packages as they are: the mixed jobs stay mixed.
 
 ## Consequences
-Every import path changes, and the layering tests learn the new order. `record` grows large, since the Context lives with the Record it comes from.
+Every import path changes, and the layering tests learn the new order. The Context lives with the Record it comes from.

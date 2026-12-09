@@ -3,6 +3,7 @@ package main
 import (
 	"go/parser"
 	"go/token"
+	"go/types"
 	"testing"
 )
 
@@ -54,14 +55,37 @@ func (Loose) Read() string { return "" }`),
 	}
 }
 
+// A package that declares an Extension may say that a type of a lower package
+// implements it: the methods are then implementations of that type.
+func TestATypeOfAnotherPackageImplementsAnExtensionDeclaredAboveIt(t *testing.T) {
+	const prefix = "example.com/mod/"
+	sources := []source{
+		parse(t, "disk", "disk.go", `package disk
+type Disk struct{}
+func (*Disk) Write(string) {}
+func (*Disk) Sync()        {}`),
+		parse(t, "backup", "extensions.go", `package backup
+import "example.com/mod/disk"
+type Store interface{ Write(string) }
+var _ Store = (*disk.Disk)(nil)`),
+	}
+	idx := &index{types: kindsOfTypes(sources), implemented: implemented(sources, prefix)}
+	if got := idx.kindOfMethod("disk", "Disk", "Write"); got != kindImplementation {
+		t.Errorf("Disk.Write is kind %d, want %d", got, kindImplementation)
+	}
+	if got := idx.kindOfMethod("disk", "Disk", "Sync"); got != kindCall {
+		t.Errorf("Disk.Sync is kind %d, want %d", got, kindCall)
+	}
+}
+
 // The type an assertion names is read from each form the value can take.
 func TestAssertedTypeReadsEveryForm(t *testing.T) {
-	for value, want := range map[string]string{"(*T)(nil)": "T", "T{}": "T", "&T{}": "T", "T(nil)": "T"} {
+	for value, want := range map[string]string{"(*T)(nil)": "T", "T{}": "T", "&T{}": "T", "T(nil)": "T", "(*pkg.T)(nil)": "pkg.T"} {
 		expr, err := parser.ParseExpr(value)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := assertedType(expr); got != want {
+		if got := types.ExprString(assertedType(expr)); got != want {
 			t.Errorf("assertedType(%s) = %q, want %q", value, got, want)
 		}
 	}

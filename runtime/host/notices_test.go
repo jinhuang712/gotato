@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -495,7 +496,7 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			}
 		}},
 		{"a compaction", core.EventKindCompactionStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
-			if _, err := r.Compact(ctx, id, record.CompactConfig{KeepMessages: 1}); err == nil {
+			if _, err := r.Compact(ctx, id, compaction.CompactConfig{KeepMessages: 1}); err == nil {
 				t.Fatal("Compact did not see the fault")
 			}
 		}},

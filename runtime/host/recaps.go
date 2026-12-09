@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -59,7 +60,7 @@ func (a recapAbout) serves(b recapAbout) bool {
 
 // aboutSegment is what the Recap of request is about, in a Session with the
 // Messages stretch since its last Checkpoint.
-func aboutSegment(request record.RecapRequest, stretch []models.Message) recapAbout {
+func aboutSegment(request compaction.RecapRequest, stretch []models.Message) recapAbout {
 	about := recapAbout{segment: request.Segment}
 	for _, message := range stretch {
 		about.shown = append(about.shown, message.ID)
@@ -160,13 +161,13 @@ func (c *recaps) drop(id string) {
 
 // carry returns compactor with a Recap writer whose call outlives a canceled
 // compaction of the Session rec keeps.
-func (c *recaps) carry(compactor record.Compactor, rec *record.Record) record.Compactor {
+func (c *recaps) carry(compactor compaction.Compactor, rec *record.Record) compaction.Compactor {
 	if compactor.Recap == nil {
 		return compactor
 	}
 	carried := carriedRecap{RecapWriter: compactor.Recap, calls: c, rec: rec}
 	compactor.Recap = carried
-	if merger, ok := carried.RecapWriter.(record.MergeRecapWriter); ok {
+	if merger, ok := carried.RecapWriter.(compaction.MergeRecapWriter); ok {
 		compactor.Recap = carriedMerge{carriedRecap: carried, merger: merger}
 	}
 	return compactor
@@ -174,13 +175,13 @@ func (c *recaps) carry(compactor record.Compactor, rec *record.Record) record.Co
 
 // carriedRecap is a RecapWriter that asks through a recaps.
 type carriedRecap struct {
-	record.RecapWriter
+	compaction.RecapWriter
 	calls *recaps
 	rec   *record.Record
 }
 
-// WriteRecap implements record.RecapWriter.
-func (w carriedRecap) WriteRecap(ctx context.Context, request record.RecapRequest) (models.Message, error) {
+// WriteRecap implements compaction.RecapWriter.
+func (w carriedRecap) WriteRecap(ctx context.Context, request compaction.RecapRequest) (models.Message, error) {
 	return w.calls.ask(ctx, w.rec.ID(), aboutSegment(request, w.rec.Tail()), func(ctx context.Context) (models.Message, error) {
 		return w.RecapWriter.WriteRecap(ctx, request)
 	})
@@ -189,15 +190,15 @@ func (w carriedRecap) WriteRecap(ctx context.Context, request record.RecapReques
 // carriedMerge is a carriedRecap whose writer also writes the Recap of a merge.
 type carriedMerge struct {
 	carriedRecap
-	merger record.MergeRecapWriter
+	merger compaction.MergeRecapWriter
 }
 
-// WriteMergeRecap implements record.MergeRecapWriter.
-func (w carriedMerge) WriteMergeRecap(ctx context.Context, request record.MergeRequest) (models.Message, error) {
+// WriteMergeRecap implements compaction.MergeRecapWriter.
+func (w carriedMerge) WriteMergeRecap(ctx context.Context, request compaction.MergeRequest) (models.Message, error) {
 	return w.calls.ask(ctx, w.rec.ID(), aboutMerge(request.Segments), func(ctx context.Context) (models.Message, error) {
 		return w.merger.WriteMergeRecap(ctx, request)
 	})
 }
 
-var _ record.RecapWriter = carriedRecap{}
-var _ record.MergeRecapWriter = carriedMerge{}
+var _ compaction.RecapWriter = carriedRecap{}
+var _ compaction.MergeRecapWriter = carriedMerge{}

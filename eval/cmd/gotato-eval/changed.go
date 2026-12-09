@@ -49,8 +49,8 @@ var triggers = []trigger{
 	{
 		paths: []string{
 			"core/context", "core/segment", "core/spill",
-			"runtime/record/compact", "runtime/record/auto_compact", "runtime/record/context", "runtime/record/merge", "runtime/record/recap",
-			"runtime/record/segment", "runtime/record/read_segment",
+			"runtime/compaction/compact", "runtime/compaction/auto_compact", "runtime/compaction/context", "runtime/compaction/merge", "runtime/compaction/recap",
+			"runtime/compaction/segment", "runtime/compaction/read_segment", "runtime/record/segment",
 			"runtime/host/compact", "models/wire/cachekey",
 		},
 		suites: []string{"context"},

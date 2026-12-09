@@ -28,7 +28,7 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
-		{name: "the Context", files: []string{"core/context.go", "runtime/record/compact_cut.go"}, suites: []string{"context"}},
+		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/compact_cut.go"}, suites: []string{"context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}
 	for _, c := range cases {

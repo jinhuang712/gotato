@@ -16,9 +16,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // imageMark is how an image stands in a request on Anthropic's wire.
@@ -86,7 +86,7 @@ func TestARequestOfTooManyImagesIsCompactedAndSentAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := profile.AgentProfile{Name: "fake", Model: client, Tools: []models.Tool{pictureTool{}}, Compact: record.Compactor{CeilingTokens: -1}}
+	agent := profile.AgentProfile{Name: "fake", Model: client, Tools: []models.Tool{pictureTool{}}, Compact: compaction.Compactor{CeilingTokens: -1}}
 	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: "fake"})
 	if err != nil {
 		t.Fatal(err)

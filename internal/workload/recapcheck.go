@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -136,12 +136,12 @@ func newRecapRunner(cfg RecapCheckConfig, check reftasks.RecapCheck, model model
 	}
 	conversation := profile.AgentProfile{
 		Name: check.Name, Model: model, ModelName: cfg.ModelName, Instruction: check.Instruction, Tools: check.Tools,
-		Compact: record.Compactor{Recap: record.ModelRecap{MaxTokens: cfg.MaxTokens}},
+		Compact: compaction.Compactor{Recap: compaction.ModelRecap{MaxTokens: cfg.MaxTokens}},
 	}
 	// Same model, instruction and tool definitions, so the questions read the
 	// conversation's prefix from the cache; only the tools' results differ.
 	questions := conversation
-	questions.Name, questions.Tools, questions.Compact = check.Name+"-questions", switchedOff, record.Compactor{}
+	questions.Name, questions.Tools, questions.Compact = check.Name+"-questions", switchedOff, compaction.Compactor{}
 	runner, err := host.New(WithAgents(host.Config{Store: st}, []profile.AgentProfile{conversation, questions}...))
 	return runner, questions.Name, err
 }
@@ -187,7 +187,7 @@ func (r *recapRun) ask(ctx context.Context, set func(*RecapAnswer, string, bool)
 // compact compacts the Session and reports what the compaction did and the
 // Recap it wrote.
 func (r *recapRun) compact(ctx context.Context, st store.Store) error {
-	compacted, err := r.runner.Compact(ctx, r.id, record.CompactConfig{})
+	compacted, err := r.runner.Compact(ctx, r.id, compaction.CompactConfig{})
 	if err != nil {
 		return fmt.Errorf("workload: %s: the compaction failed: %w", r.check.Name, err)
 	}

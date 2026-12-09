@@ -10,9 +10,9 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // slowRecap answers every request, and a Recap's ask once gate is closed. It
@@ -49,7 +49,7 @@ func slowRecapRunner(t *testing.T) (*host.Runner, *slowRecap, *tallyStore, strin
 	model := &slowRecap{window: 200_000, tier: 6000, started: make(chan struct{}), gate: make(chan struct{}), reply: recapModel()}
 	runner, err := host.New(host.Config{
 		Store: asStore(st), Instance: "a", DefaultAgent: "echo",
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Compact: record.Compactor{Recap: record.ModelRecap{}}}),
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -29,7 +29,7 @@ The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`,
 
 ## Cut a release
 
-A version belongs to a module, never to a package: the packages of the root module (`core`, `core/ref`, `runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`) share the root's version, and the packages of `models` share its. The modules release in three ways.
+A version belongs to a module, never to a package: the packages of the root module (`core`, `core/ref`, `runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) share the root's version, and the packages of `models` share its. The modules release in three ways.
 
 | Modules | How they are versioned |
 |---|---|

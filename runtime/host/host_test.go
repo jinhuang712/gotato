@@ -16,6 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -190,7 +191,7 @@ var fakeModelWires = []struct {
 	{wiretest.APIChat, wireSetup{wire.ChatCompletions{}, "/v1/chat/completions", unknownWindow("chat-model")}},
 }
 
-func modelRunner(t *testing.T, setup wireSetup, fake *wiretest.Server, policy record.Compactor) *host.Runner {
+func modelRunner(t *testing.T, setup wireSetup, fake *wiretest.Server, policy compaction.Compactor) *host.Runner {
 	t.Helper()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
@@ -241,7 +242,7 @@ func TestOverflowOnEachWireAPICompactsAndSendsAgainOnce(t *testing.T) {
 			// A window that holds three exchanges of this size and not four, and no
 			// ceiling: the refusal is the only thing that says the Context is too long.
 			fake := wiretest.New(wiretest.WithWindow(33_000))
-			runner := modelRunner(t, wireAPI.config, fake, record.Compactor{CeilingTokens: -1})
+			runner := modelRunner(t, wireAPI.config, fake, compaction.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie"} {
@@ -277,7 +278,7 @@ func TestASecondRefusalInTheSameTurnEndsTheRunWithContextOverflowOnEachWireAPI(t
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
-			runner := modelRunner(t, wireAPI.config, fake, record.Compactor{CeilingTokens: -1})
+			runner := modelRunner(t, wireAPI.config, fake, compaction.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			// Two Runs of history: the compaction keeps the latest Run before the
 			// one that starts as its tail, and closes the Run before that.
@@ -305,7 +306,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
-			runner := modelRunner(t, wireAPI.config, fake, record.Compactor{CeilingTokens: 12_000})
+			runner := modelRunner(t, wireAPI.config, fake, compaction.Compactor{CeilingTokens: 12_000})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie", "delta", "echo"} {
@@ -343,7 +344,7 @@ func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireA
 	for _, wireAPI := range fakeModelWires {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake := wiretest.New()
-			runner := modelRunner(t, wireAPI.config, fake, record.Compactor{CeilingTokens: -1})
+			runner := modelRunner(t, wireAPI.config, fake, compaction.Compactor{CeilingTokens: -1})
 			ctx := context.Background()
 			id := ""
 			for _, word := range []string{"alpha", "bravo", "charlie"} {
@@ -760,7 +761,7 @@ func TestCompactAppendReloadKeepsTheContext(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if result, err := first.Compact(ctx, s.ID, record.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
+	if result, err := first.Compact(ctx, s.ID, compaction.CompactConfig{KeepMessages: 2}); err != nil || !result.Replaced {
 		t.Fatalf("Compact = %+v, %v", result, err)
 	}
 	if _, err := first.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "four"}); err != nil {

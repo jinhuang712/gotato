@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -72,7 +73,7 @@ func TestAForkFromBeforeAMessageSendsWhatWasSentThen(t *testing.T) {
 // back to a Message from before the clone.
 func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
 	look, err := models.NewFuncTool("look", "looks", func(context.Context, struct{}) (string, error) {
-		return "a look" + strings.Repeat(" more", record.DefaultPageBytes), nil
+		return "a look" + strings.Repeat(" more", compaction.DefaultPageBytes), nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +86,7 @@ func TestACloneOutlivesTheSessionItWasMadeFrom(t *testing.T) {
 	rig.clone("four")
 	rig.remove(parent)
 
-	originals := record.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records)
+	originals := compaction.OriginalsOf(viewOf(t, rig.st, rig.id), rig.st.Records)
 	messages, complete, err := originals.Segment(context.Background(), 1)
 	if err != nil || !complete || !slices.Equal(userTexts(messages), []string{"one", "two"}) {
 		t.Errorf("segment 1 reads back %q, complete %v, %v", userTexts(messages), complete, err)

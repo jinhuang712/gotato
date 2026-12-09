@@ -1,13 +1,13 @@
 # Compaction
 
-A Session grows with every Turn, and the model can read only so much. Compaction closes the old Messages into a Segment, a compact copy that stays on the Record, so the Context holds the Segments and the newest Messages. This spec is the compaction half of the `record` layer of the [map](ARCHITECTURE.md), with the form of a reference in `core/ref`. A default number is a constant of the package `record`, or of `host` for the idle timer and the soft ceiling, and its doc comment is its home.
+A Session grows with every Turn, and the model can read only so much. Compaction closes the old Messages into a Segment, a compact copy that stays on the Record, so the Context holds the Segments and the newest Messages. This spec is the `compaction` layer of the [map](ARCHITECTURE.md), with the form of a reference in `core/ref`. A default number is a constant of the package `record`, or of `host` for the idle timer and the soft ceiling, and its doc comment is its home.
 
 ## TL;DR
 - A compaction closes the Messages since the last Checkpoint, less a kept tail, into a Segment; one batch writes the Segment and a Checkpoint.
 - Code builds the Segment; the model writes only the Recap, which may be absent.
 - Past their budget, the oldest Segments merge. A failed compaction never half-writes.
 - What a Segment leaves out stays readable: a ref stands for it, and `read_result` returns the original from the Record.
-- A fixed frame, `record.Compactor`, runs the steps and alone writes. A user replaces a step, and the frame keeps every guarantee whatever the step returns.
+- A fixed frame, `compaction.Compactor`, runs the steps and alone writes. A user replaces a step, and the frame keeps every guarantee whatever the step returns.
 
 ## The Record over time
 

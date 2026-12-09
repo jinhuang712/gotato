@@ -168,60 +168,6 @@ func TestCheckpointWritesCompactionEndedAndALoadStartsThere(t *testing.T) {
 	}
 }
 
-// record.Compact writes compaction_started first, then the Segment it closes
-// and compaction_ended, or compaction_failed when the Run is stopped during it,
-// which leaves the Messages as they were.
-func TestCompactWritesItsEventsToTheStoredRecord(t *testing.T) {
-	ctx := context.Background()
-	st := store.NewMemoryStore()
-	writer, err := store.CreateWriter(ctx, st, record.New(record.WithID("cmp-1")), "instance-a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, text := range []string{"one", "two", "three"} {
-		journaltest.Commit(t, writer, models.UserMessage(text))
-		journaltest.Commit(t, writer, models.AssistantMessage("ok "+text))
-	}
-	before := journaltest.StoredKinds(t, st, "cmp-1", 0)
-	stopped, stop := context.WithCancel(ctx)
-	stop()
-	if _, err := record.Compact(stopped, writer.Record(), record.Compactor{Recap: failingRecap{}}, record.CompactConfig{KeepMessages: 2}); err == nil {
-		t.Fatal("Compact hid that its Run was stopped")
-	}
-	if err := writer.Flush(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if writer.Record().Len() != 6 {
-		t.Fatalf("a failed compaction changed the Messages: %d", writer.Record().Len())
-	}
-	got := journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)))
-	if len(got) != 2 || got[0] != core.EventKindCompactionStarted || got[1] != core.EventKindCompactionFailed {
-		t.Fatalf("after a failed compaction: %v", got)
-	}
-	result, err := record.Compact(ctx, writer.Record(), record.Compactor{}, record.CompactConfig{KeepMessages: 2}, record.WithCompactionWhy(core.CompactionWhyPastCeiling))
-	if err != nil || !result.Replaced {
-		t.Fatalf("Compact = %+v, %v", result, err)
-	}
-	if err := writer.Flush(ctx); err != nil {
-		t.Fatal(err)
-	}
-	got = journaltest.StoredKinds(t, st, "cmp-1", uint64(len(before)+2))
-	if len(got) != 3 || got[0] != core.EventKindCompactionStarted || got[1] != core.EventKindSegmentClosed || got[2] != core.EventKindCompactionEnded {
-		t.Fatalf("after a compaction: %v", got)
-	}
-	events, err := store.StoredEvents(ctx, st, "cmp-1", uint64(len(before)+2), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if events[0].(core.CompactionStarted).Why != core.CompactionWhyPastCeiling || events[2].(core.CompactionEnded).Why != core.CompactionWhyPastCeiling {
-		t.Fatalf("events = %+v", events)
-	}
-	loaded, err := st.Load(ctx, "cmp-1")
-	if err != nil || loaded.Entries[0].Kind != core.EventKindCompactionEnded {
-		t.Fatalf("a load starts at %v, %v; want the compaction_ended Checkpoint", loaded.Entries[0].Kind, err)
-	}
-}
-
 // A live Session over a Record takes the Record's ID, and every Event it
 // records carries it. Without a Record it generates its own.
 func TestLiveSessionTakesItsRecordID(t *testing.T) {

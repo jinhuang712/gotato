@@ -14,7 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
-	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 )
 
 // A stream cut after some output goes through the same retry as one cut before
@@ -316,7 +316,7 @@ func TestARecapOverACutStreamFailsWithoutARestart(t *testing.T) {
 		t.Run(wireAPI.name, func(t *testing.T) {
 			fake, client := newFake(t, wireAPI)
 			segment := core.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question [quirk:cut-after-text]")}}
-			message, err := record.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), record.MergeRequest{Segments: []core.Segment{segment, segment}})
+			message, err := compaction.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), compaction.MergeRequest{Segments: []core.Segment{segment, segment}})
 			if err == nil || models.TextOf(message) != "" || len(fake.Requests()) != 1 {
 				t.Fatalf("text = %q, err = %v, %d requests", models.TextOf(message), err, len(fake.Requests()))
 			}

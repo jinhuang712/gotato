@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
@@ -202,7 +203,7 @@ func (st *runState) abandon(runCtx context.Context, err error) error {
 // resolution of the Agent's ToolSources and ToolSets, runs under runCtx, so a
 // Stop or Drain that arrives before the handle reaches the live Session
 // cancels it.
-func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*core.Session, *record.AutoCompactor, error) {
+func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*core.Session, *compaction.AutoCompactor, error) {
 	r, s, handle := st.r, st.s, st.handle
 	onRunStart := withRunStart(func(runID models.RunID) {
 		st.track.set(runID)

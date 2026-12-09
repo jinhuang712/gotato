@@ -25,7 +25,7 @@ type Models interface {
 	// Model is the model of a whole ID and an effort.
 	Model(id, effort string) models.Model
 	// SoftCeiling is the soft ceiling the person states for the model of an
-	// ID, in tokens (record.CompactPolicy.SoftCeilingTokens): 0 states none,
+	// ID, in tokens (compaction.CompactPolicy.SoftCeilingTokens): 0 states none,
 	// and a negative one turns it off.
 	SoftCeiling(id string) int
 	// SetSoftCeiling states the soft ceiling of a model; 0 takes the person's

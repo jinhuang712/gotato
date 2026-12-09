@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -29,8 +30,8 @@ func TestEverySentinelCarriesACode(t *testing.T) {
 		{store.ErrExpired, models.CodeInvalidState},
 		{host.ErrNotPersisted, models.CodeStoreFailure},
 		{host.ErrBusy, models.CodeBusy},
-		{record.ErrBadRecap, models.CodeModelProtocolFailure},
-		{record.ErrNoRecapContext, models.CodeInvalidArgument},
+		{compaction.ErrBadRecap, models.CodeModelProtocolFailure},
+		{compaction.ErrNoRecapContext, models.CodeInvalidArgument},
 		{testkit.ErrScriptExhausted, models.CodeModelFailure},
 		{core.ErrEventsLost, host.CodeCannotResume},
 	}

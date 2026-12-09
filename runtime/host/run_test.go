@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -143,7 +144,7 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 	if report.SelectedMessages != 8 || report.PrefixHash == "" {
 		t.Fatalf("report = %+v", report)
 	}
-	compact, err := runner.Compact(ctx, result.SessionID, record.CompactConfig{KeepMessages: 2})
+	compact, err := runner.Compact(ctx, result.SessionID, compaction.CompactConfig{KeepMessages: 2})
 	if err != nil || !compact.Replaced || compact.MessagesAfter != 8 || compact.Compaction.Segment != 1 {
 		t.Fatalf("compact = %+v err=%v", compact, err)
 	}
@@ -165,7 +166,7 @@ func TestStreamRunInspectCompactFork(t *testing.T) {
 func TestAutoCompactFromSpecAndSession(t *testing.T) {
 	// The compaction between two Runs is off, so the Run itself compacts.
 	inRun := func(cfg *host.Config) { cfg.Warm = host.WarmPolicy{NoIdleCompaction: true} }
-	runner, st := newRunnerWith(t, inRun, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 20000}}})
+	runner, st := newRunnerWith(t, inRun, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 20000}}})
 	ctx := context.Background()
 	var last host.RunResponse
 	for i := 0; i < 8 && !last.Compacted; i++ {
@@ -454,7 +455,7 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 		if _, err := runner.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "u2"}); err != nil {
 			t.Fatal(err)
 		}
-		result, err := runner.Compact(ctx, first.SessionID, record.CompactConfig{KeepMessages: 2})
+		result, err := runner.Compact(ctx, first.SessionID, compaction.CompactConfig{KeepMessages: 2})
 		if err != nil || !result.Replaced {
 			t.Fatalf("round=%v: compact = %+v, %v", round, result, err)
 		}
@@ -467,7 +468,7 @@ func TestCompactionLeavesOutReasoningForAModelSentOnlyTheCurrentRound(t *testing
 		}
 
 		// "b" is "a" with a ceiling of one token, which can never be met.
-		policy := record.Compactor{WindowTokens: 4000, Cut: record.TailBudget{TailTokens: 70}}
+		policy := compaction.Compactor{WindowTokens: 4000, Cut: compaction.TailBudget{TailTokens: 70}}
 		tight := policy
 		tight.CeilingTokens = 1
 		sharedModel := model()
@@ -524,7 +525,7 @@ func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
 	model := recapModel()
 	runner, _ := newRunner(t, profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief"})
 	id := runThree(t, runner)
-	result, err := runner.Compact(context.Background(), id, record.CompactConfig{})
+	result, err := runner.Compact(context.Background(), id, compaction.CompactConfig{})
 	if err != nil || !result.Replaced || result.Compaction.Recap != "none" {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
@@ -535,7 +536,7 @@ func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
 
 func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T) {
 	model := recapModel()
-	agent := profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief", Compact: record.Compactor{Recap: record.ModelRecap{}}}
+	agent := profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief", Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
 	id := runThree(t, runner)
@@ -543,7 +544,7 @@ func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := runner.Compact(ctx, id, record.CompactConfig{})
+	result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
 	if err != nil || !result.Replaced || result.Compaction.Recap != "model" {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
@@ -581,9 +582,9 @@ func TestAFailedModelRecapKeepsTheSegmentWithoutOne(t *testing.T) {
 	model := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("Sure, here you go: nothing."), nil
 	})
-	runner, _ := newRunner(t, profile.AgentProfile{Name: "ops", Model: model, Compact: record.Compactor{Recap: record.ModelRecap{}}})
+	runner, _ := newRunner(t, profile.AgentProfile{Name: "ops", Model: model, Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}})
 	id := runThree(t, runner)
-	result, err := runner.Compact(context.Background(), id, record.CompactConfig{})
+	result, err := runner.Compact(context.Background(), id, compaction.CompactConfig{})
 	if err != nil || !result.Replaced || result.Compaction.Recap != "none" {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
@@ -591,7 +592,7 @@ func TestAFailedModelRecapKeepsTheSegmentWithoutOne(t *testing.T) {
 
 func TestACompactionPastTheCeilingWritesTheRecapWithTheModelWhenTheAgentAsks(t *testing.T) {
 	model := recapModel()
-	agent := profile.AgentProfile{Name: "ops", Model: model, Compact: record.Compactor{CompactPolicy: record.CompactPolicy{CeilingTokens: 20000}, Recap: record.ModelRecap{}}}
+	agent := profile.AgentProfile{Name: "ops", Model: model, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 20000}, Recap: compaction.ModelRecap{}}}
 	runner, st := newRunner(t, agent)
 	ctx := context.Background()
 	var last host.RunResponse

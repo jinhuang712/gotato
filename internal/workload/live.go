@@ -9,8 +9,8 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // LiveReport is what a task that only a real Model plays measured, call by call
@@ -146,7 +146,7 @@ func (p *play) pause(ctx context.Context, runner *host.Runner, id string, task r
 	if task.CompactInPause {
 		wait(ctx, task.Pause/2)
 		started := time.Now()
-		result, err := runner.Compact(ctx, id, record.CompactConfig{})
+		result, err := runner.Compact(ctx, id, compaction.CompactConfig{})
 		switch {
 		case err != nil:
 			f, _ := runFailure(host.RunResponse{}, err)

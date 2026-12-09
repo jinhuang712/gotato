@@ -22,6 +22,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -657,7 +658,7 @@ func TestCompactTakesMinTokensAndKeepsTheLatestRun(t *testing.T) {
 func TestCompactAnswersWithTheMergeOfTheOldestSegments(t *testing.T) {
 	ctx := context.Background()
 	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{
-		Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Compact: record.Compactor{CompactPolicy: record.CompactPolicy{SegmentBudgetTokens: 1}},
+		Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SegmentBudgetTokens: 1}},
 	}}...))
 	if err != nil {
 		t.Fatal(err)

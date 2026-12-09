@@ -114,7 +114,7 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 | Module | What it is | Entry doc |
 |---|---|---|
 | `models` | The model layer: the vocabulary, the wire APIs, the providers and their catalog | [docs/models/FEATURES.md](docs/models/FEATURES.md) |
-| `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
+| `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
 | `adapters/http` | The HTTP and server-sent-event API over the host | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
 | `adapters/mcp` | An MCP server's tools as a tool set | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
 | `harness` | The harness, its Daemon and the headless command `gotato-run` | [docs/harness/README.md](docs/harness/README.md) |

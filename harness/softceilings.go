@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/softceiling"
+	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -63,7 +64,7 @@ func (h *Harness) softCeilingOf(info contract.ModelInfo) (contract.SoftCeiling, 
 		return contract.SoftCeiling{}, softceiling.Model{}, err
 	}
 	facts, stated := built.Config().Facts, h.models.SoftCeiling(info.ID)
-	policy := host.CompactPolicyFor(record.CompactPolicy{SoftCeilingTokens: stated}, facts)
+	policy := host.CompactPolicyFor(compaction.CompactPolicy{SoftCeilingTokens: stated}, facts)
 	model := softceiling.Model{
 		ID: info.ID, Retention: facts.CacheRetention,
 		CeilingTokens: policy.EffectiveCeilingTokens(), SoftCeilingTokens: max(policy.SoftCeilingTokens, 0),
