@@ -146,6 +146,8 @@ type App struct {
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
+	// search is the search of every conversation.
+	search searching
 	// models is the state of the Models page of Settings.
 	models modelsView
 	// sizes is past which size conversations are compacted.
@@ -184,6 +186,8 @@ const (
 	paneContext
 	// paneWorkspace is the view of a named Workspace.
 	paneWorkspace
+	// paneSearch is the search of every conversation.
+	paneSearch
 )
 
 // New returns an App with nothing loaded yet.
@@ -214,7 +218,7 @@ func New(cfg Config) *App {
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false),
 		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
+		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
 	}
 }
 
@@ -242,12 +246,14 @@ func (a *App) View() {
 			a.header(bar)
 			a.contextKeys()
 			a.workspaceKeys()
+			a.searchKeys()
 			a.body()
 			ui.Show(a.settingsShown, a.settings)
 			ui.Show(a.showsContext, func() {
 				ui.DynamicOn(a.convID, func(id string) { a.contextView(a.convs[id]) })
 			})
 			ui.Show(a.showsWorkspace, a.workspaceView)
+			ui.Show(a.showsSearch, a.searchView)
 		})
 		ui.Show(func() bool { return a.overviewShown.Get() && a.pane() == paneBody }, func() {
 			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
@@ -281,6 +287,8 @@ func (a *App) pane() pane {
 		return paneSettings
 	case a.showsWorkspace():
 		return paneWorkspace
+	case a.showsSearch():
+		return paneSearch
 	case a.showsContext():
 		return paneContext
 	}
@@ -423,6 +431,7 @@ func (a *App) ToggleSettings() {
 	a.settingsShown.Set(!a.settingsShown.Peek())
 	if a.settingsShown.Peek() {
 		a.closeWorkspace()
+		a.closeSearch()
 		a.reload()
 	}
 }

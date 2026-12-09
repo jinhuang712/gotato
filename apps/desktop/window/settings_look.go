@@ -44,6 +44,7 @@ var shortcutGroups = [][]shortcut{
 		{"Overview", []string{"⌘", "I"}},
 		{"Context", []string{"⇧", "⌘", "I"}},
 		{"Find in the conversation", []string{"⌘", "F"}},
+		{"Search the conversations", []string{"⇧", "⌘", "F"}},
 		{"Jump to the end", []string{"⌘", "↓"}},
 		{"Settings", []string{"⌘", ","}},
 	},

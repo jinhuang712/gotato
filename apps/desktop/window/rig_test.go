@@ -41,9 +41,12 @@ type fakeDaemon struct {
 	renamed   []string
 	forks     []contract.Fork
 	listed    []contract.SessionInfo
-	compacts  int
-	stopped   []string
-	tasks     []contract.TaskInfo
+	// found answers every search, and searched holds what each looked for.
+	found    []contract.SessionFound
+	searched []string
+	compacts int
+	stopped  []string
+	tasks    []contract.TaskInfo
 	// sizes answers SoftCeilings, sizeAsks holds whether each call asked for a
 	// suggestion, and stated what SetSoftCeiling was given.
 	sizes    contract.SoftCeilings
@@ -87,6 +90,13 @@ func (d *fakeDaemon) Sessions(context.Context) ([]contract.SessionInfo, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return append([]contract.SessionInfo{}, d.listed...), nil
+}
+
+func (d *fakeDaemon) Search(_ context.Context, text string) (contract.SearchResult, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.searched = append(d.searched, text)
+	return contract.SearchResult{Sessions: slices.Clone(d.found)}, d.refuse
 }
 
 func (d *fakeDaemon) NewSession(_ context.Context, s contract.NewSession) (contract.SessionInfo, error) {

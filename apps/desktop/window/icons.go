@@ -30,5 +30,6 @@ var (
 	iconNow       = icon(`<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor" stroke="none"/>`)
 	iconTodo      = icon(`<circle cx="8" cy="8" r="5.6"/>`)
 	iconAlert     = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 5.2v3.3M8 10.9v.1"/>`)
+	iconSearch    = icon(`<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3 3"/>`)
 	iconCheck     = icon(`<path d="m3.5 8.5 3 3 6-6.5"/>`)
 )

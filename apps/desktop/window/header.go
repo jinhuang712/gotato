@@ -104,6 +104,9 @@ func (a *App) title() string {
 	if a.showsWorkspace() {
 		return "Workspace"
 	}
+	if a.showsSearch() {
+		return "Search"
+	}
 	if a.showsContext() {
 		return "Context"
 	}

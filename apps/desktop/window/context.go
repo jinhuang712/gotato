@@ -40,6 +40,7 @@ func (a *App) ToggleContext() {
 	if shown {
 		a.settingsShown.Set(false)
 		a.closeWorkspace()
+		a.closeSearch()
 	}
 }
 

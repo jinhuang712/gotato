@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -33,18 +34,27 @@ type finder struct {
 	shown int
 	// field is the field, while it shows.
 	field ui.Element
+	// target is the item of a conversation whose match the field is to go
+	// to once that conversation is read, as a search found it.
+	target *ui.Signal[findTarget]
+}
+
+// findTarget is an item of a conversation, by the IDs of both; the zero one
+// is none.
+type findTarget struct {
+	session, item string
 }
 
 // newFinder returns a find field that is closed.
 func newFinder() finder {
-	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), at: ui.NewSignal(0), moves: ui.NewSignal(0)}
+	return finder{open: ui.NewSignal(false), query: ui.NewSignal(""), at: ui.NewSignal(0), moves: ui.NewSignal(0), target: ui.NewSignal(findTarget{})}
 }
 
 // findHit is one match of the find field: the row of the stream that holds
-// it, and the fold that row opens to show it ("" for none).
+// it, the fold that row opens to show it ("" for none), and the item.
 type findHit struct {
-	row  int
-	fold string
+	row        int
+	fold, item string
 }
 
 // openFind shows the find field and gives it the focus.
@@ -61,6 +71,7 @@ func (a *App) closeFind() {
 	a.find.open.Set(false)
 	a.find.query.Set("")
 	a.find.at.Set(0)
+	a.find.target.Set(findTarget{})
 	a.focusComposer()
 }
 
@@ -88,11 +99,20 @@ func findHits(rows []streamRow, query string) []findHit {
 		}
 		for _, it := range items {
 			for range strings.Count(strings.ToLower(findText(it)), query) {
-				hits = append(hits, findHit{row: i, fold: fold})
+				hits = append(hits, findHit{row: i, fold: fold, item: it.ID})
 			}
 		}
 	}
 	return hits
+}
+
+// targetHit is the index of the first of hits in the item of target, when
+// target is an item of the conversation id, and -1 otherwise.
+func targetHit(hits []findHit, target findTarget, id string) int {
+	if target.session != id || target.item == "" {
+		return -1
+	}
+	return slices.IndexFunc(hits, func(h findHit) bool { return h.item == target.item })
 }
 
 // findText is the text of an item the find field looks in.
@@ -136,6 +156,14 @@ func markedRow(ix streamIndex, hits []findHit, at int) string {
 // opens while the field is open stays where it opens, unless a move waits
 // that no view has shown yet.
 func (a *App) findFollow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.Memo[[]findHit]) {
+	ui.Watch(func() int { return targetHit(hits.Get(), a.find.target.Get(), cv.id) }, func(at, _ int) {
+		if at < 0 {
+			return
+		}
+		a.find.target.Set(findTarget{})
+		a.find.at.Set(at)
+		a.find.moves.Set(a.find.moves.Peek() + 1)
+	})
 	ui.Watch(a.find.moves.Get, func(moves, _ int) {
 		if moves == a.find.shown {
 			return
@@ -178,6 +206,7 @@ func (a *App) findBar(hits *ui.Memo[[]findHit]) {
 		a.floating(bar, radiusControl)
 		bar.Children(func() {
 			ui.TextInputBase(a.find.query).Placeholder("Find in the conversation").OnTextKey(a.findKey).OnChange(func() {
+				a.find.target.Set(findTarget{})
 				a.find.at.Set(0)
 				a.moveFind(0)
 			}).Key("find-field").Ref(&a.find.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))

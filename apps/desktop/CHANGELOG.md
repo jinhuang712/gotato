@@ -36,7 +36,9 @@ The window names things as the person does: a model by its name and an effort as
 
 ### Sessions and the Daemon
 
-The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar renames it, forks all of it, copies its ID or deletes it, and a title the person gave is kept over the Agent's later ones, which the Agent is told when it reports one. The header's menu also renames, copies the conversation as Markdown, exports it to a file, opens Context, compacts and deletes. Conversations are kept in `~/.gotato/sessions`. The Daemon ends by itself once no window, Run or background task holds it.
+The window is a Client. A background process, the Daemon (`gotato-desktop daemon`), owns every conversation, and the window finds it or starts it. Closing the window ends no Run, and a window opened later shows the conversation where it stands. A right click on a conversation in the sidebar renames it, forks all of it, copies its ID or deletes it, and a title the person gave is kept over the Agent's later ones, which the Agent is told when it reports one. The header's menu also renames, copies the conversation as Markdown, exports it to a file, opens Context, compacts and deletes. Conversations are kept in `~/.gotato/sessions`.
+
+`Search`, under New conversation, or Shift+Command+F finds a conversation by its title or by what you or the Agent said in it. It lists each one found with the sentences that hold your words, marked, and a click on a sentence opens the conversation there, with Find holding the words. The search keeps your words and what it found, so `Search` takes you back to the list. The Daemon ends by itself once no window, Run or background task holds it.
 
 Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato-run` shows in the window the same way.
 

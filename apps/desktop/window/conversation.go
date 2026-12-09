@@ -136,6 +136,7 @@ func (a *App) focusComposer() {
 func (a *App) open(id string) {
 	a.settingsShown.Set(false)
 	a.closeWorkspace()
+	a.closeSearch()
 	a.pickedModel.Set("")
 	a.pickedEffort.Set("")
 	a.focusComposer()

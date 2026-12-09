@@ -178,6 +178,7 @@ func menu(app *window.App, win **mygo.Window) *mygo.Menu {
 			{Label: "Toggle Sidebar", Accelerator: "CmdOrCtrl+\\", Click: act(app.ToggleSidebar)},
 			{Label: "Toggle Overview", Accelerator: "CmdOrCtrl+I", Click: act(app.ToggleOverview)},
 			{Label: "Context", Accelerator: "CmdOrCtrl+Shift+I", Click: act(app.ToggleContext)},
+			{Label: "Search", Accelerator: "CmdOrCtrl+Shift+F", Click: act(app.OpenSearch)},
 		}},
 		{Role: mygo.RoleWindowMenu},
 	})

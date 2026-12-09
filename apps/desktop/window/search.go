@@ -1,0 +1,218 @@
+package window
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// searchPause is how long the search waits after the last key before it asks
+// the Daemon, so that a word typed fast is asked for once.
+const searchPause = 200 * time.Millisecond
+
+// searching is the search of every conversation: whether its view shows in
+// the conversation's place, the text it looks for, and what the Daemon found.
+// The text and what was found stay while a conversation found is open, so
+// that the view shows them again on the way back.
+type searching struct {
+	shown *ui.Signal[bool]
+	text  *ui.Signal[string]
+	found *ui.Signal[searchFound]
+	// asked counts the searches sent, so that the answer to one the person
+	// typed past is dropped, and cancel ends the one in flight.
+	asked  int
+	cancel context.CancelFunc
+	// clock runs the pause, and stop ends the pause that waits.
+	clock *ui.Context
+	stop  func()
+	// field is the field, while the view shows.
+	field ui.Element
+}
+
+// searchFound is what the Daemon found for a text, or why it could not
+// look; the zero one is no search.
+type searchFound struct {
+	text     string
+	sessions []contract.SessionFound
+	failed   string
+}
+
+// newSearching returns a search of nothing, with its view closed.
+func newSearching() searching {
+	return searching{shown: ui.NewSignal(false), text: ui.NewSignal(""), found: ui.NewSignalFunc(searchFound{}, nil)}
+}
+
+// showsSearch says the search view shows. A binding that calls it follows
+// the choice.
+func (a *App) showsSearch() bool { return a.search.shown.Get() }
+
+// OpenSearch shows the search view in the conversation's place, with the
+// text it held, which it looks for again since conversations change. It is
+// what the menu's Search does.
+func (a *App) OpenSearch() {
+	a.settingsShown.Set(false)
+	a.contextShown.Set(false)
+	a.closeWorkspace()
+	a.search.shown.Set(true)
+	if a.search.field.Valid() {
+		a.search.field.Focus()
+	}
+	a.runSearch()
+}
+
+// closeSearch closes the search view, and keeps its text.
+func (a *App) closeSearch() { a.search.shown.Set(false) }
+
+// searchKeys takes the keys of the search: Shift+Command+F opens it, and
+// Escape closes it while it shows.
+func (a *App) searchKeys() {
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyF, a.OpenSearch)
+	ui.Show(a.showsSearch, func() {
+		ui.Shortcut(0, ui.KeyEscape, a.closeSearch)
+	})
+}
+
+// searchTyped asks for the text once the person stops typing, and forgets
+// what was found for a field that was emptied.
+func (a *App) searchTyped() {
+	a.search.wait()
+	if strings.TrimSpace(a.search.text.Peek()) == "" {
+		a.search.drop()
+		a.search.found.Set(searchFound{})
+		return
+	}
+	if a.search.clock != nil {
+		a.search.stop = a.search.clock.After(searchPause, a.runSearch)
+	}
+}
+
+// wait ends the pause that waits to ask.
+func (s *searching) wait() {
+	if s.stop != nil {
+		s.stop()
+		s.stop = nil
+	}
+}
+
+// drop ends the search in flight, whose answer then changes nothing.
+func (s *searching) drop() {
+	s.asked++
+	if s.cancel != nil {
+		s.cancel()
+		s.cancel = nil
+	}
+}
+
+// runSearch asks the Daemon for the text of the field. What was found
+// before stays until the answer comes.
+func (a *App) runSearch() {
+	a.search.wait()
+	text := strings.TrimSpace(a.search.text.Peek())
+	if text == "" || a.cfg.Backend == nil {
+		return
+	}
+	a.search.drop()
+	asked := a.search.asked
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.search.cancel = cancel
+	go func() {
+		result, err := a.cfg.Backend.Search(ctx, text)
+		a.cfg.Post(func() {
+			if asked != a.search.asked {
+				return
+			}
+			a.search.cancel = nil
+			cancel()
+			found := searchFound{text: text, sessions: result.Sessions}
+			if err != nil {
+				found = searchFound{text: text, failed: reasonOf(err)}
+			}
+			a.search.found.Set(found)
+		})
+	}()
+}
+
+// openFound opens a conversation the search found, at the message or reply
+// item when one is given: the conversation's find field then holds the text,
+// and goes to that item's match once the conversation is read.
+func (a *App) openFound(id, item string) {
+	text := a.search.found.Peek().text
+	a.open(id)
+	if item == "" {
+		return
+	}
+	a.find.target.Set(findTarget{session: id, item: item})
+	a.find.query.Set(text)
+	a.find.at.Set(0)
+	a.find.open.Set(true)
+}
+
+// openFirst opens what the search found first: the first match of the first
+// conversation, or the conversation alone when only its title holds the
+// text.
+func (a *App) openFirst() {
+	shown := a.foundShown()
+	if len(shown) == 0 {
+		return
+	}
+	item := ""
+	if m := shown[0].Matches; len(m) > 0 {
+		item = m[0].Item
+	}
+	a.openFound(shown[0].Session.ID, item)
+}
+
+// foundShown is what the view lists: the conversations found that the list
+// still holds, each with the list's facts of it, which are newer. A binding
+// that calls it follows both.
+func (a *App) foundShown() []contract.SessionFound {
+	found := a.search.found.Get().sessions
+	shown := make([]contract.SessionFound, 0, len(found))
+	for _, f := range found {
+		if s, ok := a.session(f.Session.ID); ok {
+			f.Session = s
+			shown = append(shown, f)
+		}
+	}
+	return shown
+}
+
+// textRun is a run of a text that a search looked in: marked when it is the
+// text looked for.
+type textRun struct {
+	text   string
+	marked bool
+}
+
+// markedRuns cuts text into runs, marking each place that holds find with
+// no regard to case. Lower case keeps the number of letters, so a place
+// found in the text in lower case is cut from the text by its letters.
+func markedRuns(text, find string) []textRun {
+	runes, lower := []rune(text), []rune(strings.ToLower(text))
+	needle := []rune(strings.ToLower(find))
+	if len(needle) == 0 || len(lower) != len(runes) {
+		return []textRun{{text: text}}
+	}
+	var runs []textRun
+	from := 0
+	for i := 0; i+len(needle) <= len(lower); {
+		if string(lower[i:i+len(needle)]) != string(needle) {
+			i++
+			continue
+		}
+		if i > from {
+			runs = append(runs, textRun{text: string(runes[from:i])})
+		}
+		runs = append(runs, textRun{text: string(runes[i : i+len(needle)]), marked: true})
+		i += len(needle)
+		from = i
+	}
+	if from < len(runes) {
+		runs = append(runs, textRun{text: string(runes[from:])})
+	}
+	return runs
+}

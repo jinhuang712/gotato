@@ -176,6 +176,7 @@ func (a *App) openNewWorkspace() {
 func (a *App) showSpace(target wsTarget, folders []string) {
 	a.settingsShown.Set(false)
 	a.contextShown.Set(false)
+	a.closeSearch()
 	a.spaces.edit.reset(folders)
 	a.spaces.skills.Set(nil)
 	a.spaces.target.Set(target)

@@ -27,7 +27,7 @@ Roadmap
 │   ├── 🟨 CP6: Install and first run — on a Mac, a key added or a ChatGPT plan signed in
 │   ├── 🟨 CP7: Composer — input methods, several lines, images and documents
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
-│   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in
+│   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in, a search
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
 │   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
@@ -225,7 +225,7 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - ✅ A conversation leaves the window's memory once it neither shows nor runs, since 2026-12-08.
 - [How the left sidebar shows the folders](TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders)
-- [What a global search finds](TODO.md#p2discussion-what-a-global-search-finds)
+- ✅ [F2.17: Search in the window](../features/F2-sessions-and-workspaces.md#f217-search-in-the-window), since 2026-12-09; offscreen alone, and end to end on a real Daemon with a fake model.
 - ✅ Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions, met on 2026-12-08.
 - ✅ The measure of a long stay, `TestMeasureLongStay`, played on 2026-12-08.
 

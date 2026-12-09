@@ -20,10 +20,10 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 
 ### [P2][DISCUSSION] What a global search finds
 
-- **Today**: Command+F finds text in the open conversation, counts the matches, moves between them and unfolds the work that holds one; it is tested offscreen only, and nothing searches across conversations.
-- **Open, Command+F**: whether the maintainer's "Command+F in a Session" means the find that exists, to be tried on a lit screen and fixed, or a way to find a Session.
-- **Open, the search**: what it searches (titles, the text of every conversation, the files a conversation changed, the app's commands and settings), where it runs, since the Daemon holds the Records and an idle Session is not in memory, and how it opens and shows what it found.
-- **Next**: settle what it searches first, since that decides whether the Daemon needs an index.
+- **Decided (2026-12-09, the maintainer)**: it finds a conversation by its title and by what the person and the Agent said in it, and shows what it found in the conversation's place. It is built: [F2.17: Search in the window](../features/F2-sessions-and-workspaces.md#f217-search-in-the-window).
+- **Open, Command+F**: whether the maintainer's "Command+F in a Session" means the find in the open conversation, to be tried on a lit screen and fixed, or the search, which Shift+Command+F opens.
+- **Open, the reach**: words apart from each other, such as "refund May", and the files a conversation changed, the settings and the commands, which the maintainer did not choose for the first search.
+- **Next**: try the find and the search on a lit screen.
 - **For**: [CP9: Sessions and folders](ROADMAP.md#cp9-sessions-and-folders), [F1.2: Selection and copy](../features/F1-conversation.md#f12-selection-and-copy), [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list).
 
 ### [P2][DISCUSSION] What the right sidebar and a status bar show
