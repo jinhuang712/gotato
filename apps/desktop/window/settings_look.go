@@ -16,9 +16,6 @@ const (
 	capGap    = 4
 	// capRadius rounds a keycap.
 	capRadius = 5
-	// segmentedWidth is the width of every segmented control of a page, so
-	// that they line up.
-	segmentedWidth = 252
 )
 
 // shortcut is one thing a key does, with its keys, one to a cap.
@@ -53,20 +50,142 @@ var shortcutGroups = [][]shortcut{
 	},
 }
 
-// appearancePage builds the person's choices of the window's look, each
-// applied and kept at once.
+// appearancePage builds the person's choices of the window's look, each a
+// row of the page whose ways are marks with their names, applied and kept
+// at once.
 func (a *App) appearancePage() {
+	theme := func(p *Prefs) *string { return &p.Theme }
+	size := func(p *Prefs) *string { return &p.TextSize }
 	a.group("appearance", func() {
-		a.controlRow("theme", "Theme", func() {
-			a.segmented(themes, func(p *Prefs) *string { return &p.Theme }, "System", "Light", "Dark")
-		})
-		a.controlRow("size", "Text size", func() {
-			a.segmented(textSizes, func(p *Prefs) *string { return &p.TextSize }, "Small", "Default", "Large")
-		})
-		a.controlRow("wrap", "Wrap long code lines", func() {
-			a.prefSwitch("wrap-switch", "Wrap long code lines", func(p *Prefs) *bool { return &p.WrapCode })
+		a.lookChoice("theme", "Theme", lookWays{[]string{"System", "Light", "Dark"}, a.prefIs(themes, theme), a.prefTo(themes, theme),
+			iconMark(pageIcons[pageAppearance], iconSun, iconMoon)})
+		a.lookChoice("size", "Text size", lookWays{[]string{"Small", "Default", "Large"}, a.prefIs(textSizes, size), a.prefTo(textSizes, size), sizeMark})
+		a.lookChoice("wrap", "Long code lines", lookWays{[]string{"Scroll", "Wrap"}, a.wraps, a.wrapTo, iconMark(iconScroll, iconWrap)})
+	})
+}
+
+// lookWays are the ways one choice of the window's look can go: their
+// names, whether the way at an index is the one chosen, how to choose it,
+// and the mark, an icon or a letter, that stands beside its name.
+type lookWays struct {
+	labels []string
+	chosen func(i int) bool
+	pick   func(i int)
+	mark   func(i int)
+}
+
+// The sizes of a segmented control of marks, in points: the height of a
+// way, and the room beside its mark and name.
+const (
+	markSegmentHeight = 28
+	markSegmentPad    = 11
+)
+
+// lookChoice builds one choice of how the window looks as a row of its
+// page: its name on the left, and on the right its ways as a segmented
+// control whose thumb slides to the way chosen.
+func (a *App) lookChoice(key, name string, ways lookWays) {
+	a.controlRow(key, name, func() {
+		chosen := followWay(ways)
+		seg := ui.SegmentedBase(chosen)
+		seg.Group.Key(key+"-ways").Style(style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Children(func() {
+			for i, label := range ways.labels {
+				a.markSegment(seg.Segment(), label, func() bool { return chosen.Get() == i }, func() { ways.mark(i) })
+			}
 		})
 	})
+}
+
+// chosenWay is the index of the way chosen, the first when none is.
+func (w lookWays) chosenWay() int {
+	for i := range w.labels {
+		if w.chosen(i) {
+			return i
+		}
+	}
+	return 0
+}
+
+// followWay returns the index of the way chosen as a signal a segmented
+// control moves, which follows the preference and sets it.
+func followWay(ways lookWays) *ui.Signal[int] {
+	chosen := ui.NewSignal(ui.Untrack(ways.chosenWay))
+	ui.Watch(ways.chosenWay, func(v, _ int) { chosen.Set(v) })
+	ui.Watch(chosen.Get, func(v, _ int) {
+		if !ways.chosen(v) {
+			ways.pick(v)
+		}
+	})
+	return chosen
+}
+
+// markSegment builds one way of a segmented control of marks: its mark
+// and its name, over the thumb while on says so.
+func (a *App) markSegment(way ui.Element, label string, on func() bool, mark func()) {
+	way.Label(label).Style(style.Padding(0, markSegmentPad), style.Height(markSegmentHeight), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
+		style.FontSize(sizeUI), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
+		Children(func() {
+			ui.Show(on, a.segmentThumb)
+			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
+				mark()
+				ui.Text(label).Style(style.SingleLine(true))
+			})
+		})
+}
+
+// iconMark builds a way's mark from an icon.
+func iconMark(icons ...*ui.SVG) func(i int) {
+	return func(i int) {
+		ui.Icon(icons[i]).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+	}
+}
+
+// letterSizes are the sizes of the letter that marks each text size, in
+// points.
+var letterSizes = [...]float32{10, 13, 16.5}
+
+// sizeMark builds the mark of a text size: a letter at that size.
+func sizeMark(i int) {
+	ui.Text("A").Style(style.FontSize(letterSizes[i]), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
+}
+
+// The marks of the themes and of the ways of long code lines.
+var (
+	iconSun    = icon(`<circle cx="8" cy="8" r="2.7"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1"/>`)
+	iconMoon   = icon(`<path d="M13.2 9.7A5.4 5.4 0 0 1 6.3 2.8a5.5 5.5 0 1 0 6.9 6.9z"/>`)
+	iconScroll = icon(`<path d="M2 5h6.5M2 8h8M2 11h5"/><path d="M11.5 8h2.5M12.6 6.4 14.2 8l-1.6 1.6"/>`)
+	iconWrap   = icon(`<path d="M2.5 4.5h11M2.5 8h8.6a2.1 2.1 0 0 1 0 4.2H8.4"/><path d="m9.9 10.7-1.5 1.5 1.5 1.5"/><path d="M2.5 12.2h3"/>`)
+)
+
+// wraps reports whether the way at index i of the long code lines, to
+// scroll or to wrap, is the one chosen.
+func (a *App) wraps(i int) bool { return a.prefs.Get().WrapCode == (i == 1) }
+
+// wrapTo chooses the way at index i of the long code lines.
+func (a *App) wrapTo(i int) {
+	if p := a.prefs.Peek(); p.WrapCode != (i == 1) {
+		p.WrapCode = i == 1
+		a.setPrefs(p)
+	}
+}
+
+// prefIs reports whether the preference field gives holds the value at an
+// index of values; the first value stands for one it does not know.
+func (a *App) prefIs(values []string, field func(p *Prefs) *string) func(i int) bool {
+	return func(i int) bool {
+		p := a.prefs.Get()
+		return max(slices.Index(values, *field(&p)), 0) == i
+	}
+}
+
+// prefTo sets the preference field gives to the value at an index of values.
+func (a *App) prefTo(values []string, field func(p *Prefs) *string) func(i int) {
+	return func(i int) {
+		if p := a.prefs.Peek(); *field(&p) != values[i] {
+			*field(&p) = values[i]
+			a.setPrefs(p)
+		}
+	}
 }
 
 // prefSwitch builds a switch that shows the preference field gives and sets it
@@ -82,22 +201,6 @@ func (a *App) prefSwitch(key, label string, field func(p *Prefs) *bool) {
 		}
 	})
 	a.onOff(key, on, label)
-}
-
-// segmented builds a segmented control over values, with one label each,
-// that shows the preference field gives and sets it to the value the person
-// picks.
-func (a *App) segmented(values []string, field func(p *Prefs) *string, labels ...string) {
-	index := func(p Prefs) int { return max(slices.Index(values, *field(&p)), 0) }
-	i := ui.NewSignal(index(a.prefs.Peek()))
-	ui.Watch(func() int { return index(a.prefs.Get()) }, func(v, _ int) { i.Set(v) })
-	ui.Watch(i.Get, func(v, _ int) {
-		if p := a.prefs.Peek(); *field(&p) != values[v] {
-			*field(&p) = values[v]
-			a.setPrefs(p)
-		}
-	})
-	ui.Segmented(i, labels...).FillEqually().Style(style.FontSize(sizeUI), style.Width(segmentedWidth))
 }
 
 // shortcutsPage lists every key the window takes: the action on the left

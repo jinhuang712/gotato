@@ -23,17 +23,12 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 	a.settingsShown.Set(true)
 	a.settingsPage.Set(pageAppearance)
 	tt := ui.NewTester(a.View, rigWidth, rigHeight)
-	for _, label := range []string{"Dark", "Large"} {
+	for _, label := range []string{"Dark", "Large", "Wrap"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
 	}
-	toggle, ok := tt.AccessByRole(ui.RoleSwitch, "Wrap long code lines")
-	if !ok {
-		t.Fatal("the page has no switch to wrap code")
-	}
-	tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	want := Prefs{Theme: "dark", TextSize: "large", Zoom: 1, WrapCode: true}
 	if got := a.prefs.Peek(); !reflect.DeepEqual(got, want) {
 		t.Errorf("the window applies %+v, want %+v", got, want)

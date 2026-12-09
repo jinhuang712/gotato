@@ -99,7 +99,7 @@ const (
 // follows what it reads.
 func (a *App) title() string {
 	if a.settingsShown.Get() {
-		return "Settings"
+		return ""
 	}
 	if a.showsWorkspace() {
 		return "Workspace"

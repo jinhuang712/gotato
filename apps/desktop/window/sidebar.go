@@ -30,19 +30,22 @@ var sideOn = style.Of(style.Background(colors.fill2), style.Hover(style.Backgrou
 	style.Pressed(style.Background(colors.fill2)), style.TextColor(colors.text))
 
 // sidebar builds the left pane: New conversation, the list of conversations,
-// and at its foot Settings. It holds conversations only.
+// and at its foot Settings. It holds conversations only, and while Settings
+// show, their pages in their place.
 func (a *App) sidebar(bar ui.Reader[ui.TitleBar]) {
 	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome)).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
-		ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
-			ui.Row().Style(style.Gap(sideGap)).Children(func() {
-				a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
-				a.viewButton()
+		ui.Show(a.settingsShown, a.settingsSide, func() {
+			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
+				ui.Row().Style(style.Gap(sideGap)).Children(func() {
+					a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
+					a.viewButton()
+				})
+				a.sideAction("search", iconSearch, "Search").Style(style.When(a.showsSearch, sideOn)).OnClick(a.OpenSearch)
 			})
-			a.sideAction("search", iconSearch, "Search").Style(style.When(a.showsSearch, sideOn)).OnClick(a.OpenSearch)
+			a.conversations()
+			a.sideFoot()
 		})
-		a.conversations()
-		a.sideFoot()
 	})
 }
 

@@ -10,9 +10,7 @@ import (
 
 // The sizes of the Settings view, in points.
 const (
-	// settingsNav is the width of the list of pages, and settingsPad the
-	// room around a page.
-	settingsNav = 220
+	// settingsPad is the room around a page.
 	settingsPad = 28
 	// settingsGroupGap is the room between two groups of rows, and
 	// settingsTitleGap that under a page's title.
@@ -27,10 +25,8 @@ const (
 	// settingRowNameLeast is the narrowest a row's name gets, over two
 	// lines, before the control beside it would be cut.
 	settingRowNameLeast = settingRowName / 2
-	// settingsPageLeast is the narrowest a page gets before the list of
-	// pages narrows to its names: a row's name, its gap and a segmented
-	// control, within the page's room.
-	settingsPageLeast = settingRowName + 2*gapLoose + segmentedWidth + 2*settingsPad
+	// settingsBackGap is the room under the way back to the conversations.
+	settingsBackGap = 10
 	// pageTitle is the size of a page's title.
 	pageTitle = 20
 )
@@ -49,40 +45,31 @@ const (
 // settingsPages are the names of the pages of the Settings view, in order.
 var settingsPages = []string{"Models", "Compaction", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
 
-// settings builds the Settings view: the list of pages and the page that is
-// open, in a column. The list narrows to its names while the page beside it
-// would be too narrow, as in a zoomed window. Escape goes back to the
-// conversation.
+// settings builds the Settings view: the page that is open, in a column
+// over the whole width beside the sidebar, which lists the pages. Escape
+// goes back to the conversation.
 func (a *App) settings() {
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		a.settingsShown.Set(false)
 	})
-	row := ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch))
-	size := row.Size()
-	nav := func() s.Length {
-		if w := size.Get().Width; w > 0 && w-settingsNav < settingsPageLeast {
-			return s.Px(settingsNavLeast())
-		}
-		return s.Px(settingsNav)
-	}
-	row.Children(func() {
-		ui.Column().Style(s.Width(nav), s.NoShrink(true), s.Padding(sidePad), s.Gap(1)).Children(func() {
-			for i, name := range settingsPages {
-				a.settingsTab(i, name)
-			}
-		})
+	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		ui.DynamicOn(a.settingsPage.Get, a.settingsPageView)
 	})
 }
 
-// settingsNavLeast is the width of the list of pages narrowed to its
-// widest name.
-func settingsNavLeast() float32 {
-	widest := float32(0)
-	for _, name := range settingsPages {
-		widest = max(widest, textWidth(name, sizeUI))
-	}
-	return widest + 2*(rowPad+sidePad)
+// settingsSide builds the sidebar while Settings show: the way back to the
+// conversations, and the pages, each beside its icon.
+func (a *App) settingsSide() {
+	ui.Column().Style(s.Padding(0, sidePad, sidePad, sidePad), s.Gap(1)).Children(func() {
+		a.sideAction("back", iconLeft, "Settings").
+			Style(s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)), s.Margin(0, 0, settingsBackGap, 0)).
+			OnClick(func() { a.settingsShown.Set(false) })
+		for i, name := range settingsPages {
+			a.sideAction("page-"+name, pageIcons[i], name).
+				Style(s.When(func() bool { return a.settingsPage.Get() == i }, sideOn)).
+				OnClick(func() { a.settingsPage.Set(i) })
+		}
+	})
 }
 
 // settingsPageView builds page, an index of settingsPages, under its title.
@@ -103,9 +90,10 @@ func (a *App) settingsPageView(page int) {
 	})
 }
 
-// settingsColumn shapes the column a page is drawn in.
+// settingsColumn shapes the column a page is drawn in, centered as the
+// conversation's.
 func (a *App) settingsColumn(col ui.Element) ui.Element {
-	return col.Style(s.MaxWidth(columnWidth+2*settingsPad), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
+	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
 // pageTitle builds the title of page, an index of settingsPages.
@@ -117,15 +105,6 @@ func (a *App) pageTitle(page int) {
 // the room under a page's title takes off so the title and the first row
 // keep settingsTitleGap between them.
 const settingsRowInset = settingRowPad
-
-// settingsTab builds one entry of the list of pages.
-func (a *App) settingsTab(i int, name string) {
-	tab := a.navRow(name, func() bool { return a.settingsPage.Get() == i }, a.look.text2)
-	tab.Children(func() { ui.Text(name).Style(s.SingleLine(true), s.Width(s.Fill)) })
-	tab.OnClick(func() {
-		a.settingsPage.Set(i)
-	})
-}
 
 // settingsPageBody builds the groups of page, an index of settingsPages.
 func (a *App) settingsPageBody(page int) {
