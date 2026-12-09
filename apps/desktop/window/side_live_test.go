@@ -86,7 +86,7 @@ func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 	w.CaughtUp()
 	cv := r.app.convs["s1"]
 	r.applied(cv)
-	for _, want := range []string{"Reading 2026-05.pdf", "3/5", "2m"} {
+	for _, want := range []string{"Reading 2026-05.pdf", "3 of 5 · 核对金额和日期", "2m"} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("the card does not say %q: %q", want, r.tt.Texts())
 		}

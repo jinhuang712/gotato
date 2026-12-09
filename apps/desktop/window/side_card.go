@@ -17,7 +17,7 @@ const (
 	sizeFull    = "full"
 	sizeCompact = "compact"
 	sizeMinimal = "minimal"
-	sizeUsual   = sizeCompact
+	sizeUsual   = sizeFull
 )
 
 // sideSizes are the sizes of the sidebar's cards, in the order the panel offers

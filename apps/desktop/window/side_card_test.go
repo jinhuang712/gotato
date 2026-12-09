@@ -112,9 +112,9 @@ func TestCardTextIsCutWhole(t *testing.T) {
 }
 
 // The sizes are offered from the most to the least, and a person who chose
-// none has the compact one.
+// none has the full one.
 func TestCardSizeChoice(t *testing.T) {
-	if got := viewSize.value(Prefs{}); got != sizeCompact {
+	if got := viewSize.value(Prefs{}); got != sizeFull {
 		t.Errorf("the size of a person who chose none is %q", got)
 	}
 	r, path := sideRig(t)
