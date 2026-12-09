@@ -1,9 +1,6 @@
 package window
 
 import (
-	"fmt"
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -32,18 +29,17 @@ const (
 )
 
 // The pages of the Settings view, in order: the models and when their
-// conversations compact, what the Agent is given, how the window looks,
-// what its keys do, and the Daemon.
+// conversations compact, how the window looks, what its keys do, and the
+// Daemon.
 const (
 	pageModels = iota
-	pageAgent
 	pageAppearance
 	pageKeymap
 	pageAdvanced
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Agent", "Appearance", "Keymap", "Advanced"}
+var settingsPages = []string{"Models", "Appearance", "Keymap", "Advanced"}
 
 // The sizes of the sections of a page, in points.
 const (
@@ -70,8 +66,6 @@ type settingsSection struct {
 // Models page has none: its providers and models are its own.
 func (a *App) sectionsOf(page int) []settingsSection {
 	switch page {
-	case pageAgent:
-		return []settingsSection{{"rules", iconRules, "Rules", a.rulesPage}, {"skills", iconSkills, "Skills", a.skillsPage}}
 	case pageAppearance:
 		return []settingsSection{{key: "appearance", body: a.appearancePage}}
 	case pageKeymap:
@@ -247,23 +241,4 @@ func (a *App) value(text string) ui.Element {
 func (a *App) pathValue(path string) ui.Element {
 	return ui.Text(a.short(path)).Style(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 
-}
-
-// title writes a layer's name with a capital.
-func title(layer string) string {
-	if layer == "" {
-		return layer
-	}
-	return strings.ToUpper(layer[:1]) + layer[1:]
-}
-
-// kibibyte is the count of bytes a size is written in past it.
-const kibibyte = 1024
-
-// bytesOf writes a size in bytes in a few characters.
-func bytesOf(n int) string {
-	if n < kibibyte {
-		return fmt.Sprintf("%d bytes", n)
-	}
-	return fmt.Sprintf("%.1f KiB", float64(n)/kibibyte)
 }

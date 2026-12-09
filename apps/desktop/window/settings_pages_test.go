@@ -10,18 +10,13 @@ import (
 
 // Each action of a row opens or reveals the path of that row.
 func TestSettingsActionsOpenTheirPaths(t *testing.T) {
-	// nth is which of the buttons of the label, from the top: the two rule
-	// files come before the first skill.
+	// nth is which of the buttons of the label, from the top.
 	cases := []struct {
 		page                 int
 		label                string
 		nth                  int
 		wantOpen, wantReveal string
 	}{
-		{pageAgent, "Open", 0, "/Users/sam/.config/gotato/AGENTS.md", ""},
-		{pageAgent, "Reveal in Finder", 0, "", "/Users/sam/.config/gotato/AGENTS.md"},
-		{pageAgent, "Open", 2, "/Users/sam/dev/gotato/.gotato/skills/release/SKILL.md", ""},
-		{pageAgent, "Reveal in Finder", 2, "", "/Users/sam/dev/gotato/.gotato/skills/release/SKILL.md"},
 		{pageAdvanced, "Open the conversations folder", 0, "/Users/sam/.gotato/sessions", ""},
 		{pageAdvanced, "Open the logs folder", 0, "/Users/sam/.gotato/logs", ""},
 	}
@@ -64,12 +59,17 @@ func TestTheModelsMenuOpensItsFiles(t *testing.T) {
 
 // With no way to open a path, no row offers to.
 func TestSettingsHideActionsItCannotDo(t *testing.T) {
-	a := settingsApp(pageAgent, new([]string), new([]string))
+	a := settingsApp(pageAdvanced, new([]string), new([]string))
 	a.cfg.OpenPath, a.cfg.Reveal = nil, nil
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
-	if slices.Contains(tt.Texts(), "Open") || slices.Contains(tt.Texts(), "Reveal in Finder") {
-		t.Errorf("the page offers actions it cannot do: %q", tt.Texts())
+	if !slices.Contains(tt.Texts(), "Logs") {
+		t.Fatalf("the Advanced page is not open: %q", tt.Texts())
+	}
+	for _, n := range tt.AccessAll() {
+		if n.Role == ui.RoleButton && strings.HasPrefix(n.Name, "Open the") {
+			t.Errorf("the page offers an action it cannot do: %q", n.Name)
+		}
 	}
 }
 

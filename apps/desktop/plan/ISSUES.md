@@ -15,7 +15,8 @@ Issues
 ├── CP9 · Sessions and folders
 │   └── ⬜ I30: A match in a reply is marked by its row
 ├── CP10 · Inspection
-│   └── ⬜ I29: What inspection still owes
+│   ├── ⬜ I29: What inspection still owes
+│   └── ⬜ I34: A rule file cut short shows nowhere for a plain folder
 ├── CP11 · Settings
 │   └── ⬜ I32: A provider's mark is a letter and not its logo
 ├── CP15 · References and quotes
@@ -29,7 +30,7 @@ Issues
     └── ⬜ I8: Scripts of daily scenarios
 ```
 
-Of the 9 issues, 3 are checks and measures (`I2`, `I11` and `I33`), 1 is the scripts a day of work is judged by (`I8`), and the other 5 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Of the 10 issues, 3 are checks and measures (`I2`, `I11` and `I33`), 1 is the scripts a day of work is judged by (`I8`), and the other 6 are what the first cut of the app still owes. A gap that a feature names has an issue here, so no unfinished work lives in a feature's line alone. (`scripts/check.sh apps/desktop` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -98,6 +99,20 @@ Of the 9 issues, 3 are checks and measures (`I2`, `I11` and `I33`), 1 is the scr
 - touches:
   - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - next: The maintainer decides whether the runtime gets a call that reads the whole text of a spilled result, with a route for a Client. Until then a long result says how much of it is shown. The other gap, a queued message that could not be taken back, closed on 2026-12-08.
+
+---
+
+## I34: A rule file cut short shows nowhere for a plain folder
+
+- status: ⬜ open
+- checkpoint: [CP10: Inspection](ROADMAP.md#cp10-inspection)
+- type: task
+- why: the harness reads only the first 64 KiB of a rule file and says so in the catalog's problems, such as "apps/AGENTS.md is larger than 64 KiB and was cut". Settings → Agent was the one place that showed it for a plain folder, and left Settings on 2026-12-10; a named Workspace's view still shows its own. The Agent then works without the end of its rules, and the person cannot tell.
+- found: when the maintainer took `Agent` out of Settings, 2026-12-10
+- touches:
+  - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds)
+  - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view)
+- next: the maintainer picks where the window says it: the line over the composer that says a key is missing, or the Context view's row of the instruction; then show it there, once a folder's catalog reports it.
 
 ---
 

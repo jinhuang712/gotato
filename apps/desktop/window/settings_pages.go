@@ -29,68 +29,10 @@ func (a *App) globalDir() string {
 	return filepath.Join(a.cfg.Home, ".config", "gotato")
 }
 
-// rulesPage lists the rule files every request of this folder carries, and
-// what is wrong with them. It is made anew as the catalog changes.
-func (a *App) rulesPage() {
-	ui.Dynamic(func() {
-		catalog := a.catalog.Get()
-		a.group("folder", func() {
-			a.settingRow("folder", "Folder", func() { a.pathValue(catalog.Workspace) })
-		})
-		a.group("rules", func() {
-			if len(catalog.Rules) == 0 {
-				a.settingRow("none", "Rules", func() {
-					a.value("None. Add AGENTS.md to the folder, or to " + a.short(a.globalDir()) + " for every folder")
-				})
-			}
-			for _, r := range catalog.Rules {
-				a.settingRow(r.Path, title(r.Layer), func() {
-					a.pathValue(r.Path)
-					ui.Text(bytesOf(r.Bytes)).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
-				}, a.fileActions(r.Path)...)
-			}
-		})
-		a.problems(catalog.Problems)
-	})
-}
-
-// problems builds the group of what is wrong with the rule files, when
-// anything is.
-func (a *App) problems(problems []string) {
-	if len(problems) == 0 {
-		return
-	}
-	a.group("problems", func() {
-		for i, p := range problems {
-			a.settingRow(fmt.Sprint("problem", i), "Problem", func() {
-				a.value(p).Style(style.TextColor(a.look.bad))
-			})
-		}
-	})
-}
-
 // fileActions are the actions of a row that names a file: open it, and
 // show it in Finder.
 func (a *App) fileActions(path string) []rowAction {
 	return append(a.openAction("Open", path), a.revealAction(path)...)
-}
-
-// skillsPage lists the skills the model can load in this folder. It is made
-// anew as the catalog changes.
-func (a *App) skillsPage() {
-	ui.Dynamic(func() {
-		skills := a.catalog.Get().Skills
-		a.group("skills", func() {
-			if len(skills) == 0 {
-				a.settingRow("none", "Skills", func() {
-					a.value("None. Add <name>/SKILL.md under .gotato/skills in the folder, or under " + a.short(filepath.Join(a.globalDir(), "skills")))
-				})
-			}
-			for _, sk := range skills {
-				a.skillRow(sk, title(sk.Layer), sk.Path)
-			}
-		})
-	})
 }
 
 // skillRow builds one skill: its name, its description, from, which names

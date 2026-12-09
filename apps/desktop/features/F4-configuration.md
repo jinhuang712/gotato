@@ -2,7 +2,7 @@
 
 ```text
 F4: Configuration
-└── F4.6: Settings view — clean panel for provider, config layers, and shared MCP status
+└── F4.6: Settings view — the providers and models, the window's look and keys, and the Daemon
 ```
 
 The configuration is plain files on disk, which the harness reads ([F4: Configuration](../../../docs/harness/features/F4-configuration.md)). The window shows them in one view.
@@ -11,7 +11,9 @@ The configuration is plain files on disk, which the harness reads ([F4: Configur
 
 ## F4.6: Settings view
 
-Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Settings and Config Pages](../specs/UIUX.md#settings-and-config-pages-s6)), the view takes the sidebar for its pages, each beside its icon under `‹ Settings`, and the conversation's place for the page. It renders 5 pages backed strictly by disk files and live RCU snapshots, grouped by what they change, and a page of several sections shows each under its icon and name: `Models`, the providers over their models; `Agent`, with `Rules`, `Skills (SKILL.md)` and `MCP` (with live connection and RCU drain counts, not built); `Appearance`; `Keymap`, which lists every key; and `Advanced`, with the Daemon (PID, Unix socket, leases, `30m` `Set Aside` threshold, graceful restart).
+Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Settings and Config Pages](../specs/UIUX.md#settings-and-config-pages-s6)), the view takes the sidebar for its pages, each beside its icon under `‹ Settings`, and the conversation's place for the page. It renders 4 pages backed strictly by disk files and live RCU snapshots, grouped by what they change, and a page of several sections shows each under its icon and name: `Models`, the providers over their models; `Appearance`; `Keymap`, which lists every key; and `Advanced`, with the Daemon (PID, Unix socket, leases, `30m` `Set Aside` threshold, graceful restart).
+
+The rule files (`AGENTS.md`) have no page, and neither has a switch of the Agent's own, such as the web search, since the harness has too few of them to fill one: the Agent changes them when the person asks. `Skills` and `Plugins` each get a page of their own, designed once the harness can turn a skill on or off and has plugins, and where the MCP servers show is open. A named Workspace shows its own rules and skills in its view ([F2.15: Workspaces in the window](F2-sessions-and-workspaces.md#f215-workspaces-in-the-window)).
 
 Models serves four things alone: connecting a common provider by its key in a few steps, signing in to the ChatGPT plan, showing enough of each model, and the simple changes, such as turning a model on or off, making one the default and typing where its conversations compact. Its providers are those connected, each with how it connects or what went wrong, then the popular ones, a search of the catalog, and a way to ask the Agent. A rare provider, or a model with settings of its own, is the Agent's job: the page starts a conversation that asks for it, and a key is typed in the page alone, never in a conversation. Its models are those of the connected providers, under their provider as in the composer's list, each with its window, its cost, where it compacts, Default and its switch. No line parts two rows; room parts the groups.
 
@@ -32,9 +34,7 @@ The window zooms whole, as a page does: `⌘=` and `⌘−` step it from 80% to 
 - **The cards over the composer stand as one line** while the window is lower than `600pt`, whatever size the person gave them, and their sizes are off in their menu until it is higher.
 - **A row of Settings gives its name two lines** before its control would be cut, and the pages fold with the sidebar that holds them.
 
-**Stories** (4):
+**Stories** (2):
 
 - The person opens the app for the first time, signs in with their ChatGPT plan or adds a key, and gets a first reply with no file to edit.
 - The person who reads from afar presses `⌘=` twice, and the whole window grows while the conversation keeps its room.
-- The person turns a rule on or writes a new one in the window, without opening a file.
-- The person checks which rules and MCP servers are connected and jumps straight to the config folder on disk to edit them.

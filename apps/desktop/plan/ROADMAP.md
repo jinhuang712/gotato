@@ -29,7 +29,7 @@ Roadmap
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
 │   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in, a search
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
-│   ├── 🟨 CP11: Settings — an MCP section, rules and skills edited in the window
+│   ├── 🟨 CP11: Settings — a new look of the 4 pages, then a page of skills and one of plugins
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 │   ├── 🟨 CP12: The look of the window — zoom, Appearance, icons on the notices, the logo, the prototype pages
 │   ├── 🟨 CP4: The window on a lit screen — one sitting before the release: menus, an input method, motion, the desktop apps beside it
@@ -244,7 +244,7 @@ A person keeps many conversations, starts a small one in one step, finds an old 
 
 A person sees in plain words what the model sees and what it costs, and a developer opens the detail behind it. The parts of the Context come from the runtime's [F4.7: The Context by part](../../../docs/runtime/FEATURES.md#f47-the-context-by-part).
 
-**Delivers** (8):
+**Delivers** (9):
 
 - [F5.1: What a request holds](../features/F5-inspection.md#f51-what-a-request-holds), with the parts by group.
 - [F5.2: Compactions](../features/F5-inspection.md#f52-compactions)
@@ -253,6 +253,7 @@ A person sees in plain words what the model sees and what it costs, and a develo
 - ✅ What a compaction kept, the cost of its own request, and the count of the changed files a command does not name, since 2026-12-08.
 - ✅ The 9 cards (the Context, the progress, the changed files, the background tasks, the cost, the cache, the files, the extensions and the sources), in the right sidebar or over the composer, dragged and resized with the pointer, since 2026-12-09; offscreen alone.
 - [I29: What inspection still owes](ISSUES.md#i29-what-inspection-still-owes)
+- [I34: A rule file cut short shows nowhere for a plain folder](ISSUES.md#i34-a-rule-file-cut-short-shows-nowhere-for-a-plain-folder)
 - [What the right sidebar and a status bar show](TODO.md#p2discussion-what-the-right-sidebar-and-a-status-bar-show)
 
 **Exit criteria** (1):
@@ -267,15 +268,14 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person changes what the agent may use without editing a file by hand. The MCP section follows the harness's CP9: MCP servers.
+A person connects a model and sets up the window without editing a file by hand, and asks the Agent for any other change. A page of skills and one of plugins follow the harness, and the MCP servers its CP9: MCP servers.
 
-**Delivers** (6):
+**Delivers** (5):
 
 - [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09; `Models` is built so since 2026-12-10.
 - [I32: A provider's mark is a letter and not its logo](ISSUES.md#i32-a-providers-mark-is-a-letter-and-not-its-logo).
-- [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP section of Agent.
-- The web search in Settings: a key for a search service, and the search turned off, which are two files today.
-- Rules and skills read and changed in the window, a skill turned on or off among it, with the folder on disk still one click away.
+- [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): a page of `Skills`, once the harness can turn a skill on or off, and one of `Plugins`, with the harness's CP10: Extensions.
+- The MCP servers in the window, with the harness's CP9: MCP servers; the page they stand on is open.
 - ✅ Compaction in Settings and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
 
 **Exit criteria** (1):
