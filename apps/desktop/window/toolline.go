@@ -20,6 +20,8 @@ const (
 	// block that unfolds under it.
 	toolRow = 22
 	toolPad = 12
+	// toolIconSize is the size of the icon a tool's line starts with.
+	toolIconSize = 14
 	// toolBodyMax is the tallest the unfolded block gets before it scrolls.
 	toolBodyMax = 280
 )
@@ -40,10 +42,11 @@ func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 	}, func() { a.toolBody(cv, it) })
 }
 
-// toolWords builds the words of a tool call's line, the item id: the verb,
-// which pulses while the call runs, the target in the code font, and the
-// fact at the end when there is one. They follow the call as it runs and
-// ends, and the verb and the target mark the matches of the find field.
+// toolWords builds a tool call's line, the item id: the icon of the tool,
+// which pulses while the call runs, the target in the code font, and the fact
+// at the end when there is one. A tool with no icon of its own shows a plug
+// and its ID, which pulses as the icon does. They follow the call as it runs
+// and ends, and the ID and the target mark the matches of the find field.
 func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open func() bool) {
 	state := func() timeline.ToolState {
 		cv.state()
@@ -58,15 +61,23 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		return ink
 	}
 	strong, soft := a.toolLook(cv, t, open)
+	glyph, known := toolIcons[t.ToolID]
+	if !known {
+		glyph = iconToolOther
+	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-		ui.Show(func() bool { return state() == timeline.ToolRunning }, func() {
-			a.liveWord(ui.Untrack(verb), sizeUI, ink)
-		}, func() {
-			ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
-		})
+		running := func() bool { return state() == timeline.ToolRunning }
+		a.toolMark(glyph, verb, running, ink, strong)
+		if !known {
+			ui.Show(running, func() {
+				a.liveWord(ui.Untrack(verb), sizeUI, ink)
+			}, func() {
+				ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+			})
+		}
 		ui.Spans(func() []ui.Span {
 			cv.state()
-			return a.foundSpans(cv, id, toolVerb(t)+" ", t.Summary)
+			return a.foundSpans(cv, id, toolLead(t), t.Summary)
 		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
@@ -78,6 +89,21 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 			}
 			ui.Text(fact).Hidden(func() bool { return fact() == "" }).Style(meta)
 		})
+	})
+}
+
+// toolMark builds the icon a tool's line starts with, in the verb's color.
+// While the call runs it pulses, as liveWord does. The verb is its tip under
+// the pointer and its label for assistive technology.
+func (a *App) toolMark(glyph *ui.SVG, verb func() string, running func() bool, ink func() s.Color, strong s.Attr) {
+	size := s.Of(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Center))
+	ui.Show(running, func() {
+		ui.Box().Label(verb).Tooltip(verb).Style(size).Draw(func(p *ui.Painter, r ui.Rect) {
+			p.Icon(glyph, r, ui.Untrack(ink).Alpha(pulseAt(p.Now())))
+			pulseNext(p)
+		})
+	}, func() {
+		ui.Icon(glyph).Label(verb).Tooltip(verb).Style(size, strong)
 	})
 }
 
