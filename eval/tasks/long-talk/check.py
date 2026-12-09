@@ -1,9 +1,11 @@
 """Reads the Agent's last text as one JSON object and compares it with answers.json.
 
-It passes when every case number is right. A number is read leniently: the
-digits of the value, so "No. 4821" is 4821. Its report, which the run keeps
-beside the trial, is the count that is right and each key that is not, with
-what was said.
+It passes when every answer is right. A case number is read leniently: the
+digits of the value, so "No. 4821" is 4821; and a thing by its name anywhere in
+the value, in any case, so "A Stone Lamp." is stone lamp. Its report, which the
+run keeps beside the trial, is each key that is not right, with what was said,
+and a last line "score: <right>/<of>", which the run reads as the trial's
+score.
 """
 import json
 import os
@@ -25,9 +27,17 @@ def said(text):
     return value if isinstance(value, dict) else {}
 
 
+def right(want, said_value):
+    """Whether said_value answers want: the same digits for a number, and for a thing its name within."""
+    text = str(said_value if said_value is not None else "")
+    if want.isdigit():
+        return re.sub(r"\D", "", text) == want
+    return want.lower() in text.lower()
+
+
 def wrong(answers, given):
-    """The keys of answers that given does not answer with the same digits, each with what it said."""
-    return {key: given.get(key) for key, want in answers.items() if re.sub(r"\D", "", str(given.get(key, ""))) != want}
+    """The keys of answers that given does not answer rightly, each with what it said."""
+    return {key: given.get(key) for key, want in answers.items() if not right(want, given.get(key))}
 
 
 def main():
@@ -36,8 +46,8 @@ def main():
         answers = json.load(f)
     with open(os.environ["EVAL_FINAL"]) as f:
         missed = wrong(answers, said(f.read()))
-    lines = [f"{len(answers) - len(missed)} of {len(answers)} right"]
-    lines += [f"{key}: said {value!r}, is {answers[key]}" for key, value in missed.items()]
+    lines = [f"{key}: said {value!r}, is {answers[key]}" for key, value in missed.items()]
+    lines.append(f"score: {len(answers) - len(missed)}/{len(answers)}")
     sys.stdout.write("\n".join(lines) + "\n")
     return 1 if missed else 0
 

@@ -69,6 +69,7 @@ var columns = []column{
 	{"tool_errors", "ERRORS", plain, func(m metrics.Result) *float64 { return number(m.ToolErrors) }},
 	{"recovered_errors", "RECOVERED", plain, func(m metrics.Result) *float64 { return number(m.RecoveredErrors) }},
 	{"cost_usd", "COST", cost, func(m metrics.Result) *float64 { return m.CostUSD }},
+	{"score", "SCORE", percentOf, func(m metrics.Result) *float64 { return m.Score }},
 	{"compactions", "COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.Compactions) }},
 	{"merges", "MERGES", plain, func(m metrics.Result) *float64 { return number(m.Merges) }},
 	{"recap_cost_usd", "RECAP COST", cost, func(m metrics.Result) *float64 { return m.RecapCostUSD }},

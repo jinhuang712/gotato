@@ -98,3 +98,23 @@ func TestCostPerSuccess(t *testing.T) {
 		t.Error("a cost per success with no pass")
 	}
 }
+
+// A check's score is the share its last score line gives, and is absent
+// with no such line or with numbers that make no share.
+func TestScoreIsTheShareACheckPrints(t *testing.T) {
+	for output, want := range map[string]float64{
+		"score: 12/15\n":                     0.8,
+		"12 of 15 right\nscore: 15 / 15\n":   1,
+		"score: 1/4\nlater\nscore:\t3/4":     0.75,
+		"score: 0/5\ncase_1: said 'unknown'": 0,
+	} {
+		if got := Score(output); got == nil || math.Abs(*got-want) > 1e-12 {
+			t.Errorf("Score(%q) = %v, want %v", output, got, want)
+		}
+	}
+	for _, output := range []string{"", "12 of 15 right", "the score: 3/4", "score: 4/3", "score: 0/0", "score: a/b"} {
+		if got := Score(output); got != nil {
+			t.Errorf("Score(%q) = %v, want none", output, *got)
+		}
+	}
+}

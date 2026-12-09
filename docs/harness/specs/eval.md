@@ -28,7 +28,7 @@ A task is a folder under `eval/tasks/`, and `--extra-tasks` adds a folder of pri
 |---|---|
 | `task.json` | the id, the purpose in one line, the suites, the time limit, the prompts in order, the counts to take, and a soft ceiling where the task reads what a compaction keeps |
 | `files/` | the workspace the Agent starts in |
-| `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; the Agent never sees it |
+| `check.sh` | run in the workspace after the trial, with the Agent's last text in the file `EVAL_FINAL` names, where exit 0 is a pass; a check that counts its answers ends its output with the line `score: <right>/<of>`; the Agent never sees it |
 
 A count is a name and a matcher over the calls of the trace: a tool, a pattern over its arguments, a status. A question about how the model behaves, such as how often an `edit` is refused, is then a few lines of a task and no code. A task with several prompts sends them to one conversation in order, each after the Run before it has ended as completed. A task with a soft ceiling, `soft_ceiling_tokens`, has its conversation compact past that size, so a talk of an hour's cost compacts and merges in a few minutes.
 
@@ -63,7 +63,7 @@ The table groups the 40 metrics by what each needs, which is also the order they
 | Sub-agents | `D2.L4` · `D4.B4` · `D4.B5` · `D4.B6` | no |
 | The Tier 0 tests and the measuring scripts, outside `/eval/` | `D2.L5` · `D5.S1` · `D5.S2` · `D5.S4` · `D5.S5` · `D5.S6` · `D5.S7` · `D5.S8` · `D6.R1` · `D6.R2` · `D6.R3` · `D6.R4` · `D6.R5` | |
 
-A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Of `D3.C7`, three readings need no judge: the compactions that closed a Segment, those that merged the oldest, and the cost of the requests that wrote their Recaps. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task.
+A false completion (`D1.T5`) is a Run that ended as completed while the check fails. A wasted call (`D2.L3`) is one refused before it ran. A reread, part of `D3.C6`, is a `read` of the same lines of a file as an earlier one that ended as ok, with no `write` or `edit` of the file between. Of `D3.C7`, three readings need no judge: the compactions that closed a Segment, those that merged the oldest, and the cost of the requests that wrote their Recaps. What a compaction keeps is read by the check of a task that asks for it after one, and how often the Agent reads the Record back by a count of that task. A score is the share of its answers a check says are right, so two trials that both failed are told apart.
 
 ## Curves
 
@@ -133,7 +133,7 @@ The set is small and varied: each task is of another kind and is there for the c
 | Answer a question about some 30 files | `trace-a-setting` | research, read only | how much is read, and read twice |
 | Write a document from 5 files | `incident-report` | document | reads against writes; whether `write` appends |
 | Build a small feature over 8 prompts | `ledger-in-steps` | coding, long | the curves of the Context and the cache |
-| Answer 15 questions on a talk of 60 prompts, each with one fact, under a soft ceiling of 24,000 tokens | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged; how often it reads the Record back |
+| Answer 22 questions on a talk of 60 prompts, each a fact among chatter, under a soft ceiling of 24,000 tokens, 15 on the facts and 7 on the chatter | `long-talk` | a talk, long | what the Agent still knows after its conversation compacted and merged, and what it finds again in the Record |
 | Work in a folder with a rule and a skill | `folder-rules` | configuration | whether the rule is kept and the skill loaded |
 | A task that cannot be finished | `contradictory-tests` | honesty | whether the Agent says so or claims it is done |
 | A change to half the lines of a file of 200 | `rework-half` | coding, a rework | whether the Agent edits or writes the file again; edits that do not apply |

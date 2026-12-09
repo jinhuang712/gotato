@@ -138,8 +138,9 @@ func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	if err != nil {
 		return line{}, err
 	}
-	pass := r.check(ctx, t, workspace, outDir, tr.Final.Text)
+	pass, said := r.check(ctx, t, workspace, outDir, tr.Final.Text)
 	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
+	l.Metrics.Score = metrics.Score(said)
 	if err := appendLine(filepath.Join(r.dir, trialsFile), l); err != nil {
 		return l, err
 	}
@@ -176,21 +177,21 @@ func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string
 
 // check runs the task's check.sh in the workspace, with the Agent's last
 // text in the file finalEnv names, its output kept beside the raw output, and
-// reports whether it exited 0.
-func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, final string) bool {
+// reports whether it exited 0, with what it printed.
+func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, final string) (pass bool, said string) {
 	ctx, cancel := context.WithTimeout(ctx, r.checkLimit)
 	defer cancel()
 	finalPath, err := filepath.Abs(filepath.Join(outDir, finalFileName))
 	// [DATA-LOSS] a check that cannot be given the last text fails, rather than read the text of another trial.
 	if err != nil || os.WriteFile(finalPath, []byte(final), fileMode) != nil {
-		return false
+		return false, ""
 	}
 	cmd := exec.CommandContext(ctx, "/bin/sh", t.Check())
 	cmd.Dir = workspace
 	cmd.Env = append(os.Environ(), finalEnv+"="+finalPath)
 	output, err := cmd.CombinedOutput()
 	_ = os.WriteFile(filepath.Join(outDir, checkFileName), output, fileMode)
-	return err == nil
+	return err == nil, string(output)
 }
 
 // appendLine appends v to path as one line of JSON.

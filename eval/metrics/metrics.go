@@ -7,6 +7,8 @@ package metrics
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
+	"strconv"
 
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
@@ -44,6 +46,9 @@ type Result struct {
 	// ContextGrowth is the prompt tokens added per request; see
 	// ContextGrowth.
 	ContextGrowth *float64 `json:"context_growth,omitempty"`
+	// Score is the share of its answers a check says are right, for a check
+	// that counts them; see Score.
+	Score *float64 `json:"score,omitempty"`
 	// Compactions counts the compactions that closed a Segment, Merges those
 	// that merged the oldest Segments, and RecapCostUSD is what the requests
 	// that wrote their Recaps cost, which CostUSD holds too; see Compactions
@@ -85,6 +90,30 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		ToolResultShare: ToolResultShare(tr),
 		Counts:          Counts(tr.Calls, counts),
 	}
+}
+
+// scoreLine is the line a check prints to say how many of its answers are
+// right, as "score: 14/15".
+var scoreLine = regexp.MustCompile(`(?m)^score:[ \t]*(\d+)[ \t]*/[ \t]*(\d+)[ \t]*$`)
+
+// Score is the share of its answers a check says are right, from the last
+// line of its output that reads "score: <right>/<of>". A pass says whether a
+// trial did its task, and a score how much of it, which tells two trials that
+// both failed apart. It is absent for a check that prints no such line, or one
+// whose numbers make no share.
+func Score(checkOutput string) *float64 {
+	found := scoreLine.FindAllStringSubmatch(checkOutput, -1)
+	if len(found) == 0 {
+		return nil
+	}
+	last := found[len(found)-1]
+	right, errRight := strconv.Atoi(last[1])
+	of, errOf := strconv.Atoi(last[2])
+	if errRight != nil || errOf != nil || of == 0 || right > of {
+		return nil
+	}
+	share := float64(right) / float64(of)
+	return &share
 }
 
 // recapSpent is RecapCost for a trial that compacted, and absent for one

@@ -147,6 +147,35 @@ func TestACheckReadsTheLastText(t *testing.T) {
 	}
 }
 
+// A check that prints how many of its answers are right gives the trial a
+// score, whether it passes or not, and one that prints none gives no score.
+func TestACheckThatCountsGivesAScore(t *testing.T) {
+	tk := stubTask(t, t.TempDir(), "counted")
+	for script, want := range map[string]float64{
+		`echo "score: 3/4"; exit 1`: 0.75,
+		`echo "score: 4/4"`:         1,
+		`echo "3 of 4 right"`:       -1,
+	} {
+		if err := os.WriteFile(tk.Check(), []byte(script+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		r, _ := testRunner(t, &stubAdapter{final: "done"}, 10)
+		l, err := r.trial(context.Background(), tk, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch got := l.Metrics.Score; {
+		case want < 0 && got != nil:
+			t.Errorf("%s: score %v, want none", script, *got)
+		case want >= 0 && (got == nil || *got != want):
+			t.Errorf("%s: score %v, want %v", script, got, want)
+		}
+		if l.Metrics.Pass != !strings.Contains(script, "exit 1") {
+			t.Errorf("%s: pass %v", script, l.Metrics.Pass)
+		}
+	}
+}
+
 // The run starts no trial once the cost so far reaches its cap, says so,
 // and returns an error.
 func TestTheRunStopsAtItsMaxCost(t *testing.T) {
