@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
@@ -41,4 +43,29 @@ func TestACardFollowsAConversationNobodyOpened(t *testing.T) {
 	d.view = again()
 	d.until("Sort the photos")
 	quiet("in a window opened later")
+}
+
+// A person forks a whole conversation by the menu of its card, in a window
+// opened later. The fork's model is sent all that was said, and the first
+// conversation stays.
+func TestAPersonForksAWholeConversation(t *testing.T) {
+	d, again := newDay(t)
+	d.say("Sort the photos", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.Text("They are sorted by name.")
+	d.until("They are sorted by name.")
+	d.over()
+	d.app.Close()
+	d.view = again()
+	d.until("Sort the photos")
+	if err := d.tt.RightClick("Sort the photos"); err != nil {
+		t.Fatal(err)
+	}
+	d.tt.Key(0, ui.KeyF)
+	d.opened("Sort the photos (fork)")
+	d.until("They are sorted by name.")
+	d.say("Now by month", 0, ui.KeyEnter)
+	call := d.asked()
+	call.wantHolds(t, "Sort the photos", "They are sorted by name.", "Now by month")
+	call.reply <- testkit.Text("One folder for each month.")
+	d.until("One folder for each month.", "Sort the photos", "Sort the photos (fork)")
 }

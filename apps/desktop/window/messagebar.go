@@ -41,7 +41,7 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 	ui.Row().Children(func() {
 		ui.Spacer()
 		ui.Column().Group().Style(s.Align(s.End), s.MinWidth(0)).Children(func() {
-			a.userBubble(it)
+			a.userBubble(cv, it)
 			ui.Row().Children(func() {
 				ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
 					a.barTime(cv, it)

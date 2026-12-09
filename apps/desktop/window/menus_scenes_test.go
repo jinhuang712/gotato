@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -66,13 +67,13 @@ func menuScenes() []menuScene {
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
 		{"conversation", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
 		{"folder", func(t *testing.T) *ui.Tester {
 			r, _ := sideRig(t)
 			r.app.cfg.Reveal = func(string) {}
@@ -83,7 +84,10 @@ func menuScenes() []menuScene {
 		}, []string{"New conversation here N", "Open O", "Rename R", "Delete D"}},
 		{"person", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, sampledRig(t).tt, "Split chat.go so the window only draws. Keep the tests green.")
-		}, []string{"Copy C"}},
+		}, []string{"Copy C", "Edit E", "Rewind to here R", "Fork from here F"}},
+		{"queued", func(t *testing.T) *ui.Tester {
+			return rightClicked(t, newQueue(t, core.MessageSourceSteer).tt, "text of q1")
+		}, []string{"Edit E", "Remove R"}},
 		{"reply", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, sampledRig(t).tt, "The window now only draws. Session state moved to session.go, and chat.go went from 310 lines to 192.")
 		}, []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q"}},

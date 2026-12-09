@@ -75,6 +75,25 @@ func TestAQueuedMessageIsTakenBack(t *testing.T) {
 	}
 }
 
+// A right click on a queued message edits it or removes it, and one on a
+// message that interrupts opens no menu.
+func TestTheMenuOfAQueuedMessage(t *testing.T) {
+	k := newQueue(t, core.MessageSourceSteer, core.MessageSourceFollowUp, core.MessageSourceInterrupt)
+	rightClicked(t, k.tt, "text of q2")
+	k.tt.Key(0, ui.KeyE)
+	k.asked(1)
+	k.until("the text is in the composer", func() bool { return k.app.draft.Peek() == "text of q2" })
+	rightClicked(t, k.tt, "text of q1")
+	k.tt.Key(0, ui.KeyR)
+	if got := k.asked(2); got[0] != "q2" || got[1] != "q1" {
+		t.Errorf("the Daemon was asked for %q", got)
+	}
+	rightClicked(t, k.tt, "text of q3")
+	if menuOpen(k.tt) {
+		t.Error("a message that interrupts has a menu")
+	}
+}
+
 // Edit brings the files of a message back with its text.
 func TestAQueuedMessageComesBackWithItsFiles(t *testing.T) {
 	k := newQueue(t, core.MessageSourceSteer)

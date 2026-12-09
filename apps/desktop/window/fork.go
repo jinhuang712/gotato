@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -15,18 +17,34 @@ var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.
 // message, and puts that message in the composer unless the person is typing.
 // The first conversation stays as it is, and its Run goes on.
 func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
-	if a.forking {
+	a.fork(cv.id, string(it.Message), cv.problem, func() {
+		if strings.TrimSpace(a.draft.Peek()) == "" {
+			a.write(a.adopt(it.Text, it.Files))
+		}
+	})
+}
+
+// forkWhole opens a second conversation that holds all of the one given, which
+// has no Run in flight.
+func (a *App) forkWhole(id string) {
+	a.fork(id, "", a.problem, func() {})
+}
+
+// fork opens a second conversation that holds what stood in the one given
+// before a message, or all of it with none, and then runs then. Why it could
+// not goes to problem.
+func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
+	if a.cfg.Backend == nil || a.forking {
 		// [CONCURRENCY] a double click asks for one conversation, and its second click may come before the Daemon answers the first.
 		return
 	}
 	a.forking = true
-	before := string(it.Message)
 	go func() {
-		info, err := a.cfg.Backend.Fork(a.ctx, cv.id, contract.Fork{Before: before})
+		info, err := a.cfg.Backend.Fork(a.ctx, id, contract.Fork{Before: before})
 		a.cfg.Post(func() {
 			a.forking = false
 			if err != nil {
-				cv.problem.Set(err.Error())
+				problem.Set(err.Error())
 				return
 			}
 			list := a.sessions.Peek()
@@ -35,9 +53,7 @@ func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 			}
 			a.stayHere()
 			a.open(info.ID)
-			if strings.TrimSpace(a.draft.Peek()) == "" {
-				a.write(a.adopt(it.Text, it.Files))
-			}
+			then()
 		})
 	}()
 }

@@ -157,10 +157,11 @@ func TestTheArrowsEnterEscapeAndAPressOutside(t *testing.T) {
 	rightClicked(t, r.tt, "A task")
 	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyDown)
+	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
 	if got := r.tt.Clipboard(); got != "s1" || menuOpen(r.tt) {
-		t.Errorf("Enter on the second entry left the clipboard %q, menu %v", got, menuOpen(r.tt))
+		t.Errorf("Enter on the third entry left the clipboard %q, menu %v", got, menuOpen(r.tt))
 	}
 	rightClicked(t, r.tt, "A task")
 	r.tt.Key(0, ui.KeyEnd)

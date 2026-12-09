@@ -97,11 +97,19 @@ func exportName(title string) string {
 	return title + ".md"
 }
 
-// userMenu gives the person's message its menu: Copy.
-func (a *App) userMenu(bubble ui.Element, it *timeline.Item) {
+// userMenu gives the person's message its menu, which has what its bar has:
+// Copy, and for a message that started a Run, Edit, Rewind and Fork.
+func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
-	a.contextMenu(bubble, func(m *letterMenu) {
+	a.contextMenu(message, func(m *letterMenu) {
 		m.Item("Copy", ui.KeyC).OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
+		if !it.StartsRun {
+			return
+		}
+		m.Separator()
+		m.Item("Edit", ui.KeyE).Disabled(a.running()).OnClick(func() { a.editMessage(it) })
+		m.Item("Rewind to here", ui.KeyR).Disabled(a.running()).OnClick(func() { a.rewindTo(it) })
+		m.Item("Fork from here", ui.KeyF).OnClick(func() { a.forkFrom(cv, it) })
 	})
 }
 

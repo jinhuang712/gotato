@@ -33,11 +33,12 @@ func (a *App) conversationRow(it sideItem, tick *ui.Signal[int]) {
 }
 
 // rowMenu gives a conversation's card its menu: Rename, Copy the Session
-// ID, and Delete while no Run goes.
+// ID, and while no Run goes, Fork and Delete.
 func (a *App) rowMenu(row ui.Element, id string) {
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
 		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(id, false) })
+		m.Item("Fork", ui.KeyF).Disabled(a.listedRunning(id)).OnClick(func() { a.forkWhole(id) })
 		m.Item("Copy the Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
 		m.Separator()
 		m.Item("Delete the conversation", ui.KeyD).Disabled(a.listedRunning(id)).OnClick(func() { a.remove(id) })

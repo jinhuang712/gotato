@@ -189,7 +189,7 @@ Stop ends the whole Run (`Abort`). What was saved up to that point stays in the 
 
 A message sent via `Cmd/Ctrl+Enter` or `SendModeMenu` while a Run is active queues as a `FollowUp` (up to 4 messages matching Gotato Runtime's bound). Unlike `Steer`, a `FollowUp` waits without interrupting active Turns until the Run would settle, allowing queued follow-up prompts to execute cleanly in order.
 
-`QueueBar` lists every message that waits, one line each. With the pointer on a line, or the keyboard in it, 2 buttons show at its end, which the maintainer picked on a sheet on 2026-12-08 over buttons that always show:
+`QueueBar` lists every message that waits, one line each. With the pointer on a line, or the keyboard in it, 2 buttons show at its end, which the maintainer picked on a sheet on 2026-12-08 over buttons that always show. A right click on the line has them too:
 
 - **Edit** takes the message out of the queue and puts its text and its files in the composer, above what the person is typing.
 - **Remove** takes it out of the queue, and the model never reads it.
@@ -219,7 +219,7 @@ A long list takes no more room than 6 steps: it scrolls, the step under way stan
 
 ## F1.8: Go back and edit
 
-The person takes the conversation back to a message they sent earlier, and the same conversation goes on from there ([F2.10: Go back to an earlier message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)). With the pointer on the message, its buttons show under it, beside its time:
+The person takes the conversation back to a message they sent earlier, and the same conversation goes on from there ([F2.10: Go back to an earlier message](../../../docs/harness/features/F2-sessions-and-workspaces.md#f210-go-back-to-an-earlier-message)). With the pointer on the message, its buttons show under it, beside its time, and a right click on it has them too:
 
 - **Edit** puts the message's text in the composer, to be changed and sent in its place. What the composer held comes back after it.
 - **Rewind** leaves the composer as it is, and the next message takes the place of the one picked.
@@ -245,9 +245,11 @@ The maintainer picked the arrows on 2026-12-08 over a line that unfolds the earl
 
 ## F1.9: Fork a conversation
 
-A Fork button stands beside Edit and Rewind. It opens a second conversation with the history before that message, and the first stays as it is ([F2.12: Fork a conversation](../../../docs/harness/features/F2-sessions-and-workspaces.md#f212-fork-a-conversation)). The message itself is put in the composer, to be changed or sent again, unless the person was typing; nothing is sent for them. The list shows the fork under the first one's title with "(fork)" after it.
+Fork stands beside Edit and Rewind. It opens a second conversation with the history before that message, and the first stays as it is ([F2.12: Fork a conversation](../../../docs/harness/features/F2-sessions-and-workspaces.md#f212-fork-a-conversation)). The message itself is put in the composer, to be changed or sent again, unless the person was typing; nothing is sent for them. The list shows the fork under the first one's title with "(fork)" after it.
 
 Unlike Edit and Rewind it works while a Run goes, since it changes nothing in the first conversation. The maintainer decided on 2026-12-08 that the history is copied, so either conversation can be deleted, and that the window says Fork and nothing of how it is done.
+
+Fork in the right-click menu of a conversation's card copies all of it. It is off while the conversation runs, since the history then has no end to copy to.
 
 **Stories** (1):
 

@@ -34,29 +34,49 @@ func (a *App) queueBlock() {
 	})
 }
 
-// queueLine builds one queued message: its text, and when it is taken if
-// that is not the next step. With the pointer on the line or the keyboard in
-// it, Edit and Remove take the place of that note. A message that interrupts
-// has taken effect, so it has neither.
+// takesBack reports whether a queued message can still be taken back. One that
+// interrupts has taken effect.
+func takesBack(m timeline.Queued) bool { return string(m.Source) != contract.MessageInterrupt }
+
+// queueLine builds one queued message: its text and its queueEnd, and while it
+// waits its menu.
 func (a *App) queueLine(m timeline.Queued) {
 	text := contract.PlainMarks(m.Text, m.Files)
 	if text == "" {
 		text = "A message sent from another window"
 	}
-	waits := string(m.Source) != contract.MessageInterrupt
-	ui.Row().Group().Style(s.Height(queueRow), s.Gap(gapLoose+2)).Children(func() {
+	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(gapLoose+2))
+	line.Children(func() {
 		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Row().Style(s.Height(queueRow), s.NoShrink(true), s.Justify(s.End), s.MinWidth(2*barHeight)).Children(func() {
-			if note := queueNote(string(m.Source)); note != "" {
-				label := ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
-				if waits {
-					label.Style(s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0)))
-				}
+		a.queueEnd(m)
+	})
+	if takesBack(m) {
+		a.queueMenu(line, m.ID)
+	}
+}
+
+// queueMenu gives the line of a message that waits its menu: Edit and Remove.
+func (a *App) queueMenu(line ui.Element, id models.MessageID) {
+	a.contextMenu(line, func(m *letterMenu) {
+		m.Item("Edit", ui.KeyE).OnClick(func() { a.editQueued(id) })
+		m.Item("Remove", ui.KeyR).OnClick(func() { a.removeQueued(id) })
+	})
+}
+
+// queueEnd builds the end of a queued message's line: when the message is
+// taken, if that is not the next step. With the pointer on the line or the
+// keyboard in it, Edit and Remove of one that waits take the place of that note.
+func (a *App) queueEnd(m timeline.Queued) {
+	ui.Row().Style(s.Height(queueRow), s.NoShrink(true), s.Justify(s.End), s.MinWidth(2*barHeight)).Children(func() {
+		if note := queueNote(string(m.Source)); note != "" {
+			label := ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
+			if takesBack(m) {
+				label.Style(s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0)))
 			}
-			if waits {
-				a.queueButtons(m)
-			}
-		})
+		}
+		if takesBack(m) {
+			a.queueButtons(m)
+		}
 	})
 }
 
@@ -65,11 +85,19 @@ func (a *App) queueLine(m timeline.Queued) {
 func (a *App) queueButtons(m timeline.Queued) {
 	const inset = (barHeight - stepIcon) / 2
 	ui.Row().Style(s.Position(s.Absolute), s.Right(-inset), s.Top((queueRow-barHeight)/2), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		a.queueButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() {
-			a.withdraw(m.ID, func(text string) { a.takeUp(contract.SplitAttachments(text)) })
-		})
-		a.queueButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.withdraw(m.ID, func(string) {}) })
+		a.queueButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() { a.editQueued(m.ID) })
+		a.queueButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.removeQueued(m.ID) })
 	})
+}
+
+// editQueued takes a queued message back into the composer.
+func (a *App) editQueued(id models.MessageID) {
+	a.withdraw(id, func(text string) { a.takeUp(contract.SplitAttachments(text)) })
+}
+
+// removeQueued takes a queued message back for good.
+func (a *App) removeQueued(id models.MessageID) {
+	a.withdraw(id, func(string) {})
 }
 
 // queueButton builds one of the buttons of a queued message.

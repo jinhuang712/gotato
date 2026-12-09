@@ -225,6 +225,39 @@ func TestWhichMessagesCanBeGoneBackTo(t *testing.T) {
 	}
 }
 
+// A right click on a message offers what its bar does: all of it on a message
+// that started a Run, with Edit and Rewind off while one goes, and Copy alone on
+// any other.
+func TestTheMenuOfAMessage(t *testing.T) {
+	c := newChat(t)
+	c.say("first question", "first answer")
+	r := c.r
+	settle(r.tt)
+	rightClicked(t, r.tt, "first question")
+	r.tt.Key(0, ui.KeyE)
+	r.tt.Frame()
+	if got := r.app.draft.Peek(); got != "first question" || r.app.back.Peek().before != "u-first question" {
+		t.Errorf("after Edit the composer holds %q, with the pick %+v", got, r.app.back.Peek())
+	}
+	r.app.stayHere()
+	run := c.ask("second question")
+	r.tt.Advance(ended)
+	rightClicked(t, r.tt, "second question")
+	r.tt.Key(0, ui.KeyE)
+	r.tt.Key(0, ui.KeyR)
+	if !menuOpen(r.tt) || r.app.back.Peek().before != "" {
+		t.Errorf("while a Run goes the pick is %+v", r.app.back.Peek())
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	c.add(run, "one more thing", core.MessageSourceSteer)
+	r.tt.Advance(ended)
+	rightClicked(t, r.tt, "one more thing")
+	r.tt.Key(0, ui.KeyF)
+	if !menuOpen(r.tt) || r.app.forking {
+		t.Error("a message a Run took while it went can be forked from")
+	}
+}
+
 // Fork opens a second conversation from before the message, with the message
 // in the composer, also while a Run goes and once for a double click. What the
 // person was typing stays.
