@@ -103,7 +103,7 @@ func lightLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.ok, l.warn, l.bad = s.Hex("#147a43"), s.Hex("#9a5b00"), s.Hex("#c92a33")
 	l.badSoft = s.Hex("#fdeeee")
-	l.states(s.Hex("#517094"), s.Hex("#55804a"), s.Hex("#b2565b"), alphaStateLight)
+	l.states(s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f"), alphaStateLight)
 	l.parts = [...]s.Color{s.Hex("#4c5f9f"), s.Hex("#cba24e"), s.Hex("#12907a"), s.Hex("#6699d4"), s.Hex("#b25f80")}
 	l.shadow = s.RGBA(0, 0, 0, shadowLight)
 	return l
@@ -117,7 +117,7 @@ func darkLook() *look {
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.ok, l.warn, l.bad = s.Hex("#46cf85"), s.Hex("#f0b343"), s.Hex("#f47a80")
 	l.badSoft = s.Hex("#2b1517")
-	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#db888d"), alphaStateDark)
+	l.states(s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92"), alphaStateDark)
 	l.parts = [...]s.Color{s.Hex("#7183c8"), s.Hex("#b98f3c"), s.Hex("#0f8f74"), s.Hex("#5b93d3"), s.Hex("#be6a8b")}
 	l.shadow = s.RGBA(0, 0, 0, shadowDark)
 	return l

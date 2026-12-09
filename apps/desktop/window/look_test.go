@@ -41,6 +41,12 @@ func luminance(c s.Color) float64 {
 	return 0.2126*linear(c.R) + 0.7152*linear(c.G) + 0.0722*linear(c.B)
 }
 
+// contrast is how far apart two opaque colors are for the eye, from 1 to 21.
+func contrast(a, b s.Color) float64 {
+	x, y := luminance(a), luminance(b)
+	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+}
+
 // The colors of the three states are readable as small text on every ground
 // they are drawn on, in both appearances.
 func TestTheColorsOfStatesAreReadable(t *testing.T) {
@@ -48,8 +54,22 @@ func TestTheColorsOfStatesAreReadable(t *testing.T) {
 		grounds := map[string]s.Color{"the ground": l.canvas, "a block": l.fill.Over(l.canvas), "a panel": l.raised, "a problem": l.badSoft}
 		for state, ink := range map[string]s.Color{"ok": l.ok, "warn": l.warn, "bad": l.bad} {
 			for on, ground := range grounds {
-				a, b := luminance(ink), luminance(ground)
-				if got := (max(a, b) + 0.05) / (min(a, b) + 0.05); got < readable {
+				if got := contrast(ink, ground); got < readable {
+					t.Errorf("%s: %s on %s has a contrast of %.2f", name, state, on, got)
+				}
+			}
+		}
+	}
+}
+
+// The color of a conversation's state is readable as small text on the ground
+// of its card, with the pointer on the card, and on the card that is open.
+func TestTheColorsOfCardsAreReadable(t *testing.T) {
+	for name, l := range map[string]*look{"light": lightColors, "dark": darkColors} {
+		for state, c := range map[string]struct{ ink, soft s.Color }{"running": {l.running, l.runningSoft}, "done": {l.done, l.doneSoft}, "failed": {l.failed, l.failedSoft}} {
+			card := c.soft.Over(l.chrome)
+			for on, ground := range map[string]s.Color{"its card": card, "its card under the pointer": l.fill.Over(card), "the open card": l.fill2.Over(l.chrome)} {
+				if got := contrast(c.ink, ground); got < readable {
 					t.Errorf("%s: %s on %s has a contrast of %.2f", name, state, on, got)
 				}
 			}

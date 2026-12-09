@@ -23,13 +23,6 @@ const (
 	textLines  = 2
 )
 
-// The ring around the open conversation's card, in points and as a share of
-// the text color.
-const (
-	openRing  = 1.5
-	openAlpha = 0.5
-)
-
 // The sizes of the marks of the states, in points. The tick is drawn in a
 // circle, and the ring of a Run with a line of ringLine.
 const (
@@ -53,12 +46,12 @@ const (
 // iconTick is the tick in the mark of a result that is new.
 var iconTick = icon(`<path d="m4.6 8.3 2.3 2.3 4.5-4.9"/>`)
 
-// The grounds of a card. cardOpen is the card of the open conversation, and
-// overOpen and overShut what the pointer does over the open one and over any
-// other: a fill over the ground of the card's state.
+// The grounds of a card. cardOpen is the card of the open conversation, which
+// has the gray of a selected row in place of its state's color. overOpen and
+// overShut are what the pointer does over the open one and over any other: a
+// fill over the ground of the card.
 var (
-	cardOpen = style.Of(style.Background(colors.fill),
-		style.Shadow(style.BoxShadow{Spread: openRing, Color: colors.text.Alpha(openAlpha), Inset: true}))
+	cardOpen = style.Of(style.Background(colors.fill2))
 	overOpen = style.Of(style.Pressed(style.Background(colors.fill)), style.TextColor(colors.text))
 	overShut = style.Of(ground, style.TextColor(colors.text2))
 )
@@ -92,8 +85,8 @@ func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 func (a *App) isOpen(c sideCard) bool { return a.selected.Get() == c.id }
 
 // sideGround builds the ground of a card, with what fill builds on it: the
-// color of its state, which fades as the state changes, or the ring around the
-// open conversation.
+// color of its state, which fades as the state changes, or the gray of the open
+// conversation.
 func (a *App) sideGround(c sideCard, fill func()) {
 	ctx := ui.Current()
 	soft := func() style.Color { return a.stateGround(c.facts.Get().state) }
