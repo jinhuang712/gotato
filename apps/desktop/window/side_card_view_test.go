@@ -2,6 +2,7 @@ package window
 
 import (
 	"image/color"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -67,6 +68,21 @@ func TestSnapshotCards(t *testing.T) {
 	a := cardApp(t, Prefs{})
 	a.selected.Set("a1")
 	snapSide(t, "conv-open-running", a, nothing)
+	// Each folder is folded, and the failure is in one of its own.
+	folded := cardApp(t, Prefs{})
+	list := folded.sessions.Peek()
+	for i, s := range list {
+		if s.ID == "a5" {
+			list[i].Workspace = "/Users/sam/照片"
+		}
+	}
+	for _, s := range list {
+		if dir := folderOf(s, folded.cfg.Home); !slices.Contains(folded.prefs.Peek().Folded, dir) {
+			folded.toggleFold(dir)
+		}
+	}
+	folded.selected.Set("")
+	snapSide(t, "conv-folded", folded, nothing)
 	snapSide(t, "conv-panel", cardApp(t, Prefs{}), func(tt *ui.Tester) {
 		if err := tt.Click("View"); err != nil {
 			t.Fatal(err)

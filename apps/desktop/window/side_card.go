@@ -24,7 +24,9 @@ const (
 // them.
 var sideSizes = []choice{{sizeFull, "Full"}, {sizeCompact, "Compact"}, {sizeMinimal, "Minimal"}}
 
-// cardState is what a conversation's card says of it.
+// cardState is what a conversation's card says of it. A later state asks more
+// of the person than one before it, and a folded group says the latest of its
+// conversations'.
 type cardState int
 
 const (

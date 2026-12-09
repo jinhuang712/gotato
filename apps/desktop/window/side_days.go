@@ -72,13 +72,6 @@ func untilMidnight(now time.Time) time.Duration {
 	return time.Date(y, m, d+1, 0, 0, 0, 0, now.Location()).Sub(now)
 }
 
-// civilDay numbers the day of now in its zone, so that it changes at
-// midnight and at no other time.
-func civilDay(now time.Time) int {
-	y, m, d := now.Date()
-	return y*10000 + int(m)*100 + d
-}
-
 // byDate says the view shows something that depends on the day: the date
 // groups, or a filter that counts days.
 func byDate(p Prefs) bool {

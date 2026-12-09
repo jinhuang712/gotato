@@ -85,11 +85,12 @@ type sideItem struct {
 	path, name, near string
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
-	// folded, count and live describe a folded itemFolder: it holds count
-	// conversations, and live says one of them runs. count is the number of
-	// the hidden for an itemMore.
-	folded, live bool
-	count        int
+	// folded, count and state describe a folded itemFolder or itemWorkspace: it
+	// holds count conversations, and state is what it says of them. count is
+	// the number of the hidden for an itemMore.
+	folded bool
+	count  int
+	state  cardState
 	// first says the header is the list's first line, which has less room
 	// over it.
 	first bool
@@ -105,6 +106,8 @@ type listing struct {
 	home string
 	// folded holds the folders whose group is folded.
 	folded map[string]bool
+	// seen says which results the person looked at.
+	seen Prefs
 	// spaces are the named Workspaces, whose groups come before the folders'.
 	spaces []contract.WorkspaceInfo
 }
@@ -322,7 +325,9 @@ func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideI
 	}
 	if l.folded[g.dir] {
 		head.folded = true
-		head.live = slices.ContainsFunc(g.rows, func(s contract.SessionInfo) bool { return s.Running })
+		for _, s := range g.rows {
+			head.state = max(head.state, stateOf(s, l.seen, l.now))
+		}
 		return []sideItem{head}
 	}
 	lines := []sideItem{head}

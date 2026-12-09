@@ -73,8 +73,7 @@ func (a *App) folderHead(it sideItem, top float32) {
 
 // folderLine builds what a folder's header shows: its icon, its name, and
 // the name of its parent when another folder has the same name. A folded
-// group shows a chevron after them, and at its end how many conversations it
-// holds, or the mark of a Run when one of them goes.
+// group shows a chevron after them, and its foldedEnd.
 func (a *App) folderLine(it sideItem) {
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
 		ui.Icon(iconFolder).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
@@ -91,14 +90,12 @@ func (a *App) folderLine(it sideItem) {
 	})
 }
 
-// foldedEnd builds the end of a folded header, which gives its place to the
-// plus while the header is under the pointer or the keyboard.
+// foldedEnd builds the end of a folded header: the mark of what its
+// conversations say, as their cards have it, and how many there are. It gives
+// its place to the plus while the header is under the pointer or the keyboard.
 func (a *App) foldedEnd(it sideItem) {
-	ui.Row().Style(style.NoShrink(true), style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
-		if it.live {
-			a.liveDot()
-			return
-		}
+	ui.Row().Style(style.NoShrink(true), style.Gap(headGap), style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
+		a.stateMark(it.state)
 		ui.Text(strconv.Itoa(it.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true))
 	})
 }

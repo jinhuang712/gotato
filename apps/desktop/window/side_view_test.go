@@ -189,8 +189,8 @@ func TestSideHeaderFolds(t *testing.T) {
 	}
 }
 
-// A folded group with a conversation that runs shows the mark of a Run in
-// place of the count.
+// A folded group with a conversation that runs shows the mark of a Run beside
+// the count.
 func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
@@ -198,8 +198,8 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r.app.sessions.Set(list)
 	r.app.toggleFold(alphaDir)
 	settle(r.tt)
-	if r.shows("2") {
-		t.Errorf("a folded group with a Run shows its count: %q", r.tt.Texts())
+	if !r.shows("2") {
+		t.Errorf("a folded group with a Run shows no count: %q", r.tt.Texts())
 	}
 	if !r.shows("Running") {
 		t.Errorf("a folded group with a Run shows no mark: %q", r.tt.Texts())

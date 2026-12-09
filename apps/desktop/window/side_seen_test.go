@@ -131,6 +131,26 @@ func TestANewResultGrowsOldByTheClock(t *testing.T) {
 	}
 }
 
+// A folded group shows the mark of a result nobody looked at beside its count,
+// until its 7 days end.
+func TestAFoldedGroupShowsANewResult(t *testing.T) {
+	a := cardApp(t, Prefs{})
+	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", Workspace: "/Users/sam/照片", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
+	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
+	tt.Advance(snapSettle)
+	marked := func() bool {
+		_, ok := tt.Find(cardWords[cardDone])
+		return ok
+	}
+	if !marked() || !tt.HasExactText("1") || tt.HasExactText("One") {
+		t.Fatalf("the window shows %q", tt.Texts())
+	}
+	tt.Advance(newFor)
+	if marked() || !tt.HasExactText("1") {
+		t.Errorf("after 7 days the window shows %q", tt.Texts())
+	}
+}
+
 // What the window keeps stays small: a deleted conversation and a result past
 // 7 days are forgotten, and a list that did not arrive forgets nothing.
 func TestSeenResultsAreForgotten(t *testing.T) {

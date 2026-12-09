@@ -14,13 +14,13 @@ import (
 // grouped, ordered and filtered by the person's choices, which the list
 // follows at once. The list is virtual, so a person with thousands of
 // conversations has only the rows in view made. The ages it shows follow the
-// clock: tick changes as the next age under an hour changes and as a new result
-// grows old, and today as the day does.
+// clock: tick changes as the next age under an hour changes, as a new result
+// grows old, and as the day does.
 func (a *App) conversations() {
-	tick, today := ui.NewSignal(0), ui.NewSignal(civilDay(a.cfg.Now()))
-	a.followClock(tick, today)
+	tick := ui.NewSignal(0)
+	a.followClock(tick)
 	a.unfoldOpen()
-	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(today)) }, slices.Equal[[]sideItem])
+	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, slices.Equal[[]sideItem])
 	ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
 		a.sideRow(it, tick)
 	}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(1))
@@ -39,23 +39,23 @@ func placed(items []sideItem) []sideItem {
 }
 
 // sideLines is the lines of the list as the view and the clock say. A binding
-// that calls it follows the Sessions, the view and the day. The open
+// that calls it follows the Sessions, the view and the clock. The open
 // conversation is read only while a filter is on, since only then does it
 // change the lines.
-func (a *App) sideLines(today *ui.Signal[int]) []sideItem {
-	today.Get()
+func (a *App) sideLines(tick *ui.Signal[int]) []sideItem {
+	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), spaces: a.spaces.list.Get().Workspaces}
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), seen: p, spaces: a.spaces.list.Get().Workspaces}
 	if l.show != showAll {
 		l.keep = a.selected.Get()
 	}
 	return arrange(a.sessions.Get(), l)
 }
 
-// followClock moves tick on as the next age of a row under an hour changes and
-// as a new result grows old, and today as the day changes while the view counts
-// days. It waits for nothing while there is none of these.
-func (a *App) followClock(tick, today *ui.Signal[int]) {
+// followClock moves tick on as the next age of a row under an hour changes, as
+// a new result grows old, and as the day changes while the view counts days. It
+// waits for nothing while there is none of these.
+func (a *App) followClock(tick *ui.Signal[int]) {
 	c := ui.Current()
 	starts := ui.NewMemoFunc(a.runStarts, slices.Equal[[]time.Time])
 	cancel := func() {}
@@ -79,10 +79,7 @@ func (a *App) followClock(tick, today *ui.Signal[int]) {
 		if at.IsZero() {
 			return
 		}
-		cancel = c.After(at.Sub(a.cfg.Now()), func() {
-			tick.Set(tick.Peek() + 1)
-			today.Set(civilDay(a.cfg.Now()))
-		})
+		cancel = c.After(at.Sub(a.cfg.Now()), func() { tick.Set(tick.Peek() + 1) })
 	})
 }
 

@@ -20,9 +20,7 @@ const (
 	// right in every row.
 	rowHeight = 30
 	rowPad    = 10
-	// dotSize is the size of the mark of a folded group with a Run, and sideGap
-	// the room between New conversation and the view button.
-	dotSize = 6
+	// sideGap is the room between New conversation and the view button.
 	sideGap = 2
 )
 
@@ -185,16 +183,6 @@ func (a *App) keepRename(text string) {
 			a.cfg.Post(func() { a.problem.Set(err.Error()) })
 		}
 	}()
-}
-
-// liveDot builds the mark of a folded group with a Run: a dot that pulses as
-// the live line of a Run does, painting itself so that it builds nothing.
-func (a *App) liveDot() {
-	ink := a.look.text2
-	ui.Box().Style(style.Width(dotSize), style.Height(dotSize), style.NoShrink(true)).Label("Running").Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(r, ink.Alpha(pulseAt(p.Now())), dotSize/2)
-		pulseNext(p)
-	})
 }
 
 // remove deletes a conversation that has no Run in flight, and closes it

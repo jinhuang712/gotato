@@ -12,7 +12,7 @@ import (
 
 // linesAs writes the lines of a list as words: a header in brackets, with
 // the parent folder after its name when it has one, a plus sign and the count
-// when folded and a star when one of them runs; a row as its ID, with a bar
+// when folded with the mark of what it says; a row as its ID, with a bar
 // and the folder under its title when it takes two lines; and the line of the
 // hidden ones in parentheses.
 func linesAs(items []sideItem) string {
@@ -25,10 +25,7 @@ func linesAs(items []sideItem) string {
 				head += " " + it.near
 			}
 			if it.folded {
-				head += fmt.Sprintf(" +%d", it.count)
-				if it.live {
-					head += "*"
-				}
+				head += fmt.Sprintf(" +%d", it.count) + map[cardState]string{cardRunning: "*", cardDone: "!", cardFailed: "!!"}[it.state]
 			}
 			out = append(out, "["+head+"]")
 		case itemMore:
@@ -256,8 +253,33 @@ func TestSideUntilMidnight(t *testing.T) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
-	if a, b := civilDay(time.Date(2026, 3, 4, 23, 59, 0, 0, ny)), civilDay(time.Date(2026, 3, 5, 0, 0, 0, 0, ny)); a == b {
-		t.Errorf("the day did not change at midnight: %d", a)
+}
+
+// A folded group says what asks for the person most: a failure they did not
+// look at, then such a result, then that a conversation runs. What they looked
+// at says nothing.
+func TestAFoldedGroupSaysWhatIsNew(t *testing.T) {
+	session := func(id string, last *contract.LastRun) contract.SessionInfo {
+		return contract.SessionInfo{ID: id, Workspace: "/h/x", UpdatedAt: fixedNow, Last: last}
+	}
+	runs := contract.SessionInfo{ID: "runs", Workspace: "/h/x", Running: true}
+	done, failed := session("done", lastRun("completed", time.Hour)), session("failed", lastRun("failed", time.Hour))
+	seen := session("seen", lastRun("failed", 2*time.Hour))
+	p := tracking()
+	p.Seen = map[string]time.Time{"seen": seen.Last.EndedAt}
+	for _, c := range []struct {
+		want string
+		list []contract.SessionInfo
+	}{
+		{"[x +1]", []contract.SessionInfo{seen}},
+		{"[x +2*]", []contract.SessionInfo{seen, runs}},
+		{"[x +2!]", []contract.SessionInfo{runs, done}},
+		{"[x +3!!]", []contract.SessionInfo{failed, done, runs}},
+	} {
+		got := linesAs(arrange(c.list, listing{group: groupFolder, now: fixedNow, home: "/h", folded: map[string]bool{"/h/x": true}, seen: p}))
+		if got != c.want {
+			t.Errorf("the group is %s, want %s", got, c.want)
+		}
 	}
 }
 
