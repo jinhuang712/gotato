@@ -434,7 +434,7 @@ The front page promises pluggable extensions and hot reload: a developer adds a 
 
 Sub-agents and helper Sessions share one process and its pools, which is where a light harness pays off most.
 
-**Delivers** (7):
+**Delivers** (8):
 
 - [F2.9: Multi-agent orchestration](../features/F2-sessions-and-workspaces.md#f29-multi-agent-orchestration), whose tests come before the tools.
 - The discussion [Which work a sub-agent takes, and how it stays easy to use](TODO.md#p2discussion-which-work-a-sub-agent-takes-and-how-it-stays-easy-to-use), settled before those tests.
@@ -443,6 +443,7 @@ Sub-agents and helper Sessions share one process and its pools, which is where a
 - [F2.8: Self-reporting sessions](../features/F2-sessions-and-workspaces.md#f28-self-reporting-sessions): a lifecycle beyond running and idle, and the timeline of `update_session` once the runtime's [I3](../../runtime/plan/ISSUES.md#i3-support-mid-run-custom-application-events-or-metadata-updates-in-record) persists mid-Run events.
 - [F2.6: Many Sessions at once](../features/F2-sessions-and-workspaces.md#f26-many-sessions-at-once), with the pools shared.
 - The idea [Agents that watch a conversation in the background](TODO.md#p2idea-agents-that-watch-a-conversation-in-the-background).
+- The search across conversations as a tool of the Agent, over [F2.16: Search the conversations](../features/F2-sessions-and-workspaces.md#f216-search-the-conversations), which the maintainer placed after the window's 0.1 on 2026-12-09; the search of a Session's own Segments is the Agent's already.
 
 **Exit criteria** (2):
 
