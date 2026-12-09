@@ -17,8 +17,9 @@ func TestSettingsActionsOpenTheirPaths(t *testing.T) {
 		nth                  int
 		wantOpen, wantReveal string
 	}{
-		{pageAdvanced, "Open the conversations folder", 0, "/Users/sam/.gotato/sessions", ""},
-		{pageAdvanced, "Open the logs folder", 0, "/Users/sam/.gotato/logs", ""},
+		{pageAbout, "Open", 0, "/Users/sam/.gotato/sessions", ""},
+		{pageAbout, "Open", 1, "/Users/sam/.gotato/logs", ""},
+		{pageAbout, "Open", 2, "/Users/sam/.config/gotato", ""},
 	}
 	for _, tc := range cases {
 		var opened, revealed []string
@@ -59,33 +60,16 @@ func TestTheModelsMenuOpensItsFiles(t *testing.T) {
 
 // With no way to open a path, no row offers to.
 func TestSettingsHideActionsItCannotDo(t *testing.T) {
-	a := settingsApp(pageAdvanced, new([]string), new([]string))
+	a := settingsApp(pageAbout, new([]string), new([]string))
 	a.cfg.OpenPath, a.cfg.Reveal = nil, nil
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
 	if !slices.Contains(tt.Texts(), "Logs") {
-		t.Fatalf("the Advanced page is not open: %q", tt.Texts())
+		t.Fatalf("the About page is not open: %q", tt.Texts())
 	}
 	for _, n := range tt.AccessAll() {
-		if n.Role == ui.RoleButton && strings.HasPrefix(n.Name, "Open the") {
+		if n.Role == ui.RoleButton && n.Name == "Open" {
 			t.Errorf("the page offers an action it cannot do: %q", n.Name)
-		}
-	}
-}
-
-// What keeps the Daemon alive is counted in words, and nothing is said of
-// what is not there.
-func TestKeptAlive(t *testing.T) {
-	for _, tc := range []struct {
-		windows, working, background int
-		want                         string
-	}{
-		{1, 0, 0, "1 window"},
-		{2, 1, 3, "2 windows, 1 conversation at work, 3 background tasks"},
-		{0, 0, 0, "Nothing. It stops soon"},
-	} {
-		if got := keptAlive(tc.windows, tc.working, tc.background); got != tc.want {
-			t.Errorf("keptAlive(%d, %d, %d) = %q, want %q", tc.windows, tc.working, tc.background, got, tc.want)
 		}
 	}
 }

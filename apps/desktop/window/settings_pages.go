@@ -1,9 +1,7 @@
 package window
 
 import (
-	"fmt"
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -51,26 +49,20 @@ func (a *App) skillRow(sk contract.SkillInfo, from, path string) {
 	}, a.fileActions(sk.Path)...)
 }
 
-// daemonPage says how the Daemon stands and where it keeps its files. It is
+// aboutPage says which version runs and where the app keeps its files: the
+// conversations, the logs and the configuration, each of which opens. It is
 // made anew as the Daemon's status changes.
-func (a *App) daemonPage() {
+func (a *App) aboutPage() {
 	ui.Dynamic(func() {
 		st := a.status.Get()
-		a.group("process", func() {
-			a.settingRow("process", "Process ID", func() {
-				a.value(fmt.Sprint(st.PID)).Style(style.FontFeatures("tnum"))
-			})
+		a.group("about", func() {
 			if st.Version != "" {
 				a.settingRow("version", "Version", func() { a.value(st.Version).Style(style.FontFeatures("tnum")) })
 			}
-			a.settingRow("socket", "Socket", func() { a.pathValue(st.Socket) })
-			a.settingRow("alive", "Kept alive by", func() { a.value(keptAlive(st.Leases.Clients, st.Leases.Runs, st.Leases.Tasks)) })
-		})
-		a.group("files", func() {
 			sessions, logs := dataPath(st.DataDir, sessionsDir), dataPath(st.DataDir, logsDir)
-			a.settingRow("sessions", "Conversations", func() { a.pathValue(sessions) }, a.openAction("Open the conversations folder", sessions)...)
-			a.settingRow("logs", "Logs", func() { a.pathValue(logs) }, a.openAction("Open the logs folder", logs)...)
-			a.settingRow("config", "Configuration", func() { a.pathValue(a.globalDir()) })
+			a.settingRow("sessions", "Conversations", func() { a.pathValue(sessions) }, a.openAction("Open", sessions)...)
+			a.settingRow("logs", "Logs", func() { a.pathValue(logs) }, a.openAction("Open", logs)...)
+			a.settingRow("config", "Configuration", func() { a.pathValue(a.globalDir()) }, a.openAction("Open", a.globalDir())...)
 		})
 	})
 }
@@ -82,29 +74,4 @@ func dataPath(dir, name string) string {
 		return ""
 	}
 	return filepath.Join(dir, name)
-}
-
-// keptAlive says what keeps the Daemon running: the windows open on it, the
-// tasks it works on and those in the background.
-func keptAlive(windows, working, background int) string {
-	var parts []string
-	for _, p := range []struct {
-		n         int
-		one, many string
-	}{
-		{windows, "window", "windows"},
-		{working, "conversation at work", "conversations at work"},
-		{background, "background task", "background tasks"},
-	} {
-		switch {
-		case p.n == 1:
-			parts = append(parts, "1 "+p.one)
-		case p.n > 1:
-			parts = append(parts, fmt.Sprintf("%d %s", p.n, p.many))
-		}
-	}
-	if len(parts) == 0 {
-		return "Nothing. It stops soon"
-	}
-	return strings.Join(parts, ", ")
 }

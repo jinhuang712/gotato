@@ -30,16 +30,16 @@ const (
 
 // The pages of the Settings view, in order: the models and when their
 // conversations compact, how the window looks, what its keys do, and the
-// Daemon.
+// version with the folders the app keeps.
 const (
 	pageModels = iota
 	pageAppearance
 	pageKeymap
-	pageAdvanced
+	pageAbout
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Appearance", "Keymap", "Advanced"}
+var settingsPages = []string{"Models", "Appearance", "Keymap", "About"}
 
 // The sizes of the sections of a page, in points.
 const (
@@ -71,7 +71,7 @@ func (a *App) sectionsOf(page int) []settingsSection {
 	case pageKeymap:
 		return []settingsSection{{key: "keymap", body: a.shortcutsPage}}
 	default:
-		return []settingsSection{{"daemon", iconDaemon, "Daemon", a.daemonPage}}
+		return []settingsSection{{key: "about", body: a.aboutPage}}
 	}
 }
 
