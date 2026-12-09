@@ -29,7 +29,7 @@ Roadmap
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
 │   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in, a search
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
-│   ├── 🟨 CP11: Settings — an MCP page, rules and skills edited in the window
+│   ├── 🟨 CP11: Settings — an MCP section, rules and skills edited in the window
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 │   ├── 🟨 CP12: The look of the window — zoom, Appearance, icons on the notices, the logo, the prototype pages
 │   ├── 🟨 CP4: The window on a lit screen — one sitting before the release: menus, an input method, motion, the desktop apps beside it
@@ -267,15 +267,15 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person changes what the agent may use without editing a file by hand. The MCP page follows the harness's CP9: MCP servers.
+A person changes what the agent may use without editing a file by hand. The MCP section follows the harness's CP9: MCP servers.
 
 **Delivers** (5):
 
 - [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09.
-- [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP page.
+- [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): an MCP section of Agent.
 - The web search in Settings: a key for a search service, and the search turned off, which are two files today.
 - Rules and skills read and changed in the window, a skill turned on or off among it, with the folder on disk still one click away.
-- ✅ The Compaction page and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
+- ✅ Compaction in Settings and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
 
 **Exit criteria** (1):
 

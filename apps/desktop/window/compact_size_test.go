@@ -100,7 +100,7 @@ func TestASuggestedSizeIsPutAway(t *testing.T) {
 func TestSuggestionsAreTurnedOff(t *testing.T) {
 	r := newRig(t)
 	r.daemon.sizes = suggestedFor("model-a")
-	r.app.settingsPage.Set(pageCompaction)
+	r.app.settingsPage.Set(pageModels)
 	r.app.settingsShown.Set(true)
 	r.tt.Frame()
 	r.until("the sizes show", func() bool { return r.shows("Compacted past 400k") })
@@ -126,7 +126,7 @@ func TestSuggestionsAreTurnedOff(t *testing.T) {
 func TestTheCompactionPageChangesASize(t *testing.T) {
 	r := newRig(t)
 	r.daemon.sizes = suggestedFor("model-a")
-	r.app.settingsPage.Set(pageCompaction)
+	r.app.settingsPage.Set(pageModels)
 	r.app.settingsShown.Set(true)
 	r.tt.Frame()
 	r.until("the sizes show", func() bool {
@@ -169,7 +169,7 @@ func TestSnapshotSuggestedSize(t *testing.T) {
 }
 
 func TestSnapshotCompactionPage(t *testing.T) {
-	a := settingsApp(pageCompaction, new([]string), new([]string))
+	a := settingsApp(pageModels, new([]string), new([]string))
 	a.sizes.now.Set(suggestedFor("anthropic/claude-opus-5-5"))
 	snap(t, "settings-compaction-sizes", snapWidth, snapHeight, a.View)
 }

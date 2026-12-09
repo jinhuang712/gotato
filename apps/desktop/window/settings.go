@@ -31,19 +31,53 @@ const (
 	pageTitle = 20
 )
 
-// The pages of the Settings view, in order.
+// The pages of the Settings view, in order: the models and when their
+// conversations compact, what the Agent is given, how the window looks and
+// what its keys do, and the Daemon.
 const (
 	pageModels = iota
-	pageCompaction
-	pageRules
-	pageSkills
-	pageAppearance
-	pageShortcuts
-	pageDaemon
+	pageAgent
+	pageGeneral
+	pageAdvanced
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Compaction", "Rules", "Skills", "Appearance", "Shortcuts", "Daemon"}
+var settingsPages = []string{"Models", "Agent", "General", "Advanced"}
+
+// The sizes of the sections of a page, in points.
+const (
+	// settingsSectionGap is the room between two sections of a page.
+	settingsSectionGap = 40
+	// settingsHeadGap is the room under a section's head, over the inset of
+	// its first row, and settingsHeadLead the room over the first head,
+	// under the page's title.
+	settingsHeadGap  = 4
+	settingsHeadLead = 14
+)
+
+// settingsSection is a part of a page of Settings: its icon and name over
+// the groups body builds.
+type settingsSection struct {
+	key  string
+	icon *ui.SVG
+	name string
+	body func()
+}
+
+// sectionsOf are the sections of page, an index of settingsPages. The
+// Models page holds its models above them.
+func (a *App) sectionsOf(page int) []settingsSection {
+	switch page {
+	case pageModels:
+		return []settingsSection{{"compaction", iconCompaction, "Compaction", a.compactionPage}}
+	case pageAgent:
+		return []settingsSection{{"rules", iconRules, "Rules", a.rulesPage}, {"skills", iconSkills, "Skills", a.skillsPage}}
+	case pageGeneral:
+		return []settingsSection{{"appearance", iconTheme, "Appearance", a.appearancePage}, {"shortcuts", iconKeys, "Shortcuts", a.shortcutsPage}}
+	default:
+		return []settingsSection{{"daemon", iconDaemon, "Daemon", a.daemonPage}}
+	}
+}
 
 // settings builds the Settings view: the page that is open, in a column
 // over the whole width beside the sidebar, which lists the pages. Escape
@@ -79,14 +113,36 @@ func (a *App) settingsPageView(page int) {
 		a.settingsColumn(ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0))).Children(func() {
 			a.pageTitle(page)
 			a.modelsPage()
+			a.sections(page).Style(s.NoShrink(true), s.Margin(settingsSectionGap, 0, 0, 0))
 		})
 		return
 	}
 	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 		a.settingsColumn(ui.Column()).Children(func() {
 			a.pageTitle(page)
-			ui.Column().Style(s.Gap(settingsGroupGap)).Children(func() { a.settingsPageBody(page) })
+			a.sections(page).Style(s.Margin(settingsHeadLead, 0, 0, 0))
 		})
+	})
+}
+
+// sections builds the sections of page, an index of settingsPages, one
+// under the other.
+func (a *App) sections(page int) ui.Element {
+	return ui.Column().Style(s.Gap(settingsSectionGap)).Children(func() {
+		for _, sec := range a.sectionsOf(page) {
+			ui.Column().Key(sec.key).Children(func() {
+				a.sectionHead(sec)
+				ui.Column().Style(s.Gap(settingsGroupGap)).Children(sec.body)
+			})
+		}
+	})
+}
+
+// sectionHead builds the head of a section: its icon and its name.
+func (a *App) sectionHead(sec settingsSection) {
+	ui.Row().Style(s.Gap(gapTight), s.Align(s.Center), s.Padding(0, 0, settingsHeadGap, 0)).Children(func() {
+		ui.Icon(sec.icon).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(a.look.text2))
+		ui.Text(sec.name).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
 	})
 }
 
@@ -105,24 +161,6 @@ func (a *App) pageTitle(page int) {
 // the room under a page's title takes off so the title and the first row
 // keep settingsTitleGap between them.
 const settingsRowInset = settingRowPad
-
-// settingsPageBody builds the groups of page, an index of settingsPages.
-func (a *App) settingsPageBody(page int) {
-	switch page {
-	case pageCompaction:
-		a.compactionPage()
-	case pageRules:
-		a.rulesPage()
-	case pageSkills:
-		a.skillsPage()
-	case pageAppearance:
-		a.appearancePage()
-	case pageShortcuts:
-		a.shortcutsPage()
-	default:
-		a.daemonPage()
-	}
-}
 
 // rowAction is a quiet button at the end of a row.
 type rowAction struct {

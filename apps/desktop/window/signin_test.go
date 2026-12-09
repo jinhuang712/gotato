@@ -294,7 +294,7 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	}
 	more()
 	r.until("the last answer", func() bool { _, timed := r.tt.NextTimer(); return timed })
-	r.app.settingsPage.Set(pageRules)
+	r.app.settingsPage.Set(pageAgent)
 	r.tt.Frame()
 	if _, timed := r.tt.NextTimer(); timed {
 		t.Error("on another page a question is still due")

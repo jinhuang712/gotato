@@ -11,7 +11,7 @@ The configuration is plain files on disk, which the harness reads ([F4: Configur
 
 ## F4.6: Settings view
 
-Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Settings and Config Pages](../specs/UIUX.md#settings-and-config-pages-s6)), the view takes the sidebar for its pages, each beside its icon under `‹ Settings`, and the conversation's place for the page. It renders 7 config pages backed strictly by disk files and live RCU snapshots: `Models & Providers`, `Compaction`, `Rules & Instructions`, `Skills (SKILL.md)`, `MCP Servers & Resources` (with live connection and RCU drain counts), `Daemon & Storage` (PID, Unix socket, leases, `30m` `Set Aside` threshold, graceful restart), and `Appearance & Shortcuts`.
+Anchored to the bottom-left `⚙ Settings` trigger or `⌘,` ([UIUX.md → Settings and Config Pages](../specs/UIUX.md#settings-and-config-pages-s6)), the view takes the sidebar for its pages, each beside its icon under `‹ Settings`, and the conversation's place for the page. It renders 4 pages backed strictly by disk files and live RCU snapshots, grouped by what they change, and a page holds its sections, each under its icon and name: `Models`, the providers and their models, with `Compaction`; `Agent`, with `Rules`, `Skills (SKILL.md)` and `MCP` (with live connection and RCU drain counts, not built); `General`, with `Appearance` and `Shortcuts`; and `Advanced`, with the Daemon (PID, Unix socket, leases, `30m` `Set Aside` threshold, graceful restart).
 
 Appearance draws each choice of the window's look as a segmented control whose ways are a mark and a name: a half-filled circle, a sun and a moon for the theme, an `A` at three sizes for the text, and two marks of lines for long code lines, which scroll or wrap.
 
@@ -20,9 +20,9 @@ A window that starts with nothing connected opens on Models, once. The page offe
 The harness works out which size best balances cost and compactions for the person's conversations with a model ([F4.7: A suggested size to compact at](../../../docs/harness/features/F4-configuration.md#f47-a-suggested-size-to-compact-at)), and the window suggests it in two places:
 
 - **A hint over the composer** asks, in an open conversation at rest, whether to compact at that size, and says in percent what it would have changed in cost, time and compactions. One click takes it. Put away, it does not come back for that model.
-- **The Compaction page** shows the size of each model, takes a suggested one or gives the default back, and says how many compactions a suggestion still needs. Its switch turns the suggestions off; they are on by default.
+- **Compaction, under Models,** shows the size of each model, takes a suggested one or gives the default back, and says how many compactions a suggestion still needs. Its switch turns the suggestions off; they are on by default.
 
-The window asks for a suggestion when a Run ends, at most once an hour, and when the page opens, so it costs nothing at start.
+The window asks for a suggestion when a Run ends, at most once an hour, and when Models opens, so it costs nothing at start.
 
 The window zooms whole, as a page does: `⌘=` and `⌘−` step it from 80% to 200%, `⌘0` brings it back to its size, the View menu has the same three, and the zoom is kept with the Appearance choices. A zoom is not a mere enlargement. It leaves the content fewer points, and the window makes room as it does when it is small:
 

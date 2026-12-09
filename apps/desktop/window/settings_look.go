@@ -58,7 +58,7 @@ func (a *App) appearancePage() {
 	size := func(p *Prefs) *string { return &p.TextSize }
 	a.group("appearance", func() {
 		a.lookChoice("theme", "Theme", lookWays{[]string{"System", "Light", "Dark"}, a.prefIs(themes, theme), a.prefTo(themes, theme),
-			iconMark(pageIcons[pageAppearance], iconSun, iconMoon)})
+			iconMark(iconTheme, iconSun, iconMoon)})
 		a.lookChoice("size", "Text size", lookWays{[]string{"Small", "Default", "Large"}, a.prefIs(textSizes, size), a.prefTo(textSizes, size), sizeMark})
 		a.lookChoice("wrap", "Long code lines", lookWays{[]string{"Scroll", "Wrap"}, a.wraps, a.wrapTo, iconMark(iconScroll, iconWrap)})
 	})

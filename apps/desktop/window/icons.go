@@ -38,13 +38,15 @@ var (
 	iconSort      = icon(`<path d="M5 3v10M2.8 10.8 5 13l2.2-2.2M11 13V3M8.8 5.2 11 3l2.2 2.2"/>`)
 )
 
-// The icons of the pages of Settings, in the order of settingsPages.
-var pageIcons = [...]*ui.SVG{
-	icon(`<path d="M8 2.3 13.2 5.1v5.8L8 13.7 2.8 10.9V5.1z"/><path d="M2.8 5.1 8 7.9l5.2-2.8M8 7.9v5.8"/>`),
-	icon(`<path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10"/>`),
-	icon(`<path d="M4.2 2.5h5.1L12 5.2v8.3H4.2z"/><path d="M6.5 7.6h3.2M6.5 10.2h3.2"/>`),
-	icon(`<path d="m3 13 6.2-6.2"/><path d="M11.4 2.4v3.2M9.8 4h3.2M13 8.3v2M12 9.3h2"/>`),
-	icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`),
-	icon(`<rect x="1.9" y="4" width="12.2" height="8.6" rx="2"/><path d="M4.9 7h.01M8 7h.01M11.1 7h.01M5.6 9.9h4.8"/>`),
-	icon(`<rect x="2.5" y="2.8" width="11" height="4.4" rx="1.5"/><rect x="2.5" y="8.8" width="11" height="4.4" rx="1.5"/><path d="M5 5h.01M5 11h.01"/>`),
-}
+// The icons of Settings: of the sections of its pages, and of its pages, in
+// the order of settingsPages.
+var (
+	iconModels     = icon(`<path d="M8 2.3 13.2 5.1v5.8L8 13.7 2.8 10.9V5.1z"/><path d="M2.8 5.1 8 7.9l5.2-2.8M8 7.9v5.8"/>`)
+	iconCompaction = icon(`<path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10"/>`)
+	iconRules      = icon(`<path d="M4.2 2.5h5.1L12 5.2v8.3H4.2z"/><path d="M6.5 7.6h3.2M6.5 10.2h3.2"/>`)
+	iconSkills     = icon(`<path d="m3 13 6.2-6.2"/><path d="M11.4 2.4v3.2M9.8 4h3.2M13 8.3v2M12 9.3h2"/>`)
+	iconTheme      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`)
+	iconKeys       = icon(`<rect x="1.9" y="4" width="12.2" height="8.6" rx="2"/><path d="M4.9 7h.01M8 7h.01M11.1 7h.01M5.6 9.9h4.8"/>`)
+	iconDaemon     = icon(`<rect x="2.5" y="2.8" width="11" height="4.4" rx="1.5"/><rect x="2.5" y="8.8" width="11" height="4.4" rx="1.5"/><path d="M5 5h.01M5 11h.01"/>`)
+	pageIcons      = [...]*ui.SVG{iconModels, iconAgent, iconSettings, iconDaemon}
+)
