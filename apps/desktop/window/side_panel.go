@@ -79,7 +79,7 @@ func (a *App) viewButton() {
 		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) })
 	b.OnClick(func() { open.Set(!open.Peek()) })
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
+		a.floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
 			for _, v := range viewSettings {
 				a.viewField(v)
 			}
@@ -97,7 +97,7 @@ func (a *App) viewField(v viewSetting) {
 	ui.Column().Key(v.title).Style(style.Gap(viewFields)).Children(func() {
 		a.label(v.title)
 		seg := ui.SegmentedBase(chosen)
-		seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusControl), style.Background(a.look.fill)).Label(v.title).Children(func() {
+		seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Label(v.title).Children(func() {
 			for i, c := range v.choices {
 				a.effortSegment(seg.Segment(), c.label, func() bool { return chosen.Get() == i })
 			}

@@ -233,7 +233,7 @@ func (a *App) outlineTicks(o *outline) {
 		})
 	})
 	ui.PopoverBase(lines, o.open, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(s.Padding(panelPad), s.Width(outlineWidth), outlineMotion).OnHover(hover)
+		a.floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(outlineWidth), outlineMotion).OnHover(hover)
 		a.outlineList(o)
 	}, ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: panelGap})
 }
@@ -275,7 +275,7 @@ func (a *App) outlineList(o *outline) {
 	list := ui.List(o.asked.Get, func(in int) int { return in }, func(in int, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
 		ui.ButtonBase().Key("outline-"+o.index.Peek().messages[in]).
-			Style(s.Width(s.Fill), s.Height(menuRow), s.Padding(0, menuPad), s.Radius(radiusControl-2), s.FontSize(sizeUI), s.TextColor(a.look.text2), rowGround,
+			Style(s.Width(s.Fill), s.Height(menuRow), s.Padding(0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text2), rowGround,
 				s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)), s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
 			FocusRing(false).OnClick(func() { o.goTo(row.Index()) }).
 			Children(func() {

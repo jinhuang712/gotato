@@ -43,7 +43,7 @@ func (a *App) modelButton() {
 		a.modelOpen.Set(!a.modelOpen.Peek())
 	})
 	ui.PopoverBase(b, a.modelOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
+		a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		a.modelPanel()
 	})
@@ -161,7 +161,7 @@ const menuPad = 10
 // menuRow builds one row of a panel: a label, with a check mark at its end
 // while marked, when marked is given.
 func (a *App) menuRow(key, label string, marked func() bool) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusControl-2), style.FontSize(sizeUI), style.TextColor(a.look.text), rowGround).FocusRing(false).
+	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), style.FontSize(sizeUI), style.TextColor(a.look.text), rowGround).FocusRing(false).
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose)).Children(func() {
 				ui.Text(label).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
@@ -180,7 +180,7 @@ func (a *App) menuRow(key, label string, marked func() bool) ui.Element {
 func (a *App) efforts(efforts []string) {
 	chosen := ui.NewSignal(max(0, slices.Index(efforts, ui.Untrack(a.effort))))
 	seg := ui.SegmentedBase(chosen)
-	seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusControl), style.Background(a.look.fill)).Label("Effort").Children(func() {
+	seg.Group.Style(style.Width(style.Fill), style.Padding(2), style.Radius(radiusPick+2), style.Background(a.look.fill)).Label("Effort").Children(func() {
 		for i, e := range efforts {
 			a.effortSegment(seg.Segment(), effortName(e), func() bool { return chosen.Get() == i })
 		}
@@ -196,11 +196,11 @@ func (a *App) efforts(efforts []string) {
 // thumb while chosen says so; the thumb slides to it from the one chosen
 // before.
 func (a *App) effortSegment(seg ui.Element, name string, chosen func() bool) {
-	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(menuRow-4), style.Radius(radiusControl-2), style.Align(style.Center), style.Justify(style.Center),
+	seg.Style(style.Width(0), style.Grow(1), style.MaxLines(1), style.Height(menuRow-4), style.Radius(radiusPick), style.Align(style.Center), style.Justify(style.Center),
 		style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.Checked(style.TextColor(a.look.text))).
 		Children(func() {
 			ui.Show(chosen, func() {
-				ui.Box().Key("thumb").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusControl-2), style.Background(a.look.raised),
+				ui.Box().Key("thumb").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0), style.Bottom(0), style.Radius(radiusPick), style.Background(a.look.raised),
 					style.Shadow(style.BoxShadow{Spread: hairline, Color: a.look.line2}), style.ZIndex(-1), thumbMotion)
 			})
 			ui.Text(name).Style(style.SingleLine(true))

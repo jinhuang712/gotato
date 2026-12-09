@@ -352,7 +352,7 @@ func (a *App) cardButton(card ui.Reader[CardPref]) {
 		beside = ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: panelGap}
 	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(s.Padding(panelPad), s.Width(detailsWidth))
+		a.floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(detailsWidth))
 		face.details(open)
 	}, beside)
 }

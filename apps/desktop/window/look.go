@@ -9,6 +9,11 @@ import (
 const (
 	// radiusControl rounds a button, a row and a small block.
 	radiusControl = 10
+	// radiusPanel rounds what opens over the window from a click: a menu, a
+	// list to pick from, the details of a card. radiusPick rounds a row of it,
+	// which is so low that radiusControl would make its highlight a pill.
+	radiusPanel = 7
+	radiusPick  = 4
 	// radiusBlock rounds a block that holds several lines.
 	radiusBlock = 14
 	// radiusBubble rounds the person's message.

@@ -10,9 +10,7 @@ import (
 // The sizes of a menu's letters, in points: the least room between the
 // longest label and the letter at the end of its row, the room the row keeps
 // between its parts, the width of the column the letters stand in, so that
-// they line up, and the width of the column of marks. menuPanelRadius and
-// menuRowRadius are its corners, tighter than a control's: a row is so low that
-// a control's corners would make its highlight a pill.
+// they line up, and the width of the column of marks.
 const (
 	menuLetterGap   = 24
 	menuRowGap      = 8
@@ -22,8 +20,6 @@ const (
 	menuPanelPad    = 4
 	menuPanelEdge   = 1
 	menuPlaceGap    = 4
-	menuPanelRadius = 7
-	menuRowRadius   = 4
 )
 
 // The look of a menu: its panel, a row and the highlight of the row with the
@@ -32,10 +28,10 @@ const (
 // at a row's end, which takes the text's color while its row has the focus.
 // letterOff is a row that cannot be chosen.
 var (
-	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(menuPanelRadius),
+	letterPanel = s.Of(s.Padding(menuPanelPad), s.MinWidth(menuWidth), s.Overflow(s.Scroll), s.Radius(radiusPanel),
 		s.Background(colors.raised), s.BorderWidth(menuPanelEdge), s.BorderColor(s.Palette.Border),
 		s.Shadow(s.BoxShadow{Y: menuShadowDrop, Blur: menuShadowBlur, Color: s.RGBA(0, 0, 0, menuShadowInk)}))
-	letterRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(menuRowGap), s.Padding(menuRowPadY, menuRowPadX), s.MinHeight(menuRowMinH), s.Radius(menuRowRadius),
+	letterRow = s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(menuRowGap), s.Padding(menuRowPadY, menuRowPadX), s.MinHeight(menuRowMinH), s.Radius(radiusPick),
 		s.Focused(s.Background(colors.fill2)))
 	letterLine = s.Of(s.Height(1), s.NoShrink(true), s.Background(s.Palette.Border), s.Margin(menuLineGap, menuRowPadX))
 	letterMark = s.Of(s.FontSize(sizeCaption), s.TextColor(s.Palette.TextMuted), s.Width(menuLetterWidth), s.TextAlign(s.Center), s.NoShrink(true),

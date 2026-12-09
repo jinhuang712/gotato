@@ -47,7 +47,7 @@ func (a *App) placeButton() {
 	})
 	b.OnClick(func() { a.spaces.pickOpen.Set(!a.spaces.pickOpen.Peek()) })
 	ui.PopoverBase(b, a.spaces.pickOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
+		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
 		ui.Dynamic(a.placeRows)
 	})
 }
@@ -140,7 +140,7 @@ func (a *App) placeActions() ui.Element {
 // muted color when the place has one, and a check mark at the end while it
 // is the place in use.
 func (a *App) placeRow(key string, p pickRow) ui.Element {
-	return ui.ButtonBase().Key(key).Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusControl-2), s.FontSize(sizeUI), s.TextColor(a.look.text), rowGround).FocusRing(false).
+	return ui.ButtonBase().Key(key).Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text), rowGround).FocusRing(false).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
 				ui.Icon(p.icon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.TextColor(a.look.text2))

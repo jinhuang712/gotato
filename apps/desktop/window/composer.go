@@ -204,7 +204,7 @@ func (a *App) sendMenu() {
 		Style(s.When(a.sendOpen, s.Background(a.look.fill))).
 		OnClick(func() { a.sendOpen.Set(!a.sendOpen.Peek()) })
 	ui.PopoverBase(b, a.sendOpen, func(panel ui.Element) {
-		a.floating(panel, radiusBlock).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
+		a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
 			line := a.menuLine("way-"+way.kind, way.label, way.keys)
@@ -222,7 +222,7 @@ func (a *App) sendMenu() {
 // menuLine builds one row of a menu: a label, and a muted note at its end.
 func (a *App) menuLine(key, label, note string) ui.Element {
 	return ui.ButtonBase().Key(key).FocusRing(false).
-		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusControl-2), s.FontSize(sizeUI), s.TextColor(a.look.text), rowGround).
+		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text), rowGround).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
 				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
