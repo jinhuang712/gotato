@@ -147,11 +147,11 @@ func TestTheStreamMenus(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Advance(snapSettle)
-	r.choose("Ran", "Copy the command")
+	r.choose(sampleCommand, "Copy the command")
 	if got := r.tt.Clipboard(); !strings.HasPrefix(got, "cd apps/desktop && go test -race") {
 		t.Errorf("Copy the command gave %q", got)
 	}
-	r.choose("Ran", "Copy the output")
+	r.choose(sampleCommand, "Copy the output")
 	if got := r.tt.Clipboard(); !strings.HasPrefix(got, "ok  \tgotato/apps/desktop/window") {
 		t.Errorf("Copy the output gave %q", got)
 	}

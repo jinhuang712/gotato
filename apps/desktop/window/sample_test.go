@@ -37,6 +37,10 @@ func fact(id, text string, facts map[string]string) *testkit.FakeTool {
 	return tool
 }
 
+// sampleCommand is the command the sample Run runs: short enough for its tool
+// line to show it whole.
+const sampleCommand = "cd apps/desktop && go test -race ./window/... && golangci-lint run ./..."
+
 // sampleTools are fakes of the harness's tools with the facts the real ones
 // write.
 func sampleTools() []models.Tool {
@@ -74,7 +78,7 @@ func sampleScripts(t *testing.T) []testkit.Script {
 			call(t, "c4", contract.ToolEdit, contract.EditArgs{Path: "apps/desktop/window/chat.go"})),
 		testkit.ToolCalls(
 			call(t, "c5", contract.ToolUpdateSession, steps(contract.StepDone, contract.StepDone, contract.StepInProgress)),
-			call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "cd apps/desktop && go test -race ./window/... ./client/... ./timeline/... ./harness/... && golangci-lint run ./... && echo checked"})),
+			call(t, "c6", contract.ToolBash, contract.BashArgs{Command: sampleCommand})),
 		testkit.Text(sampleReply),
 	}
 }

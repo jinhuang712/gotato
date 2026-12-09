@@ -97,7 +97,7 @@ func menuScenes() []menuScene {
 				t.Fatal(err)
 			}
 			r.tt.Advance(snapSettle)
-			return rightClicked(t, r.tt, "Ran")
+			return rightClicked(t, r.tt, sampleCommand)
 		}, []string{"Copy the command C", "Copy the output O"}},
 		{"card", func(t *testing.T) *ui.Tester {
 			return rightClicked(t, newCardRig(t).tt, "Context card")

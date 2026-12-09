@@ -55,7 +55,7 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 	if tool == nil || tool.State != timeline.ToolFailed {
 		t.Fatalf("the call's line is %+v, want a failed call", tool)
 	}
-	for _, want := range []string{"Ran", "sleep 60", "Interrupted."} {
+	for _, want := range []string{"sleep 60", "Interrupted."} {
 		if !r.shows(want) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}

@@ -102,7 +102,7 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(tt)
-	for _, want := range []string{"Ran", "gofmt -w core", "137 changed", filesTitle, "137", "file001.go", "gotato/core"} {
+	for _, want := range []string{"gofmt -w core", "137 changed", filesTitle, "137", "file001.go", "gotato/core"} {
 		if !tt.HasExactText(want) {
 			t.Errorf("the window does not show %q: %q", want, tt.Texts())
 		}
