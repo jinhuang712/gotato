@@ -1,0 +1,291 @@
+// Package mcppool keeps the MCP servers the person names in contract.MCPFile,
+// one ToolSet each, shared by every Session of the Daemon. A Session never
+// owns one.
+//
+// The file is compared when a Run is admitted (Pin), with no watcher and no
+// reload command. A Run holds the servers from its admission to its end, so a
+// server it may use is neither stopped nor closed under it.
+// A definition that did not change keeps its ToolSet, and its connection or
+// process, across a change of the file; one that changed or left is retired:
+// no new Run gets it, and it closes once nothing holds it. A server starts on
+// its first use and stops once no Run held it for a while; the next Run starts
+// it again. A server that fails to start or to answer fails no Run: the Run
+// goes on without its tools, and the Pool keeps the error for the list.
+//
+// Only the person's global file is read, never one in a folder a Session works
+// in, so a cloned repository cannot make the Daemon start a command. The
+// values of env and headers never appear in an answer or an error text.
+package mcppool
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/jinhuang712/gotato/adapters/mcp"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// idleGrace is how long a server no Run holds stays started. A person reads a
+// reply and writes the next prompt in this time, and a server started again
+// costs its start: a package download for some, seconds for most.
+const idleGrace = 10 * time.Minute
+
+// Config says where the file lives.
+type Config struct {
+	// Dir is the person's configuration directory, which holds
+	// contract.MCPFile. Empty names no server and refuses every change.
+	Dir string
+}
+
+// Pool is the MCP servers of a Daemon. It is safe for concurrent use.
+type Pool struct {
+	path string
+	// grace is idleGrace; a test shortens it. connect bounds one connect and
+	// listing; zero is the adapter's default.
+	grace   time.Duration
+	connect time.Duration
+
+	// writing keeps one change of the file at a time.
+	//
+	// [CONCURRENCY] each writer reads the file, changes it and writes it whole; two at once would lose one change.
+	writing sync.Mutex
+
+	mu sync.Mutex
+	// version changes whenever the ToolSets a new Run gets do.
+	version  uint64
+	defs     map[string]contract.MCPServer
+	problems []string
+	// live are the servers a new Run gets, by name; open are those not
+	// closed yet, retired ones included; leases are the holds of the Runs in
+	// flight.
+	live   map[string]*server
+	open   map[*server]struct{}
+	leases map[*lease]struct{}
+	closed bool
+}
+
+// lease is one Run's hold on the servers.
+type lease struct {
+	servers []*server
+	once    sync.Once
+}
+
+// New returns a Pool over cfg. It reads nothing until it is asked.
+func New(cfg Config) *Pool {
+	p := &Pool{
+		grace: idleGrace,
+		defs:  map[string]contract.MCPServer{}, live: map[string]*server{},
+		open: map[*server]struct{}{}, leases: map[*lease]struct{}{},
+	}
+	if cfg.Dir != "" {
+		dir, err := filepath.Abs(cfg.Dir)
+		if err != nil {
+			dir = cfg.Dir
+		}
+		p.path = filepath.Join(dir, contract.MCPFile)
+	}
+	return p
+}
+
+// connectTimeout bounds one connect and listing.
+func (p *Pool) connectTimeout() time.Duration {
+	if p.connect > 0 {
+		return p.connect
+	}
+	return mcp.DefaultConnectTimeout
+}
+
+// Current compares the file and returns the ToolSets a new Run gets, sorted
+// by name, and a version that changes whenever they do. A server whose
+// definition changed or left is retired. It holds nothing: a Run is admitted
+// with Pin.
+func (p *Pool) Current() ([]models.ToolSet, uint64) {
+	file := readFile(p.path)
+	p.mu.Lock()
+	sets, version, closing := p.reconcileLocked(file)
+	p.mu.Unlock()
+	closeAll(closing)
+	return sets, version
+}
+
+// Pin is Current for a Run being admitted: it also holds the ToolSets it
+// returns, and every server made after it, so none stops or closes under the
+// Run until release, which may be called more than once. Release it once the
+// Run settles.
+func (p *Pool) Pin() (sets []models.ToolSet, version uint64, release func()) {
+	file := readFile(p.path)
+	p.mu.Lock()
+	sets, version, closing := p.reconcileLocked(file)
+	l := p.hold()
+	p.mu.Unlock()
+	closeAll(closing)
+	return sets, version, func() { l.once.Do(func() { p.release(l) }) }
+}
+
+// reconcileLocked takes in the file as read, retires what changed, makes what
+// is new, and returns the ToolSets a new Run gets, their version, and the
+// ToolSets to close outside the lock. The caller holds mu.
+func (p *Pool) reconcileLocked(file parsed) ([]models.ToolSet, uint64, []*mcp.ToolSet) {
+	p.defs, p.problems = file.servers, file.problems
+	closing, retired := p.retireChanged(file.servers)
+	added := p.startNew(file.servers)
+	if retired || added {
+		p.version++
+	}
+	sets := make([]models.ToolSet, 0, len(p.live))
+	for _, name := range slices.Sorted(maps.Keys(p.live)) {
+		sets = append(sets, p.live[name])
+	}
+	return sets, p.version, closing
+}
+
+// closeAll closes each ToolSet of sets that is there.
+func closeAll(sets []*mcp.ToolSet) {
+	for _, set := range sets {
+		closeSet(set)
+	}
+}
+
+// retireChanged retires each live server whose definition changed, left the
+// file or was turned off, and returns the ToolSets of those nothing holds, to
+// close outside the lock. The caller holds mu.
+func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp.ToolSet, changed bool) {
+	for name, s := range p.live {
+		if def, ok := defs[name]; ok && same(def, s.def) {
+			continue
+		}
+		s.retired, changed = true, true
+		delete(p.live, name)
+		closing = append(closing, s.settle())
+	}
+	return closing, changed
+}
+
+// startNew makes the server of each definition that is on and has none, not
+// started yet, and reports whether it made any. The caller holds mu.
+func (p *Pool) startNew(defs map[string]contract.MCPServer) (added bool) {
+	if p.closed {
+		return false
+	}
+	for name, def := range defs {
+		if def.Disabled || p.live[name] != nil {
+			continue
+		}
+		s := p.newServer(def)
+		p.live[name], p.open[s], added = s, struct{}{}, true
+		// [LIVENESS] a Run in flight builds its Session from its Agent as that Agent is registered when the Run starts, which an admission after this change may have done with the new server, so every open hold takes it too.
+		for l := range p.leases {
+			l.servers = append(l.servers, s)
+			s.holders++
+		}
+	}
+	return added
+}
+
+// hold takes a lease on every live server. The caller holds mu.
+func (p *Pool) hold() *lease {
+	l := &lease{}
+	for _, s := range p.live {
+		s.holders++
+		s.stopIdle()
+		l.servers = append(l.servers, s)
+	}
+	p.leases[l] = struct{}{}
+	return l
+}
+
+// release ends a hold, and closes the retired servers nothing holds then.
+func (p *Pool) release(l *lease) {
+	var closing []*mcp.ToolSet
+	p.mu.Lock()
+	delete(p.leases, l)
+	for _, s := range l.servers {
+		s.holders--
+		closing = append(closing, s.settle())
+	}
+	p.mu.Unlock()
+	closeAll(closing)
+}
+
+// List compares the file and lists its servers by name, with how each stands,
+// the file's problems and its path.
+func (p *Pool) List() contract.MCPServerList {
+	p.Current()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	list := contract.MCPServerList{Servers: []contract.MCPServerInfo{}, Problems: slices.Clone(p.problems), Path: p.path}
+	for _, name := range slices.Sorted(maps.Keys(p.defs)) {
+		list.Servers = append(list.Servers, p.info(p.defs[name]))
+	}
+	return list
+}
+
+// infoOf compares the file and answers how one server stands.
+func (p *Pool) infoOf(name string) (contract.MCPServerInfo, error) {
+	p.Current()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	def, ok := p.defs[name]
+	if !ok {
+		return contract.MCPServerInfo{}, fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
+	}
+	return p.info(def), nil
+}
+
+// info is how a server stands. The caller holds mu.
+func (p *Pool) info(def contract.MCPServer) contract.MCPServerInfo {
+	out := contract.MCPServerInfo{
+		Name: def.Name, Kind: kindOf(def), Command: def.Command, Args: slices.Clone(def.Args), URL: def.URL,
+		EnvNames: slices.Sorted(maps.Keys(def.Env)), HeaderNames: slices.Sorted(maps.Keys(def.Headers)),
+		Disabled: def.Disabled, State: contract.MCPStateOff,
+	}
+	if s := p.live[def.Name]; s != nil {
+		out.State, out.Error, out.Tools = s.state, s.errText, slices.Clone(s.known)
+	}
+	return out
+}
+
+// Check compares the file, connects the server and lists its tools now,
+// bounded by the connect timeout, and answers how it stands. A server that is
+// turned off starts nothing. A server no Run holds stops after the grace
+// period.
+func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, error) {
+	p.Current()
+	p.mu.Lock()
+	s := p.live[name]
+	p.mu.Unlock()
+	if s != nil {
+		// [FAILURE-CLASS] a server that fails is answered as failed, with its error, not as a failed request.
+		_, _ = s.Tools(ctx)
+	}
+	return p.infoOf(name)
+}
+
+// Close closes every server, retired ones included. The Pool gives no tools
+// afterwards.
+func (p *Pool) Close() error {
+	p.mu.Lock()
+	p.closed = true
+	var sets []*mcp.ToolSet
+	for s := range p.open {
+		s.stopIdle()
+		if s.set != nil {
+			sets = append(sets, s.set)
+		}
+		s.set, s.tools = nil, nil
+	}
+	p.open = map[*server]struct{}{}
+	p.live = map[string]*server{}
+	p.mu.Unlock()
+	var errs []error
+	for _, set := range sets {
+		errs = append(errs, set.Close())
+	}
+	return errors.Join(errs...)
+}

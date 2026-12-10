@@ -1,0 +1,382 @@
+package mcppool
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// The environment that makes the test binary a stdio MCP server: serverEnv
+// turns it on, logEnv names the file it notes its start and its exit in, and
+// tagEnv is a word its echo tool answers with, so a test tells two
+// definitions apart.
+const (
+	serverEnv = "GOTATO_MCPPOOL_SERVER"
+	logEnv    = "GOTATO_MCPPOOL_LOG"
+	tagEnv    = "GOTATO_MCPPOOL_TAG"
+)
+
+// waitFor is how long a test polls for a state before it fails.
+const waitFor = 5 * time.Second
+
+// TestMain lets the test binary be the stdio MCP server of the tests.
+func TestMain(m *testing.M) {
+	if os.Getenv(serverEnv) != "" {
+		note("start")
+		err := echoServer(os.Getenv(tagEnv)).Run(context.Background(), &sdk.StdioTransport{})
+		note("exit")
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
+
+// note appends a line to the server's log.
+func note(line string) {
+	f, err := os.OpenFile(os.Getenv(logEnv), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString(line + "\n")
+	_ = f.Close()
+}
+
+// echoServer is an MCP server with one tool, echo, that answers with its text
+// and tag.
+func echoServer(tag string) *sdk.Server {
+	server := sdk.NewServer(&sdk.Implementation{Name: "echo", Version: "1"}, nil)
+	schema := map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}}
+	server.AddTool(&sdk.Tool{Name: "echo", Description: "Echo the text.\nMore words.", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: schema},
+		func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+			var args struct {
+				Text string `json:"text"`
+			}
+			_ = json.Unmarshal(req.Params.Arguments, &args)
+			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "echo: " + args.Text + " (" + tag + ")"}}}, nil
+		})
+	return server
+}
+
+// stdio is the entry of a stdio server run by the test binary, which notes
+// its start and exit in log.
+func stdio(tag, log string) map[string]any {
+	return map[string]any{
+		"command": os.Args[0],
+		"args":    []string{"-test.run=^$"},
+		"env":     map[string]string{serverEnv: "1", logEnv: log, tagEnv: tag},
+	}
+}
+
+// writeServers writes the file with these servers.
+func writeServers(t *testing.T, dir string, servers map[string]any) {
+	t.Helper()
+	writeRaw(t, dir, map[string]any{"mcpServers": servers})
+}
+
+// writeRaw writes doc as the file.
+func writeRaw(t *testing.T, dir string, doc any) {
+	t.Helper()
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, contract.MCPFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// lines counts the lines of a server's log that say what.
+func lines(t *testing.T, log, what string) int {
+	t.Helper()
+	raw, err := os.ReadFile(log)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(string(raw), what+"\n")
+}
+
+// newPool is a Pool over dir, closed when the test ends.
+func newPool(t *testing.T, dir string) *Pool {
+	t.Helper()
+	p := New(Config{Dir: dir})
+	t.Cleanup(func() { _ = p.Close() })
+	return p
+}
+
+// admit is a Run's admission: it returns the ToolSets it pinned and the
+// release of the pin.
+func admit(p *Pool) ([]models.ToolSet, func()) {
+	sets, _, release := p.Pin()
+	return sets, release
+}
+
+// named finds the ToolSet of a server among sets.
+func named(t *testing.T, sets []models.ToolSet, name string) models.ToolSet {
+	t.Helper()
+	for _, set := range sets {
+		if set.Spec().Name == name {
+			return set
+		}
+	}
+	t.Fatalf("no ToolSet %s among %d", name, len(sets))
+	return nil
+}
+
+// echo calls the echo tool of set with text and returns its answer, or the
+// error.
+func echo(set models.ToolSet, text string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	tools, err := set.Tools(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, tool := range tools {
+		if tool.Spec().ID != "echo" {
+			continue
+		}
+		args, _ := json.Marshal(map[string]string{"text": text})
+		result, err := tool.Execute(ctx, models.ToolUse{CallID: "c1", ToolID: "echo", Arguments: args}, nil)
+		if err != nil {
+			return "", err
+		}
+		if result.Status != models.ToolResultStatusOK {
+			return "", errors.New(models.TextOf(models.Message{Parts: result.Content}))
+		}
+		return models.TextOf(models.Message{Parts: result.Content}), nil
+	}
+	return "", errors.New("no echo tool")
+}
+
+// mustEcho calls echo and fails the test on an error.
+func mustEcho(t *testing.T, set models.ToolSet, text string) string {
+	t.Helper()
+	got, err := echo(set, text)
+	if err != nil {
+		t.Fatalf("echo %q: %v", text, err)
+	}
+	return got
+}
+
+// eventually fails the test when ok does not hold within waitFor.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(waitFor)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// info finds one server in the list.
+func info(t *testing.T, p *Pool, name string) contract.MCPServerInfo {
+	t.Helper()
+	for _, s := range p.List().Servers {
+		if s.Name == name {
+			return s
+		}
+	}
+	t.Fatalf("no server %s in the list", name)
+	return contract.MCPServerInfo{}
+}
+
+// Two Runs share one server: one more Run starts no process.
+func TestTwoRunsShareOneProcess(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	writeServers(t, dir, map[string]any{"fix": stdio("a", log)})
+	p := newPool(t, dir)
+	first, release := admit(p)
+	if got := mustEcho(t, named(t, first, "fix"), "one"); got != "echo: one (a)" {
+		t.Errorf("first echo = %q", got)
+	}
+	second, releaseSecond := admit(p)
+	if named(t, first, "fix") != named(t, second, "fix") {
+		t.Error("a second Run got another ToolSet of the same server")
+	}
+	mustEcho(t, named(t, second, "fix"), "two")
+	if got := lines(t, log, "start"); got != 1 {
+		t.Errorf("the server started %d times, want 1", got)
+	}
+	release()
+	releaseSecond()
+	if got := info(t, p, "fix"); got.State != contract.MCPStateConnected || len(got.Tools) != 1 || got.Tools[0].Description != "Echo the text." {
+		t.Errorf("info = %+v, want connected with its one tool", got)
+	}
+}
+
+// A changed definition counts at the next Run; the Run in flight keeps the
+// old connection, which closes only after it settles.
+func TestChangedServerCountsAtTheNextRun(t *testing.T) {
+	dir, oldLog, newLog := t.TempDir(), filepath.Join(t.TempDir(), "old"), filepath.Join(t.TempDir(), "new")
+	writeServers(t, dir, map[string]any{"fix": stdio("old", oldLog)})
+	p := newPool(t, dir)
+	before, version, release := p.Pin()
+	mustEcho(t, named(t, before, "fix"), "x")
+
+	writeServers(t, dir, map[string]any{"fix": stdio("new", newLog)})
+	after, changed, releaseAfter := p.Pin()
+	defer releaseAfter()
+	if changed == version {
+		t.Error("the version did not change with the definition")
+	}
+	if got := mustEcho(t, named(t, after, "fix"), "y"); got != "echo: y (new)" {
+		t.Errorf("the next Run's echo = %q, want the new definition's", got)
+	}
+	if got := mustEcho(t, named(t, before, "fix"), "z"); got != "echo: z (old)" {
+		t.Errorf("the Run in flight's echo = %q, want the old definition's", got)
+	}
+	if got := lines(t, oldLog, "exit"); got != 0 {
+		t.Fatalf("the old server exited while a Run held it")
+	}
+	release()
+	eventually(t, "the old server's exit", func() bool { return lines(t, oldLog, "exit") == 1 })
+	if _, err := echo(named(t, before, "fix"), "late"); err == nil {
+		t.Error("a retired server still answered after its last Run settled")
+	}
+	if got := lines(t, oldLog, "start"); got != 1 {
+		t.Errorf("the retired server started %d times, want 1", got)
+	}
+}
+
+// A server added while a Run is in flight is held by that Run too, since the
+// Run may build its Session from the Agent the next admission registered: it
+// is not closed under the Run when it is removed again.
+func TestServerAddedDuringARunIsHeldByIt(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	writeServers(t, dir, map[string]any{})
+	p := newPool(t, dir)
+	_, release := admit(p)
+	writeServers(t, dir, map[string]any{"late": stdio("late", log)})
+	sets, _ := p.Current()
+	late := named(t, sets, "late")
+	mustEcho(t, late, "1")
+	writeServers(t, dir, map[string]any{})
+	if sets, _ := p.Current(); len(sets) != 0 {
+		t.Errorf("a removed server is still given: %d ToolSets", len(sets))
+	}
+	if got := mustEcho(t, late, "2"); got != "echo: 2 (late)" {
+		t.Errorf("echo = %q", got)
+	}
+	release()
+	eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
+}
+
+// A server whose definition did not change keeps its process when another
+// entry changes.
+func TestUnchangedServerIsNotRestarted(t *testing.T) {
+	dir, logA, logB := t.TempDir(), filepath.Join(t.TempDir(), "a"), filepath.Join(t.TempDir(), "b")
+	writeServers(t, dir, map[string]any{"a": stdio("a", logA), "b": stdio("b", logB)})
+	p := newPool(t, dir)
+	before, release := admit(p)
+	mustEcho(t, named(t, before, "a"), "1")
+	release()
+	writeServers(t, dir, map[string]any{"a": stdio("a", logA), "b": stdio("b2", logB)})
+	after, release := admit(p)
+	defer release()
+	if named(t, before, "a") != named(t, after, "a") {
+		t.Error("the unchanged server got a new ToolSet")
+	}
+	mustEcho(t, named(t, after, "a"), "2")
+	if starts, exits := lines(t, logA, "start"), lines(t, logA, "exit"); starts != 1 || exits != 0 {
+		t.Errorf("the unchanged server started %d times and exited %d, want 1 and 0", starts, exits)
+	}
+}
+
+// A server that fails to start fails no Run, and shows failed with its error.
+func TestFailingServerFailsNoRun(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	writeServers(t, dir, map[string]any{"bad": map[string]any{"command": filepath.Join(dir, "no-such-server")}, "fix": stdio("a", log)})
+	p := newPool(t, dir)
+	sets, release := admit(p)
+	defer release()
+	options := []core.SessionOption{core.WithModel(testkit.NewFakeModel(testkit.Text("done")))}
+	for _, set := range sets {
+		options = append(options, core.WithToolSet(set))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	defer cancel()
+	session, err := core.NewSession(ctx, options...)
+	if err != nil {
+		t.Fatalf("NewSession: %v", err)
+	}
+	result, err := session.Prompt(ctx, models.UserMessage("hi"))
+	if err != nil || result.Status != core.RunStatusCompleted {
+		t.Fatalf("the Run = %v, %v; want completed", result.Status, err)
+	}
+	mustEcho(t, named(t, sets, "fix"), "still")
+	bad := info(t, p, "bad")
+	if bad.State != contract.MCPStateFailed || bad.Error == "" {
+		t.Errorf("bad = %+v, want failed with its error", bad)
+	}
+	checked, err := p.Check(ctx, "bad")
+	if err != nil || checked.State != contract.MCPStateFailed || checked.Error == "" {
+		t.Errorf("Check(bad) = %+v, %v; want failed with its error", checked, err)
+	}
+}
+
+// A disabled server gives no tools and starts no process, not even when
+// checked.
+func TestDisabledServerGivesNoTools(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	entry := stdio("a", log)
+	entry["disabled"] = true
+	writeServers(t, dir, map[string]any{"off": entry})
+	p := newPool(t, dir)
+	if sets, _ := p.Current(); len(sets) != 0 {
+		t.Errorf("a disabled server gave %d ToolSets", len(sets))
+	}
+	if got := info(t, p, "off"); got.State != contract.MCPStateOff || !got.Disabled {
+		t.Errorf("off = %+v, want off", got)
+	}
+	checked, err := p.Check(context.Background(), "off")
+	if err != nil || checked.State != contract.MCPStateOff {
+		t.Errorf("Check(off) = %+v, %v; want off", checked, err)
+	}
+	if got := lines(t, log, "start"); got != 0 {
+		t.Errorf("a disabled server started %d times", got)
+	}
+}
+
+// A server no Run held for the grace period stops, and the next Run starts it
+// again; a server a Run holds does not stop.
+func TestIdleServerStopsAndStartsAgain(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	writeServers(t, dir, map[string]any{"fix": stdio("a", log)})
+	p := newPool(t, dir)
+	p.grace = 50 * time.Millisecond
+	sets, release := admit(p)
+	mustEcho(t, named(t, sets, "fix"), "1")
+	time.Sleep(4 * p.grace)
+	if got := lines(t, log, "exit"); got != 0 {
+		t.Fatal("a server a Run holds stopped")
+	}
+	release()
+	eventually(t, "the idle stop", func() bool { return lines(t, log, "exit") == 1 })
+	if got := info(t, p, "fix"); got.State != contract.MCPStateIdle || len(got.Tools) != 1 {
+		t.Errorf("after the idle stop = %+v, want idle with its tools known", got)
+	}
+	again, release := admit(p)
+	defer release()
+	mustEcho(t, named(t, again, "fix"), "2")
+	if got := lines(t, log, "start"); got != 2 {
+		t.Errorf("the server started %d times, want 2", got)
+	}
+}
