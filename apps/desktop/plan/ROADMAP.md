@@ -219,13 +219,14 @@ A person sees what the Agent did and what came back, follows its progress, and c
 
 A person keeps many conversations, starts a small one in one step, finds an old one, and works in the folder they choose.
 
-**Delivers** (8):
+**Delivers** (9):
 
 - [F2.2: Session list](../features/F2-sessions-and-workspaces.md#f22-session-list)
 - ✅ [F2.15: Workspaces in the window](../features/F2-sessions-and-workspaces.md#f215-workspaces-in-the-window), since 2026-12-09; offscreen alone.
 - [F2.7: A quick Session for a small job](../features/F2-sessions-and-workspaces.md#f27-a-quick-session-for-a-small-job), with [How a quick Session for a small job starts](TODO.md#p2discussion-how-a-quick-session-for-a-small-job-starts).
 - ✅ A conversation leaves the window's memory once it neither shows nor runs, since 2026-12-08.
 - [How the left sidebar shows the folders](TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders)
+- ✅ Cards that open at `Full`, pin to a group at the top and shrink to fit, a folded group's line of marks and days that fold, since 2026-12-10; offscreen alone, and end to end on a real Daemon with a fake model for what a card says.
 - ✅ [F2.17: Search in the window](../features/F2-sessions-and-workspaces.md#f217-search-in-the-window), since 2026-12-09; offscreen alone, and end to end on a real Daemon with a fake model.
 - ✅ Sessions that leave memory and come back whole, through the harness's CP15: Upgrades and idle Sessions, met on 2026-12-08.
 - ✅ The measure of a long stay, `TestMeasureLongStay`, played on 2026-12-08.

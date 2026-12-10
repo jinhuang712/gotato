@@ -14,7 +14,15 @@ A Session is one conversation running inside the Harness Daemon. This group cove
 
 ## F2.2: Session list
 
-The left sidebar lists the conversations, grouped by the folder they work in, each as a card with its title and age. The card of a running conversation says what it does now and how many of its steps are done, also when the person never opened it. One that finished or failed says what it came to, in a color of its own, until the person looks at it or 7 days passed; there is nothing to mark as done. A folded group says so for the conversations in it. The cards have three sizes. Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. A panel groups them by date or not at all instead, sorts them, and hides those that do not run or are older than 7 or 30 days. What is open is in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
+The left sidebar lists the conversations, grouped by the folder they work in, each as a card with its title and age. The card of a running conversation says what it does now and how many of its steps are done, also when the person never opened it. One that finished or failed says what it came to, in a color of its own, until the person looks at it or 7 days passed; there is nothing to mark as done. A folded group says so for the conversations in it, each state in its mark. The cards have three sizes and open on the fullest. Selecting any conversation attaches the center reading column; if that Session was `Set Aside`, the Daemon loads its Record transparently from disk. A panel groups them by date or not at all instead, sorts them, and hides those that do not run or are older than 7 or 30 days. What is open is in [TODO.md](../plan/TODO.md#p2discussion-how-the-left-sidebar-shows-the-folders).
+
+Since 2026-12-10 the sidebar has three more parts, as the maintainer asked:
+
+- **Pinned:** `Pin` in a conversation's menu moves its card to a group at the top, where it shows once with the name of its folder, and `Unpin` sends it back. The group orders itself by what the cards say, and holds its order while the pointer moves over the list. A pin is the window's, kept in `~/.gotato/window.json`; deleting the conversation ends it, and a pinned conversation the Daemon no longer lists, since it lists the newest 500, shows nowhere until it is listed again.
+- **Shrink to fit:** the size chosen is the largest the cards get, and while the conversations do not fit the cards step down by themselves, the idle ones first, and step up again with room to spare after 30 seconds. The pinned cards shrink last. It is on at first and the panel turns it off. A list too long for the smallest size, which every longer history is when its groups are open, is drawn at the smallest and scrolls.
+- **Days that fold:** grouped by date, today and yesterday are open and an older day is one line of what goes on in it.
+
+The card says of a conversation what the Daemon says of its Session: an end-to-end test on a real Daemon follows a card from a Run that goes to its result and to a failure. All of it is drawn offscreen alone; no person has pinned a card or watched the cards shrink on a lit screen.
 
 **Stories** (1):
 
