@@ -163,7 +163,11 @@ type App struct {
 	tasks *ui.Signal[[]contract.TaskInfo]
 	// rename is the title the person edits, moreOpen says whether the
 	// header's menu shows, and find is the find field of the conversation.
-	rename   renaming
+	rename renaming
+	// hold keeps the order of the sidebar's list while the pointer moves over it.
+	hold orderHold
+	// fit is the sidebar's shrink to fit.
+	fit      fitting
 	moreOpen *ui.Signal[bool]
 	find     finder
 	// ranKey is the key that last ran an entry of a menu, until another is
@@ -225,7 +229,7 @@ func New(cfg Config) *App {
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false),
 		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), find: newFinder(),
+		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
 	}
 }
 

@@ -62,8 +62,10 @@ const (
 	// itemWorkspace heads the conversations of one named Workspace, and
 	// folds them.
 	itemWorkspace
-	// itemDay heads the conversations of one day or more, and does not fold.
+	// itemDay heads the conversations of one day or more, and folds them.
 	itemDay
+	// itemPinned heads the conversations the person pinned, and folds them.
+	itemPinned
 	// itemMore is the line that says how many conversations the filter hides.
 	itemMore
 )
@@ -77,20 +79,23 @@ type sideItem struct {
 	// row is the conversation of an itemRow.
 	row contract.SessionInfo
 	// sub is the name of its folder or Workspace, for a row that does not stand
-	// under the header of it.
-	sub string
+	// under the header of it, and pinned says the row stands under Pinned.
+	sub    string
+	pinned bool
 	// path is the folder of an itemFolder, name the words of its header or of
 	// a day's, and near the name of the folder's parent when another folder
 	// has the same name.
 	path, name, near string
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
-	// folded, count and state describe a folded itemFolder or itemWorkspace: it
-	// holds count conversations, and state is what it says of them. count is
-	// the number of the hidden for an itemMore.
+	// folded says the group of a header is folded, and tally counts the
+	// states of its conversations, which its one line then says. day is the
+	// ID of an itemDay's group.
 	folded bool
-	count  int
-	state  cardState
+	tally  stateTally
+	day    string
+	// count is the number of the hidden for an itemMore.
+	count int
 	// first says the header is the list's first line, which has less room
 	// over it.
 	first bool
@@ -110,22 +115,33 @@ type listing struct {
 	seen Prefs
 	// spaces are the named Workspaces, whose groups come before the folders'.
 	spaces []contract.WorkspaceInfo
+	// days says which date groups the person folded or unfolded, by ID; any
+	// other is folded when it is older than yesterday.
+	days map[string]bool
+	// pinned is when the person pinned each conversation of the group at the
+	// top, and pinnedFolded whether that group is folded.
+	pinned       map[string]time.Time
+	pinnedFolded bool
+	// hold is the order the list keeps while the pointer moves over it, or
+	// nil.
+	hold *heldOrder
 }
 
 // arrange makes the lines of the sidebar's list of the Sessions: those the
 // filter lets through, grouped and ordered as the listing says, and at the
 // end the line of how many the filter hid. An empty list has no lines.
 func arrange(all []contract.SessionInfo, l listing) []sideItem {
-	kept, hidden := l.filter(all)
+	pins, rest := l.split(all)
+	kept, hidden := l.filter(rest)
 	slices.SortStableFunc(kept, l.compare)
-	var items []sideItem
+	items := l.pinnedLines(pins)
 	switch l.group {
 	case groupFolder:
-		items = l.byFolder(kept)
+		items = append(items, l.byFolder(kept)...)
 	case groupDate:
-		items = l.byDay(kept)
+		items = append(items, l.byDay(kept)...)
 	default:
-		items = l.twoLines(kept)
+		items = append(items, l.twoLines(kept)...)
 	}
 	if len(items) > 0 {
 		items[0].first = true
@@ -167,6 +183,17 @@ func (l listing) admits(s contract.SessionInfo) bool {
 	return true
 }
 
+// at is when a Session last changed, as the list orders by it: the time held
+// while the pointer moves over the list, else the Session's own.
+func (l listing) at(s contract.SessionInfo) time.Time {
+	if l.hold != nil {
+		if at, ok := l.hold.clock[s.ID]; ok {
+			return at
+		}
+	}
+	return s.UpdatedAt
+}
+
 // compare orders two Sessions as the listing sorts them: the most recent
 // activity first, the newest first, or by title, and the most recent
 // activity first among equals.
@@ -181,7 +208,7 @@ func (l listing) compare(a, b contract.SessionInfo) int {
 			return c
 		}
 	}
-	return b.UpdatedAt.Compare(a.UpdatedAt)
+	return l.at(b).Compare(l.at(a))
 }
 
 // createdOf is when a Session was made, or when it last changed when the
@@ -260,7 +287,7 @@ func (l listing) collect(list []contract.SessionInfo) []*folderGroup {
 			groups = append(groups, g)
 		}
 		g.rows = append(g.rows, s)
-		g.active = latest(g.active, s.UpdatedAt)
+		g.active = latest(g.active, l.at(s))
 		g.newest = latest(g.newest, createdOf(s))
 	}
 	return groups
@@ -319,15 +346,12 @@ func latest(a, b time.Time) time.Time {
 // groupLines are the lines of one group, whose header is of the kind given:
 // the header, and the rows unless the group is folded.
 func (l listing) groupLines(g *folderGroup, kind itemKind, n folderName) []sideItem {
-	head := sideItem{kind: kind, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near, count: len(g.rows)}
+	head := sideItem{kind: kind, key: "folder:" + g.dir, path: g.dir, name: n.name, near: n.near}
 	if w, ok := l.spaceAt(g.dir); ok && kind == itemWorkspace {
 		head.key, head.space = "workspace:"+g.dir, w.ID
 	}
 	if l.folded[g.dir] {
-		head.folded = true
-		for _, s := range g.rows {
-			head.state = max(head.state, stateOf(s, l.seen, l.now))
-		}
+		head.folded, head.tally = true, l.tallyOf(g.rows)
 		return []sideItem{head}
 	}
 	lines := []sideItem{head}

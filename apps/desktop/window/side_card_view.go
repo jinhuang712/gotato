@@ -70,15 +70,22 @@ type sideCard struct {
 func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 	id := it.row.ID
 	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
-		tick.Get()
-		s, _ := a.session(id)
-		p := a.prefs.Get()
-		c := cardSource{session: s, state: stateOf(s, p, a.cfg.Now()), place: it.sub}
-		if s.Running {
-			c.live = a.live(s)
-		}
-		return c.facts(viewSize.value(p))
+		c := a.cardSourceOf(it, tick)
+		return c.facts(a.folds().of(it).size(c.state))
 	})}
+}
+
+// cardSourceOf is what the card of a line of the list is made from. A
+// binding that calls it follows the Session, its Events while it runs, the
+// results the person looked at, and the clock.
+func (a *App) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
+	tick.Get()
+	s, _ := a.session(it.row.ID)
+	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned}
+	if s.Running {
+		c.live = a.live(s)
+	}
+	return c
 }
 
 // isOpen reports whether the card is that of the open conversation.
@@ -216,7 +223,7 @@ func (a *App) sideTitle(c sideCard) {
 // its Run has gone, or how long ago the conversation last changed. The smallest
 // card says its state in the age's color too.
 func (a *App) sideAge(c sideCard) {
-	told := func() bool { return viewSize.value(a.prefs.Get()) == sizeMinimal && c.facts.Get().state != cardIdle }
+	told := func() bool { return c.facts.Get().minimal && c.facts.Get().state != cardIdle }
 	ink := func() style.Color {
 		if told() {
 			return a.stateInk(c.facts.Get().state)
@@ -256,21 +263,14 @@ func (a *App) sideUnder(c sideCard) {
 // sideLine builds the line at a place under a card's title, with what stands at
 // its end. ink is the color of the card's state.
 func (a *App) sideLine(at int, line cardLine, ink style.Color) {
-	over := float32(underGap)
-	look := style.Of(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true))
-	switch line.kind {
-	case linePlace:
-		over -= placeRaise
-		look = style.Of(style.FontSize(sizeFolder), style.TextColor(a.look.muted), style.SingleLine(true))
-	case lineState:
-		look = style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
-	case lineText:
-		look = style.Of(style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.MaxLines(textLines))
-	}
+	over, look := a.lineOver(line.kind), a.lineLook(line.kind, ink)
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true)).Children(func() {
 		ui.Text(line.text).Style(look, style.LineHeight(lineTall), style.Grow(1), style.MinWidth(0))
 		if line.end != "" {
 			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
+		}
+		if line.pin {
+			ui.Icon(iconPin).Label("Pinned").Style(style.Width(pinSize), style.Height(pinSize), style.NoShrink(true), style.TextColor(a.look.muted))
 		}
 	})
 }

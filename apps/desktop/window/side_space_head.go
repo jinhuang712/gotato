@@ -26,7 +26,7 @@ func (a *App) spaceHead(it sideItem, top float32) {
 		a.spaceChevron(it)
 		ui.Spacer()
 		if it.folded {
-			ui.Row().Style(style.Padding(0, spaceEndPad, 0, 0), style.TextColor(a.look.muted)).Children(func() { a.foldedEnd(it) })
+			ui.Row().Style(style.Padding(0, spaceEndPad, 0, 0), style.TextColor(a.look.muted)).Children(func() { a.yieldingEnd(it) })
 		}
 		a.newHere(it.path)
 	})

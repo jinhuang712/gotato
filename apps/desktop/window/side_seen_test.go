@@ -142,7 +142,7 @@ func TestAFoldedGroupShowsANewResult(t *testing.T) {
 		_, ok := tt.Find(cardWords[cardDone])
 		return ok
 	}
-	if !marked() || !tt.HasExactText("1") || tt.HasExactText("One") {
+	if !marked() || tt.HasExactText("1") || tt.HasExactText("One") {
 		t.Fatalf("the window shows %q", tt.Texts())
 	}
 	tt.Advance(newFor)

@@ -76,10 +76,12 @@ const (
 	lineText
 )
 
-// cardLine is one line under a card's title, and what stands at its end.
+// cardLine is one line under a card's title, and what stands at its end:
+// words, or the pin of a pinned card.
 type cardLine struct {
 	kind      lineKind
 	text, end string
+	pin       bool
 }
 
 // cardLinesMost is the most lines a card has under its title.
@@ -94,21 +96,25 @@ type cardFacts struct {
 	// that shows none.
 	since time.Time
 	lines [cardLinesMost]cardLine
+	// minimal says the card is drawn at the smallest size, which says its
+	// state in the color of its age.
+	minimal bool
 }
 
 // cardSource is what a card is made from: its Session, the state of it, what
-// its Run does, which the card of a running one alone reads, and the name of
-// the place it works in, or "".
+// its Run does, which the card of a running one alone reads, the name of
+// the place it works in, or "", and whether it stands under Pinned.
 type cardSource struct {
 	session contract.SessionInfo
 	state   cardState
 	live    liveFacts
 	place   string
+	pinned  bool
 }
 
 // facts are what the card shows at a size.
 func (c cardSource) facts(size string) cardFacts {
-	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt}
+	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt, minimal: size == sizeMinimal}
 	if c.state == cardRunning {
 		f.since = c.live.since
 	}
@@ -124,7 +130,7 @@ func (c cardSource) facts(size string) cardFacts {
 // lines are the lines under the card's title at a size. One with no text is
 // left out of the card.
 func (c cardSource) lines(size string) []cardLine {
-	place := cardLine{kind: linePlace, text: c.place}
+	place := cardLine{kind: linePlace, text: c.place, pin: c.pinned}
 	switch size {
 	case sizeFull:
 		word := cardLine{kind: lineState, text: cardWords[c.state]}

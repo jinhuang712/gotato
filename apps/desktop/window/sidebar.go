@@ -206,6 +206,7 @@ func (a *App) remove(id string) {
 				cv.stop()
 				delete(a.convs, id)
 			}
+			a.setPin(id, false)
 			if a.selected.Peek() == id {
 				a.startNew()
 			}

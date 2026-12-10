@@ -21,10 +21,23 @@ func (a *App) conversations() {
 	a.followClock(tick)
 	a.unfoldOpen()
 	items := ui.NewMemoFunc(func() []sideItem { return placed(a.sideLines(tick)) }, slices.Equal[[]sideItem])
-	ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
+	c := ui.Current()
+	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, _ ui.ListRow) {
 		a.sideRow(it, tick)
-	}).Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(1))
+	})
+	a.fit.drawn = list.ContentHeight
+	a.followFit(list.Element, items, tick)
+	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
+		OnPointerMove(func(_, _ float32) { a.holdOrder(c, items.Peek()) }).
+		OnHover(func(in bool) {
+			if !in {
+				a.releaseOrder()
+			}
+		})
 }
+
+// sideRowGap is the room between two lines of the list, in points.
+const sideRowGap = 1
 
 // placed is the lines with each conversation named by its ID alone, so that its
 // card stays made, and follows what it shows by itself, as its Session changes
@@ -45,7 +58,8 @@ func placed(items []sideItem) []sideItem {
 func (a *App) sideLines(tick *ui.Signal[int]) []sideItem {
 	tick.Get()
 	p := a.prefs.Get()
-	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), seen: p, spaces: a.spaces.list.Get().Workspaces}
+	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), seen: p, spaces: a.spaces.list.Get().Workspaces,
+		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: a.hold.held.Get()}
 	if l.show != showAll {
 		l.keep = a.selected.Get()
 	}
@@ -83,18 +97,20 @@ func (a *App) followClock(tick *ui.Signal[int]) {
 	})
 }
 
-// openIn is the open conversation and the folder it works in.
-type openIn struct{ id, dir string }
+// openIn is the open conversation, the folder it works in, and how the list
+// is grouped.
+type openIn struct{ id, dir, group string }
 
-// unfoldOpen unfolds the group of a conversation as it becomes the open one.
-// A group the person folds after that stays folded.
+// unfoldOpen unfolds the group of a conversation as it becomes the open one,
+// and as the list is grouped another way: its folder, its day, or Pinned. A
+// group the person folds after that stays folded.
 func (a *App) unfoldOpen() {
 	ui.Watch(func() openIn {
 		s, _ := a.session(a.selected.Get())
-		return openIn{s.ID, folderOf(s, a.cfg.Home)}
+		return openIn{s.ID, folderOf(s, a.cfg.Home), viewGroup.value(a.prefs.Get())}
 	}, func(in, _ openIn) {
 		if in.id != "" {
-			a.unfold(in.dir)
+			a.reveal(in.id)
 		}
 	})
 }

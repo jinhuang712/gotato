@@ -40,6 +40,19 @@ type Prefs struct {
 	SideSize  string `json:"side_size"`
 	// Folded are the folders whose group the sidebar shows folded.
 	Folded []string `json:"folded,omitempty"`
+	// Days are the date groups the person folded or unfolded, by their ID
+	// (dayIDs): any other is open for today and yesterday and folded when
+	// older. The map is replaced and never changed.
+	Days map[string]bool `json:"days,omitempty"`
+	// Pinned is when the person pinned each conversation of the group at the
+	// top of the sidebar, by Session, and PinnedFolded whether that group is
+	// folded. The map is replaced and never changed.
+	Pinned       map[string]time.Time `json:"pinned,omitempty"`
+	PinnedFolded bool                 `json:"pinned_folded,omitempty"`
+	// SideFit lets the sidebar's cards shrink below SideSize while the
+	// conversations do not fit without scrolling. It is on until the person
+	// turns it off.
+	SideFit bool `json:"side_fit"`
 	// SeenSince is when the window first kept track of the results the person
 	// looked at, and Seen when each of them ended, by Session. The map is
 	// replaced and never changed.
@@ -62,7 +75,7 @@ const (
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
-	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true}
+	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true, SideFit: true}
 }
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
@@ -89,9 +102,11 @@ func loadPrefs(path string) Prefs {
 // keptPrefs is Prefs as a file holds them.
 type keptPrefs struct {
 	Prefs
-	// WrapCode and SuggestSize are nil in a file that does not name them.
+	// WrapCode, SuggestSize and SideFit are nil in a file that does not name
+	// them.
 	WrapCode    *bool `json:"wrap_code"`
 	SuggestSize *bool `json:"suggest_size"`
+	SideFit     *bool `json:"side_fit"`
 }
 
 // known is what the file holds, with the value of usual for each one that the
@@ -107,7 +122,10 @@ func (k keptPrefs) known(usual Prefs) Prefs {
 	if !slices.Contains(zooms, p.Zoom) {
 		p.Zoom = usual.Zoom
 	}
-	p.WrapCode, p.SuggestSize = usual.WrapCode, usual.SuggestSize
+	p.WrapCode, p.SuggestSize, p.SideFit = usual.WrapCode, usual.SuggestSize, usual.SideFit
+	if k.SideFit != nil {
+		p.SideFit = *k.SideFit
+	}
 	if k.WrapCode != nil {
 		p.WrapCode = *k.WrapCode
 	}

@@ -40,6 +40,9 @@ func quietOf(t *testing.T, a *App, after time.Duration) *quietRig {
 	a.tasks.Set(nil)
 	c.tt.ClickAt(ui.Point{X: 100, Y: 600})
 	c.moved()
+	// The click moved the pointer over the sidebar's list, which holds its
+	// order with a timer until the pointer has rested.
+	c.tt.Advance(holdRest)
 	return c
 }
 

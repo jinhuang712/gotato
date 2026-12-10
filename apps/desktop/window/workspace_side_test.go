@@ -119,7 +119,7 @@ func TestAConversationNamesItsWorkspaceUnderItsTitle(t *testing.T) {
 	r.view("None")
 	r.wantSide("with no groups", "Zebra", "beta", "Sort the receipts", "Taxes", "Fix login", "alpha", "Find the forms", "Taxes", "Old news", "beta")
 	r.view("Date")
-	r.wantSide("by date", "Today", "Zebra", "beta", "Sort the receipts", "Taxes", "Fix login", "alpha", "Find the forms", "Taxes", "Older", "Old news", "beta")
+	r.wantSide("by date", "Today", "Zebra", "beta", "Sort the receipts", "Taxes", "Fix login", "alpha", "Find the forms", "Taxes", "Older")
 }
 
 // A click on the name opens the view and leaves the group as it is. The

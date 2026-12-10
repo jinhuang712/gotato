@@ -106,11 +106,11 @@ func TestSideViewPanelChangesTheList(t *testing.T) {
 	r, _ := sideRig(t)
 	r.wantOrder("by folder", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
 	r.view("Date")
-	r.wantOrder("by date", "Today", "Zebra", "beta", "Fix login", "alpha", "Apple", "alpha", "Older", "Old news", "beta")
+	r.wantOrder("by date", "Today", "Zebra", "beta", "Fix login", "alpha", "Apple", "alpha", "Older")
 	r.view("Name")
-	r.wantOrder("by date and name", "Today", "Apple", "alpha", "Fix login", "alpha", "Zebra", "beta", "Older", "Old news", "beta")
+	r.wantOrder("by date and name", "Today", "Apple", "alpha", "Fix login", "alpha", "Zebra", "beta", "Older")
 	r.view("Created")
-	r.wantOrder("by date and creation", "Today", "Fix login", "alpha", "Apple", "alpha", "Last 30 days", "Zebra", "beta", "Older", "Old news", "beta")
+	r.wantOrder("by date and creation", "Today", "Fix login", "alpha", "Apple", "alpha", "Last 30 days", "Older")
 	r.view("None")
 	r.wantOrder("with no groups, newest first", "Fix login", "alpha", "Apple", "alpha", "Zebra", "beta", "Old news", "beta")
 	r.view("Name")
@@ -189,8 +189,8 @@ func TestSideHeaderFolds(t *testing.T) {
 	}
 }
 
-// A folded group with a conversation that runs shows the mark of a Run beside
-// the count.
+// A folded group with a conversation that runs shows the mark of a Run, and
+// no count of its idle ones.
 func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
@@ -198,8 +198,8 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r.app.sessions.Set(list)
 	r.app.toggleFold(alphaDir)
 	settle(r.tt)
-	if !r.shows("2") {
-		t.Errorf("a folded group with a Run shows no count: %q", r.tt.Texts())
+	if r.shows("2") || !r.shows("1 running, 1 idle") {
+		t.Errorf("a folded group with a Run does not say what goes on in it: %q", r.tt.Texts())
 	}
 	if !r.shows("Running") {
 		t.Errorf("a folded group with a Run shows no mark: %q", r.tt.Texts())
@@ -343,6 +343,13 @@ func TestSideRowsWorkInEveryGrouping(t *testing.T) {
 		}
 		if r.app.selected.Peek() != "s2" {
 			t.Errorf("%s: a click on a row opened %q", g.label, r.app.selected.Peek())
+		}
+		if g.value == groupDate {
+			// A day older than yesterday is folded until the person unfolds it.
+			if err := r.tt.Click("Unfold Older"); err != nil {
+				t.Fatal(err)
+			}
+			r.tt.Frame()
 		}
 		r.choose("Old news", "Delete the conversation")
 		r.until("the Daemon is asked to delete", func() bool { return r.daemon.count(func() int { return r.daemon.deleted }) == 1 })

@@ -60,6 +60,19 @@ func TestSnapshotCards(t *testing.T) {
 		renamed := cardApp(t, Prefs{SideSize: size.value})
 		snapSide(t, "conv-"+size.value+"-rename", renamed, func(*ui.Tester) { renamed.startRename("a2", false) })
 	}
+	pins := map[string]time.Time{"a1": fixedNow, "a2": fixedNow, "a5": fixedNow, "a9": fixedNow}
+	for _, size := range sideSizes {
+		snapSide(t, "conv-"+size.value+"-pinned", cardApp(t, Prefs{SideSize: size.value, Pinned: pins}), nothing)
+	}
+	snapSide(t, "conv-pinned-folded", cardApp(t, Prefs{SideSize: sizeFull, Pinned: pins, PinnedFolded: true}), nothing)
+	snapSide(t, "conv-fit", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true}), nothing)
+	snapSide(t, "conv-fit-pinned", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true, Pinned: pins}), nothing)
+	snapSide(t, "conv-fit-panel", cardApp(t, Prefs{SideSize: sizeFull, SideFit: true}), func(tt *ui.Tester) {
+		if err := tt.Click("View"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	snapSide(t, "conv-date-unfolded", cardApp(t, Prefs{SideSize: sizeFull, SideGroup: groupDate, Days: map[string]bool{"week": false}}), nothing)
 	snapSide(t, "conv-hover", cardApp(t, Prefs{}), func(tt *ui.Tester) {
 		if err := tt.Hover("修登录页的报错"); err != nil {
 			t.Fatal(err)

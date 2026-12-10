@@ -19,13 +19,16 @@ func linesAs(items []sideItem) string {
 	var out []string
 	for _, it := range items {
 		switch it.kind {
-		case itemFolder, itemDay:
+		case itemFolder, itemDay, itemPinned:
 			head := it.name
 			if it.near != "" {
 				head += " " + it.near
 			}
 			if it.folded {
-				head += fmt.Sprintf(" +%d", it.count) + map[cardState]string{cardRunning: "*", cardDone: "!", cardFailed: "!!"}[it.state]
+				head += fmt.Sprintf(" +%d", it.tally.total())
+				for _, run := range it.tally.runs() {
+					head += map[cardState]string{cardRunning: "*", cardDone: "!", cardFailed: "!!"}[run.state]
+				}
 			}
 			out = append(out, "["+head+"]")
 		case itemMore:
@@ -119,15 +122,16 @@ func TestSideFoldedGroupsShowTheirCount(t *testing.T) {
 	}
 }
 
-// Without groups, and under the date headers, a row names its folder.
+// Without groups, and under the date headers, a row names its folder. A day
+// older than yesterday is folded until the person unfolds it.
 func TestSideRowsOfTwoLines(t *testing.T) {
 	list := []contract.SessionInfo{at("a", "/h/x", day, time.Hour), at("b", "", 40*day, 30*day), at("c", "/h/y", day, 26*time.Hour)}
 	l := listing{group: groupDate, sort: sortRecent, now: fixedNow, home: "/h"}
-	if got, want := linesAs(arrange(list, l)), "[Today] a|x [Yesterday] c|y [Last 30 days] b|Home"; got != want {
+	if got, want := linesAs(arrange(list, l)), "[Today] a|x [Yesterday] c|y [Last 30 days +1]"; got != want {
 		t.Errorf("by date: got %s, want %s", got, want)
 	}
 	l.sort = sortCreated
-	if got, want := linesAs(arrange(list, l)), "[Yesterday] a|x c|y [Older] b|Home"; got != want {
+	if got, want := linesAs(arrange(list, l)), "[Yesterday] a|x c|y [Older +1]"; got != want {
 		t.Errorf("by date, newest first: got %s, want %s", got, want)
 	}
 	l.group = groupNone
@@ -273,8 +277,8 @@ func TestAFoldedGroupSaysWhatIsNew(t *testing.T) {
 	}{
 		{"[x +1]", []contract.SessionInfo{seen}},
 		{"[x +2*]", []contract.SessionInfo{seen, runs}},
-		{"[x +2!]", []contract.SessionInfo{runs, done}},
-		{"[x +3!!]", []contract.SessionInfo{failed, done, runs}},
+		{"[x +2!*]", []contract.SessionInfo{runs, done}},
+		{"[x +3!!!*]", []contract.SessionInfo{failed, done, runs}},
 	} {
 		got := linesAs(arrange(c.list, listing{group: groupFolder, now: fixedNow, home: "/h", folded: map[string]bool{"/h/x": true}, seen: p}))
 		if got != c.want {

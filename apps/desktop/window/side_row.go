@@ -14,7 +14,7 @@ const noteMargin = 6
 // between them.
 func (a *App) sideRow(it sideItem, tick *ui.Signal[int]) {
 	switch it.kind {
-	case itemFolder, itemWorkspace, itemDay:
+	case itemFolder, itemWorkspace, itemDay, itemPinned:
 		a.sideHead(it)
 	case itemMore:
 		a.moreRow(it)
@@ -32,12 +32,17 @@ func (a *App) conversationRow(it sideItem, tick *ui.Signal[int]) {
 	})
 }
 
-// rowMenu gives a conversation's card its menu: Rename, Copy the Session
-// ID, and while no Run goes, Fork and Delete.
+// rowMenu gives a conversation's card its menu: Rename, Pin or Unpin, Copy
+// the Session ID, and while no Run goes, Fork and Delete.
 func (a *App) rowMenu(row ui.Element, id string) {
 	c := ui.Current()
 	a.contextMenu(row, func(m *letterMenu) {
 		m.Item("Rename", ui.KeyR).OnClick(func() { a.startRename(id, false) })
+		if a.isPinned(id) {
+			m.Item("Unpin", ui.KeyU).OnClick(func() { a.setPin(id, false) })
+		} else {
+			m.Item("Pin", ui.KeyP).OnClick(func() { a.setPin(id, true) })
+		}
 		m.Item("Fork", ui.KeyF).Disabled(a.listedRunning(id)).OnClick(func() { a.forkWhole(id) })
 		m.Item("Copy the Session ID", ui.KeyC).OnClick(func() { c.WriteClipboard(id) })
 		m.Separator()

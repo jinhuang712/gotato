@@ -67,13 +67,13 @@ func menuScenes() []menuScene {
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Pin P", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
 		{"conversation", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
 			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
-		}, []string{"Rename R", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
+		}, []string{"Rename R", "Pin P", "Fork F", "Copy the Session ID C", "Delete the conversation D"}},
 		{"folder", func(t *testing.T) *ui.Tester {
 			r, _ := sideRig(t)
 			r.app.cfg.Reveal = func(string) {}

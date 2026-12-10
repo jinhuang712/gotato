@@ -10,6 +10,22 @@ import (
 // how many days back each reaches.
 var dayNames = [...]string{"Today", "Yesterday", "Last 7 days", "Last 30 days", "Older"}
 
+// dayIDs name the date groups in Prefs.Days, in the order of dayNames.
+var dayIDs = [...]string{"today", "yesterday", "week", "month", "older"}
+
+// daysOpen is how many of the date groups are open until the person folds
+// one: today and yesterday. An older one is one line of what goes on in it.
+const daysOpen = 2
+
+// dayFolded reports whether the date group at a place among dayNames is
+// folded: as the person left it, else when it is older than yesterday.
+func dayFolded(days map[string]bool, at int) bool {
+	if folded, ok := days[dayIDs[at]]; ok {
+		return folded
+	}
+	return at >= daysOpen
+}
+
 // The days that the two longer groups and the filters reach back.
 const (
 	weekDays  = 7
@@ -44,11 +60,12 @@ func daysAgo(t, now time.Time) int {
 }
 
 // byDay makes one group of each day header that holds a conversation, the
-// newest day first. Within a group the Sessions keep the order of the sort.
+// newest day first. Within a group the Sessions keep the order of the sort,
+// and a folded group is its header alone.
 func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 	var buckets [len(dayNames)][]contract.SessionInfo
 	for _, s := range list {
-		stamp := s.UpdatedAt
+		stamp := l.at(s)
 		if l.sort == sortCreated {
 			stamp = createdOf(s)
 		}
@@ -60,7 +77,13 @@ func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 		if len(rows) == 0 {
 			continue
 		}
-		items = append(items, sideItem{kind: itemDay, key: "day:" + dayNames[b], name: dayNames[b]})
+		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], name: dayNames[b], day: dayIDs[b]}
+		if dayFolded(l.days, b) {
+			head.folded, head.tally = true, l.tallyOf(rows)
+			items = append(items, head)
+			continue
+		}
+		items = append(items, head)
 		items = append(items, l.twoLines(rows)...)
 	}
 	return items

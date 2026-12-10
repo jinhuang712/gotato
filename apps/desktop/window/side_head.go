@@ -1,9 +1,6 @@
 package window
 
 import (
-	"slices"
-	"strconv"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -36,16 +33,11 @@ func (a *App) sideHead(it sideItem) {
 		a.folderHead(it, top)
 	case itemWorkspace:
 		a.spaceHead(it, top)
+	case itemPinned:
+		a.foldHead(it, top, iconPin, a.togglePinned)
 	default:
-		a.dayHead(it, top)
+		a.foldHead(it, top, nil, func() { a.toggleDay(it.day) })
 	}
-}
-
-// dayHead builds the header of a date group, which does not fold.
-func (a *App) dayHead(it sideItem, top float32) {
-	ui.Row().Key(it.key).Style(style.Height(headHeight), style.Margin(top, 0, 0, 0), style.Padding(0, rowPad), style.NoShrink(true)).Children(func() {
-		a.headName(it.name)
-	})
 }
 
 // headName builds the name of a group in its header.
@@ -86,17 +78,16 @@ func (a *App) folderLine(it sideItem) {
 		}
 		ui.Icon(iconRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 		ui.Spacer()
-		a.foldedEnd(it)
+		a.yieldingEnd(it)
 	})
 }
 
-// foldedEnd builds the end of a folded header: the mark of what its
-// conversations say, as their cards have it, and how many there are. It gives
-// its place to the plus while the header is under the pointer or the keyboard.
-func (a *App) foldedEnd(it sideItem) {
-	ui.Row().Style(style.NoShrink(true), style.Gap(headGap), style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
-		a.stateMark(it.state)
-		ui.Text(strconv.Itoa(it.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true))
+// yieldingEnd builds the end of a folded header that has a plus: what goes
+// on in the group, which gives its place to the plus while the header is
+// under the pointer or the keyboard.
+func (a *App) yieldingEnd(it sideItem) {
+	ui.Row().Style(style.NoShrink(true), style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
+		a.foldedEnd(it)
 	})
 }
 
@@ -142,16 +133,6 @@ func (a *App) startNewIn(dir string) {
 // toggleFold folds the group of a folder, or unfolds it.
 func (a *App) toggleFold(dir string) {
 	p := a.prefs.Peek()
-	p.Folded = toggled(p.Folded, dir)
-	a.setPrefs(p)
-}
-
-// unfold shows the group of a folder if it is folded.
-func (a *App) unfold(dir string) {
-	p := a.prefs.Peek()
-	if !slices.Contains(p.Folded, dir) {
-		return
-	}
 	p.Folded = toggled(p.Folded, dir)
 	a.setPrefs(p)
 }

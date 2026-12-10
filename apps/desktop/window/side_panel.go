@@ -83,6 +83,7 @@ func (a *App) viewButton() {
 			for _, v := range viewSettings {
 				a.viewField(v)
 			}
+			a.fitField()
 		})
 	}, ui.Placement{Side: ui.SideBottom, Align: style.Start, Offset: viewDrop})
 }
@@ -104,6 +105,17 @@ func (a *App) viewField(v viewSetting) {
 		})
 	})
 	ui.Watch(chosen.Get, func(i, _ int) { a.chooseView(v, v.choices[i].value) })
+}
+
+// fitField builds the last choice of the panel: whether the cards shrink
+// below the size chosen while the conversations do not fit.
+func (a *App) fitField() {
+	on := ui.NewSignal(a.prefs.Peek().SideFit)
+	ui.Row().Key("fit").Style(style.Align(style.Center), style.Gap(gapLoose)).Children(func() {
+		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(a.look.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		a.onOff("fit", on, "Shrink to fit")
+	})
+	ui.Watch(on.Get, func(v, _ bool) { a.setFit(v) })
 }
 
 // segmentHeight is the height of one choice of a segmented control, in
