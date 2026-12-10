@@ -24,6 +24,8 @@ const (
 	keyURL      = "url"
 	keyHeaders  = "headers"
 	keyDisabled = "disabled"
+	// keyDisabledTools lists the tools of the server that are turned off.
+	keyDisabledTools = "disabledTools"
 	// keyType is the kind some READMEs write beside the command or the URL;
 	// it is read only to check that it says the same.
 	keyType = "type"
@@ -40,7 +42,7 @@ const maxNameBytes = 32
 var serverName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // knownKeys are the keys an entry may hold.
-var knownKeys = []string{keyCommand, keyArgs, keyEnv, keyURL, keyHeaders, keyDisabled, keyType}
+var knownKeys = []string{keyCommand, keyArgs, keyEnv, keyURL, keyHeaders, keyDisabled, keyDisabledTools, keyType}
 
 // typeKinds are the values of keyType, and the kind each says.
 var typeKinds = map[string]contract.MCPKind{
@@ -117,6 +119,8 @@ type fileServer struct {
 	Headers  map[string]string `json:"headers"`
 	Disabled bool              `json:"disabled"`
 	Type     string            `json:"type"`
+	// DisabledTools is the key keyDisabledTools.
+	DisabledTools []string `json:"disabledTools"`
 }
 
 // readEntry reads one server of the file, or nil when it cannot count, and the
@@ -142,7 +146,7 @@ func readEntry(name string, raw json.RawMessage) (*contract.MCPServer, []string)
 	}
 	server := contract.MCPServer{
 		Name: name, Command: strings.TrimSpace(entry.Command), Args: entry.Args, Env: entry.Env,
-		URL: strings.TrimSpace(entry.URL), Headers: entry.Headers, Disabled: entry.Disabled,
+		URL: strings.TrimSpace(entry.URL), Headers: entry.Headers, Disabled: entry.Disabled, DisabledTools: entry.DisabledTools,
 	}
 	if err := errors.Join(checkServer(server), checkType(entry.Type, kindOf(server))); err != nil {
 		return nil, append(problems, prefix+": "+err.Error())
@@ -204,7 +208,9 @@ func kindOf(s contract.MCPServer) contract.MCPKind {
 	return contract.MCPKindStdio
 }
 
-// same reports whether two definitions start the same server.
+// same reports whether two definitions start the same server. The tools
+// turned off are no part of it: a server stays as it is when they change, and
+// gives the next Run the tools that are on then.
 func same(a, b contract.MCPServer) bool {
 	return a.Name == b.Name && a.Command == b.Command && slices.Equal(a.Args, b.Args) && maps.Equal(a.Env, b.Env) &&
 		a.URL == b.URL && maps.Equal(a.Headers, b.Headers) && a.Disabled == b.Disabled

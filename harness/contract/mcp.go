@@ -77,6 +77,9 @@ type MCPServer struct {
 	Headers map[string]string `json:"headers,omitempty"`
 	// Disabled turns the server off and keeps it in the file.
 	Disabled bool `json:"disabled,omitempty"`
+	// DisabledTools are the tools of the server that are turned off, by the
+	// name the server gives them: no Agent is given one.
+	DisabledTools []string `json:"disabled_tools,omitempty"`
 }
 
 // MCPServerInfo is one server as the Daemon shows it. It holds the names of
@@ -98,6 +101,11 @@ type MCPServerInfo struct {
 	// Tools are the tools the server listed at its last connect, by the name
 	// the server gives them; empty before it ever connected.
 	Tools []MCPTool `json:"tools,omitempty"`
+	// Tokens is about how much of a model's context the server takes in
+	// every Session, before an Agent loads a tool of it: its line in the
+	// catalog of tools, which names it and the tools that are on. It is 0
+	// for a server that gives no tool.
+	Tokens int `json:"tokens"`
 }
 
 // MCPTool is one tool of an MCP server.
@@ -105,6 +113,12 @@ type MCPTool struct {
 	Name string `json:"name"`
 	// Description is the first line of the server's description of it.
 	Description string `json:"description,omitempty"`
+	// Disabled says the tool is turned off: no Agent is given it.
+	Disabled bool `json:"disabled,omitempty"`
+	// Tokens is about how much of a model's context the tool takes once an
+	// Agent loads it: its ID, its description and its input schema, counted
+	// as the runtime counts the tools of a request.
+	Tokens int `json:"tokens"`
 }
 
 // MCPServerList is the answer of GET RouteMCPServers, by name.
@@ -123,6 +137,9 @@ type MCPServerList struct {
 type ChangeMCPServer struct {
 	// Disabled turns the server off, or on again.
 	Disabled *bool `json:"disabled,omitempty"`
+	// Tools turns each tool it names on, with true, or off, with false; a
+	// tool it does not name stays as it is.
+	Tools map[string]bool `json:"tools,omitempty"`
 }
 
 // MCPToolOf reads the ID of a tool call: the MCP server and the tool of that

@@ -94,11 +94,48 @@ func (s *server) Tools(ctx context.Context) ([]models.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
+	off := s.toolsOff()
 	out := make([]models.Tool, 0, len(tools))
 	for _, t := range tools {
-		out = append(out, &tool{server: s, spec: t.Spec()})
+		if spec := t.Spec(); !slices.Contains(off, spec.ID) {
+			out = append(out, &tool{server: s, spec: spec})
+		}
 	}
 	return out, nil
+}
+
+// toolsOff are the tools of the server that are turned off now.
+func (s *server) toolsOff() []string {
+	s.pool.mu.Lock()
+	defer s.pool.mu.Unlock()
+	return slices.Clone(s.def.DisabledTools)
+}
+
+// listedTokens is about how much of a model's context a server takes before
+// a tool of it is loaded: its entry in the catalog of tools, which holds its
+// name, its description and the IDs of the tools that are on. A server with
+// no tool on has no entry.
+func listedTokens(name, description string, ids []string) int {
+	if len(ids) == 0 {
+		return 0
+	}
+	entry := "\n" + name
+	if description = strings.TrimSpace(description); description != "" {
+		entry += " — " + description
+	}
+	entry += "\n  " + strings.Join(ids, ", ") + "\n"
+	return (len(entry) + bytesPerToken - 1) / bytesPerToken
+}
+
+// bytesPerToken is the bytes the runtime counts as one token of a request.
+const bytesPerToken = 4
+
+// tokensOf is about how much of a model's context a tool of the server takes
+// once it is loaded: its ID with the server's name, its description and its
+// input schema, as the runtime counts the tools of a request.
+func (s *server) tokensOf(spec models.ToolSpec) int {
+	size := len(s.def.Name) + len(".") + len(spec.ID) + len(spec.Description) + len(spec.InputSchema)
+	return (size + bytesPerToken - 1) / bytesPerToken
 }
 
 // list lists set's tools and keeps what it found.
@@ -123,7 +160,7 @@ func (s *server) list(ctx context.Context, set *mcp.ToolSet) ([]models.Tool, err
 		for _, t := range tools {
 			spec := t.Spec()
 			s.tools[spec.ID] = t
-			s.known = append(s.known, contract.MCPTool{Name: spec.ID, Description: firstLine(spec.Description)})
+			s.known = append(s.known, contract.MCPTool{Name: spec.ID, Description: firstLine(spec.Description), Tokens: s.tokensOf(spec)})
 		}
 	}
 	return tools, nil

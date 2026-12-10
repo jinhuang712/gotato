@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -29,6 +30,8 @@ type fileEntry struct {
 	URL      string            `json:"url,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	Disabled bool              `json:"disabled,omitempty"`
+	// DisabledTools is the key keyDisabledTools.
+	DisabledTools []string `json:"disabledTools,omitempty"`
 }
 
 // Put adds a server to the file, or replaces the entry of that name whole,
@@ -39,7 +42,7 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 		return contract.MCPServerInfo{}, fail(ErrInvalid, "the server %q: %v", s.Name, err)
 	}
 	err := p.edit(func(entries map[string]json.RawMessage) error {
-		raw, err := json.Marshal(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled})
+		raw, err := json.Marshal(fileEntry{Command: s.Command, Args: s.Args, Env: s.Env, URL: s.URL, Headers: s.Headers, Disabled: s.Disabled, DisabledTools: s.DisabledTools})
 		if err != nil {
 			return fmt.Errorf("mcp: encode the server %s: %w", s.Name, err)
 		}
@@ -74,7 +77,8 @@ func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServ
 }
 
 // withChange is the entry raw of a server with the parts c gives changed:
-// turned off, or on again. Every other key stays as it was.
+// turned off, or on again, and each tool c names turned off or on. Every
+// other key stays as it was.
 func withChange(name string, raw json.RawMessage, c contract.ChangeMCPServer) (json.RawMessage, error) {
 	var keys map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &keys); err != nil {
@@ -87,11 +91,46 @@ func withChange(name string, raw json.RawMessage, c contract.ChangeMCPServer) (j
 	default:
 		delete(keys, keyDisabled)
 	}
+	if err := turnTools(keys, c.Tools); err != nil {
+		return nil, fail(ErrInvalid, "the server %q of %s: %v; fix it first", name, contract.MCPFile, err)
+	}
 	changed, err := json.Marshal(keys)
 	if err != nil {
 		return nil, fmt.Errorf("mcp: encode the server %s: %w", name, err)
 	}
 	return changed, nil
+}
+
+// turnTools turns each tool of turn off, with false, or on, in the keys of an
+// entry: the list of the tools that are off holds each once, sorted, and
+// leaves the entry when it is empty.
+func turnTools(keys map[string]json.RawMessage, turn map[string]bool) error {
+	if len(turn) == 0 {
+		return nil
+	}
+	var off []string
+	if raw, ok := keys[keyDisabledTools]; ok {
+		if err := json.Unmarshal(raw, &off); err != nil {
+			return fmt.Errorf("%s is not a list of names", keyDisabledTools)
+		}
+	}
+	for tool, on := range turn {
+		off = slices.DeleteFunc(off, func(name string) bool { return name == tool })
+		if !on {
+			off = append(off, tool)
+		}
+	}
+	if len(off) == 0 {
+		delete(keys, keyDisabledTools)
+		return nil
+	}
+	slices.Sort(off)
+	raw, err := json.Marshal(off)
+	if err != nil {
+		return fmt.Errorf("encode %s: %w", keyDisabledTools, err)
+	}
+	keys[keyDisabledTools] = raw
+	return nil
 }
 
 // Remove takes a server out of the file. It closes once no Run holds it.

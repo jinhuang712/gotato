@@ -95,6 +95,7 @@ The person names their MCP servers once, in `mcp.json` beside `models.json`, and
 | `command`, `args`, `env` | a program the Daemon starts and speaks to over its input and output, with the Daemon's environment and `env` |
 | `url`, `headers` | an endpoint spoken to over streamable HTTP, sent `headers` with every request |
 | `disabled` | the server stays in the file, gives no tools and starts nothing |
+| `disabledTools` | the tools of the server named here, by the names the server gives them, are given to no Session |
 
 What the pool does:
 
@@ -103,8 +104,10 @@ What the pool does:
 - **A server starts on its first use** and stops once no Run has held it for 10 minutes; the next Run starts it again.
 - **A server that fails fails no Run.** The Run goes on without its tools, and the list says why the server failed.
 - **A tool is named `<server>.<tool>`,** and a model loads the ones it needs through the search of tools, so a server of many tools does not fill every request.
+- **A tool turned off is given to no Run** from the next one on, and the server does not start again for it: the list of tools is read as each Run starts.
+- **The list says what a server takes of a model's context,** as an estimate at 4 bytes a token, the way the runtime counts a request: for a server, its line in the catalog of tools, which every request carries, and for each tool, its name, description and schema, which a request carries once the model loaded the tool.
 - **The values of `env` and `headers` never leave the Daemon:** a route answers with their names alone, and an error text has them replaced. An argument and a URL are shown as written, so a key written into one of them is shown too.
-- **The routes** list the servers with how each stands (off, idle, connected or failed) and the tools it listed, add or replace one, turn one off or on, connect one now, and remove one; `harness/contract` names them, and each change of the file is told to the Clients in a notice. A file with an entry that is wrong keeps its right ones, and says what is wrong.
+- **The routes** list the servers with how each stands (off, idle, connected or failed) and the tools it listed, add or replace one, turn one or a tool of one off or on, connect one now, and remove one; `harness/contract` names them, and each change of the file is told to the Clients in a notice. A file with an entry that is wrong keeps its right ones, and says what is wrong.
 - **The ledger of a Session** names the servers whose tools it called.
 
 Not verified: no real model has called a tool of an MCP server, since the one live test was refused the key on 2026-12-10; what else is open is in [I36: What the MCP servers leave open](../plan/ISSUES.md#i36-what-the-mcp-servers-leave-open).

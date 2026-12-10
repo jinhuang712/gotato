@@ -158,6 +158,9 @@ func closeAll(sets []*mcp.ToolSet) {
 func (p *Pool) retireChanged(defs map[string]contract.MCPServer) (closing []*mcp.ToolSet, changed bool) {
 	for name, s := range p.live {
 		if def, ok := defs[name]; ok && same(def, s.def) {
+			// The tools turned off are read by the next Run as it lists the
+			// server's tools; the server stays as it is.
+			s.def.DisabledTools = def.DisabledTools
 			continue
 		}
 		s.retired, changed = true, true
@@ -247,6 +250,16 @@ func (p *Pool) info(def contract.MCPServer) contract.MCPServerInfo {
 	}
 	if s := p.live[def.Name]; s != nil {
 		out.State, out.Error, out.Tools = s.state, s.errText, slices.Clone(s.known)
+	}
+	var on []string
+	for i := range out.Tools {
+		out.Tools[i].Disabled = slices.Contains(def.DisabledTools, out.Tools[i].Name)
+		if !out.Tools[i].Disabled {
+			on = append(on, def.Name+"."+out.Tools[i].Name)
+		}
+	}
+	if s := p.live[def.Name]; s != nil && !def.Disabled {
+		out.Tokens = listedTokens(def.Name, s.description, on)
 	}
 	return out
 }

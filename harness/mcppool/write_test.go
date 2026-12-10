@@ -1,10 +1,12 @@
 package mcppool
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -111,4 +113,46 @@ func TestNoDirectory(t *testing.T) {
 	if _, err := p.Put(contract.MCPServer{Name: "x", Command: "c"}); !errors.Is(err, ErrNoDir) {
 		t.Errorf("Put = %v, want ErrNoDir", err)
 	}
+}
+
+// A tool turned off is given to no Run from the next one on, without the
+// server starting again; the list still names it, as off, with its size, and
+// the file holds it under disabledTools. Turned on, it is given again and the
+// key leaves the file.
+func TestAToolTurnedOffIsGivenToNoRun(t *testing.T) {
+	dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	writeServers(t, dir, map[string]any{"a": stdio("a", log)})
+	p := newPool(t, dir)
+	sets, release := admit(p)
+	mustEcho(t, named(t, sets, "a"), "one")
+	release()
+
+	changed, err := p.Change("a", contract.ChangeMCPServer{Tools: map[string]bool{"echo": false, "gone": false}})
+	if err != nil || len(changed.Tools) != 1 || !changed.Tools[0].Disabled || changed.Tools[0].Tokens <= 0 || changed.Tokens != 0 {
+		t.Fatalf("Change = %+v, %v; want echo listed as off with its size, and a server that takes nothing", changed, err)
+	}
+	var off []string
+	if err := json.Unmarshal(readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"], &off); err != nil || !slices.Equal(off, []string{"echo", "gone"}) {
+		t.Errorf("the file holds disabledTools %q (%v)", off, err)
+	}
+	sets, release = admit(p)
+	tools, err := named(t, sets, "a").Tools(context.Background())
+	if err != nil || len(tools) != 0 {
+		t.Errorf("the next Run was given %d tools (%v), want none", len(tools), err)
+	}
+	release()
+	if got := lines(t, log, "start"); got != 1 {
+		t.Errorf("the server started %d times, want once", got)
+	}
+
+	changed, err = p.Change("a", contract.ChangeMCPServer{Tools: map[string]bool{"echo": true, "gone": true}})
+	if err != nil || len(changed.Tools) != 1 || changed.Tools[0].Disabled || changed.Tokens <= 0 {
+		t.Fatalf("Change = %+v, %v; want echo on and the server's line counted", changed, err)
+	}
+	if _, kept := readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"]; kept {
+		t.Errorf("the file keeps an empty disabledTools")
+	}
+	sets, release = admit(p)
+	defer release()
+	mustEcho(t, named(t, sets, "a"), "two")
 }

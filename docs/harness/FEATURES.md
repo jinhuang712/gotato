@@ -27,7 +27,7 @@ Features
 │   ├── ✅ F3.2: Write and edit a file
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell — foreground and background commands; nothing confines a command
-│   ├── 🚧 F3.5: MCP servers — the servers of `mcp.json`, one shared connection or process each, started on first use, with routes to list, add, turn off, check and remove them; no real model has called one yet
+│   ├── 🚧 F3.5: MCP servers — the servers of `mcp.json`, one shared connection or process each, started on first use, with routes to list, add, turn off, check and remove them, to turn one tool off, and with an estimate of what each takes of the context; no real model has called one yet
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
 │   ├── ✅ F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool, with the fine detail a shrinking loses found and sent in the same call; a model that takes no image is told so
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
