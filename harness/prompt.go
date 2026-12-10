@@ -95,17 +95,27 @@ func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
 // startRun starts a Run of the Session in a goroutine of the Harness and
 // returns once it is admitted, or with the refusal.
 func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
-	run, err := h.plan(ctx, id, p)
+	// The MCP servers are pinned before plan registers the Agent on them, so
+	// none the Run may use closes under it.
+	tools, hold := h.pinMCP()
+	run, err := h.plan(ctx, id, p, tools)
 	if err != nil {
+		hold()
 		return err
 	}
 	if err := h.reserveOrWait(ctx, id); err != nil {
+		hold()
 		return err
 	}
-	release, err := h.pin(id, run.facts.workspace)
+	pinned, err := h.pin(id, run.facts.workspace)
 	if err != nil {
+		hold()
 		h.unreserve(id)
 		return err
+	}
+	release := func() {
+		pinned()
+		hold()
 	}
 	versions, err := h.noteBefore(ctx, id, run.facts, run.model, run.prompt)
 	if err != nil {
@@ -136,8 +146,9 @@ type plannedRun struct {
 	model, effort, agent string
 }
 
-// plan reads what a Run of p needs, or refuses it. It reserves nothing.
-func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plannedRun, error) {
+// plan reads what a Run of p needs, with the MCP servers it pinned, or
+// refuses it. It reserves nothing.
+func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, tools mcpTools) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
@@ -154,7 +165,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 	if err != nil {
 		return plannedRun{}, err
 	}
-	agent, err := h.ensureProfile(model, effort)
+	agent, err := h.ensureProfile(model, effort, tools)
 	if err != nil {
 		return plannedRun{}, err
 	}

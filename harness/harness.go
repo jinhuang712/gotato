@@ -65,6 +65,9 @@ type Config struct {
 	Tasks TaskSource
 	// Workspaces are the named Workspaces. Nil is none, and none can be made.
 	Workspaces Workspaces
+	// MCP are the MCP servers whose tools every Agent has. Nil is none, and
+	// none can be added.
+	MCP MCPServers
 	// Forget is called once a Session is deleted, so that the services drop
 	// what they keep for it. Nil does nothing.
 	Forget func(session models.SessionID)
@@ -193,7 +196,7 @@ func New(cfg Config) (*Harness, error) {
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}
-	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort)
+	agent, err := h.ensureProfile(setup.Default.Model, setup.Default.Effort, h.currentMCP())
 	if err != nil {
 		return nil, err
 	}

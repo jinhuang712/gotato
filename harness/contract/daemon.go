@@ -117,6 +117,8 @@ const (
 	// NoticeWorkspaces says the list of named Workspaces, or one of them,
 	// changed through the Daemon.
 	NoticeWorkspaces = "workspaces"
+	// NoticeMCPServers says MCPFile was changed through the Daemon.
+	NoticeMCPServers = "mcp-servers"
 )
 
 // WhyMoved is the why of the reconnect frame that ends a Session's stream

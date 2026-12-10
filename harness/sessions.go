@@ -202,7 +202,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		metadata[contract.SessionParent] = request.Parent
 	}
 	chosen := h.setup().Default
-	agent, err := h.ensureProfile(chosen.Model, chosen.Effort)
+	agent, err := h.ensureProfile(chosen.Model, chosen.Effort, h.currentMCP())
 	if err != nil {
 		writeError(w, err)
 		return

@@ -1,6 +1,6 @@
 // Package local assembles the harness's services into the one a desk runs:
 // the Shared Sandbox, the tools of the web, the Service Registry, the named
-// Workspaces and the protocol tools behind one Harness, all in one process. The Daemon and the headless command start
+// Workspaces, the MCP servers and the protocol tools behind one Harness, all in one process. The Daemon and the headless command start
 // here, so both run the same Agent with the same tools.
 package local
 
@@ -19,6 +19,7 @@ import (
 	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/mcppool"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/sandbox"
@@ -61,6 +62,8 @@ type Config struct {
 type Local struct {
 	*harness.Harness
 	sandbox *sandbox.Sandbox
+	// mcp are the MCP servers of the person's MCP file.
+	mcp *mcppool.Pool
 	// temp is the scratch directory when it is a temporary one.
 	temp string
 }
@@ -88,6 +91,7 @@ func New(cfg Config) (*Local, error) {
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("local: start the web tools: %w", err), l.sandbox.Close(), l.removeTemp())
 	}
+	l.mcp = mcppool.New(mcppool.Config{Dir: cfg.GlobalDir})
 	reg := registry.New(registry.Config{GlobalDir: cfg.GlobalDir, Named: namedWith(named)})
 	// update_session asks the Harness, built after it, who gave a Session's title.
 	byPerson := func(session models.SessionID) bool { return l.TitleByPerson(session) }
@@ -104,18 +108,19 @@ func New(cfg Config) (*Local, error) {
 		FilesDir:   filepath.Join(cmp.Or(cfg.DataDir, temp), filesDir), DescribeFile: sandbox.DescribeFile,
 		Tasks:      taskSource{l.sandbox},
 		Workspaces: named,
+		MCP:        l.mcp,
 		Forget:     l.forget,
 	})
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.sandbox.Close(), l.removeTemp())
+		return nil, errors.Join(fmt.Errorf("local: start the harness: %w", err), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
 	}
 	return l, nil
 }
 
-// Close closes the Harness, stops every background task, and removes a
-// temporary scratch directory.
+// Close closes the Harness, then the MCP servers it held, stops every
+// background task, and removes a temporary scratch directory.
 func (l *Local) Close(ctx context.Context) error {
-	return errors.Join(l.Harness.Close(ctx), l.sandbox.Close(), l.removeTemp())
+	return errors.Join(l.Harness.Close(ctx), l.mcp.Close(), l.sandbox.Close(), l.removeTemp())
 }
 
 // scratchRoot is where the Scratchpads live: under the data directory, or in

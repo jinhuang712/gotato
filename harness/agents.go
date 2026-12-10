@@ -136,20 +136,23 @@ func (h *Harness) shownModel(model string) string {
 }
 
 // registeredProfile is a profile as it was last registered: its model, the
-// facts the model stated then, which chose its tools and Extensions, and the
-// soft ceiling the person stated for it.
+// facts the model stated then, which chose its tools and Extensions, the
+// soft ceiling the person stated for it, and the version of the MCP servers
+// it installs.
 type registeredProfile struct {
 	model       models.Model
 	facts       models.ModelFacts
 	softCeiling int
+	mcp         mcpTools
 }
 
 // ensureProfile registers the profile of a model and an effort the first time
-// it is named, and again when its model states other facts, or the person
-// another soft ceiling, than the profile was registered on, and returns its
-// name. Both are as the person's files stand, so a fact written while the
-// Daemon runs, such as that the model takes images, counts at the next Run.
-func (h *Harness) ensureProfile(model, effort string) (string, error) {
+// it is named, and again when its model states other facts, the person
+// another soft ceiling, or tools carries newer MCP servers than the profile
+// was registered on, and returns its name. Each is as the person's files
+// stand, so a fact written while the Daemon runs, such as that the model takes
+// images, or an MCP server added, counts at the next Run.
+func (h *Harness) ensureProfile(model, effort string, tools mcpTools) (string, error) {
 	name := profileName(model, effort)
 	h.mu.Lock()
 	known, ok := h.registered[name]
@@ -166,7 +169,9 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if now, ok := h.registered[name]; ok {
-		if now.facts == facts && now.softCeiling == softCeiling {
+		// [CONCURRENCY] an admission that pinned the MCP servers before another registered newer ones never puts its older ones back.
+		tools = newerTools(now.mcp, tools)
+		if now.facts == facts && now.softCeiling == softCeiling && now.mcp.version == tools.version {
 			return name, nil
 		}
 		known.model = now.model
@@ -176,6 +181,7 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 		Model:          known.model,
 		ModelName:      model,
 		Tools:          h.toolsFor(facts),
+		ToolSets:       tools.sets,
 		Extensions:     extensionsFor(facts),
 		ContextBuilder: h.cfg.ContextBuilder,
 		Compact:        compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: softCeiling}, Recap: compaction.ModelRecap{Timeout: modelCallDeadline}},
@@ -185,8 +191,16 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("harness: register the profile %s: %w", name, err)
 	}
-	h.registered[name] = registeredProfile{model: known.model, facts: facts, softCeiling: softCeiling}
+	h.registered[name] = registeredProfile{model: known.model, facts: facts, softCeiling: softCeiling, mcp: tools}
 	return name, nil
+}
+
+// newerTools is the newer of two sets of MCP servers.
+func newerTools(a, b mcpTools) mcpTools {
+	if a.version > b.version {
+		return a
+	}
+	return b
 }
 
 // toolsFor returns the tools of an Agent on a model of facts: Config.Tools,
