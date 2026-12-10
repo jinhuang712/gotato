@@ -197,7 +197,7 @@ func (s *State) Usage() models.Usage { return s.usage }
 func (s *State) Context() Context { return s.context }
 
 // Ledger returns the files read and changed, the tasks started, the skills
-// loaded.
+// loaded, the sources read and the MCP servers used.
 func (s *State) Ledger() Ledger {
 	return Ledger{
 		Changed:     slices.Clone(s.ledger.Changed),
@@ -206,6 +206,7 @@ func (s *State) Ledger() Ledger {
 		Tasks:       slices.Clone(s.ledger.Tasks),
 		Skills:      slices.Clone(s.ledger.Skills),
 		Sources:     slices.Clone(s.ledger.Sources),
+		MCPServers:  slices.Clone(s.ledger.MCPServers),
 	}
 }
 

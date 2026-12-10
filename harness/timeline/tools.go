@@ -222,10 +222,19 @@ func (s *State) note(c *ToolCall) {
 		_ = json.Unmarshal(c.Args, &args)
 		s.ledger.Tasks = append(s.ledger.Tasks, TaskRef{ID: id, PID: pid, Log: meta[contract.MetaLog], Command: args.Command})
 	}
-	if skill := meta[contract.MetaSkill]; skill != "" {
+	s.noteExtensions(c)
+	s.noteWeb(c)
+}
+
+// noteExtensions adds the skill a call loaded, or the MCP server whose tool it
+// was, to the ledger.
+func (s *State) noteExtensions(c *ToolCall) {
+	if skill := c.Metadata[contract.MetaSkill]; skill != "" {
 		s.once(&s.ledger.Skills, "skill:", skill)
 	}
-	s.noteWeb(c)
+	if server, _, ok := contract.MCPToolOf(c.ToolID); ok {
+		s.once(&s.ledger.MCPServers, "mcp:", server)
+	}
 }
 
 // noteWeb adds the page a web fetch read, or the words a web search was made

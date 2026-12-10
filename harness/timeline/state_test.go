@@ -1,6 +1,7 @@
 package timeline_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -218,6 +219,28 @@ func TestLedger(t *testing.T) {
 	}
 	if len(l.Tasks) != 1 || l.Tasks[0] != (timeline.TaskRef{ID: "t1", PID: 42, Log: "/tmp/t1.log", Command: "npm run dev"}) {
 		t.Fatalf("tasks = %+v", l.Tasks)
+	}
+}
+
+// The ledger names each MCP server whose tool a call that ended ok used, once,
+// in order of first use.
+func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
+	q := newSeq()
+	ids := []string{"docs.search", contract.ToolRead, "web.get", "docs.fetch", "git.log"}
+	calls := make([]models.ToolCall, len(ids))
+	for i, id := range ids {
+		calls[i] = call(t, models.ToolCallID(fmt.Sprintf("c%d", i)), id, map[string]string{})
+	}
+	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
+	for i, id := range ids {
+		status := models.ToolResultStatusOK
+		if id == "git.log" {
+			status = models.ToolResultStatusFailed
+		}
+		events = append(events, toolRun(q, models.ToolCallID(fmt.Sprintf("c%d", i)), id, status, "", nil)...)
+	}
+	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web"}) {
+		t.Errorf("MCP servers = %v, want [docs web]", got)
 	}
 }
 

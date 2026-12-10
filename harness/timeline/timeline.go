@@ -187,6 +187,9 @@ type Ledger struct {
 	Tasks []TaskRef
 	// Skills are the skills loaded, each once.
 	Skills []string
+	// MCPServers are the MCP servers whose tools were called, each once, in
+	// order of first call (contract.MCPToolOf).
+	MCPServers []string
 	// Sources are the pages read with the web fetch tool and the searches made
 	// with the web search tool, each once, in order of first use.
 	Sources []Source
