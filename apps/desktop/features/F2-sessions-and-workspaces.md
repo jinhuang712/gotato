@@ -22,7 +22,18 @@ Since 2026-12-10 the sidebar has three more parts, as the maintainer asked:
 - **Shrink to fit:** the size chosen is the largest the cards get, and while the conversations do not fit the cards step down by themselves, the idle ones first, and step up again with room to spare after 30 seconds. The pinned cards shrink last. It is on at first and the panel turns it off. A list too long for the smallest size, which every longer history is when its groups are open, is drawn at the smallest and scrolls.
 - **Days that fold:** grouped by date, today and yesterday are open and an older day is one line of what goes on in it.
 
-The card says of a conversation what the Daemon says of its Session: an end-to-end test on a real Daemon follows a card from a Run that goes to its result and to a failure. All of it is drawn offscreen alone; no person has pinned a card or watched the cards shrink on a lit screen.
+The card says of a conversation what the Daemon says of its Session, and the window adds one fact of its own, which results the person looked at. The table shows where each thing a card says comes from.
+
+| The card says | From |
+|---|---|
+| That it runs | the Daemon's list of Sessions |
+| What it does and the step it is at | the Events of the Run, which the window follows for every Session the list says runs |
+| That it is done or failed, and what it came to | how the last Run ended and what it answered, in the list |
+| Nothing new, for a Run the person stopped | the same, when the Run ended as canceled |
+| That background tasks run | the Daemon's list of tasks |
+| Its age | when its Run started while it runs, else the Session's last change |
+
+End-to-end tests on a real Daemon follow a card from a Run that goes to its result, to a failure and to a stop, each time against what the Daemon lists. The tasks on a card are tested in the window alone, and a Run that a dead Daemon left is said as `Interrupted.` by a test of the words alone. All of it is drawn offscreen alone; no person has pinned a card or watched the cards shrink on a lit screen.
 
 **Stories** (1):
 

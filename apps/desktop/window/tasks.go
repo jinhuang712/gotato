@@ -56,6 +56,18 @@ func taskStateOf(t contract.TaskInfo) int {
 	}
 }
 
+// tasksRunning is how many background tasks of a conversation run. A binding
+// that calls it follows the Daemon's tasks.
+func (a *App) tasksRunning(session string) int {
+	running := 0
+	for _, t := range a.tasks.Get() {
+		if t.Session == session && t.Running {
+			running++
+		}
+	}
+	return running
+}
+
 // tasksOf are the tasks of a conversation, running ones first with the one that
 // started first on top, and then the ended ones with the last to end on top.
 func tasksOf(all []contract.TaskInfo, session string) []contract.TaskInfo {

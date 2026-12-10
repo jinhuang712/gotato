@@ -112,3 +112,30 @@ func TestTheSidebarSaysWhatTheDaemonSays(t *testing.T) {
 		t.Errorf("the card of a Run that failed still says it runs: %q", v.tt.Texts())
 	}
 }
+
+// A Run the person stopped is no news: once the Daemon says it was canceled,
+// its card says neither that it runs nor that it is done or failed.
+func TestAStoppedRunIsNoNewsInTheSidebar(t *testing.T) {
+	d := newDesk(t)
+	release := make(chan error)
+	c, stop := startDaemon(t, d, heldModel(release))
+	defer stop()
+	v := openWindow(t, c, d)
+	defer v.app.Close()
+	v.until("Haiku 5.5")
+
+	v.task("Sort the note")
+	running := listed(t, c, "Sort the note", func(s contract.SessionInfo) bool { return s.Running })
+	v.until("Running")
+	if err := c.Abort(context.Background(), running.ID); err != nil {
+		t.Fatal(err)
+	}
+	stopped := listed(t, c, "Sort the note", func(s contract.SessionInfo) bool { return !s.Running && s.Last != nil })
+	if stopped.Last.Status != "canceled" {
+		t.Fatalf("the Daemon says the stopped Run ended as %+v", stopped.Last)
+	}
+	v.untilGone("Running")
+	if v.shows("Done") || v.shows("Failed") {
+		t.Errorf("the card of a stopped Run says it has news: %q", v.tt.Texts())
+	}
+}

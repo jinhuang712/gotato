@@ -184,7 +184,7 @@ func headTall(it sideItem) float32 {
 func (a *App) cardTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Signal[int]) float32 {
 	src := a.cardSourceOf(it, tick)
 	tall := float32(cardBelow + 2*rowPadY + titleTall)
-	for _, line := range src.facts(fold.size(src.state)).lines {
+	for _, line := range src.facts(src.sizeIn(fold)).lines {
 		if line.kind != lineNone {
 			tall += a.lineOver(line.kind) + a.lineTall(c, line)
 		}

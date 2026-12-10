@@ -168,6 +168,26 @@ func TestPinAndUnpinMoveACard(t *testing.T) {
 	}
 }
 
+// The card of a conversation says how many of its background tasks the
+// Daemon says run, and stops saying so once they ended.
+func TestACardSaysTheTasksTheDaemonRuns(t *testing.T) {
+	r, _ := sideRig(t)
+	if r.tt.HasText("task running") {
+		t.Fatalf("a card says a task runs before any does: %q", r.tt.Texts())
+	}
+	tasks := []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true}, {ID: "t2", Session: "s1"}, {ID: "t3", Session: "s2", Running: true}, {ID: "t4", Session: "s2", Running: true}}
+	r.app.tasks.Set(tasks)
+	settle(r.tt)
+	if !r.tt.HasExactText("1 task running") || !r.tt.HasExactText("2 tasks running") {
+		t.Fatalf("the cards do not say the tasks that run: %q", r.tt.Texts())
+	}
+	r.app.tasks.Set(nil)
+	settle(r.tt)
+	if r.tt.HasText("task running") || r.tt.HasText("tasks running") {
+		t.Errorf("a card says a task runs after all ended: %q", r.tt.Texts())
+	}
+}
+
 // A conversation that is deleted is pinned no more. One the Daemon no longer
 // lists keeps its pin, since the Daemon lists the newest conversations alone.
 func TestADeletedConversationLosesItsPin(t *testing.T) {

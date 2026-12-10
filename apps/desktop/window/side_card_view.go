@@ -71,7 +71,7 @@ func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 	id := it.row.ID
 	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
 		c := a.cardSourceOf(it, tick)
-		return c.facts(a.folds().of(it).size(c.state))
+		return c.facts(c.sizeIn(a.folds().of(it)))
 	})}
 }
 
@@ -81,7 +81,7 @@ func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 func (a *App) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	tick.Get()
 	s, _ := a.session(it.row.ID)
-	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned}
+	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
 	if s.Running {
 		c.live = a.live(s)
 	}

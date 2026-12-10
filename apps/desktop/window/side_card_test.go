@@ -80,12 +80,30 @@ func TestCardLines(t *testing.T) {
 			sizeFull: "Home | Done | All done: - see a.go", sizeCompact: "Home | All done: - see a.go", sizeMinimal: ""}},
 		{"running with its place", cardSource{state: cardRunning, live: live, place: "Home"}, map[string]string{
 			sizeFull: "Home | Reading a.go | 3 of 5 · Check | On it."}},
+		{"idle, a task runs", cardSource{session: done, tasks: 1}, map[string]string{
+			sizeFull: "1 task running | All done: - see a.go", sizeCompact: "1 task running", sizeMinimal: ""}},
+		{"done, tasks run", cardSource{session: done, state: cardDone, tasks: 2}, map[string]string{
+			sizeFull: "Done | 2 tasks running | All done: - see a.go", sizeCompact: "All done: - see a.go"}},
+		{"running, a task runs", cardSource{state: cardRunning, live: live, place: "Home", tasks: 1}, map[string]string{
+			sizeFull: "Home | Reading a.go | 3 of 5 · Check | 1 task running | On it.", sizeCompact: "Home | Reading a.go 3/5"}},
 	} {
 		for size, want := range c.want {
 			if got := cardSays(c.card.facts(size)); got != want {
 				t.Errorf("%s, %s: the card says %q, want %q", c.name, size, got, want)
 			}
 		}
+	}
+}
+
+// A card whose conversation has a background task running is not quiet: it
+// keeps the size of the cards that say something.
+func TestACardWithATaskIsNotQuiet(t *testing.T) {
+	fold := cardFold{quiet: sizeMinimal, busy: sizeFull}
+	if got := (cardSource{}).sizeIn(fold); got != sizeMinimal {
+		t.Errorf("an idle card is drawn at %s", got)
+	}
+	if got := (cardSource{tasks: 1}).sizeIn(fold); got != sizeFull {
+		t.Errorf("an idle card with a task running is drawn at %s", got)
 	}
 }
 

@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,7 +86,7 @@ type cardLine struct {
 }
 
 // cardLinesMost is the most lines a card has under its title.
-const cardLinesMost = 4
+const cardLinesMost = 5
 
 // cardFacts is what one card shows. It holds only values that can be compared,
 // so that a card is drawn again only as what it shows changes.
@@ -103,13 +104,36 @@ type cardFacts struct {
 
 // cardSource is what a card is made from: its Session, the state of it, what
 // its Run does, which the card of a running one alone reads, the name of
-// the place it works in, or "", and whether it stands under Pinned.
+// the place it works in, or "", whether it stands under Pinned, and how many
+// background tasks of its conversation run.
 type cardSource struct {
 	session contract.SessionInfo
 	state   cardState
 	live    liveFacts
 	place   string
 	pinned  bool
+	tasks   int
+}
+
+// sizeIn is the size the card is drawn at in a fold. A card is quiet while
+// it is idle and no background task of its conversation runs.
+func (c cardSource) sizeIn(f cardFold) string {
+	if c.tasks > 0 {
+		return f.busy
+	}
+	return f.size(c.state)
+}
+
+// tasksLine says that background tasks of the conversation run, and "" when
+// none does.
+func (c cardSource) tasksLine() cardLine {
+	switch c.tasks {
+	case 0:
+		return cardLine{}
+	case 1:
+		return cardLine{kind: lineQuiet, text: "1 task running"}
+	}
+	return cardLine{kind: lineQuiet, text: strconv.Itoa(c.tasks) + " tasks running"}
 }
 
 // facts are what the card shows at a size.
@@ -130,24 +154,24 @@ func (c cardSource) facts(size string) cardFacts {
 // lines are the lines under the card's title at a size. One with no text is
 // left out of the card.
 func (c cardSource) lines(size string) []cardLine {
-	place := cardLine{kind: linePlace, text: c.place, pin: c.pinned}
+	place, tasks := cardLine{kind: linePlace, text: c.place, pin: c.pinned}, c.tasksLine()
 	switch size {
 	case sizeFull:
 		word := cardLine{kind: lineState, text: cardWords[c.state]}
 		switch c.state {
 		case cardRunning:
 			word.text = c.live.doing
-			return []cardLine{place, word, {kind: lineQuiet, text: c.live.step()}, {kind: lineText, text: c.live.text}}
+			return []cardLine{place, word, {kind: lineQuiet, text: c.live.step()}, tasks, {kind: lineText, text: c.live.text}}
 		case cardIdle:
-			return []cardLine{place, {kind: lineQuiet, text: c.result()}}
+			return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
 		}
-		return []cardLine{place, word, {kind: lineText, text: c.result()}}
+		return []cardLine{place, word, tasks, {kind: lineText, text: c.result()}}
 	case sizeCompact:
 		switch c.state {
 		case cardRunning:
 			return []cardLine{place, {kind: lineState, text: c.live.doing, end: c.live.count()}}
 		case cardIdle:
-			return []cardLine{place}
+			return []cardLine{place, tasks}
 		}
 		return []cardLine{place, {kind: lineText, text: c.result()}}
 	}
