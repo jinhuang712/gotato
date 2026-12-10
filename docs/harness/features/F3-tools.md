@@ -88,7 +88,26 @@ The Agent executes commands (`bash`) inside the Shared Sandbox / Execution Servi
 
 ## F3.5: MCP servers
 
-The person configures external MCP servers and resources once; the Daemon's `MCP Pool Service` (via `adapters/mcp`) maintains one shared connection per server across all active Sessions and sub-agents (`R4`). When configuration changes, the RCU `Service Registry` reuses unchanged MCP connections across snapshots and drains retired connections gracefully only after every active Run holding the previous snapshot settles.
+The person names their MCP servers once, in `mcp.json` beside `models.json`, and every Session of the Daemon has their tools: the window's and those of `gotato-run` alike. The package `harness/mcppool` keeps one connection or one process for each server, through `adapters/mcp`, however many Sessions use it (`R4`). The table shows what the file holds.
+
+| An entry of `mcpServers` | Means |
+|---|---|
+| `command`, `args`, `env` | a program the Daemon starts and speaks to over its input and output, with the Daemon's environment and `env` |
+| `url`, `headers` | an endpoint spoken to over streamable HTTP, sent `headers` with every request |
+| `disabled` | the server stays in the file, gives no tools and starts nothing |
+
+What the pool does:
+
+- **Only the person's file counts.** No file in a folder a Session works in is read, so a cloned repository cannot make the Daemon start a command.
+- **The file is compared when a Run is admitted,** with no watcher. A server whose entry did not change keeps its connection; one that changed, left or was turned off gives no tools to a new Run and closes once the Runs that hold it end.
+- **A server starts on its first use** and stops once no Run has held it for 10 minutes; the next Run starts it again.
+- **A server that fails fails no Run.** The Run goes on without its tools, and the list says why the server failed.
+- **A tool is named `<server>.<tool>`,** and a model loads the ones it needs through the search of tools, so a server of many tools does not fill every request.
+- **The values of `env` and `headers` never leave the Daemon:** a route answers with their names alone, and an error text has them replaced. An argument and a URL are shown as written, so a key written into one of them is shown too.
+- **The routes** list the servers with how each stands (off, idle, connected or failed) and the tools it listed, add or replace one, turn one off or on, connect one now, and remove one; `harness/contract` names them, and each change of the file is told to the Clients in a notice. A file with an entry that is wrong keeps its right ones, and says what is wrong.
+- **The ledger of a Session** names the servers whose tools it called.
+
+Not verified: no real model has called a tool of an MCP server, since the one live test was refused the key on 2026-12-10; what else is open is in [I36: What the MCP servers leave open](../plan/ISSUES.md#i36-what-the-mcp-servers-leave-open).
 
 - **Design**:
   - [7. Gotato Runtime through its public API only](../DESIGNS.md#7-gotato-runtime-through-its-public-api-only)
@@ -99,7 +118,7 @@ The person configures external MCP servers and resources once; the Daemon's `MCP
 
 **Stories** (1):
 
-- Ten parallel sub-agents query one shared MCP database or issue tracker without spawning ten separate MCP server processes or tearing down active calls when another server reloads.
+- Ten parallel Sessions query one shared MCP database or issue tracker without spawning ten separate MCP server processes or tearing down active calls when another server reloads.
 
 ---
 

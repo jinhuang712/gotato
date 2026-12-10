@@ -32,7 +32,7 @@ Roadmap
 │   └── ⬜ CP16: PDF and office files — a PDF, a Word document, an Excel workbook, a PowerPoint deck
 ├── After the MVP — what most of them do
 │   ├── ✅ CP17: The web — a search and a page read, with no setup, and a search service of one's own
-│   └── ⬜ CP9: MCP servers — a shared pool, each server started on first use
+│   └── 🟨 CP9: MCP servers — a shared pool, each server started on first use
 └── Mid and long term
     ├── 🟨 CP7: Platforms — the harness built and run on Linux and Windows
     ├── ⬜ CP18: A way back — the files of a folder as they were before the Agent changed them
@@ -323,7 +323,7 @@ Looking a thing up is among the most common work of the people the harness serve
 
 ## CP9: MCP servers
 
-**Status**: ⬜; its hot reload is [CP10: Extensions](#cp10-extensions)'s since 2026-12-07, when the maintainer set the two apart
+**Status**: 🟨 since 2026-12-10: the pool, the routes and their `Tier 0` tests are built, and no real model has called a tool of an MCP server yet. Its hot reload is [CP10: Extensions](#cp10-extensions)'s since 2026-12-07, when the maintainer set the two apart; the pool already closes a changed server once its Runs end
 
 The tools a person already has as MCP servers reach every Session through one shared connection each.
 
@@ -334,11 +334,13 @@ The tools a person already has as MCP servers reach every Session through one sh
 
 **Exit criteria** (2):
 
-- `Tier 0` tests of the pool, written before the pool and seen to fail, pass.
+- ✅ `Tier 0` tests of the pool, written before the pool and seen to fail, pass, since 2026-12-10.
+- ⬜ A real model calls a tool of an MCP server: the live test `TestLiveAnMCPToolAnswers` was refused the key on 2026-12-10 and has not passed.
+- ⬜ [I36: What the MCP servers leave open](ISSUES.md#i36-what-the-mcp-servers-leave-open).
 - **Constraints**
-  - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process)
+  - [R4: One more Session starts no process](GOALS.md#r4-one-more-session-starts-no-process): a test holds two Runs to one process of a server; the goal itself is not measured.
 
-**Measure**: a task with an MCP server added to the light evaluation.
+**Measure**: a task with an MCP server added to the light evaluation; not added yet.
 
 ---
 

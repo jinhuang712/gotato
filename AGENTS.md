@@ -191,6 +191,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | Anything in the root module (`core`, `runtime`, `internal`) | `.` |
    | `host`, or a type the HTTP API uses (`host.Runner`, `record.Info`) | `adapters/http` too |
    | `ToolSet`, `Tool` or `ToolResult` | `adapters/mcp` too |
+   | `adapters/mcp` | `harness` and `apps/desktop` too, since the harness gives its Sessions the tools of MCP servers through it |
    | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
    | `core`, `runtime` or `adapters/http` changes, or the harness itself | `harness` too |

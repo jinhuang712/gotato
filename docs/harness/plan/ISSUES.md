@@ -15,6 +15,8 @@ Issues
 │   └── ⬜ I29: What view has not been tried on
 ├── CP7 · Platforms
 │   └── ⬜ I19: The harness does not build for Windows, and nothing has run on Linux
+├── CP9 · MCP servers
+│   └── ⬜ I36: What the MCP servers leave open
 ├── CP8 · Servers and remote Sessions
 │   └── ⬜ I28: What the changed files of a command leave out
 └── CP13 · Full evaluation
@@ -23,7 +25,7 @@ Issues
     └── ⬜ I24: The chat-completions wire has not run against a real model
 ```
 
-Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 5 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
+Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` are measures themselves, and the other 6 are what the first cut of the harness still owes. (`scripts/check.sh harness` and CI already enforce formatting, build, vet, `-race` tests, and `golangci-lint` across this module.)
 
 ---
 
@@ -107,6 +109,27 @@ Each checkpoint builds its checks before its features, so `I5`, `I6` and `I24` a
   - [F3.4: Shell](../features/F3-tools.md#f34-shell)
   - [F5.4: Session overview and progress](../../../apps/desktop/features/F5-inspection.md#f54-session-overview-and-progress)
 - next: with the shell's bounds, which may keep a file's earlier content and see each command apart, close the 3.
+
+---
+
+## I36: What the MCP servers leave open
+
+- status: ⬜ open
+- checkpoint: [CP9: MCP servers](ROADMAP.md#cp9-mcp-servers)
+- type: test
+- why: The pool of MCP servers was built on 2026-12-10 with tests on fake models and on servers the tests start. What it has not shown, and what it leaves out:
+  - No real model has called a tool of an MCP server. `TestLiveAnMCPToolAnswers` in `harness/local` asks `claude-haiku-5-5` for a word that only a tool of a server knows; on 2026-12-10 the provider refused the key of the person's key file (`HTTP 401`), and the live test of a change of model failed the same way.
+  - No server a person would install was tried: the tests start their own, over stdio and over HTTP.
+  - A Run the runtime starts by itself, for a message that waited, passes no admission, so it holds no server: one may stop while idle, which costs a start, or close after a change of the file, and its tools then answer with an error.
+  - A server that does not answer delays the admission of every Run by the connect timeout, 10 seconds, since a Run's tools are listed as it is built.
+  - A server's description is empty before its first connect, so the list of tools in the prompt changes once, after the first Run that uses it.
+  - An argument and a URL of an entry are shown by the routes as written; a key belongs in `env` or `headers`, whose values are hidden, and nothing warns of one written elsewhere.
+  - The Agent is not told that `mcp.json` exists or how it is written, as [I35: The Agent is not told where the models file is or how it is written](#i35-the-agent-is-not-told-where-the-models-file-is-or-how-it-is-written) says of the models file.
+  - The module depends on the MCP SDK and what it brings since the harness imports `adapters/mcp`; how much larger the Daemon is was not measured.
+- found: when the pool was built, 2026-12-10
+- touches:
+  - [F3.5: MCP servers](../features/F3-tools.md#f35-mcp-servers)
+- next: put a valid key in the key file and run the live test; add a task with an MCP server to the light evaluation; then pin the servers for a Run the runtime starts, and list a server's tools off the path of admission.
 
 ---
 

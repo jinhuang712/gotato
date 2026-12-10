@@ -13,7 +13,7 @@ Features
 │   ├── ✅ F2.3: Session lifecycle, Detach, and zero-downtime upgrade — a Run outlives its window and an upgrade, a Client of one Daemon sees and drives the Runs of another, and a Client brings a Daemon back when its Daemon dies
 │   ├── ✅ F2.4: Local storage and crash recording — every Event is stored as it happens, and a tool call cut by a hard kill is shown as interrupted, which the Agent is told at the next message
 │   ├── ✅ F2.5: Idle Sessions leave memory — a Session leaves memory when its prompt cache ends and the Daemon ends with its last lease
-│   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox; no MCP Pool and no Orchestration yet
+│   ├── 🚧 F2.6: Many Sessions at once — concurrent goroutines sharing the Sandbox and the MCP servers; no Orchestration yet
 │   ├── 🚧 F2.8: Self-reporting sessions — Activity by code and Title/Status/Progress by the Agent; Lifecycle shows running or idle only
 │   ├── ⬜ F2.9: Multi-agent orchestration — flat-Session sub-agents, cross-session messaging, and Notice wakeups
 │   ├── ✅ F2.10: Go back to an earlier message — the same Session goes on from before it, also past a compaction, and on from the end of a branch that was left
@@ -27,7 +27,7 @@ Features
 │   ├── ✅ F3.2: Write and edit a file
 │   ├── 🚧 F3.3: Protocol tools — update_session and load_skill built; spawn_agent, send_message, read_agent are not
 │   ├── 🚧 F3.4: Shell — foreground and background commands; nothing confines a command
-│   ├── ⬜ F3.5: MCP servers — pooled connections with RCU connection draining
+│   ├── 🚧 F3.5: MCP servers — the servers of `mcp.json`, one shared connection or process each, started on first use, with routes to list, add, turn off, check and remove them; no real model has called one yet
 │   ├── 🚧 F3.6: Scratchpad — a folder of a Session's own for its tools and for the Agent, gone with the Session; nothing bounds its size
 │   ├── ✅ F3.7: View an image — an image to the model, converted, shrunk, cut and enlarged by the tool, with the fine detail a shrinking loses found and sent in the same call; a model that takes no image is told so
 │   ├── ⬜ F3.8: Read and change a PDF — text, tables and pages; a form filled, pages merged or split
@@ -40,7 +40,7 @@ Features
 │   ├── ✅ F4.2: Skills — instructions loaded on demand via load_skill
 │   ├── ✅ F4.3: Rules — instructions every request carries
 │   ├── ✅ F4.4: Layers — Global and Workspace rules add up, a Workspace skill replaces a Global one of its name, and a Folder's rules are listed for the model to read
-│   ├── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot; no MCP connections to drain yet
+│   ├── 🚧 F4.5: RCU hot reload at the next Run — rules and skills swap by snapshot, and a changed MCP server closes once the Runs that hold it end
 │   └── 🚧 F4.7: A suggested size to compact at — the best balance of cost and compactions for the person's own work, worked out from their stored conversations; what more compactions cost in quality is not measured
 ├── ✅ F6: Headless command — the harness with no window
 │   └── ✅ F6.1: One prompt in and events out — a Client of the Daemon with a contract: the answer as text or each event as JSON, a conversation kept and gone on with, flags for the model, and exit codes

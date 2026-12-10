@@ -100,7 +100,8 @@ Rules add up, Global first and Workspace after; a Workspace skill replaces a Glo
 The `Service Registry` maintains the compiled rules, skills, and MCP server catalog as an immutable `CatalogSnapshot` published via `atomic.Pointer[CatalogSnapshot]`.
 
 - Every active Run calls `Acquire()` at admission, pinning its snapshot from start to settle so provider prompt caches and in-flight MCP tool handles never break mid-Run.
-- When a Run is admitted and the files on disk have changed, the Daemon builds a new snapshot by diffing against the current one, reuses unchanged MCP connections, atomically swaps the pointer for subsequent Runs, and closes retired MCP clients (`Connection Draining`) only after the old snapshot's reference count drops to zero.
+- When a Run is admitted and the files on disk have changed, the Daemon builds a new snapshot by diffing against the current one and atomically swaps the pointer for subsequent Runs.
+- The MCP servers are kept beside the snapshot, by the pool of [F3.5: MCP servers](F3-tools.md#f35-mcp-servers), which a Run pins in the same step: an unchanged server keeps its connection, and one that changed closes (`Connection Draining`) only once no Run holds it.
 - A rule file that changed since the conversation's last Run, and a skill that changed after the model loaded it, are told to the model in a notice ([specs/events-and-notices.md](../specs/events-and-notices.md#notices)). Tried on 2026-12-08 with `claude-haiku-5-5`: without the notice it followed the earlier text of a changed skill in 5 of 5 conversations, and with it the new text in 5 of 5. It followed a changed rule either way; without the notice it called its earlier replies wrong in 5 of 5, and with it in 1 of 10.
 
 - **Stance**: [2. Who manages memory, configuration, and lifecycle?](../PHILOSOPHY.md#2-who-manages-memory-configuration-and-lifecycle)
