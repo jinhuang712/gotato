@@ -137,7 +137,7 @@ Each way puts the message at the top of the view, and work that goes on does not
 
 ## F1.5: Tool calls
 
-Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (status dot, tool name, brief path or command summary, and the lines a change added and removed, a command's exit code, the files a command changed, or the elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
+Each tool call of the Agent shows in the conversation where it happened: collapsed by default to one scannable line (an icon of what was done, a brief path or command summary, and the lines a change added and removed, a command's exit code, the files a command changed, or the elapsed time) and expandable on click to inspect full input arguments and outputs or errors.
 
 What a Run leaves is one line, `Worked for 41s`, a hairline, and the final reply, as the maintainer asked on 2026-12-08. The line unfolds every tool call, every thought and all the model said on the way. 4 cases have a rule of their own:
 
@@ -145,6 +145,8 @@ What a Run leaves is one line, `Worked for 41s`, a hairline, and the final reply
 - **A Run that ended with no answer**, by a Stop or a failure, keeps the last thing the model said as its reply, under all of the work.
 - **A message taken in the middle of a Run** folds the work before it. A reply that the message cut off stands.
 - **A thought alone** before the reply keeps its own line, `Thought for 4s`.
+
+The line starts with an icon in place of a word since 2026-12-10, as the maintainer asked on 2026-12-09: a command run, a file read, a file written, a file edited, an image looked at, a web search, a page read and a skill loaded have one each, and a read of a file and a fetch of a page have two. The word (`Ran`, `Running`) is the icon's tooltip and its label for a screen reader, and stays in what is text: a conversation copied or exported, and a card of the sidebar. A tool with no icon of its own, such as one of an MCP server, shows a plug and its ID. The find field looks in what the line draws, so it no longer finds the word. The icons are drawn offscreen alone: no person has read them on a lit screen, nor seen the tooltip.
 
 - **Stance**: [4. Who stands between the Agent and a tool?](../../../docs/harness/PHILOSOPHY.md#4-who-stands-between-the-agent-and-a-tool)
 

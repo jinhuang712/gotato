@@ -75,12 +75,12 @@ On 2026-12-02 the maintainer put every item that designs or redesigns a part of 
 ### [P2][DISCUSSION] Which icons stand for the tool calls in a conversation
 
 - **Asked for (2026-12-09, the maintainer)**: SVG icons in place of how the conversation shows a command run, a read, a web search and the other tool calls.
-- **Today**: a tool call's line starts with a word for what was done, in the person's words: `Ran`, `Read`, `Wrote`, `Edited`, `Viewed`, `Searched the web for` and `Loaded skill`, with `Read` also for a page fetched, and the tool's ID for a tool with no word, such as one of an MCP server ([F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)). The window draws 23 icons of its own as SVG on a 16-point grid, and none of them stands for a tool.
+- **Before**: a tool call's line started with a word for what was done, in the person's words: `Ran`, `Read`, `Wrote`, `Edited`, `Viewed`, `Searched the web for` and `Loaded skill`, with `Read` also for a page fetched, and the tool's ID for a tool with no word.
 - **Decided (2026-12-09, the maintainer)**: a read of a file and a fetch of a page get two icons, since they are two actions; the word `Read` names both today.
-- **Open, the stance**: [specs/UIUX.md](../specs/UIUX.md#design-stance) puts pictures before words since 2026-12-09, which an icon for a tool call follows, while its line on the person's words still names a tool call by what was done (`Read`, `Edited`, `Ran`). Open is whether the icon replaces the word or stands before it. Proposed, not decided: the icon replaces the word, the line keeps its path, command or query after the icon, and the word stays as the tip on hover and the label a screen reader reads.
-- **Open, the set**: what a tool with no icon shows, such as one of an MCP server, and whether a tool call that runs or failed shows it in the icon or in the status dot beside it.
+- **Built (2026-12-10), on the maintainer's word to go on by judgement**: the icon replaces the word, the line keeps its path, command or query after it, and the word is the tip on hover and the label a screen reader reads ([F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)). A tool with no icon shows a plug and its ID; a call that runs pulses its icon, and one that failed has it in red. The maintainer has not picked this look on a sheet: an icon before the word was the other one.
+- **Open, the look**: the maintainer reads the 9 icons and says which to draw again.
 - **Open, the family**: whether these icons and those of the tips and notices ([Which icons the tips and notices get](#p2discussion-which-icons-the-tips-and-notices-get)) are drawn as one set.
-- **Next**: the maintainer settles the stance; a few looks of one line of each tool then come side by side on one sheet.
+- **Next**: the maintainer reads the line of each tool on a lit screen.
 - **For**: [CP8: Tool calls, progress, and control of a Run](ROADMAP.md#cp8-tool-calls-progress-and-control-of-a-run), [CP12: The look of the window](ROADMAP.md#cp12-the-look-of-the-window).
 
 ### [P2][DISCUSSION] What the logo looks like

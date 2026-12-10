@@ -195,12 +195,13 @@ A person types in their own language, writes several lines, and hands over an im
 
 A person sees what the Agent did and what came back, follows its progress, and changes its course or ends it at any moment.
 
-**Delivers** (6):
+**Delivers** (7):
 
 - [F1.5: Tool calls](../features/F1-conversation.md#f15-tool-calls)
 - [F1.6: Control a Run in flight](../features/F1-conversation.md#f16-control-a-run-in-flight)
 - [F1.7: Live progress](../features/F1-conversation.md#f17-live-progress)
 - ✅ The line of a command that changed files, drawn in an offscreen test since 2026-12-08.
+- ✅ An icon in place of the word at the start of a tool call's line, since 2026-12-10; offscreen alone, and the maintainer is yet to pick the look ([Which icons stand for the tool calls in a conversation](TODO.md#p2discussion-which-icons-stand-for-the-tool-calls-in-a-conversation)).
 - [I28: What tool calls still owe](ISSUES.md#i28-what-tool-calls-still-owe)
 - The idea [A tool that prints a text into the conversation as it is](TODO.md#p2idea-a-tool-that-prints-a-text-into-the-conversation-as-it-is)
 
