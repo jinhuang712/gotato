@@ -144,14 +144,7 @@ func (a *App) open(id string) {
 	a.pickedEffort.Set("")
 	a.focusComposer()
 	if a.cfg.Backend != nil {
-		cv, ok := a.convs[id]
-		if !ok {
-			cv = newConversation(id, func() {})
-			a.convs[id] = cv
-		}
-		if cv.feed == nil {
-			a.follow(cv)
-		}
+		a.followNow(id)
 	}
 	a.selected.Set(id)
 }

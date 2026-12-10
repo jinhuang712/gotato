@@ -70,12 +70,12 @@ func TestShortcutOpensTheContextView(t *testing.T) {
 	r.openPriced()
 	r.tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
 	r.tt.Frame()
-	if !r.shows("What the request holds") || !r.shows("Usage") || r.shows("The window now only draws") {
+	if !r.shows("What the request holds") || !r.shows("Usage") || r.past("The window now only draws") {
 		t.Fatalf("the Context view does not show: %q", r.tt.Texts())
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.shows("What the request holds") || !r.shows("The window now only draws") {
+	if r.shows("What the request holds") || !r.past("The window now only draws") {
 		t.Errorf("Escape did not go back: %q", r.tt.Texts())
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {

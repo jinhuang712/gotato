@@ -81,6 +81,7 @@ func (a *App) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 func (a *App) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	tick.Get()
 	s, _ := a.session(it.row.ID)
+	s = a.withEvents(s)
 	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
 	if s.Running {
 		c.live = a.live(s)

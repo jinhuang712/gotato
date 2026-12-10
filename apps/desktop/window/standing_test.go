@@ -203,7 +203,7 @@ func TestTheStreamGlidesAndFolds(t *testing.T) {
 	}
 	k.rest()
 	k.wantTop("the answer", "Second question")
-	if k.shows("On the way") {
+	if k.past("On the way") {
 		t.Errorf("what was said on the way still stands: %q", k.tt.Texts())
 	}
 }

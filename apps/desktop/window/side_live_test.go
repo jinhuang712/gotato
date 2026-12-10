@@ -74,8 +74,9 @@ func unopened(t *testing.T) (*rig, Watcher) {
 }
 
 // The card of a conversation the person never opened says what its Run does,
-// opening it shows the conversation at once and at its end, and it is let go
-// once the list says the Run is over.
+// opening it shows the conversation at once and at its end, the card says
+// what the Run came to as its Events end, before the list does, and the
+// conversation is let go once the list says the Run is over.
 func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 	r, w := unopened(t)
 	events := invoiceEvents(t)
@@ -109,8 +110,8 @@ func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 		w.Apply(e)
 	}
 	r.applied(cv)
-	if cv.feed == nil || !r.shows("Working") {
-		t.Errorf("the card lost its facts before the list said the Run is over: %q", r.tt.Texts())
+	if cv.feed == nil || !r.tt.HasExactText("Done") || !r.tt.HasExactText("全部核对好了。") || r.shows("Working") {
+		t.Errorf("the card does not say what the Run came to as its Events end: %q", r.tt.Texts())
 	}
 	r.app.sessions.Set(runningList(false))
 	r.applied(cv)
@@ -192,5 +193,44 @@ func TestACardIgnoresAStreamingText(t *testing.T) {
 	}
 	if made := r.tt.Stats().Made - before; made != 0 {
 		t.Errorf("20 deltas made %d elements", made)
+	}
+}
+
+// sideSays are the texts of the sidebar: those before its Settings button.
+func sideSays(r *rig) []string {
+	texts := r.tt.Texts()
+	return texts[:max(slices.Index(texts, "Settings"), 0)]
+}
+
+// The list and the Events of a conversation come apart, and the Events come
+// first: a card whose list still names the Run before says that a Run goes
+// once its Events start one, and what that Run came to once they end it,
+// never what the Run before answered.
+func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
+	r, _ := sideRig(t)
+	before := fixedNow.Add(-time.Hour)
+	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "整理发票", UpdatedAt: before,
+		Last: &contract.LastRun{Status: string(core.RunStatusCompleted), StartedAt: before.Add(-time.Minute), EndedAt: before, Reply: "The answer before."}}})
+	r.app.open("s1")
+	settle(r.tt)
+	says := func(text string) bool { return slices.Contains(sideSays(r), text) }
+	if !says("The answer before.") {
+		t.Fatalf("the card does not say what the list says: %q", sideSays(r))
+	}
+	events := invoiceEvents(t)
+	at := readingAt(events)
+	for _, e := range events[:at] {
+		r.daemon.events <- e
+	}
+	r.until("the card says that the Run goes", func() bool { return says("Reading 2026-05.pdf") })
+	if says("The answer before.") {
+		t.Errorf("the card of a Run that goes says what the Run before answered: %q", sideSays(r))
+	}
+	for _, e := range events[at:] {
+		r.daemon.events <- e
+	}
+	r.until("the card says what the Run came to", func() bool { return says("全部核对好了。") })
+	if says("The answer before.") || says("Reading 2026-05.pdf") {
+		t.Errorf("the card of a Run that ended says something else too: %q", sideSays(r))
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -33,9 +34,48 @@ func (a *App) live(s contract.SessionInfo) liveFacts {
 	return liveOf(cv.state(), s.UpdatedAt)
 }
 
+// withEvents is a Session as the list says it, with what the Events of its
+// conversation say of a Run the list does not know yet, when the window
+// follows them. A binding that calls it follows the conversation's Events.
+func (a *App) withEvents(s contract.SessionInfo) contract.SessionInfo {
+	a.followed.Get()
+	cv := a.convs[s.ID]
+	if cv == nil {
+		return s
+	}
+	return eventsAhead(s, cv.state())
+}
+
+// eventsAhead is a Session as the list says it, with what its Events say of
+// a Run the list does not know yet. The list and the Events come apart, and
+// the Events reach the window first, so a card says of a Run what the
+// conversation beside it shows: that a Run started, and that one completed
+// with what the model wrote last. Why a Run failed is the list's alone to
+// say, so a Run that ended another way waits for the list.
+func eventsAhead(s contract.SessionInfo, st *timeline.State) contract.SessionInfo {
+	run := st.Run()
+	var listedEnd time.Time
+	if s.Last != nil {
+		listedEnd = s.Last.EndedAt
+	}
+	switch {
+	case run.ID == "":
+	case run.Running:
+		if !s.Running && run.StartedAt.After(listedEnd) {
+			s.Running = true
+		}
+	case run.Status != core.RunStatusCompleted || !run.EndedAt.After(listedEnd):
+	case !s.Running || run.EndedAt.After(s.UpdatedAt):
+		s.Running, s.UpdatedAt = false, run.EndedAt
+		s.Last = &contract.LastRun{Status: string(run.Status), StartedAt: run.StartedAt, EndedAt: run.EndedAt, Reply: lastSaid(st.Items())}
+	}
+	return s
+}
+
 // liveOf reads the facts of a Run the list said was running at the time
-// listed. The list and the Events come apart: a Run that ended since keeps its
-// facts until the list says so, and one whose start is yet to come only works.
+// listed. The list and the Events come apart: a Run that ended another way
+// than completed keeps its facts until the list says so, and one whose start
+// is yet to come only works.
 func liveOf(st *timeline.State, listed time.Time) liveFacts {
 	run := st.Run()
 	switch {
@@ -121,7 +161,7 @@ func (a *App) followRunning() {
 		}
 		for _, s := range list {
 			if s.Running {
-				a.followUnopened(s.ID)
+				a.followNow(s.ID)
 			}
 		}
 		for id := range a.convs {
@@ -130,9 +170,10 @@ func (a *App) followRunning() {
 	}, nil)
 }
 
-// followUnopened follows a conversation that is not followed yet, and makes it
-// when the person never opened it.
-func (a *App) followUnopened(id string) {
+// followNow follows a conversation that is not followed yet, and makes it
+// when the window has none: as the person opens it, or as the list says it
+// runs while the person never opened it.
+func (a *App) followNow(id string) {
 	cv, ok := a.convs[id]
 	if !ok {
 		cv = newConversation(id, func() {})

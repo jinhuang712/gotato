@@ -91,6 +91,7 @@ func place(t *testing.T, tt *ui.Tester, text string) float32 {
 // when it settles. The window is tall enough that the reply never scrolls.
 func TestAReplyShowsAsItArrivesAndSettlesInPlace(t *testing.T) {
 	r := newRig(t)
+	r.alone()
 	r.tt.SetScale(snapScale)
 	r.tt.Resize(rigWidth, tallHeight)
 	rest := r.sampleUntil(lastToolResult)
@@ -217,6 +218,7 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 // creates no node, and the line still changes from step to step.
 func TestTheLiveLinePulsesWithoutMakingElements(t *testing.T) {
 	r := newRig(t)
+	r.alone()
 	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	word, ok := r.tt.Find("Working")

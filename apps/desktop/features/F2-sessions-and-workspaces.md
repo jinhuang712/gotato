@@ -26,12 +26,14 @@ The card says of a conversation what the Daemon says of its Session, and the win
 
 | The card says | From |
 |---|---|
-| That it runs | the Daemon's list of Sessions |
+| That it runs | the Daemon's list of Sessions, or the Events of a conversation the window follows, once they start a Run the list does not name yet |
 | What it does and the step it is at | the Events of the Run, which the window follows for every Session the list says runs |
-| That it is done or failed, and what it came to | how the last Run ended and what it answered, in the list |
+| That it is done or failed, and what it came to | how the last Run ended and what it answered, in the list; for a Run that completed, the Events of a conversation the window follows, as soon as they end it |
 | Nothing new, for a Run the person stopped | the same, when the Run ended as canceled |
 | That background tasks run | the Daemon's list of tasks |
 | Its age | when its Run started while it runs, else the Session's last change |
+
+The list and the Events reach the window apart, the Events first. A card takes from them that a Run started and what a Run that completed came to, so that it says what the conversation beside it shows in the same moment; why a Run failed stays the list's to say. A test in the window plays the Events ahead of the list.
 
 End-to-end tests on a real Daemon follow a card from a Run that goes to its result, to a failure and to a stop, each time against what the Daemon lists. The tasks on a card are tested in the window alone, and a Run that a dead Daemon left is said as `Interrupted.` by a test of the words alone. All of it is drawn offscreen alone; no person has pinned a card or watched the cards shrink on a lit screen.
 

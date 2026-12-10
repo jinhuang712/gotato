@@ -27,6 +27,7 @@ func (r *rig) leaveAndReturn() *conversation {
 func TestAConversationKeepsItsPlace(t *testing.T) {
 	r := newRig(t)
 	r.tt.Resize(rigWidth, shortHeight)
+	r.alone()
 	r.sampleUntil(lastToolResult)
 	r.tt.Advance(ended)
 	if cv := r.leaveAndReturn(); !cv.list.AtEnd() {
