@@ -120,6 +120,8 @@ func (a *App) noticed(n contract.Notice) {
 		a.reload()
 	case contract.NoticeTasks:
 		a.reloadTasks()
+	case contract.NoticeMCPServers:
+		a.reloadMCP()
 	}
 }
 

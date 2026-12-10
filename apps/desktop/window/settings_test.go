@@ -30,7 +30,7 @@ func TestSnapshotSettingsPages(t *testing.T) {
 	var none []string
 	for page, name := range settingsPages {
 		a := settingsApp(page, &none, &none)
-		snap(t, "settings-"+strings.ToLower(name), snapWidth, snapHeight, a.View)
+		snap(t, "settings-"+strings.ReplaceAll(strings.ToLower(name), " ", "-"), snapWidth, snapHeight, a.View)
 	}
 }
 

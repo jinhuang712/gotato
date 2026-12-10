@@ -66,9 +66,8 @@ type App struct {
 	stop context.CancelFunc
 
 	// convs holds the conversations opened or followed so far, by Session ID,
-	// most of them let go. It changes only together with selected, or with
-	// followed for one the person did not open, which a view follows in its
-	// place.
+	// most of them let go. followed changes each time one is added, so a view
+	// that reads a conversation of convs follows it in the map's place.
 	convs    map[string]*conversation
 	followed *ui.Signal[int]
 	// loaded says the Daemon's catalog arrived, and problem what the last
@@ -157,6 +156,8 @@ type App struct {
 	search searching
 	// models is the state of the Models page of Settings.
 	models modelsView
+	// mcp is the MCP servers page.
+	mcp mcpView
 	// sizes is past which size conversations are compacted.
 	sizes compactSizes
 	// tasks are the Daemon's background tasks, newest first.
@@ -229,7 +230,7 @@ func New(cfg Config) *App {
 		prefs:        ui.NewSignalFunc(loadPrefs(cfg.PrefsPath), nil),
 		contextShown: ui.NewSignal(false),
 		tasks:        ui.NewSignalFunc([]contract.TaskInfo(nil), nil), moreOpen: ui.NewSignal(false),
-		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
+		spaces: newSpaceState(), search: newSearching(), lift: newLifting(), models: newModelsView(), mcp: newMCPView(), sizes: newCompactSizes(), rename: newRenaming(), hold: newOrderHold(), fit: newFitting(), find: newFinder(),
 	}
 }
 

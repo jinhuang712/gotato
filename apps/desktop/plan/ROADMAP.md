@@ -29,7 +29,7 @@ Roadmap
 │   ├── 🟨 CP8: Tool calls, progress, and control of a Run — cards, progress, Steer, Interrupt and Stop
 │   ├── 🟨 CP9: Sessions and folders — the list, a quick Session, the folder a conversation works in, a search
 │   ├── 🟨 CP10: Inspection — what a request holds, compactions, usage and cost, the overview
-│   ├── 🟨 CP11: Settings — a new look of the 4 pages, then a page of skills and one of plugins
+│   ├── 🟨 CP11: Settings — a new look of the pages, with one of the MCP servers, then a page of skills and one of plugins
 │   ├── ⬜ CP15: References and quotes — what a reply refers to, a message or a reply quoted, an annotation
 │   ├── 🟨 CP12: The look of the window — zoom, Appearance, icons on the notices, the logo, the prototype pages
 │   ├── 🟨 CP4: The window on a lit screen — one sitting before the release: menus, an input method, motion, the desktop apps beside it
@@ -270,14 +270,14 @@ A person sees in plain words what the model sees and what it costs, and a develo
 
 **Status**: 🟨, a first cut built ahead of its checks
 
-A person connects a model and sets up the window without editing a file by hand, and asks the Agent for any other change. A page of skills and one of plugins follow the harness, and the MCP servers its CP9: MCP servers.
+A person connects a model and sets up the window without editing a file by hand, and asks the Agent for any other change. A page of skills and one of plugins follow the harness; the page of the MCP servers followed its CP9: MCP servers.
 
 **Delivers** (5):
 
 - [How Settings look](TODO.md#p2discussion-how-settings-look): a new design of the whole view, which the maintainer put right after the zoom on 2026-12-09; `Models` is built so since 2026-12-10, and the rows of the other 3 pages follow it since the same day.
 - [I32: A provider's mark is a letter and not its logo](ISSUES.md#i32-a-providers-mark-is-a-letter-and-not-its-logo).
 - [F4.6: Settings view](../features/F4-configuration.md#f46-settings-view): a page of `Skills`, once the harness can turn a skill on or off, and one of `Plugins`, with the harness's CP10: Extensions.
-- The MCP servers in the window, with the harness's CP9: MCP servers; the page they stand on is open.
+- ✅ The MCP servers in the window, a page of their own since 2026-12-10, with the harness's CP9: MCP servers; offscreen, and end to end on a real Daemon and a real server with a fake model. The maintainer picked its look from sheets the window drew, a page of switches with a card for each server, and has not used it on a lit screen.
 - ✅ Compaction in Settings and the hint that suggests a size, since 2026-12-08, which the maintainer took ahead of the other items here.
 
 **Exit criteria** (1):

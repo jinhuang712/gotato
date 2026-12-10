@@ -67,6 +67,11 @@ type Backend interface {
 	NewWorkspace(ctx context.Context, w contract.NewWorkspace) (contract.WorkspaceInfo, error)
 	ChangeWorkspace(ctx context.Context, id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error)
 	RemoveWorkspace(ctx context.Context, id string) error
+	// MCPServers lists the MCP servers with how each stands, ChangeMCPServer
+	// turns one off or on, and CheckMCPServer connects one now.
+	MCPServers(ctx context.Context) (contract.MCPServerList, error)
+	ChangeMCPServer(ctx context.Context, name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error)
+	CheckMCPServer(ctx context.Context, name string) (contract.MCPServerInfo, error)
 	// Compact compacts a conversation's history now.
 	Compact(ctx context.Context, session string) error
 	// Tasks lists the background tasks, newest first.

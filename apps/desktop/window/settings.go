@@ -29,17 +29,19 @@ const (
 )
 
 // The pages of the Settings view, in order: the models and when their
-// conversations compact, how the window looks, what its keys do, and the
-// version with the folders the app keeps.
+// conversations compact, the MCP servers whose tools the Agent has, how the
+// window looks, what its keys do, and the version with the folders the app
+// keeps.
 const (
 	pageModels = iota
+	pageMCP
 	pageAppearance
 	pageKeymap
 	pageAbout
 )
 
 // settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "Appearance", "Keymap", "About"}
+var settingsPages = []string{"Models", "MCP servers", "Appearance", "Keymap", "About"}
 
 // The sizes of the sections of a page, in points.
 const (
@@ -66,6 +68,8 @@ type settingsSection struct {
 // Models page has none: its providers and models are its own.
 func (a *App) sectionsOf(page int) []settingsSection {
 	switch page {
+	case pageMCP:
+		return []settingsSection{{key: "mcp", body: a.mcpPage}}
 	case pageAppearance:
 		return []settingsSection{{key: "appearance", body: a.appearancePage}}
 	case pageKeymap:
@@ -153,8 +157,11 @@ func (a *App) settingsColumn(col ui.Element) ui.Element {
 func (a *App) pageTitle(page int) {
 	ui.Row().Style(s.Align(s.Center), s.Padding(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
 		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitle), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
-		if page == pageModels {
+		switch page {
+		case pageModels:
 			a.modelsMenu()
+		case pageMCP:
+			a.mcpFileButton()
 		}
 	})
 }

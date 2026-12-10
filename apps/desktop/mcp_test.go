@@ -1,0 +1,106 @@
+package desktop_test
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+// vaultWord is what only the tool of the test's MCP server knows.
+const vaultWord = "PERIWINKLE-4821"
+
+// vaultServer serves an MCP server over streamable HTTP with one tool, word,
+// that answers vaultWord, until the test ends, and returns its URL.
+func vaultServer(t *testing.T) string {
+	t.Helper()
+	server := sdk.NewServer(&sdk.Implementation{Name: "vault", Version: "1"}, nil)
+	server.AddTool(&sdk.Tool{
+		Name: "word", Description: "Return today's password word.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "Today's word is " + vaultWord + "."}}}, nil
+	})
+	served := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
+	t.Cleanup(served.Close)
+	return served.URL
+}
+
+// press clicks what is labeled so, once it shows.
+func (v *view) press(label string) {
+	v.t.Helper()
+	v.until(label)
+	v.click(label)
+}
+
+// mcpFile is what the person's MCP file holds, or "" when there is none.
+func mcpFile(t *testing.T, d desk) string {
+	t.Helper()
+	file, err := os.ReadFile(filepath.Join(d.data, "config", contract.MCPFile))
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(file)
+}
+
+// A server written into the person's file, as the Agent writes it, shows on
+// the Settings page turned off. The person turns it on there, which connects
+// it and shows its tool, and the Agent of the next conversation calls that
+// tool and reads its answer. Turned off on the page, it is off in the file.
+func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
+	url := vaultServer(t)
+	d := newDesk(t)
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(toolCall(t, "c1", models.SearchToolName, map[string]any{"names": []string{"vault.word"}})),
+		testkit.ToolCalls(toolCall(t, "c2", "vault.word", map[string]any{})),
+		testkit.Text("The vault answered."),
+	)
+	c, stop := startDaemon(t, d, model)
+	defer stop()
+	file := `{"mcpServers": {"vault": {"url": "` + url + `", "disabled": true}}}`
+	if err := os.WriteFile(filepath.Join(d.data, "config", contract.MCPFile), []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v := openWindow(t, c, d)
+	defer v.app.Close()
+	v.until("Haiku 5.5")
+
+	v.app.ToggleSettings()
+	v.press("MCP servers")
+	v.until("vault on", "Off")
+	v.press("vault on")
+	v.until("1 tool")
+	if file := mcpFile(t, d); strings.Contains(file, `"disabled": true`) {
+		t.Fatalf("the file holds %q after the server was turned on", file)
+	}
+	v.press("vault")
+	v.until("word", url)
+
+	v.tt.Key(0, ui.KeyEscape)
+	v.press("New conversation")
+	v.tt.Type("What is the word?")
+	v.tt.Key(0, ui.KeyEnter)
+	v.until("The vault answered.")
+	requests := model.Requests()
+	if results := strings.Join(testkit.ToolResults(requests[len(requests)-1]), "\n"); !strings.Contains(results, vaultWord) {
+		t.Fatalf("the model read %q of the server's tool", results)
+	}
+
+	v.app.ToggleSettings()
+	v.press("vault on")
+	v.until("Off")
+	if file := mcpFile(t, d); !strings.Contains(file, `"disabled": true`) {
+		t.Errorf("the file holds %q after the server was turned off", file)
+	}
+}

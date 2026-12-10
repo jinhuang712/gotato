@@ -70,6 +70,8 @@ type fakeDaemon struct {
 	handed atomic.Int64
 	// spaces is the named Workspaces the fake keeps.
 	spaces fakeSpaces
+	// mcp are the MCP servers the fake keeps.
+	mcp fakeMCP
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
@@ -367,6 +369,25 @@ func (r *rig) running() *conversation {
 	cv := r.app.convs["s1"]
 	r.until("the Run shows", func() bool { return cv.live.Peek().Run().Running })
 	return cv
+}
+
+// alone shuts the sidebar, so that the window draws the conversation alone.
+// The card of a conversation says of its Run what the conversation shows, so
+// a test that compares what is drawn, or finds a text of the conversation by
+// its place, shuts the sidebar first.
+func (r *rig) alone() {
+	r.tt.Frame()
+	r.app.ToggleSidebar()
+	settle(r.tt)
+}
+
+// past reports whether the window shows a text past its sidebar: in the
+// conversation, or in what stands in its place. The card of a conversation
+// says of its Run what the conversation shows, so a test of what the
+// conversation says reads past the sidebar.
+func (r *rig) past(want string) bool {
+	texts := r.tt.Texts()
+	return strings.Contains(strings.Join(texts[slices.Index(texts, "Toggle sidebar")+1:], "\n"), want)
 }
 
 // errRefused is what the fake Daemon refuses a message with.
