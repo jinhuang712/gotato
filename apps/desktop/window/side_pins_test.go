@@ -344,18 +344,18 @@ func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	}
 }
 
-// The view panel turns shrink to fit off and on, which the window keeps.
-func TestTheViewPanelTurnsShrinkToFitOff(t *testing.T) {
+// The view panel turns shrink to fit on and off, which the window keeps.
+func TestTheViewPanelTurnsShrinkToFitOnAndOff(t *testing.T) {
 	r, path := sideRig(t)
-	if !loadPrefs(path).SideFit {
-		t.Fatal("the cards of a person who chose nothing do not shrink to fit")
-	}
-	r.view("Shrink to fit")
 	if loadPrefs(path).SideFit {
-		t.Errorf("the switch left shrink to fit on")
+		t.Fatal("shrink to fit starts on by default")
 	}
 	r.view("Shrink to fit")
 	if !loadPrefs(path).SideFit {
 		t.Errorf("the switch left shrink to fit off")
+	}
+	r.view("Shrink to fit")
+	if loadPrefs(path).SideFit {
+		t.Errorf("the switch left shrink to fit on")
 	}
 }

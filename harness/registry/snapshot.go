@@ -25,10 +25,8 @@ type Rule struct {
 	Layer Layer
 	// Path is the file's absolute path.
 	Path string
-	// Bytes is the file's size, before any cut.
+	// Bytes is the file's size.
 	Bytes int64
-	// Cut is true when only the first part of the file is in the instruction.
-	Cut bool
 }
 
 // Skill is one skill the model may load.

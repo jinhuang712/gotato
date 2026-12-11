@@ -1,7 +1,6 @@
 package registry
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -65,20 +64,18 @@ func TestClaudeFileIsTheFallback(t *testing.T) {
 	}
 }
 
-func TestALargeRuleFileIsCut(t *testing.T) {
+func TestALargeRuleFileIsReadInFull(t *testing.T) {
 	l := newLayout(t)
-	size := maxRuleBytes + 100
-	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), strings.Repeat("a", size))
+	size := (64 << 10) + 100
+	body := strings.Repeat("a", size)
+	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), body)
 	snap := current(t, l.registry(), l.workspace)
 	rule := snap.Rules[0]
-	if !rule.Cut || rule.Bytes != int64(size) {
-		t.Errorf("rule = %+v, want cut with %d bytes", rule, size)
+	if rule.Bytes != int64(size) {
+		t.Errorf("rule = %+v, want %d bytes", rule, size)
 	}
-	if strings.Count(rendered(snap), "a") < maxRuleBytes || strings.Contains(rendered(snap), strings.Repeat("a", maxRuleBytes+1)) {
-		t.Errorf("instruction does not hold exactly the first %d bytes", maxRuleBytes)
-	}
-	if !strings.Contains(rendered(snap), fmt.Sprintf("[Cut at %d bytes", maxRuleBytes)) {
-		t.Errorf("instruction has no cut note")
+	if !strings.Contains(rendered(snap), body) {
+		t.Errorf("instruction does not hold full %d bytes", size)
 	}
 }
 

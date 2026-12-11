@@ -5,15 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"sort"
 	"strings"
-	"unicode/utf8"
 )
-
-// maxRuleBytes is how much of one rule file the instruction carries.
-const maxRuleBytes = 64 << 10
 
 // frontMatterFence opens and closes the front matter of a SKILL.md.
 const frontMatterFence = "---"
@@ -64,35 +59,15 @@ func versionOf(text string) string {
 	return hex.EncodeToString(sum[:versionBytes])
 }
 
-// readRule reads at most maxRuleBytes of a rule file, cut at a whole
-// character, with a note line when the file is longer.
+// readRule reads a rule file in full.
 func readRule(f found) (ruleText, error) {
-	file, err := os.Open(f.path)
-	if err != nil {
-		return ruleText{}, fmt.Errorf("%s: %w", f.path, err)
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, maxRuleBytes+1))
+	data, err := os.ReadFile(f.path)
 	if err != nil {
 		return ruleText{}, fmt.Errorf("%s: %w", f.path, err)
 	}
 	var rule ruleText
-	rule.Layer, rule.Path, rule.Bytes = f.layer, f.path, f.size
-	if len(data) > maxRuleBytes {
-		data = data[:maxRuleBytes]
-		// The cut may split a character: drop its first bytes.
-		for range utf8.UTFMax - 1 {
-			if r, size := utf8.DecodeLastRune(data); r != utf8.RuneError || size != 1 {
-				break
-			}
-			data = data[:len(data)-1]
-		}
-		rule.Cut = true
-	}
+	rule.Layer, rule.Path, rule.Bytes = f.layer, f.path, int64(len(data))
 	rule.text = strings.TrimRight(string(data), "\n")
-	if rule.Cut {
-		rule.text += fmt.Sprintf("\n[Cut at %d bytes: the file is %d bytes. Read the rest with the read tool.]", maxRuleBytes, f.size)
-	}
 	return rule, nil
 }
 

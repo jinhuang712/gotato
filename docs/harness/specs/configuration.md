@@ -79,7 +79,7 @@ Configuration is composed across three layers (`harness/registry` and `harness/w
 - **Workspace** (either a plain local folder's `AGENTS.md` / `.gotato/skills/` or a named Workspace under `~/.config/gotato/workspaces/<dir>/` holding `workspace.json`, `AGENTS.md`, and `.gotato/skills/`).
 - **Folder**: subdirectories inside a Workspace or bound folders of a named Workspace, whose `AGENTS.md` files are listed in the instruction for the model to read before editing there.
 
-Rules add up (Global, then Workspace, then bound folders) and each rule file is capped at 64 KiB; skills override by name (Folder overrides Workspace, which overrides Global) and load lazily on demand via `load_skill`.
+Rules add up (Global, then Workspace, then bound folders) in full with no file-size cap; skills override by name (Folder overrides Workspace, which overrides Global) and load lazily on demand via `load_skill`.
 
 <a id="harness-spec-configuration-see-also"></a>
 ## See also

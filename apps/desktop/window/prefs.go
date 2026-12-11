@@ -50,8 +50,8 @@ type Prefs struct {
 	Pinned       map[string]time.Time `json:"pinned,omitempty"`
 	PinnedFolded bool                 `json:"pinned_folded,omitempty"`
 	// SideFit lets the sidebar's cards shrink below SideSize while the
-	// conversations do not fit without scrolling. It is on until the person
-	// turns it off.
+	// conversations do not fit without scrolling. It is off until the person
+	// turns it on.
 	SideFit bool `json:"side_fit"`
 	// SeenSince is when the window first kept track of the results the person
 	// looked at, and Seen when each of them ended, by Session. The map is
@@ -75,7 +75,7 @@ const (
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
-	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true, SideFit: true}
+	return Prefs{Theme: themes[0], TextSize: textSizes[1], Zoom: 1, WrapCode: true, SuggestSize: true}
 }
 
 // loadPrefs reads the Prefs kept at path. A path that is empty, missing,
