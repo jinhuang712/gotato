@@ -2,34 +2,33 @@
 
 # Gotato Runtime
 
-Gotato Runtime is the minimal Go library (`github.com/jinhuang712/gotato` and its optional `adapter/http` and `adapter/mcp` modules) that runs purpose-built agents inside your Go services, on many instances at once.
+Gotato Runtime is the minimal Go library (`github.com/jinhuang712/gotato`, its standalone `github.com/jinhuang712/gotato/models` module, and its optional `adapters/http` and `adapters/mcp` modules) that runs purpose-built agents inside your Go services, on many instances at once.
 
-Between messages, a Session is its Record in your Store: an append-only log that any instance can load and continue. The core package (`gotato`) depends only on the Go standard library.
+Between messages, a Session is its Record in your Store: an append-only log that any instance can load and continue. The `models` module depends only on the Go standard library, and `core` adds no external dependencies beyond `models`.
 
 <a id="runtime-readme-install"></a>
 ## Install
 
-This page describes `v0.3.0`, the latest release. The branch `main` has moved on since, with new import paths and Go 1.27.4, and this page follows it at the 0.4.0 release.
-
-Pin a release tag (`v0.3.0` is the latest; never use `@main` in production). The root module and `adapter/http` require **Go 1.24**; `adapter/mcp` requires **Go 1.25**.
+Pin a release tag (never use `@main` in production; `v0.4.0` once tagged). Every module requires **Go 1.27.4** or newer.
 
 ```sh
-go get github.com/jinhuang712/gotato@v0.3.0
-go get github.com/jinhuang712/gotato/adapter/http@v0.3.0 # optional HTTP + SSE API
-go get github.com/jinhuang712/gotato/adapter/mcp@v0.3.0  # optional MCP ToolSet adapter
+go get github.com/jinhuang712/gotato/models@v0.4.0        # model contract, wires, catalog, and providers alone
+go get github.com/jinhuang712/gotato@v0.4.0               # core agent and runtime
+go get github.com/jinhuang712/gotato/adapters/http@v0.4.0 # optional HTTP + SSE API
+go get github.com/jinhuang712/gotato/adapters/mcp@v0.4.0  # optional MCP ToolSet adapter
 ```
 
-Import the core as `gotato`. `adapter/http`'s package name is `http`, so alias it beside `net/http`: `httpapi "github.com/jinhuang712/gotato/adapter/http"`.
+Import the agent core as `github.com/jinhuang712/gotato/core` (`core`) and the model vocabulary as `github.com/jinhuang712/gotato/models` (`models`). `adapters/http`'s package name is `http`, so alias it beside `net/http`: `httpapi "github.com/jinhuang712/gotato/adapters/http"`.
 
 <a id="runtime-readme-minimal-usage"></a>
 ## Minimal usage
 
-1. Build a model with `model.New` (a wire API, a connection with an endpoint and a key, and a `gotato.ModelConfig` naming the model and its window), or use `testkit.EchoModel` with no credentials.
-2. Define a tool as a Go function with `gotato.NewFuncTool`.
-3. Open a Session with `gotato.NewSession(ctx, gotato.WithModel(...), gotato.WithInstruction(...), gotato.WithTools(...))`.
-4. Call `s.Prompt(ctx, gotato.UserMessage("..."))` and read `result.FinalMessage`.
+1. Build a model with `models/wire.New` (an `API`, a `Connection` with an endpoint and a key, and a `models.ModelConfig` naming the model and its `Window`), `models/provider.New` (using the built-in catalog), or implement a small in-memory `models.Model` (as in `core/example_test.go`). For HTTP wire tests, point `wire` at `models/wiretest.New`.
+2. Define a tool as a Go function with `models.NewFuncTool`.
+3. Open a Session with `core.NewSession(ctx, core.WithModel(...), core.WithInstruction(...), core.WithTools(...))`.
+4. Call `s.Prompt(ctx, models.UserMessage("..."))` and read `models.TextOf(*result.FinalMessage)`.
 
-For multi-instance hosting, build a `host.Runner` over a `store.Store`, register `profile.AgentProfile` values, and optionally serve it over `adapter/http`. The tag `v0.3.0` keeps a complete multi-instance service example, `examples/larkbot`.
+For multi-instance hosting, build a `runtime/host.Runner` over a `runtime/store.Store`, register `runtime/profile.AgentProfile` values, and optionally serve it over `adapters/http` (see `bench/refservice` for a minimal hosted service; tag `v0.3.0` keeps the older `examples/larkbot` example).
 
 <a id="runtime-readme-architecture"></a>
 ## Architecture
@@ -41,13 +40,15 @@ A request reaches any Instance of your service. Instances never communicate dire
                                           │
  inside one Instance (a layer imports only the layers below it)
 
-   adapter/http   routes over the Runner                      ┐ beside the layers, import down:
-   host           the Runner: admit, claim, warm, drain       │   model        calls a model over HTTP ──▶ model providers
-   profile        AgentProfiles, TaskSpecs, the Registry      │   adapter/mcp  tool servers ──▶ MCP servers
-   store          the Store contract, the Writer, two stores  │   testkit      fakes for tests
-   record         the Record, compaction, read-back           ┘
-   gotato         the Session, the Loop, Model, Tool, Event
-   ref            the form of a reference
+   adapters/http        routes over the Runner                      ┐ beside the layers, import down:
+   runtime/host         the Runner: admit, claim, warm, drain       │   models/wire     calls a model over HTTP ──▶ providers
+   runtime/profile      AgentProfiles, TaskSpecs, the Registry      │   models/catalog  catalog of providers & models
+   runtime/store        the Store contract, the Writer, two stores  │   models/provider builds a Model from catalog + key
+   runtime/compaction   Segments, the Recap, merges, read-back      │   models/wiretest fake provider over HTTP for tests
+   runtime/record       the Record: append-only log, Checkpoints    │   adapters/mcp    tool servers ──▶ MCP servers
+   core                 the Session, the Loop, Context, Events      ┘
+   core/ref             the form of a reference
+   models               Message, Model, Tool, errors, Window (standalone module)
                                           │ Records, Liveness rows, Definitions
                                           ▼
                  your Store: a database, files, or memory for tests
