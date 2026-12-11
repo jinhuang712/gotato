@@ -13,9 +13,9 @@ import "github.com/jinhuang712/gotato/models"
 // bytes, so the rule that a request only grows at its end (DESIGNS.md,
 // guideline 2) is the wire's own to keep.
 //
-// ChatCompletions, Responses and AnthropicMessages are the shipped wires. A
-// new protocol is one type outside Gotato, passed to New like these; it
-// reuses the Connection, the Retry and the Classifier as they are.
+// ChatCompletions, Responses, AnthropicMessages and Gemini are the shipped
+// wires. A new protocol is one type outside Gotato, passed to New like these;
+// it reuses the Connection, the Retry and the Classifier as they are.
 //
 // A wire that also has a method Validate() error is checked by New once, so a
 // mistake in its settings is refused before the first call, not at it.

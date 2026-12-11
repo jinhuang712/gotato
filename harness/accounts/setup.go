@@ -92,7 +92,7 @@ func readSetup(src catalog.Source, dir string, getenv func(string) string, api s
 }
 
 // unknownWires are the problems of the models the models file gives a wire
-// of their own that is none of the three: a Run on such a model cannot be
+// of their own that is unknown: a Run on such a model cannot be
 // sent.
 func unknownWires(settings Settings) []string {
 	var problems []string

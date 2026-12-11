@@ -28,6 +28,7 @@ var wires = map[string]wire.API{
 	"anthropic-messages":      wire.AnthropicMessages{},
 	"openai-responses":        wire.Responses{},
 	"openai-chat-completions": wire.ChatCompletions{},
+	"google-gemini":           wire.Gemini{},
 }
 
 func main() {

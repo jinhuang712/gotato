@@ -43,23 +43,25 @@ func (s *seen) serve(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"test"}}`)
 }
 
-// Each of the three wires sends its request to the provider's endpoint, with
+// Each of the four wires sends its request to the provider's endpoint, with
 // the key in the wire's header, the model's name at its provider and the
 // effort where the wire takes it.
 func TestEachWireTalksToItsEndpoint(t *testing.T) {
 	cases := []struct {
-		wire, path, header, value, effortAt string
+		wire, endpoint, wantPath, header, value, effortAt string
+		modelInPath                                       bool
 	}{
-		{"anthropic-messages", "/v1/messages", "x-api-key", "k-anthropic-messages", "output_config"},
-		{"openai-responses", "/v1/responses", "Authorization", "Bearer k-openai-responses", "reasoning"},
-		{"openai-chat-completions", "/v1/chat/completions", "Authorization", "Bearer k-openai-chat-completions", "reasoning_effort"},
+		{"anthropic-messages", "/v1/messages", "/v1/messages", "x-api-key", "k-anthropic-messages", "output_config", false},
+		{"openai-responses", "/v1/responses", "/v1/responses", "Authorization", "Bearer k-openai-responses", "reasoning", false},
+		{"openai-chat-completions", "/v1/chat/completions", "/v1/chat/completions", "Authorization", "Bearer k-openai-chat-completions", "reasoning_effort", false},
+		{"google-gemini", "/v1beta/models", "/v1beta/models/m-1:streamGenerateContent", "x-goog-api-key", "k-google-gemini", "generationConfig", true},
 	}
 	for _, c := range cases {
 		t.Run(c.wire, func(t *testing.T) {
 			s := &seen{}
 			server := httptest.NewServer(http.HandlerFunc(s.serve))
 			defer server.Close()
-			p := account(t, "k-"+c.wire, `{"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.path+
+			p := account(t, "k-"+c.wire, `{"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.endpoint+
 				`", "models": {"m-1": {"window": 1000, "efforts": ["low", "high"]}}}`)
 			m, err := New([]Account{p}, "p/m-1", "high")
 			if err != nil {
@@ -78,7 +80,7 @@ func TestEachWireTalksToItsEndpoint(t *testing.T) {
 			}
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			if s.path != c.path || s.header.Get(c.header) != c.value || s.body["model"] != "m-1" {
+			if s.path != c.wantPath || s.header.Get(c.header) != c.value || (!c.modelInPath && s.body["model"] != "m-1") {
 				t.Errorf("request = %s %s=%q model %v", s.path, c.header, s.header.Get(c.header), s.body["model"])
 			}
 			if _, ok := s.body[c.effortAt]; !ok {

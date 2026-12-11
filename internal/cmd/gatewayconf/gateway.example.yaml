@@ -17,6 +17,7 @@
 #   openai-chat-completions  OpenAI Chat Completions, and most compatible servers (default)
 #   openai-responses         OpenAI Responses
 #   anthropic-messages       Anthropic Messages
+#   google-gemini            Google Gemini REST API
 api: openai-chat-completions
 
 # --- The connection ---------------------------------------------------------
@@ -81,7 +82,7 @@ window: 200000
 # A Session overrides these field by field with WithSampling. Default: unset.
 # temperature: 0.2
 # max_tokens: 4096
-# reasoning_effort: medium     # sent on openai-responses only
+# reasoning_effort: medium     # sent on openai-responses, anthropic-messages, and google-gemini
 # reasoning_summary: auto      # sent on openai-responses only
 
 # --- Retries ----------------------------------------------------------------
@@ -103,7 +104,7 @@ window: 200000
 
 # The body field that carries the prompt cache key. Default: prompt_cache_key
 # on openai-responses, none on openai-chat-completions; "none" sends no field.
-# anthropic-messages takes none (it caches by cache_control).
+# anthropic-messages and google-gemini take none.
 # cache_key_field: prompt_cache_key
 
 # The anthropic-version header. Default: 2023-06-01 (anthropic-messages only).
@@ -111,7 +112,7 @@ window: 200000
 
 # How the tools a Session loads from a catalog reach the provider: native or
 # list. Default: native on openai-responses and anthropic-messages;
-# openai-chat-completions has only list.
+# openai-chat-completions and google-gemini have only list.
 # deferred_tools: list
 
 # Your own wording, or codes, for "the request was too long": added to the

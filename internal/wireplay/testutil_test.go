@@ -31,9 +31,10 @@ const (
 	APIChatCompletions   API = "chat"
 	APIResponses         API = "responses"
 	APIAnthropicMessages API = "anthropic"
+	APIGemini            API = "gemini"
 )
 
-var wireAPIs = []API{APIChatCompletions, APIResponses, APIAnthropicMessages}
+var wireAPIs = []API{APIChatCompletions, APIResponses, APIAnthropicMessages, APIGemini}
 
 // wireOf is the shipped wire value for an API name, with its default settings.
 func wireOf(api API) wire.API {
@@ -42,6 +43,8 @@ func wireOf(api API) wire.API {
 		return wire.Responses{}
 	case APIAnthropicMessages:
 		return wire.AnthropicMessages{}
+	case APIGemini:
+		return wire.Gemini{}
 	}
 	return wire.ChatCompletions{}
 }
@@ -59,6 +62,7 @@ var endpointPaths = map[API]string{
 	APIChatCompletions:   "/v1/chat/completions",
 	APIResponses:         "/v1/responses",
 	APIAnthropicMessages: "/v1/messages",
+	APIGemini:            "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
 }
 
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
@@ -92,6 +96,10 @@ var textReply = map[API][]string{
 		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
 		`{"type":"message_stop"}`,
 	},
+	APIGemini: {
+		`{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]}}]}`,
+		`{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1,"totalTokenCount":6}}`,
+	},
 }
 
 func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
@@ -102,13 +110,14 @@ func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
 	}
 }
 
-// fakeWires are the three wires as the fake model endpoint serves them. The Anthropic
+// fakeWires are the four wires as the fake model endpoint serves them. The Anthropic
 // and Responses models take back only the current Round's reasoning; the chat
-// model takes all of it.
+// and Gemini models take all of it by default.
 var fakeWires = []fakeWire{
 	{wiretest.APIAnthropic, wire.AnthropicMessages{}, models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
 	{wiretest.APIResponses, wire.Responses{}, models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
 	{wiretest.APIChat, wire.ChatCompletions{}, models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
+	{wiretest.APIGemini, wire.Gemini{}, models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIGemini]},
 }
 
 func newFake(t *testing.T, wireAPI fakeWire, opts ...wiretest.Option) (*wiretest.Server, *wire.Client) {
@@ -173,7 +182,7 @@ func writeSSE(t *testing.T, w http.ResponseWriter, data string) {
 // sentReasoning is how a reasoning Part shows in an encoded request.
 func sentReasoning(api API, label string) string {
 	switch api {
-	case APIAnthropicMessages:
+	case APIAnthropicMessages, APIGemini:
 		return "sig-" + label
 	case APIResponses:
 		return "enc-" + label
@@ -269,6 +278,8 @@ func reasoningPart(api API, label string) models.ContentPart {
 		part.Signature = []byte(`{"type":"thinking","thinking":"think-` + label + `","signature":"sig-` + label + `"}`)
 	case APIResponses:
 		part.Signature = []byte(`{"type":"reasoning","id":"rs_` + label + `","encrypted_content":"enc-` + label + `","summary":[]}`)
+	case APIGemini:
+		part.Signature = []byte(`{"gemini_thought":true,"thought":true,"text":"think-` + label + `","thoughtSignature":"sig-` + label + `"}`)
 	}
 	return part
 }

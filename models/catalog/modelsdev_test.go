@@ -32,6 +32,7 @@ func TestFromModelsDevMapsWires(t *testing.T) {
 	}{
 		"anthropic": {WireAnthropicMessages, "https://api.anthropic.com/v1/messages"},
 		"openai":    {WireResponses, "https://api.openai.com/v1/responses"},
+		"google":    {WireGemini, "https://generativelanguage.googleapis.com/v1beta/models"},
 		"deepseek":  {WireChatCompletions, "https://api.deepseek.test/chat/completions"},
 		"other":     {WireChatCompletions, "https://other.test/v1/chat/completions"},
 		"gateway":   {WireChatCompletions, "https://gw.test/v1/chat/completions"},
@@ -52,7 +53,10 @@ func TestFromModelsDevMapsWires(t *testing.T) {
 	if m := gw["resp"]; m.Wire != WireResponses || m.Endpoint != "https://gw.test/v1/responses" {
 		t.Errorf("a model with its own shape = %s %s", m.Wire, m.Endpoint)
 	}
-	if _, kept := gw["goog"]; kept {
+	if m := gw["goog"]; m.Wire != WireGemini || m.Endpoint != "https://gw.test/google/v1beta/models" {
+		t.Errorf("a google model with its own package = %s %s", m.Wire, m.Endpoint)
+	}
+	if _, kept := gw["bedr"]; kept {
 		t.Error("a model whose own package no wire fits is kept")
 	}
 }

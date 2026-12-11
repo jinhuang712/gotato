@@ -37,15 +37,15 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 		t.Fatalf("Refresh: %v", err)
 	}
 	for _, store := range []*Store{s, NewStore(StoreConfig{Dir: dir})} {
-		if got, err := store.Lean(nil); err != nil || len(got.Providers) != 5 {
-			t.Errorf("after a refresh: %d providers (%v), want the source's 5", len(got.Providers), err)
+		if got, err := store.Lean(nil); err != nil || len(got.Providers) != 6 {
+			t.Errorf("after a refresh: %d providers (%v), want the source's 6", len(got.Providers), err)
 		}
 	}
 	fail.Store(true)
 	if _, err := s.Refresh(context.Background()); err == nil {
 		t.Error("a failed fetch is no error")
 	}
-	if got, _ := s.Lean(nil); len(got.Providers) != 5 {
+	if got, _ := s.Lean(nil); len(got.Providers) != 6 {
 		t.Errorf("a failed fetch left %d providers", len(got.Providers))
 	}
 }

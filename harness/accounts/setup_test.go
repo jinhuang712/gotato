@@ -160,7 +160,7 @@ func TestAKeyTheModelsFileDoesNotStateIsAProblem(t *testing.T) {
 	}
 }
 
-// A model the models file gives a wire of its own that is none of the three
+// A model the models file gives a wire of its own that is unknown
 // is a problem that names the model, as a provider with such a wire is: a
 // Run on it would fail with nothing to say why.
 func TestAModelOfTheModelsFileWithAnUnknownWireIsAProblem(t *testing.T) {
@@ -256,5 +256,31 @@ func TestAModelListsItsCacheMinutes(t *testing.T) {
 	}
 	if got["anthropic/a5"] != 60 || got["anthropic/a4"] != 0 || got["deepseek/deepseek-flash"] != 0 {
 		t.Errorf("cache minutes = %v, want 60 for a5 and 0 for the rest", got)
+	}
+}
+
+func TestGoogleGeminiProviderConnectsAndCustomGeminiWireLoadsCleanly(t *testing.T) {
+	cat := testCatalog()
+	cat.Providers["google"] = catalog.Provider{
+		Name:     "Google",
+		Env:      []string{"GOOGLE_API_KEY", "GEMINI_API_KEY"},
+		Wire:     catalog.WireGemini,
+		Endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
+		Models: map[string]catalog.Model{
+			"gemini-2.5-flash-lite": {Name: "Gemini 2.5 Flash-Lite", Window: 1_048_576, Output: 65_536},
+		},
+	}
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "GEMINI_API_KEY=gem-key\n")
+	write(t, dir, contract.ModelsFile, `{"providers": {"custom-gemini": {"name": "Custom Gemini", "wire": "google-gemini", "key": "GEMINI_API_KEY", "endpoint": "https://example.invalid/v1beta/models", "models": {"g1": {"window": 100000}}}}}`)
+	s := Read(cat, dir, env{}.get)
+	if len(s.Problems()) != 0 {
+		t.Fatalf("problems = %v, want none", s.Problems())
+	}
+	if _, ok := s.Find("google/gemini-2.5-flash-lite"); !ok {
+		t.Error("built-in google provider missing from GEMINI_API_KEY connection")
+	}
+	if _, ok := s.Find("custom-gemini/g1"); !ok {
+		t.Error("custom google-gemini provider missing")
 	}
 }

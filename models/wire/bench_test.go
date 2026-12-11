@@ -22,6 +22,7 @@ var shippedWires = []struct {
 	{wiretest.APIAnthropic, wire.AnthropicMessages{}, "/v1/messages"},
 	{wiretest.APIResponses, wire.Responses{}, "/v1/responses"},
 	{wiretest.APIChat, wire.ChatCompletions{}, "/v1/chat/completions"},
+	{wiretest.APIGemini, wire.Gemini{}, "/v1beta/models/a-model:streamGenerateContent?alt=sse"},
 }
 
 // roundTrip is an http.RoundTripper from a function.

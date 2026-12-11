@@ -35,6 +35,8 @@ func newDecoderFor(api apiKind) Decoder {
 		return newResponsesDecoder(nil)
 	case APIAnthropicMessages:
 		return newAnthropicDecoder(nil, "")
+	case APIGemini:
+		return newGeminiDecoder(nil)
 	}
 	return newChatDecoder(nil)
 }
@@ -149,6 +151,8 @@ func TestEveryWireCutAfterOutputIsTheSameInterruption(t *testing.T) {
 			cut = lines[:1]
 		case APIAnthropicMessages:
 			cut = lines[:3]
+		case APIGemini:
+			cut = lines[:1]
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeReply(t, w, cut) }))
 		client := newClientFor(t, wireOf(api), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))

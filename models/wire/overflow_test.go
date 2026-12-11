@@ -44,6 +44,8 @@ func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 		{"output cap, chat", APIChatCompletions, 400, `{"error":{"message":"max_tokens is too large: 99999. This model supports at most 8192 completion tokens.","code":"invalid_value","type":"invalid_request_error"}}`, false},
 		{"other 400", APIChatCompletions, 400, `{"error":{"message":"messages must not be empty"}}`, false},
 		{"phrase on another status", APIChatCompletions, 500, `{"error":{"message":"maximum context length"}}`, false},
+		{"gemini 400", APIGemini, 400, `{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}`, true},
+		{"gemini array 400", APIGemini, 400, `[{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}]`, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

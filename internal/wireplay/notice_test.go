@@ -15,8 +15,11 @@ import (
 func wireItems(t *testing.T, api API, body string) []map[string]any {
 	t.Helper()
 	key := "messages"
-	if api == APIResponses {
+	switch api {
+	case APIResponses:
 		key = "input"
+	case APIGemini:
+		key = "contents"
 	}
 	var payload map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
@@ -33,7 +36,11 @@ func wireItems(t *testing.T, api API, body string) []map[string]any {
 // calls the block.
 func textsOf(item map[string]any) []string {
 	var out []string
-	switch content := item["content"].(type) {
+	content := item["content"]
+	if content == nil {
+		content = item["parts"]
+	}
+	switch content := content.(type) {
 	case string:
 		out = append(out, content)
 	case []any:

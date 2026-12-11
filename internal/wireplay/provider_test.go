@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -59,6 +60,8 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 		{"openai-responses", "/v1/responses", "max_output_tokens", "", nil},
 		{"openai-chat-completions", "/v1/chat/completions", "max_tokens", `, "output": 64000`, float64(64000)},
 		{"openai-chat-completions", "/v1/chat/completions", "max_tokens", "", nil},
+		{"google-gemini", "/v1beta/models", "generationConfig.maxOutputTokens", `, "output": 64000`, float64(64000)},
+		{"google-gemini", "/v1beta/models", "generationConfig.maxOutputTokens", "", nil},
 	}
 	for _, c := range cases {
 		t.Run(c.wire+c.output, func(t *testing.T) {
@@ -82,9 +85,21 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 			}
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			if got := s.body[c.field]; got != c.want {
+			if got := bodyField(s.body, c.field); got != c.want {
 				t.Errorf("%s = %v, want %v", c.field, got, c.want)
 			}
 		})
 	}
+}
+
+func bodyField(body map[string]any, path string) any {
+	var cur any = body
+	for part := range strings.SplitSeq(path, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur = m[part]
+	}
+	return cur
 }

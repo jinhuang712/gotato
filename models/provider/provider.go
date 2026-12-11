@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -145,10 +146,25 @@ func (f Found) build(effort string) (models.Model, error) {
 		wireAPI = wire.Responses{ChatGPTPlan: f.Account.ID == ChatGPT}
 	case catalog.WireChatCompletions:
 		wireAPI = chatWithEffort{}
+	case catalog.WireGemini:
+		wireAPI = wire.Gemini{}
+		conn.Endpoint = geminiEndpoint(conn.Endpoint, f.Name)
 	default:
 		return nil, fmt.Errorf("provider: the model %s names no known wire", f.ID)
 	}
 	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key}, f.Describe(effort))
+}
+
+func geminiEndpoint(endpoint, model string) string {
+	escaped := url.PathEscape(model)
+	switch {
+	case strings.Contains(endpoint, "{model}"):
+		return strings.ReplaceAll(endpoint, "{model}", escaped)
+	case strings.Contains(endpoint, ":streamGenerateContent"):
+		return endpoint
+	default:
+		return strings.TrimRight(endpoint, "/") + "/" + escaped + ":streamGenerateContent?alt=sse"
+	}
 }
 
 // Describe is what the Model of f at an effort says of itself: the name its

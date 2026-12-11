@@ -38,6 +38,9 @@ var badToolCallReply = map[API][]string{
 		`{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":7}}`,
 		`{"type":"message_stop"}`,
 	},
+	APIGemini: {
+		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"id":"call_1","name":"echo","args":"{\"q\":\"ab"}}]},"finishReason":"STOP"}]}`,
+	},
 }
 
 // replayedArguments returns the arguments of every Tool Call an encoded
@@ -81,6 +84,26 @@ func replayedArguments(t *testing.T, api API, body []byte) []string {
 			for _, block := range message.Content {
 				if string(block["type"]) == `"tool_use"` {
 					arguments = append(arguments, string(block["input"]))
+				}
+			}
+		}
+	case APIGemini:
+		var request struct {
+			Contents []struct {
+				Parts []struct {
+					FunctionCall *struct {
+						Args json.RawMessage `json:"args"`
+					} `json:"functionCall"`
+				} `json:"parts"`
+			} `json:"contents"`
+		}
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Fatal(err)
+		}
+		for _, content := range request.Contents {
+			for _, part := range content.Parts {
+				if part.FunctionCall != nil {
+					arguments = append(arguments, string(part.FunctionCall.Args))
 				}
 			}
 		}
@@ -160,12 +183,13 @@ func TestEncodersSendEscapedJSONToolResult(t *testing.T) {
 	chat, err1 := wire.ChatCompletions{}.Encode(call)
 	anthropic, err2 := wire.AnthropicMessages{}.Encode(call)
 	responses, err3 := wire.Responses{}.Encode(call)
-	for _, err := range []error{err1, err2, err3} {
+	gemini, err4 := wire.Gemini{}.Encode(call)
+	for _, err := range []error{err1, err2, err3, err4} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	for name, body := range map[string][]byte{"chat": chat.Body, "anthropic": anthropic.Body, "responses": responses.Body} {
+	for name, body := range map[string][]byte{"chat": chat.Body, "anthropic": anthropic.Body, "responses": responses.Body, "gemini": gemini.Body} {
 		// The body is JSON, so its own encoding writes "<" as the escape;
 		// the text the model reads holds the escape itself, which the body
 		// writes with a doubled backslash.

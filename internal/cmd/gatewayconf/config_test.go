@@ -203,6 +203,8 @@ func TestWireNamesMapToWires(t *testing.T) {
 		{"api: openai-responses\ncache_key_field: prompt_cache_key\n", wire.Responses{CacheKeyField: "prompt_cache_key"}},
 		{"api: anthropic-messages\n", wire.AnthropicMessages{}},
 		{"api: anthropic-messages\nanthropic_version: 2023-06-01\ndeferred_tools: native\n", wire.AnthropicMessages{Version: "2023-06-01", Deferred: wire.DeferredFormNative}},
+		{"api: google-gemini\n", wire.Gemini{}},
+		{"api: google-gemini\ndeferred_tools: list\n", wire.Gemini{}},
 	} {
 		config, err := Parse([]byte(base + tc.extra))
 		if err != nil {
@@ -223,7 +225,7 @@ func TestAnAPIAliasIsRefused(t *testing.T) {
 		if err == nil {
 			t.Fatalf("api %q accepted", api)
 		}
-		for _, want := range []string{APIChatCompletions, APIResponses, APIAnthropicMessages} {
+		for _, want := range []string{APIChatCompletions, APIResponses, APIAnthropicMessages, APIGemini} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("api %q: error %q does not name %q", api, err, want)
 			}
@@ -237,6 +239,9 @@ func TestWireOptionsAreRefusedOnTheWiresThatLackThem(t *testing.T) {
 		"api: openai-responses\nanthropic_version: 2023-06-01\n",
 		"api: anthropic-messages\ncache_key_field: prompt_cache_key\n",
 		"api: openai-chat-completions\ndeferred_tools: native\n",
+		"api: google-gemini\nanthropic_version: 2023-06-01\n",
+		"api: google-gemini\ncache_key_field: prompt_cache_key\n",
+		"api: google-gemini\ndeferred_tools: native\n",
 	} {
 		if _, err := Parse([]byte(base + extra)); err == nil {
 			t.Errorf("%q was accepted", extra)

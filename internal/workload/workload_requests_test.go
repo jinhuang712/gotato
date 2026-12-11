@@ -394,6 +394,8 @@ func wireBodies(t *testing.T, api wireName, form wire.DeferredForm, requests []m
 		wireAPI, path = wire.AnthropicMessages{Deferred: form}, "/v1/messages"
 	case apiResponses:
 		wireAPI, path = wire.Responses{Deferred: form}, "/v1/responses"
+	case apiGemini:
+		wireAPI, path, used = wire.Gemini{}, "/v1beta/models/m:streamGenerateContent?alt=sse", wire.DeferredFormList
 	default:
 		wireAPI, used = wire.ChatCompletions{}, wire.DeferredFormList
 	}
@@ -426,6 +428,32 @@ func elementsOf(t *testing.T, raw json.RawMessage) []string {
 	out := make([]string, len(items))
 	for i, item := range items {
 		out[i] = string(jsonOf(t, stripCacheControl(item)))
+	}
+	return out
+}
+
+// wireToolsOf decodes the tools array into tool entries, unwrapping Gemini's
+// functionDeclarations wrapper.
+func wireToolsOf(t *testing.T, api wireName, raw json.RawMessage) []string {
+	t.Helper()
+	if len(raw) == 0 {
+		return nil
+	}
+	if api != apiGemini {
+		return elementsOf(t, raw)
+	}
+	var wrappers []struct {
+		FunctionDeclarations []json.RawMessage `json:"functionDeclarations"`
+	}
+	if err := json.Unmarshal(raw, &wrappers); err != nil {
+		t.Fatal(err)
+	}
+	if len(wrappers) == 0 {
+		return nil
+	}
+	out := make([]string, len(wrappers[0].FunctionDeclarations))
+	for i, decl := range wrappers[0].FunctionDeclarations {
+		out[i] = string(decl)
 	}
 	return out
 }
@@ -472,14 +500,15 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 		{apiAnthropic, "system", "tools", "messages"},
 		{apiResponses, "instructions", "tools", "input"},
 		{apiChat, "", "tools", "messages"},
+		{apiGemini, "systemInstruction", "tools", "contents"},
 	}
 	for _, task := range reftasks.ReferenceTasks() {
 		_, sent := playAcross(t, memStore(), task, playOptions{})
 		requests := decodeRequests(t, sent)
 		for _, wireAPI := range wires {
 			for _, form := range []wire.DeferredForm{wire.DeferredFormNative, wire.DeferredFormList} {
-				if wireAPI.api == apiChat && form == wire.DeferredFormNative {
-					continue // Chat Completions has no native form.
+				if (wireAPI.api == apiChat || wireAPI.api == apiGemini) && form == wire.DeferredFormNative {
+					continue // Chat Completions and Gemini have no native form.
 				}
 				t.Run(task.Name+"/"+string(wireAPI.api)+"/"+string(form), func(t *testing.T) {
 					bodies, used := wireBodies(t, wireAPI.api, form, requests)
@@ -500,7 +529,7 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 						}
 						if !same {
 							changed++
-							before, after := elementsOf(t, prev[wireAPI.tools]), elementsOf(t, next[wireAPI.tools])
+							before, after := wireToolsOf(t, wireAPI.api, prev[wireAPI.tools]), wireToolsOf(t, wireAPI.api, next[wireAPI.tools])
 							for _, tool := range before {
 								if !slices.Contains(after, tool) {
 									t.Errorf("%s: a Tool left the list: %.100s", pair, tool)

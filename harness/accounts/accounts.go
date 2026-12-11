@@ -248,7 +248,7 @@ func (a *Accounts) checkOwn(id string, p contract.NewProvider) error {
 		return invalid("a provider of that name exists")
 	}
 	if !catalog.Wire(p.Wire).Known() {
-		return invalid("the wire is not one of the three")
+		return invalid("the wire is not known")
 	}
 	u, err := url.Parse(p.Endpoint)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {

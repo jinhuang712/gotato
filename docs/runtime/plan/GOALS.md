@@ -92,17 +92,17 @@ After a crash, another instance rebuilds what the dead one had written.
 
 **Want:** [A lower token bill](../PROPOSAL.md#it-runs-on-many-pods), under [A request only grows at its end](../DESIGNS.md#2-a-request-only-grows-at-its-end).
 
-**Acceptance:** every request starts with the bytes of the request before it in the same Session, across Turns, across Runs, after a reload and on another instance, in 100% of request pairs. The exceptions are the moments the design names: a new Round leaving out the last Round's reasoning, a compaction, and a merge of the oldest Segments. A tool the model loads is no exception where the wire API has a native form of deferred tools: the tool list keeps its bytes and the load appears as a reference at the end. Where it has none (the list form, which `openai-chat-completions` always uses), a load may add tools to the tool list, and only that. Four checks run:
+**Acceptance:** every request starts with the bytes of the request before it in the same Session, across Turns, across Runs, after a reload and on another instance, in 100% of request pairs. The exceptions are the moments the design names: a new Round leaving out the last Round's reasoning, a compaction, and a merge of the oldest Segments. A tool the model loads is no exception where the wire API has a native form of deferred tools: the tool list keeps its bytes and the load appears as a reference at the end. Where it has none (the list form, which `openai-chat-completions` and `google-gemini` always use), a load may add tools to the tool list, and only that. Four checks run:
 
 - The reference workload plays each task twice, the second time with reasoning in every reply.
   - Each task is several Runs with a reload and a change of instance between them.
   - Each request is compared with the one before it, field by field, with the earlier Messages first byte for byte (`TestRequestOnlyGrowsAtItsEnd`).
-- The same requests are encoded for the three wire APIs in the native and the list form (`TestWireRequestOnlyGrowsAtItsEnd`).
+- The same requests are encoded for the four wire APIs in the native and the list form (`TestWireRequestOnlyGrowsAtItsEnd`).
   - The JSON bodies are compared, and the cache marks are the one allowed difference.
 - `models/wiretest` is played with the `reasoning` quirk on every reply.
   - Consecutive requests are compared as the fake recorded them.
 - `long_session` as 30 Runs is compared across compactions and merges.
-  - It runs on the `ModelRequest` and on the encoded bodies of the three wire APIs.
+  - It runs on the `ModelRequest` and on the encoded bodies of the four wire APIs.
 
 **Status:** ✅ 2026-11-27. 69 of 69 request pairs in each of the two plays over the eight tasks, with no exception; 19 of them are in `tool_search`, and 5 of those cross a load. A shorter `long_session` holds in 199 request pairs, of which 66 to 71 cross a compaction and 2 or 3 a merge, on the Session's requests and on the wire, with and without the model's Recap. The fake model accepted every request. Not covered: reasoning together with a compaction in the middle of a Run, and a real provider, since the fake plays the documented formats.
 

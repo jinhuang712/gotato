@@ -26,6 +26,14 @@ func TestReadErrorBodyCutsOnARuneBoundary(t *testing.T) {
 	}
 }
 
+func TestReadErrorBodyParsesGoogleArrayAndStatus(t *testing.T) {
+	raw := `[{"error":{"code":402,"message":"Your prepayment credits are depleted.","status":"RESOURCE_EXHAUSTED"}}]`
+	body := readErrorBody(strings.NewReader(raw))
+	if body.Message != "Your prepayment credits are depleted." || body.Code != "402" || body.Type != "RESOURCE_EXHAUSTED" {
+		t.Fatalf("body = %+v", body)
+	}
+}
+
 // publicError is the shape of the runtime's PublicError: an error with a text
 // safe to show. internal/wireplay holds that *Error is one.
 type publicError interface {
@@ -69,6 +77,8 @@ var streamErrorCases = []struct {
 	{"responses error rate limit", APIResponses, []string{`{"type":"error","code":"rate_limit_exceeded","message":"slow down"}`}, true},
 	{"responses failed invalid prompt", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"invalid_prompt","message":"bad"}}}`}, false},
 	{"responses failed plan limit", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"rate limit reached"}}}`}, false},
+	{"gemini unavailable", APIGemini, []string{`{"error":{"code":503,"status":"UNAVAILABLE","message":"Service unavailable"}}`}, true},
+	{"gemini invalid argument", APIGemini, []string{`{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"bad argument"}}`}, false},
 }
 
 // A ChatGPT plan's usage limit refused before the stream opens is sent once,

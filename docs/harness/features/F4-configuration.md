@@ -27,7 +27,7 @@ A catalog supplies the facts of each provider and model, and two plain files hol
 | | `providers` | the providers, by ID |
 | | `soft_ceiling_tokens` | the size past which a conversation is compacted when a Run ends, by `<provider>/<model>`; a model it does not name has the start of its price tier, or 400,000, and a negative size turns it off ([F4.7: A suggested size to compact at](#f47-a-suggested-size-to-compact-at)) |
 | a provider | `name` | its name |
-| | `wire` | `anthropic-messages`, `openai-responses` or `openai-chat-completions` |
+| | `wire` | `anthropic-messages`, `openai-responses`, `openai-chat-completions` or `google-gemini` |
 | | `endpoint` | the complete URL its requests are posted to |
 | | `key`, `env` | the variable that holds its key, and further ones to try |
 | | `models` | its models, by ID |

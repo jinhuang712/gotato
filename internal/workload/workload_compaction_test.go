@@ -329,6 +329,7 @@ const (
 	apiAnthropic wireName = wiretest.APIAnthropic
 	apiResponses wireName = wiretest.APIResponses
 	apiChat      wireName = wiretest.APIChat
+	apiGemini    wireName = wiretest.APIGemini
 )
 
 // wireKind is a wire API with the model that speaks it: the facts are what a
@@ -346,6 +347,8 @@ var wireKinds = []wireKind{
 	{apiResponses, wire.Responses{}, "/v1/responses", models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{
 		Window: models.WindowUnknown(), CacheRetention: 30 * time.Minute, RoundReasoning: true}}},
 	{apiChat, wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}, "/v1/chat/completions", models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{
+		Window: models.WindowUnknown()}}},
+	{apiGemini, wire.Gemini{}, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{
 		Window: models.WindowUnknown()}}},
 }
 
@@ -424,6 +427,24 @@ func (e *wireEncoder) encode(t *testing.T, request models.ModelRequest) wireRequ
 			}
 			add(m)
 		}
+	case apiGemini:
+		if sys, _ := body["systemInstruction"].(map[string]any); sys != nil {
+			var texts []string
+			for _, p := range sliceField(sys["parts"]) {
+				if part, _ := p.(map[string]any); part != nil {
+					if text, _ := part["text"].(string); text != "" {
+						texts = append(texts, text)
+					}
+				}
+			}
+			w.instruction = strings.Join(texts, "\n")
+		}
+		for _, c := range sliceField(body["contents"]) {
+			content, _ := c.(map[string]any)
+			for _, part := range sliceField(content["parts"]) {
+				add(map[string]any{"role": content["role"], "part": part})
+			}
+		}
 	default:
 		system, _ := body["system"].([]any)
 		var texts []string
@@ -448,7 +469,12 @@ func (e *wireEncoder) encode(t *testing.T, request models.ModelRequest) wireRequ
 			}
 		}
 	}
-	tools, _ := body["tools"].([]any)
+	tools := sliceField(body["tools"])
+	if e.api == apiGemini && len(tools) > 0 {
+		if wrapper, _ := tools[0].(map[string]any); wrapper != nil {
+			tools = sliceField(wrapper["functionDeclarations"])
+		}
+	}
 	for i, tool := range tools {
 		isMarked := marked(tool)
 		b, err := json.Marshal(stripCacheControl(tool))
@@ -461,6 +487,11 @@ func (e *wireEncoder) encode(t *testing.T, request models.ModelRequest) wireRequ
 		}
 	}
 	return w
+}
+
+func sliceField(v any) []any {
+	out, _ := v.([]any)
+	return out
 }
 
 func marked(v any) bool {
@@ -620,7 +651,7 @@ func (w wirePair) checkOptions(t *testing.T) {
 	}
 	for key, value := range prev.body {
 		switch key {
-		case "messages", "input", "system", "instructions", "tools":
+		case "messages", "input", "system", "instructions", "tools", "contents", "systemInstruction":
 			continue
 		}
 		if a, b := jsonOf(t, value), jsonOf(t, next.body[key]); !bytes.Equal(a, b) {

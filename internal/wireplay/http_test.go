@@ -67,7 +67,7 @@ func TestClientRetryIsAnEvent(t *testing.T) {
 }
 
 // Every wire API reports its retries the same way: one model_retried Event
-// per repeated request, with the attempt, the wait and why. The three APIs
+// per repeated request, with the attempt, the wait and why. The four APIs
 // share one table so they cannot drift apart again.
 func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 	apis := []struct {
@@ -84,6 +84,9 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 		}},
 		{"openai responses", wire.Responses{}, func(t *testing.T, w http.ResponseWriter) {
 			writeSSE(t, w, `{"type":"response.completed","response":{"id":"resp_1","status":"completed","usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2}}}`)
+		}},
+		{"google gemini", wire.Gemini{}, func(t *testing.T, w http.ResponseWriter) {
+			writeSSE(t, w, `{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}]}`)
 		}},
 	}
 	failures := []struct {

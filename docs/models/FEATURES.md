@@ -9,7 +9,7 @@ Status marks: ✅ built · 🚧 built, with the gap named beside it · ⬜ plann
 ```text
 Features
 └── ✅ F7: Model — any provider that speaks a supported wire API
-    ├── ✅ F7.1: Three wire APIs
+    ├── ✅ F7.1: Four wire APIs
     ├── ✅ F7.2: State a model's facts — Gotato guesses none
     ├── ✅ F7.3: Sampling — carried on a request, and refused where a wire cannot carry it
     ├── ✅ F7.4: Retries — which errors, how often, how long
@@ -25,13 +25,13 @@ Features
 
 A provider is configuration, not code. The model bridge has four layers, each with a default a team can replace, and any vendor that speaks a supported wire API works without new code.
 
-### F7.1: Three wire APIs
+### F7.1: Four wire APIs
 
-Gotato speaks Chat Completions, Responses and Anthropic Messages, each implemented once. A connection is an endpoint, a key and headers; an empty key sends none, so a local server works.
+Gotato speaks Chat Completions, Responses, Anthropic Messages and Gemini, each implemented once. A connection is an endpoint, a key and headers; an empty key sends none, so a local server works.
 
 - **Design:** [6 Stay inside the boundary](../runtime/DESIGNS.md#6-stay-inside-the-boundary)
 - **How it works:** [specs/model.md](specs/model.md)
-- **Why:** [001 One implementation per wire API](../runtime/plan/decisions/001-one-implementation-per-wire-api.md), [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md)
+- **Why:** [001 One implementation per wire API](../runtime/plan/decisions/001-one-implementation-per-wire-api.md), [045 A model bridge in layers](../runtime/plan/decisions/045-the-gateway-is-layered-and-each-layer-can-be-replaced.md), [068 Gemini is a fourth wire API](../runtime/plan/decisions/068-gemini-is-a-fourth-wire-api.md)
 
 **Stories:**
 
@@ -66,11 +66,11 @@ The model bridge reads nothing from an address or a name. The team states what a
 | image size | the longest edge and the most pixels of an image the model reads in full | unknown |
 
 - A notice sent as a system message was read with real models on 2026-12-08, beside the same notice as text in the user turn. `claude-haiku-5-5` and `claude-sonnet-5-5` each took it in in 20 of 20 replies in either form, after a prompt and after a Tool Result. Reasoning written right after one was taken back in the next request by both. The request after one writes the notice's own tokens to the prompt cache a second time, about 40 for a notice of one sentence, and reads everything before it.
-- Not yet run against a real provider: Gemini's thought signature on the chat wire, DeepSeek's rule on reasoning, and whether the `developer` role of the Responses wire can carry a notice.
+- Not yet run against a real provider: Gemini's native wire and thought signature, DeepSeek's rule on reasoning, and whether the `developer` role of the Responses wire can carry a notice.
 
 ### F7.3: Sampling
 
-A request carries its Sampling: temperature, the output limit and reasoning settings. The reasoning effort goes on Responses and on Anthropic Messages, and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent. A model's description holds its defaults, and who overrides them is the caller's matter: in the runtime, the Agent ([F7.3: Sampling](../runtime/FEATURES.md#f73-sampling)).
+A request carries its Sampling: temperature, the output limit and reasoning settings. The reasoning effort goes on Responses, on Anthropic Messages and on Gemini (`thinkingConfig`), and the reasoning summary on Responses alone; a request that sets one on a wire that cannot carry it is refused as `not_supported` before anything is sent. A model's description holds its defaults, and who overrides them is the caller's matter: in the runtime, the Agent ([F7.3: Sampling](../runtime/FEATURES.md#f73-sampling)).
 
 - **Design:** [10 Each layer does one job, and each default can be replaced](../runtime/DESIGNS.md#10-each-layer-does-one-job-and-each-default-can-be-replaced)
 - **How it works:** [specs/model.md](specs/model.md)
@@ -141,7 +141,7 @@ Each layer of the bridge has a default a team can replace.
 
 | Layer | Default | A team replaces it with |
 |---|---|---|
-| wire API | the three above | its own encoder of a request and decoder of a reply |
+| wire API | the four above | its own encoder of a request and decoder of a reply |
 | connection | an HTTP client with a 10 s connect and a 60 s response-header timeout | a client that signs, refreshes a token or goes through a proxy |
 | retry | as in [F7.4: Retries](#f74-retries) | its own counts and waits, or none |
 | meaning of an error | the default classifier | usually a function that calls the default and changes its answer |

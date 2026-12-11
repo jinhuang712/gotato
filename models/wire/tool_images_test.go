@@ -99,6 +99,18 @@ func responsesFunctionCallOutput(t *testing.T, body map[string]any) any {
 	return nil
 }
 
+// On Gemini a functionResponse carries its images in parts[].inlineData.
+func TestGeminiToolResultCarriesItsImage(t *testing.T) {
+	body := encodeBody(t, Gemini{}, toolImageRequest(testImage))
+	contents := body["contents"].([]any)
+	part := contents[2].(map[string]any)["parts"].([]any)[0].(map[string]any)["functionResponse"].(map[string]any)
+	parts := part["parts"].([]any)
+	want := `[{"inlineData":{"data":"iVBORw==","mimeType":"image/png"}}]`
+	if got := jsonOf(t, parts); got != want {
+		t.Fatalf("functionResponse.parts = %s\nwant %s", got, want)
+	}
+}
+
 // On chat completions a tool message is text that says the image follows,
 // and one user message after the run of tool messages carries the images.
 func TestChatToolResultImagesFollowTheRunOfToolMessages(t *testing.T) {

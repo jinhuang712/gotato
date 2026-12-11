@@ -74,7 +74,7 @@ A delta carries the phase its provider gave it, `commentary` or `answer`, and so
 ```text
  layer            default                          replace it with
  wire API         ChatCompletions, Responses,      your own wire.API value
-                  AnthropicMessages
+                  AnthropicMessages, Gemini
  connection       Connection, NewHTTPClient        an HTTPClient whose RoundTripper signs
                                                    or refreshes a credential
  retry            DefaultRetry                     WithRetry(Retry{...}); Retry{} is off
@@ -87,17 +87,17 @@ A `wire.API` writes one request and reads its reply, and does nothing else: it n
 
 The table shows how the facts steer a shipped wire, and where each wire puts an image of a Tool Result.
 
-| Fact | Chat Completions | Responses | Anthropic Messages |
-|---|---|---|---|
-| `RoundReasoning` | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out, and a cache marker where the last Round started |
-| `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more |
-| `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header |
-| `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message |
-| `ProgressNotes` | not used | not used | `thinking` display `updates`, with its beta header; thinking that then has a text is a note |
-| `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` |
-| `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` |
-| An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts |
-| `ImageEdgePixels` | not used | past 2,048, every image is sent with `detail` `original`, and otherwise with `auto` | not used |
+| Fact | Chat Completions | Responses | Anthropic Messages | Gemini |
+|---|---|---|---|---|
+| `RoundReasoning` | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out, and a cache marker where the last Round started | earlier Rounds' reasoning left out; unsigned cross-model tool-call groups carry `skip_thought_signature_validator` on the first call |
+| `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more | not used |
+| `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header | not used |
+| `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message | not used |
+| `ProgressNotes` | not used | not used | `thinking` display `updates`, with its beta header; thinking that then has a text is a note | not used |
+| `Sampling.ReasoningEffort` | refused as `not_supported` | sent | sent as `output_config.effort` | sent as `generationConfig.thinkingConfig` with `includeThoughts: true` |
+| `Sampling.ReasoningSummary` | refused as `not_supported` | sent | refused as `not_supported` | refused as `not_supported` |
+| An image in a Tool Result | moved into one user message after the results, the tool message noting it | an `input_image` in the `function_call_output`, in the order of the result's Parts | an `image` block in the `tool_result`, in the order of the result's Parts | `inlineData` parts in `functionResponse.parts` |
+| `ImageEdgePixels` | not used | past 2,048, every image is sent with `detail` `original`, and otherwise with `auto` | not used | not used |
 
 ### The connection
 

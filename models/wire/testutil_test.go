@@ -38,9 +38,10 @@ const (
 	APIChatCompletions   apiKind = "chat"
 	APIResponses         apiKind = "responses"
 	APIAnthropicMessages apiKind = "anthropic"
+	APIGemini            apiKind = "gemini"
 )
 
-var wireAPIs = []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages}
+var wireAPIs = []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages, APIGemini}
 
 // wireOf is the shipped wire value for an API name, with its default settings.
 func wireOf(api apiKind) API {
@@ -49,6 +50,8 @@ func wireOf(api apiKind) API {
 		return Responses{}
 	case APIAnthropicMessages:
 		return AnthropicMessages{}
+	case APIGemini:
+		return Gemini{}
 	}
 	return ChatCompletions{}
 }
@@ -66,6 +69,7 @@ var endpointPaths = map[apiKind]string{
 	APIChatCompletions:   "/v1/chat/completions",
 	APIResponses:         "/v1/responses",
 	APIAnthropicMessages: "/v1/messages",
+	APIGemini:            "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
 }
 
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
@@ -99,6 +103,10 @@ var textReply = map[apiKind][]string{
 		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
 		`{"type":"message_stop"}`,
 	},
+	APIGemini: {
+		`{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]}}]}`,
+		`{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1,"totalTokenCount":6}}`,
+	},
 }
 
 func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
@@ -109,13 +117,14 @@ func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
 	}
 }
 
-// fakeWires are the three wires as the fake model endpoint serves them. The Anthropic
+// fakeWires are the four wires as the fake model endpoint serves them. The Anthropic
 // and Responses models take back only the current Round's reasoning; the chat
-// model takes all of it.
+// and Gemini models take all of it by default.
 var fakeWires = []fakeWire{
 	{wiretest.APIAnthropic, AnthropicMessages{}, models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
 	{wiretest.APIResponses, Responses{}, models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
 	{wiretest.APIChat, ChatCompletions{}, models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
+	{wiretest.APIGemini, Gemini{}, models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIGemini]},
 }
 
 func newFake(t *testing.T, wire fakeWire, opts ...wiretest.Option) (*wiretest.Server, *Client) {
@@ -244,4 +253,5 @@ var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]
 	APIAnthropicMessages: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
 		return encodeAnthropicRequest(model, request, true)
 	},
+	APIGemini: encodeGeminiRequest,
 }

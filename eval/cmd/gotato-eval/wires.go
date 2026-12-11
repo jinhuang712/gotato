@@ -13,7 +13,7 @@ import (
 
 // allWires are the wires a model is spoken to in, in the order changed
 // plays them.
-var allWires = []catalog.Wire{catalog.WireAnthropicMessages, catalog.WireResponses, catalog.WireChatCompletions}
+var allWires = []catalog.Wire{catalog.WireAnthropicMessages, catalog.WireResponses, catalog.WireChatCompletions, catalog.WireGemini}
 
 // wireSuite is the suite a touched wire plays: the smallest set of tasks
 // that sends a request, a tool call and a reply over it.
@@ -41,6 +41,7 @@ var wireTriggers = []wireTrigger{
 		catalog.WireResponses,
 	},
 	{[]string{"models/wire/chat", "models/provider/chat.go"}, catalog.WireChatCompletions},
+	{[]string{"models/wire/gemini"}, catalog.WireGemini},
 }
 
 // wiresOf is the wires a change of file touches: none for what is no code of

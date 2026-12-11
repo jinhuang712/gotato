@@ -32,6 +32,7 @@ func post(t *testing.T, srv *httptest.Server, path string, header map[string]str
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer k")
 	req.Header.Set("x-api-key", "k")
+	req.Header.Set("x-goog-api-key", "k")
 	req.Header.Set("anthropic-version", "2023-06-01")
 	for k, v := range header {
 		req.Header.Set(k, v)
@@ -70,6 +71,14 @@ func answerText(body string) string {
 					Content string `json:"content"`
 				} `json:"delta"`
 			} `json:"choices"`
+			Candidates []struct {
+				Content struct {
+					Parts []struct {
+						Thought bool   `json:"thought"`
+						Text    string `json:"text"`
+					} `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
 		}
 		if json.Unmarshal([]byte(e), &ev) != nil || strings.Contains(ev.Type, "reasoning") {
 			continue
@@ -86,6 +95,13 @@ func answerText(body string) string {
 		}
 		for _, c := range ev.Choices {
 			out.WriteString(c.Delta.Content)
+		}
+		for _, cand := range ev.Candidates {
+			for _, p := range cand.Content.Parts {
+				if !p.Thought {
+					out.WriteString(p.Text)
+				}
+			}
 		}
 	}
 	return out.String()
@@ -112,6 +128,18 @@ var apis = []struct {
 		maps.Copy(b, extra)
 		return b
 	}},
+	{wiretest.APIGemini, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", func(text string, extra map[string]any) map[string]any {
+		b := map[string]any{"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]any{"text": text}}}}}
+		for k, v := range extra {
+			switch k {
+			case "max_tokens", "max_output_tokens":
+				b["generationConfig"] = map[string]any{"maxOutputTokens": v}
+			default:
+				b[k] = v
+			}
+		}
+		return b
+	}},
 }
 
 func TestPlainReplyOnEachWireAPI(t *testing.T) {
@@ -119,6 +147,7 @@ func TestPlainReplyOnEachWireAPI(t *testing.T) {
 		wiretest.APIAnthropic: {"message_stop", "text_delta", `"stop_reason":"end_turn"`},
 		wiretest.APIResponses: {"response.completed", "response.output_text.delta", `"cached_tokens":0`},
 		wiretest.APIChat:      {"[DONE]", `"finish_reason":"stop"`, `"prompt_tokens"`},
+		wiretest.APIGemini:    {`"finishReason":"STOP"`, `"promptTokenCount"`, `"fake:"`},
 	}
 	for _, api := range apis {
 		t.Run(api.name, func(t *testing.T) {
@@ -158,6 +187,7 @@ func TestOverflowIsRefusedInEachProvidersWords(t *testing.T) {
 		wiretest.APIAnthropic: {`"type":"invalid_request_error"`, "prompt is too long: 210001 tokens > 200000 maximum"},
 		wiretest.APIResponses: {`"code":"context_length_exceeded"`, "Your input exceeds the context window of this model."},
 		wiretest.APIChat:      {`"code":"context_length_exceeded"`, "This model's maximum context length is 200000 tokens. However, your messages resulted in 210001 tokens."},
+		wiretest.APIGemini:    {`"status":"INVALID_ARGUMENT"`, "The input token count (210001) exceeds the maximum number of tokens allowed (200000)."},
 	}
 	for _, api := range apis {
 		t.Run(api.name, func(t *testing.T) {
@@ -196,7 +226,7 @@ func TestARequestPastTheWindowIsRefusedAndAMaxTokensPastTheLimitIsNotAnOverflow(
 	for _, api := range apis {
 		srv := httptest.NewServer(wiretest.New(wiretest.WithWindow(300), wiretest.WithMaxOutput(500)))
 		long := post(t, srv, api.path, nil, api.body(strings.Repeat("word ", 400), map[string]any{"max_tokens": 100}))
-		if long.status != 400 || !strings.Contains(long.body, "too long") && !strings.Contains(long.body, "context") {
+		if long.status != 400 || !strings.Contains(long.body, "too long") && !strings.Contains(long.body, "context") && !strings.Contains(long.body, "maximum number of tokens") {
 			t.Errorf("%s long: %d %s", api.name, long.status, long.body)
 		}
 		extra := map[string]any{"max_tokens": 99999, "max_output_tokens": 99999}
@@ -206,7 +236,7 @@ func TestARequestPastTheWindowIsRefusedAndAMaxTokensPastTheLimitIsNotAnOverflow(
 		big := post(t, srv, api.path, nil, api.body("hi", extra))
 		srv.Close()
 		lower := strings.ToLower(big.body)
-		if big.status != 400 || !strings.Contains(lower, "99999") || strings.Contains(lower, "context") || strings.Contains(lower, "too long") {
+		if big.status != 400 || !strings.Contains(lower, "99999") || strings.Contains(lower, "context") || strings.Contains(lower, "too long") || strings.Contains(lower, "maximum number of tokens") {
 			t.Errorf("%s max_tokens: %d %s", api.name, big.status, big.body)
 		}
 	}
@@ -217,6 +247,7 @@ func TestMidstreamOverflow(t *testing.T) {
 		wiretest.APIAnthropic: `"stop_reason":"model_context_window_exceeded"`,
 		wiretest.APIResponses: `"type":"error"`,
 		wiretest.APIChat:      `"code":"context_length_exceeded"`,
+		wiretest.APIGemini:    `"status":"INVALID_ARGUMENT"`,
 	}
 	for _, api := range apis {
 		srv := httptest.NewServer(wiretest.New())
@@ -240,6 +271,7 @@ func TestCutAfterTextAndInArgumentsThenAnswers(t *testing.T) {
 		wiretest.APIAnthropic: []any{map[string]any{"name": "echo", "input_schema": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}}},
 		wiretest.APIResponses: []any{map[string]any{"type": "function", "name": "echo", "parameters": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}}},
 		wiretest.APIChat:      []any{map[string]any{"type": "function", "function": map[string]any{"name": "echo", "parameters": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}}}},
+		wiretest.APIGemini:    []any{map[string]any{"functionDeclarations": []any{map[string]any{"name": "echo", "parametersJsonSchema": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}}}}},
 	}
 	for _, api := range apis {
 		srv := httptest.NewServer(wiretest.New())
@@ -266,6 +298,7 @@ func TestCachedTokensInEachProvidersField(t *testing.T) {
 		wiretest.APIAnthropic: `"cache_read_input_tokens":1200`,
 		wiretest.APIResponses: `"input_tokens_details":{"cached_tokens":1200}`,
 		wiretest.APIChat:      `"prompt_tokens_details":{"audio_tokens":0,"cached_tokens":1200}`,
+		wiretest.APIGemini:    `"cachedContentTokenCount":1200`,
 	}
 	for _, api := range apis {
 		srv := httptest.NewServer(wiretest.New())
@@ -295,6 +328,7 @@ func TestDelayHonorsCancellation(t *testing.T) {
 		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+api.path, bytes.NewReader(b))
 		req.Header.Set("Authorization", "Bearer k")
 		req.Header.Set("x-api-key", "k")
+		req.Header.Set("x-goog-api-key", "k")
 		req.Header.Set("anthropic-version", "2023-06-01")
 		start := time.Now()
 		resp, err := http.DefaultClient.Do(req)
@@ -352,6 +386,7 @@ func TestAuthAndMalformedToolLoopsAreRefused(t *testing.T) {
 		wiretest.APIAnthropic: {"messages": []any{user("q"), map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": "t1", "content": "x"}}}}},
 		wiretest.APIResponses: {"input": []any{user("q"), map[string]any{"type": "function_call_output", "call_id": "c1", "output": "x"}}},
 		wiretest.APIChat:      {"messages": []any{user("q"), map[string]any{"role": "tool", "tool_call_id": "c1", "content": "x"}}},
+		wiretest.APIGemini:    {"contents": []any{map[string]any{"role": "user", "parts": []any{map[string]any{"text": "q"}, map[string]any{"functionResponse": map[string]any{"name": "echo", "response": map[string]any{"output": "x"}}}}}}},
 	}
 	for _, api := range apis {
 		r := post(t, srv, api.path, nil, api.body("q", orphan[api.name]))
@@ -566,6 +601,54 @@ func TestMidConversationSystemMessages(t *testing.T) {
 	got := g.Requests()
 	if len(got[0].MidSystem) != 1 || got[0].MidSystem[0] != 2 || len(got[1].MidSystem) != 1 || got[1].MidSystem[0] != 3 {
 		t.Fatalf("recorded positions: %+v", got)
+	}
+}
+
+func TestGeminiThoughtSignaturesMustBeReplayedInTheToolLoop(t *testing.T) {
+	srv := httptest.NewServer(wiretest.New())
+	defer srv.Close()
+	tool := []any{map[string]any{"functionDeclarations": []any{map[string]any{"name": "echo", "parametersJsonSchema": map[string]any{"type": "object", "properties": map[string]any{"value": map[string]any{"type": "string"}}}}}}}
+	first := post(t, srv, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", nil, apis[3].body("use-tool [quirk:reasoning]", map[string]any{"tools": tool}))
+	var thoughtPart, callPart map[string]any
+	for _, e := range events(first.body) {
+		var raw struct {
+			Candidates []struct {
+				Content struct {
+					Parts []map[string]any `json:"parts"`
+				} `json:"content"`
+			} `json:"candidates"`
+		}
+		_ = json.Unmarshal([]byte(e), &raw)
+		for _, cand := range raw.Candidates {
+			for _, p := range cand.Content.Parts {
+				if p["thought"] == true && p["thoughtSignature"] != nil {
+					thoughtPart = p
+				}
+				if p["functionCall"] != nil {
+					callPart = p
+				}
+			}
+		}
+	}
+	if thoughtPart == nil || callPart == nil || callPart["thoughtSignature"] == nil {
+		t.Fatalf("stream: %s", first.body)
+	}
+	next := func(parts ...any) reply {
+		call := callPart["functionCall"].(map[string]any)
+		return post(t, srv, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", nil, apis[3].body("x", map[string]any{
+			"tools": tool,
+			"contents": []any{
+				map[string]any{"role": "user", "parts": []any{map[string]any{"text": "use-tool [quirk:reasoning]"}}},
+				map[string]any{"role": "model", "parts": parts},
+				map[string]any{"role": "user", "parts": []any{map[string]any{"functionResponse": map[string]any{"id": call["id"], "name": "echo", "response": map[string]any{"output": "from-tool"}}}}},
+			},
+		}))
+	}
+	if r := next(thoughtPart, callPart); r.status != 200 || answerText(r.body) != "tool said: from-tool" {
+		t.Fatalf("replayed: %d %s", r.status, r.body)
+	}
+	if r := next(callPart); r.status != 400 || !strings.Contains(r.body, "missing its required thought part") {
+		t.Fatalf("dropped thought: %d %s", r.status, r.body)
 	}
 }
 

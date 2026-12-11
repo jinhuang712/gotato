@@ -30,11 +30,13 @@ const (
 	// WireChatCompletions is the OpenAI Chat Completions API, which most
 	// compatible servers speak.
 	WireChatCompletions Wire = "openai-chat-completions"
+	// WireGemini is the Google Gemini REST API.
+	WireGemini Wire = "google-gemini"
 )
 
 // Known reports whether w is one of the wires a model can be built on.
 func (w Wire) Known() bool {
-	return w == WireAnthropicMessages || w == WireResponses || w == WireChatCompletions
+	return w == WireAnthropicMessages || w == WireResponses || w == WireChatCompletions || w == WireGemini
 }
 
 // Catalog is every provider a model can be reached through, by provider ID.

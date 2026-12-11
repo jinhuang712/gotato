@@ -31,7 +31,7 @@ type wire interface {
 	stream(w *sseWriter, p *parsed, pl *plan, q *quirks)
 }
 
-// parsed is a request in a form the three wire APIs share.
+// parsed is a request in a form the four wire APIs share.
 type parsed struct {
 	model     string
 	stream    bool
@@ -51,11 +51,12 @@ type parsed struct {
 	include []string
 	header  http.Header
 	raw     map[string]any
-	// anthropic, chat and responses hold the typed body, for the wire's own
-	// validation: the one of the wire that parsed it is set.
+	// anthropic, chat, responses and gemini hold the typed body, for the wire's
+	// own validation: the one of the wire that parsed it is set.
 	anthropic *anthropicRequest
 	chat      *chatRequest
 	responses *responsesRequest
+	gemini    *geminiRequest
 	body      []byte
 }
 

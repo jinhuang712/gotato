@@ -105,7 +105,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 // checkWire refuses a missing API, and one whose Validate refuses it.
 func checkWire(wire API) error {
 	if wire == nil {
-		return fmt.Errorf("model: a WireAPI is required (use model.ChatCompletions{}, model.Responses{} or model.AnthropicMessages{})")
+		return fmt.Errorf("model: a WireAPI is required (use wire.ChatCompletions{}, wire.Responses{}, wire.AnthropicMessages{} or wire.Gemini{})")
 	}
 	if validator, ok := wire.(interface{ Validate() error }); ok {
 		if err := validator.Validate(); err != nil {

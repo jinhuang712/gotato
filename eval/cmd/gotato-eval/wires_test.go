@@ -18,6 +18,7 @@ const (
 	anthropicWire = catalog.WireAnthropicMessages
 	responsesWire = catalog.WireResponses
 	chatWire      = catalog.WireChatCompletions
+	geminiWire    = catalog.WireGemini
 )
 
 // wireCatalog is a catalog of one provider on each wire, one of whose models
@@ -27,6 +28,7 @@ func wireCatalog() catalog.Catalog {
 	return catalog.Catalog{Providers: map[string]catalog.Provider{
 		"anthropic": {Wire: anthropicWire, Models: map[string]catalog.Model{"haiku": {Rates: rates}}},
 		"openai":    {Wire: responsesWire, Models: map[string]catalog.Model{"gpt": {Rates: rates}}},
+		"google":    {Wire: geminiWire, Models: map[string]catalog.Model{"flash": {Rates: rates}}},
 		"gateway": {Wire: chatWire, Models: map[string]catalog.Model{
 			"chat": {Rates: rates},
 			"resp": {Wire: responsesWire},
@@ -46,6 +48,8 @@ func TestWiresOfFiles(t *testing.T) {
 		{"models/wire/anthropic_stream.go", []catalog.Wire{anthropicWire}},
 		{"models/wire/responses_types.go", []catalog.Wire{responsesWire}},
 		{"models/wire/chat.go", []catalog.Wire{chatWire}},
+		{"models/wire/gemini.go", []catalog.Wire{geminiWire}},
+		{"models/wire/gemini_stream.go", []catalog.Wire{geminiWire}},
 		{"models/provider/chat.go", []catalog.Wire{chatWire}},
 		{"models/wire/http.go", allWires},
 		{"models/provider/provider.go", allWires},
@@ -93,6 +97,7 @@ func TestParseOn(t *testing.T) {
 		"openai-responses=chatgpt/any-model":   responsesWire,
 		"openai-responses=gateway/resp":        responsesWire,
 		"openai-chat-completions=gateway/chat": chatWire,
+		"google-gemini=google/flash":           geminiWire,
 	}
 	for value, w := range ok {
 		got, model, err := parseOn(cat, value)
@@ -146,8 +151,8 @@ func TestWirePlaysChoosesTheModel(t *testing.T) {
 	if plays[1].wire != responsesWire || plays[1].model != "chatgpt/gpt" || plays[1].rates == nil || plays[1].rates.Output != 5 {
 		t.Errorf("the chatgpt play = %+v", plays[1])
 	}
-	want := "openai-chat-completions: not played, no model of this wire; name one with --on openai-chat-completions=<provider>/<model>"
-	if !slices.Equal(skipped, []string{want}) {
+	want := []string{notPlayed(chatWire), notPlayed(geminiWire)}
+	if !slices.Equal(skipped, want) {
 		t.Errorf("skipped = %q, want %q", skipped, want)
 	}
 	// A wire the change did not touch is not played, though a model is named.

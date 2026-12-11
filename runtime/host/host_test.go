@@ -189,6 +189,7 @@ var fakeModelWires = []struct {
 	{wiretest.APIAnthropic, wireSetup{wire.AnthropicMessages{}, "/v1/messages", unknownWindow("claude-sonnet-5-5")}},
 	{wiretest.APIResponses, wireSetup{wire.Responses{}, "/v1/responses", unknownWindow("gpt-6.1-sol")}},
 	{wiretest.APIChat, wireSetup{wire.ChatCompletions{}, "/v1/chat/completions", unknownWindow("chat-model")}},
+	{wiretest.APIGemini, wireSetup{wire.Gemini{}, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", unknownWindow("gemini-2.5-flash")}},
 }
 
 func modelRunner(t *testing.T, setup wireSetup, fake *wiretest.Server, policy compaction.Compactor) *host.Runner {

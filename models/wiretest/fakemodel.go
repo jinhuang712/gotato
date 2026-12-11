@@ -1,9 +1,10 @@
-// Package wiretest is a test-only server that speaks the three wire APIs a
+// Package wiretest is a test-only server that speaks the four wire APIs a
 // Gotato model bridge (package wire) adapts to, and plays each provider's quirks on demand.
 //
-//	POST /v1/messages          Anthropic Messages, streamed as SSE
-//	POST /v1/responses         OpenAI Responses, streamed as SSE
-//	POST /v1/chat/completions  OpenAI Chat Completions, streamed as SSE
+//	POST /v1/messages                                   Anthropic Messages, streamed as SSE
+//	POST /v1/responses                                  OpenAI Responses, streamed as SSE
+//	POST /v1/chat/completions                           OpenAI Chat Completions, streamed as SSE
+//	POST /v1beta/models/{model}:streamGenerateContent   Google Gemini REST API, streamed as SSE with ?alt=sse
 //
 // It imports only Gotato's tag names (models/internal/text) and is built from the
 // providers' public wire formats, so a test that points a Gotato model client at it checks the client
@@ -96,15 +97,17 @@ package wiretest
 import (
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
 
-// The three wire APIs, named as Gotato's model bridge names them.
+// The four wire APIs, named as Gotato's model bridge names them.
 const (
 	APIAnthropic = "anthropic-messages"
 	APIResponses = "openai-responses"
 	APIChat      = "openai-chat-completions"
+	APIGemini    = "google-gemini"
 )
 
 const (
@@ -125,7 +128,7 @@ func WithMaxOutput(tokens int) Option { return func(g *Server) { g.maxOutput = t
 
 // Request is one request the Server received.
 type Request struct {
-	// API is APIAnthropic, APIResponses or APIChat.
+	// API is APIAnthropic, APIResponses, APIChat or APIGemini.
 	API    string
 	Method string
 	Path   string
@@ -148,7 +151,7 @@ type Request struct {
 	Outcome string
 }
 
-// Server is an http.Handler that plays the three wire APIs.
+// Server is an http.Handler that plays the four wire APIs.
 type Server struct {
 	window, maxOutput int
 
@@ -196,10 +199,27 @@ func (g *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/v1/chat/completions":
 		wire = chatWire{}
 	default:
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "fakemodel: no such endpoint " + r.URL.Path, "type": "invalid_request_error"}})
-		return
+		model, ok := geminiRouteModel(r.URL.Path)
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "fakemodel: no such endpoint " + r.URL.Path, "type": "invalid_request_error"}})
+			return
+		}
+		wire = geminiWire{model: model, sse: r.URL.Query().Get("alt") == "sse"}
 	}
 	g.handle(wire, w, r)
+}
+
+func geminiRouteModel(path string) (string, bool) {
+	const prefix = "/v1beta/models/"
+	const suffix = ":streamGenerateContent"
+	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
+		return "", false
+	}
+	model := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
+	if model == "" || strings.Contains(model, "/") {
+		return "", false
+	}
+	return model, true
 }
 
 func (g *Server) handle(wr wire, w http.ResponseWriter, r *http.Request) {

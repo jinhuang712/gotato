@@ -20,12 +20,13 @@ The test kit, `internal/testkit`, gives the doubles Gotato's own tests need; a t
 
 ## A fake provider over HTTP
 
-The model bridge must be tested against the wire, not against its own decoder. The fake provider is a test server that speaks the three wire APIs, built from the providers' public formats, and answers from the request.
+The model bridge must be tested against the wire, not against its own decoder. The fake provider is a test server that speaks the four wire APIs, built from the providers' public formats, and answers from the request.
 
 ```text
- POST /v1/messages          Anthropic Messages      ┐
- POST /v1/responses         OpenAI Responses        ├ streamed as server-sent events
- POST /v1/chat/completions  OpenAI Chat Completions ┘
+ POST /v1/messages                              Anthropic Messages      ┐
+ POST /v1/responses                             OpenAI Responses        ├ streamed as server-sent events
+ POST /v1/chat/completions                      OpenAI Chat Completions │
+ POST /v1beta/models/{model}:streamGenerateContent  Google Gemini REST API ┘
 ```
 
 A quirk plays a provider's failure on demand, switched on by a directive in the last user text, such as `[quirk:overflow]`. An unknown directive is refused, so a typo fails loudly.

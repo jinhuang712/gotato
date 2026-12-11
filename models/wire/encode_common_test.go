@@ -57,6 +57,26 @@ func replayedArguments(t *testing.T, api apiKind, body []byte) []string {
 				}
 			}
 		}
+	case APIGemini:
+		var request struct {
+			Contents []struct {
+				Parts []struct {
+					FunctionCall *struct {
+						Args json.RawMessage `json:"args"`
+					} `json:"functionCall"`
+				} `json:"parts"`
+			} `json:"contents"`
+		}
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Fatal(err)
+		}
+		for _, content := range request.Contents {
+			for _, part := range content.Parts {
+				if part.FunctionCall != nil {
+					arguments = append(arguments, string(part.FunctionCall.Args))
+				}
+			}
+		}
 	}
 	return arguments
 }

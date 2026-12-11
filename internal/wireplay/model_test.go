@@ -41,6 +41,10 @@ var fallbackReply = map[API][]string{
 		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
 		`{"type":"message_stop"}`,
 	},
+	APIGemini: {
+		`{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]}}],"modelVersion":"fallback-model"}`,
+		`{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1,"totalTokenCount":6}}`,
+	},
 }
 
 // The model a provider reports is recorded on the reply, so a Session behind
@@ -268,6 +272,7 @@ func TestFakeReasoningIsReplayedAndTheFakeRefusesARequestThatDropsIt(t *testing.
 		wiretest.APIAnthropic: "Expected `thinking` or `redacted_thinking`",
 		wiretest.APIResponses: "without its required 'reasoning' item",
 		wiretest.APIChat:      "`reasoning_content` in the thinking mode must be passed back",
+		wiretest.APIGemini:    "missing its required thought part",
 	}
 	for _, wireAPI := range fakeWires {
 		t.Run(wireAPI.name, func(t *testing.T) {

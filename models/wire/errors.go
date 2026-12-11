@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -97,22 +98,40 @@ const (
 	maxErrorMessageBytes = 512
 )
 
+type structuredErrorBody struct {
+	Error struct {
+		Message string          `json:"message"`
+		Code    json.RawMessage `json:"code"`
+		Type    string          `json:"type"`
+		Status  string          `json:"status"`
+	} `json:"error"`
+}
+
+func parseStructuredError(data []byte) errorBody {
+	trimmed := bytes.TrimSpace(data)
+	var item structuredErrorBody
+	if len(trimmed) > 0 && trimmed[0] == '[' {
+		var list []structuredErrorBody
+		if json.Unmarshal(trimmed, &list) != nil || len(list) == 0 {
+			return errorBody{}
+		}
+		item = list[0]
+	} else if json.Unmarshal(trimmed, &item) != nil {
+		return errorBody{}
+	}
+	kind := item.Error.Type
+	if kind == "" {
+		kind = item.Error.Status
+	}
+	return errorBody{Message: item.Error.Message, Code: errorCode(item.Error.Code), Type: kind}
+}
+
 func readErrorBody(body io.Reader) errorBody {
 	data, _ := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
 	if len(data) == 0 {
 		return errorBody{Message: "empty response"}
 	}
-	var structured struct {
-		Error struct {
-			Message string          `json:"message"`
-			Code    json.RawMessage `json:"code"`
-			Type    string          `json:"type"`
-		} `json:"error"`
-	}
-	out := errorBody{}
-	if json.Unmarshal(data, &structured) == nil {
-		out = errorBody{Message: structured.Error.Message, Code: errorCode(structured.Error.Code), Type: structured.Error.Type}
-	}
+	out := parseStructuredError(data)
 	if out.Message == "" {
 		out.Message = strings.TrimSpace(string(data))
 		out.Message = out.Message[:text.Cut(out.Message, maxErrorMessageBytes)]

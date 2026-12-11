@@ -176,6 +176,8 @@ var transientStreamKinds = map[string]bool{
 	"server_error":              true,
 	"rate_limit_exceeded":       true,
 	"service_unavailable_error": true,
+	"unavailable":               true,
+	"internal":                  true,
 }
 
 // transientStream reports whether any of the types and codes of a stream
@@ -233,8 +235,9 @@ var overflowPhrases = []string{
 	"input is too long",             // proxies in front of other providers
 	"model_context_window_exceeded", // Anthropic Messages, the window ran out during the reply
 	// [LIVENESS] a Context keeps its images until a compaction, so a Session past a provider's count of images would be refused at every request; as an overflow the request is compacted and sent again.
-	"too many images", // Anthropic Messages, more images and documents than one request takes
-	"too much media",  // Anthropic Messages, the same when the images stand in Tool Results
+	"too many images",                      // Anthropic Messages, more images and documents than one request takes
+	"too much media",                       // Anthropic Messages, the same when the images stand in Tool Results
+	"exceeds the maximum number of tokens", // Google Gemini REST API
 }
 
 // limitPatterns are the wordings, lower case, by which a provider's refusal
@@ -246,6 +249,7 @@ var limitPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`> (\d[\d,]*) maximum`),                         // Anthropic Messages: "prompt is too long: N tokens > M maximum"
 	regexp.MustCompile(`context limit: [\d,]+ \+ [\d,]+ > (\d[\d,]*)`), // Anthropic Messages, input plus max_tokens; a count of images in the same shape is no limit in tokens
 	regexp.MustCompile(`context window of (\d[\d,]*)`),
+	regexp.MustCompile(`maximum number of tokens allowed[^\d]*(\d[\d,]*)`), // Google Gemini REST API
 }
 
 // limitIn returns the token limit a refusal's message names, or 0.

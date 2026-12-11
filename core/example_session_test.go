@@ -56,7 +56,7 @@ func Example_modelAndTool() {
 
 	// 1. A model: a wire API, where to send it, and what the model is.
 	m, err := wire.New(
-		wire.AnthropicMessages{}, // or ChatCompletions{}, or Responses{}
+		wire.AnthropicMessages{}, // or ChatCompletions{}, Responses{}, or Gemini{}
 		wire.Connection{
 			Endpoint: fake.URL + "/v1/messages", // the complete URL
 			APIKey:   "test-key",                // the README reads it from the environment

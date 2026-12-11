@@ -26,6 +26,7 @@ const (
 	APIChatCompletions   = "openai-chat-completions"
 	APIResponses         = "openai-responses"
 	APIAnthropicMessages = "anthropic-messages"
+	APIGemini            = "google-gemini"
 )
 
 // The timeouts a file that sets one of connect_timeout and
@@ -53,7 +54,7 @@ func (c Config) New() (*wire.Client, error) {
 // source control.
 type file struct {
 	// API is the wire protocol: openai-chat-completions (the default),
-	// openai-responses, or anthropic-messages.
+	// openai-responses, anthropic-messages, or google-gemini.
 	API      string            `yaml:"api"`
 	Endpoint string            `yaml:"endpoint"`
 	APIKey   string            `yaml:"api_key"`
@@ -241,25 +242,52 @@ func (in file) retry(d fileDurations) wire.Retry {
 func (in file) wire() (wire.API, error) {
 	switch strings.TrimSpace(in.API) {
 	case "", APIChatCompletions:
-		if in.AnthropicVersion != "" {
-			return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
-		}
-		if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
-			return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIChatCompletions)
-		}
-		return wire.ChatCompletions{CacheKeyField: in.CacheKeyField}, nil
+		return in.chatWire()
 	case APIResponses:
-		if in.AnthropicVersion != "" {
-			return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
-		}
-		return wire.Responses{CacheKeyField: in.CacheKeyField, Deferred: in.DeferredTools}, nil
+		return in.responsesWire()
 	case APIAnthropicMessages:
-		if in.CacheKeyField != "" {
-			return nil, fmt.Errorf("cache_key_field is not supported by %s, which caches by cache_control", APIAnthropicMessages)
-		}
-		return wire.AnthropicMessages{Version: in.AnthropicVersion, Deferred: in.DeferredTools}, nil
+		return in.anthropicWire()
+	case APIGemini:
+		return in.geminiWire()
 	}
-	return nil, fmt.Errorf("unsupported api %q (use %s, %s, or %s)", in.API, APIChatCompletions, APIResponses, APIAnthropicMessages)
+	return nil, fmt.Errorf("unsupported api %q (use %s, %s, %s, or %s)", in.API, APIChatCompletions, APIResponses, APIAnthropicMessages, APIGemini)
+}
+
+func (in file) chatWire() (wire.API, error) {
+	if in.AnthropicVersion != "" {
+		return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
+	}
+	if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
+		return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIChatCompletions)
+	}
+	return wire.ChatCompletions{CacheKeyField: in.CacheKeyField}, nil
+}
+
+func (in file) responsesWire() (wire.API, error) {
+	if in.AnthropicVersion != "" {
+		return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
+	}
+	return wire.Responses{CacheKeyField: in.CacheKeyField, Deferred: in.DeferredTools}, nil
+}
+
+func (in file) anthropicWire() (wire.API, error) {
+	if in.CacheKeyField != "" {
+		return nil, fmt.Errorf("cache_key_field is not supported by %s, which caches by cache_control", APIAnthropicMessages)
+	}
+	return wire.AnthropicMessages{Version: in.AnthropicVersion, Deferred: in.DeferredTools}, nil
+}
+
+func (in file) geminiWire() (wire.API, error) {
+	if in.AnthropicVersion != "" {
+		return nil, fmt.Errorf("anthropic_version applies to %s only", APIAnthropicMessages)
+	}
+	if in.CacheKeyField != "" {
+		return nil, fmt.Errorf("cache_key_field is not supported by %s", APIGemini)
+	}
+	if in.DeferredTools != "" && in.DeferredTools != wire.DeferredFormList {
+		return nil, fmt.Errorf("deferred_tools %q: %s has only the list form", in.DeferredTools, APIGemini)
+	}
+	return wire.Gemini{}, nil
 }
 
 func withDefault(value, fallback time.Duration) time.Duration {

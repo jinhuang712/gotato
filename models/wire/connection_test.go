@@ -80,9 +80,11 @@ func TestAPIKeyIsPlacedByTheWire(t *testing.T) {
 		{APIChatCompletions, "sk-1", "Authorization", "Bearer sk-1", []string{"X-Api-Key"}},
 		{APIResponses, "sk-1", "Authorization", "Bearer sk-1", []string{"X-Api-Key"}},
 		{APIAnthropicMessages, "sk-1", "X-Api-Key", "sk-1", []string{"Authorization"}},
+		{APIGemini, "sk-1", "X-Goog-Api-Key", "sk-1", []string{"Authorization", "X-Api-Key"}},
 		{APIChatCompletions, "", "Authorization", "", []string{"X-Api-Key"}},
 		{APIResponses, "", "Authorization", "", []string{"X-Api-Key"}},
 		{APIAnthropicMessages, "", "X-Api-Key", "", []string{"Authorization"}},
+		{APIGemini, "", "X-Goog-Api-Key", "", []string{"Authorization", "X-Api-Key"}},
 	} {
 		server := newHeaderServer(t, tc.api)
 		header := server.send(t, clientSetup{wire: wireOf(tc.api), conn: Connection{APIKey: tc.key}, model: modelOf(models.ModelFacts{})}, context.Background(), hello())
@@ -101,7 +103,7 @@ func TestAPIKeyIsPlacedByTheWire(t *testing.T) {
 // the wire sets; the wire's headers win.
 func TestConfiguredHeadersCannotReplaceTheWiresOwn(t *testing.T) {
 	configured := map[string]string{
-		"Authorization": "Bearer stolen", "x-api-key": "stolen",
+		"Authorization": "Bearer stolen", "x-api-key": "stolen", "x-goog-api-key": "stolen",
 		"Content-Type": "text/plain", "Accept": "*/*", "anthropic-version": "1999-01-01",
 		"X-Team": "a",
 	}
@@ -124,6 +126,10 @@ func TestConfiguredHeadersCannotReplaceTheWiresOwn(t *testing.T) {
 			}
 			// The credential of the other protocol is a configured header like
 			// any other: the wire does not remove it.
+		case APIGemini:
+			if got := header.Get("X-Goog-Api-Key"); got != "real" {
+				t.Errorf("%s: x-goog-api-key = %q", api, got)
+			}
 		default:
 			if got := header.Get("Authorization"); got != "Bearer real" {
 				t.Errorf("%s: Authorization = %q", api, got)

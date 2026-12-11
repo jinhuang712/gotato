@@ -40,6 +40,16 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 	if strings.Contains(string(responses), "sig-A") {
 		t.Errorf("chat extra_content went out as a Responses item ID:\n%s", responses)
 	}
+	geminiFromResponses, _, err := encodeGeminiRequest(modelOf(models.ModelFacts{}), request("fc_1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(geminiFromResponses), "fc_1") {
+		t.Errorf("a Responses item ID went out on Gemini:\n%s", geminiFromResponses)
+	}
+	if !strings.Contains(string(geminiFromResponses), `"thoughtSignature":"skip_thought_signature_validator"`) {
+		t.Errorf("an unsigned cross-model tool call did not carry the skip validator on Gemini:\n%s", geminiFromResponses)
+	}
 }
 
 // A finish reason the decoder does not know, and a call it cannot name, fail
@@ -70,6 +80,10 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 		{"responses call without name", APIResponses, []string{
 			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{}"}`,
 			`{"type":"response.completed","response":{"status":"completed"}}`}},
+		{"gemini unknown finishReason", APIGemini, []string{
+			`{"candidates":[{"content":{"role":"model","parts":[{"text":"par"}]},"finishReason":"UNKNOWN_REASON"}]}`}},
+		{"gemini call without name", APIGemini, []string{
+			`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"args":{}}}]}}]}`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -181,7 +195,7 @@ func TestFakeCachedTokensAreCountedFromEachProvidersField(t *testing.T) {
 }
 
 func TestFakeRefusalAsTooLongIsContextOverflowOnEachWireAPI(t *testing.T) {
-	limits := map[string]int{wiretest.APIAnthropic: 200000, wiretest.APIResponses: 0, wiretest.APIChat: 200000}
+	limits := map[string]int{wiretest.APIAnthropic: 200000, wiretest.APIResponses: 0, wiretest.APIChat: 200000, wiretest.APIGemini: 200000}
 	for _, wire := range fakeWires {
 		t.Run(wire.name, func(t *testing.T) {
 			fake, client := newFake(t, wire)

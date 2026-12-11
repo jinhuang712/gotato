@@ -369,6 +369,15 @@ func wireElements(t *testing.T, api string, body map[string]any) []string {
 		for _, m := range messages {
 			add(m)
 		}
+	case wiretest.APIGemini:
+		contents, _ := body["contents"].([]any)
+		for _, c := range contents {
+			content, _ := c.(map[string]any)
+			parts, _ := content["parts"].([]any)
+			for _, part := range parts {
+				add(map[string]any{"role": content["role"], "part": part})
+			}
+		}
 	default:
 		messages, _ := body["messages"].([]any)
 		for _, m := range messages {
@@ -415,6 +424,10 @@ func reasoningElements(api string, elements []string) int {
 			}
 		case wiretest.APIResponses:
 			if strings.Contains(e, `"type":"reasoning"`) {
+				n++
+			}
+		case wiretest.APIGemini:
+			if strings.Contains(e, `"thought":true`) {
 				n++
 			}
 		default:
@@ -510,7 +523,7 @@ func TestFakeRequestOnlyGrowsAtItsEndWithReasoning(t *testing.T) {
 					t.Fatalf("%s: outcomes %s, %s", pair, prev.Outcome, next.Outcome)
 				}
 				for key, value := range prev.JSON {
-					if key == "messages" && wireAPI.name != wiretest.APIResponses || key == "input" {
+					if key == "messages" && wireAPI.name != wiretest.APIResponses || key == "input" || key == "contents" && wireAPI.name == wiretest.APIGemini {
 						continue
 					}
 					if a, b := mustJSON(t, value), mustJSON(t, next.JSON[key]); a != b {
