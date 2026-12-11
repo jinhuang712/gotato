@@ -11,15 +11,15 @@ Every runtime change passes the questions in *Keeping it small*; what fails them
 
 When a window is new or was compacted, follow this fast path before touching anything:
 
-1. Run `pmo summary` to see where all four product lines stand, and `pmo tree design --full` (or `pmo tree design --for <path>`) to read the design rules that govern your work.
+1. Run `pmo summary` to see where all five `pmo` modules stand, and `pmo tree design --full` (or `pmo tree design --for <path>`) to read the design rules that govern your work.
 2. Read this file (`AGENTS.md`), and [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) when touching `apps/desktop` or `harness`.
-3. Query the active product line in `pmo` (`models`, `runtime`, `harness`, or `desktop`) using `pmo tree`, `pmo list`, `pmo find`, and `pmo show` to inspect open checkpoints, features, goals, issues, discussions, and decisions.
+3. Query the active module in `pmo` (`models`, `runtime`, `harness`, `desktop`, or `eval`) using `pmo tree`, `pmo list`, `pmo find`, and `pmo show` to inspect open checkpoints, features, goals, issues, discussions, and decisions.
 4. Before modifying any behavior, design, or API, read the reference document that owns it (`PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `specs/`, `CHANGELOG.md`) **in full in your own window**, plus `pmo show <id>` on the relevant features, goals, and decisions. Never hand a project document to a subagent to read or write; subagents may read the code.
 
 <a id="agents-documentation-layout"></a>
 ## Documentation layout
 
-`project.pmo` at the repository root is the single source of truth for the project across four modules: **the model layer** (`models`, `docs/models`), **Gotato Runtime** (`runtime`, `docs/runtime`), **the harness** (`harness`, `docs/harness`), and **Gotato Desktop** (`desktop`, `apps/desktop`).
+`project.pmo` at the repository root is the single source of truth for the project across five modules: **the model layer** (`models`, `docs/models`), **Gotato Runtime** (`runtime`, `docs/runtime`), **the harness** (`harness`, `docs/harness`), **Gotato Desktop** (`desktop`, `apps/desktop`), and **Eval** (`eval`, `eval`).
 
 - **Plan items stay in `pmo`:** goals (`objective`, `eval`, `taskset`), `feature` trees (including *Not planned* and *Later, if needed*), `checkpoint` and `milestone` roadmaps, `release` records, `issue` / `bug` / `task` items (including open `discussion` questions and `idea`s), and architectural `decision` records live in `project.pmo` with no generated Markdown plan files on disk. Read and edit them with `pmo`, or browse them visually with `pmo dashboard`.
 - **Design rules (`design`)** render to `DESIGNS.md` in each module that owns rules (`docs/runtime/DESIGNS.md`, `docs/harness/DESIGNS.md`, `apps/desktop/DESIGNS.md`); `screen` items render to `UIUX.md` when present.

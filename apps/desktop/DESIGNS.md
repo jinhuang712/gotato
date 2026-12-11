@@ -37,7 +37,7 @@ Legacy guideline: `8`.
 **Checked by** (5):
 
 - One binary with no cgo and no web page in its window (`one-binary-with-no-cgo-and-no-web-page`)
-- Frame time while a reply streams (`frame-time-while-a-reply-streams`)
-- Frame time while a long conversation scrolls (`frame-time-while-a-long-conversation`)
 - Memory against desktop agent apps (`memory-against-desktop-agent-apps`)
 - Idle CPU against desktop agent apps (`idle-cpu-against-desktop-agent-apps`)
+- Frame time while a reply streams (`frame-time-while-a-reply-streams`)
+- Frame time while a long conversation scrolls (`frame-time-while-a-long-conversation`)

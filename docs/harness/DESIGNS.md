@@ -44,8 +44,8 @@ Legacy guideline: `1`.
 
 - A headless run finishes a task from one command (`a-headless-run-finishes-a-task-from-one`)
 - The harness imports no window (`the-harness-imports-no-window`)
-- Memory of a headless run against agent CLIs (`memory-of-a-headless-run-against-agent`)
 - A Client reaches the harness through its routes alone (`a-client-reaches-the-harness-through-its`)
+- Memory of a headless run against agent CLIs (`memory-of-a-headless-run-against-agent`)
 
 ---
 

@@ -139,7 +139,7 @@ The repository holds nine Go modules, each on the newest stable Go. The first fi
 
 | Doc | Answers |
 |---|---|
-| `pmo summary` / `pmo dashboard` | Where each commitment stands, features, checkpoints, goals, issues, discussions, and decisions across all four product lines |
+| `pmo summary` / `pmo dashboard` | Where each commitment stands, features, checkpoints, goals, issues, discussions, and decisions across all five modules (the four product lines and `eval`) |
 | [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, architecture, specs, designs, and runbook |
 | [docs/harness/README.md](docs/harness/README.md) | The harness: how to run it, architecture, configuration, evaluation, and designs |
 | [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: how to run it, design, architecture, and UI/UX spec |
