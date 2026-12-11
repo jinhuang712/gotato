@@ -38,6 +38,48 @@ func TestFailedToolSetResolutionDoesNotFailNewSession(t *testing.T) {
 	_ = agent.Close(context.Background())
 }
 
+func TestDeferredToolSetsResolveDuringPromptAndRestoreLoadedTools(t *testing.T) {
+	tool := &docTool{id: "read"}
+	set := &stubToolSet{name: "files", tools: []models.Tool{tool}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{parallelCallScript("files.read"), finalScript("done")}}
+	agent := newSearchSession(t, model, withDeferToolSets(), WithToolSet(set),
+		WithTranscript(&loadedNames{names: []string{"files.read"}}))
+	if set.calls != 0 {
+		t.Fatalf("NewSession resolved the ToolSet %d times, want 0", set.calls)
+	}
+	if _, err := agent.Prompt(t.Context(), models.UserMessage("read")); err != nil {
+		t.Fatal(err)
+	}
+	if set.calls != 1 || tool.runs.Load() != 1 {
+		t.Fatalf("Prompt resolved the ToolSet %d times and called the restored Tool %d times, want 1 each", set.calls, tool.runs.Load())
+	}
+}
+
+func TestDeferredToolSetsStillValidateSessionConstruction(t *testing.T) {
+	set := &stubToolSet{name: "files"}
+	conflict := aliasTool{id: "files.read"}
+	source := &dynamicSource{}
+	source.set(conflict)
+	for name, option := range map[string]SessionOption{
+		"duplicate ToolSet": WithToolSet(set),
+		"root Tool":         WithTools(conflict),
+		"ToolSource":        WithToolSource(source),
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent, err := NewSession(t.Context(), WithModel(&recordingModel{}), withDeferToolSets(), WithToolSet(set), option)
+			if err == nil {
+				_ = agent.Close(t.Context())
+			}
+			if !models.IsCode(err, models.CodeInvalidArgument) {
+				t.Fatalf("NewSession error = %v, want invalid_argument", err)
+			}
+		})
+	}
+	if set.calls != 0 {
+		t.Fatalf("NewSession resolved the ToolSet %d times, want 0", set.calls)
+	}
+}
+
 func TestToolSetConstructionValidation(t *testing.T) {
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("x")}}
 	if _, err := NewSession(context.Background(), WithModel(model),

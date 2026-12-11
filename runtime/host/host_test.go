@@ -131,8 +131,63 @@ func startResolving(t *testing.T) (*host.Runner, string, context.Context, chan e
 	return r, rec.ID, <-set.entered, done, set
 }
 
-// TestAbortCancelsToolSetResolution: an Abort that arrives while the Run
-// builds its Session reaches the ToolSet that is resolving.
+func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
+	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
+	r, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close(context.Background()) })
+	rec, err := r.CreateSession(ctx, host.CreateSessionRequest{Agent: agent.Name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	admitted, started := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		out, err := r.StreamRunAdmitted(ctx, host.RunRequest{SessionID: rec.ID, Prompt: "start"}, func() {
+			close(admitted)
+		}, func(event core.Event) error {
+			if event.Kind() == core.EventKindRunStarted {
+				close(started)
+			}
+			return nil
+		})
+		if err == nil && out.Result.Status != core.RunStatusCompleted {
+			err = fmt.Errorf("Run status = %s, want completed", out.Result.Status)
+		}
+		done <- err
+	}()
+	select {
+	case <-set.entered:
+	case <-ctx.Done():
+		t.Fatal("the ToolSet did not start resolving")
+	}
+	select {
+	case <-admitted:
+	case <-ctx.Done():
+		t.Fatal("admitted did not fire while Tools was blocked")
+	}
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("RunStarted did not arrive while Tools was blocked")
+	}
+	close(set.release)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("the Run did not finish after releasing Tools")
+	}
+}
+
+// TestAbortCancelsToolSetResolution: an Abort reaches the ToolSet that is resolving.
 func TestAbortCancelsToolSetResolution(t *testing.T) {
 	r, id, resolving, done, set := startResolving(t)
 	if err := r.AbortSession(context.Background(), id); err != nil {
@@ -148,8 +203,7 @@ func TestAbortCancelsToolSetResolution(t *testing.T) {
 	}
 }
 
-// TestDrainCancelsToolSetResolution: a Drain whose grace ends while a Run
-// builds its Session stops the ToolSet that is resolving.
+// TestDrainCancelsToolSetResolution: a Drain whose grace ends stops the ToolSet that is resolving.
 func TestDrainCancelsToolSetResolution(t *testing.T) {
 	r, _, resolving, done, set := startResolving(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)

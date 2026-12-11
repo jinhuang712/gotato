@@ -18,10 +18,11 @@ import (
 // and the host fails the first program that imports both and not a call in
 // the middle of a Run.
 var (
-	withFeed         = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
-	withRunStart     = hostlink.WithRunStart.(func(func(models.RunID)) core.SessionOption)
-	withQueueHandoff = hostlink.WithQueueHandoff.(func() core.SessionOption)
-	withRequestID    = hostlink.WithRequestID.(func(string) core.SessionOption)
+	withFeed          = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
+	withRunStart      = hostlink.WithRunStart.(func(func(models.RunID)) core.SessionOption)
+	withQueueHandoff  = hostlink.WithQueueHandoff.(func() core.SessionOption)
+	withRequestID     = hostlink.WithRequestID.(func(string) core.SessionOption)
+	withDeferToolSets = hostlink.WithDeferToolSets.(func() core.SessionOption)
 
 	takeQueued   = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
 	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)

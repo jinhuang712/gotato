@@ -28,10 +28,21 @@ func (a *Session) syncLoadedTools() error {
 	return nil
 }
 
-// refreshToolSets resolves the ToolSets again at the start of a Run (the first
-// Run uses NewSession's resolution), so a change on a ToolSet's side takes
-// effect at this Run and no later than the next. A ToolSet that fails is
-// skipped with an ExtensionFailed Event; a loaded Tool its ToolSet no longer
+// prepareToolSets flushes RunStarted before resolving deferred ToolSets and
+// refreshes the Session's ToolSets for this Run.
+// [LIVENESS] a slow ToolSet cannot delay delivery of RunStarted.
+func (a *Session) prepareToolSets(ctx context.Context, header Header) *models.RuntimeError {
+	if len(a.tools.registry.sets) > 0 && !a.tools.registry.fresh {
+		if err := a.flush(ctx); err != nil {
+			return err
+		}
+	}
+	return a.refreshToolSets(ctx, header)
+}
+
+// refreshToolSets resolves the ToolSets at the start of a Run. The first Run
+// reuses NewSession's resolution when available. A ToolSet that fails is
+// skipped with an ExtensionFailed Event. A loaded Tool its ToolSet no longer
 // carries is unloaded with a stored tool_unloaded Event (why: gone), which the
 // Record folds, so every instance that loads the Record offers the same Tools.
 func (a *Session) refreshToolSets(ctx context.Context, header Header) *models.RuntimeError {

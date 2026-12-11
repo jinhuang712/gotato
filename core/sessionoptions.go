@@ -15,6 +15,7 @@ type sessionConfig struct {
 	instruction    string
 	tools          []models.Tool
 	toolSets       []toolSetConfig
+	deferToolSets  bool
 	toolSources    []ToolSource
 	readBack       ReadBack
 	toolFilter     func(string) bool
@@ -92,6 +93,18 @@ func withRunStart(fn func(models.RunID)) SessionOption {
 			return err
 		}
 		c.onRunStart = fn
+		return nil
+	}
+}
+
+// withDeferToolSets skips ToolSet resolution during NewSession so the first Run
+// resolves ToolSets inside executeRun after admission.
+func withDeferToolSets() SessionOption {
+	return func(c *sessionConfig) error {
+		if err := c.once("WithDeferToolSets"); err != nil {
+			return err
+		}
+		c.deferToolSets = true
 		return nil
 	}
 }

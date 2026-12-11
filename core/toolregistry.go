@@ -82,18 +82,9 @@ func newToolRegistry(ctx context.Context, cfg *sessionConfig, caps Capabilities)
 	if registry.sourceTools, err = registry.collectSources(ctx); err != nil {
 		return nil, err
 	}
-	// Resolving every ToolSet during construction keeps the catalog and the
-	// first Model request deterministic. A ToolSet that fails is unavailable,
-	// not fatal: the Session starts and its other Tools work.
-	results, err := registry.resolveAll(ctx)
-	if err != nil {
+	if err = initToolSets(ctx, registry, cfg); err != nil {
 		return nil, err
 	}
-	if registry.kept, err = registry.screen(registry.catalogIDs(results)); err != nil {
-		return nil, err
-	}
-	registry.install(results)
-	registry.fresh = true
 	if source := caps.Loaded; source != nil {
 		recorded, err := loadedTools(source)
 		if err != nil {
@@ -103,6 +94,26 @@ func newToolRegistry(ctx context.Context, cfg *sessionConfig, caps Capabilities)
 	}
 	registry.rebuild()
 	return registry, nil
+}
+
+// initToolSets resolves installed ToolSets immediately or defers resolution
+// to the first Run while still screening static catalog names.
+func initToolSets(ctx context.Context, r *toolRegistry, cfg *sessionConfig) error {
+	var err error
+	if cfg.deferToolSets {
+		r.kept, err = r.screen(r.catalogIDs(nil))
+		return err
+	}
+	results, err := r.resolveAll(ctx)
+	if err != nil {
+		return err
+	}
+	if r.kept, err = r.screen(r.catalogIDs(results)); err != nil {
+		return err
+	}
+	r.install(results)
+	r.fresh = true
+	return nil
 }
 
 // loadedTools reads the loaded Tools the Transcript lists. It is called with no

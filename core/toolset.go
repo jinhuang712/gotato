@@ -51,9 +51,8 @@ func resolveToolSet(ctx context.Context, state *toolSetState) ([]toolEntry, erro
 	return intake("ToolSet "+state.spec.Name, tools, nil, nil)
 }
 
-// toolSetState tracks one installed ToolSet. Its Tools are resolved at
-// NewSession and again at the start of every Run, never inside a Run, so the
-// catalog is the same on every request of a Run.
+// toolSetState tracks one installed ToolSet. Its Tools are resolved before
+// the first Model request of each Run so the catalog stays stable for that Run.
 type toolSetState struct {
 	set      models.ToolSet
 	spec     models.ToolSetSpec

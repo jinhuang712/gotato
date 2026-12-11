@@ -244,7 +244,7 @@ func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source
 	if startFailure != nil {
 		return st.fail(startFailure)
 	}
-	if err := a.refreshToolSets(runCtx, st.header(0)); err != nil {
+	if err := a.prepareToolSets(runCtx, st.header(0)); err != nil {
 		return st.fail(err)
 	}
 	runStart, failure := a.history.len()

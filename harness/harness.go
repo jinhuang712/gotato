@@ -46,8 +46,8 @@ type Config struct {
 	ModelTools func(facts models.ModelFacts) []models.Tool
 	// ContextBuilder builds the Context. Nil is the runtime's default.
 	ContextBuilder core.ContextBuilder
-	// Pin is called when a Run is admitted, before it starts, and its release
-	// when the Run ends.
+	// Pin is called before a Run starts. Its release runs when the admission
+	// ends, after any follow-on Runs, or when admission fails.
 	Pin func(session models.SessionID, workspace string) (release func(), err error)
 	// Versions are the rules and skills of the Run a Session is pinned for.
 	// Nil tells no model of a change to them.
@@ -224,6 +224,7 @@ func (h *Harness) startRunner(agent string) error {
 		Profiles:     h.profiles,
 		DefaultAgent: agent,
 		Instance:     instanceName,
+		Admitter:     runAdmitter{},
 		// A Prompt sent as the last Run releases its Session waits for it.
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait},
 	})

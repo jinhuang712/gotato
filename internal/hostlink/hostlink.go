@@ -47,6 +47,8 @@ var (
 	// WithRequestID is func(string) core.SessionOption: the caller's
 	// identifier of the request that makes the Session run.
 	WithRequestID any
+	// WithDeferToolSets is func() core.SessionOption: NewSession skips resolving ToolSets so the first Run resolves them inside executeRun.
+	WithDeferToolSets any
 
 	// TakeQueued is func(*core.Session) []core.Queued: it removes and
 	// returns the messages that wait in a Session's queues, without an Event.

@@ -9,13 +9,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/mcppool"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -24,9 +27,10 @@ import (
 // mcpEcho is an MCP server over streamable HTTP with one tool, echo, that
 // counts the sessions its clients open.
 type mcpEcho struct {
-	url   string
-	mu    sync.Mutex
-	inits int
+	url     string
+	mu      sync.Mutex
+	inits   int
+	deleted chan struct{}
 }
 
 // newMCPEcho serves an mcpEcho until the test ends, after what the test
@@ -44,7 +48,8 @@ func newMCPEcho(t *testing.T) *mcpEcho {
 			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "echo: " + args.Text}}}, nil
 		})
 	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
-	e := &mcpEcho{}
+	e := &mcpEcho{deleted: make(chan struct{})}
+	deleted := sync.OnceFunc(func() { close(e.deleted) })
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -54,6 +59,9 @@ func newMCPEcho(t *testing.T) *mcpEcho {
 			e.mu.Unlock()
 		}
 		handler.ServeHTTP(w, r)
+		if r.Method == http.MethodDelete {
+			deleted()
+		}
 	}))
 	t.Cleanup(served.Close)
 	e.url = served.URL
@@ -69,7 +77,7 @@ func (e *mcpEcho) sessions() int {
 
 // mcpRig is a rig whose GlobalDir names the MCP servers of servers, with the
 // Pool over it.
-func mcpRig(t *testing.T, model *testkit.FakeModel, servers map[string]any) (*rig, string) {
+func mcpRig(t *testing.T, servers map[string]any, edit func(*testConfig)) (*rig, string) {
 	t.Helper()
 	global := t.TempDir()
 	raw, err := json.Marshal(map[string]any{"mcpServers": servers})
@@ -81,7 +89,10 @@ func mcpRig(t *testing.T, model *testkit.FakeModel, servers map[string]any) (*ri
 	}
 	pool := mcppool.New(mcppool.Config{Dir: global})
 	t.Cleanup(func() { _ = pool.Close() })
-	return newRig(t, model, func(c *testConfig) { c.GlobalDir, c.MCP = global, pool }), global
+	return newRig(t, nil, func(c *testConfig) {
+		c.GlobalDir, c.MCP = global, pool
+		edit(c)
+	}), global
 }
 
 // mcpCall is a Tool Call of a tool, with arguments.
@@ -117,7 +128,7 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 		}
 	}
 	model := testkit.NewFakeModel(append(scripts("one"), scripts("two")...)...)
-	r, _ := mcpRig(t, model, map[string]any{"fix": map[string]any{"url": echo.url}})
+	r, _ := mcpRig(t, map[string]any{"fix": map[string]any{"url": echo.url}}, withModel(model))
 	for i, id := range []models.ToolCallID{"one", "two"} {
 		session := r.create(t.TempDir())
 		if status, code := r.prompt(session.ID, contract.Prompt{Text: "echo " + string(id)}); status != http.StatusAccepted {
@@ -134,11 +145,143 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 	}
 }
 
+func TestFollowOnRunHoldsPinnedMCPServers(t *testing.T) {
+	echo := newMCPEcho(t)
+	load := mcpCall(t, "load", models.SearchToolName, map[string]any{"names": []string{"fix.echo"}})
+	call := mcpCall(t, "echo", "fix.echo", map[string]string{"text": "follow-on"})
+	g := newGates(refuse(), func() (testkit.Script, error) { return testkit.ToolCalls(load), nil },
+		func() (testkit.Script, error) { return testkit.ToolCalls(call), nil }, answer("done"), answer("no MCP"))
+	g.open(1)
+	g.open(2)
+	g.open(4)
+	model := g.model()
+	workspaces := registry.New(registry.Config{})
+	r, global := mcpRig(t, map[string]any{"fix": map[string]any{"url": echo.url}}, func(c *testConfig) {
+		withModel(model)(c)
+		c.Pin = func(id models.SessionID, workspace string) (func(), error) {
+			_, release, err := workspaces.Pin(id, workspace)
+			return release, err
+		}
+	})
+	s := r.create(t.TempDir())
+	id := models.SessionID(s.ID)
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "start"}); status != http.StatusAccepted {
+		t.Fatalf("first prompt = %d %s", status, code)
+	}
+	eventually(t, "the first model call", func() bool { return g.count() == 1 })
+	snapshot := workspaces.Pinned(id)
+	if snapshot == nil {
+		t.Fatal("the first Run has no workspace pin")
+	}
+	status, sent := r.send(s.ID, contract.MessageFollowUp, "use fix.echo")
+	if status != http.StatusAccepted || !sent.Queued || sent.MessageID == "" {
+		t.Fatalf("follow-up = %d %+v, want queued", status, sent)
+	}
+	if err := os.WriteFile(filepath.Join(global, contract.MCPFile), []byte(`{"mcpServers":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var list contract.MCPServerList
+	if status := r.do(http.MethodGet, contract.RouteMCPServers, nil, &list); status != http.StatusOK || len(list.Servers) != 0 {
+		t.Fatalf("MCP server list = %d %+v, want no servers", status, list)
+	}
+	g.open(0)
+	eventually(t, "the follow-on Run to read the tool result", func() bool { return g.count() == 4 })
+	if got := toolResultText(model.Requests()[3], call.ID); got != "echo: follow-on" {
+		t.Errorf("follow-on tool result = %q, want echo: follow-on", got)
+	}
+	if got := workspaces.Pinned(id); got != snapshot {
+		t.Error("the follow-on Run lost the first Run's workspace pin")
+	}
+	select {
+	case <-echo.deleted:
+		t.Error("the retired MCP session closed before the follow-on Run ended")
+	default:
+	}
+	g.open(3)
+	eventually(t, "the follow-on Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	select {
+	case <-echo.deleted:
+	case <-time.After(waitFor):
+		t.Fatal("the retired MCP session stayed open after the follow-on Run ended")
+	}
+	if workspaces.Pinned(id) != nil || snapshot.Readers() != 0 {
+		t.Error("the workspace pin remained after the follow-on Run ended")
+	}
+	eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "start fresh"}); status != http.StatusAccepted {
+		t.Fatalf("third prompt = %d %s", status, code)
+	}
+	eventually(t, "the third Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+	if tools := model.Requests()[4].Tools; slices.ContainsFunc(tools, func(spec models.ToolSpec) bool {
+		return strings.HasPrefix(spec.ID, "fix.") || strings.Contains(spec.Description, "fix.echo")
+	}) {
+		t.Error("the third Run still offered fix.echo")
+	}
+	var started []models.RunID
+	var follow models.RunID
+	for _, event := range r.storedOf(s.ID) {
+		switch e := event.(type) {
+		case core.RunStarted:
+			started = append(started, e.RunID)
+		case core.MessageCommitted:
+			if string(e.Message.ID) == sent.MessageID && e.Source == core.MessageSourceFollowUp {
+				follow = e.RunID
+			}
+		}
+	}
+	if len(started) != 3 || follow != started[1] {
+		t.Fatalf("Run IDs = %v, queued message committed in %q, want the second of three Runs", started, follow)
+	}
+}
+
+func TestUnreachableMCPServerDoesNotDelayPromptAdmission(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	markEntered := sync.OnceFunc(func() { close(entered) })
+	unblock := sync.OnceFunc(func() { close(release) })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		markEntered()
+		select {
+		case <-release:
+			http.Error(w, "MCP unavailable", http.StatusServiceUnavailable)
+		case <-req.Context().Done():
+		}
+	}))
+	t.Cleanup(server.Close)
+	r, _ := mcpRig(t, map[string]any{"slow": map[string]any{"url": server.URL}}, withModel(testkit.NewFakeModel(testkit.Text("done"))))
+	defer unblock()
+	s := r.create(t.TempDir())
+	ctx, cancel := context.WithTimeout(t.Context(), waitFor)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, r.server.URL+path(contract.RoutePrompt, s.ID), strings.NewReader(`{"text":"start"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := r.server.Client().Do(request)
+	if err != nil {
+		t.Fatalf("the prompt did not return while MCP was blocked: %v", err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusAccepted {
+		t.Fatalf("prompt status = %d, want %d", response.StatusCode, http.StatusAccepted)
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("the MCP request did not reach the blocked endpoint")
+	}
+	unblock()
+	eventually(t, "the Run to complete after MCP fails", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	if err := r.h.Close(ctx); err != nil {
+		t.Fatalf("Close after the blocked MCP request: %v", err)
+	}
+}
+
 // A server that cannot start fails no Run: the Run goes on without its tools,
 // and the list shows it failed.
 func TestAFailingMCPServerFailsNoRun(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	r, global := mcpRig(t, model, map[string]any{"bad": map[string]any{"command": filepath.Join(t.TempDir(), "no-such-server")}})
+	r, global := mcpRig(t, map[string]any{"bad": map[string]any{"command": filepath.Join(t.TempDir(), "no-such-server")}}, withModel(model))
 	session := r.create(t.TempDir())
 	if status, code := r.prompt(session.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
@@ -161,7 +304,7 @@ func TestAFailingMCPServerFailsNoRun(t *testing.T) {
 func TestTheMCPRoutes(t *testing.T) {
 	const secret = "SECRET-VALUE-9"
 	echo := newMCPEcho(t)
-	r, global := mcpRig(t, testkit.NewFakeModel(), map[string]any{"kept": map[string]any{"command": "x", "env": map[string]string{"K": secret}}})
+	r, global := mcpRig(t, map[string]any{"kept": map[string]any{"command": "x", "env": map[string]string{"K": secret}}}, withModel(testkit.NewFakeModel()))
 	var answers []any
 	answer := func(method, route string, body any, want int) contract.MCPServerInfo {
 		t.Helper()

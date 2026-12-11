@@ -115,6 +115,7 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 		{"WithTranscript", func() core.SessionOption { return core.WithTranscript(&declaredTranscript{}) }},
 		{"WithFeed", func() core.SessionOption { return withFeed(newFeed(nil)) }},
 		{"WithRequestID", func() core.SessionOption { return withRequestID("r") }},
+		{"WithDeferToolSets", withDeferToolSets},
 		{"WithRunStart", func() core.SessionOption { return withRunStart(func(models.RunID) {}) }},
 		{"WithQueueHandoff", func() core.SessionOption { return withQueueHandoff() }},
 	}

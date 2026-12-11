@@ -20,6 +20,37 @@ const titleRunes = 60
 // errNotRun stands for a refusal the Runner gave without an error.
 var errNotRun = models.ErrorOf(models.CodeInternalInvariant, "harness: the run was not admitted")
 
+type runLeaseKey struct{}
+
+// runLease passes the release of a launch's pins to the Runner.
+type runLease struct {
+	release func()
+	taken   atomic.Bool
+}
+
+func (l *runLease) take() (func(), bool) {
+	// [CONCURRENCY] admission and launch cleanup can transfer the release only once.
+	if !l.taken.CompareAndSwap(false, true) {
+		return nil, false
+	}
+	return l.release, true
+}
+
+// runAdmitter transfers a launch's pins to the Runner's admission lifetime.
+type runAdmitter struct{}
+
+var _ host.Admitter = runAdmitter{}
+
+// Admit takes the release under the Runner's table lock using only the context and an atomic operation.
+func (runAdmitter) Admit(ctx context.Context, _ host.Admission, _ host.Load) (func(), error) {
+	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok {
+		if release, ok := lease.take(); ok {
+			return release, nil
+		}
+	}
+	return nil, nil
+}
+
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	var request contract.Prompt
@@ -181,20 +212,27 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, tools 
 // Run the runtime starts by itself after it is followed through the watch
 // (runStarted, runEnded).
 func (h *Harness) launch(request host.RunRequest, release func()) error {
+	lease := &runLease{release: release}
+	runCtx := context.WithValue(h.ctx, runLeaseKey{}, lease)
 	admitted := make(chan struct{})
 	refused := make(chan error, 1)
 	var once sync.Once
 	var started atomic.Value
 	end := func(run models.RunID) {
 		once.Do(func() {
-			release()
 			h.runEnded(request.SessionID, run)
 		})
 	}
 	go func() {
 		defer h.runs.Done()
+		defer func() {
+			// [LIVENESS] a refusal before admission leaves the launch responsible for releasing the pins.
+			if release, ok := lease.take(); ok {
+				release()
+			}
+		}()
 		called := false
-		_, err := h.runner.StreamRunAdmitted(h.ctx, request, func() {
+		_, err := h.runner.StreamRunAdmitted(runCtx, request, func() {
 			called = true
 			close(admitted)
 		}, func(event core.Event) error {

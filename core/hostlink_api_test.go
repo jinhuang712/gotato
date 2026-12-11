@@ -13,16 +13,17 @@ import (
 // The host calls, as a test outside the core reaches them: through
 // internal/hostlink, with the type of each asserted once, as package host does.
 var (
-	withFeed         = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
-	withRunStart     = hostlink.WithRunStart.(func(func(models.RunID)) core.SessionOption)
-	withQueueHandoff = hostlink.WithQueueHandoff.(func() core.SessionOption)
-	withRequestID    = hostlink.WithRequestID.(func(string) core.SessionOption)
-	requeue          = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
-	promptQueued     = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
-	newFeed          = hostlink.NewFeed.(func(core.EventSource) *core.Feed)
-	newInstanceFeed  = hostlink.NewInstanceFeed.(func() *core.Feed)
-	publish          = hostlink.Publish.(func(*core.Feed, core.Event))
-	withNumber       = hostlink.WithNumber.(func(core.Event, uint64) core.Event)
+	withFeed          = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
+	withRunStart      = hostlink.WithRunStart.(func(func(models.RunID)) core.SessionOption)
+	withQueueHandoff  = hostlink.WithQueueHandoff.(func() core.SessionOption)
+	withRequestID     = hostlink.WithRequestID.(func(string) core.SessionOption)
+	withDeferToolSets = hostlink.WithDeferToolSets.(func() core.SessionOption)
+	requeue           = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
+	promptQueued      = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
+	newFeed           = hostlink.NewFeed.(func(core.EventSource) *core.Feed)
+	newInstanceFeed   = hostlink.NewInstanceFeed.(func() *core.Feed)
+	publish           = hostlink.Publish.(func(*core.Feed, core.Event))
+	withNumber        = hostlink.WithNumber.(func(core.Event, uint64) core.Event)
 )
 
 // Every host call is set by the core's init, so a program that imports the
@@ -30,7 +31,7 @@ var (
 func TestEveryHostCallIsSetByTheCore(t *testing.T) {
 	for name, call := range map[string]any{
 		"WithFeed": hostlink.WithFeed, "WithRunStart": hostlink.WithRunStart, "WithQueueHandoff": hostlink.WithQueueHandoff,
-		"WithRequestID": hostlink.WithRequestID, "TakeQueued": hostlink.TakeQueued, "Requeue": hostlink.Requeue,
+		"WithRequestID": hostlink.WithRequestID, "WithDeferToolSets": hostlink.WithDeferToolSets, "TakeQueued": hostlink.TakeQueued, "Requeue": hostlink.Requeue,
 		"DropQueued": hostlink.DropQueued, "Withdraw": hostlink.Withdraw, "PromptQueued": hostlink.PromptQueued, "Published": hostlink.Published, "FeedLast": hostlink.FeedLast,
 		"NewFeed": hostlink.NewFeed, "NewInstanceFeed": hostlink.NewInstanceFeed, "MirrorTo": hostlink.MirrorTo,
 		"SetLabel": hostlink.SetLabel, "Publish": hostlink.Publish, "PublishLabeled": hostlink.PublishLabeled,

@@ -5,12 +5,14 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // A Prompt answers 202 at admission, and its Run completes after the
@@ -175,7 +177,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 		if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 			t.Fatalf("prompt %d = %d", i, status)
 		}
-		eventually(t, "the run to end", func() bool { return !r.session(s.ID).Running })
+		eventually(t, "the run and its admission to end", func() bool { return r.h.Leases().Runs == 0 })
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -188,6 +190,26 @@ func TestPinWrapsEachRun(t *testing.T) {
 	}
 	if _, err := os.Stat(s.Workspace); err != nil {
 		t.Errorf("workspace %q: %v", s.Workspace, err)
+	}
+}
+
+func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	s := r.create(t.TempDir())
+	if _, err := r.h.reserve(s.ID); err != nil {
+		t.Fatal(err)
+	}
+	var releases atomic.Int32
+	err := r.h.launch(host.RunRequest{SessionID: s.ID}, func() { releases.Add(1) })
+	if !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Fatalf("launch without a prompt = %v, want invalid_argument", err)
+	}
+	r.h.runs.Wait()
+	if count := releases.Load(); count != 1 {
+		t.Fatalf("released %d times, want once", count)
+	}
+	if r.h.isRunning(s.ID) {
+		t.Error("the refused launch still holds its reservation")
 	}
 }
 

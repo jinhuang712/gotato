@@ -200,9 +200,9 @@ func (st *runState) abandon(runCtx context.Context, err error) error {
 
 // startRun builds the live Session, queues the notices and follow-on messages
 // that wait for it, and makes the handle reach it. The build, with the
-// resolution of the Agent's ToolSources and ToolSets, runs under runCtx, so a
+// resolution of the Agent's ToolSources, runs under runCtx, so a
 // Stop or Drain that arrives before the handle reaches the live Session
-// cancels it.
+// cancels it. The live Session resolves ToolSets after admission.
 func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProfile) (*core.Session, *compaction.AutoCompactor, error) {
 	r, s, handle := st.r, st.s, st.handle
 	onRunStart := withRunStart(func(runID models.RunID) {
@@ -210,7 +210,7 @@ func (st *runState) startRun(ctx, runCtx context.Context, spec profile.AgentProf
 		handle.attachRunID(runID)
 		handle.abortIfStopped()
 	})
-	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed), withQueueHandoff(), withRequestID(st.request.RequestID))
+	live, auto, err := r.buildSession(runCtx, spec, s, buildConfig{writer: st.writer}, onRunStart, withFeed(st.feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
 	}
