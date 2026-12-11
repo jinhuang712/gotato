@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// The feature's table of the models file shows every key the file states,
-// since a key outside it is a problem: a key added to Settings is added to
-// the table.
+// The configuration spec's table of the models file shows every key the file
+// states, since a key outside it is a problem: a key added to Settings is added
+// to the table.
 func TestTheDocumentShowsEveryKeyOfTheModelsFile(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/harness/features/F4-configuration.md")
+	raw, err := os.ReadFile("../../docs/harness/specs/configuration.md")
 	if err != nil {
 		t.Fatal(err)
 	}

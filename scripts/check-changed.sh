@@ -10,8 +10,8 @@
 #
 # What a changed file touches:
 #   - a file of a module: that module;
-#   - a document (any .md, and anything under docs/ or skills/): the modules
-#     with a test that names the file in a string, since that test may read it;
+#   - a document (any .md, .pmo, .gitattributes, and anything under docs/ or skills/):
+#     the modules with a test that names the file in a string, since that test may read it;
 #   - the check itself (scripts/, .github/, .claude/, .golangci.yml, go.work):
 #     every module.
 # A module is then checked with every module that depends on it, read from
@@ -64,7 +64,7 @@ while IFS= read -r file; do
       $run scripts/check.sh
       exit
       ;;
-    *.md | docs/* | skills/*)
+    *.md | docs/* | skills/* | *.pmo | .gitattributes)
       while IFS= read -r user; do
         [ -n "$user" ] && touched+="$(module_of "$user")"$'\n'
       done <<<"$(git grep -l -F -- "\"$(basename "$file")\"" -- '*_test.go' || true)"

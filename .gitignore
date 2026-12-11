@@ -50,3 +50,5 @@ gateway.yaml
 
 # Python bytecode, written when a task's test imports its scripts
 __pycache__/
+project.pmo.lock
+pmo.html
